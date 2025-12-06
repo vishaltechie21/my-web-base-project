@@ -8,6 +8,8 @@ import { UserService } from '../../services/userService'
 import { supabase } from '../../../supabase/lib/supabase'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, MAX_PHONE_LENGTH } from '../../utils/inputSanitizers'
 import PasswordInput from '../../components/PasswordInput'
+import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
+import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 
 const MAX_PROFILE_IMAGE_BYTES = 250 * 1024
 const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 250KB or smaller.'
@@ -252,59 +254,98 @@ export default function CreateManager() {
   }, [isEditMode, managerId, profile?.id, profileLoading, permissionsLoading])
 
   const hasUnsavedChanges = useMemo(() => {
-    if (!isEditMode || !initialSnapshot) {
-      return false
-    }
+    if (isEditMode) {
+      if (!initialSnapshot) {
+        return false
+      }
 
-    const managerChanged =
-      formData.name.trim() !== initialSnapshot.manager.name.trim() ||
-      formData.email.trim() !== initialSnapshot.manager.email.trim() ||
-      (formData.phone?.trim() || '') !== (initialSnapshot.manager.phone?.trim() || '') ||
-      formData.status !== initialSnapshot.manager.status ||
-      formData.profileImage !== initialSnapshot.manager.profileImage
+      const managerChanged =
+        formData.name.trim() !== initialSnapshot.manager.name.trim() ||
+        formData.email.trim() !== initialSnapshot.manager.email.trim() ||
+        (formData.phone?.trim() || '') !== (initialSnapshot.manager.phone?.trim() || '') ||
+        formData.status !== initialSnapshot.manager.status ||
+        formData.profileImage !== initialSnapshot.manager.profileImage
 
-    if (managerChanged) {
-      return true
-    }
-
-    if (agents.length !== initialSnapshot.agents.length) {
-      return true
-    }
-
-    return agents.some(agent => {
-      const match = initialSnapshot.agents.find(initial => initial.id === agent.id)
-      if (!match) {
+      if (managerChanged) {
         return true
       }
 
-      return (
-        agent.name.trim() !== match.name.trim() ||
-        agent.email.trim() !== match.email.trim() ||
-        (agent.phone?.trim() || '') !== (match.phone?.trim() || '') ||
-        agent.status !== match.status ||
-        agent.profileImage !== match.profileImage
+      if (agents.length !== initialSnapshot.agents.length) {
+        return true
+      }
+
+      return agents.some(agent => {
+        const match = initialSnapshot.agents.find(initial => initial.id === agent.id)
+        if (!match) {
+          return true
+        }
+
+        return (
+          agent.name.trim() !== match.name.trim() ||
+          agent.email.trim() !== match.email.trim() ||
+          (agent.phone?.trim() || '') !== (match.phone?.trim() || '') ||
+          agent.status !== match.status ||
+          agent.profileImage !== match.profileImage
+        )
+      })
+    } else {
+      // For create mode, check if any field has been filled
+      const hasManagerData = formData.name.trim().length > 0 ||
+        formData.email.trim().length > 0 ||
+        formData.password.trim().length > 0 ||
+        (formData.phone?.trim() || '').length > 0 ||
+        formData.profileImage !== null
+
+      const hasAgentData = agents.some(agent =>
+        agent.name.trim().length > 0 ||
+        agent.email.trim().length > 0 ||
+        agent.password.trim().length > 0 ||
+        (agent.phone?.trim() || '').length > 0 ||
+        agent.profileImage !== null
       )
-    })
+
+      return hasManagerData || hasAgentData
+    }
   }, [agents, formData, initialSnapshot, isEditMode])
 
-  useEffect(() => {
-    if (!isEditMode) {
-      return
-    }
+  const { attemptNavigation } = useNavigationGuard('Please save or cancel the manager before navigating away.')
 
-    const handleBeforeUnload = (event: BeforeUnloadEvent) => {
-      if (!hasUnsavedChanges) {
-        return
+  useUnsavedChangesPrompt({
+    active: hasUnsavedChanges && !submitting,
+    message: 'You have unsaved changes. What would you like to do?',
+    confirmText: 'Save Changes',
+    denyText: 'Discard Changes',
+    cancelText: 'Cancel',
+    icon: 'warning',
+    onConfirm: async (to, options) => {
+      // Trigger form submission
+      const formElement = document.querySelector('form') as HTMLFormElement | null
+      if (formElement) {
+        formElement.requestSubmit()
       }
-      event.preventDefault()
-      event.returnValue = ''
-    }
-
-    window.addEventListener('beforeunload', handleBeforeUnload)
-    return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload)
-    }
-  }, [hasUnsavedChanges, isEditMode])
+      return false // Prevent navigation until form is submitted
+    },
+    onDeny: async (to, options) => {
+      // Reset form and navigate
+      setFormData({ name: '', email: '', password: '', profileImage: null, status: 'active' })
+      setAgents([{ name: '', email: '', password: '', profileImage: null, status: 'active' }])
+      setFormError(null)
+      setManagerImageError(null)
+      setAgentImageErrors({})
+      setManagerNameError(null)
+      setAgentNameErrors({})
+      setManagerPasswordError(null)
+      setManagerEmailError(null)
+      setManagerPhoneError(null)
+      setAgentPasswordErrors({})
+      setAgentEmailErrors({})
+      setAgentPhoneErrors({})
+      const targetPath = typeof to === 'string' ? to : '/my-organization'
+      navigate(targetPath, options)
+      return false
+    },
+    beforeUnload: true
+  })
 
   useEffect(() => {
     if (!isEditMode) {
@@ -505,27 +546,7 @@ export default function CreateManager() {
   }
 
   const handleCancel = async () => {
-    if (!isEditMode || !hasUnsavedChanges) {
-      navigate('/my-organization')
-      return
-    }
-
-    const result = await Swal.fire({
-      title: 'Discard changes?',
-      text: 'Your updates will be lost if you leave without saving.',
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: 'var(--color-error)',
-      cancelButtonColor: 'var(--color-primary)',
-      confirmButtonText: 'Discard',
-      cancelButtonText: 'Continue Editing',
-      reverseButtons: true,
-      focusCancel: true
-    })
-
-    if (result.isConfirmed) {
-      navigate('/my-organization')
-    }
+    void attemptNavigation('/my-organization')
   }
 
   const handleSubmit = async (event: FormEvent<HTMLFormElement>) => {
@@ -1277,13 +1298,7 @@ export default function CreateManager() {
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-end">
           <button
             type="button"
-            onClick={() => {
-              if (isEditMode) {
-                void handleCancel()
-              } else {
-                navigate('/my-organization')
-              }
-            }}
+            onClick={handleCancel}
             className="px-5 py-2 rounded-lg border border-neutral-300 text-neutral-600 hover:bg-neutral-100 transition-colors duration-200"
           >
             Cancel

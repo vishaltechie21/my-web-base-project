@@ -13,6 +13,9 @@ import PasswordInput from '../../components/PasswordInput'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, MAX_PHONE_LENGTH } from '../../utils/inputSanitizers'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import { useProfile } from '../../hooks/useProfile'
+import { useFormContext } from '../../components/layout/FormContext'
+import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
+import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 
 const AVAILABLE_FEATURES = getAvailableFeatures()
 const AVAILABLE_PERMISSIONS = getAvailablePermissions()
@@ -70,6 +73,8 @@ type PlannedUser = {
 export default function AddOrganization() {
   const navigate = useNavigate()
   const { data: profile } = useProfile()
+  const { setIsFormActive, setFormType, setHasUserInteracted } = useFormContext()
+  const { attemptNavigation } = useNavigationGuard()
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1)
   const [organization, setOrganization] = useState<OrganizationForm>({
     name: '',
@@ -94,6 +99,70 @@ export default function AddOrganization() {
   const [managerPhoneErrors, setManagerPhoneErrors] = useState<Record<string, string | null>>({})
   const [organizationEmailValidationError, setOrganizationEmailValidationError] = useState<string | null>(null)
   const [organizationPasswordError, setOrganizationPasswordError] = useState<string | null>(null)
+
+  // Initialize form context for create form
+  useEffect(() => {
+    setFormType('create')
+    setIsFormActive(false) // Start inactive until user interacts
+    setHasUserInteracted(false)
+    
+    return () => {
+      setIsFormActive(false)
+      setFormType(null)
+      setHasUserInteracted(false)
+    }
+  }, [setIsFormActive, setFormType, setHasUserInteracted])
+
+  // Check if user has interacted with any input field
+  const hasAnyInput = 
+    organization.name.trim().length > 0 ||
+    organization.email.trim().length > 0 ||
+    organization.password.length > 0 ||
+    organization.profileImage !== null ||
+    managers.length > 0 ||
+    plannedUsers.length > 0 ||
+    organization.permissions.length > 0 ||
+    organization.features.length > 0 ||
+    organization.leadStatuses.length > 0
+
+  // Update form active state based on user interaction
+  useEffect(() => {
+    if (hasAnyInput) {
+      setHasUserInteracted(true)
+      setIsFormActive(true)
+    }
+  }, [hasAnyInput, setHasUserInteracted, setIsFormActive])
+
+  // Handle unsaved changes prompt
+  useUnsavedChangesPrompt({
+    active: hasAnyInput && !submitting && !createdSummary,
+    message: 'You have unsaved changes. What would you like to do?',
+    confirmText: 'Save Changes',
+    denyText: 'Discard Changes',
+    cancelText: 'Cancel',
+    icon: 'warning',
+    onConfirm: async (to, options) => {
+      // Trigger form submission
+      const formElement = document.querySelector('form') as HTMLFormElement | null
+      if (formElement) {
+        formElement.requestSubmit()
+      }
+      return false // Prevent navigation until form is submitted
+    },
+    onDeny: async (to, options) => {
+      // Reset form and navigate
+      setOrganization({ name: '', email: '', password: '', profileImage: null, permissions: [], features: [], leadStatuses: [] })
+      setManagers([])
+      setPlannedUsers([])
+      setStep(1)
+      setIsFormActive(false)
+      setHasUserInteracted(false)
+      const targetPath = typeof to === 'string' ? to : getRoleBasedRoute('/organizations', profile?.role)
+      navigate(targetPath, options)
+      return false
+    },
+    beforeUnload: true
+  })
 
   const trimmedOrganizationName = organization.name.trim()
   const trimmedOrganizationEmail = organization.email.trim()
@@ -371,7 +440,7 @@ export default function AddOrganization() {
       // Create organization using backend API (secure password hashing on backend)
       const orgResult = await UserService.createOrganization({
         name: organization.name.trim(),
-        email: organization.email.trim(),
+        email: organization.email.trim().toLowerCase(),
         password: organization.password,
         permissions: organization.permissions,
         features: organization.features,
@@ -391,7 +460,7 @@ export default function AddOrganization() {
           await sendOrganizationWelcomeNotification({
             organizationId: organizationId,
             organizationName: organization.name,
-            organizationEmail: organization.email,
+            organizationEmail: organization.email.trim().toLowerCase(),
             createdByUserId: actorId || '',
             createdByUserName: actorName || 'Administrator'
           })
@@ -446,7 +515,7 @@ export default function AddOrganization() {
 
         const sanitizedAgents = filledAgents.map((u) => ({
           name: u.name.trim(),
-          email: u.email.trim(),
+          email: u.email.trim().toLowerCase(),
           password: u.password ? u.password.trim() : '',
           phone: u.phone?.trim() || '',
           profileImage: u.profileImage ?? undefined
@@ -472,7 +541,7 @@ export default function AddOrganization() {
 
         const managerResult = await UserService.createManager({
           name: s.name.trim(),
-          email: s.email.trim(),
+          email: s.email.trim().toLowerCase(),
           password: s.password,
           phone: s.phone.trim(),
           organizationId,
@@ -486,7 +555,7 @@ export default function AddOrganization() {
 
         const createdAgentCount = managerResult.agents?.length ?? sanitizedAgents.length
 
-        createdManagers.push({ email: s.email, usersCreated: createdAgentCount })
+        createdManagers.push({ email: s.email.trim().toLowerCase(), usersCreated: createdAgentCount })
       }
       setCreatedSummary({ organizationId, managers: createdManagers })
       setResponseMsg({ type: 'success', text: 'Organization created successfully.' })
@@ -497,6 +566,8 @@ export default function AddOrganization() {
       // Reset form state
       setStep(1)
       setOrganization({ name: '', email: '', password: '', profileImage: null, permissions: [], features: [], leadStatuses: [] })
+      setIsFormActive(false)
+      setHasUserInteracted(false)
       setManagers([])
       setPlannedUsers([])
       
@@ -656,7 +727,7 @@ export default function AddOrganization() {
                   placeholder="Enter your email"
                   value={organization.email}
                   onChange={(e) => {
-                    const value = e.target.value
+                    const value = e.target.value.toLowerCase()
                     setOrganization((p) => ({ ...p, email: value }))
                     const emailValidationError = validateInputLength(value, 'email')
                     setOrganizationEmailValidationError(emailValidationError)
@@ -737,12 +808,23 @@ export default function AddOrganization() {
                       />
                     </label>
                   )}
-                  <p className="text-xs text-neutral-500">JPG or PNG • Up to 2MB • Shown on organization cards</p>
+                  <p className="text-xs text-neutral-500">JPG or PNG • Up to 250KB • Shown on organization cards</p>
                 </div>
               </div>
             </div>
 
-            <div className="mt-8 flex justify-end">
+            <div className="mt-8 flex justify-between">
+              <button
+                type="button"
+                onClick={async () => {
+                  const targetPath = getRoleBasedRoute('/organizations', profile?.role)
+                  await attemptNavigation(targetPath)
+                }}
+                className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
+              >
+                <i className="fas fa-times mr-2"></i>
+                Cancel
+              </button>
               <button
                 onClick={() => setStep(2)}
                 disabled={!canContinueFromStep1()}
@@ -829,6 +911,7 @@ export default function AddOrganization() {
 
             <div className="mt-8 flex justify-between">
               <button
+                type="button"
                 onClick={() => setStep(1)}
                 className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
               >
@@ -1033,6 +1116,7 @@ export default function AddOrganization() {
 
             <div className="mt-8 flex justify-between">
               <button
+                type="button"
                 onClick={() => setStep(2)}
                 className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
               >
@@ -1146,7 +1230,7 @@ export default function AddOrganization() {
                         placeholder="Enter your email"
                         value={s.email}
                         onChange={(e) => {
-                          const value = e.target.value
+                          const value = e.target.value.toLowerCase()
                           updateManager(s.id, { email: value })
                           const error = validateInputLength(value, 'email')
                           setManagerEmailErrors(prev => ({ ...prev, [s.id]: error }))
@@ -1308,13 +1392,14 @@ export default function AddOrganization() {
                 <span className="font-semibold">{managers.length}</span> Managers, <span className="font-semibold">{totalUsers}</span> Agents planned
               </div>
               <div className="flex space-x-3">
-                <button
-                  onClick={() => setStep(3)}
-                  className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
-                >
-                  <i className="fas fa-arrow-left mr-2"></i>
-                  Back
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setStep(3)}
+                    className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
+                  >
+                    <i className="fas fa-arrow-left mr-2"></i>
+                    Back
+                  </button>
                 <button
                   onClick={() => setStep(5)}
                   disabled={!teamValidation.valid}
@@ -1447,6 +1532,7 @@ export default function AddOrganization() {
 
             <div className="flex justify-between">
               <button
+                type="button"
                 onClick={() => setStep(4)}
                 className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
               >
@@ -1690,7 +1776,7 @@ function PlannedUsersEditor({
                       placeholder="Enter your email"
                       value={u.email}
                       autoComplete='off'
-                      onChange={(e) => updateRow(u.id, { email: e.target.value })}
+                      onChange={(e) => updateRow(u.id, { email: e.target.value.toLowerCase() })}
                       className={`w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 transition-colors duration-200 ${
                         emailError
                           ? 'border-error focus:ring-error focus:border-error'

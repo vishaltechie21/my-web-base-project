@@ -10,6 +10,7 @@ import type { Database } from '../../../supabase/types/database.types'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { useModule } from './module-context'
 import { useFeatures } from './FeatureProvider'
+import { useFormContext } from './FormContext'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../../types/user'
 
@@ -28,7 +29,13 @@ export default function AppLayout() {
   const { guardState, attemptNavigation } = useNavigationGuard()
   const { activeModule, switchToModule } = useModule()
   const { hasFeature } = useFeatures()
+  const { isFormActive, formType, hasUserInteracted } = useFormContext()
   const hasHRMSFeature = hasFeature('hrms')
+  
+  // Determine if sidebar/navbar should be disabled
+  const shouldDisableNavigation = isFormActive && (
+    formType === 'edit' || (formType === 'create' && hasUserInteracted)
+  )
 
   const updateUserFromSession = useCallback(() => {
     const savedSession = localStorage.getItem('user_session')
@@ -240,7 +247,7 @@ export default function AppLayout() {
         {/* Desktop Sidebar */}
         {activeModule === 'crm' && (
           <aside
-            className={`hidden ${isSidebarExpanded ? 'w-72' : 'w-20'} shrink-0 border-r bg-white/95 backdrop-blur-lg shadow-lg lg:block transition-all duration-300 relative overflow-visible`}
+            className={`hidden ${isSidebarExpanded ? 'w-72' : 'w-20'} shrink-0 border-r bg-white/95 backdrop-blur-lg shadow-lg lg:block transition-all duration-300 relative overflow-visible ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
             onMouseEnter={handleSidebarMouseEnter}
             onMouseLeave={handleSidebarMouseLeave}
           >
@@ -261,7 +268,7 @@ export default function AppLayout() {
         {/* HRMS Desktop Sidebar */}
         {activeModule === 'hrms' && (
           <aside
-            className={`hidden ${isSidebarExpanded ? 'w-72' : 'w-20'} shrink-0 border-r bg-white/95 backdrop-blur-lg shadow-lg lg:block transition-all duration-300 relative overflow-visible`}
+            className={`hidden ${isSidebarExpanded ? 'w-72' : 'w-20'} shrink-0 border-r bg-white/95 backdrop-blur-lg shadow-lg lg:block transition-all duration-300 relative overflow-visible ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
             onMouseEnter={handleSidebarMouseEnter}
             onMouseLeave={handleSidebarMouseLeave}
           >
@@ -354,12 +361,13 @@ export default function AppLayout() {
 
         {/* Main Content */}
         <main className="flex-1 flex flex-col min-h-0 overflow-hidden">
-          <div className="flex h-16 shrink-0 items-center justify-between border-b border-neutral-200 bg-white/95 backdrop-blur-lg px-3 lg:px-6 shadow-sm relative z-50 w-full">
+          <div className={`flex h-16 shrink-0 items-center justify-between border-b border-neutral-200 bg-white/95 backdrop-blur-lg px-3 lg:px-6 shadow-sm relative z-50 w-full ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}>
             <div className="flex items-center gap-3">
               <button
                 aria-label="Open sidebar"
                 className="rounded-lg p-3 hover:bg-neutral-100 lg:hidden transition-colors duration-200 cursor-pointer"
                 onClick={() => setSidebarOpen(true)}
+                disabled={shouldDisableNavigation}
               >
                 <i className="fa-solid fa-bars text-neutral-600 text-lg" aria-hidden></i>
               </button>

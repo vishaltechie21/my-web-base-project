@@ -3,6 +3,7 @@ import { AuthProvider } from './components/layout/AuthProvider'
 import { PermissionProvider } from './components/layout/PermissionProvider'
 import { FeatureProvider } from './components/layout/FeatureProvider'
 import { ModuleProvider } from './components/layout/ModuleProvider'
+import { FormProvider } from './components/layout/FormContext'
 import { ProtectedRoute } from './components/layout/ProtectedRoute'
 import { RoleGuard } from './components/layout/RoleGuard'
 import { FeatureGuard } from './components/layout/FeatureGuard'
@@ -95,7 +96,8 @@ export default function App() {
           <AuthProvider>
             <PermissionProvider>
               <FeatureProvider>
-                <ModuleProvider>
+                <FormProvider>
+                  <ModuleProvider>
                   <Routes>
                   <Route path="/" element={<RootRedirect />} />
                   <Route path="/login" element={<Login />} />
@@ -1052,7 +1054,8 @@ export default function App() {
                   </Route>
                   <Route path="*" element={<RoleBasedRedirect />} />
                 </Routes>
-                </ModuleProvider>
+                  </ModuleProvider>
+                </FormProvider>
               </FeatureProvider>
             </PermissionProvider>
           </AuthProvider>

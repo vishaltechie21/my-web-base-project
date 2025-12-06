@@ -8,6 +8,7 @@ import { createAutoTimelineEvent } from '../../utils/timelineUtils';
 import Swal from 'sweetalert2';
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
+import { useFormContext } from '../../components/layout/FormContext';
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validateTitleInput, validateCompanyInput, sanitizeTitleInput, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_COMPANY_LENGTH, MAX_ADDRESS_LENGTH, MAX_GENERAL_TEXT_LENGTH, MAX_PHONE_LENGTH, MAX_TITLE_LENGTH } from '../../utils/inputSanitizers';
 
 type LeadFormState = {
@@ -309,8 +310,8 @@ const LeadForm: React.FC = () => {
   const [errors, setErrors] = useState<FormErrors>({});
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [formSubmitted, setFormSubmitted] = useState(false);
-  const [isBlockingActive, setIsBlockingActive] = useState(true);
   const { data: me, loading: profileLoading } = useProfile();
+  const { setIsFormActive, setFormType, setHasUserInteracted } = useFormContext();
   const [phoneDuplicate, setPhoneDuplicate] = useState<DuplicateLeadInfo | null>(null);
   const [emailDuplicate, setEmailDuplicate] = useState<DuplicateLeadInfo | null>(null);
   const [checkingPhoneDuplicate, setCheckingPhoneDuplicate] = useState(false);
@@ -372,34 +373,59 @@ const LeadForm: React.FC = () => {
 
   const releaseAndNavigate = useCallback(
     (target: To | number, options?: NavigateOptions) => {
-      setIsBlockingActive(false);
+      setIsFormActive(false);
+      setHasUserInteracted(false);
       if (typeof target === 'number') {
         navigate(target);
       } else {
         navigate(target, options);
       }
     },
-    [navigate]
+    [navigate, setIsFormActive, setHasUserInteracted]
   );
 
   const { attemptNavigation } = useNavigationGuard('Please save or cancel the lead before navigating away.');
 
-  /**
-   * Handle browser navigation (refresh, close tab, etc.)
-   */
+  // Initialize form context for create form
   useEffect(() => {
-    const handleBeforeUnload = (e: BeforeUnloadEvent) => {
-      if (!isBlockingActive) return;
-      e.preventDefault();
-      e.returnValue = ''; // Required for Chrome
-      return ''; // Required for some browsers
-    };
-
-    window.addEventListener('beforeunload', handleBeforeUnload);
+    setFormType('create');
+    setIsFormActive(false); // Start inactive until user interacts
+    setHasUserInteracted(false);
+    
     return () => {
-      window.removeEventListener('beforeunload', handleBeforeUnload);
+      setIsFormActive(false);
+      setFormType(null);
+      setHasUserInteracted(false);
     };
-  }, [isBlockingActive]);
+  }, [setIsFormActive, setFormType, setHasUserInteracted]);
+
+  // Check if user has interacted with any input field (excluding default values)
+  const hasAnyInput = useMemo(() => {
+    // Check if any field differs from default state (excluding default dropdown values)
+    const defaultDropdownValues = {
+      priority: 'Normal',
+      status: 'Not Contacted'
+    };
+    
+    return Object.entries(form).some(([key, value]) => {
+      // Skip default dropdown values
+      if (key === 'priority' && value === defaultDropdownValues.priority) return false;
+      if (key === 'status' && value === defaultDropdownValues.status) return false;
+      
+      // Check if value is non-empty
+      if (value === null || value === undefined) return false;
+      if (typeof value === 'string' && value.trim().length > 0) return true;
+      return false;
+    });
+  }, [form]);
+
+  // Update form active state based on user interaction
+  useEffect(() => {
+    if (hasAnyInput) {
+      setHasUserInteracted(true);
+      setIsFormActive(true);
+    }
+  }, [hasAnyInput, setHasUserInteracted, setIsFormActive]);
 
   /**
    * Intercept navigation clicks (React Router NavLink and regular links)
@@ -467,10 +493,6 @@ const LeadForm: React.FC = () => {
       setFormSubmitted(false);
     }
 
-    if (!isBlockingActive) {
-      setIsBlockingActive(true);
-    }
-    
     // Clear duplicate errors when user changes phone or email
     if (key === 'phone') {
       setPhoneDuplicate(null);
@@ -795,12 +817,13 @@ const LeadForm: React.FC = () => {
     setPhoneDuplicate(null);
     setEmailDuplicate(null);
     setFormSubmitted(false);
-    setIsBlockingActive(false);
+    setIsFormActive(false);
+    setHasUserInteracted(false);
   };
 
   useUnsavedChangesPrompt({
-    active: isBlockingActive,
-    message: 'Please save or cancel the lead before navigating away.',
+    active: hasAnyInput && !isSubmitting && !formSubmitted,
+    message: 'You have unsaved changes. What would you like to do?',
     confirmText: 'Save Lead',
     denyText: 'Discard Changes',
     cancelText: 'Cancel',
@@ -818,28 +841,9 @@ const LeadForm: React.FC = () => {
       pendingNavigationRef.current = null;
       releaseAndNavigate(to, options);
       return false;
-    }
-  });
-
-  useEffect(() => {
-    const detail = isBlockingActive
-      ? { disabled: true, message: 'Please save or cancel the lead before navigating away.' }
-      : { disabled: false }
-
-    window.dispatchEvent(
-      new CustomEvent('lead-profile-edit-state-change', {
-        detail
-      })
-    )
-
-    return () => {
-      window.dispatchEvent(
-        new CustomEvent('lead-profile-edit-state-change', {
-          detail: { disabled: false }
-        })
-      )
-    }
-  }, [isBlockingActive])
+    },
+    beforeUnload: true
+  })
 
   /**
    * Handles form submission with proper error handling and early returns
@@ -997,7 +1001,8 @@ const LeadForm: React.FC = () => {
       setPhoneDuplicate(null);
       setEmailDuplicate(null);
       setFormSubmitted(true); // Mark form as submitted to prevent navigation blocking
-      setIsBlockingActive(false);
+      setIsFormActive(false);
+      setHasUserInteracted(false);
 
       // Reset submitting state immediately
       setIsSubmitting(false);
@@ -1673,7 +1678,14 @@ const LeadForm: React.FC = () => {
               </button>
               <button
                 type="button"
-                onClick={handleFormReset}
+                onClick={() => {
+                  if (hasAnyInput) {
+                    void attemptNavigation('/leads')
+                  } else {
+                    handleFormReset()
+                    navigate('/leads')
+                  }
+                }}
                 disabled={isSubmitting}
                 className="px-4 py-2 rounded border bg-white hover:bg-neutral-50 transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
               >

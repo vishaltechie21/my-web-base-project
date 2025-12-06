@@ -8,6 +8,8 @@ import { HrManagementService, type HrUser } from '../../../services/hrManagement
 import type { CrmUserProfile } from '../../../types/user'
 import type { OffboardingChecklist } from '../../../types/hrms'
 import Loader from '../../../components/Loader'
+import { useUnsavedChangesPrompt } from '../../../hooks/useUnsavedChangesPrompt'
+import { useNavigationGuard } from '../../../hooks/useNavigationGuard'
 
 type SelectableEmployee = CrmUserProfile & {
   department?: string | null
@@ -116,6 +118,49 @@ export default function CreateOffboarding() {
   const showNoEmployees = employees.length === 0
   const showNoChecklists = checklists.length === 0
 
+  // Track if form has any data
+  const hasFormData = useMemo(() => {
+    return formData.userId.trim().length > 0 ||
+      formData.checklistTemplateId.trim().length > 0 ||
+      formData.exitDate.trim().length > 0 ||
+      formData.exitReason.trim().length > 0 ||
+      formData.assignedHrId.trim().length > 0
+  }, [formData])
+
+  const { attemptNavigation } = useNavigationGuard('Please save or cancel the offboarding before navigating away.')
+
+  useUnsavedChangesPrompt({
+    active: hasFormData && !submitting,
+    message: 'You have unsaved changes. What would you like to do?',
+    confirmText: 'Save Changes',
+    denyText: 'Discard Changes',
+    cancelText: 'Cancel',
+    icon: 'warning',
+    onConfirm: async (to, options) => {
+      // Trigger form submission
+      const formElement = document.querySelector('form') as HTMLFormElement | null
+      if (formElement) {
+        formElement.requestSubmit()
+      }
+      return false // Prevent navigation until form is submitted
+    },
+    onDeny: async (to, options) => {
+      // Reset form and navigate
+      setFormData({
+        userId: '',
+        checklistTemplateId: '',
+        exitDate: '',
+        exitReason: '',
+        assignedHrId: ''
+      })
+      setError(null)
+      const targetPath = typeof to === 'string' ? to : '/hrms/offboarding'
+      navigate(targetPath, options)
+      return false
+    },
+    beforeUnload: true
+  })
+
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()
     setError(null)
@@ -155,7 +200,7 @@ export default function CreateOffboarding() {
       <div className="mb-8 flex items-center">
         <button
           type="button"
-          onClick={() => navigate('/hrms/offboarding')}
+          onClick={() => void attemptNavigation('/hrms/offboarding')}
           className="mr-4 text-neutral-600 hover:text-neutral-900"
         >
           <i className="fas fa-arrow-left text-xl"></i>
@@ -313,7 +358,7 @@ export default function CreateOffboarding() {
         <div className="mt-8 flex justify-end gap-4">
           <button
             type="button"
-            onClick={() => navigate('/hrms/offboarding')}
+            onClick={() => void attemptNavigation('/hrms/offboarding')}
             className="rounded-lg border border-neutral-300 px-6 py-3 text-neutral-700 hover:bg-neutral-50 transition-colors"
           >
             Cancel

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useProfile } from '../../../hooks/useProfile'
 import { OnboardingManagementService } from '../../../services/onboardingManagementService'
@@ -8,6 +8,8 @@ import type { HrUser } from '../../../services/hrManagementService'
 import type { CreateOnboardingData, EmploymentType, OnboardingSource, ProfileType } from '../../../types/hrms'
 import { sanitizeAlphabeticInput, MAX_NAME_LENGTH } from '../../../utils/inputSanitizers'
 import Loader from '../../../components/Loader'
+import { useUnsavedChangesPrompt } from '../../../hooks/useUnsavedChangesPrompt'
+import { useNavigationGuard } from '../../../hooks/useNavigationGuard'
 
 const PHONE_LENGTH = 10
 const AADHAAR_LENGTH = 12
@@ -128,6 +130,80 @@ export default function CreateOnboarding() {
     loadData()
   }, [profile])
 
+  // Track if form has any data (excluding default values)
+  const hasFormData = useMemo(() => {
+    // Default values that shouldn't trigger form active state
+    const defaultValues = {
+      employment_type: 'full_time',
+      source: 'portal',
+      role: 'agent'
+    }
+    
+    return Object.entries(formData).some(([key, value]) => {
+      // Skip default dropdown values
+      if (key === 'employment_type' && value === defaultValues.employment_type) return false
+      if (key === 'source' && value === defaultValues.source) return false
+      if (key === 'role' && value === defaultValues.role) return false
+      
+      // Check if value is non-empty
+      if (value === null || value === undefined) return false
+      if (typeof value === 'string' && value.trim().length > 0) return true
+      if (typeof value === 'number' && value > 0) return true
+      if (value instanceof File) return true
+      return false
+    })
+  }, [formData])
+
+  const { attemptNavigation } = useNavigationGuard('Please save or cancel the onboarding before navigating away.')
+
+  useUnsavedChangesPrompt({
+    active: hasFormData && !submitting,
+    message: 'You have unsaved changes. What would you like to do?',
+    confirmText: 'Save Changes',
+    denyText: 'Discard Changes',
+    cancelText: 'Cancel',
+    icon: 'warning',
+    onConfirm: async (to, options) => {
+      // Trigger form submission
+      const formElement = document.querySelector('form') as HTMLFormElement | null
+      if (formElement) {
+        formElement.requestSubmit()
+      }
+      return false // Prevent navigation until form is submitted
+    },
+    onDeny: async (to, options) => {
+      // Reset form and navigate
+      setFormData({
+        name: '',
+        email: '',
+        phone: '',
+        department: '',
+        employment_type: 'full_time',
+        salary: undefined,
+        hr_manager_id: '',
+        reporting_manager_id: '',
+        date_of_joining: '',
+        date_of_birth: '',
+        address: '',
+        aadhaar: '',
+        pan: '',
+        bank_account: '',
+        bank_ifsc: '',
+        emergency_contact_name: '',
+        emergency_contact_phone: '',
+        emergency_contact_relation: '',
+        source: 'portal',
+        role: 'agent',
+        profile_type: undefined
+      })
+      setError(null)
+      const targetPath = typeof to === 'string' ? to : '/hrms/onboarding'
+      navigate(targetPath, options)
+      return false
+    },
+    beforeUnload: true
+  })
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
@@ -237,7 +313,7 @@ export default function CreateOnboarding() {
       {/* Header */}
       <div className="mb-8 flex items-center">
         <button
-          onClick={() => navigate('/hrms/onboarding')}
+          onClick={() => void attemptNavigation('/hrms/onboarding')}
           className="mr-4 text-neutral-600 hover:text-neutral-900"
         >
           <i className="fas fa-arrow-left text-xl"></i>
@@ -733,7 +809,7 @@ export default function CreateOnboarding() {
         <div className="mt-8 flex justify-end gap-4">
           <button
             type="button"
-            onClick={() => navigate('/hrms/onboarding')}
+            onClick={() => void attemptNavigation('/hrms/onboarding')}
             className="px-6 py-3 border border-neutral-300 rounded-lg text-neutral-700 hover:bg-neutral-50 transition-colors"
           >
             Cancel

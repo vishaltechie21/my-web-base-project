@@ -1,10 +1,12 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../../hooks/useProfile'
 import { HrManagementService } from '../../../services/hrManagementService'
 import PasswordInput from '../../../components/PasswordInput'
 import { validatePasswordLength, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../../utils/inputSanitizers'
+import { useUnsavedChangesPrompt } from '../../../hooks/useUnsavedChangesPrompt'
+import { useNavigationGuard } from '../../../hooks/useNavigationGuard'
 
 interface FormState {
   name: string
@@ -31,6 +33,41 @@ export default function CreateHr() {
       navigate('/dashboard', { replace: true })
     }
   }, [profile, profileLoading, navigate])
+
+  // Track if form has any data
+  const hasFormData = useMemo(() => {
+    return form.name.trim().length > 0 ||
+      form.email.trim().length > 0 ||
+      form.password.trim().length > 0
+  }, [form])
+
+  const { attemptNavigation } = useNavigationGuard('Please save or cancel the HR user before navigating away.')
+
+  useUnsavedChangesPrompt({
+    active: hasFormData && !submitting,
+    message: 'You have unsaved changes. What would you like to do?',
+    confirmText: 'Save Changes',
+    denyText: 'Discard Changes',
+    cancelText: 'Cancel',
+    icon: 'warning',
+    onConfirm: async (to, options) => {
+      // Trigger form submission
+      const formElement = document.querySelector('form') as HTMLFormElement | null
+      if (formElement) {
+        formElement.requestSubmit()
+      }
+      return false // Prevent navigation until form is submitted
+    },
+    onDeny: async (to, options) => {
+      // Reset form and navigate
+      setForm(initialState)
+      setErrors({})
+      const targetPath = typeof to === 'string' ? to : '/org/hr/list'
+      navigate(targetPath, options)
+      return false
+    },
+    beforeUnload: true
+  })
 
   const validateForm = (): boolean => {
     const nextErrors: Partial<FormState> = {}
@@ -195,7 +232,7 @@ export default function CreateHr() {
           <div className="flex flex-col sm:flex-row gap-3 justify-end">
             <button
               type="button"
-              onClick={() => navigate('/org/hr/list')}
+              onClick={() => void attemptNavigation('/org/hr/list')}
               className="px-5 py-3 border border-neutral-200 text-neutral-700 rounded-lg hover:bg-neutral-50 transition-colors cursor-pointer"
             >
               Cancel

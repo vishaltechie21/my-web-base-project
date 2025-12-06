@@ -184,6 +184,97 @@ export function useNavigationGuard(defaultMessage: string = DEFAULT_MESSAGE) {
     [commitNavigation, waitForGuardToSettle]
   )
 
+  // Handle browser back/forward buttons
+  useEffect(() => {
+    if (!guardState.disabled) {
+      return
+    }
+
+    // Push a state to intercept back button
+    window.history.pushState({ guardActive: true }, '', window.location.href)
+
+    const handlePopState = async (event: PopStateEvent) => {
+      // Check if this is a guard-triggered popstate
+      if (event.state?.guardActive) {
+        // User is trying to go back - prevent it and show dialog
+        window.history.pushState({ guardActive: true }, '', window.location.href)
+        
+        const stateSnapshot = guardStateRef.current
+        const hasDecisionActions = Boolean(stateSnapshot.onConfirm || stateSnapshot.onDeny)
+
+        if (hasDecisionActions) {
+          const result = await Swal.fire({
+            title: 'Unsaved Changes',
+            text: stateSnapshot.message,
+            icon: stateSnapshot.icon,
+            showCancelButton: true,
+            showDenyButton: Boolean(stateSnapshot.onDeny),
+            confirmButtonText: stateSnapshot.confirmText || 'Save Changes',
+            denyButtonText: stateSnapshot.denyText || 'Discard Changes',
+            cancelButtonText: stateSnapshot.cancelText || 'Cancel',
+            confirmButtonColor: '#6366f1',
+            denyButtonColor: '#ef4444',
+            allowOutsideClick: false,
+            allowEscapeKey: false,
+            reverseButtons: true,
+            focusCancel: true,
+            didOpen: () => {
+              const container = document.querySelector('.swal2-container') as HTMLElement | null
+              if (container) {
+                container.style.zIndex = '10000'
+              }
+            }
+          })
+
+          if (result.isConfirmed) {
+            try {
+              if (stateSnapshot.onConfirm) {
+                await stateSnapshot.onConfirm(-1)
+                await waitForGuardToSettle()
+              }
+            } catch (error) {
+              console.error('Navigation guard confirm action failed:', error)
+              return
+            }
+            // Remove guard state and navigate back
+            window.history.replaceState(null, '', window.location.href)
+            window.history.back()
+            return
+          }
+
+          if (result.isDenied) {
+            try {
+              if (stateSnapshot.onDeny) {
+                await stateSnapshot.onDeny(-1)
+                await waitForGuardToSettle()
+              }
+            } catch (error) {
+              console.error('Navigation guard discard action failed:', error)
+              return
+            }
+            // Remove guard state and navigate back
+            window.history.replaceState(null, '', window.location.href)
+            window.history.back()
+            return
+          }
+          
+          // User cancelled - restore guard state
+          window.history.pushState({ guardActive: true }, '', window.location.href)
+        }
+      }
+    }
+
+    window.addEventListener('popstate', handlePopState)
+
+    return () => {
+      window.removeEventListener('popstate', handlePopState)
+      // Clean up guard state when guard is disabled
+      if (window.history.state?.guardActive) {
+        window.history.replaceState(null, '', window.location.href)
+      }
+    }
+  }, [guardState.disabled, waitForGuardToSettle])
+
   useEffect(() => {
     if (!guardState.disabled) {
       return
