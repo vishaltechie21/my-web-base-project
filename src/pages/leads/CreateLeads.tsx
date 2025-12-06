@@ -839,8 +839,12 @@ const LeadForm: React.FC = () => {
     onDeny: async (to, options) => {
       handleFormReset();
       pendingNavigationRef.current = null;
-      releaseAndNavigate(to, options);
-      return false;
+      
+      // Always navigate to leads list page (same behavior for browser back and page back button)
+      // This ensures browser back discard goes to leads list, not just one step back
+      releaseAndNavigate('/organization/leads?status=all', options);
+      // Return true to signal that navigation was handled, so guard doesn't call window.history.back()
+      return true;
     },
     beforeUnload: true
   })

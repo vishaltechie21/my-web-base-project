@@ -245,14 +245,21 @@ export function useNavigationGuard(defaultMessage: string = DEFAULT_MESSAGE) {
           if (result.isDenied) {
             try {
               if (stateSnapshot.onDeny) {
-                await stateSnapshot.onDeny(-1)
+                const navigationHandled = await stateSnapshot.onDeny(-1)
                 await waitForGuardToSettle()
+                // If onDeny returned true, it means navigation was already handled
+                // Don't call window.history.back() in that case
+                if (navigationHandled === true) {
+                  // Navigation was handled by onDeny, just clean up guard state
+                  window.history.replaceState(null, '', window.location.href)
+                  return
+                }
               }
             } catch (error) {
               console.error('Navigation guard discard action failed:', error)
               return
             }
-            // Remove guard state and navigate back
+            // Remove guard state and navigate back (only if navigation wasn't handled by onDeny)
             window.history.replaceState(null, '', window.location.href)
             window.history.back()
             return
