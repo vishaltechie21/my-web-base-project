@@ -7,6 +7,14 @@ import { NumberInput } from './NumberInput'
 import Swal from 'sweetalert2'
 import { supabase } from '../../supabase/lib/supabase'
 import UnitTimelineModal from './UnitTimelineModal'
+import {
+  validateUnitNumber,
+  validateUnitLocation,
+  validatePrice,
+  MAX_UNIT_NUMBER_LENGTH,
+  MAX_UNIT_LOCATION_LENGTH,
+  MAX_PRICE_LENGTH
+} from '../utils/inputSanitizers'
 
 interface PlotDetailsModalProps {
   isOpen: boolean
@@ -282,15 +290,50 @@ export default function PlotDetailsModal({
   }, [plot, isOpen, defaultUserName])
 
   const updateField = (field: string, value: string) => {
+    // specialized handling for price with blocking
+    if (field === 'price') {
+      if (value.length > MAX_PRICE_LENGTH) {
+        setErrors(prev => ({
+          ...prev,
+          price: `You have reached the maximum character limit for the price (${MAX_PRICE_LENGTH} digits)`
+        }))
+        return // Block update
+      }
+
+      // Show warning at limit
+      if (value.length === MAX_PRICE_LENGTH) {
+        setErrors(prev => ({
+          ...prev,
+          price: `You have reached the maximum character limit for the price (${MAX_PRICE_LENGTH} digits)`
+        }))
+      } else if (errors.price) {
+        setErrors(prev => ({ ...prev, price: undefined }))
+      }
+    }
+
     setFormData(prev => ({ ...prev, [field]: value }))
+
+    // Immediate validation for Unit Number
+    if (field === 'plot_number') {
+      if (value.length >= MAX_UNIT_NUMBER_LENGTH) {
+        setErrors(prev => ({
+          ...prev,
+          plot_number: `You have reached the maximum character limit for the unit number (${MAX_UNIT_NUMBER_LENGTH} characters)`
+        }))
+      } else if (errors.plot_number) {
+        setErrors(prev => ({ ...prev, plot_number: undefined }))
+      }
+    }
+    // Default error clearing for other fields (excluding price which is handled above)
+    else if (field !== 'price' && errors[field]) {
+      setErrors(prev => ({ ...prev, [field]: undefined }))
+    }
+
     if (field === 'hold_by') {
       setIsHoldByValid(isUserInOrg(value))
     }
     if (field === 'sold_by') {
       setIsSoldByValid(isUserInOrg(value))
-    }
-    if (errors[field]) {
-      setErrors(prev => ({ ...prev, [field]: undefined }))
     }
   }
 
@@ -320,23 +363,21 @@ export default function PlotDetailsModal({
     const unitNumber = formData.plot_number.trim()
     const unitLocationValue = unitLocation.trim()
 
-    if (!unitNumber) {
-      newErrors.plot_number = 'Unit number is required'
+    // Validate unit number
+    const unitNumberError = validateUnitNumber(unitNumber)
+    if (unitNumberError) {
+      newErrors.plot_number = unitNumberError
     } else {
-      const invalidPattern = /[^a-zA-Z0-9\s-]/ // allow alphanumeric, spaces, hyphen
-      if (invalidPattern.test(unitNumber)) {
-        newErrors.plot_number = 'Unit number can only contain letters, numbers, spaces, and hyphen (-)'
-      }
-
+      // Additional specific checks if sanitizer passes
       if (/[\s-]{2,}/.test(unitNumber)) {
         newErrors.plot_number = 'Unit number cannot contain repeated separators'
       }
     }
 
-    if (!unitLocationValue) {
-      newErrors.unit_location = 'Unit location is required'
-    } else if (!/[A-Za-z]/.test(unitLocationValue)) {
-      newErrors.unit_location = 'Unit location must include at least one alphabet'
+    // Validate unit location
+    const unitLocationError = validateUnitLocation(unitLocationValue)
+    if (unitLocationError) {
+      newErrors.unit_location = unitLocationError
     }
 
     if (formData.status === 'sold') {
@@ -386,10 +427,17 @@ export default function PlotDetailsModal({
     }
 
     // Validate price if provided
-    if (formData.price && isNaN(Number(formData.price))) {
-      newErrors.price = 'Price must be a valid number'
-    } else if (formData.price && Number(formData.price) < 0) {
-      newErrors.price = 'Price cannot be negative'
+    if (formData.price) {
+      if (isNaN(Number(formData.price))) {
+        newErrors.price = 'Price must be a valid number'
+      } else if (Number(formData.price) < 0) {
+        newErrors.price = 'Price cannot be negative'
+      } else {
+        const priceError = validatePrice(formData.price)
+        if (priceError) {
+          newErrors.price = priceError
+        }
+      }
     }
 
     // Validate dimensions and plot size (only if unit size is NOT "gaj")
@@ -541,7 +589,7 @@ export default function PlotDetailsModal({
       const lengthValue = length.trim() ? Number(length) : undefined
       const unitLocationValue = unitLocation.trim()
       // If plot size is in gaj, dimension unit must be ft (if dimensions are provided)
-      const dimensionUnitValue = (widthValue && lengthValue) 
+      const dimensionUnitValue = (widthValue && lengthValue)
         ? (plotSizeUnit === 'gaj' ? 'ft' : dimensionUnit)
         : undefined
       const isHoldStatus = formData.status === 'hold' || formData.status === 'strong_hold'
@@ -549,10 +597,10 @@ export default function PlotDetailsModal({
       const holdValidTillIso =
         isHoldStatus && formData.hold_valid_till
           ? (() => {
-              const holdDate = new Date(formData.hold_valid_till)
-              holdDate.setHours(23, 59, 59, 999)
-              return holdDate.toISOString()
-            })()
+            const holdDate = new Date(formData.hold_valid_till)
+            holdDate.setHours(23, 59, 59, 999)
+            return holdDate.toISOString()
+          })()
           : null
 
       if (plot) {
@@ -575,7 +623,7 @@ export default function PlotDetailsModal({
         await ProjectService.updatePlot(plot.id, updateData, profile)
         void Swal.fire({
           title: 'Success!',
-        text: 'Unit details updated successfully.',
+          text: 'Unit details updated successfully.',
           icon: 'success',
           confirmButtonText: 'OK'
         })
@@ -602,7 +650,7 @@ export default function PlotDetailsModal({
         await ProjectService.createPlot(projectId, createData, profile)
         void Swal.fire({
           title: 'Success!',
-        text: 'Unit created successfully.',
+          text: 'Unit created successfully.',
           icon: 'success',
           confirmButtonText: 'OK'
         })
@@ -726,12 +774,20 @@ export default function PlotDetailsModal({
                 type="text"
                 value={formData.plot_number}
                 onChange={(e) => updateField('plot_number', e.target.value)}
-                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
-                  errors.plot_number
-                    ? 'border-error focus:ring-error'
-                    : 'border-neutral-300 focus:ring-success'
-                }`}
-                placeholder="e.g., Unit No. 1, A-101"
+                onBlur={(e) => {
+                  const error = validateUnitNumber(e.target.value)
+                  if (error) {
+                    setErrors(prev => ({ ...prev, plot_number: error }))
+                  } else if (errors.plot_number) {
+                    setErrors(prev => ({ ...prev, plot_number: undefined }))
+                  }
+                }}
+                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.plot_number
+                  ? 'border-error focus:ring-error'
+                  : 'border-neutral-300 focus:ring-success'
+                  }`}
+                maxLength={MAX_UNIT_NUMBER_LENGTH}
+                placeholder={`e.g., Unit No. 1 (Max ${MAX_UNIT_NUMBER_LENGTH} chars)`}
                 required
                 disabled={submitting || isReadOnly}
                 readOnly={isReadOnly}
@@ -750,15 +806,30 @@ export default function PlotDetailsModal({
                 type="text"
                 value={unitLocation}
                 onChange={(e) => {
-                  setUnitLocation(e.target.value)
-                  if (errors.unit_location) {
+                  const val = e.target.value
+                  setUnitLocation(val)
+                  // Immediate validation for Unit Location
+                  if (val.length >= MAX_UNIT_LOCATION_LENGTH) {
+                    setErrors(prev => ({
+                      ...prev,
+                      unit_location: `You have reached the maximum character limit for the unit location (${MAX_UNIT_LOCATION_LENGTH} characters)`
+                    }))
+                  } else if (errors.unit_location) {
                     setErrors(prev => ({ ...prev, unit_location: undefined }))
                   }
                 }}
-                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
-                  errors.unit_location ? 'border-error focus:ring-error' : 'border-neutral-300 focus:ring-success'
-                }`}
-                placeholder="e.g., Near 30ft road, Shani Mandir"
+                onBlur={(e) => {
+                  const error = validateUnitLocation(e.target.value)
+                  if (error) {
+                    setErrors(prev => ({ ...prev, unit_location: error }))
+                  } else if (errors.unit_location) {
+                    setErrors(prev => ({ ...prev, unit_location: undefined }))
+                  }
+                }}
+                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.unit_location ? 'border-error focus:ring-error' : 'border-neutral-300 focus:ring-success'
+                  }`}
+                maxLength={MAX_UNIT_LOCATION_LENGTH}
+                placeholder={`e.g., Near 30ft road (Max ${MAX_UNIT_LOCATION_LENGTH} chars)`}
                 required
                 disabled={submitting || isReadOnly}
                 readOnly={isReadOnly}
@@ -779,11 +850,10 @@ export default function PlotDetailsModal({
               <select
                 value={formData.status}
                 onChange={(e) => updateField('status', e.target.value as PlotStatus)}
-                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
-                  errors.status
-                    ? 'border-error focus:ring-error'
-                    : 'border-neutral-300 focus:ring-success'
-                }`}
+                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.status
+                  ? 'border-error focus:ring-error'
+                  : 'border-neutral-300 focus:ring-success'
+                  }`}
                 required
                 disabled={submitting || isReadOnly}
               >
@@ -821,11 +891,10 @@ export default function PlotDetailsModal({
                   value={formData.hold_valid_till}
                   onChange={(e) => updateField('hold_valid_till', e.target.value)}
                   min={new Date().toISOString().slice(0, 10)}
-                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
-                    errors.hold_valid_till
-                      ? 'border-error focus:ring-error'
-                      : 'border-neutral-300 focus:ring-warning'
-                  }`}
+                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.hold_valid_till
+                    ? 'border-error focus:ring-error'
+                    : 'border-neutral-300 focus:ring-warning'
+                    }`}
                   disabled={submitting || isReadOnly}
                   required
                 />
@@ -848,11 +917,10 @@ export default function PlotDetailsModal({
                   type="text"
                   value={formData.sold_to}
                   onChange={(e) => updateField('sold_to', e.target.value)}
-                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
-                    errors.sold_to
-                      ? 'border-error focus:ring-error'
-                      : 'border-neutral-300 focus:ring-success'
-                  }`}
+                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.sold_to
+                    ? 'border-error focus:ring-error'
+                    : 'border-neutral-300 focus:ring-success'
+                    }`}
                   placeholder="Buyer name"
                   required={isSold}
                   disabled={submitting || isReadOnly}
@@ -893,11 +961,10 @@ export default function PlotDetailsModal({
                       setErrors(prev => ({ ...prev, plot_size: undefined, dimensions: undefined }))
                     }
                   }}
-                  className={`flex-1 px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
-                    errors.plot_size
-                      ? 'border-error focus:ring-error'
-                      : 'border-neutral-300 focus:ring-success'
-                  }`}
+                  className={`flex-1 px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.plot_size
+                    ? 'border-error focus:ring-error'
+                    : 'border-neutral-300 focus:ring-success'
+                    }`}
                   placeholder="e.g., 1200"
                   min="0"
                   step="0.01"
@@ -968,7 +1035,7 @@ export default function PlotDetailsModal({
                   </p>
                 </div>
               )}
-              
+
               {/* Dimensions Input Card */}
               <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4 space-y-4">
                 <div className="grid grid-cols-2 gap-4">
@@ -988,11 +1055,10 @@ export default function PlotDetailsModal({
                             setErrors(prev => ({ ...prev, width: undefined, dimensions: undefined }))
                           }
                         }}
-                        className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all ${
-                          errors.width
-                            ? 'border-error focus:ring-error bg-error-light/30'
-                            : 'border-neutral-300 focus:ring-primary focus:border-primary bg-white'
-                        }`}
+                        className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all ${errors.width
+                          ? 'border-error focus:ring-error bg-error-light/30'
+                          : 'border-neutral-300 focus:ring-primary focus:border-primary bg-white'
+                          }`}
                         placeholder="0.00"
                         min="0"
                         step="0.01"
@@ -1023,11 +1089,10 @@ export default function PlotDetailsModal({
                             setErrors(prev => ({ ...prev, length: undefined, dimensions: undefined }))
                           }
                         }}
-                        className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all ${
-                          errors.length
-                            ? 'border-error focus:ring-error bg-error-light/30'
-                            : 'border-neutral-300 focus:ring-primary focus:border-primary bg-white'
-                        }`}
+                        className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all ${errors.length
+                          ? 'border-error focus:ring-error bg-error-light/30'
+                          : 'border-neutral-300 focus:ring-primary focus:border-primary bg-white'
+                          }`}
                         placeholder="0.00"
                         min="0"
                         step="0.01"
@@ -1059,11 +1124,10 @@ export default function PlotDetailsModal({
                         }
                       }}
                       disabled={submitting || plotSizeUnit === 'gaj' || isReadOnly}
-                      className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all text-sm font-medium ${
-                        plotSizeUnit === 'gaj' || isReadOnly
-                          ? 'bg-neutral-100 border-neutral-300 cursor-not-allowed text-neutral-500' 
-                          : 'bg-white border-neutral-300 focus:ring-primary focus:border-primary text-neutral-700'
-                      }`}
+                      className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all text-sm font-medium ${plotSizeUnit === 'gaj' || isReadOnly
+                        ? 'bg-neutral-100 border-neutral-300 cursor-not-allowed text-neutral-500'
+                        : 'bg-white border-neutral-300 focus:ring-primary focus:border-primary text-neutral-700'
+                        }`}
                     >
                       {(plotSizeUnit === 'gaj' ? ['ft'] : DIMENSION_UNITS).map(unit => (
                         <option key={unit} value={unit}>
@@ -1103,11 +1167,18 @@ export default function PlotDetailsModal({
                 <NumberInput
                   value={formData.price}
                   onChange={(e) => updateField('price', e.target.value)}
-                  className={`w-full pl-8 pr-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
-                    errors.price
-                      ? 'border-error focus:ring-error'
-                      : 'border-neutral-300 focus:ring-success'
-                  }`}
+                  onBlur={(e) => {
+                    const error = validatePrice(e.target.value)
+                    if (error) {
+                      setErrors(prev => ({ ...prev, price: error }))
+                    } else if (errors.price) {
+                      setErrors(prev => ({ ...prev, price: undefined }))
+                    }
+                  }}
+                  className={`w-full pl-8 pr-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.price
+                    ? 'border-error focus:ring-error'
+                    : 'border-neutral-300 focus:ring-success'
+                    }`}
                   placeholder="0.00"
                   min="0"
                   step="0.01"
@@ -1263,9 +1334,8 @@ function UserSuggestionInput({
           placeholder={placeholder}
           disabled={disabled}
           autoComplete="off"
-          className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
-            error ? 'border-error focus:ring-error' : 'border-neutral-300 focus:ring-primary'
-          }`}
+          className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${error ? 'border-error focus:ring-error' : 'border-neutral-300 focus:ring-primary'
+            }`}
         />
         {isOpen && filtered.length > 0 && (
           <div className="absolute z-50 mt-1 w-full bg-white border border-neutral-200 rounded-lg shadow-lg max-h-40 overflow-auto">
