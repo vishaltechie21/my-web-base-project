@@ -62,7 +62,7 @@ export default function CreateProject() {
         const isInsufficient = currentCapacity < value
         const extraPercentage = currentCapacity > 0 && value > 0 ? ((currentCapacity - value) / value) * 100 : 0
         const isMuchLarger = extraPercentage > 50
-        
+
         // Always update if grid is insufficient, much larger, or not properly set
         if (isInsufficient || isMuchLarger || !prev.grid_rows || !prev.grid_cols || prev.grid_rows === 0 || prev.grid_cols === 0) {
           return {
@@ -98,8 +98,10 @@ export default function CreateProject() {
   // Sanitization functions
   const MAX_PROJECT_NAME_LENGTH = 50
   const MAX_DESCRIPTION_LENGTH = 100
-  const MAX_BLOCK_NAME_LENGTH = 50
+  const MAX_BLOCK_NAME_LENGTH = 30
   const MAX_ADDRESS_LENGTH = 200
+  const MAX_PLOTS = 9999
+  const MAX_UNIT_SERIES_LENGTH = 10
 
   /**
    * Sanitize project name - must contain at least one alphabet, max 50 characters
@@ -126,12 +128,19 @@ export default function CreateProject() {
   }
 
   /**
-   * Sanitize block name - must contain at least one alphabet, max 50 characters
+   * Sanitize block name - must contain at least one alphabet, max 30 characters
    */
   const sanitizeBlockName = (value: string): string => {
     // Allow alphanumeric and common block name characters
     const sanitized = value.replace(/[^A-Za-z0-9\s\-_]/g, '')
     return sanitized.slice(0, MAX_BLOCK_NAME_LENGTH)
+  }
+
+  /**
+   * Sanitize unit series - numeric only, max 10 digits
+   */
+  const sanitizeUnitSeries = (value: string): string => {
+    return value.replace(/\D/g, '').slice(0, MAX_UNIT_SERIES_LENGTH)
   }
 
   /**
@@ -145,8 +154,8 @@ export default function CreateProject() {
     if (!/[A-Za-z]/.test(trimmed)) {
       return 'Project name must contain at least one letter'
     }
-    if (trimmed.length > MAX_PROJECT_NAME_LENGTH) {
-      return `Project name must be at most ${MAX_PROJECT_NAME_LENGTH} characters`
+    if (value.length >= MAX_PROJECT_NAME_LENGTH) {
+      return `You have reached the maximum character limit for the project name (${MAX_PROJECT_NAME_LENGTH} characters)`
     }
     return null
   }
@@ -155,8 +164,8 @@ export default function CreateProject() {
    * Validate description - max 100 characters
    */
   const validateDescription = (value: string): string | null => {
-    if (value.length > MAX_DESCRIPTION_LENGTH) {
-      return `Description must be at most ${MAX_DESCRIPTION_LENGTH} characters`
+    if (value.length >= MAX_DESCRIPTION_LENGTH) {
+      return `You have reached the maximum character limit for the description (${MAX_DESCRIPTION_LENGTH} characters)`
     }
     return null
   }
@@ -172,6 +181,9 @@ export default function CreateProject() {
     if (!/[A-Za-z]/.test(trimmed)) {
       return 'Project address must contain at least one letter (alphabetic character). Numbers only are not allowed.'
     }
+    if (value.length >= MAX_ADDRESS_LENGTH) {
+      return `You have reached the maximum character limit for the address (${MAX_ADDRESS_LENGTH} characters)`
+    }
     return null
   }
 
@@ -186,34 +198,74 @@ export default function CreateProject() {
     if (!/[A-Za-z]/.test(trimmed)) {
       return 'Section name must contain at least one letter'
     }
-    if (trimmed.length > MAX_BLOCK_NAME_LENGTH) {
-      return `Section name must be at most ${MAX_BLOCK_NAME_LENGTH} characters`
+    if (value.length >= MAX_BLOCK_NAME_LENGTH) {
+      return `You have reached the maximum character limit for the section name (${MAX_BLOCK_NAME_LENGTH} characters)`
     }
     return null
   }
 
   const updateField = (field: keyof CreateProjectData, value: string | number) => {
     let sanitizedValue: string | number = value
-    
+
     // Apply sanitization based on field type
     if (typeof value === 'string') {
       if (field === 'name') {
         sanitizedValue = sanitizeProjectName(value)
+
+        // Immediate validation for max length
+        if (sanitizedValue.length >= MAX_PROJECT_NAME_LENGTH) {
+          setErrors(prev => ({ ...prev, name: `You have reached the maximum character limit for the project name (${MAX_PROJECT_NAME_LENGTH} characters)` }))
+        } else if (errors.name) {
+          // Clear error if below limit (other validations handle on blur)
+          setErrors(prev => {
+            const newErrors = { ...prev }
+            delete newErrors.name
+            return newErrors
+          })
+        }
       } else if (field === 'description') {
         sanitizedValue = sanitizeDescription(value)
+
+        // Immediate validation for max length
+        if (sanitizedValue.length >= MAX_DESCRIPTION_LENGTH) {
+          setErrors(prev => ({ ...prev, description: `You have reached the maximum character limit for the description (${MAX_DESCRIPTION_LENGTH} characters)` }))
+        } else if (errors.description) {
+          setErrors(prev => {
+            const newErrors = { ...prev }
+            delete newErrors.description
+            return newErrors
+          })
+        }
       } else if (field === 'address') {
         sanitizedValue = sanitizeProjectAddress(value)
+
+        // Immediate validation for max length
+        if (sanitizedValue.length >= MAX_ADDRESS_LENGTH) {
+          setErrors(prev => ({ ...prev, address: `You have reached the maximum character limit for the address (${MAX_ADDRESS_LENGTH} characters)` }))
+        } else if (errors.address) {
+          setErrors(prev => {
+            const newErrors = { ...prev }
+            delete newErrors.address
+            return newErrors
+          })
+        }
       }
     }
-    
+
     setFormData(prev => ({ ...prev, [field]: sanitizedValue }))
     if (!hasFormChanges) {
       setHasFormChanges(true)
     }
-    // Clear error when user starts typing
-    if (errors[field]) {
-      setErrors(prev => ({ ...prev, [field]: undefined }))
-    }
+    // Note: We no longer universally active-clear errors here to support the specific limit logic above
+    // But for fields NOT handled above or for general safety, we might want to be careful.
+    // The previous logic was:
+    // if (errors[field]) { setErrors(prev => ({ ...prev, [field]: undefined })) }
+    // We replaced this with specific handling per field above for the string fields which have limits.
+    // Number input handles its own errros in its onChange handler in the JSX.
+
+    // For safety, if it's NOT one of the fields we just handled with specific logic, currently only 'number_of_plots' remains which is handled in JSX.
+    // So we are safe. 
+
     // Reset formSubmitted flag when user makes changes
     if (formSubmitted) {
       setFormSubmitted(false)
@@ -243,8 +295,10 @@ export default function CreateProject() {
       newErrors.address = addressError
     }
 
-    if (!formData.number_of_plots || formData.number_of_plots < 1 || formData.number_of_plots === 0) {
+    if (!formData.number_of_plots || formData.number_of_plots < 1) {
       newErrors.number_of_plots = 'Number of units must be at least 1'
+    } else if (formData.number_of_plots > MAX_PLOTS) {
+      newErrors.number_of_plots = `Number of units cannot exceed ${MAX_PLOTS}`
     }
 
     if (hasBlocks) {
@@ -416,19 +470,46 @@ export default function CreateProject() {
 
   const handleBlockFieldChange = (field: keyof CreateBlockData, value: string | number) => {
     let sanitizedValue: string | number = value
-    
+
     // Apply sanitization for block name
     if (field === 'name' && typeof value === 'string') {
       sanitizedValue = sanitizeBlockName(value)
+
+      // Immediate validation for max length
+      if (sanitizedValue.length >= MAX_BLOCK_NAME_LENGTH) {
+        setBlockFormErrors(prev => ({ ...prev, name: `You have reached the maximum character limit for the section name (${MAX_BLOCK_NAME_LENGTH} characters)` }))
+      } else if (blockFormErrors.name) {
+        setBlockFormErrors(prev => {
+          const newErrors = { ...prev }
+          delete newErrors.name
+          return newErrors
+        })
+      }
+
+    } else if (field === 'plot_number_series_start' && typeof value === 'string') {
+      sanitizedValue = sanitizeUnitSeries(value)
+      // Immediate validation for max length
+      if (sanitizedValue.length >= MAX_UNIT_SERIES_LENGTH) {
+        setBlockFormErrors(prev => ({ ...prev, plot_number_series_start: `You have reached the maximum character limit for the unit series (${MAX_UNIT_SERIES_LENGTH} characters)` }))
+      } else if (blockFormErrors.plot_number_series_start) {
+        setBlockFormErrors(prev => {
+          const newErrors = { ...prev }
+          delete newErrors.plot_number_series_start
+          return newErrors
+        })
+      }
+    } else {
+      // For other fields (numbers), clear errors on change if they exist
+      if (blockFormErrors[field]) {
+        setBlockFormErrors(prev => ({ ...prev, [field]: undefined }))
+      }
     }
-    
+
     setBlockForm(prev => ({ ...prev, [field]: sanitizedValue }))
     if (!hasFormChanges) {
       setHasFormChanges(true)
     }
-    if (blockFormErrors[field]) {
-      setBlockFormErrors(prev => ({ ...prev, [field]: undefined }))
-    }
+
     if (blockSectionError) {
       setBlockSectionError(null)
     }
@@ -445,6 +526,8 @@ export default function CreateProject() {
 
     if (!blockForm.number_of_plots || blockForm.number_of_plots < 1) {
       newErrors.number_of_plots = 'Number of units must be at least 1'
+    } else if (blockForm.number_of_plots > MAX_PLOTS) {
+      newErrors.number_of_plots = `Number of units cannot exceed ${MAX_PLOTS}`
     }
 
     if (!blockForm.grid_rows || blockForm.grid_rows < 1) {
@@ -468,6 +551,10 @@ export default function CreateProject() {
           newErrors.grid_rows = `Grid is ${Math.round(extraPercentage)}% larger than needed. Suggested: ${suggested.rows}×${suggested.cols}`
         }
       }
+    }
+
+    if (blockForm.plot_number_series_start && blockForm.plot_number_series_start.length >= MAX_UNIT_SERIES_LENGTH) {
+      newErrors.plot_number_series_start = `You have reached the maximum character limit for the unit series (${MAX_UNIT_SERIES_LENGTH} characters)`
     }
 
     if (blocks.some(block => block.name.toLowerCase() === blockForm.name.trim().toLowerCase())) {
@@ -713,9 +800,6 @@ export default function CreateProject() {
                       {errors.address}
                     </p>
                   )}
-                  {!errors.address && formData.address.length >= MAX_ADDRESS_LENGTH && (
-                    <p className="text-xs text-error mt-1">max limit of char in address field is 200</p>
-                  )}
                   {!errors.address && formData.address.length < MAX_ADDRESS_LENGTH && (
                     <p className="text-xs text-neutral-500 mt-1">
                       Enter a proper address with street name, city, state, and ZIP code
@@ -741,11 +825,42 @@ export default function CreateProject() {
                       if (inputValue === '') {
                         updateField('number_of_plots', 0)
                       } else {
-                        const numValue = parseInt(inputValue, 10)
-                        // Allow 0 and positive numbers
-                        if (!isNaN(numValue) && numValue >= 0) {
-                          updateField('number_of_plots', numValue)
+                        // Limit to 4 characters first (since 9999 is max)
+                        if (inputValue.length > 4) {
+                          return
                         }
+                        const numValue = parseInt(inputValue, 10)
+                        // Allow 0 and positive numbers, but strictly enforce MAX_PLOTS
+                        if (!isNaN(numValue) && numValue >= 0) {
+                          if (numValue <= MAX_PLOTS) {
+                            updateField('number_of_plots', numValue)
+                            // Show error if limit reached
+                            if (numValue.toString().length >= 4 || numValue === MAX_PLOTS) {
+                              setErrors(prev => ({ ...prev, number_of_plots: `You have reached the maximum limit (${MAX_PLOTS})` }))
+                            } else {
+                              // Clear error if below limit
+                              setErrors(prev => {
+                                const newErrors = { ...prev }
+                                delete newErrors.number_of_plots
+                                return newErrors
+                              })
+                            }
+                          }
+                        }
+                      }
+                    }}
+                    onBlur={(e) => {
+                      const val = parseInt(e.target.value, 10)
+                      if (!isNaN(val) && val < 1) {
+                        setErrors(prev => ({ ...prev, number_of_plots: 'Number of units must be at least 1' }))
+                      } else if (!isNaN(val) && (val.toString().length >= 4 || val === MAX_PLOTS)) {
+                        setErrors(prev => ({ ...prev, number_of_plots: `You have reached the maximum limit (${MAX_PLOTS})` }))
+                      } else {
+                        setErrors(prev => {
+                          const newErrors = { ...prev }
+                          delete newErrors.number_of_plots
+                          return newErrors
+                        })
                       }
                     }}
                     min={0}
@@ -855,10 +970,47 @@ export default function CreateProject() {
                         <NumberInput
                           value={blockForm.number_of_plots || ''}
                           min={0}
-                          onChange={(e) => handleBlockNumberPlotsChange(Number(e.target.value))}
+                          onChange={(e) => {
+                            let inputValue = e.target.value
+                            // Limit to 4 characters first
+                            if (inputValue.length > 4) {
+                              inputValue = inputValue.slice(0, 4)
+                            }
+                            const val = Number(inputValue)
+                            if (!isNaN(val) && val >= 0) {
+                              if (val <= MAX_PLOTS) {
+                                handleBlockNumberPlotsChange(val)
+                                // Show error if limit reached
+                                if (val.toString().length >= 4 || val === MAX_PLOTS) {
+                                  setBlockFormErrors(prev => ({ ...prev, number_of_plots: `You have reached the maximum limit (${MAX_PLOTS})` }))
+                                } else {
+                                  // Clear error if below limit
+                                  setBlockFormErrors(prev => {
+                                    const newErrors = { ...prev }
+                                    delete newErrors.number_of_plots
+                                    return newErrors
+                                  })
+                                }
+                              }
+                            }
+                          }}
                           className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors.number_of_plots ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
                           placeholder="e.g., 10"
                           disabled={!formData.number_of_plots}
+                          onBlur={(e) => {
+                            const val = parseInt(e.target.value, 10)
+                            if (!isNaN(val) && val < 1) {
+                              setBlockFormErrors(prev => ({ ...prev, number_of_plots: 'Number of units must be at least 1' }))
+                            } else if (!isNaN(val) && (val.toString().length >= 4 || val === MAX_PLOTS)) {
+                              setBlockFormErrors(prev => ({ ...prev, number_of_plots: `You have reached the maximum limit (${MAX_PLOTS})` }))
+                            } else {
+                              setBlockFormErrors(prev => {
+                                const newErrors = { ...prev }
+                                delete newErrors.number_of_plots
+                                return newErrors
+                              })
+                            }
+                          }}
                         />
                         {blockFormErrors.number_of_plots && <p className="text-xs text-error mt-1">{blockFormErrors.number_of_plots}</p>}
                       </div>
@@ -941,11 +1093,42 @@ export default function CreateProject() {
                         <input
                           type="text"
                           value={blockForm.plot_number_series_start || ''}
-                          onChange={(e) => handleBlockFieldChange('plot_number_series_start', e.target.value)}
+                          onChange={(e) => {
+                            const val = e.target.value
+                            if (val.length <= MAX_UNIT_SERIES_LENGTH) {
+                              handleBlockFieldChange('plot_number_series_start', val)
+                              // Show error if limit reached
+                              if (val.length === MAX_UNIT_SERIES_LENGTH) {
+                                setBlockFormErrors(prev => ({ ...prev, plot_number_series_start: `You have reached the maximum character limit for the unit series (${MAX_UNIT_SERIES_LENGTH} characters)` }))
+                              } else {
+                                // Clear error if below limit
+                                setBlockFormErrors(prev => {
+                                  const newErrors = { ...prev }
+                                  delete newErrors.plot_number_series_start
+                                  return newErrors
+                                })
+                              }
+                            }
+                          }}
                           className="w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
                           placeholder="e.g., A-1, B-101"
                           disabled={!formData.number_of_plots}
+                          onBlur={(e) => {
+                            const value = e.target.value
+                            if (value.length >= MAX_UNIT_SERIES_LENGTH) {
+                              setBlockFormErrors(prev => ({ ...prev, plot_number_series_start: `You have reached the maximum character limit for the unit series (${MAX_UNIT_SERIES_LENGTH} characters)` }))
+                            } else {
+                              setBlockFormErrors(prev => {
+                                const newErrors = { ...prev }
+                                delete newErrors.plot_number_series_start
+                                return newErrors
+                              })
+                            }
+                          }}
                         />
+                        {blockFormErrors.plot_number_series_start && (
+                          <p className="text-xs text-error mt-1">{blockFormErrors.plot_number_series_start}</p>
+                        )}
                       </div>
 
                       <div className="md:col-span-2 flex flex-wrap gap-3">
