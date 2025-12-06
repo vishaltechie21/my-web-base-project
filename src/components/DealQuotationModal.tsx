@@ -3,11 +3,13 @@ import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
 import { ProjectService } from '../services/projectService'
+import { unitReleaseRequestService } from '../services/unitReleaseRequestService'
 import { QuotationExpiryService } from '../services/quotationExpiryService'
 import { useProfile } from '../hooks/useProfile'
 import { NumberInput } from './NumberInput'
 import { UnitSelectionList } from './UnitSelectionList'
 import { useFeatures } from './layout/FeatureProvider'
+import { formatDate } from '../utils/dateFormat'
 import type { Project, ProjectWithPlots, Plot } from '../types/project'
 import type { Json } from '../../supabase/types/database.types'
 
@@ -573,6 +575,9 @@ export default function DealQuotationModal({
         const unitValidationErrors: string[] = []
         const validUnits: string[] = []
         
+        // Check for pending release requests for all units at once
+        const pendingRequests = await unitReleaseRequestService.checkPendingReleaseRequests(selectedUnitIdsArray)
+        
         for (const unitId of selectedUnitIdsArray) {
           // Skip validation for existing negotiation unit if keeping it
           if (existingNegotiationUnit?.id === unitId && keepExistingUnit) {
@@ -580,6 +585,13 @@ export default function DealQuotationModal({
             continue
           }
           try {
+            // Check for pending release request
+            if (pendingRequests.has(unitId)) {
+              const request = pendingRequests.get(unitId)!
+              unitValidationErrors.push(`Unit ${request.plot_number}: Has pending release request (${request.reason})`)
+              continue
+            }
+
             // Fetch latest unit data to check status
             const { data: unitData, error: unitFetchError } = await supabase
               .from('plots')
@@ -736,9 +748,25 @@ export default function DealQuotationModal({
 
       // Create timeline event
       try {
-        let description = `Deal stage changed from "${oldStage}" to "Quotation" by ${userName}. Project: ${selectedProject.name}. Quotation Amount: ₹${Number(quotationAmount).toLocaleString('en-IN')}. Quotation Date: ${formattedQuotationDate}.`
+        // Format dates to DD/MM/YYYY for description
+        const formatDateForDescription = (dateStr: string): string => {
+          if (!dateStr) return dateStr
+          // If already in YYYY-MM-DD format, convert to DD/MM/YYYY
+          if (dateStr.includes('-') && dateStr.match(/^\d{4}-\d{2}-\d{2}/)) {
+            const [year, month, day] = dateStr.split('-')
+            return `${day}/${month}/${year}`
+          }
+          // Otherwise, try to format using formatDate utility
+          try {
+            return formatDate(new Date(dateStr))
+          } catch {
+            return dateStr
+          }
+        }
+
+        let description = `Deal stage changed from "${oldStage}" to "Quotation" by ${userName}. Project: ${selectedProject.name}. Quotation Amount: ₹${Number(quotationAmount).toLocaleString('en-IN')}. Quotation Date: ${formatDateForDescription(formattedQuotationDate)}.`
         if (formattedExpiryDate) {
-          description += ` Expiry Date: ${formattedExpiryDate}.`
+          description += ` Expiry Date: ${formatDateForDescription(formattedExpiryDate)}.`
         }
         if (hasInventoryFeature && selectedUnitIdsArray.length > 0) {
           // Get unit numbers for selected units
@@ -833,12 +861,28 @@ export default function DealQuotationModal({
         // Add note with quotation details
         if (eventId) {
           try {
+            // Format dates to DD/MM/YYYY for note content
+            const formatDateForNote = (dateStr: string): string => {
+              if (!dateStr) return dateStr
+              // If already in YYYY-MM-DD format, convert to DD/MM/YYYY
+              if (dateStr.includes('-') && dateStr.match(/^\d{4}-\d{2}-\d{2}/)) {
+                const [year, month, day] = dateStr.split('-')
+                return `${day}/${month}/${year}`
+              }
+              // Otherwise, try to format using formatDate utility
+              try {
+                return formatDate(new Date(dateStr))
+              } catch {
+                return dateStr
+              }
+            }
+
             let noteContent = `Quotation Details:\n`
             noteContent += `• Project: ${selectedProject.name}\n`
             noteContent += `• Amount: ₹${Number(quotationAmount).toLocaleString('en-IN')}\n`
-            noteContent += `• Date: ${formattedQuotationDate}\n`
+            noteContent += `• Date: ${formatDateForNote(formattedQuotationDate)}\n`
             if (formattedExpiryDate) {
-              noteContent += `• Expiry Date: ${formattedExpiryDate}\n`
+              noteContent += `• Expiry Date: ${formatDateForNote(formattedExpiryDate)}\n`
             }
             if (hasInventoryFeature && selectedUnitIdsArray.length > 0) {
               // Get unit numbers for selected units

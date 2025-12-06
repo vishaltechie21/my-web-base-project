@@ -3,6 +3,7 @@ import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
 import { ProjectService } from '../services/projectService'
+import { unitReleaseRequestService } from '../services/unitReleaseRequestService'
 import { NumberInput } from './NumberInput'
 import { useFeatures } from './layout/FeatureProvider'
 import { useProfile } from '../hooks/useProfile'
@@ -402,6 +403,22 @@ export default function DealClosedWonModal({
             html: `The following units are already marked as sold:<br>${alreadySoldUnits
               .map(unit => unit.plot_number || unit.id)
               .join(', ')}`,
+            icon: 'warning',
+            didOpen: bringSwalToFront
+          })
+          setIsSaving(false)
+          return
+        }
+
+        // Check for pending release requests
+        const pendingRequests = await unitReleaseRequestService.checkPendingReleaseRequests(soldUnitIds)
+        if (pendingRequests.size > 0) {
+          const affectedUnits = Array.from(pendingRequests.values())
+            .map(req => `${req.plot_number} (${req.reason})`)
+            .join('<br>')
+          await Swal.fire({
+            title: 'Cannot Sell Units',
+            html: `The following units have pending release requests and cannot be sold:<br>${affectedUnits}<br><br>Please wait for the release request to be processed.`,
             icon: 'warning',
             didOpen: bringSwalToFront
           })
