@@ -1,7 +1,7 @@
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
 import type { CrmUserProfile } from '../../types/user'
 import type { Database } from '../../../supabase/types/database.types'
-import { formatDate } from '../../utils/dateFormat'
+import { formatDate, formatDatePreserveInput } from '../../utils/dateFormat'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 
@@ -108,7 +108,7 @@ export default function LeadUnitHoldCard({
           <p>
             Hold Till:{' '}
             <span className="font-semibold text-neutral-800">
-              {unit.holdValidTill ? formatDate(unit.holdValidTill) : 'Not Set'}
+              {unit.holdValidTill ? formatDatePreserveInput(unit.holdValidTill) : 'Not Set'}
             </span>
           </p>
         </div>

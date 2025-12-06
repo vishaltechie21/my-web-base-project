@@ -10,6 +10,7 @@ import { NumberInput } from './NumberInput'
 import { UnitSelectionList } from './UnitSelectionList'
 import { useFeatures } from './layout/FeatureProvider'
 import { formatDate } from '../utils/dateFormat'
+import { validateNotesInput, sanitizeNotesInput } from '../utils/inputSanitizers'
 import type { Project, ProjectWithPlots, Plot } from '../types/project'
 import type { Json } from '../../supabase/types/database.types'
 
@@ -61,12 +62,21 @@ export default function DealQuotationModal({
   const [quotationDate, setQuotationDate] = useState('')
   const [expiryDate, setExpiryDate] = useState('')
   const [notes, setNotes] = useState('')
+  const [notesError, setNotesError] = useState<string | null>(null)
   const [isSaving, setIsSaving] = useState(false)
   const [loadingProjects, setLoadingProjects] = useState(false)
   const [loadingUnits, setLoadingUnits] = useState(false)
   const [existingNegotiationUnit, setExistingNegotiationUnit] = useState<Plot | null>(null)
   const [keepExistingUnit, setKeepExistingUnit] = useState(true)
   const [previousUnitIds, setPreviousUnitIds] = useState<Set<string>>(new Set())
+  const [initialValues, setInitialValues] = useState<{
+    projectId: string
+    amount: string
+    date: string
+    expiryDate: string
+    notes: string
+    unitIds: Set<string>
+  } | null>(null)
 
   useEffect(() => {
     if (isOpen && profile) {
@@ -96,9 +106,11 @@ export default function DealQuotationModal({
       setQuotationDate('')
       setExpiryDate('')
       setNotes('')
+      setNotesError(null)
       setExistingNegotiationUnit(null)
       setKeepExistingUnit(true)
       setPreviousUnitIds(new Set())
+      setInitialValues(null)
     }
   }, [isOpen, profile, currentPlotId])
 
@@ -181,6 +193,33 @@ export default function DealQuotationModal({
     [filteredUnits, selectedUnitIds]
   )
 
+  // Check if values have changed from initial values
+  const hasValuesChanged = useMemo(() => {
+    if (!initialValues) return true // If no initial values, allow save
+
+    const currentProjectId = selectedProjectId
+    const currentAmount = quotationAmount
+    const currentDate = quotationDate
+    const currentExpiryDate = expiryDate
+    const currentNotes = notes.trim()
+    const currentUnitIds = selectedUnitIds
+
+    // Compare all values
+    const projectChanged = currentProjectId !== initialValues.projectId
+    const amountChanged = currentAmount !== initialValues.amount
+    const dateChanged = currentDate !== initialValues.date
+    const expiryChanged = currentExpiryDate !== initialValues.expiryDate
+    const notesChanged = currentNotes !== initialValues.notes
+    
+    // Compare unit IDs (Set comparison)
+    const unitIdsChanged = 
+      currentUnitIds.size !== initialValues.unitIds.size ||
+      Array.from(currentUnitIds).some(id => !initialValues.unitIds.has(id)) ||
+      Array.from(initialValues.unitIds).some(id => !currentUnitIds.has(id))
+
+    return projectChanged || amountChanged || dateChanged || expiryChanged || notesChanged || unitIdsChanged
+  }, [initialValues, selectedProjectId, quotationAmount, quotationDate, expiryDate, notes, selectedUnitIds])
+
   const handleUnitToggle = (unitId: string) => {
     const newSelectedIds = new Set(selectedUnitIds)
     if (newSelectedIds.has(unitId)) {
@@ -241,6 +280,112 @@ export default function DealQuotationModal({
       console.error('Error loading existing negotiation unit:', error)
       setExistingNegotiationUnit(null)
       setKeepExistingUnit(true)
+    }
+  }
+
+  const loadInitialValues = async (fetchedProjects?: Project[]) => {
+    if (!hasInventoryFeature) {
+      // For non-inventory mode, just track project and amount
+      try {
+        const { data: currentLead } = await supabase
+          .from('leads')
+          .select('project_interested, deal_value')
+          .eq('id', leadId)
+          .single()
+
+        let initialProjectId = ''
+        if (currentLead?.project_interested && fetchedProjects) {
+          const project = fetchedProjects.find(p => p.name === currentLead.project_interested)
+          if (project) {
+            initialProjectId = project.id
+          }
+        }
+
+        setInitialValues({
+          projectId: initialProjectId,
+          amount: currentLead?.deal_value ? String(currentLead.deal_value) : '',
+          date: '',
+          expiryDate: '',
+          notes: '',
+          unitIds: new Set()
+        })
+      } catch (error) {
+        console.error('Error loading initial values:', error)
+        setInitialValues(null)
+      }
+      return
+    }
+
+    try {
+      // Get quotation timeline event for existing data
+      const events = await timelineService.getLeadTimelineEvents(leadId)
+      const quotationEvent = events.find(
+        (event) =>
+          event.title === 'Deal Stage Changed to Quotation' &&
+          event.metadata &&
+          typeof event.metadata === 'object' &&
+          'new_stage' in event.metadata &&
+          event.metadata.new_stage === 'Quotation'
+      )
+
+      let initialProjectId = ''
+      let initialAmount = ''
+      let initialDate = ''
+      let initialExpiryDate = ''
+      let initialNotes = ''
+      let initialUnitIds = new Set<string>()
+
+      if (quotationEvent?.metadata && typeof quotationEvent.metadata === 'object') {
+        const metadata = quotationEvent.metadata as Record<string, unknown>
+        
+        // Get project
+        const projectName = metadata.project_name as string | undefined
+        if (projectName && fetchedProjects) {
+          const project = fetchedProjects.find(p => p.name === projectName)
+          if (project) {
+            initialProjectId = project.id
+          }
+        }
+
+        // Get amount and dates
+        initialAmount = metadata.quotation_amount ? String(metadata.quotation_amount) : ''
+        initialDate = metadata.quotation_date ? String(metadata.quotation_date) : ''
+        initialExpiryDate = metadata.expiry_date ? String(metadata.expiry_date) : ''
+        initialNotes = metadata.notes ? String(metadata.notes) : ''
+
+        // Get unit IDs
+        const unitIds = metadata.selected_unit_ids as string[] | undefined
+        if (unitIds && unitIds.length > 0) {
+          initialUnitIds = new Set(unitIds)
+        }
+      } else {
+        // If no quotation event, use current lead values
+        const { data: currentLead } = await supabase
+          .from('leads')
+          .select('project_interested, deal_value')
+          .eq('id', leadId)
+          .single()
+
+        if (currentLead?.project_interested && fetchedProjects) {
+          const project = fetchedProjects.find(p => p.name === currentLead.project_interested)
+          if (project) {
+            initialProjectId = project.id
+          }
+        }
+        initialAmount = currentLead?.deal_value ? String(currentLead.deal_value) : ''
+      }
+
+      setInitialValues({
+        projectId: initialProjectId,
+        amount: initialAmount,
+        date: initialDate,
+        expiryDate: initialExpiryDate,
+        notes: initialNotes,
+        unitIds: initialUnitIds
+      })
+    } catch (error) {
+      console.error('Error loading initial values:', error)
+      setInitialValues(null)
     }
   }
 
@@ -332,6 +477,9 @@ export default function DealQuotationModal({
       // After projects are loaded, load previous quotation units
       // This ensures we can find the project for previous units
       await loadPreviousQuotationUnits(fetchedProjects)
+
+      // Load initial values for comparison
+      await loadInitialValues(fetchedProjects)
     } catch (error) {
       console.error('Error loading projects:', error)
       await Swal.fire({
@@ -694,7 +842,7 @@ export default function DealQuotationModal({
                 status: 'hold',
                 hold_by: userName,
                 hold_valid_till: formattedExpiryDate
-                  ? new Date(`${formattedExpiryDate}T23:59:59Z`).toISOString()
+                  ? new Date(`${formattedExpiryDate}T00:00:00Z`).toISOString()
                   : null
               },
               profile
@@ -828,7 +976,7 @@ export default function DealQuotationModal({
                     unit.id,
                     {
                       hold_valid_till: formattedExpiryDate
-                        ? new Date(`${formattedExpiryDate}T23:59:59Z`).toISOString()
+                        ? new Date(`${formattedExpiryDate}T00:00:00Z`).toISOString()
                         : null
                     },
                     profile
@@ -956,6 +1104,7 @@ export default function DealQuotationModal({
     setQuotationDate('')
     setExpiryDate('')
     setNotes('')
+    setNotesError(null)
     onClose()
   }
 
@@ -1264,12 +1413,29 @@ export default function DealQuotationModal({
             </label>
             <textarea
               value={notes}
-              onChange={(e) => setNotes(e.target.value)}
+              onChange={(e) => {
+                const sanitized = sanitizeNotesInput(e.target.value)
+                setNotes(sanitized)
+                const error = validateNotesInput(sanitized)
+                setNotesError(error)
+              }}
+              onBlur={() => {
+                const error = validateNotesInput(notes)
+                setNotesError(error)
+              }}
               placeholder="Add any additional notes about the quotation..."
               rows={4}
-              className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary resize-none"
+              className={`w-full px-4 py-2 border-2 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary resize-none ${
+                notesError ? 'border-error' : 'border-primary'
+              }`}
             />
-            <p className="mt-1 text-xs text-neutral-500">Additional notes or remarks</p>
+            {notesError ? (
+              <p className="mt-1 text-xs text-error">{notesError}</p>
+            ) : (
+              <p className="mt-1 text-xs text-neutral-500">
+                Additional notes or remarks (max 100 words, must contain at least one alphabet)
+              </p>
+            )}
           </div>
 
           {/* Stage Display (Read-only) */}
@@ -1300,7 +1466,7 @@ export default function DealQuotationModal({
           </button>
           <button
             onClick={handleSave}
-            disabled={isSaving || !selectedProjectId || !quotationAmount || !quotationDate || loadingProjects}
+            disabled={isSaving || !selectedProjectId || !quotationAmount || !quotationDate || loadingProjects || !hasValuesChanged}
             className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center cursor-pointer"
           >
             {isSaving ? (
