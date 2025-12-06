@@ -8,7 +8,7 @@ import { createAutoTimelineEvent } from '../../utils/timelineUtils';
 import Swal from 'sweetalert2';
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
-import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_COMPANY_LENGTH, MAX_ADDRESS_LENGTH, MAX_GENERAL_TEXT_LENGTH, MAX_PHONE_LENGTH } from '../../utils/inputSanitizers';
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validateTitleInput, validateCompanyInput, sanitizeTitleInput, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_COMPANY_LENGTH, MAX_ADDRESS_LENGTH, MAX_GENERAL_TEXT_LENGTH, MAX_PHONE_LENGTH, MAX_TITLE_LENGTH } from '../../utils/inputSanitizers';
 
 type LeadFormState = {
   id: string;
@@ -500,8 +500,8 @@ const LeadForm: React.FC = () => {
             if (v && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v)) next[key] = 'Please enter a valid secondary email'; else delete next[key];
             break;
           }
-          case 'company': { const msg = validateInputLength(value, 'company'); if (msg) next[key] = msg; else delete next[key]; break; }
-          case 'title': { const msg = validateInputLength(value, 'text'); if (msg) next[key] = msg; else delete next[key]; break; }
+          case 'company': { const msg = validateCompanyInput(value); if (msg) next[key] = msg; else delete next[key]; break; }
+          case 'title': { const msg = validateTitleInput(value, value, MAX_TITLE_LENGTH); if (msg) next[key] = msg; else delete next[key]; break; }
           case 'street': { const msg = validateInputLength(value, 'address'); if (msg) next[key] = msg; else if (value.trim() && !/[A-Za-z]/.test(value.trim())) next[key] = 'Street must include alphabetic characters'; else delete next[key]; break; }
           case 'city': { const msg = validateInputLength(value, 'text'); if (msg) next[key] = msg; else if (value.trim() && !/^[A-Za-z\s]+$/.test(value.trim())) next[key] = 'City can contain only alphabets and spaces'; else delete next[key]; break; }
           case 'state': { const msg = validateInputLength(value, 'text'); if (msg) next[key] = msg; else if (value.trim() && !/^[A-Za-z\s]+$/.test(value.trim())) next[key] = 'State can contain only alphabets and spaces'; else delete next[key]; break; }
@@ -1146,9 +1146,9 @@ const LeadForm: React.FC = () => {
                     value={form.title}
                     onChange={(e) => {
                       const original = e.target.value
-                      const truncated = original.slice(0, MAX_GENERAL_TEXT_LENGTH)
-                      updateField('title', truncated)
-                      const msg = validateInputLength(truncated, 'text')
+                      const sanitized = sanitizeTitleInput(original)
+                      updateField('title', sanitized)
+                      const msg = validateTitleInput(sanitized, original, MAX_TITLE_LENGTH)
                       setErrors(prev => {
                         const next = { ...prev }
                         if (msg) next.title = msg; else delete next.title
@@ -1156,7 +1156,7 @@ const LeadForm: React.FC = () => {
                       })
                     }}
                     placeholder="e.g., CEO, Director, Manager"
-                    maxLength={MAX_GENERAL_TEXT_LENGTH}
+                    maxLength={MAX_TITLE_LENGTH}
                     className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors ${errors.title ? 'border-error focus:ring-error/20 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'}`}
                     aria-invalid={!!errors.title}
                     aria-describedby={errors.title ? 'title-error' : undefined}
@@ -1180,7 +1180,7 @@ const LeadForm: React.FC = () => {
                       const original = e.target.value
                       const truncated = original.slice(0, MAX_COMPANY_LENGTH)
                       updateField('company', truncated)
-                      const msg = validateInputLength(truncated, 'company')
+                      const msg = validateCompanyInput(truncated, original)
                       setErrors(prev => {
                         const next = { ...prev }
                         if (msg) next.company = msg; else delete next.company
