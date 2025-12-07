@@ -120,9 +120,15 @@ export default function CreateAssignmentRule() {
       setSelectedIndividualAgents([]);
       setExcludedAgents([]);
       setRuleErrors({});
+      setIsFormActive(false);
+      setHasUserInteracted(false);
       pendingNavigationRef.current = null;
-      navigateWithGuardRelease(to, options);
-      return false;
+      
+      // Always navigate to lead management page (same behavior for browser back and page back button)
+      // This ensures browser back discard goes to lead management, not just one step back
+      navigateWithGuardRelease('/lead-management', options);
+      // Return true to signal that navigation was handled, so guard doesn't call window.history.back()
+      return true;
     },
     beforeUnload: true
   })
