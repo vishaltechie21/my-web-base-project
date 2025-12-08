@@ -853,13 +853,58 @@ export default function DealNegotiationPlotModal({
       // Create timeline event
       try {
         const holdLabel = holdStatus === 'hold' ? 'Hold' : 'Strong Hold'
-        const unitNumbers = unitsData.map(unit => unit.plot_number)
+        
+        // Fetch project and block names for all units
+        const unitDescriptions: string[] = []
+        for (const unit of unitsData) {
+          let projectName = 'Unknown Project'
+          if (unit.project_id) {
+            try {
+              const { data: projectData } = await supabase
+                .from('projects')
+                .select('name')
+                .eq('id', unit.project_id)
+                .single()
+              if (projectData?.name) {
+                projectName = projectData.name
+              }
+            } catch (e) {
+              console.error('Error fetching project name:', e)
+            }
+          }
+          
+          let blockName: string | null = null
+          if (unit.block_id) {
+            try {
+              const { data: blockData } = await supabase
+                .from('blocks')
+                .select('name')
+                .eq('id', unit.block_id)
+                .single()
+              if (blockData?.name) {
+                blockName = blockData.name
+              }
+            } catch (e) {
+              console.error('Error fetching block name:', e)
+            }
+          }
+          
+          // Format: Unit A-1 (Project Name, Section Name) or Unit A-1 (Project Name)
+          let unitDesc = unit.plot_number
+          if (blockName) {
+            unitDesc = `${unit.plot_number} (${projectName}, ${blockName})`
+          } else {
+            unitDesc = `${unit.plot_number} (${projectName})`
+          }
+          unitDescriptions.push(unitDesc)
+        }
+        
         const eventId = await timelineService.createTimelineEvent({
           lead_id: leadId,
           event_type: 'status_change',
           event_subtype: 'status_updated',
           title: 'Deal Moved to Negotiation',
-          description: `Deal stage changed from "${oldStage}" to "Negotiation" by ${userName}. ${unitNumbers.length === 1 ? `Unit ${unitNumbers[0]} is` : `Units ${unitNumbers.join(', ')} are`} now on ${holdLabel} by ${holdBy}. Hold expires on ${formatDate(new Date(holdExpiryDate))}.`,
+          description: `Deal stage changed from "${oldStage}" to "Negotiation" by ${userName}. ${unitDescriptions.length === 1 ? `Unit ${unitDescriptions[0]} is` : `Units ${unitDescriptions.join(', ')} are`} now on ${holdLabel} by ${holdBy}. Hold expires on ${formatDate(new Date(holdExpiryDate))}.`,
           metadata: {
             old_stage: oldStage,
             new_stage: 'Negotiation',
@@ -888,11 +933,14 @@ export default function DealNegotiationPlotModal({
 
         if (eventId) {
           try {
+            // Create unit descriptions with project and block info for the note
+            const unitNoteDescriptions = unitDescriptions.map(desc => `• ${desc}`)
+            
             await timelineService.addTimelineNote({
               event_id: eventId,
               content: [
                 'Units reserved for negotiation:',
-                ...unitsData.map(unit => `• ${unit.plot_number}`),
+                ...unitNoteDescriptions,
                 holdStatus === 'hold' ? '• Hold Type: Hold' : '• Hold Type: Strong Hold',
                 `• Hold By: ${holdBy}`,
                 `• Hold Expiry: ${formatDate(new Date(holdExpiryDate))}`

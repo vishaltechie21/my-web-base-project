@@ -215,7 +215,7 @@ export default function DealClosedLostModal({
 
       if (error) throw error
 
-      const releasedUnitNumbers: string[] = []
+      const releasedUnitDescriptions: string[] = []
       if (hasInventoryFeature && linkedPlotIds.length > 0) {
         if (!profile) {
           throw new Error('User profile not found')
@@ -225,7 +225,7 @@ export default function DealClosedLostModal({
           try {
             const { data: plotRecord } = await supabase
               .from('plots')
-              .select('plot_number')
+              .select('plot_number, project_id, block_id')
               .eq('id', plotId)
               .single()
 
@@ -244,7 +244,48 @@ export default function DealClosedLostModal({
             )
 
             if (plotRecord?.plot_number) {
-              releasedUnitNumbers.push(plotRecord.plot_number)
+              // Fetch project name
+              let projectName = 'Unknown Project'
+              if (plotRecord.project_id) {
+                try {
+                  const { data: projectData } = await supabase
+                    .from('projects')
+                    .select('name')
+                    .eq('id', plotRecord.project_id)
+                    .single()
+                  if (projectData?.name) {
+                    projectName = projectData.name
+                  }
+                } catch (e) {
+                  console.error('Error fetching project name:', e)
+                }
+              }
+              
+              // Fetch block/section name if available
+              let blockName: string | null = null
+              if (plotRecord.block_id) {
+                try {
+                  const { data: blockData } = await supabase
+                    .from('blocks')
+                    .select('name')
+                    .eq('id', plotRecord.block_id)
+                    .single()
+                  if (blockData?.name) {
+                    blockName = blockData.name
+                  }
+                } catch (e) {
+                  console.error('Error fetching block name:', e)
+                }
+              }
+              
+              // Format: Unit A-1 (Project Name, Section Name) or Unit A-1 (Project Name)
+              let unitDesc = plotRecord.plot_number
+              if (blockName) {
+                unitDesc = `${plotRecord.plot_number} (${projectName}, ${blockName})`
+              } else {
+                unitDesc = `${plotRecord.plot_number} (${projectName})`
+              }
+              releasedUnitDescriptions.push(unitDesc)
             }
           } catch (plotResetError) {
             console.error(`Error releasing unit ${plotId}:`, plotResetError)
@@ -279,7 +320,7 @@ export default function DealClosedLostModal({
           event_type: 'status_change',
           event_subtype: 'status_updated',
           title: 'Deal Closed Lost',
-          description: `Deal stage changed from "${oldStage}" to "Closed Lost" by ${userName}. Budget: ₹${Number(budget).toLocaleString('en-IN')}${releasedUnitNumbers.length > 0 ? `. Units ${releasedUnitNumbers.join(', ')} released back to availability.` : ''}`,
+          description: `Deal stage changed from "${oldStage}" to "Closed Lost" by ${userName}. Budget: ₹${Number(budget).toLocaleString('en-IN')}${releasedUnitDescriptions.length > 0 ? `. Units ${releasedUnitDescriptions.join(', ')} released back to availability.` : ''}`,
           metadata: {
             old_stage: oldStage,
             new_stage: 'Closed Lost',
@@ -288,7 +329,7 @@ export default function DealClosedLostModal({
             budget: Number(budget),
             loss_reason: finalReason,
             deal_end_date: new Date().toISOString().split('T')[0],
-            released_units: releasedUnitNumbers.length > 0 ? releasedUnitNumbers : undefined
+            released_units: releasedUnitDescriptions.length > 0 ? releasedUnitDescriptions : undefined
           },
           priority: 'normal',
           is_private: false
@@ -304,8 +345,8 @@ export default function DealClosedLostModal({
           try {
             let noteContent = `Deal closed as lost. Budget: ₹${Number(budget).toLocaleString('en-IN')}.`
             noteContent += `\n\nReason for loss: ${finalReason}`
-            if (releasedUnitNumbers.length > 0) {
-              noteContent += `\nUnits ${releasedUnitNumbers.join(', ')} have been released and marked as available.`
+            if (releasedUnitDescriptions.length > 0) {
+              noteContent += `\nUnits ${releasedUnitDescriptions.join(', ')} have been released and marked as available.`
             }
             await timelineService.addTimelineNote({
               event_id: eventId,

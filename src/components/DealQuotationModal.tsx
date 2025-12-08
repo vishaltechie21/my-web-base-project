@@ -1799,16 +1799,65 @@ export default function DealQuotationModal({
             description += ` Expiry Date: ${formatDateForDescription(formattedExpiryDate)}.`
           }
           if (hasInventoryFeature && selectedUnitIdsArray.length > 0) {
-            // Get unit numbers for selected units
-            const unitNumbers: string[] = []
+            // Get unit numbers with project and block/section info for selected units
+            const unitDescriptions: string[] = []
             for (const unitId of selectedUnitIdsArray) {
-              const unit = projectDetails?.plots.find(p => p.id === unitId)
+              // Try to find unit in allSelectedUnitDetails first (includes units from all projects)
+              let unit = allSelectedUnitDetails.find(p => p.id === unitId)
+              if (!unit) {
+                // Fallback to projectDetails if not found
+                unit = projectDetails?.plots.find(p => p.id === unitId)
+              }
+              
               if (unit) {
-                unitNumbers.push(unit.plot_number)
+                let unitDesc = unit.plot_number
+                
+                // Fetch project name
+                let projectName = selectedProject.name // Default to selected project
+                if (unit.project_id && unit.project_id !== selectedProjectId) {
+                  try {
+                    const { data: projectData } = await supabase
+                      .from('projects')
+                      .select('name')
+                      .eq('id', unit.project_id)
+                      .single()
+                    if (projectData?.name) {
+                      projectName = projectData.name
+                    }
+                  } catch (e) {
+                    console.error('Error fetching project name:', e)
+                  }
+                }
+                
+                // Fetch block/section name if available
+                let blockName: string | null = null
+                if (unit.block_id) {
+                  try {
+                    const { data: blockData } = await supabase
+                      .from('blocks')
+                      .select('name')
+                      .eq('id', unit.block_id)
+                      .single()
+                    if (blockData?.name) {
+                      blockName = blockData.name
+                    }
+                  } catch (e) {
+                    console.error('Error fetching block name:', e)
+                  }
+                }
+                
+                // Format: Unit A-1 (Project Name, Section Name) or Unit A-1 (Project Name)
+                if (blockName) {
+                  unitDesc = `${unit.plot_number} (${projectName}, ${blockName})`
+                } else {
+                  unitDesc = `${unit.plot_number} (${projectName})`
+                }
+                
+                unitDescriptions.push(unitDesc)
               }
             }
-            if (unitNumbers.length > 0) {
-              description += ` Units on hold: ${unitNumbers.join(', ')}.`
+            if (unitDescriptions.length > 0) {
+              description += ` Units on hold: ${unitDescriptions.join(', ')}.`
             }
           }
           if (notes.trim()) {
