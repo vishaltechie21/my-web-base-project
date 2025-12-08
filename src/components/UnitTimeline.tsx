@@ -14,6 +14,19 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  // Format dates in content from YYYY-MM-DD to DD/MM/YYYY
+  const formatDatesInContent = (content: string): string => {
+    if (!content) return content
+    
+    // Match YYYY-MM-DD format (standalone or followed by space, newline, colon, end of string, or T for datetime)
+    const datePattern = /(\d{4})-(\d{2})-(\d{2})(?=\s|$|\n|:|T|\.)/g
+    
+    return content.replace(datePattern, (match) => {
+      const [year, month, day] = match.split('-')
+      return `${day}/${month}/${year}`
+    })
+  }
+
   useEffect(() => {
     const loadEvents = async () => {
       if (!plotId) return
@@ -350,7 +363,7 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
                       <div className="flex-1">
                         <h4 className="font-semibold text-neutral-900 mb-1">{event.title}</h4>
                         {event.description && (
-                          <p className="text-sm text-neutral-600 mb-2">{event.description}</p>
+                          <p className="text-sm text-neutral-600 mb-2">{formatDatesInContent(event.description)}</p>
                         )}
                         {event.notes && (
                           <p className="text-sm text-neutral-700 italic mb-2">{event.notes}</p>
