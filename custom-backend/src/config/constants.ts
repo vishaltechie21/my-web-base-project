@@ -1,7 +1,7 @@
 // API Configuration Constants
 export const API_CONFIG = {
   GOOGLE_ADS: {
-    DEVELOPER_TOKEN: process.env.VITE_GOOGLE_ADS_DEVELOPER_TOKEN,
+    DEVELOPER_TOKEN: process.env.GOOGLE_ADS_DEVELOPER_TOKEN || process.env.VITE_GOOGLE_ADS_DEVELOPER_TOKEN || '',
     CLIENT_ID: process.env.GOOGLE_ADS_CLIENT_ID || process.env.VITE_GOOGLE_ADS_CLIENT_ID || '',
     CLIENT_SECRET: process.env.GOOGLE_ADS_CLIENT_SECRET || process.env.VITE_GOOGLE_ADS_CLIENT_SECRET || '',
     API_VERSION: 'v21',
