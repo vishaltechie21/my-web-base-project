@@ -69,11 +69,14 @@ export default function DealQuotationModal({
   const [isSaving, setIsSaving] = useState(false)
   const [loadingProjects, setLoadingProjects] = useState(false)
   const [loadingUnits, setLoadingUnits] = useState(false)
-  const [existingNegotiationUnit, setExistingNegotiationUnit] = useState<Plot | null>(null)
-  const [keepExistingUnit, setKeepExistingUnit] = useState(true)
+  const [existingNegotiationUnits, setExistingNegotiationUnits] = useState<Set<string>>(new Set()) // All units from negotiation stage
+  const [existingNegotiationUnitDetails, setExistingNegotiationUnitDetails] = useState<Plot[]>([]) // Unit details for display
+  const [keepExistingUnits, setKeepExistingUnits] = useState(true) // Whether to keep all existing negotiation units
   const [previousUnitIds, setPreviousUnitIds] = useState<Set<string>>(new Set())
   const [leadPlotIds, setLeadPlotIds] = useState<Set<string>>(new Set()) // Units linked to this lead
   const [quotationPrices, setQuotationPrices] = useState<Map<string, number>>(new Map()) // Map<unitId, quotation price>
+  const [leadAssignedTo, setLeadAssignedTo] = useState<string | null>(null) // Current lead's assigned_to
+  const [unitsLinkedToUserLeads, setUnitsLinkedToUserLeads] = useState<Set<string>>(new Set()) // Units linked to leads assigned to current user
   const [initialValues, setInitialValues] = useState<{
     projectId: string
     amount: string
@@ -84,39 +87,80 @@ export default function DealQuotationModal({
     unitPrices: Map<string, string> // Map<unitId, price>
   } | null>(null)
 
-  // Load lead plot_ids to track units linked to this lead
+  // Load lead plot_ids and assigned_to to track units linked to this lead
   useEffect(() => {
-    const loadLeadPlotIds = async () => {
+    const loadLeadData = async () => {
       if (!isOpen || !leadId) {
         setLeadPlotIds(new Set())
+        setLeadAssignedTo(null)
         return
       }
 
       try {
         const { data: currentLead } = await supabase
           .from('leads')
-          .select('plot_id, primary_plot_id, plot_ids')
+          .select('plot_id, primary_plot_id, plot_ids, assigned_to')
           .eq('id', leadId)
           .single()
 
         if (currentLead) {
           const normalizedIds = normalizeLeadPlotIds(currentLead)
           setLeadPlotIds(new Set(normalizedIds))
+          setLeadAssignedTo(currentLead.assigned_to)
         }
       } catch (error) {
-        console.error('Error loading lead plot_ids:', error)
+        console.error('Error loading lead data:', error)
         setLeadPlotIds(new Set())
+        setLeadAssignedTo(null)
       }
     }
 
-    void loadLeadPlotIds()
+    void loadLeadData()
   }, [isOpen, leadId])
+
+  // Load units linked to leads assigned to current user
+  useEffect(() => {
+    const loadUnitsLinkedToUserLeads = async () => {
+      if (!isOpen || !profile?.id || !hasInventoryFeature) {
+        setUnitsLinkedToUserLeads(new Set())
+        return
+      }
+
+      try {
+        // Find all leads assigned to current user
+        const { data: userLeads, error } = await supabase
+          .from('leads')
+          .select('plot_id, primary_plot_id, plot_ids')
+          .eq('assigned_to', profile.id)
+
+        if (error) {
+          console.error('Error loading user leads:', error)
+          setUnitsLinkedToUserLeads(new Set())
+          return
+        }
+
+        // Collect all unit IDs from leads assigned to current user
+        const unitIds = new Set<string>()
+        userLeads?.forEach(lead => {
+          const normalizedIds = normalizeLeadPlotIds(lead)
+          normalizedIds.forEach(id => unitIds.add(id))
+        })
+
+        setUnitsLinkedToUserLeads(unitIds)
+      } catch (error) {
+        console.error('Error loading units linked to user leads:', error)
+        setUnitsLinkedToUserLeads(new Set())
+      }
+    }
+
+    void loadUnitsLinkedToUserLeads()
+  }, [isOpen, profile?.id, hasInventoryFeature])
 
   useEffect(() => {
     if (isOpen && profile) {
       void loadProjects()
-      // Check for existing unit from negotiation stage
-      void loadExistingNegotiationUnit()
+      // Check for existing units from negotiation stage
+      void loadExistingNegotiationUnits()
       // Set today's date as default for quotation date
       const today = new Date().toISOString().split('T')[0]
       setQuotationDate(today)
@@ -143,12 +187,15 @@ export default function DealQuotationModal({
       setExpiryDate('')
       setNotes('')
       setNotesError(null)
-      setExistingNegotiationUnit(null)
-      setKeepExistingUnit(true)
+      setExistingNegotiationUnits(new Set())
+      setExistingNegotiationUnitDetails([])
+      setKeepExistingUnits(true)
       setPreviousUnitIds(new Set())
       setLeadPlotIds(new Set())
       setInitialValues(null)
       setAllSelectedUnitDetails([])
+      setLeadAssignedTo(null)
+      setUnitsLinkedToUserLeads(new Set())
     }
   }, [isOpen, profile, currentPlotId])
 
@@ -166,29 +213,36 @@ export default function DealQuotationModal({
         const details = await ProjectService.getProject(selectedProjectId, profile)
         setProjectDetails(details)
 
-        // If existing negotiation unit is in this project, pre-select it only if still on hold
-        if (existingNegotiationUnit && existingNegotiationUnit.project_id === selectedProjectId) {
-          // Verify the unit is still on hold (not released) before pre-selecting
-          const currentUnit = details.plots.find(p => p.id === existingNegotiationUnit.id)
-          if (currentUnit && (currentUnit.status === 'hold' || currentUnit.status === 'strong_hold') && keepExistingUnit) {
-            if (!selectedUnitIds.has(existingNegotiationUnit.id)) {
-              const newSelectedIds = new Set([existingNegotiationUnit.id])
-              setSelectedUnitIds(newSelectedIds)
-              // Initialize price for existing negotiation unit
-              const newPrices = new Map(unitPrices)
-              if (!newPrices.has(existingNegotiationUnit.id)) {
-                newPrices.set(existingNegotiationUnit.id, '')
+        // If existing negotiation units are in this project, pre-select them only if still on hold
+        if (existingNegotiationUnits.size > 0) {
+          const unitsInCurrentProject = details.plots.filter(p => existingNegotiationUnits.has(p.id))
+          const validUnits = unitsInCurrentProject.filter(u => u.status === 'hold' || u.status === 'strong_hold')
+          
+          if (validUnits.length > 0 && keepExistingUnits) {
+            const newSelectedIds = new Set(selectedUnitIds)
+            const newPrices = new Map(unitPrices)
+            
+            validUnits.forEach(unit => {
+              newSelectedIds.add(unit.id)
+              if (!newPrices.has(unit.id)) {
+                newPrices.set(unit.id, '')
               }
-              setUnitPrices(newPrices)
+            })
+            
+            setSelectedUnitIds(newSelectedIds)
+            setUnitPrices(newPrices)
+            
+            // Set section from first unit if available
+            if (validUnits[0].block_id) {
+              setSelectedSectionId(validUnits[0].block_id)
             }
-            if (existingNegotiationUnit.block_id) {
-              setSelectedSectionId(existingNegotiationUnit.block_id)
-            }
-          } else {
-            // Unit was released, clear it from existingNegotiationUnit
-            setExistingNegotiationUnit(null)
+          } else if (validUnits.length === 0) {
+            // All units were released, clear them from existingNegotiationUnits
+            setExistingNegotiationUnits(new Set())
           }
-        } else if (details.blocks?.length > 0) {
+        }
+        
+        if (details.blocks?.length > 0 && existingNegotiationUnits.size === 0) {
           setSelectedSectionId(details.blocks[0].id)
         } else {
           setSelectedSectionId('')
@@ -201,7 +255,7 @@ export default function DealQuotationModal({
     }
 
     void loadProjectDetails()
-  }, [selectedProjectId, profile, hasInventoryFeature, existingNegotiationUnit, keepExistingUnit, selectedUnitIds])
+  }, [selectedProjectId, profile, hasInventoryFeature, existingNegotiationUnits, keepExistingUnits, selectedUnitIds])
 
   // Load unit details for all selected units (from all projects) for display in "Selected Units & Prices"
   const [allSelectedUnitDetails, setAllSelectedUnitDetails] = useState<Plot[]>([])
@@ -269,7 +323,13 @@ export default function DealQuotationModal({
   }, [projectDetails])
 
   const filteredUnits = useMemo(() => {
-    if (!projectDetails) return []
+    if (!projectDetails || !profile) return []
+
+    // Administrators and organization users can see all units
+    const isAdminOrOrg = profile.role === 'administrator' || profile.role === 'organization'
+
+    const currentUserName = profile.name || ''
+    const isCurrentLeadAssignedToUser = leadAssignedTo === profile.id
 
     return projectDetails.plots.filter(plot => {
       const matchesSection = selectedSectionId ? plot.block_id === selectedSectionId : true
@@ -285,18 +345,59 @@ export default function DealQuotationModal({
             return (plot.unit_location || '').toLowerCase().includes(normalizedTerm)
           })()
         : true
-      // Show available units, units already selected (including previous quotation units),
-      // or existing negotiation unit
-      // Also show units that are on hold (they might be from previous quotation)
-      const isAvailableOrSelected =
-        plot.status === 'available' ||
-        plot.status === 'hold' ||
-        plot.status === 'strong_hold' ||
-        selectedUnitIds.has(plot.id) ||
-        (existingNegotiationUnit?.id === plot.id && keepExistingUnit)
-      return matchesSection && matchesSearch && isAvailableOrSelected
+
+      // Administrators and organization users can see all units (except sold)
+      if (isAdminOrOrg) {
+        const isSold = plot.status === 'sold'
+        const isSelected = selectedUnitIds.has(plot.id)
+        const isExistingNegotiationUnit = existingNegotiationUnits.has(plot.id) && keepExistingUnits
+        // Show all units except sold (unless selected or existing negotiation unit)
+        const shouldShow = !isSold || isSelected || isExistingNegotiationUnit
+        return matchesSection && matchesSearch && shouldShow
+      }
+
+      // For agents: Filter units based on visibility rules:
+      // 1. Available units - always visible
+      // 2. Units already selected - always visible (so they don't disappear)
+      // 3. Existing negotiation units - always visible if keepExistingUnits is true
+      // 4. Units held by current user (hold_by matches user name)
+      // 5. Units linked to current lead (if lead is assigned to current user)
+      // 6. Units linked to other leads assigned to current user
+      // Hide: Units held/sold by other agents (unless linked to user's leads)
+
+      const isAvailable = plot.status === 'available'
+      const isSelected = selectedUnitIds.has(plot.id)
+      const isExistingNegotiationUnit = existingNegotiationUnits.has(plot.id) && keepExistingUnits
+      const isHeldByCurrentUser = (plot.status === 'hold' || plot.status === 'strong_hold') &&
+        plot.hold_by &&
+        plot.hold_by.trim() === currentUserName.trim()
+      const isLinkedToCurrentLead = isCurrentLeadAssignedToUser && leadPlotIds.has(plot.id)
+      const isLinkedToUserLead = unitsLinkedToUserLeads.has(plot.id)
+      const isSold = plot.status === 'sold'
+
+      // Show unit if:
+      // - Available, OR
+      // - Already selected, OR
+      // - Existing negotiation unit (if keeping), OR
+      // - Held by current user, OR
+      // - Linked to current lead (if assigned to user), OR
+      // - Linked to any lead assigned to current user
+      // Hide if sold (unless it meets one of the above conditions)
+      const shouldShow = isAvailable ||
+        isSelected ||
+        isExistingNegotiationUnit ||
+        isHeldByCurrentUser ||
+        isLinkedToCurrentLead ||
+        isLinkedToUserLead
+
+      // Don't show sold units unless they meet visibility criteria
+      if (isSold && !shouldShow) {
+        return false
+      }
+
+      return matchesSection && matchesSearch && shouldShow
     })
-  }, [projectDetails, selectedSectionId, searchTerm, selectedUnitIds, existingNegotiationUnit, keepExistingUnit])
+  }, [projectDetails, selectedSectionId, searchTerm, searchField, selectedUnitIds, existingNegotiationUnits, keepExistingUnits, profile, leadAssignedTo, leadPlotIds, unitsLinkedToUserLeads])
 
   // Selected units for display - includes ALL selected units from ALL projects
   const selectedUnits = useMemo(
@@ -579,10 +680,11 @@ export default function DealQuotationModal({
     }
   }, [isOpen, currentProjectName, projects])
 
-  const loadExistingNegotiationUnit = async () => {
-    if (!hasInventoryFeature || !currentPlotId) {
-      setExistingNegotiationUnit(null)
-      setKeepExistingUnit(true)
+  const loadExistingNegotiationUnits = async () => {
+    if (!hasInventoryFeature) {
+      setExistingNegotiationUnits(new Set())
+      setExistingNegotiationUnitDetails([])
+      setKeepExistingUnits(true)
       return
     }
 
@@ -594,12 +696,14 @@ export default function DealQuotationModal({
         .eq('id', leadId)
         .single()
 
-      // Only load existing unit if coming from negotiation stage
+      // Only load existing units if coming from negotiation stage
       const normalizedPlotIds = normalizeLeadPlotIds(currentLead || undefined)
 
       if (currentLead?.deal_stage === 'Negotiation' && normalizedPlotIds.length > 0) {
-        // Check each unit to find one that is still on hold (not released)
-        let validUnit = null
+        // Check ALL units to find those that are still on hold (not released)
+        const validUnitIds = new Set<string>()
+        const validUnits: Plot[] = []
+        
         for (const plotId of normalizedPlotIds) {
           const { data: unitData } = await supabase
             .from('plots')
@@ -607,39 +711,47 @@ export default function DealQuotationModal({
             .eq('id', plotId)
             .single()
 
-          // Only auto-select if unit is still on hold or strong_hold (not released)
+          // Only include if unit is still on hold or strong_hold (not released)
           if (unitData && (unitData.status === 'hold' || unitData.status === 'strong_hold')) {
-            validUnit = unitData
-            break // Use the first valid unit found
+            validUnitIds.add(unitData.id)
+            validUnits.push(unitData as Plot)
           }
         }
 
-        if (validUnit) {
-          setExistingNegotiationUnit(validUnit as Plot)
-          setKeepExistingUnit(true) // Default to keeping existing unit
+        if (validUnitIds.size > 0) {
+          setExistingNegotiationUnits(validUnitIds)
+          setExistingNegotiationUnitDetails(validUnits) // Store unit details for display
+          setKeepExistingUnits(true) // Default to keeping all existing units
           
-          // Pre-select this unit in the selectedUnitIds
-          const newSelectedIds = new Set([validUnit.id])
-          setSelectedUnitIds(newSelectedIds)
-          // Initialize price for existing negotiation unit
+          // Pre-select ALL existing negotiation units in the selectedUnitIds
+          const newSelectedIds = new Set(selectedUnitIds)
           const newPrices = new Map(unitPrices)
-          if (!newPrices.has(validUnit.id)) {
-            newPrices.set(validUnit.id, '')
-          }
+          
+          validUnitIds.forEach(unitId => {
+            newSelectedIds.add(unitId)
+            if (!newPrices.has(unitId)) {
+              newPrices.set(unitId, '')
+            }
+          })
+          
+          setSelectedUnitIds(newSelectedIds)
           setUnitPrices(newPrices)
         } else {
           // No valid units on hold found (all released)
-          setExistingNegotiationUnit(null)
-          setKeepExistingUnit(true)
+          setExistingNegotiationUnits(new Set())
+          setExistingNegotiationUnitDetails([])
+          setKeepExistingUnits(true)
         }
       } else {
-        setExistingNegotiationUnit(null)
-        setKeepExistingUnit(true)
+        setExistingNegotiationUnits(new Set())
+        setExistingNegotiationUnitDetails([])
+        setKeepExistingUnits(true)
       }
     } catch (error) {
-      console.error('Error loading existing negotiation unit:', error)
-      setExistingNegotiationUnit(null)
-      setKeepExistingUnit(true)
+      console.error('Error loading existing negotiation units:', error)
+      setExistingNegotiationUnits(new Set())
+      setExistingNegotiationUnitDetails([])
+      setKeepExistingUnits(true)
     }
   }
 
@@ -1132,43 +1244,50 @@ export default function DealQuotationModal({
         }
       }
 
-      // Handle existing negotiation unit: release if not keeping it
-      if (hasInventoryFeature && existingNegotiationUnit && !keepExistingUnit) {
-        // Remove from selected units if it was selected
-        if (selectedUnitIds.has(existingNegotiationUnit.id)) {
-          selectedUnitIds.delete(existingNegotiationUnit.id)
-          const newPrices = new Map(unitPrices)
-          newPrices.delete(existingNegotiationUnit.id)
-          setUnitPrices(newPrices)
-          setSelectedUnitIds(new Set(selectedUnitIds))
-        }
+      // Handle existing negotiation units: release if not keeping them
+      if (hasInventoryFeature && existingNegotiationUnits.size > 0 && !keepExistingUnits) {
+        // Remove from selected units if they were selected
+        const newSelectedIds = new Set(selectedUnitIds)
+        const newPrices = new Map(unitPrices)
+        
+        existingNegotiationUnits.forEach(unitId => {
+          newSelectedIds.delete(unitId)
+          newPrices.delete(unitId)
+        })
+        
+        setSelectedUnitIds(newSelectedIds)
+        setUnitPrices(newPrices)
 
-        // Release the unit back to available
-        try {
-          const { error: releaseError } = await supabase
-            .from('plots')
-            .update({
-              status: 'available',
-              hold_by: null,
-              updated_at: new Date().toISOString()
-            })
-            .eq('id', existingNegotiationUnit.id)
+        // Release ALL existing negotiation units back to available
+        const releasePromises = Array.from(existingNegotiationUnits).map(async (unitId) => {
+          try {
+            const { error: releaseError } = await supabase
+              .from('plots')
+              .update({
+                status: 'available',
+                hold_by: null,
+                updated_at: new Date().toISOString()
+              })
+              .eq('id', unitId)
 
-          if (releaseError) {
-            console.error('Error releasing existing negotiation unit:', releaseError)
-            // Continue anyway, don't block the quotation
+            if (releaseError) {
+              console.error(`Error releasing existing negotiation unit ${unitId}:`, releaseError)
+            }
+          } catch (releaseError) {
+            console.error(`Error releasing existing negotiation unit ${unitId}:`, releaseError)
           }
-        } catch (releaseError) {
-          console.error('Error releasing existing negotiation unit:', releaseError)
-          // Continue anyway, don't block the quotation
-        }
+        })
+
+        await Promise.all(releasePromises)
       }
 
       // Handle unit selection and hold status if inventory feature is enabled
-      // If keeping existing unit, make sure it's included
+      // If keeping existing units, make sure they're all included
       const finalSelectedUnitIds = new Set(selectedUnitIds)
-      if (hasInventoryFeature && existingNegotiationUnit && keepExistingUnit) {
-        finalSelectedUnitIds.add(existingNegotiationUnit.id)
+      if (hasInventoryFeature && existingNegotiationUnits.size > 0 && keepExistingUnits) {
+        existingNegotiationUnits.forEach(unitId => {
+          finalSelectedUnitIds.add(unitId)
+        })
       }
       
       // Release units that were previously selected but are now removed
@@ -1176,8 +1295,8 @@ export default function DealQuotationModal({
         // Find units that were in previous selection but not in current selection
         const unitsToRelease: string[] = []
         previousUnitIds.forEach(unitId => {
-          // Don't release if it's the existing negotiation unit (handled separately above)
-          if (existingNegotiationUnit && unitId === existingNegotiationUnit.id) {
+          // Don't release if it's an existing negotiation unit (handled separately above)
+          if (existingNegotiationUnits.has(unitId)) {
             return // Skip, handled above
           }
           if (!finalSelectedUnitIds.has(unitId)) {
@@ -1315,8 +1434,8 @@ export default function DealQuotationModal({
         const pendingRequests = await unitReleaseRequestService.checkPendingReleaseRequests(selectedUnitIdsArray)
         
         for (const unitId of selectedUnitIdsArray) {
-          // Skip validation for existing negotiation unit if keeping it
-          if (existingNegotiationUnit?.id === unitId && keepExistingUnit) {
+          // Skip validation for existing negotiation units if keeping them
+          if (existingNegotiationUnits.has(unitId) && keepExistingUnits) {
             validUnits.push(unitId)
             continue
           }
@@ -1981,18 +2100,31 @@ export default function DealQuotationModal({
             <p className="mt-1 text-xs text-neutral-500">Select or change the project for quotation</p>
           </div>
 
-          {/* Existing Negotiation Unit Section */}
-          {hasInventoryFeature && existingNegotiationUnit && (
+          {/* Existing Negotiation Units Section */}
+          {hasInventoryFeature && existingNegotiationUnits.size > 0 && (
             <div className="border-t border-neutral-200 pt-6 space-y-4">
               <div className="bg-warning/10 border border-warning/30 rounded-lg p-4">
                 <div className="flex items-start justify-between mb-3">
                   <div className="flex-1">
                     <h3 className="text-sm font-semibold text-neutral-800 mb-1">
                       <i className="fas fa-info-circle mr-2 text-warning"></i>
-                      Existing Unit from Negotiation Stage
+                      Existing Units from Negotiation Stage
                     </h3>
                     <p className="text-xs text-neutral-600 mb-2">
-                      Unit <strong>{existingNegotiationUnit.plot_number}</strong> is currently on hold from the Negotiation stage.
+                      {existingNegotiationUnitDetails.length > 0 ? (
+                        <>
+                          Unit{existingNegotiationUnitDetails.length > 1 ? 's' : ''}{' '}
+                          <strong>
+                            {existingNegotiationUnitDetails.map(u => u.plot_number).join(', ')}
+                          </strong>{' '}
+                          {existingNegotiationUnitDetails.length > 1 ? 'are' : 'is'} currently on hold from the Negotiation stage.
+                        </>
+                      ) : (
+                        <>
+                          {existingNegotiationUnits.size} unit{existingNegotiationUnits.size > 1 ? 's' : ''}{' '}
+                          {existingNegotiationUnits.size > 1 ? 'are' : 'is'} currently on hold from the Negotiation stage.
+                        </>
+                      )}
                     </p>
                   </div>
                 </div>
@@ -2001,27 +2133,33 @@ export default function DealQuotationModal({
                     <label className="flex items-center cursor-pointer">
                       <input
                         type="checkbox"
-                        checked={keepExistingUnit}
+                        checked={keepExistingUnits}
                         onChange={(e) => {
-                          setKeepExistingUnit(e.target.checked)
+                          setKeepExistingUnits(e.target.checked)
                           const newSelectedIds = new Set(selectedUnitIds)
                           if (e.target.checked) {
-                            newSelectedIds.add(existingNegotiationUnit.id)
+                            // Add all existing negotiation units
+                            existingNegotiationUnits.forEach(unitId => {
+                              newSelectedIds.add(unitId)
+                            })
                           } else {
-                            newSelectedIds.delete(existingNegotiationUnit.id)
+                            // Remove all existing negotiation units
+                            existingNegotiationUnits.forEach(unitId => {
+                              newSelectedIds.delete(unitId)
+                            })
                           }
                           setSelectedUnitIds(newSelectedIds)
                         }}
                         className="w-4 h-4 text-primary border-primary rounded focus:ring-primary cursor-pointer"
                       />
                       <span className="ml-2 text-sm text-neutral-700">
-                        Keep this unit in the quotation
+                        Keep {existingNegotiationUnits.size > 1 ? 'these units' : 'this unit'} in the quotation
                       </span>
                     </label>
                   </div>
-                  {!keepExistingUnit && (
+                  {!keepExistingUnits && (
                     <span className="text-xs text-warning font-medium">
-                      Unit will be released when quotation is saved
+                      Unit{existingNegotiationUnits.size > 1 ? 's' : ''} will be released when quotation is saved
                     </span>
                   )}
                 </div>
@@ -2031,11 +2169,11 @@ export default function DealQuotationModal({
 
           {/* Unit Selection Section (Only if inventory feature is enabled) */}
           {hasInventoryFeature && selectedProjectId && projectDetails && (
-            <div className={`border-t border-neutral-200 pt-6 space-y-4 ${existingNegotiationUnit ? 'mt-0' : ''}`}>
+            <div className={`border-t border-neutral-200 pt-6 space-y-4 ${existingNegotiationUnits.size > 0 ? 'mt-0' : ''}`}>
               <div className="flex items-center justify-between">
                 <label className="block text-sm font-medium text-neutral-700">
                   <i className="fas fa-layer-group mr-2 text-primary"></i>
-                  Select Units {existingNegotiationUnit && keepExistingUnit ? '(Existing unit included)' : '(Optional)'} - Will be set to Hold
+                  Select Units {existingNegotiationUnits.size > 0 && keepExistingUnits ? '(Existing units included)' : '(Optional)'} - Will be set to Hold
                 </label>
                 {selectedUnitIds.size > 0 && (
                   <span className="text-xs text-neutral-500">
@@ -2194,6 +2332,7 @@ export default function DealQuotationModal({
                             holdFallbackDate={quotationDate || undefined}
                             allowedUnitIds={leadPlotIds} // Allow units linked to this lead to be reselected
                             currentHoldByName={profile?.name || undefined} // Allow units held by current user to be reselected
+                            hidePriceInTooltip={profile?.role === 'agent'} // Hide price in tooltip for agents
                           />
                         </div>
                       ) : (

@@ -86,6 +86,8 @@ export default function DealNegotiationPlotModal({
   const [loadingUnits, setLoadingUnits] = useState(false)
   const [saving, setSaving] = useState(false)
   const [currentLeadPlotIds, setCurrentLeadPlotIds] = useState<Set<string>>(new Set())
+  const [leadAssignedTo, setLeadAssignedTo] = useState<string | null>(null) // Current lead's assigned_to
+  const [unitsLinkedToUserLeads, setUnitsLinkedToUserLeads] = useState<Set<string>>(new Set()) // Units linked to leads assigned to current user
   const [initialValues, setInitialValues] = useState<{
     projectId: string
     unitIds: Set<string>
@@ -110,33 +112,80 @@ export default function DealNegotiationPlotModal({
       setSaving(false)
       setCurrentLeadPlotIds(new Set())
       setInitialValues(null)
+      setLeadAssignedTo(null)
+      setUnitsLinkedToUserLeads(new Set())
     }
   }, [isOpen, profile?.name])
 
   // Load current lead data when modal opens to track associated units
   useEffect(() => {
     const loadCurrentLead = async () => {
-      if (!isOpen || !leadId) return
+      if (!isOpen || !leadId) {
+        setCurrentLeadPlotIds(new Set())
+        setLeadAssignedTo(null)
+        return
+      }
 
       try {
         const { data: currentLead } = await supabase
           .from('leads')
-          .select('plot_id, primary_plot_id, plot_ids')
+          .select('plot_id, primary_plot_id, plot_ids, assigned_to')
           .eq('id', leadId)
           .single()
 
         if (currentLead) {
           const normalizedIds = normalizeLeadPlotIds(currentLead)
           setCurrentLeadPlotIds(new Set(normalizedIds))
+          setLeadAssignedTo(currentLead.assigned_to)
         }
       } catch (error) {
         console.error('Error loading current lead:', error)
+        setCurrentLeadPlotIds(new Set())
+        setLeadAssignedTo(null)
         // Don't block modal if this fails
       }
     }
 
     void loadCurrentLead()
   }, [isOpen, leadId])
+
+  // Load units linked to leads assigned to current user
+  useEffect(() => {
+    const loadUnitsLinkedToUserLeads = async () => {
+      if (!isOpen || !profile?.id) {
+        setUnitsLinkedToUserLeads(new Set())
+        return
+      }
+
+      try {
+        // Find all leads assigned to current user
+        const { data: userLeads, error } = await supabase
+          .from('leads')
+          .select('plot_id, primary_plot_id, plot_ids')
+          .eq('assigned_to', profile.id)
+
+        if (error) {
+          console.error('Error loading user leads:', error)
+          setUnitsLinkedToUserLeads(new Set())
+          return
+        }
+
+        // Collect all unit IDs from leads assigned to current user
+        const unitIds = new Set<string>()
+        userLeads?.forEach(lead => {
+          const normalizedIds = normalizeLeadPlotIds(lead)
+          normalizedIds.forEach(id => unitIds.add(id))
+        })
+
+        setUnitsLinkedToUserLeads(unitIds)
+      } catch (error) {
+        console.error('Error loading units linked to user leads:', error)
+        setUnitsLinkedToUserLeads(new Set())
+      }
+    }
+
+    void loadUnitsLinkedToUserLeads()
+  }, [isOpen, profile?.id])
 
   // Load projects and check for quotation units when modal opens
   useEffect(() => {
@@ -403,7 +452,13 @@ export default function DealNegotiationPlotModal({
   }, [projectDetails])
 
   const filteredUnits = useMemo(() => {
-    if (!projectDetails) return []
+    if (!projectDetails || !profile) return []
+
+    // Administrators and organization users can see all units
+    const isAdminOrOrg = profile.role === 'administrator' || profile.role === 'organization'
+
+    const currentUserName = profile.name || ''
+    const isCurrentLeadAssignedToUser = leadAssignedTo === profile.id
 
     return projectDetails.plots.filter(plot => {
       // If no section selected (All Sections), show all units including unassigned
@@ -414,9 +469,54 @@ export default function DealNegotiationPlotModal({
       const matchesSearch = searchTerm
         ? plot.plot_number.toLowerCase().includes(searchTerm.toLowerCase())
         : true
-      return matchesSection && matchesSearch
+
+      // Administrators and organization users can see all units (except sold)
+      if (isAdminOrOrg) {
+        const isSold = plot.status === 'sold'
+        const isSelected = selectedUnitIds.has(plot.id)
+        // Show all units except sold (unless selected)
+        const shouldShow = !isSold || isSelected
+        return matchesSection && matchesSearch && shouldShow
+      }
+
+      // For agents: Filter units based on visibility rules:
+      // 1. Available units - always visible
+      // 2. Units already selected - always visible (so they don't disappear)
+      // 3. Units held by current user (hold_by matches user name)
+      // 4. Units linked to current lead (if lead is assigned to current user)
+      // 5. Units linked to other leads assigned to current user
+      // Hide: Units held/sold by other agents (unless linked to user's leads)
+
+      const isAvailable = plot.status === 'available'
+      const isSelected = selectedUnitIds.has(plot.id)
+      const isHeldByCurrentUser = (plot.status === 'hold' || plot.status === 'strong_hold') &&
+        plot.hold_by &&
+        plot.hold_by.trim() === currentUserName.trim()
+      const isLinkedToCurrentLead = isCurrentLeadAssignedToUser && currentLeadPlotIds.has(plot.id)
+      const isLinkedToUserLead = unitsLinkedToUserLeads.has(plot.id)
+      const isSold = plot.status === 'sold'
+
+      // Show unit if:
+      // - Available, OR
+      // - Already selected, OR
+      // - Held by current user, OR
+      // - Linked to current lead (if assigned to user), OR
+      // - Linked to any lead assigned to current user
+      // Hide if sold (unless it meets one of the above conditions)
+      const shouldShow = isAvailable ||
+        isSelected ||
+        isHeldByCurrentUser ||
+        isLinkedToCurrentLead ||
+        isLinkedToUserLead
+
+      // Don't show sold units unless they meet visibility criteria
+      if (isSold && !shouldShow) {
+        return false
+      }
+
+      return matchesSection && matchesSearch && shouldShow
     })
-  }, [projectDetails, selectedSectionId, searchTerm])
+  }, [projectDetails, selectedSectionId, searchTerm, selectedUnitIds, profile, leadAssignedTo, currentLeadPlotIds, unitsLinkedToUserLeads])
 
   const organizationId = getOrganizationId(profile)
 
@@ -957,6 +1057,7 @@ export default function DealNegotiationPlotModal({
                     className="max-h-[360px] overflow-y-auto pr-1"
                     allowedUnitIds={currentLeadPlotIds}
                     currentHoldByName={holdByName}
+                    hidePriceInTooltip={profile?.role === 'agent'} // Hide price in tooltip for agents
                   />
                 )}
               </div>

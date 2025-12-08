@@ -12,6 +12,7 @@ interface UnitSelectionListProps {
   holdFallbackDate?: string
   allowedUnitIds?: Set<string> // Units that can be selected even if on hold (e.g., held by same person or linked to current deal)
   currentHoldByName?: string // Current hold_by name to allow reselection of units held by same person
+  hidePriceInTooltip?: boolean // Hide price in tooltip (for agents)
 }
 
 const STATUS_STYLES: Record<
@@ -60,7 +61,8 @@ export function UnitSelectionList({
   className = '',
   holdFallbackDate,
   allowedUnitIds,
-  currentHoldByName
+  currentHoldByName,
+  hidePriceInTooltip = false
 }: UnitSelectionListProps) {
   const isMultiple = selectionMode === 'multiple'
 
@@ -92,7 +94,8 @@ export function UnitSelectionList({
       )
     }
 
-    if (unit.price) {
+    // Only show price in tooltip if hidePriceInTooltip is false
+    if (unit.price && !hidePriceInTooltip) {
       lines.push(`Price: ₹${Number(unit.price).toLocaleString('en-IN')}`)
     }
 
