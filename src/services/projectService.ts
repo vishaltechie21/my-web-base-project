@@ -1280,6 +1280,232 @@ export class ProjectService {
   }
 
   /**
+   * Delete all plots for a project (with safety checks)
+   */
+  static async deletePlotsByProjectId(
+    projectId: string,
+    user: CrmUserProfile
+  ): Promise<void> {
+    try {
+      const organizationId = this.getOrganizationId(user)
+      if (!organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      // Verify project belongs to organization
+      const { data: project } = await supabase
+        .from('projects')
+        .select('id')
+        .eq('id', projectId)
+        .eq('organization_id', organizationId)
+        .single()
+
+      if (!project) {
+        throw new Error('Project not found or access denied')
+      }
+
+      // Check for sold or hold plots before deletion
+      const { data: protectedPlots } = await supabase
+        .from('plots')
+        .select('id, plot_number, status')
+        .eq('project_id', projectId)
+        .in('status', ['sold', 'hold', 'strong_hold'])
+
+      if (protectedPlots && protectedPlots.length > 0) {
+        const soldCount = protectedPlots.filter(p => p.status === 'sold').length
+        const holdCount = protectedPlots.filter(p => p.status === 'hold' || p.status === 'strong_hold').length
+        
+        throw new Error(
+          `Cannot delete plots: ${soldCount} plot${soldCount !== 1 ? 's are' : ' is'} sold and ${holdCount} plot${holdCount !== 1 ? 's are' : ' is'} on hold. ` +
+          'Please release or handle these plots before clearing all plots.'
+        )
+      }
+
+      // Delete all plots for this project
+      const { error } = await supabase
+        .from('plots')
+        .delete()
+        .eq('project_id', projectId)
+
+      if (error) {
+        console.error('Error deleting plots:', error)
+        throw new Error(`Failed to delete plots: ${error.message}`)
+      }
+    } catch (error) {
+      console.error('Error in deletePlotsByProjectId:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Reassign a plot to a block with new grid position
+   */
+  static async reassignPlotToBlock(
+    plotId: string,
+    blockId: string | null,
+    newGridRow: number,
+    newGridCol: number,
+    user: CrmUserProfile
+  ): Promise<Plot> {
+    try {
+      const organizationId = this.getOrganizationId(user)
+      if (!organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      // Get plot and verify ownership
+      const { data: plot } = await supabase
+        .from('plots')
+        .select('project_id, block_id')
+        .eq('id', plotId)
+        .single()
+
+      if (!plot) {
+        throw new Error('Plot not found')
+      }
+
+      // Verify project belongs to organization
+      const { data: project } = await supabase
+        .from('projects')
+        .select('id')
+        .eq('id', plot.project_id)
+        .eq('organization_id', organizationId)
+        .single()
+
+      if (!project) {
+        throw new Error('Access denied')
+      }
+
+      // If assigning to a block, validate block and grid position
+      if (blockId) {
+        const { data: block } = await supabase
+          .from('blocks')
+          .select('id, grid_rows, grid_cols, number_of_plots, project_id')
+          .eq('id', blockId)
+          .eq('project_id', plot.project_id)
+          .single()
+
+        if (!block) {
+          throw new Error('Block not found or does not belong to this project')
+        }
+
+        // Validate grid position is within block bounds
+        if (newGridRow >= block.grid_rows || newGridCol >= block.grid_cols) {
+          throw new Error(`Grid position (${newGridRow}, ${newGridCol}) is out of block bounds (${block.grid_rows}×${block.grid_cols})`)
+        }
+
+        // Validate that the grid position maps to a valid cell index (within number_of_plots)
+        const cellIndex = newGridRow * block.grid_cols + newGridCol
+        if (cellIndex >= block.number_of_plots) {
+          throw new Error(`Grid position (${newGridRow}, ${newGridCol}) is beyond the allowed ${block.number_of_plots} plots for this block`)
+        }
+
+        // Check if grid position is already occupied in this block
+        const { data: existingPosition } = await supabase
+          .from('plots')
+          .select('id')
+          .eq('block_id', blockId)
+          .eq('grid_row', newGridRow)
+          .eq('grid_col', newGridCol)
+          .neq('id', plotId) // Exclude current plot
+          .single()
+
+        if (existingPosition) {
+          throw new Error(`Grid position (${newGridRow}, ${newGridCol}) is already occupied in this block`)
+        }
+      } else {
+        // If unassigning (blockId is null), validate grid position against project-level grid
+        // Check if grid position is already occupied at project level
+        const { data: existingPosition } = await supabase
+          .from('plots')
+          .select('id')
+          .eq('project_id', plot.project_id)
+          .is('block_id', null)
+          .eq('grid_row', newGridRow)
+          .eq('grid_col', newGridCol)
+          .neq('id', plotId) // Exclude current plot
+          .single()
+
+        if (existingPosition) {
+          throw new Error(`Grid position (${newGridRow}, ${newGridCol}) is already occupied at project level`)
+        }
+      }
+
+      // Update plot
+      const { data: updatedPlot, error } = await supabase
+        .from('plots')
+        .update({
+          block_id: blockId,
+          grid_row: newGridRow,
+          grid_col: newGridCol,
+          updated_at: new Date().toISOString()
+        })
+        .eq('id', plotId)
+        .select()
+        .single()
+
+      if (error) {
+        console.error('Error reassigning plot:', error)
+        throw new Error(`Failed to reassign plot: ${error.message}`)
+      }
+
+      if (!updatedPlot) {
+        throw new Error('Failed to reassign plot')
+      }
+
+      return updatedPlot as Plot
+    } catch (error) {
+      console.error('Error in reassignPlotToBlock:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Bulk reassign multiple plots to blocks
+   */
+  static async bulkReassignPlotsToBlocks(
+    reassignments: Array<{
+      plotId: string
+      blockId: string | null
+      newGridRow: number
+      newGridCol: number
+    }>,
+    user: CrmUserProfile
+  ): Promise<Plot[]> {
+    try {
+      // Reassign plots sequentially to handle dependencies and conflicts
+      const results: Plot[] = []
+      const errors: Array<{ plotId: string; error: string }> = []
+
+      for (const reassignment of reassignments) {
+        try {
+          const updatedPlot = await this.reassignPlotToBlock(
+            reassignment.plotId,
+            reassignment.blockId,
+            reassignment.newGridRow,
+            reassignment.newGridCol,
+            user
+          )
+          results.push(updatedPlot)
+        } catch (error) {
+          const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+          errors.push({ plotId: reassignment.plotId, error: errorMessage })
+        }
+      }
+
+      if (errors.length > 0) {
+        const errorMessages = errors.map(e => `Plot ${e.plotId}: ${e.error}`).join('; ')
+        throw new Error(`Some plots failed to reassign: ${errorMessages}`)
+      }
+
+      return results
+    } catch (error) {
+      console.error('Error in bulkReassignPlotsToBlocks:', error)
+      throw error
+    }
+  }
+
+  /**
    * Get plot at specific grid position
    */
   static async getPlotByGridPosition(

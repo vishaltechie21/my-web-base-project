@@ -1,11 +1,14 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useMemo } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { ProjectService } from '../../services/projectService'
-import type { UpdateProjectData, ProjectWithPlots, Block, UpdateBlockData } from '../../types/project'
+import type { UpdateProjectData, ProjectWithPlots, Block, UpdateBlockData, CreateBlockData } from '../../types/project'
 import { NumberInput } from '../../components/NumberInput'
+import PlotHandlingModal from '../../components/PlotHandlingModal'
+import PlotReassignmentWizard, { type PlotReassignment } from '../../components/PlotReassignmentWizard'
+import PlotDistributionIndicator from '../../components/PlotDistributionIndicator'
 import Swal from 'sweetalert2'
 
 export default function EditProject() {
@@ -37,6 +40,34 @@ export default function EditProject() {
   const [guardFormOpen, setGuardFormOpen] = useState(false)
   const pendingNavigationRef = useRef<{ to: string; options?: any } | null>(null)
 
+  // State for new blocks being created (not yet saved to database)
+  const [newBlocks, setNewBlocks] = useState<CreateBlockData[]>([])
+  
+  // State for block creation form
+  const [blockForm, setBlockForm] = useState<CreateBlockData>({
+    name: '',
+    number_of_plots: 0,
+    grid_rows: 0,
+    grid_cols: 0,
+    plot_number_series_start: ''
+  })
+  
+  // State for block form visibility
+  const [showBlockForm, setShowBlockForm] = useState(false)
+  
+  // State for block form validation errors
+  const [blockFormErrors, setBlockFormErrors] = useState<Partial<Record<keyof CreateBlockData, string>>>({})
+  
+  // State to track existing plots count (for safety checks when adding first block)
+  const [existingPlotsCount, setExistingPlotsCount] = useState(0)
+  
+  // State for plot handling modal
+  const [showPlotHandlingModal, setShowPlotHandlingModal] = useState(false)
+  const [plotHandlingOption, setPlotHandlingOption] = useState<'keep' | 'reassign' | 'clear' | null>(null)
+  
+  // State for plot reassignment wizard
+  const [showReassignmentWizard, setShowReassignmentWizard] = useState(false)
+
   // Calculate grid dimensions for projects without blocks (same logic as ProjectDetail)
   const calculateGridDimensions = (numPlots: number): { rows: number; cols: number } => {
     if (numPlots <= 0) return { rows: 0, cols: 0 }
@@ -64,6 +95,8 @@ export default function EditProject() {
   const MAX_DESCRIPTION_LENGTH = 100
   const MAX_BLOCK_NAME_LENGTH = 50
   const MAX_ADDRESS_LENGTH = 200
+  const MAX_PLOTS = 9999
+  const MAX_UNIT_SERIES_LENGTH = 10
 
   /**
    * Sanitize project name - must contain at least one alphabet, max 50 characters
@@ -96,6 +129,15 @@ export default function EditProject() {
     // Allow alphanumeric and common block name characters
     const sanitized = value.replace(/[^A-Za-z0-9\s\-_]/g, '')
     return sanitized.slice(0, MAX_BLOCK_NAME_LENGTH)
+  }
+
+  /**
+   * Sanitize unit series - alphanumeric with separators, max length enforced
+   */
+  const sanitizeUnitSeries = (value: string): string => {
+    // Allow alphanumeric characters and common separators (hyphen, underscore, space)
+    // Remove only special characters that might cause issues
+    return value.replace(/[^a-zA-Z0-9\s\-_]/g, '').slice(0, MAX_UNIT_SERIES_LENGTH)
   }
 
   /**
@@ -156,6 +198,447 @@ export default function EditProject() {
     return null
   }
 
+  /**
+   * Auto-calculate grid dimensions for blocks when number_of_plots changes
+   */
+  const handleBlockNumberPlotsChange = (value: number) => {
+    if (!hasFormChanges) {
+      setHasFormChanges(true)
+    }
+    // Always auto-calculate optimal grid dimensions when number_of_plots changes
+    if (value > 0) {
+      const suggested = calculateGridDimensions(value)
+      setBlockForm(prev => {
+        // Check if current grid is insufficient or much larger than needed
+        const currentCapacity = (prev.grid_rows || 0) * (prev.grid_cols || 0)
+        const isInsufficient = currentCapacity < value
+        const extraPercentage = currentCapacity > 0 && value > 0 ? ((currentCapacity - value) / value) * 100 : 0
+        const isMuchLarger = extraPercentage > 50
+
+        // Always update if grid is insufficient, much larger, or not properly set
+        if (isInsufficient || isMuchLarger || !prev.grid_rows || !prev.grid_cols || prev.grid_rows === 0 || prev.grid_cols === 0) {
+          return {
+            ...prev,
+            number_of_plots: value,
+            grid_rows: suggested.rows,
+            grid_cols: suggested.cols
+          }
+        }
+        // If grid is sufficient and reasonable, just update number_of_plots
+        return {
+          ...prev,
+          number_of_plots: value
+        }
+      })
+    } else {
+      // Clear grid dimensions if plots is 0
+      setBlockForm(prev => ({
+        ...prev,
+        number_of_plots: value,
+        grid_rows: 0,
+        grid_cols: 0
+      }))
+    }
+  }
+
+  /**
+   * Reset block form to initial state
+   */
+  const resetBlockForm = () => {
+    setBlockForm({
+      name: '',
+      number_of_plots: 0,
+      grid_rows: 0,
+      grid_cols: 0,
+      plot_number_series_start: ''
+    })
+    setBlockFormErrors({})
+  }
+
+  /**
+   * Handle block form field changes with sanitization and validation
+   */
+  const handleBlockFieldChange = (field: keyof CreateBlockData, value: string | number) => {
+    let sanitizedValue: string | number = value
+
+    // Apply sanitization for block name
+    if (field === 'name' && typeof value === 'string') {
+      sanitizedValue = sanitizeBlockName(value)
+
+      // Immediate validation for max length
+      if (sanitizedValue.length >= MAX_BLOCK_NAME_LENGTH) {
+        setBlockFormErrors(prev => ({ ...prev, name: `You have reached the maximum character limit for the section name (${MAX_BLOCK_NAME_LENGTH} characters)` }))
+      } else if (blockFormErrors.name) {
+        setBlockFormErrors(prev => {
+          const newErrors = { ...prev }
+          delete newErrors.name
+          return newErrors
+        })
+      }
+
+    } else if (field === 'plot_number_series_start' && typeof value === 'string') {
+      sanitizedValue = sanitizeUnitSeries(value)
+      // Immediate validation for max length
+      if (sanitizedValue.length >= MAX_UNIT_SERIES_LENGTH) {
+        setBlockFormErrors(prev => ({ ...prev, plot_number_series_start: `You have reached the maximum character limit for the unit series (${MAX_UNIT_SERIES_LENGTH} characters)` }))
+      } else if (blockFormErrors.plot_number_series_start) {
+        setBlockFormErrors(prev => {
+          const newErrors = { ...prev }
+          delete newErrors.plot_number_series_start
+          return newErrors
+        })
+      }
+    } else {
+      // For other fields (numbers), clear errors on change if they exist
+      if (blockFormErrors[field]) {
+        setBlockFormErrors(prev => ({ ...prev, [field]: undefined }))
+      }
+    }
+
+    setBlockForm(prev => ({ ...prev, [field]: sanitizedValue }))
+    if (!hasFormChanges) {
+      setHasFormChanges(true)
+    }
+
+    if (blockSectionError) {
+      setBlockSectionError(null)
+    }
+  }
+
+  /**
+   * Validate block form data
+   */
+  const validateBlockForm = (): boolean => {
+    const newErrors: Partial<Record<keyof CreateBlockData, string>> = {}
+
+    // Validate block name
+    const blockNameError = validateBlockName(blockForm.name)
+    if (blockNameError) {
+      newErrors.name = blockNameError
+    }
+
+    if (!blockForm.number_of_plots || blockForm.number_of_plots < 1) {
+      newErrors.number_of_plots = 'Number of units must be at least 1'
+    } else if (blockForm.number_of_plots > MAX_PLOTS) {
+      newErrors.number_of_plots = `Number of units cannot exceed ${MAX_PLOTS}`
+    }
+
+    if (!blockForm.grid_rows || blockForm.grid_rows < 1) {
+      newErrors.grid_rows = 'Grid rows must be at least 1'
+    }
+
+    if (!blockForm.grid_cols || blockForm.grid_cols < 1) {
+      newErrors.grid_cols = 'Grid columns must be at least 1'
+    }
+
+    if (blockForm.grid_rows && blockForm.grid_cols && blockForm.number_of_plots) {
+      const capacity = blockForm.grid_rows * blockForm.grid_cols
+      if (capacity < blockForm.number_of_plots) {
+        newErrors.number_of_plots = `Grid capacity (${capacity}) must be at least equal to the number of units`
+      } else {
+        // Warn if grid is much larger than needed (more than 50% extra space)
+        const extraSpace = capacity - blockForm.number_of_plots
+        const extraPercentage = (extraSpace / blockForm.number_of_plots) * 100
+        if (extraPercentage > 50) {
+          const suggested = calculateGridDimensions(blockForm.number_of_plots)
+          newErrors.grid_rows = `Grid is ${Math.round(extraPercentage)}% larger than needed. Suggested: ${suggested.rows}×${suggested.cols}`
+        }
+      }
+    }
+
+    if (blockForm.plot_number_series_start && blockForm.plot_number_series_start.length >= MAX_UNIT_SERIES_LENGTH) {
+      newErrors.plot_number_series_start = `You have reached the maximum character limit for the unit series (${MAX_UNIT_SERIES_LENGTH} characters)`
+    }
+
+    // Check uniqueness against both existing blocks (including edits) and new blocks
+    const allBlockNames = [
+      ...blocks.map(b => {
+        const edits = blockEdits[b.id] || {}
+        return (edits.name ?? b.name).toLowerCase()
+      }),
+      ...newBlocks.map(b => b.name.toLowerCase())
+    ]
+    if (allBlockNames.includes(blockForm.name.trim().toLowerCase())) {
+      newErrors.name = 'Section name must be unique within the project'
+    }
+
+    // Validate total plots sum
+    const projectTotalPlots = formData.number_of_plots ?? project?.number_of_plots ?? 0
+    if (projectTotalPlots <= 0) {
+      setBlockSectionError('Enter the total number of units before adding sections')
+    } else {
+      const existingBlockPlots = blocks.reduce((sum, block) => {
+        const edits = blockEdits[block.id] || {}
+        return sum + (edits.number_of_plots ?? block.number_of_plots)
+      }, 0)
+      const newBlockPlots = newBlocks.reduce((sum, block) => sum + block.number_of_plots, 0)
+      const prospectiveTotal = existingBlockPlots + newBlockPlots + (blockForm.number_of_plots || 0)
+      
+      if (prospectiveTotal > projectTotalPlots) {
+        setBlockSectionError(
+          `Adding this section would exceed the total units (${prospectiveTotal}/${projectTotalPlots}). Adjust the section size or total units.`
+        )
+        newErrors.number_of_plots = 'Exceeds project total units'
+      } else {
+        setBlockSectionError(null)
+      }
+    }
+
+    setBlockFormErrors(newErrors)
+    return Object.keys(newErrors).length === 0
+  }
+
+  /**
+   * Handle adding a new block to the newBlocks array
+   */
+  const handleAddBlock = () => {
+    // Check if this is the first block and project has existing plots
+    const isFirstBlock = blocks.length === 0 && newBlocks.length === 0
+    const hasExistingPlots = existingPlotsCount > 0
+    
+    if (isFirstBlock && hasExistingPlots && !plotHandlingOption) {
+      // Show plot handling modal instead of adding block
+      setShowPlotHandlingModal(true)
+      return
+    }
+    
+    if (!validateBlockForm()) {
+      return
+    }
+    if (!hasFormChanges) {
+      setHasFormChanges(true)
+    }
+
+    const newBlock: CreateBlockData = {
+      name: blockForm.name.trim(),
+      number_of_plots: blockForm.number_of_plots,
+      grid_rows: blockForm.grid_rows,
+      grid_cols: blockForm.grid_cols,
+      plot_number_series_start: blockForm.plot_number_series_start?.trim() || undefined
+    }
+
+    setNewBlocks(prev => [...prev, newBlock])
+    resetBlockForm()
+    setBlockSectionError(null)
+    setShowBlockForm(true)
+  }
+
+  /**
+   * Handle plot handling modal option selection
+   */
+  const handlePlotHandlingOption = async (option: 'keep' | 'reassign' | 'clear') => {
+    setShowPlotHandlingModal(false)
+    setPlotHandlingOption(option)
+
+    if (option === 'keep') {
+      // Option A: Keep existing plots unassigned
+      // No action needed, just allow block creation to proceed
+      setShowBlockForm(true)
+    } else if (option === 'reassign') {
+      // Option B: Reassign to blocks (wizard)
+      // Check if blocks exist (can't reassign if no blocks created yet)
+      if (blocks.length === 0) {
+        void Swal.fire({
+          title: 'No Blocks Available',
+          text: 'Please create blocks first before reassigning plots. You can create blocks after selecting "Keep Unassigned" option.',
+          icon: 'info',
+          confirmButtonText: 'OK'
+        })
+        setPlotHandlingOption('keep')
+        setShowBlockForm(true)
+      } else {
+        setShowReassignmentWizard(true)
+      }
+    } else if (option === 'clear') {
+      // Option C: Clear and start fresh
+      // Double confirmation for destructive action
+      if (!profile || !id) {
+        void Swal.fire({
+          title: 'Error',
+          text: 'User profile or project ID not found',
+          icon: 'error',
+          confirmButtonText: 'OK'
+        })
+        return
+      }
+
+      const result = await Swal.fire({
+        title: '⚠️ Delete All Plots?',
+        html: `
+          <div style="text-align: left;">
+            <p><strong>This will permanently delete all ${existingPlotsCount} existing plots.</strong></p>
+            <br>
+            <p class="text-error font-bold">This action CANNOT be undone!</p>
+            <br>
+            <p>Are you absolutely sure you want to proceed?</p>
+          </div>
+        `,
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, Delete All Plots',
+        cancelButtonText: 'Cancel',
+        confirmButtonColor: 'var(--color-error)',
+        cancelButtonColor: 'var(--color-gray-500)',
+        reverseButtons: true,
+        focusCancel: true
+      })
+
+      if (result.isConfirmed) {
+        try {
+          setSubmitting(true)
+          const plotsCountBeforeDelete = existingPlotsCount
+          await ProjectService.deletePlotsByProjectId(id, profile)
+          
+          // Refresh project data to update plots count
+          await fetchProject()
+          
+          setShowBlockForm(true)
+          
+          void Swal.fire({
+            title: 'Plots Deleted',
+            text: `All ${plotsCountBeforeDelete} plots have been deleted successfully.`,
+            icon: 'success',
+            confirmButtonText: 'OK'
+          })
+        } catch (error) {
+          const errorMessage = error instanceof Error ? error.message : 'Failed to delete plots'
+          void Swal.fire({
+            title: 'Error',
+            text: errorMessage,
+            icon: 'error',
+            confirmButtonText: 'OK'
+          })
+          setPlotHandlingOption(null)
+        } finally {
+          setSubmitting(false)
+        }
+      } else {
+        // User cancelled, reset option
+        setPlotHandlingOption(null)
+      }
+    }
+  }
+
+  /**
+   * Handle plot handling modal cancel
+   */
+  const handlePlotHandlingCancel = () => {
+    setShowPlotHandlingModal(false)
+    setPlotHandlingOption(null)
+  }
+
+  /**
+   * Handle plot reassignment wizard completion
+   */
+  const handleReassignmentComplete = async (reassignments: PlotReassignment[]) => {
+    if (!profile || !id) {
+      void Swal.fire({
+        title: 'Error',
+        text: 'User profile or project ID not found',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    try {
+      setSubmitting(true)
+      await ProjectService.bulkReassignPlotsToBlocks(reassignments, profile)
+      
+      // Refresh project data to get updated plots
+      await fetchProject()
+      
+      setShowReassignmentWizard(false)
+      setShowBlockForm(true)
+      
+      void Swal.fire({
+        title: 'Success',
+        text: `Successfully reassigned ${reassignments.length} ${reassignments.length === 1 ? 'plot' : 'plots'} to blocks.`,
+        icon: 'success',
+        confirmButtonText: 'OK'
+      })
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Failed to reassign plots'
+      void Swal.fire({
+        title: 'Error',
+        text: errorMessage,
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    } finally {
+      setSubmitting(false)
+    }
+  }
+
+  /**
+   * Get unassigned plots for wizard
+   */
+  const unassignedPlots = useMemo(() => {
+    return project?.plots?.filter(p => p.block_id === null) || []
+  }, [project?.plots])
+
+  /**
+   * Check if there are any actual changes to save
+   */
+  const hasActualChanges = useMemo(() => {
+    if (!project) return false
+
+    // Check project field changes
+    const projectChanged =
+      (formData.name !== undefined && formData.name.trim() !== project.name) ||
+      (formData.description !== undefined && formData.description.trim() !== (project.description || '')) ||
+      (formData.address !== undefined && formData.address.trim() !== project.address) ||
+      (formData.number_of_plots !== undefined && formData.number_of_plots !== project.number_of_plots)
+
+    // Check block edits
+    const hasBlockEdits = Object.keys(blockEdits).length > 0 && blocks.some(block => {
+      const edits = blockEdits[block.id]
+      if (!edits) return false
+      return (
+        (edits.name !== undefined && edits.name.trim() !== block.name) ||
+        (edits.number_of_plots !== undefined && edits.number_of_plots !== block.number_of_plots) ||
+        (edits.grid_rows !== undefined && edits.grid_rows !== block.grid_rows) ||
+        (edits.grid_cols !== undefined && edits.grid_cols !== block.grid_cols)
+      )
+    })
+
+    // Check new blocks
+    const hasNewBlocks = newBlocks.length > 0
+
+    return projectChanged || hasBlockEdits || hasNewBlocks
+  }, [project, formData, blockEdits, blocks, newBlocks])
+
+  /**
+   * Handle removing a new block from the newBlocks array
+   */
+  const handleRemoveNewBlock = (index: number) => {
+    if (!hasFormChanges) {
+      setHasFormChanges(true)
+    }
+    const updatedNewBlocks = newBlocks.filter((_, idx) => idx !== index)
+    setNewBlocks(updatedNewBlocks)
+
+    // Recalculate block section error if needed
+    if (updatedNewBlocks.length === 0 && blocks.length === 0) {
+      setBlockSectionError(null)
+      return
+    }
+
+    const projectTotalPlots = formData.number_of_plots ?? project?.number_of_plots ?? 0
+    const existingBlockPlots = blocks.reduce((sum, block) => {
+      const edits = blockEdits[block.id] || {}
+      return sum + (edits.number_of_plots ?? block.number_of_plots)
+    }, 0)
+    const newBlockPlots = updatedNewBlocks.reduce((sum, block) => sum + block.number_of_plots, 0)
+    const updatedTotal = existingBlockPlots + newBlockPlots
+    
+    if (updatedTotal !== projectTotalPlots) {
+      setBlockSectionError('Sum of units across sections no longer matches the project total. Please adjust the sections.')
+    } else {
+      setBlockSectionError(null)
+    }
+  }
+
   const fetchProject = async () => {
     if (!id || !profile) return
 
@@ -177,6 +660,25 @@ export default function EditProject() {
       setFormSubmitted(false)
       setHasFormChanges(false)
       setGuardFormOpen(true)
+      
+      // Track existing plots count for safety checks
+      setExistingPlotsCount(projectData.plots?.length || 0)
+      
+      // Reset new blocks and block form when fetching project
+      setNewBlocks([])
+      setBlockForm({
+        name: '',
+        number_of_plots: 0,
+        grid_rows: 0,
+        grid_cols: 0,
+        plot_number_series_start: ''
+      })
+      setShowBlockForm(false)
+      setBlockFormErrors({})
+      
+      // Reset plot handling state
+      setShowPlotHandlingModal(false)
+      setPlotHandlingOption(null)
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to fetch project'
       void Swal.fire({
@@ -305,12 +807,14 @@ export default function EditProject() {
       newErrors.number_of_plots = 'Number of units must be at least 1'
     }
 
-    // Validate blocks if project has blocks
+    // Validate blocks if project has blocks or new blocks
     const hasBlocks = blocks.length > 0
-    if (hasBlocks) {
+    const hasNewBlocks = newBlocks.length > 0
+    if (hasBlocks || hasNewBlocks) {
       const newBlockErrors: Record<string, string> = {}
       let totalBlockPlots = 0
 
+      // Validate existing blocks
       blocks.forEach(block => {
         const edits = blockEdits[block.id] || {}
         const blockName = edits.name !== undefined ? edits.name : block.name
@@ -360,7 +864,36 @@ export default function EditProject() {
         totalBlockPlots += blockPlots
       })
 
-      // Validate total plots sum
+      // Validate new blocks
+      newBlocks.forEach((block, index) => {
+        const blockNameError = validateBlockName(block.name)
+        if (blockNameError) {
+          newBlockErrors[`new_${index}_name`] = blockNameError
+        }
+
+        if (!block.number_of_plots || block.number_of_plots < 1) {
+          newBlockErrors[`new_${index}_plots`] = 'Number of units must be at least 1'
+        }
+
+        if (!block.grid_rows || block.grid_rows < 1) {
+          newBlockErrors[`new_${index}_grid_rows`] = 'Grid rows must be at least 1'
+        }
+
+        if (!block.grid_cols || block.grid_cols < 1) {
+          newBlockErrors[`new_${index}_grid_cols`] = 'Grid columns must be at least 1'
+        }
+
+        const capacity = block.grid_rows * block.grid_cols
+        if (capacity < block.number_of_plots) {
+          const message = `Grid capacity (${capacity}) must be at least equal to the number of units (${block.number_of_plots})`
+          newBlockErrors[`new_${index}_grid_rows`] = message
+          newBlockErrors[`new_${index}_grid_cols`] = message
+        }
+
+        totalBlockPlots += block.number_of_plots
+      })
+
+      // Validate total plots sum (including new blocks)
       const projectTotalPlots = formData.number_of_plots !== undefined ? formData.number_of_plots : (project?.number_of_plots || 0)
       let hasBlockSumError = false
       if (totalBlockPlots !== projectTotalPlots) {
@@ -445,6 +978,26 @@ export default function EditProject() {
         })
 
         await Promise.all(updatePromises.filter(p => p !== null))
+      }
+
+      // Create new blocks if any
+      if (newBlocks.length > 0) {
+        const createPromises = newBlocks.map(async (blockData) => {
+          try {
+            return await ProjectService.createBlock(id, blockData, profile)
+          } catch (error) {
+            const errorMessage = error instanceof Error ? error.message : 'Failed to create block'
+            console.error('Error creating block:', error)
+            throw new Error(`Failed to create block "${blockData.name}": ${errorMessage}`)
+          }
+        })
+
+        await Promise.all(createPromises)
+      }
+
+      // Refresh project data to get updated blocks
+      if (newBlocks.length > 0) {
+        await fetchProject()
       }
 
       setFormSubmitted(true)
@@ -612,7 +1165,10 @@ export default function EditProject() {
         (edits.number_of_plots !== undefined && edits.number_of_plots !== block.number_of_plots)
     })
 
-    return projectChanged || hasBlockChanges
+    // Check for new blocks being added
+    const hasNewBlocks = newBlocks.length > 0
+
+    return projectChanged || hasBlockChanges || hasNewBlocks
   }
 
   // Track if form is active (has changes and not submitted)
@@ -653,6 +1209,18 @@ export default function EditProject() {
       setHasFormChanges(false)
       setGuardFormOpen(false)
       pendingNavigationRef.current = null
+      
+      // Reset new blocks and block form when discarding changes
+      setNewBlocks([])
+      setBlockForm({
+        name: '',
+        number_of_plots: 0,
+        grid_rows: 0,
+        grid_cols: 0,
+        plot_number_series_start: ''
+      })
+      setShowBlockForm(false)
+      setBlockFormErrors({})
       const targetPath = typeof to === 'string' ? to : (id ? `/projects/${id}` : '/projects')
       navigate(targetPath, options)
       return false
@@ -720,6 +1288,17 @@ export default function EditProject() {
               </div>
             </div>
           </div>
+
+          {/* Plot Distribution Indicator */}
+          {project && project.plots && project.plots.length > 0 && (
+            <div className="mt-4">
+              <PlotDistributionIndicator
+                plots={project.plots}
+                blocks={blocks}
+                showWarning={true}
+              />
+            </div>
+          )}
         </div>
 
         <div>
@@ -918,25 +1497,322 @@ export default function EditProject() {
                 </div>
               </div>
 
-              {/* Sections/Blocks - Only show if project has sections */}
-              {blocks.length > 0 && (
-                <div className="mt-8 pt-6 border-t border-neutral-200">
-                  <div className="mb-4">
+              {/* Sections/Blocks - Always show section */}
+              <div className="mt-8 pt-6 border-t border-neutral-200">
+                <div className="mb-4 flex items-center justify-between">
+                  <div>
                     <h3 className="text-lg font-semibold text-neutral-900 flex items-center mb-1">
                       <i className="fas fa-th-large text-primary mr-3"></i>
                       Sections & Blocks
                     </h3>
-                    <p className="text-sm text-neutral-600 ml-8">Edit section names, unit counts, and grid settings</p>
+                    <p className="text-sm text-neutral-600 ml-8">
+                      {blocks.length === 0 && newBlocks.length === 0
+                        ? 'Add sections to organize units into blocks/towers'
+                        : 'Edit section names, unit counts, and grid settings'}
+                    </p>
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      // Check if this is the first block and project has existing plots
+                      const isFirstBlock = blocks.length === 0 && newBlocks.length === 0
+                      const hasExistingPlots = existingPlotsCount > 0
+                      
+                      if (isFirstBlock && hasExistingPlots) {
+                        // Show plot handling modal instead of block form
+                        setShowPlotHandlingModal(true)
+                        return
+                      }
+                      
+                      // Otherwise, toggle block form normally
+                      if (showBlockForm) {
+                        resetBlockForm()
+                      }
+                      setShowBlockForm(prev => !prev)
+                    }}
+                    className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                    disabled={!formData.number_of_plots || formData.number_of_plots < 1}
+                  >
+                    <i className={`fas ${showBlockForm ? 'fa-times' : 'fa-plus'} mr-2`}></i>
+                    {showBlockForm ? 'Hide Form' : 'Add Block'}
+                  </button>
+                </div>
 
-                  {blockSectionError && (
-                    <div className="mb-4 bg-error-light border border-error-light rounded-lg p-3 text-sm text-error">
-                      {blockSectionError}
+                {blockSectionError && (
+                  <div className="mb-4 bg-error-light border border-error-light rounded-lg p-3 text-sm text-error">
+                    {blockSectionError}
+                  </div>
+                )}
+
+                {/* Block Creation Form */}
+                {showBlockForm && (
+                  <div className="mb-6 border border-dashed border-neutral-300 rounded-lg p-6 bg-white">
+                    <div className="mb-4">
+                      <h4 className="text-base font-semibold text-neutral-900 flex items-center">
+                        <i className="fas fa-plus-circle text-primary mr-2"></i>
+                        Add New Section
+                      </h4>
+                      <p className="text-xs text-neutral-600 mt-1">
+                        Fill in the details below to create a new section/block
+                      </p>
                     </div>
-                  )}
+                    <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+                      <div>
+                        <label className="block text-sm font-medium text-neutral-700 mb-1">
+                          Section Name (Block/Tower)<span className="text-error"> *</span>
+                        </label>
+                        <input
+                          type="text"
+                          value={blockForm.name}
+                          onChange={(e) => handleBlockFieldChange('name', e.target.value)}
+                          onBlur={(e) => {
+                            const error = validateBlockName(e.target.value)
+                            if (error) {
+                              setBlockFormErrors(prev => ({ ...prev, name: error }))
+                            } else {
+                              setBlockFormErrors(prev => {
+                                const newErrors = { ...prev }
+                                delete newErrors.name
+                                return newErrors
+                              })
+                            }
+                          }}
+                          maxLength={MAX_BLOCK_NAME_LENGTH}
+                          className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors.name ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                          placeholder="e.g., Tower A"
+                          disabled={!formData.number_of_plots || formData.number_of_plots < 1}
+                          aria-invalid={!!blockFormErrors.name}
+                          aria-describedby={blockFormErrors.name ? 'block-name-error' : undefined}
+                        />
+                        {blockFormErrors.name && (
+                          <p id="block-name-error" className="text-xs text-error mt-1" role="alert">
+                            {blockFormErrors.name}
+                          </p>
+                        )}
+                        {!blockFormErrors.name && (
+                          <p className="text-xs text-neutral-500 mt-1">
+                            Must contain at least one letter. Max {MAX_BLOCK_NAME_LENGTH} characters.
+                          </p>
+                        )}
+                      </div>
 
-                  <div className="space-y-4">
-                    {blocks.map((block) => {
+                      <div>
+                        <label className="block text-sm font-medium text-neutral-700 mb-1">
+                          Number of Units<span className="text-error"> *</span>
+                        </label>
+                        <NumberInput
+                          value={blockForm.number_of_plots || ''}
+                          min={0}
+                          onChange={(e) => {
+                            let inputValue = e.target.value
+                            // Limit to 4 characters first
+                            if (inputValue.length > 4) {
+                              inputValue = inputValue.slice(0, 4)
+                            }
+                            const val = Number(inputValue)
+                            if (!isNaN(val) && val >= 0) {
+                              if (val <= MAX_PLOTS) {
+                                handleBlockNumberPlotsChange(val)
+                                // Show error if limit reached
+                                if (val.toString().length >= 4 || val === MAX_PLOTS) {
+                                  setBlockFormErrors(prev => ({ ...prev, number_of_plots: `You have reached the maximum limit (${MAX_PLOTS})` }))
+                                } else {
+                                  // Clear error if below limit
+                                  setBlockFormErrors(prev => {
+                                    const newErrors = { ...prev }
+                                    delete newErrors.number_of_plots
+                                    return newErrors
+                                  })
+                                }
+                              }
+                            }
+                          }}
+                          className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors.number_of_plots ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                          placeholder="e.g., 10"
+                          disabled={!formData.number_of_plots || formData.number_of_plots < 1}
+                          onBlur={(e) => {
+                            const val = parseInt(e.target.value, 10)
+                            if (!isNaN(val) && val < 1) {
+                              setBlockFormErrors(prev => ({ ...prev, number_of_plots: 'Number of units must be at least 1' }))
+                            } else if (!isNaN(val) && (val.toString().length >= 4 || val === MAX_PLOTS)) {
+                              setBlockFormErrors(prev => ({ ...prev, number_of_plots: `You have reached the maximum limit (${MAX_PLOTS})` }))
+                            } else {
+                              setBlockFormErrors(prev => {
+                                const newErrors = { ...prev }
+                                delete newErrors.number_of_plots
+                                return newErrors
+                              })
+                            }
+                          }}
+                        />
+                        {blockFormErrors.number_of_plots && (
+                          <p className="text-xs text-error mt-1">{blockFormErrors.number_of_plots}</p>
+                        )}
+                      </div>
+
+                      <div>
+                        <div className="flex items-center justify-between mb-1">
+                          <label className="block text-sm font-medium text-neutral-700">
+                            Grid Rows<span className="text-error"> *</span>
+                          </label>
+                          {blockForm.number_of_plots > 0 && (() => {
+                            const suggested = calculateGridDimensions(blockForm.number_of_plots)
+                            const currentCapacity = (blockForm.grid_rows || 0) * (blockForm.grid_cols || 0)
+                            const isOptimal = blockForm.grid_rows === suggested.rows && blockForm.grid_cols === suggested.cols
+                            if (!isOptimal && currentCapacity >= blockForm.number_of_plots) {
+                              return (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setBlockForm(prev => ({
+                                      ...prev,
+                                      grid_rows: suggested.rows,
+                                      grid_cols: suggested.cols
+                                    }))
+                                    if (blockFormErrors.grid_rows) {
+                                      setBlockFormErrors(prev => ({ ...prev, grid_rows: undefined }))
+                                    }
+                                  }}
+                                  className="text-xs text-primary hover:text-primary-dark font-medium"
+                                  title={`Use optimal grid: ${suggested.rows}×${suggested.cols}`}
+                                >
+                                  Use {suggested.rows}×{suggested.cols}
+                                </button>
+                              )
+                            }
+                            return null
+                          })()}
+                        </div>
+                        <NumberInput
+                          value={blockForm.grid_rows || ''}
+                          min={0}
+                          onChange={(e) => {
+                            const val = e.target.value === '' ? 0 : parseInt(e.target.value, 10)
+                            if (!isNaN(val) && val >= 0) {
+                              handleBlockFieldChange('grid_rows', val)
+                            }
+                          }}
+                          className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors.grid_rows ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                          placeholder="e.g., 4"
+                          disabled={!formData.number_of_plots || formData.number_of_plots < 1}
+                        />
+                        {blockFormErrors.grid_rows && (
+                          <p className="text-xs text-error mt-1">{blockFormErrors.grid_rows}</p>
+                        )}
+                        {blockForm.number_of_plots > 0 && blockForm.grid_rows && blockForm.grid_cols && (() => {
+                          const capacity = blockForm.grid_rows * blockForm.grid_cols
+                          const suggested = calculateGridDimensions(blockForm.number_of_plots)
+                          if (capacity >= blockForm.number_of_plots && (blockForm.grid_rows !== suggested.rows || blockForm.grid_cols !== suggested.cols)) {
+                            return (
+                              <p className="text-xs text-neutral-500 mt-1">
+                                Grid: {capacity} cells ({blockForm.number_of_plots} units) • Suggested: {suggested.rows}×{suggested.cols}
+                              </p>
+                            )
+                          }
+                          return null
+                        })()}
+                      </div>
+
+                      <div>
+                        <label className="block text-sm font-medium text-neutral-700 mb-1">
+                          Grid Columns<span className="text-error"> *</span>
+                        </label>
+                        <NumberInput
+                          value={blockForm.grid_cols || ''}
+                          min={0}
+                          onChange={(e) => {
+                            const val = e.target.value === '' ? 0 : parseInt(e.target.value, 10)
+                            if (!isNaN(val) && val >= 0) {
+                              handleBlockFieldChange('grid_cols', val)
+                            }
+                          }}
+                          className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors.grid_cols ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                          placeholder="e.g., 5"
+                          disabled={!formData.number_of_plots || formData.number_of_plots < 1}
+                        />
+                        {blockFormErrors.grid_cols && (
+                          <p className="text-xs text-error mt-1">{blockFormErrors.grid_cols}</p>
+                        )}
+                      </div>
+
+                      <div className="md:col-span-2">
+                        <label className="block text-sm font-medium text-neutral-700 mb-1">
+                          Unit Number Series Starts From
+                        </label>
+                        <input
+                          type="text"
+                          value={blockForm.plot_number_series_start || ''}
+                          onChange={(e) => {
+                            const val = e.target.value
+                            if (val.length <= MAX_UNIT_SERIES_LENGTH) {
+                              handleBlockFieldChange('plot_number_series_start', val)
+                              // Show error if limit reached
+                              if (val.length === MAX_UNIT_SERIES_LENGTH) {
+                                setBlockFormErrors(prev => ({ ...prev, plot_number_series_start: `You have reached the maximum character limit for the unit series (${MAX_UNIT_SERIES_LENGTH} characters)` }))
+                              } else {
+                                // Clear error if below limit
+                                setBlockFormErrors(prev => {
+                                  const newErrors = { ...prev }
+                                  delete newErrors.plot_number_series_start
+                                  return newErrors
+                                })
+                              }
+                            }
+                          }}
+                          className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors.plot_number_series_start ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                          placeholder="e.g., A-1, B-101"
+                          disabled={!formData.number_of_plots || formData.number_of_plots < 1}
+                          onBlur={(e) => {
+                            const value = e.target.value
+                            if (value.length >= MAX_UNIT_SERIES_LENGTH) {
+                              setBlockFormErrors(prev => ({ ...prev, plot_number_series_start: `You have reached the maximum character limit for the unit series (${MAX_UNIT_SERIES_LENGTH} characters)` }))
+                            } else {
+                              setBlockFormErrors(prev => {
+                                const newErrors = { ...prev }
+                                delete newErrors.plot_number_series_start
+                                return newErrors
+                              })
+                            }
+                          }}
+                        />
+                        {blockFormErrors.plot_number_series_start && (
+                          <p className="text-xs text-error mt-1">{blockFormErrors.plot_number_series_start}</p>
+                        )}
+                        {!blockFormErrors.plot_number_series_start && (
+                          <p className="text-xs text-neutral-500 mt-1">
+                            Optional: Starting number/prefix for unit numbering in this section
+                          </p>
+                        )}
+                      </div>
+
+                      <div className="md:col-span-2 flex flex-wrap gap-3">
+                        <button
+                          type="button"
+                          onClick={handleAddBlock}
+                          className="px-5 py-2 bg-success text-white rounded-lg hover:bg-success-dark focus:outline-none focus:ring-2 focus:ring-success focus:ring-offset-2 transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          disabled={!formData.number_of_plots || formData.number_of_plots < 1}
+                        >
+                          <i className="fas fa-plus mr-2"></i>
+                          Add Section
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            resetBlockForm()
+                            setShowBlockForm(false)
+                          }}
+                          className="px-5 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 focus:outline-none focus:ring-2 focus:ring-neutral-500 focus:ring-offset-2 transition-colors duration-200 cursor-pointer"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
+
+                <div className="space-y-4">
+                  {/* Display existing blocks */}
+                  {blocks.map((block) => {
                       const edits = blockEdits[block.id] || {}
                       const blockName = edits.name !== undefined ? edits.name : block.name
                       const blockPlots = edits.number_of_plots !== undefined ? edits.number_of_plots : block.number_of_plots
@@ -1108,16 +1984,112 @@ export default function EditProject() {
                           </div>
                         </div>
                       )
-                    })}
+                  })}
 
-                    {/* Total Units Summary */}
+                  {/* Display new blocks being added */}
+                  {newBlocks.map((block, index) => {
+                    const capacity = block.grid_rows * block.grid_cols
+                    const suggested = block.number_of_plots > 0 ? calculateGridDimensions(block.number_of_plots) : { rows: 0, cols: 0 }
+                    const extraSpace = capacity - block.number_of_plots
+                    const extraCells = extraSpace > 0 ? extraSpace : 0
+                    const extraPercentage = block.number_of_plots > 0 ? (extraSpace / block.number_of_plots) * 100 : 0
+
+                    return (
+                      <div key={`new-block-${index}`} className="bg-white border border-primary border-dashed rounded-lg p-4">
+                        <div className="flex items-center justify-between mb-3">
+                          <span className="text-xs font-medium text-primary bg-primary/10 px-2 py-1 rounded">
+                            New Section (Not Saved)
+                          </span>
+                          <button
+                            type="button"
+                            onClick={() => handleRemoveNewBlock(index)}
+                            className="text-error hover:text-error-dark text-sm font-medium cursor-pointer"
+                          >
+                            <i className="fas fa-trash mr-2"></i>
+                            Remove
+                          </button>
+                        </div>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {/* Section Name */}
+                          <div>
+                            <label className="block text-sm font-medium text-neutral-700 mb-1">
+                              Section Name (Block/Tower)<span className="text-error"> *</span>
+                            </label>
+                            <div className="px-3 py-2 rounded-lg border border-neutral-300 bg-neutral-50 text-neutral-900">
+                              {block.name}
+                            </div>
+                          </div>
+
+                          {/* Number of Units */}
+                          <div>
+                            <label className="block text-sm font-medium text-neutral-700 mb-1">
+                              Number of Units<span className="text-error"> *</span>
+                            </label>
+                            <div className="px-3 py-2 rounded-lg border border-neutral-300 bg-neutral-50 text-neutral-900">
+                              {block.number_of_plots}
+                            </div>
+                          </div>
+
+                          {/* Grid Rows */}
+                          <div>
+                            <label className="block text-sm font-medium text-neutral-700 mb-1">
+                              Grid Rows<span className="text-error"> *</span>
+                            </label>
+                            <div className="px-3 py-2 rounded-lg border border-neutral-300 bg-neutral-50 text-neutral-900">
+                              {block.grid_rows}
+                            </div>
+                          </div>
+
+                          {/* Grid Columns */}
+                          <div>
+                            <label className="block text-sm font-medium text-neutral-700 mb-1">
+                              Grid Columns<span className="text-error"> *</span>
+                            </label>
+                            <div className="px-3 py-2 rounded-lg border border-neutral-300 bg-neutral-50 text-neutral-900">
+                              {block.grid_cols}
+                            </div>
+                          </div>
+
+                          {/* Unit Series Start */}
+                          <div>
+                            <label className="block text-sm font-medium text-neutral-700 mb-1">
+                              Unit Series Start
+                            </label>
+                            <div className="px-3 py-2 rounded-lg border border-neutral-300 bg-neutral-50 text-neutral-600">
+                              {block.plot_number_series_start || 'Not set'}
+                            </div>
+                          </div>
+                        </div>
+
+                        <div className="mt-4 rounded-lg bg-neutral-50 border border-dashed border-neutral-200 p-3 text-sm text-neutral-700">
+                          <p className="font-medium">
+                            Grid Capacity: {block.grid_rows}×{block.grid_cols} = {capacity} cells
+                          </p>
+                          <p className="text-xs text-neutral-600 mt-1">
+                            Configured units: {block.number_of_plots}
+                            {extraCells > 0 ? ` (${extraCells} extra cells)` : ''}
+                          </p>
+                          {extraPercentage > 50 && block.number_of_plots > 0 && (
+                            <p className="text-xs text-warning mt-1">
+                              Consider using {suggested.rows}×{suggested.cols} for a closer fit.
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    )
+                  })}
+
+                  {/* Total Units Summary */}
+                  {(blocks.length > 0 || newBlocks.length > 0) && (
                     <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4">
                       {(() => {
                         const projectTotalPlots = formData.number_of_plots ?? project?.number_of_plots ?? 0
-                        const totalBlockPlots = blocks.reduce((sum, b) => {
+                        const existingBlockPlots = blocks.reduce((sum, b) => {
                           const bEdits = blockEdits[b.id] || {}
                           return sum + (bEdits.number_of_plots ?? b.number_of_plots)
                         }, 0)
+                        const newBlockPlots = newBlocks.reduce((sum, b) => sum + b.number_of_plots, 0)
+                        const totalBlockPlots = existingBlockPlots + newBlockPlots
                         const remainingPlots = projectTotalPlots - totalBlockPlots
 
                         return (
@@ -1144,9 +2116,9 @@ export default function EditProject() {
                         )
                       })()}
                     </div>
-                  </div>
+                  )}
                 </div>
-              )}
+              </div>
 
               {/* Form Actions */}
               <div className="mt-8 flex items-center justify-end gap-4 pt-6 border-t border-neutral-200">
@@ -1159,8 +2131,9 @@ export default function EditProject() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting}
+                  disabled={submitting || !hasActualChanges}
                   className="px-6 py-2.5 bg-primary text-white rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  title={!hasActualChanges ? 'No changes to save' : undefined}
                 >
                   {submitting ? (
                     <>
@@ -1179,6 +2152,28 @@ export default function EditProject() {
           </form>
         </div>
       </div>
+
+      {/* Plot Handling Modal */}
+      <PlotHandlingModal
+        isOpen={showPlotHandlingModal}
+        existingPlotsCount={existingPlotsCount}
+        onSelectOption={handlePlotHandlingOption}
+        onCancel={handlePlotHandlingCancel}
+      />
+
+      {/* Plot Reassignment Wizard */}
+      {project && (
+        <PlotReassignmentWizard
+          isOpen={showReassignmentWizard}
+          plots={unassignedPlots}
+          blocks={blocks}
+          onClose={() => {
+            setShowReassignmentWizard(false)
+            setPlotHandlingOption(null)
+          }}
+          onComplete={handleReassignmentComplete}
+        />
+      )}
     </div>
   )
 }

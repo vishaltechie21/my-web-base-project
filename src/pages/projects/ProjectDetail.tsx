@@ -5,6 +5,7 @@ import { ProjectService } from '../../services/projectService'
 import type { ProjectWithPlots, Plot } from '../../types/project'
 import PlotDetailsModal from '../../components/PlotDetailsModal'
 import ZohoStyleFilterPanel, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
+import PlotDistributionIndicator from '../../components/PlotDistributionIndicator'
 import Swal from 'sweetalert2'
 import { supabase } from '../../../supabase/lib/supabase'
 import { formatDate, formatDatePreserveInput } from '../../utils/dateFormat'
@@ -23,6 +24,8 @@ type InventoryFilterState = {
   soldToOperator: 'include' | 'exclude'
   holdBy: string[]
   holdByOperator: 'include' | 'exclude'
+  assignmentStatus: string[]
+  assignmentStatusOperator: 'include' | 'exclude'
 }
 
 // Plot status colors mapping
@@ -123,6 +126,16 @@ export default function ProjectDetail() {
   const hasBlocks = blockCount > 0
   const showInventoryViewToggle = blockCount > 1
 
+  // Calculate plot distribution for conditional filter display
+  const plotDistribution = useMemo(() => {
+    if (!project?.plots) {
+      return { unassignedCount: 0, blockAssignedCount: 0 }
+    }
+    const unassignedCount = project.plots.filter(p => p.block_id === null || p.block_id === '').length
+    const blockAssignedCount = project.plots.filter(p => p.block_id !== null && p.block_id !== '').length
+    return { unassignedCount, blockAssignedCount }
+  }, [project?.plots])
+
   const inventoryFilterState = useMemo<InventoryFilterState>(() => {
     const includeBlocks: string[] = []
     const excludeBlocks: string[] = []
@@ -136,6 +149,8 @@ export default function ProjectDetail() {
     const soldTo: string[] = []
     let holdByOperator: 'include' | 'exclude' = 'include'
     const holdBy: string[] = []
+    let assignmentStatusOperator: 'include' | 'exclude' = 'include'
+    const assignmentStatus: string[] = []
 
     inventoryFilters?.fieldFilters.forEach(filter => {
       if (filter.field === 'block_id' && Array.isArray(filter.value)) {
@@ -170,6 +185,11 @@ export default function ProjectDetail() {
         holdByOperator = filter.operator
         holdBy.push(...(filter.value as string[]))
       }
+
+      if (filter.field === 'assignment_status' && Array.isArray(filter.value)) {
+        assignmentStatusOperator = filter.operator
+        assignmentStatus.push(...(filter.value as string[]))
+      }
     })
 
     return {
@@ -184,7 +204,9 @@ export default function ProjectDetail() {
       soldTo,
       soldToOperator,
       holdBy,
-      holdByOperator
+      holdByOperator,
+      assignmentStatus,
+      assignmentStatusOperator
     }
   }, [inventoryFilters])
 
@@ -330,6 +352,24 @@ export default function ProjectDetail() {
         const value = plot.hold_by || ''
         const match = inventoryFilterState.holdBy.includes(value)
         return inventoryFilterState.holdByOperator === 'exclude' ? !match : match
+      })
+    }
+
+    // Filter by assignment status (unassigned vs block-assigned)
+    if (inventoryFilterState.assignmentStatus.length > 0) {
+      plots = plots.filter(plot => {
+        const isUnassigned = plot.block_id === null || plot.block_id === ''
+        const isBlockAssigned = plot.block_id !== null && plot.block_id !== ''
+        
+        let match = false
+        if (inventoryFilterState.assignmentStatus.includes('Unassigned') && isUnassigned) {
+          match = true
+        }
+        if (inventoryFilterState.assignmentStatus.includes('Block-Assigned') && isBlockAssigned) {
+          match = true
+        }
+        
+        return inventoryFilterState.assignmentStatusOperator === 'exclude' ? !match : match
       })
     }
 
@@ -739,6 +779,7 @@ export default function ProjectDetail() {
               userId={profile?.id || ''}
               organizationId={profile?.organization_id || undefined}
               projectId={project.id}
+              plotDistribution={plotDistribution}
               onApplyFilters={handleApplyInventoryFilters}
               onClearFilters={handleClearInventoryFilters}
               activeFilterCount={activeInventoryFiltersCount}
@@ -836,6 +877,17 @@ export default function ProjectDetail() {
               </div>
             </div>
           </div>
+
+          {/* Plot Distribution Indicator */}
+          {project && project.plots && project.plots.length > 0 && (
+            <div className="mb-6">
+              <PlotDistributionIndicator
+                plots={project.plots}
+                blocks={project.blocks || []}
+                showWarning={true}
+              />
+            </div>
+          )}
 
           {/* Block Tabs - Only show if project has blocks and grid view */}
           {hasBlocks && inventoryViewMode === 'grid' && (

@@ -148,6 +148,7 @@ export default function DealQuotationModal({
       setPreviousUnitIds(new Set())
       setLeadPlotIds(new Set())
       setInitialValues(null)
+      setAllSelectedUnitDetails([])
     }
   }, [isOpen, profile, currentPlotId])
 
@@ -202,6 +203,64 @@ export default function DealQuotationModal({
     void loadProjectDetails()
   }, [selectedProjectId, profile, hasInventoryFeature, existingNegotiationUnit, keepExistingUnit, selectedUnitIds])
 
+  // Load unit details for all selected units (from all projects) for display in "Selected Units & Prices"
+  const [allSelectedUnitDetails, setAllSelectedUnitDetails] = useState<Plot[]>([])
+
+  useEffect(() => {
+    const loadSelectedUnitDetails = async () => {
+      if (!hasInventoryFeature || selectedUnitIds.size === 0 || !profile) {
+        setAllSelectedUnitDetails([])
+        return
+      }
+
+      try {
+        // Fetch all selected units from Supabase regardless of project
+        const unitIdsArray = Array.from(selectedUnitIds)
+        const { data: plotsData, error } = await supabase
+          .from('plots')
+          .select('*')
+          .in('id', unitIdsArray)
+
+        if (error) {
+          console.error('Error loading selected unit details:', error)
+          setAllSelectedUnitDetails([])
+          return
+        }
+
+        // Filter plots based on organization permissions (if not admin)
+        const organizationId = profile.organization_id
+        let filteredPlots = (plotsData as Plot[]) || []
+
+        if (profile.role !== 'administrator' && organizationId) {
+          // Get project IDs for the organization
+          const { data: orgProjects } = await supabase
+            .from('projects')
+            .select('id')
+            .eq('organization_id', organizationId)
+
+          if (orgProjects) {
+            const orgProjectIds = new Set(orgProjects.map(p => p.id))
+            filteredPlots = filteredPlots.filter(plot => orgProjectIds.has(plot.project_id))
+          }
+        }
+
+        // Sort by plot_number to maintain consistent order
+        filteredPlots.sort((a, b) => {
+          const numA = parseInt(a.plot_number.match(/\d+/)?.[0] || '0') || 0
+          const numB = parseInt(b.plot_number.match(/\d+/)?.[0] || '0') || 0
+          return numA - numB
+        })
+
+        setAllSelectedUnitDetails(filteredPlots)
+      } catch (error) {
+        console.error('Error loading selected unit details:', error)
+        setAllSelectedUnitDetails([])
+      }
+    }
+
+    void loadSelectedUnitDetails()
+  }, [selectedUnitIds, hasInventoryFeature, profile])
+
   const sectionOptions = useMemo(() => {
     if (!projectDetails?.blocks?.length) {
       return []
@@ -239,9 +298,10 @@ export default function DealQuotationModal({
     })
   }, [projectDetails, selectedSectionId, searchTerm, selectedUnitIds, existingNegotiationUnit, keepExistingUnit])
 
+  // Selected units for display - includes ALL selected units from ALL projects
   const selectedUnits = useMemo(
-    () => filteredUnits.filter(plot => selectedUnitIds.has(plot.id)),
-    [filteredUnits, selectedUnitIds]
+    () => allSelectedUnitDetails.filter(plot => selectedUnitIds.has(plot.id)),
+    [allSelectedUnitDetails, selectedUnitIds]
   )
 
   // Check if values have changed from initial values
