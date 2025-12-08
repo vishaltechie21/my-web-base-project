@@ -6,6 +6,7 @@ import type { TaskType, TaskPriority, CreateTaskData } from '../types/timeline'
 import Swal from 'sweetalert2'
 import { useUnsavedChangesPrompt } from '../hooks/useUnsavedChangesPrompt'
 import { useNavigationGuard } from '../hooks/useNavigationGuard'
+import { validateInputLength, MAX_TITLE_LENGTH, MAX_GENERAL_TEXT_LENGTH } from '../utils/inputSanitizers'
 
 interface CreateTaskModalProps {
   isOpen: boolean
@@ -32,9 +33,6 @@ export default function CreateTaskModal({
   const [selectedTaskType, setSelectedTaskType] = useState<TaskType | null>(initialTaskType || null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const guardMessage = 'Please save or cancel the task before leaving this page.'
-
-  const shouldGuardNavigation =
-    Boolean(asPage && isOpen && profile?.role === 'agent' && step === 'form')
 
   const formRef = useRef<HTMLFormElement | null>(null)
   const pendingNavigationRef = useRef<{ to: To | number; options?: NavigateOptions } | null>(null)
@@ -89,7 +87,7 @@ export default function CreateTaskModal({
   const [formData, setFormData] = useState({
     task_subject: '',
     description: '',
-    task_priority: 'normal' as TaskPriority,
+    task_priority: '' as TaskPriority,
     meeting_date: '',
     meeting_time: '',
     due_date: '',
@@ -99,6 +97,25 @@ export default function CreateTaskModal({
   // Validation errors
   const [validationError, setValidationError] = useState<string | null>(null)
   const [taskSubjectError, setTaskSubjectError] = useState<string | null>(null)
+  const [descriptionError, setDescriptionError] = useState<string | null>(null)
+  const [meetingDateError, setMeetingDateError] = useState<string | null>(null)
+  const [meetingTimeError, setMeetingTimeError] = useState<string | null>(null)
+  const [dueDateError, setDueDateError] = useState<string | null>(null)
+  const [dueTimeError, setDueTimeError] = useState<string | null>(null)
+  const [taskPriorityError, setTaskPriorityError] = useState<string | null>(null)
+
+  // Check if form has any input data
+  const hasFormData = Boolean(
+    formData.task_subject.trim() ||
+    formData.description.trim() ||
+    formData.meeting_date ||
+    formData.meeting_time ||
+    formData.due_date ||
+    formData.due_time
+  )
+
+  const shouldGuardNavigation =
+    Boolean(asPage && isOpen && step === 'form' && hasFormData && !isSubmitting)
 
   // Get today's date in YYYY-MM-DD format for min attribute
   const getTodayDate = () => {
@@ -149,7 +166,7 @@ export default function CreateTaskModal({
       setFormData({
         task_subject: '',
         description: '',
-        task_priority: 'normal',
+        task_priority: '' as TaskPriority,
         meeting_date: '',
         meeting_time: '',
         due_date: '',
@@ -157,14 +174,19 @@ export default function CreateTaskModal({
       })
       setValidationError(null)
       setTaskSubjectError(null)
+      setDescriptionError(null)
+      setMeetingDateError(null)
+      setMeetingTimeError(null)
+      setDueDateError(null)
+      setDueTimeError(null)
     }
   }, [isOpen, asPage])
 
   useUnsavedChangesPrompt({
     active: shouldGuardNavigation,
-    message: guardMessage,
+    message: 'You have unsaved changes. What would you like to do?',
     confirmText: 'Save Task',
-    denyText: 'Discard Task',
+    denyText: 'Discard Changes',
     cancelText: 'Cancel',
     icon: 'warning',
     onConfirm: async (to, options) => {
@@ -176,31 +198,37 @@ export default function CreateTaskModal({
       return false
     },
     onDeny: async (to, options) => {
+      // Reset form
+      setFormData({
+        task_subject: '',
+        description: '',
+        task_priority: '' as TaskPriority,
+        meeting_date: '',
+        meeting_time: '',
+        due_date: '',
+        due_time: ''
+      })
+      setTaskSubjectError(null)
+      setDescriptionError(null)
+      setValidationError(null)
+      setMeetingDateError(null)
+      setMeetingTimeError(null)
+      setDueDateError(null)
+      setDueTimeError(null)
+      setTaskPriorityError(null)
       pendingNavigationRef.current = null
-      releaseAndNavigate(to, options)
-      return false
-    }
+      
+      // Navigate back to task type selection page (same behavior for browser back and page back button)
+      // This ensures browser back discard goes to task type selection, not just one step back
+      const targetPath = `/activities/new?leadId=${leadId}`
+      releaseAndNavigate(targetPath, options)
+      // Return true to signal that navigation was handled, so guard doesn't call window.history.back()
+      return true
+    },
+    beforeUnload: true
   })
 
-  useEffect(() => {
-    const detail = shouldGuardNavigation
-      ? { disabled: true, message: guardMessage }
-      : { disabled: false }
-
-    window.dispatchEvent(
-      new CustomEvent('lead-profile-edit-state-change', {
-        detail
-      })
-    )
-
-    return () => {
-      window.dispatchEvent(
-        new CustomEvent('lead-profile-edit-state-change', {
-          detail: { disabled: false }
-        })
-      )
-    }
-  }, [shouldGuardNavigation, guardMessage])
+  // Remove this useEffect - useUnsavedChangesPrompt handles the event dispatching
 
   // Handle escape key (only for modal, not page)
   useEffect(() => {
@@ -261,9 +289,31 @@ export default function CreateTaskModal({
   }
 
   const handleInputChange = (field: string, value: string) => {
-    // Clear validation error when user changes input
+    // Clear validation errors when user changes input
     if (validationError) {
       setValidationError(null)
+    }
+    // Clear field-specific errors when user changes input
+    if (field === 'task_subject' && taskSubjectError) {
+      setTaskSubjectError(null)
+    }
+    if (field === 'description' && descriptionError) {
+      setDescriptionError(null)
+    }
+    if (field === 'meeting_date' && meetingDateError) {
+      setMeetingDateError(null)
+    }
+    if (field === 'meeting_time' && meetingTimeError) {
+      setMeetingTimeError(null)
+    }
+    if (field === 'due_date' && dueDateError) {
+      setDueDateError(null)
+    }
+    if (field === 'due_time' && dueTimeError) {
+      setDueTimeError(null)
+    }
+    if (field === 'task_priority' && taskPriorityError) {
+      setTaskPriorityError(null)
     }
 
     let sanitizedValue = value
@@ -271,18 +321,34 @@ export default function CreateTaskModal({
     // Sanitize task_subject: allow alphanumeric, spaces, and common punctuation
     if (field === 'task_subject') {
       sanitizedValue = value.replace(/[^A-Za-z0-9\s\-_.,!?()]/g, '')
+      // Limit to max length
+      if (sanitizedValue.length > MAX_TITLE_LENGTH) {
+        sanitizedValue = sanitizedValue.slice(0, MAX_TITLE_LENGTH)
+      }
+      
+      // Validate
       if (!sanitizedValue.trim()) {
         setTaskSubjectError(null)
       } else if (!TASK_SUBJECT_ALPHA_REGEX.test(sanitizedValue)) {
         setTaskSubjectError('Task subject must include at least one alphabetic character.')
       } else {
-        setTaskSubjectError(null)
+        // Check character limit
+        const lengthError = validateInputLength(sanitizedValue, 'title', MAX_TITLE_LENGTH)
+        setTaskSubjectError(lengthError)
       }
     }
     
     // Sanitize description: allow alphanumeric, spaces, and common punctuation
     if (field === 'description') {
       sanitizedValue = value.replace(/[^A-Za-z0-9\s\-_.,!?()\n]/g, '')
+      // Limit to max length
+      if (sanitizedValue.length > MAX_GENERAL_TEXT_LENGTH) {
+        sanitizedValue = sanitizedValue.slice(0, MAX_GENERAL_TEXT_LENGTH)
+      }
+      
+      // Validate character limit
+      const lengthError = validateInputLength(sanitizedValue, 'text', MAX_GENERAL_TEXT_LENGTH)
+      setDescriptionError(lengthError)
     }
     
     // Use sanitized value for updates
@@ -442,8 +508,73 @@ export default function CreateTaskModal({
 
     if (!selectedTaskType || !profile) return
 
-    if (!TASK_SUBJECT_ALPHA_REGEX.test(formData.task_subject)) {
+    // Clear all errors first
+    setTaskSubjectError(null)
+    setDescriptionError(null)
+    setMeetingDateError(null)
+    setMeetingTimeError(null)
+    setDueDateError(null)
+    setDueTimeError(null)
+    setValidationError(null)
+
+    // Validate required fields
+    let hasErrors = false
+
+    // Validate task subject (required)
+    if (!formData.task_subject.trim()) {
+      setTaskSubjectError('Task subject is required.')
+      hasErrors = true
+    } else if (!TASK_SUBJECT_ALPHA_REGEX.test(formData.task_subject)) {
       setTaskSubjectError('Task subject must include at least one alphabetic character.')
+      hasErrors = true
+    } else {
+      // Validate character limits
+      const subjectLengthError = validateInputLength(formData.task_subject, 'title', MAX_TITLE_LENGTH)
+      if (subjectLengthError) {
+        setTaskSubjectError(subjectLengthError)
+        hasErrors = true
+      }
+    }
+
+    // Validate description character limits
+    const descriptionLengthError = validateInputLength(formData.description, 'text', MAX_GENERAL_TEXT_LENGTH)
+    if (descriptionLengthError) {
+      setDescriptionError(descriptionLengthError)
+      hasErrors = true
+    }
+
+    // Validate meeting date and time (required for meeting tasks)
+    if (selectedTaskType === 'meeting') {
+      if (!formData.meeting_date) {
+        setMeetingDateError('Meeting date is required.')
+        hasErrors = true
+      }
+      if (!formData.meeting_time) {
+        setMeetingTimeError('Meeting time is required.')
+        hasErrors = true
+      }
+    }
+
+    // Validate due date and time (required for non-meeting tasks)
+    if (selectedTaskType !== 'meeting') {
+      if (!formData.due_date) {
+        setDueDateError('Due date is required.')
+        hasErrors = true
+      }
+      if (!formData.due_time) {
+        setDueTimeError('Due time is required.')
+        hasErrors = true
+      }
+    }
+
+    // Validate task priority (required)
+    if (!formData.task_priority || formData.task_priority.trim() === '') {
+      setTaskPriorityError('Task priority is required.')
+      hasErrors = true
+    }
+
+    if (hasErrors) {
+      setIsSubmitting(false)
       return
     }
 
@@ -462,7 +593,7 @@ export default function CreateTaskModal({
         meetingDate.setHours(0, 0, 0, 0)
 
         if (meetingDate < today) {
-          setValidationError('Meeting date cannot be in the past. Please select today or a future date.')
+          setMeetingDateError('Meeting date cannot be in the past. Please select today or a future date.')
           setIsSubmitting(false)
           return
         }
@@ -475,7 +606,7 @@ export default function CreateTaskModal({
           const now = new Date()
 
           if (meetingDateTime < now) {
-            setValidationError('Meeting date and time cannot be in the past. Please select a future date and time.')
+            setMeetingTimeError('Meeting date and time cannot be in the past. Please select a future date and time.')
             setIsSubmitting(false)
             return
           }
@@ -491,7 +622,7 @@ export default function CreateTaskModal({
       dueDate.setHours(0, 0, 0, 0)
 
       if (dueDate < today) {
-        setValidationError('Due date cannot be in the past. Please select today or a future date.')
+        setDueDateError('Due date cannot be in the past. Please select today or a future date.')
         setIsSubmitting(false)
         return
       }
@@ -503,7 +634,7 @@ export default function CreateTaskModal({
         const now = new Date()
 
         if (dueDateTime < now) {
-          setValidationError('Due date and time cannot be in the past. Please select a future date and time.')
+          setDueTimeError('Due date and time cannot be in the past. Please select a future date and time.')
           setIsSubmitting(false)
           return
         }
@@ -514,7 +645,7 @@ export default function CreateTaskModal({
       dueDateTime.setHours(hours, minutes, 0, 0)
       const now = new Date()
       if (dueDateTime < now) {
-        setValidationError('Due date and time cannot be in the past. Please select a future date and time.')
+        setDueTimeError('Due date and time cannot be in the past. Please select a future date and time.')
         setIsSubmitting(false)
         return
       }
@@ -562,7 +693,13 @@ export default function CreateTaskModal({
       }
     } catch (error) {
       console.error('Error creating task:', error)
-      alert('Failed to create task. Please try again.')
+      const errorMessage = error instanceof Error ? error.message : 'Failed to create task. Please try again.'
+      await Swal.fire({
+        title: 'Error Creating Task',
+        text: errorMessage,
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
     } finally {
       setIsSubmitting(false)
     }
@@ -581,7 +718,8 @@ export default function CreateTaskModal({
     }
 
     if (asPage) {
-      await attemptNavigation(-1)
+      // Use attemptNavigation to trigger the guard if there are unsaved changes
+      await attemptNavigation(`/leads/profile/${leadId}`)
       return
     }
 
@@ -687,12 +825,14 @@ export default function CreateTaskModal({
                     <div>
                       <label className="block text-sm font-medium text-neutral-700 mb-2">
                         Task Subject <span className="text-error">*</span>
+                        
                       </label>
                       <input
                         type="text"
                         value={formData.task_subject}
                         onChange={(e) => handleInputChange('task_subject', e.target.value)}
                         aria-invalid={taskSubjectError ? 'true' : 'false'}
+                        maxLength={MAX_TITLE_LENGTH}
                         className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-background-secondary text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors ${
                           taskSubjectError ? 'border-error focus:ring-error/40 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
                         }`}
@@ -722,18 +862,26 @@ export default function CreateTaskModal({
                       {/* Task Priority */}
                       <div>
                         <label className="block text-sm font-medium text-neutral-700 mb-2">
-                          Task Priority
+                          Task Priority <span className="text-error">*</span>
                         </label>
                         <select
                           value={formData.task_priority}
                           onChange={(e) => handleInputChange('task_priority', e.target.value)}
-                          className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors cursor-pointer"
+                          aria-invalid={taskPriorityError ? 'true' : 'false'}
+                          className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 transition-colors cursor-pointer ${
+                            taskPriorityError ? 'border-error focus:ring-error/40 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
+                          }`}
+                          required
                         >
+                          <option value="">Select priority</option>
                           <option value="low">Low</option>
                           <option value="normal">Normal</option>
                           <option value="high">High</option>
                           <option value="urgent">Urgent</option>
                         </select>
+                        {taskPriorityError && (
+                          <p className="mt-1 text-sm text-error">{taskPriorityError}</p>
+                        )}
                       </div>
                     </div>
 
@@ -755,11 +903,14 @@ export default function CreateTaskModal({
                               value={formData.meeting_date}
                               onChange={(e) => handleInputChange('meeting_date', e.target.value)}
                               min={getTodayDate()}
-                              className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                              aria-invalid={meetingDateError ? 'true' : 'false'}
+                              className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 transition-colors ${
+                                meetingDateError ? 'border-error focus:ring-error/40 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
+                              }`}
                               required
                             />
-                            {validationError && (
-                              <p className="mt-1 text-sm text-red-600">{validationError}</p>
+                            {meetingDateError && (
+                              <p className="mt-1 text-sm text-error">{meetingDateError}</p>
                             )}
                           </div>
                           <div>
@@ -836,17 +987,21 @@ export default function CreateTaskModal({
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div>
                             <label className="block text-sm font-medium text-neutral-700 mb-2">
-                              Due Date <span className="text-neutral-500 text-xs">(Optional)</span>
+                              Due Date <span className="text-error">*</span>
                             </label>
                             <input
                               type="date"
                               value={formData.due_date}
                               onChange={(e) => handleInputChange('due_date', e.target.value)}
                               min={getTodayDate()}
-                              className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                              aria-invalid={dueDateError ? 'true' : 'false'}
+                              className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 transition-colors ${
+                                dueDateError ? 'border-error focus:ring-error/40 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
+                              }`}
+                              required
                             />
-                            {validationError && (
-                              <p className="mt-1 text-sm text-red-600">{validationError}</p>
+                            {dueDateError && (
+                              <p className="mt-1 text-sm text-error">{dueDateError}</p>
                             )}
                           </div>
                           <div>
@@ -866,7 +1021,9 @@ export default function CreateTaskModal({
                                   handleInputChange('due_time', `${h}:${adjM}`)
                                 }}
                                 onFocus={handleTimeFocus}
-                                className="w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                                className={`w-full px-4 py-2.5 rounded-lg border bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 transition-colors ${
+                                  dueTimeError ? 'border-error focus:ring-error/40 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
+                                }`}
                               >
                                 {(() => {
                                   const now = new Date()
@@ -889,7 +1046,9 @@ export default function CreateTaskModal({
                                   handleInputChange('due_time', `${h}:${adjM}`)
                                 }}
                                 onFocus={handleTimeFocus}
-                                className="w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                                className={`w-full px-4 py-2.5 rounded-lg border bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 transition-colors ${
+                                  dueTimeError ? 'border-error focus:ring-error/40 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
+                                }`}
                               >
                                 {(() => {
                                   const now = new Date()
@@ -902,8 +1061,8 @@ export default function CreateTaskModal({
                                 })()}
                               </select>
                             </div>
-                            {validationError && (
-                              <p className="mt-1 text-sm text-red-600">{validationError}</p>
+                            {dueTimeError && (
+                              <p className="mt-1 text-sm text-error">{dueTimeError}</p>
                             )}
                           </div>
                         </div>
@@ -921,9 +1080,16 @@ export default function CreateTaskModal({
                         value={formData.description}
                         onChange={(e) => handleInputChange('description', e.target.value)}
                         rows={4}
-                        className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-background-secondary text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-none"
+                        maxLength={MAX_GENERAL_TEXT_LENGTH}
+                        className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-background-secondary text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors resize-none ${
+                          descriptionError ? 'border-error focus:ring-error/40 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
+                        }`}
                         placeholder="Enter task description..."
                       />
+                      {descriptionError &&   (
+                        <p className="mt-1 text-sm text-error">{descriptionError}</p>
+                      
+                      )}
                     </div>
 
                     {/* Actions */}
@@ -937,7 +1103,20 @@ export default function CreateTaskModal({
                       </button>
                       <button
                         type="submit"
-                        disabled={isSubmitting || !formData.task_subject.trim() || Boolean(taskSubjectError)}
+                        disabled={
+                          isSubmitting ||
+                          !formData.task_subject.trim() ||
+                          Boolean(taskSubjectError) ||
+                          Boolean(descriptionError) ||
+                          (selectedTaskType === 'meeting' && (!formData.meeting_date || !formData.meeting_time)) ||
+                          (selectedTaskType !== 'meeting' && (!formData.due_date || !formData.due_time)) ||
+                          !formData.task_priority ||
+                          Boolean(meetingDateError) ||
+                          Boolean(meetingTimeError) ||
+                          Boolean(dueDateError) ||
+                          Boolean(dueTimeError) ||
+                          Boolean(taskPriorityError)
+                        }
                         className="ml-auto px-6 py-2.5 bg-primary text-white rounded-lg hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 font-medium"
                       >
                         {isSubmitting ? (
@@ -1042,6 +1221,7 @@ export default function CreateTaskModal({
                     value={formData.task_subject}
                     onChange={(e) => handleInputChange('task_subject', e.target.value)}
                     aria-invalid={taskSubjectError ? 'true' : 'false'}
+                    maxLength={MAX_TITLE_LENGTH}
                     className={`w-full px-3 py-2 border rounded-lg focus:ring-2 transition-colors ${
                       taskSubjectError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-transparent'
                     }`}
@@ -1069,18 +1249,26 @@ export default function CreateTaskModal({
                 {/* Task Priority */}
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-2">
-                    Task Priority
+                    Task Priority <span className="text-error">*</span>
                   </label>
                   <select
                     value={formData.task_priority}
                     onChange={(e) => handleInputChange('task_priority', e.target.value)}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+                    aria-invalid={taskPriorityError ? 'true' : 'false'}
+                    className={`w-full px-3 py-2 border rounded-lg focus:ring-2 transition-colors ${
+                      taskPriorityError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-transparent'
+                    }`}
+                    required
                   >
+                    <option value="">Select priority</option>
                     <option value="low">Low</option>
                     <option value="normal">Normal</option>
                     <option value="high">High</option>
                     <option value="urgent">Urgent</option>
                   </select>
+                  {taskPriorityError && (
+                    <p className="mt-1 text-sm text-error">{taskPriorityError}</p>
+                  )}
                 </div>
 
                 {/* Meeting Date and Time (only for meeting tasks) */}
@@ -1098,8 +1286,8 @@ export default function CreateTaskModal({
                         className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
                         required
                       />
-                      {validationError && (
-                        <p className="mt-1 text-sm text-red-600">{validationError}</p>
+                      {meetingDateError && (
+                        <p className="mt-1 text-sm text-error">{meetingDateError}</p>
                       )}
                     </div>
                     <div>
@@ -1119,7 +1307,9 @@ export default function CreateTaskModal({
                             handleInputChange('meeting_time', `${h}:${adjM}`)
                           }}
                           onFocus={handleTimeFocus}
-                          className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+                          className={`w-full px-3 py-2 border rounded-lg focus:ring-2 transition-colors ${
+                            meetingTimeError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-transparent'
+                          }`}
                           required
                         >
                           {(() => {
@@ -1143,7 +1333,9 @@ export default function CreateTaskModal({
                             handleInputChange('meeting_time', `${h}:${adjM}`)
                           }}
                           onFocus={handleTimeFocus}
-                          className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+                          className={`w-full px-3 py-2 border rounded-lg focus:ring-2 transition-colors ${
+                            meetingTimeError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-transparent'
+                          }`}
                           required
                         >
                           {(() => {
@@ -1157,8 +1349,8 @@ export default function CreateTaskModal({
                           })()}
                         </select>
                       </div>
-                      {validationError && (
-                        <p className="mt-1 text-sm text-red-600">{validationError}</p>
+                      {meetingTimeError && (
+                        <p className="mt-1 text-sm text-error">{meetingTimeError}</p>
                       )}
                     </div>
                   </>
@@ -1176,16 +1368,19 @@ export default function CreateTaskModal({
                         value={formData.due_date}
                         onChange={(e) => handleInputChange('due_date', e.target.value)}
                         min={getTodayDate()}
-                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+                        aria-invalid={dueDateError ? 'true' : 'false'}
+                        className={`w-full px-3 py-2 border rounded-lg focus:ring-2 transition-colors ${
+                          dueDateError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-transparent'
+                        }`}
                       />
-                      {validationError && (
-                        <p className="mt-1 text-sm text-red-600">{validationError}</p>
+                      {dueDateError && (
+                        <p className="mt-1 text-sm text-error">{dueDateError}</p>
                       )}
                     </div>
 
                     <div>
                       <label className="block text-sm font-medium text-neutral-700 mb-2">
-                        Due Time 
+                        Due Time <span className="text-error">*</span>
                       </label>
                       <div className="grid grid-cols-2 gap-2">
                         <select
@@ -1200,7 +1395,9 @@ export default function CreateTaskModal({
                             handleInputChange('due_time', `${h}:${adjM}`)
                           }}
                           onFocus={handleTimeFocus}
-                          className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+                          className={`w-full px-3 py-2 border rounded-lg focus:ring-2 transition-colors ${
+                            dueTimeError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-transparent'
+                          }`}
                         >
                           {(() => {
                             const now = new Date()
@@ -1223,7 +1420,9 @@ export default function CreateTaskModal({
                             handleInputChange('due_time', `${h}:${adjM}`)
                           }}
                           onFocus={handleTimeFocus}
-                          className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+                          className={`w-full px-3 py-2 border rounded-lg focus:ring-2 transition-colors ${
+                            dueTimeError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-transparent'
+                          }`}
                         >
                           {(() => {
                             const now = new Date()
@@ -1236,8 +1435,8 @@ export default function CreateTaskModal({
                           })()}
                         </select>
                       </div>
-                      {validationError && (
-                        <p className="mt-1 text-sm text-red-600">{validationError}</p>
+                      {dueTimeError && (
+                        <p className="mt-1 text-sm text-error">{dueTimeError}</p>
                       )}
                     </div>
                   </>
@@ -1252,9 +1451,15 @@ export default function CreateTaskModal({
                     value={formData.description}
                     onChange={(e) => handleInputChange('description', e.target.value)}
                     rows={3}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent resize-none"
+                    maxLength={MAX_GENERAL_TEXT_LENGTH}
+                    className={`w-full px-3 py-2 border rounded-lg focus:ring-2 transition-colors resize-none ${
+                      descriptionError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-transparent'
+                    }`}
                     placeholder="Enter task description..."
                   />
+                  {descriptionError && (
+                    <p className="mt-1 text-sm text-error">{descriptionError}</p>
+                  )}
                 </div>
 
                 {/* Actions */}
@@ -1268,7 +1473,7 @@ export default function CreateTaskModal({
                   </button>
                   <button
                     type="submit"
-                    disabled={isSubmitting || !formData.task_subject.trim() || Boolean(taskSubjectError)}
+                    disabled={isSubmitting || !formData.task_subject.trim() || Boolean(taskSubjectError) || Boolean(descriptionError)}
                     className="flex-1 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
                   >
                     {isSubmitting ? (
