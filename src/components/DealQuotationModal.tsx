@@ -1,10 +1,11 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
 import { ProjectService } from '../services/projectService'
 import { unitReleaseRequestService } from '../services/unitReleaseRequestService'
 import { QuotationExpiryService } from '../services/quotationExpiryService'
+import { QuotationService } from '../services/quotationService'
 import { useProfile } from '../hooks/useProfile'
 import { NumberInput } from './NumberInput'
 import { UnitSelectionList } from './UnitSelectionList'
@@ -59,6 +60,8 @@ export default function DealQuotationModal({
   const [searchTerm, setSearchTerm] = useState('')
   const [searchField, setSearchField] = useState<'number' | 'size' | 'location'>('number')
   const [quotationAmount, setQuotationAmount] = useState('')
+  const [unitPrices, setUnitPrices] = useState<Map<string, string>>(new Map()) // Map<unitId, price>
+  const [unitPriceErrors, setUnitPriceErrors] = useState<Map<string, string>>(new Map()) // Map<unitId, error message>
   const [quotationDate, setQuotationDate] = useState('')
   const [expiryDate, setExpiryDate] = useState('')
   const [notes, setNotes] = useState('')
@@ -69,6 +72,8 @@ export default function DealQuotationModal({
   const [existingNegotiationUnit, setExistingNegotiationUnit] = useState<Plot | null>(null)
   const [keepExistingUnit, setKeepExistingUnit] = useState(true)
   const [previousUnitIds, setPreviousUnitIds] = useState<Set<string>>(new Set())
+  const [leadPlotIds, setLeadPlotIds] = useState<Set<string>>(new Set()) // Units linked to this lead
+  const [quotationPrices, setQuotationPrices] = useState<Map<string, number>>(new Map()) // Map<unitId, quotation price>
   const [initialValues, setInitialValues] = useState<{
     projectId: string
     amount: string
@@ -76,7 +81,36 @@ export default function DealQuotationModal({
     expiryDate: string
     notes: string
     unitIds: Set<string>
+    unitPrices: Map<string, string> // Map<unitId, price>
   } | null>(null)
+
+  // Load lead plot_ids to track units linked to this lead
+  useEffect(() => {
+    const loadLeadPlotIds = async () => {
+      if (!isOpen || !leadId) {
+        setLeadPlotIds(new Set())
+        return
+      }
+
+      try {
+        const { data: currentLead } = await supabase
+          .from('leads')
+          .select('plot_id, primary_plot_id, plot_ids')
+          .eq('id', leadId)
+          .single()
+
+        if (currentLead) {
+          const normalizedIds = normalizeLeadPlotIds(currentLead)
+          setLeadPlotIds(new Set(normalizedIds))
+        }
+      } catch (error) {
+        console.error('Error loading lead plot_ids:', error)
+        setLeadPlotIds(new Set())
+      }
+    }
+
+    void loadLeadPlotIds()
+  }, [isOpen, leadId])
 
   useEffect(() => {
     if (isOpen && profile) {
@@ -103,6 +137,8 @@ export default function DealQuotationModal({
       setSelectedUnitIds(new Set())
       setSearchTerm('')
       setQuotationAmount('')
+      setUnitPrices(new Map())
+      setUnitPriceErrors(new Map())
       setQuotationDate('')
       setExpiryDate('')
       setNotes('')
@@ -110,6 +146,7 @@ export default function DealQuotationModal({
       setExistingNegotiationUnit(null)
       setKeepExistingUnit(true)
       setPreviousUnitIds(new Set())
+      setLeadPlotIds(new Set())
       setInitialValues(null)
     }
   }, [isOpen, profile, currentPlotId])
@@ -128,13 +165,27 @@ export default function DealQuotationModal({
         const details = await ProjectService.getProject(selectedProjectId, profile)
         setProjectDetails(details)
 
-        // If existing negotiation unit is in this project, pre-select it
+        // If existing negotiation unit is in this project, pre-select it only if still on hold
         if (existingNegotiationUnit && existingNegotiationUnit.project_id === selectedProjectId) {
-          if (!selectedUnitIds.has(existingNegotiationUnit.id) && keepExistingUnit) {
-            setSelectedUnitIds(new Set([existingNegotiationUnit.id]))
-          }
-          if (existingNegotiationUnit.block_id) {
-            setSelectedSectionId(existingNegotiationUnit.block_id)
+          // Verify the unit is still on hold (not released) before pre-selecting
+          const currentUnit = details.plots.find(p => p.id === existingNegotiationUnit.id)
+          if (currentUnit && (currentUnit.status === 'hold' || currentUnit.status === 'strong_hold') && keepExistingUnit) {
+            if (!selectedUnitIds.has(existingNegotiationUnit.id)) {
+              const newSelectedIds = new Set([existingNegotiationUnit.id])
+              setSelectedUnitIds(newSelectedIds)
+              // Initialize price for existing negotiation unit
+              const newPrices = new Map(unitPrices)
+              if (!newPrices.has(existingNegotiationUnit.id)) {
+                newPrices.set(existingNegotiationUnit.id, '')
+              }
+              setUnitPrices(newPrices)
+            }
+            if (existingNegotiationUnit.block_id) {
+              setSelectedSectionId(existingNegotiationUnit.block_id)
+            }
+          } else {
+            // Unit was released, clear it from existingNegotiationUnit
+            setExistingNegotiationUnit(null)
           }
         } else if (details.blocks?.length > 0) {
           setSelectedSectionId(details.blocks[0].id)
@@ -202,6 +253,7 @@ export default function DealQuotationModal({
     const currentExpiryDate = expiryDate
     const currentNotes = notes.trim()
     const currentUnitIds = selectedUnitIds
+    const currentUnitPrices = unitPrices
 
     // Compare all values
     // Note: quotation date is always today (non-editable), so we don't compare it
@@ -216,18 +268,240 @@ export default function DealQuotationModal({
       Array.from(currentUnitIds).some(id => !initialValues.unitIds.has(id)) ||
       Array.from(initialValues.unitIds).some(id => !currentUnitIds.has(id))
 
-    return projectChanged || amountChanged || expiryChanged || notesChanged || unitIdsChanged
-  }, [initialValues, selectedProjectId, quotationAmount, quotationDate, expiryDate, notes, selectedUnitIds])
+    // Compare unit prices - normalize prices for comparison (convert to numbers)
+    // If a unit was deselected, it's considered a change
+    // If a unit was added, it's considered a change
+    // Only units that exist in both sets should be compared for price changes
+    let unitPricesChanged = false
+    
+    // Helper to normalize price strings for comparison
+    const normalizePrice = (priceStr: string): number => {
+      if (!priceStr || !priceStr.trim()) return 0
+      const num = Number(priceStr.replace(/,/g, ''))
+      return isNaN(num) ? 0 : num
+    }
+    
+    // Check if any currently selected unit has different price than initial
+    for (const unitId of currentUnitIds) {
+      const currentPriceStr = currentUnitPrices.get(unitId) || ''
+      const initialPriceStr = initialValues.unitPrices.get(unitId) || ''
+      
+      // If unit was in initial values, compare normalized prices
+      if (initialValues.unitIds.has(unitId)) {
+        const currentPriceNum = normalizePrice(currentPriceStr)
+        const initialPriceNum = normalizePrice(initialPriceStr)
+        if (currentPriceNum !== initialPriceNum) {
+          unitPricesChanged = true
+          break
+        }
+      } else {
+        // Unit was newly added - check if it has a non-zero price
+        // Empty or zero price means no change yet, but having a non-zero price means it's new
+        const currentPriceNum = normalizePrice(currentPriceStr)
+        if (currentPriceNum > 0) {
+          unitPricesChanged = true
+          break
+        }
+      }
+    }
+    
+    // Check if any initially selected unit was removed or has different price
+    if (!unitPricesChanged) {
+      for (const unitId of initialValues.unitIds) {
+        const initialPriceStr = initialValues.unitPrices.get(unitId) || ''
+        const currentPriceStr = currentUnitPrices.get(unitId) || ''
+        
+        // If unit is no longer selected, it's a change
+        if (!currentUnitIds.has(unitId)) {
+          unitPricesChanged = true
+          break
+        }
+        
+        // If unit is still selected, compare normalized prices
+        const currentPriceNum = normalizePrice(currentPriceStr)
+        const initialPriceNum = normalizePrice(initialPriceStr)
+        if (currentPriceNum !== initialPriceNum) {
+          unitPricesChanged = true
+          break
+        }
+      }
+    }
+
+    return projectChanged || amountChanged || expiryChanged || notesChanged || unitIdsChanged || unitPricesChanged
+  }, [initialValues, selectedProjectId, quotationAmount, quotationDate, expiryDate, notes, selectedUnitIds, unitPrices])
 
   const handleUnitToggle = (unitId: string) => {
     const newSelectedIds = new Set(selectedUnitIds)
+    const newUnitPrices = new Map(unitPrices)
+    const newErrors = new Map(unitPriceErrors)
     if (newSelectedIds.has(unitId)) {
+      // Deselecting unit - remove from selection but preserve price in map
+      // This allows the price to be restored if user reselects the unit
       newSelectedIds.delete(unitId)
+      // DON'T delete the price - keep it so it can be restored when reselected
+      // Just clear the error
+      newErrors.delete(unitId)
     } else {
+      // Selecting unit - restore price with priority:
+      // 1. Preserved price (if unit was deselected before but price was preserved, use it)
+      // 2. Initial values price (from original quotation - this ensures we restore original value)
+      // 3. Quotation price (from latest quotation - only if no initial value exists)
+      // 4. Empty string
+      const preservedPrice = newUnitPrices.get(unitId)
+      if (!preservedPrice || !preservedPrice.trim()) {
+        // Check initial values first (original quotation price - highest priority for restoration)
+        const initialPrice = initialValues?.unitPrices.get(unitId)
+        if (initialPrice && initialPrice.trim()) {
+          // Restore from initial values (original quotation price)
+          newUnitPrices.set(unitId, initialPrice)
+        } else {
+          // Check quotation prices (from latest quotation - only use if no initial value)
+          const quotationPrice = quotationPrices.get(unitId)
+          if (quotationPrice && quotationPrice > 0) {
+            // Auto-populate with quotation price (format it properly)
+            newUnitPrices.set(unitId, String(quotationPrice))
+          } else {
+            // Initialize as empty
+            newUnitPrices.set(unitId, '')
+          }
+        }
+      }
+      // If preserved price exists, it's already in newUnitPrices, so use it
       newSelectedIds.add(unitId)
     }
     setSelectedUnitIds(newSelectedIds)
+    setUnitPrices(newUnitPrices)
+    setUnitPriceErrors(newErrors)
+    // Recalculate total amount
+    updateTotalAmount(newSelectedIds, newUnitPrices)
   }
+
+  // Update total amount based on unit prices
+  const updateTotalAmount = useCallback((unitIds: Set<string>, prices: Map<string, string>) => {
+    if (!hasInventoryFeature || unitIds.size === 0) {
+      return // Don't auto-calculate if no inventory feature or no units
+    }
+
+    // Calculate total from units that have valid prices
+    let total = 0
+    let hasAnyValidPrice = false
+    unitIds.forEach(unitId => {
+      const priceStr = prices.get(unitId) || ''
+      const price = Number(priceStr)
+      if (!isNaN(price) && price > 0) {
+        total += price
+        hasAnyValidPrice = true
+      }
+    })
+
+    // Update total if we have at least one valid price
+    // Show partial total even if not all units have prices
+    if (hasAnyValidPrice) {
+      setQuotationAmount(String(total))
+    } else {
+      // No valid prices, set to 0
+      setQuotationAmount('0')
+    }
+  }, [hasInventoryFeature])
+
+  // Validate unit price input
+  const validateUnitPrice = (price: string): string | null => {
+    // Remove any whitespace
+    const trimmedPrice = price.trim()
+
+    // Check if empty
+    if (!trimmedPrice || trimmedPrice === '') {
+      return 'Price is required'
+    }
+
+    // For number input, check if it's a valid number
+    // Remove decimal point and any minus signs for digit count validation
+    const numericOnly = trimmedPrice.replace(/\./g, '').replace(/-/g, '').replace(/\s/g, '')
+    
+    // Check if contains only digits (after removing decimal point)
+    if (!/^\d+$/.test(numericOnly)) {
+      return 'Only numbers are allowed'
+    }
+
+    // Check max length (10 digits, excluding decimal point)
+    if (numericOnly.length > 10) {
+      return 'Please enter a realistic amount (max 10 digits)'
+    }
+
+    // Check if value is greater than 0
+    const numValue = Number(trimmedPrice)
+    if (isNaN(numValue) || numValue <= 0) {
+      return 'Price must be greater than 0'
+    }
+
+    return null // No error
+  }
+
+  const handleUnitPriceChange = (unitId: string, price: string) => {
+    const newUnitPrices = new Map(unitPrices)
+    const newErrors = new Map(unitPriceErrors)
+
+    // Remove decimal point and any minus signs for digit count validation
+    const numericOnly = price.replace(/\./g, '').replace(/-/g, '').replace(/\s/g, '')
+    
+    // Prevent input if it would exceed 10 digits (excluding decimal point)
+    if (numericOnly.length > 10) {
+      // Don't update the value, just set error
+      newErrors.set(unitId, 'Please enter a realistic amount (max 10 digits)')
+      setUnitPriceErrors(newErrors)
+      return
+    }
+
+    // Update the value
+    newUnitPrices.set(unitId, price)
+
+    // Validate and set error
+    const error = validateUnitPrice(price)
+    if (error) {
+      newErrors.set(unitId, error)
+    } else {
+      newErrors.delete(unitId) // Clear error if valid
+    }
+
+    setUnitPrices(newUnitPrices)
+    setUnitPriceErrors(newErrors)
+
+    // Recalculate total amount only if valid
+    if (!error) {
+      updateTotalAmount(selectedUnitIds, newUnitPrices)
+    }
+  }
+
+  // Recalculate total whenever unit prices or selected units change
+  useEffect(() => {
+    if (hasInventoryFeature && selectedUnitIds.size > 0) {
+      updateTotalAmount(selectedUnitIds, unitPrices)
+    }
+  }, [selectedUnitIds, unitPrices, hasInventoryFeature, updateTotalAmount])
+
+  // Apply initial values to form fields when loaded
+  useEffect(() => {
+    if (initialValues && isOpen) {
+      // Set form values from initial values
+      setQuotationAmount(initialValues.amount || '')
+      setExpiryDate(initialValues.expiryDate || '')
+      setNotes(initialValues.notes || '')
+      
+      // Set unit prices from initial values (only if not already set)
+      if (hasInventoryFeature && initialValues.unitPrices.size > 0) {
+        setUnitPrices(prevPrices => {
+          const newPrices = new Map(prevPrices)
+          // Only set prices that aren't already set (to avoid overwriting user edits)
+          initialValues.unitPrices.forEach((price, unitId) => {
+            if (!newPrices.has(unitId) || !newPrices.get(unitId)) {
+              newPrices.set(unitId, price)
+            }
+          })
+          return newPrices
+        })
+      }
+    }
+  }, [initialValues, isOpen, hasInventoryFeature])
 
   useEffect(() => {
     if (isOpen && currentProjectName && projects.length > 0) {
@@ -258,18 +532,39 @@ export default function DealQuotationModal({
       const normalizedPlotIds = normalizeLeadPlotIds(currentLead || undefined)
 
       if (currentLead?.deal_stage === 'Negotiation' && normalizedPlotIds.length > 0) {
-        const { data: unitData } = await supabase
-          .from('plots')
-          .select('id, plot_number, status, hold_by, project_id, block_id')
-          .eq('id', normalizedPlotIds[0])
-          .single()
+        // Check each unit to find one that is still on hold (not released)
+        let validUnit = null
+        for (const plotId of normalizedPlotIds) {
+          const { data: unitData } = await supabase
+            .from('plots')
+            .select('id, plot_number, status, hold_by, project_id, block_id')
+            .eq('id', plotId)
+            .single()
 
-        if (unitData) {
-          setExistingNegotiationUnit(unitData as Plot)
+          // Only auto-select if unit is still on hold or strong_hold (not released)
+          if (unitData && (unitData.status === 'hold' || unitData.status === 'strong_hold')) {
+            validUnit = unitData
+            break // Use the first valid unit found
+          }
+        }
+
+        if (validUnit) {
+          setExistingNegotiationUnit(validUnit as Plot)
           setKeepExistingUnit(true) // Default to keeping existing unit
           
           // Pre-select this unit in the selectedUnitIds
-          setSelectedUnitIds(new Set([unitData.id]))
+          const newSelectedIds = new Set([validUnit.id])
+          setSelectedUnitIds(newSelectedIds)
+          // Initialize price for existing negotiation unit
+          const newPrices = new Map(unitPrices)
+          if (!newPrices.has(validUnit.id)) {
+            newPrices.set(validUnit.id, '')
+          }
+          setUnitPrices(newPrices)
+        } else {
+          // No valid units on hold found (all released)
+          setExistingNegotiationUnit(null)
+          setKeepExistingUnit(true)
         }
       } else {
         setExistingNegotiationUnit(null)
@@ -306,7 +601,8 @@ export default function DealQuotationModal({
           date: '',
           expiryDate: '',
           notes: '',
-          unitIds: new Set()
+          unitIds: new Set(),
+          unitPrices: new Map()
         })
       } catch (error) {
         console.error('Error loading initial values:', error)
@@ -316,16 +612,14 @@ export default function DealQuotationModal({
     }
 
     try {
-      // Get quotation timeline event for existing data
-      const events = await timelineService.getLeadTimelineEvents(leadId)
-      const quotationEvent = events.find(
-        (event) =>
-          event.title === 'Deal Stage Changed to Quotation' &&
-          event.metadata &&
-          typeof event.metadata === 'object' &&
-          'new_stage' in event.metadata &&
-          event.metadata.new_stage === 'Quotation'
-      )
+      // First try to load from actual quotation table (more reliable)
+      let latestQuotation = null
+      try {
+        latestQuotation = await QuotationService.getLatestQuotation(leadId)
+      } catch (quotationError) {
+        console.error('Error loading latest quotation:', quotationError)
+        // Continue to try timeline event as fallback
+      }
 
       let initialProjectId = ''
       let initialAmount = ''
@@ -333,46 +627,85 @@ export default function DealQuotationModal({
       let initialExpiryDate = ''
       let initialNotes = ''
       let initialUnitIds = new Set<string>()
+      let initialUnitPrices = new Map<string, string>()
 
-      if (quotationEvent?.metadata && typeof quotationEvent.metadata === 'object') {
-        const metadata = quotationEvent.metadata as Record<string, unknown>
-        
-        // Get project
-        const projectName = metadata.project_name as string | undefined
-        if (projectName && fetchedProjects) {
-          const project = fetchedProjects.find(p => p.name === projectName)
+      if (latestQuotation) {
+        // Load from quotation table
+        if (latestQuotation.project_id && fetchedProjects) {
+          const project = fetchedProjects.find(p => p.id === latestQuotation.project_id)
           if (project) {
             initialProjectId = project.id
           }
         }
 
-        // Get amount and dates
-        // Note: quotation date is always set to today (non-editable), so use today for comparison
-        initialAmount = metadata.quotation_amount ? String(metadata.quotation_amount) : ''
+        initialAmount = latestQuotation.total_amount ? String(latestQuotation.total_amount) : ''
         initialDate = new Date().toISOString().split('T')[0] // Always use today for quotation date
-        initialExpiryDate = metadata.expiry_date ? String(metadata.expiry_date) : ''
-        initialNotes = metadata.notes ? String(metadata.notes) : ''
+        initialExpiryDate = latestQuotation.expiry_date ? String(latestQuotation.expiry_date) : ''
+        initialNotes = latestQuotation.notes || ''
 
-        // Get unit IDs
-        const unitIds = metadata.selected_unit_ids as string[] | undefined
-        if (unitIds && unitIds.length > 0) {
-          initialUnitIds = new Set(unitIds)
+        // Load unit IDs and prices from quotation items
+        if (latestQuotation.items && latestQuotation.items.length > 0) {
+          latestQuotation.items.forEach(item => {
+            if (item.plot_id) {
+              initialUnitIds.add(item.plot_id)
+              if (item.unit_price) {
+                initialUnitPrices.set(item.plot_id, String(item.unit_price))
+              }
+            }
+          })
         }
       } else {
-        // If no quotation event, use current lead values
-        const { data: currentLead } = await supabase
-          .from('leads')
-          .select('project_interested, deal_value')
-          .eq('id', leadId)
-          .single()
+        // Fallback to timeline event for existing data
+        const events = await timelineService.getLeadTimelineEvents(leadId)
+        const quotationEvent = events.find(
+          (event) =>
+            event.title === 'Deal Stage Changed to Quotation' &&
+            event.metadata &&
+            typeof event.metadata === 'object' &&
+            'new_stage' in event.metadata &&
+            event.metadata.new_stage === 'Quotation'
+        )
 
-        if (currentLead?.project_interested && fetchedProjects) {
-          const project = fetchedProjects.find(p => p.name === currentLead.project_interested)
-          if (project) {
-            initialProjectId = project.id
+        if (quotationEvent?.metadata && typeof quotationEvent.metadata === 'object') {
+          const metadata = quotationEvent.metadata as Record<string, unknown>
+          
+          // Get project
+          const projectName = metadata.project_name as string | undefined
+          if (projectName && fetchedProjects) {
+            const project = fetchedProjects.find(p => p.name === projectName)
+            if (project) {
+              initialProjectId = project.id
+            }
           }
+
+          // Get amount and dates
+          // Note: quotation date is always set to today (non-editable), so use today for comparison
+          initialAmount = metadata.quotation_amount ? String(metadata.quotation_amount) : ''
+          initialDate = new Date().toISOString().split('T')[0] // Always use today for quotation date
+          initialExpiryDate = metadata.expiry_date ? String(metadata.expiry_date) : ''
+          initialNotes = metadata.notes ? String(metadata.notes) : ''
+
+          // Get unit IDs
+          const unitIds = metadata.selected_unit_ids as string[] | undefined
+          if (unitIds && unitIds.length > 0) {
+            initialUnitIds = new Set(unitIds)
+          }
+        } else {
+          // If no quotation event, use current lead values
+          const { data: currentLead } = await supabase
+            .from('leads')
+            .select('project_interested, deal_value')
+            .eq('id', leadId)
+            .single()
+
+          if (currentLead?.project_interested && fetchedProjects) {
+            const project = fetchedProjects.find(p => p.name === currentLead.project_interested)
+            if (project) {
+              initialProjectId = project.id
+            }
+          }
+          initialAmount = currentLead?.deal_value ? String(currentLead.deal_value) : ''
         }
-        initialAmount = currentLead?.deal_value ? String(currentLead.deal_value) : ''
       }
 
       setInitialValues({
@@ -381,7 +714,8 @@ export default function DealQuotationModal({
         date: initialDate,
         expiryDate: initialExpiryDate,
         notes: initialNotes,
-        unitIds: initialUnitIds
+        unitIds: initialUnitIds,
+        unitPrices: initialUnitPrices
       })
     } catch (error) {
       console.error('Error loading initial values:', error)
@@ -414,26 +748,84 @@ export default function DealQuotationModal({
         const previousUnitIds = metadata.selected_unit_ids as string[] | undefined
         
         if (previousUnitIds && previousUnitIds.length > 0) {
-          // Store previous unit IDs to track removals
+          // Verify which units are still on hold (not released) before pre-selecting
+          const validUnitIds: string[] = []
+          
+          // Check status of each unit
+          await Promise.all(
+            previousUnitIds.map(async (unitId) => {
+              try {
+                const { data: unitData } = await supabase
+                  .from('plots')
+                  .select('id, status, project_id')
+                  .eq('id', unitId)
+                  .single()
+
+                // Only include units that are still on hold or strong_hold (not released)
+                if (unitData && (unitData.status === 'hold' || unitData.status === 'strong_hold')) {
+                  validUnitIds.push(unitId)
+                }
+              } catch (unitError) {
+                // Unit might not exist or error occurred, skip it
+                console.error(`Error checking unit ${unitId} status:`, unitError)
+              }
+            })
+          )
+
+          // Store previous unit IDs to track removals (store all, not just valid ones)
           const previousIdsSet = new Set(previousUnitIds)
           setPreviousUnitIds(previousIdsSet)
           
-          // Pre-select previous quotation units
-          setSelectedUnitIds(prev => {
-            const newSet = new Set(prev)
-            previousUnitIds.forEach(unitId => {
-              newSet.add(unitId)
-            })
-            return newSet
-          })
+          // Load quotation prices for these units
+          const quotationPricesMap = new Map<string, number>()
+          try {
+            const latestQuotation = await QuotationService.getLatestQuotation(leadId)
+            if (latestQuotation && latestQuotation.items) {
+              latestQuotation.items.forEach(item => {
+                if (item.plot_id && item.unit_price) {
+                  quotationPricesMap.set(item.plot_id, Number(item.unit_price))
+                }
+              })
+            }
+          } catch (quotationError) {
+            console.error('Error loading quotation prices for units:', quotationError)
+            // Continue without quotation prices
+          }
+          
+          // Store quotation prices in state for use in handleUnitToggle
+          setQuotationPrices(quotationPricesMap)
 
-          // Load project details if we have a unit ID
-          if (previousUnitIds.length > 0) {
+          // Only pre-select units that are still on hold
+          if (validUnitIds.length > 0) {
+            setSelectedUnitIds(prev => {
+              const newSet = new Set(prev)
+              validUnitIds.forEach(unitId => {
+                newSet.add(unitId)
+                // Initialize price for pre-selected unit - use quotation price if available
+                setUnitPrices(prevPrices => {
+                  const newPrices = new Map(prevPrices)
+                  if (!newPrices.has(unitId)) {
+                    const quotationPrice = quotationPricesMap.get(unitId)
+                    if (quotationPrice && quotationPrice > 0) {
+                      // Auto-populate with quotation price
+                      newPrices.set(unitId, String(quotationPrice))
+                    } else {
+                      // Initialize as empty if no quotation price available
+                      newPrices.set(unitId, '')
+                    }
+                  }
+                  return newPrices
+                })
+              })
+              return newSet
+            })
+
+            // Load project details from first valid unit
             try {
               const { data: unitData } = await supabase
                 .from('plots')
                 .select('project_id')
-                .eq('id', previousUnitIds[0])
+                .eq('id', validUnitIds[0])
                 .single()
 
               if (unitData?.project_id) {
@@ -512,6 +904,73 @@ export default function DealQuotationModal({
         }
       })
       return
+    }
+
+    // Validate unit prices if inventory feature is enabled and units are selected
+    if (hasInventoryFeature && selectedUnitIds.size > 0) {
+      const selectedUnitIdsArray = Array.from(selectedUnitIds)
+      // Check for validation errors first
+      if (unitPriceErrors.size > 0) {
+        const errorMessages: string[] = []
+        selectedUnitIdsArray.forEach(unitId => {
+          if (unitPriceErrors.has(unitId)) {
+            const unit = projectDetails?.plots.find(p => p.id === unitId)
+            const unitNumber = unit?.plot_number || unitId
+            const errorMsg = unitPriceErrors.get(unitId)
+            errorMessages.push(`${unitNumber}: ${errorMsg}`)
+          }
+        })
+        await Swal.fire({
+          title: 'Unit Price Validation Error!',
+          html: errorMessages.join('<br>'),
+          icon: 'warning',
+          didOpen: () => {
+            const container = document.querySelector('.swal2-container') as HTMLElement
+            if (container) {
+              container.style.zIndex = '10000'
+            }
+          }
+        })
+        return
+      }
+
+      const missingPrices: string[] = []
+      const invalidPrices: string[] = []
+
+      for (const unitId of selectedUnitIdsArray) {
+        const unit = projectDetails?.plots.find(p => p.id === unitId)
+        const unitNumber = unit?.plot_number || unitId
+        const priceStr = unitPrices.get(unitId) || ''
+        const price = Number(priceStr)
+
+        if (!priceStr || priceStr.trim() === '') {
+          missingPrices.push(unitNumber)
+        } else if (isNaN(price) || price <= 0) {
+          invalidPrices.push(unitNumber)
+        }
+      }
+
+      if (missingPrices.length > 0 || invalidPrices.length > 0) {
+        let errorMsg = ''
+        if (missingPrices.length > 0) {
+          errorMsg += `Please enter price for: ${missingPrices.join(', ')}\n`
+        }
+        if (invalidPrices.length > 0) {
+          errorMsg += `Invalid price for: ${invalidPrices.join(', ')}`
+        }
+        await Swal.fire({
+          title: 'Unit Prices Required!',
+          html: errorMsg.replace(/\n/g, '<br>'),
+          icon: 'warning',
+          didOpen: () => {
+            const container = document.querySelector('.swal2-container') as HTMLElement
+            if (container) {
+              container.style.zIndex = '10000'
+            }
+          }
+        })
+        return
+      }
     }
 
     if (!quotationAmount || isNaN(Number(quotationAmount)) || Number(quotationAmount) <= 0) {
@@ -612,6 +1071,9 @@ export default function DealQuotationModal({
         // Remove from selected units if it was selected
         if (selectedUnitIds.has(existingNegotiationUnit.id)) {
           selectedUnitIds.delete(existingNegotiationUnit.id)
+          const newPrices = new Map(unitPrices)
+          newPrices.delete(existingNegotiationUnit.id)
+          setUnitPrices(newPrices)
           setSelectedUnitIds(new Set(selectedUnitIds))
         }
 
@@ -708,6 +1170,74 @@ export default function DealQuotationModal({
       
       const selectedUnitIdsArray = Array.from(finalSelectedUnitIds)
       const primaryUnitId = selectedUnitIdsArray.length > 0 ? selectedUnitIdsArray[0] : null
+
+      // Get current user ID for quotation creation
+      let userId = ''
+      if (savedSession) {
+        try {
+          const parsed = JSON.parse(savedSession) as UserSession
+          if (parsed.user_id) {
+            userId = parsed.user_id
+          }
+        } catch (e) {
+          console.error('Error parsing user session:', e)
+        }
+      }
+
+      if (!userId) {
+        throw new Error('User ID not found')
+      }
+
+      // Create quotation using QuotationService (if inventory feature is enabled and units are selected)
+      let quotationId: string | null = null
+      if (hasInventoryFeature && selectedUnitIdsArray.length > 0) {
+        try {
+          // Prepare quotation items from unit prices
+          const quotationItems = selectedUnitIdsArray.map(unitId => {
+            const priceStr = unitPrices.get(unitId) || ''
+            const price = Number(priceStr)
+            if (isNaN(price) || price <= 0) {
+              throw new Error(`Invalid price for unit ${unitId}`)
+            }
+            return {
+              plot_id: unitId,
+              unit_price: price,
+              quantity: 1,
+              discount_amount: 0
+            }
+          })
+
+          // Create quotation
+          const quotation = await QuotationService.createQuotation({
+            lead_id: leadId,
+            project_id: selectedProjectId,
+            quotation_date: formattedQuotationDate,
+            expiry_date: formattedExpiryDate || null,
+            items: quotationItems,
+            notes: notes.trim() || null,
+            created_by: userId
+          })
+
+          quotationId = quotation.id
+          // Update quotation amount to match calculated total from quotation
+          setQuotationAmount(String(quotation.total_amount))
+        } catch (quotationError) {
+          console.error('Error creating quotation:', quotationError)
+          await Swal.fire({
+            title: 'Error Creating Quotation!',
+            text: quotationError instanceof Error ? quotationError.message : 'Failed to create quotation. Please try again.',
+            icon: 'error',
+            didOpen: () => {
+              const container = document.querySelector('.swal2-container') as HTMLElement
+              if (container) {
+                container.style.zIndex = '10000'
+              }
+            }
+          })
+          setIsSaving(false)
+          return
+        }
+      }
 
       if (hasInventoryFeature && selectedUnitIdsArray.length > 0) {
         // First, validate all units before setting to hold
@@ -856,6 +1386,11 @@ export default function DealQuotationModal({
       }
 
       // Update deal stage, project, deal value, and primary unit
+      // If quotation was created, use its total_amount; otherwise use manual entry
+      const finalDealValue = quotationId && hasInventoryFeature && selectedUnitIdsArray.length > 0
+        ? Number(quotationAmount) // This should match quotation.total_amount
+        : Number(quotationAmount)
+      
       const updatePayload: {
         deal_stage: string
         project_interested: string
@@ -866,7 +1401,7 @@ export default function DealQuotationModal({
       } = {
         deal_stage: 'Quotation',
         project_interested: selectedProject.name,
-        deal_value: Number(quotationAmount)
+        deal_value: finalDealValue
       }
 
       if (hasInventoryFeature) {
@@ -904,94 +1439,304 @@ export default function DealQuotationModal({
           }
         }
 
-        let description = `Deal stage changed from "${oldStage}" to "Quotation" by ${userName}. Project: ${selectedProject.name}. Quotation Amount: ₹${Number(quotationAmount).toLocaleString('en-IN')}. Quotation Date: ${formatDateForDescription(formattedQuotationDate)}.`
-        if (formattedExpiryDate) {
-          description += ` Expiry Date: ${formatDateForDescription(formattedExpiryDate)}.`
+        // Check if this is an update to existing quotation
+        const isUpdate = oldStage === 'Quotation'
+        
+        // Get previous quotation values for comparison
+        const previousExpiryDate = initialValues?.expiryDate || ''
+        const previousAmount = initialValues?.amount || ''
+        const previousNotes = initialValues?.notes || ''
+        const previousUnitIds = initialValues?.unitIds || new Set<string>()
+        const previousUnitPrices = initialValues?.unitPrices || new Map<string, string>()
+
+        // Detect what changed
+        const expiryDateChanged = formattedExpiryDate !== previousExpiryDate
+        const amountChanged = quotationAmount !== previousAmount
+        const notesChanged = notes.trim() !== previousNotes
+        
+        // Check if units changed
+        const unitsAdded = Array.from(selectedUnitIdsArray).filter(id => !previousUnitIds.has(id))
+        const unitsRemoved = Array.from(previousUnitIds).filter(id => !selectedUnitIdsArray.includes(id))
+        const unitsChanged = unitsAdded.length > 0 || unitsRemoved.length > 0
+        
+        // Check if unit prices changed
+        let unitPricesChanged = false
+        if (!unitsChanged && selectedUnitIdsArray.length > 0) {
+          unitPricesChanged = selectedUnitIdsArray.some(unitId => {
+            const currentPrice = unitPrices.get(unitId) || ''
+            const previousPrice = previousUnitPrices.get(unitId) || ''
+            return currentPrice !== previousPrice
+          })
         }
-        if (hasInventoryFeature && selectedUnitIdsArray.length > 0) {
-          // Get unit numbers for selected units
-          const unitNumbers: string[] = []
-          for (const unitId of selectedUnitIdsArray) {
-            const unit = projectDetails?.plots.find(p => p.id === unitId)
-            if (unit) {
-              unitNumbers.push(unit.plot_number)
+
+        // Create timeline events based on what changed
+        const timelineEvents: Array<{
+          title: string
+          description: string
+          metadata: Record<string, unknown>
+        }> = []
+
+        if (isUpdate) {
+          // This is an update - create specific events for each change
+          
+          if (expiryDateChanged) {
+            const newExpiry = formattedExpiryDate ? formatDateForDescription(formattedExpiryDate) : 'Not Set'
+            timelineEvents.push({
+              title: `Update Expiry date for quotation`,
+              description: `Update Expiry date for quotation (quotation details) (Expiry date: ${newExpiry}) by ${userName}.`,
+              metadata: {
+                field: 'expiry_date',
+                old_value: previousExpiryDate || null,
+                new_value: formattedExpiryDate || null,
+                changed_by: userName,
+                quotation_amount: Number(quotationAmount),
+                quotation_date: formattedQuotationDate,
+                old_stage: oldStage,
+                new_stage: 'Quotation'
+              }
+            })
+          }
+
+          if (amountChanged) {
+            const oldAmount = previousAmount ? Number(previousAmount).toLocaleString('en-IN') : '0'
+            const newAmount = Number(quotationAmount).toLocaleString('en-IN')
+            timelineEvents.push({
+              title: `Update Quotation amount for quotation`,
+              description: `Quotation amount updated for quotation (quotation details) by ${userName}. Previous Amount: ₹${oldAmount}, New Amount: ₹${newAmount}.`,
+              metadata: {
+                field: 'quotation_amount',
+                old_value: previousAmount || '0',
+                new_value: quotationAmount,
+                changed_by: userName,
+                quotation_date: formattedQuotationDate,
+                expiry_date: formattedExpiryDate,
+                old_stage: oldStage,
+                new_stage: 'Quotation'
+              }
+            })
+          }
+
+          if (unitsChanged) {
+            const unitNumbersAdded: string[] = []
+            const unitNumbersRemoved: string[] = []
+            
+            for (const unitId of unitsAdded) {
+              const unit = projectDetails?.plots.find(p => p.id === unitId)
+              if (unit) {
+                unitNumbersAdded.push(unit.plot_number)
+              }
+            }
+            
+            for (const unitId of unitsRemoved) {
+              const unit = projectDetails?.plots.find(p => p.id === unitId)
+              if (unit) {
+                unitNumbersRemoved.push(unit.plot_number)
+              }
+            }
+
+            let changeDescription = `Units updated for quotation by ${userName}.`
+            if (unitNumbersAdded.length > 0) {
+              changeDescription += ` Added: ${unitNumbersAdded.join(', ')}.`
+            }
+            if (unitNumbersRemoved.length > 0) {
+              changeDescription += ` Removed: ${unitNumbersRemoved.join(', ')}.`
+            }
+
+            timelineEvents.push({
+              title: `Update Units for quotation`,
+              description: changeDescription,
+              metadata: {
+                field: 'selected_units',
+                units_added: unitsAdded,
+                units_removed: unitsRemoved,
+                changed_by: userName,
+                quotation_amount: Number(quotationAmount),
+                quotation_date: formattedQuotationDate,
+                expiry_date: formattedExpiryDate,
+                old_stage: oldStage,
+                new_stage: 'Quotation'
+              }
+            })
+          }
+
+          if (unitPricesChanged && !unitsChanged) {
+            const priceChangedUnits: string[] = []
+            selectedUnitIdsArray.forEach(unitId => {
+              const currentPrice = unitPrices.get(unitId) || ''
+              const previousPrice = previousUnitPrices.get(unitId) || ''
+              if (currentPrice !== previousPrice) {
+                const unit = projectDetails?.plots.find(p => p.id === unitId)
+                if (unit) {
+                  priceChangedUnits.push(unit.plot_number)
+                }
+              }
+            })
+
+            if (priceChangedUnits.length > 0) {
+              timelineEvents.push({
+                title: `Update Unit prices for quotation`,
+                description: `Unit prices updated for quotation (quotation details) by ${userName}. Units affected: ${priceChangedUnits.join(', ')}.`,
+                metadata: {
+                  field: 'unit_prices',
+                  units_updated: priceChangedUnits,
+                  changed_by: userName,
+                  quotation_amount: Number(quotationAmount),
+                  quotation_date: formattedQuotationDate,
+                  expiry_date: formattedExpiryDate,
+                  old_stage: oldStage,
+                  new_stage: 'Quotation'
+                }
+              })
             }
           }
-          if (unitNumbers.length > 0) {
-            description += ` Units on hold: ${unitNumbers.join(', ')}.`
+
+          if (notesChanged) {
+            timelineEvents.push({
+              title: `Update Notes for quotation`,
+              description: `Notes updated for quotation (quotation details) by ${userName}.`,
+              metadata: {
+                field: 'notes',
+                old_value: previousNotes || null,
+                new_value: notes.trim() || null,
+                changed_by: userName,
+                quotation_amount: Number(quotationAmount),
+                quotation_date: formattedQuotationDate,
+                expiry_date: formattedExpiryDate,
+                old_stage: oldStage,
+                new_stage: 'Quotation'
+              }
+            })
           }
-        }
-        if (notes.trim()) {
-          description += ` Notes: ${notes.trim()}`
+        } else {
+          // This is a new quotation - create the standard event
+          let description = `Deal stage changed from "${oldStage}" to "Quotation" by ${userName}. Project: ${selectedProject.name}. Quotation Amount: ₹${Number(quotationAmount).toLocaleString('en-IN')}. Quotation Date: ${formatDateForDescription(formattedQuotationDate)}.`
+          if (formattedExpiryDate) {
+            description += ` Expiry Date: ${formatDateForDescription(formattedExpiryDate)}.`
+          }
+          if (hasInventoryFeature && selectedUnitIdsArray.length > 0) {
+            // Get unit numbers for selected units
+            const unitNumbers: string[] = []
+            for (const unitId of selectedUnitIdsArray) {
+              const unit = projectDetails?.plots.find(p => p.id === unitId)
+              if (unit) {
+                unitNumbers.push(unit.plot_number)
+              }
+            }
+            if (unitNumbers.length > 0) {
+              description += ` Units on hold: ${unitNumbers.join(', ')}.`
+            }
+          }
+          if (notes.trim()) {
+            description += ` Notes: ${notes.trim()}`
+          }
+
+          const metadata: Record<string, unknown> = {
+            old_stage: oldStage,
+            new_stage: 'Quotation',
+            field: 'deal_stage',
+            changed_by: userName,
+            project_name: selectedProject.name,
+            old_project: oldProject,
+            quotation_amount: Number(quotationAmount),
+            quotation_date: formattedQuotationDate,
+            expiry_date: formattedExpiryDate,
+            notes: notes.trim() || null
+          }
+
+          // Store selected unit IDs in metadata for Negotiation modal
+          if (hasInventoryFeature && selectedUnitIdsArray.length > 0) {
+            metadata.selected_unit_ids = selectedUnitIdsArray
+            metadata.primary_unit_id = primaryUnitId
+            // Get unit details from projectDetails
+            const unitsOnHoldData: Array<{
+              id: string
+              plot_number: string
+              status: string
+              hold_by: string
+              hold_valid_till?: string | null
+            }> = []
+            for (const unitId of selectedUnitIdsArray) {
+              const unit = projectDetails?.plots.find(p => p.id === unitId)
+              if (unit) {
+                unitsOnHoldData.push({
+                  id: unit.id,
+                  plot_number: unit.plot_number,
+                  status: 'hold',
+                  hold_by: userName,
+                  hold_valid_till: formattedExpiryDate || null
+                })
+              }
+            }
+            metadata.units_on_hold = unitsOnHoldData
+          }
+
+          timelineEvents.push({
+            title: 'Deal Stage Changed to Quotation',
+            description,
+            metadata
+          })
         }
 
-        const metadata: Record<string, unknown> = {
-          old_stage: oldStage,
-          new_stage: 'Quotation',
-          field: 'deal_stage',
-          changed_by: userName,
-          project_name: selectedProject.name,
-          old_project: oldProject,
-          quotation_amount: Number(quotationAmount),
-          quotation_date: formattedQuotationDate,
-          expiry_date: formattedExpiryDate,
-          notes: notes.trim() || null
-        }
-
-        // Store selected unit IDs in metadata for Negotiation modal
+        // Store selected unit IDs in metadata for Negotiation modal (for all events)
         if (hasInventoryFeature && selectedUnitIdsArray.length > 0) {
-          metadata.selected_unit_ids = selectedUnitIdsArray
-          metadata.primary_unit_id = primaryUnitId
-          // Get unit details from projectDetails
-          const unitsOnHoldData: Array<{
-            id: string
-            plot_number: string
-            status: string
-            hold_by: string
-            hold_valid_till?: string | null
-          }> = []
-          for (const unitId of selectedUnitIdsArray) {
-            const unit = projectDetails?.plots.find(p => p.id === unitId)
-            if (unit) {
-              unitsOnHoldData.push({
-                id: unit.id,
-                plot_number: unit.plot_number,
-                status: 'hold',
-                hold_by: userName,
-                hold_valid_till: formattedExpiryDate || null
-              })
+          for (const event of timelineEvents) {
+            event.metadata.selected_unit_ids = selectedUnitIdsArray
+            event.metadata.primary_unit_id = primaryUnitId
+            // Get unit details from projectDetails
+            const unitsOnHoldData: Array<{
+              id: string
+              plot_number: string
+              status: string
+              hold_by: string
+              hold_valid_till?: string | null
+            }> = []
+            for (const unitId of selectedUnitIdsArray) {
+              const unit = projectDetails?.plots.find(p => p.id === unitId)
+              if (unit) {
+                unitsOnHoldData.push({
+                  id: unit.id,
+                  plot_number: unit.plot_number,
+                  status: 'hold',
+                  hold_by: userName,
+                  hold_valid_till: formattedExpiryDate || null
+                })
 
-              // Update hold_valid_till using ProjectService to ensure timeline events are created
-              if (profile) {
-                try {
-                  await ProjectService.updatePlot(
-                    unit.id,
-                    {
-                      hold_valid_till: formattedExpiryDate
-                        ? new Date(`${formattedExpiryDate}T00:00:00Z`).toISOString()
-                        : null
-                    },
-                    profile
-                  )
-                } catch (unitUpdateError) {
-                  console.error(`Error updating hold expiry for unit ${unit.id}:`, unitUpdateError)
+                // Update hold_valid_till using ProjectService to ensure timeline events are created
+                if (profile) {
+                  try {
+                    await ProjectService.updatePlot(
+                      unit.id,
+                      {
+                        hold_valid_till: formattedExpiryDate
+                          ? new Date(`${formattedExpiryDate}T00:00:00Z`).toISOString()
+                          : null
+                      },
+                      profile
+                    )
+                  } catch (unitUpdateError) {
+                    console.error(`Error updating hold expiry for unit ${unit.id}:`, unitUpdateError)
+                  }
                 }
               }
             }
+            event.metadata.units_on_hold = unitsOnHoldData
           }
-          metadata.units_on_hold = unitsOnHoldData
         }
 
-        const eventId = await timelineService.createTimelineEvent({
-          lead_id: leadId,
-          event_type: 'status_change',
-          event_subtype: 'status_updated',
-          title: 'Deal Stage Changed to Quotation',
-          description,
-          metadata: metadata as Json,
-          priority: 'normal',
-          is_private: false
-        })
+        // Create timeline events
+        let eventId: string | null = null
+        for (const event of timelineEvents) {
+          eventId = await timelineService.createTimelineEvent({
+            lead_id: leadId,
+            event_type: isUpdate ? 'update' : 'status_change',
+            event_subtype: isUpdate ? 'quotation_updated' : 'status_updated',
+            title: event.title,
+            description: event.description,
+            metadata: event.metadata as Json,
+            priority: 'normal',
+            is_private: false
+          })
+        }
 
         // Dispatch custom event to notify timeline components to refresh
         window.dispatchEvent(new CustomEvent('timelineEventCreated', {
@@ -1289,27 +2034,72 @@ export default function DealQuotationModal({
                     </div>
                   </div>
 
-                  {/* Selected Units List */}
+                  {/* Selected Units List with Price Inputs */}
                   {selectedUnits.length > 0 && (
                     <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
-                      <div className="text-xs font-semibold text-neutral-700 mb-2">Selected Units:</div>
-                      <div className="space-y-1 max-h-32 overflow-y-auto">
+                      <div className="text-xs font-semibold text-neutral-700 mb-2">Selected Units & Prices:</div>
+                      <div className="space-y-2 max-h-64 overflow-y-auto">
                         {selectedUnits.map(unit => (
                           <div
                             key={unit.id}
-                            className="flex items-center justify-between text-xs bg-white border border-primary/30 rounded px-2 py-1"
+                            className="bg-white border border-primary/30 rounded px-2 py-2 space-y-1"
                           >
-                            <span className="font-medium text-neutral-900">{unit.plot_number}</span>
-                            <button
-                              type="button"
-                              onClick={() => handleUnitToggle(unit.id)}
-                              className="text-error hover:text-error-dark cursor-pointer"
-                            >
-                              <i className="fas fa-times"></i>
-                            </button>
+                            <div className="flex items-center justify-between">
+                              <span className="font-medium text-neutral-900 text-xs">{unit.plot_number}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleUnitToggle(unit.id)}
+                                className="text-error hover:text-error-dark cursor-pointer text-xs"
+                              >
+                                <i className="fas fa-times"></i>
+                              </button>
+                            </div>
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-1">
+                                <span className="text-xs text-neutral-600">₹</span>
+                              <NumberInput
+                                value={unitPrices.get(unit.id) || ''}
+                                onChange={(e) => handleUnitPriceChange(unit.id, e.target.value)}
+                                onBlur={(e) => {
+                                  // Validate on blur to ensure errors are shown even if user didn't type
+                                  const error = validateUnitPrice(e.target.value)
+                                  const newErrors = new Map(unitPriceErrors)
+                                  if (error) {
+                                    newErrors.set(unit.id, error)
+                                  } else {
+                                    newErrors.delete(unit.id)
+                                  }
+                                  setUnitPriceErrors(newErrors)
+                                }}
+                                placeholder="Enter price"
+                                className={`flex-1 px-2 py-1 text-xs border rounded focus:ring-1 focus:ring-primary focus:outline-none ${
+                                    unitPriceErrors.has(unit.id)
+                                      ? 'border-error focus:border-error focus:ring-error'
+                                      : 'border-primary/30 focus:border-primary'
+                                  }`}
+                                  min="0"
+                                  step="0.01"
+                                />
+                              </div>
+                              {unitPriceErrors.has(unit.id) && (
+                                <p className="text-xs text-error ml-4">
+                                  {unitPriceErrors.get(unit.id)}
+                                </p>
+                              )}
+                            </div>
                           </div>
                         ))}
                       </div>
+                      {selectedUnits.length > 0 && (
+                          <div className="mt-2 pt-2 border-t border-primary/20 text-xs">
+                            <div className="flex justify-between items-center">
+                              <span className="text-neutral-700 font-medium">Total:</span>
+                              <span className="text-primary font-semibold">
+                                ₹{quotationAmount && Number(quotationAmount) > 0 ? Number(quotationAmount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'}
+                              </span>
+                            </div>
+                          </div>
+                      )}
                     </div>
                   )}
                 </div>
@@ -1334,6 +2124,8 @@ export default function DealQuotationModal({
                             selectedUnitIds={selectedUnitIds}
                             onSelect={handleUnitToggle}
                             holdFallbackDate={quotationDate || undefined}
+                            allowedUnitIds={leadPlotIds} // Allow units linked to this lead to be reselected
+                            currentHoldByName={profile?.name || undefined} // Allow units held by current user to be reselected
                           />
                         </div>
                       ) : (
@@ -1354,14 +2146,23 @@ export default function DealQuotationModal({
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 <span className="text-success font-semibold mr-2">₹</span>
                 Quotation Amount <span className="text-error">*</span>
+                {hasInventoryFeature && selectedUnitIds.size > 0 && (
+                  <span className="ml-2 text-xs text-neutral-500">(Auto-calculated from unit prices)</span>
+                )}
               </label>
               <NumberInput
                 value={quotationAmount}
                 onChange={(e) => setQuotationAmount(e.target.value)}
                 placeholder="Enter amount"
                 className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                disabled={hasInventoryFeature && selectedUnitIds.size > 0}
+                readOnly={hasInventoryFeature && selectedUnitIds.size > 0}
               />
-              <p className="mt-1 text-xs text-neutral-500">Enter the quotation amount</p>
+              <p className="mt-1 text-xs text-neutral-500">
+                {hasInventoryFeature && selectedUnitIds.size > 0
+                  ? 'Total is calculated from unit prices above'
+                  : 'Enter the quotation amount'}
+              </p>
             </div>
 
             {/* Quotation Date */}

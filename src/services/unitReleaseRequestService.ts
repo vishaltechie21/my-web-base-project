@@ -9,6 +9,7 @@ import type {
 } from '../types/unitRelease'
 import { timelineService } from './timelineService'
 import { unitTimelineService } from './unitTimelineService'
+import { QuotationService } from './quotationService'
 import { ProjectService } from './projectService'
 
 type LeadRecord = Pick<
@@ -378,19 +379,7 @@ class UnitReleaseRequestService {
     const existingIds = Array.isArray(data.plot_ids) ? [...data.plot_ids] : []
     const nextIds = existingIds.filter(id => id !== plotId)
 
-    const updatePayload: Database['public']['Tables']['leads']['Update'] = {
-      plot_ids: nextIds.length > 0 ? nextIds : null
-    }
-
-    if (data.plot_id === plotId) {
-      updatePayload.plot_id = nextIds[0] ?? null
-    }
-
-    if (data.primary_plot_id === plotId) {
-      updatePayload.primary_plot_id = nextIds[0] ?? null
-    }
-
-    // Check if all units are released and deal is in Negotiation stage
+    // Check if all units are released and deal is in Negotiation or Quotation stage
     // All units are released if:
     // 1. plot_ids array will be empty after update (nextIds.length === 0)
     // 2. plot_id will be null (either it was the released unit, or it's already null)
@@ -406,17 +395,81 @@ class UnitReleaseRequestService {
       !finalPrimaryPlotId
     
     const isNegotiationStage = data.deal_stage === 'Negotiation'
+    const isQuotationStage = data.deal_stage === 'Quotation'
 
-    // Auto-revert to Quotation if all units are released from Negotiation
-    if (allUnitsReleased && isNegotiationStage) {
-      updatePayload.deal_stage = 'Quotation'
+    // Determine new stage if all units are released
+    let newStage: string | undefined
+    if (allUnitsReleased) {
+      if (isNegotiationStage) {
+        // Revert Negotiation → Quotation
+        newStage = 'Quotation'
+      } else if (isQuotationStage) {
+        // Revert Quotation → Site Visit (if exists) or Qualified
+        // Check timeline for previous stage
+        const events = await timelineService.getLeadTimelineEvents(leadId)
+        const siteVisitEvent = events.find(e => 
+          e.title === 'Deal Stage Changed to Site Visit' ||
+          (e.metadata && typeof e.metadata === 'object' && 'new_stage' in e.metadata && e.metadata.new_stage === 'Site Visit')
+        )
+        newStage = siteVisitEvent ? 'Site Visit' : 'Qualified'
+      }
+    }
+
+    // Update quotation if deal is in Quotation stage
+    let updatedDealValue: number | null | undefined
+    if (isQuotationStage) {
+      try {
+        // Get latest quotation for this lead
+        const latestQuotation = await QuotationService.getLatestQuotation(leadId)
+        if (latestQuotation) {
+          // Remove the released unit from quotation
+          const updatedQuotation = await QuotationService.removeQuotationItem(
+            latestQuotation.id,
+            plotId
+          )
+          
+          // Update deal_value to match quotation total
+          if (updatedQuotation.items.length > 0) {
+            // Still has items, use new total
+            updatedDealValue = updatedQuotation.total_amount
+          } else {
+            // No items left, clear deal_value (will be handled by stage reversion)
+            updatedDealValue = null
+          }
+        }
+      } catch (quotationError) {
+        console.error('Error updating quotation when unit released:', quotationError)
+        // Continue with lead update even if quotation update fails
+      }
+    }
+
+    const updatePayload: Database['public']['Tables']['leads']['Update'] = {
+      plot_ids: nextIds.length > 0 ? nextIds : null
+    }
+
+    if (data.plot_id === plotId) {
+      updatePayload.plot_id = nextIds[0] ?? null
+    }
+
+    if (data.primary_plot_id === plotId) {
+      updatePayload.primary_plot_id = nextIds[0] ?? null
+    }
+
+    if (newStage) {
+      updatePayload.deal_stage = newStage
+      if (isQuotationStage) {
+        updatePayload.deal_value = null // Clear deal value when reverting from Quotation
+      }
+    } else if (updatedDealValue !== undefined) {
+      // Update deal_value with new quotation total (if not reverting stage)
+      updatePayload.deal_value = updatedDealValue
     }
 
     if (Object.keys(updatePayload).length > 0) {
       await supabase.from('leads').update(updatePayload).eq('id', leadId)
 
       // Create timeline event for automatic stage reversion
-      if (allUnitsReleased && isNegotiationStage) {
+      if (allUnitsReleased && newStage) {
         const unitName = (await supabase
           .from('plots')
           .select('plot_number')
@@ -427,11 +480,11 @@ class UnitReleaseRequestService {
           lead_id: leadId,
           event_type: 'status_change',
           event_subtype: 'status_updated',
-          title: 'Deal Stage Changed to Quotation',
-          description: `Deal automatically reverted from "Negotiation" to "Quotation" because all units were released. Last unit released: ${unitName}.`,
+          title: `Deal Stage Changed to ${newStage}`,
+          description: `Deal automatically reverted from "${data.deal_stage}" to "${newStage}" because all units were released. Last unit released: ${unitName}.`,
           metadata: {
-            old_stage: 'Negotiation',
-            new_stage: 'Quotation',
+            old_stage: data.deal_stage,
+            new_stage: newStage,
             field: 'deal_stage',
             changed_by: profile.name,
             reason: 'All units released via unit release request',
