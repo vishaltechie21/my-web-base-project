@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
@@ -76,6 +76,12 @@ export default function DealClosedWonModal({
   const [userSuggestions, setUserSuggestions] = useState<string[]>([])
   const defaultUserName = profile?.name ?? ''
   const [isSoldByValid, setIsSoldByValid] = useState(true)
+  const [initialValues, setInitialValues] = useState<{
+    amount: string
+    soldTo: string
+    soldBy: string
+    unitIds: Set<string>
+  } | null>(null)
   const isUserInOrg = useCallback(
     (input: string) => {
       if (!input.trim()) return true
@@ -255,7 +261,8 @@ export default function DealClosedWonModal({
   useEffect(() => {
     if (isOpen) {
       // Set current deal value if it exists, otherwise empty
-      setAmount(formatDealValueInput(currentDealValue?.toString() || ''))
+      const initialAmount = formatDealValueInput(currentDealValue?.toString() || '')
+      setAmount(initialAmount)
       setSoldBy(defaultUserName)
       void loadDealDetails()
     } else {
@@ -265,13 +272,42 @@ export default function DealClosedWonModal({
       setPlotIds([])
       setUnitDetails([])
       setSelectedSoldUnitIds(new Set())
+      setInitialValues(null)
     }
   }, [isOpen, currentDealValue, hasInventoryFeature, defaultUserName, loadDealDetails])
+
+  // Capture initial values after form is loaded
+  useEffect(() => {
+    if (isOpen && !isLoadingDetails && (hasInventoryFeature ? plotIds.length > 0 : true)) {
+      const initialAmount = formatDealValueInput(currentDealValue?.toString() || '')
+      setInitialValues({
+        amount: initialAmount,
+        soldTo: soldTo,
+        soldBy: soldBy,
+        unitIds: new Set(selectedSoldUnitIds)
+      })
+    }
+  }, [isOpen, isLoadingDetails, hasInventoryFeature, plotIds.length, currentDealValue, soldTo, soldBy, selectedSoldUnitIds])
 
   useEffect(() => {
     setIsSoldByValid(isUserInOrg(soldBy))
   }, [soldBy, userSuggestions, isUserInOrg])
 
+  // Check if values have changed from initial values
+  const hasValuesChanged = useMemo(() => {
+    if (!initialValues) return true // If no initial values, allow save
+
+    const amountChanged = amount !== initialValues.amount
+    const soldToChanged = soldTo.trim() !== initialValues.soldTo.trim()
+    const soldByChanged = soldBy.trim() !== initialValues.soldBy.trim()
+    
+    const unitIdsChanged = 
+      selectedSoldUnitIds.size !== initialValues.unitIds.size ||
+      Array.from(selectedSoldUnitIds).some(id => !initialValues.unitIds.has(id)) ||
+      Array.from(initialValues.unitIds).some(id => !selectedSoldUnitIds.has(id))
+
+    return amountChanged || soldToChanged || soldByChanged || unitIdsChanged
+  }, [initialValues, amount, soldTo, soldBy, selectedSoldUnitIds])
 
   const handleSave = async () => {
     if (hasInventoryFeature && plotIds.length === 0) {
@@ -908,7 +944,8 @@ export default function DealClosedWonModal({
             disabled={
               isSaving ||
               !amount ||
-              (hasInventoryFeature && (!plotIds.length || !soldTo.trim() || !soldBy.trim()))
+              (hasInventoryFeature && (!plotIds.length || !soldTo.trim() || !soldBy.trim())) ||
+              !hasValuesChanged
             }
             className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
           >

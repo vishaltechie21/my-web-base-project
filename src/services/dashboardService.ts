@@ -723,7 +723,7 @@ export class DashboardService {
 
     // For organization role, fetch leads with assigned_user data
     if (this.user?.role === 'organization') {
-      let query = supabase
+      const query = supabase
         .from('leads')
         .select(`
           *,

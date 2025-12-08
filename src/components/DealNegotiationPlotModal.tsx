@@ -7,6 +7,7 @@ import { timelineService } from '../services/timelineService'
 import { unitReleaseRequestService } from '../services/unitReleaseRequestService'
 import { QuotationExpiryService } from '../services/quotationExpiryService.ts'
 import { UnitSelectionList } from './UnitSelectionList'
+import { formatDate } from '../utils/dateFormat'
 import type { Project, ProjectWithPlots } from '../types/project'
 import type { CrmUserProfile } from '../types/user'
 
@@ -68,7 +69,7 @@ export default function DealNegotiationPlotModal({
   onSuccess,
   leadId,
   leadName,
-  assignedUserName,
+  assignedUserName: _assignedUserName,
   currentPlotId
 }: DealNegotiationPlotModalProps) {
   const { data: profile } = useProfile()
@@ -80,10 +81,18 @@ export default function DealNegotiationPlotModal({
   const [searchTerm, setSearchTerm] = useState('')
   const [holdStatus, setHoldStatus] = useState<HoldStatus>('hold')
   const [holdByName, setHoldByName] = useState(profile?.name || '')
+  const [holdExpiryDate, setHoldExpiryDate] = useState<string>('')
   const [loadingProjects, setLoadingProjects] = useState(false)
   const [loadingUnits, setLoadingUnits] = useState(false)
   const [saving, setSaving] = useState(false)
   const [currentLeadPlotIds, setCurrentLeadPlotIds] = useState<Set<string>>(new Set())
+  const [initialValues, setInitialValues] = useState<{
+    projectId: string
+    unitIds: Set<string>
+    holdStatus: HoldStatus
+    holdByName: string
+    holdExpiryDate: string
+  } | null>(null)
 
   // Reset modal state when closed
   useEffect(() => {
@@ -95,10 +104,12 @@ export default function DealNegotiationPlotModal({
       setSearchTerm('')
       setHoldStatus('hold')
       setHoldByName(profile?.name || '')
+      setHoldExpiryDate('')
       setLoadingProjects(false)
       setLoadingUnits(false)
       setSaving(false)
       setCurrentLeadPlotIds(new Set())
+      setInitialValues(null)
     }
   }, [isOpen, profile?.name])
 
@@ -164,6 +175,16 @@ export default function DealNegotiationPlotModal({
             const metadata = quotationEvent.metadata as Record<string, unknown>
             const selectedUnitIds = metadata.selected_unit_ids as string[] | undefined
             const primaryUnitId = metadata.primary_unit_id as string | undefined
+            const expiryDate = metadata.expiry_date as string | undefined
+
+            // Set hold expiry date from quotation if available
+            if (expiryDate) {
+              // Format expiry date to YYYY-MM-DD for date input
+              const formattedExpiry = expiryDate.includes('T')
+                ? expiryDate.split('T')[0]
+                : expiryDate.split(' ')[0]
+              setHoldExpiryDate(formattedExpiry)
+            }
 
             // If there are units from Quotation, pre-select project and unit
             if (selectedUnitIds && selectedUnitIds.length > 0 && primaryUnitId) {
@@ -190,6 +211,9 @@ export default function DealNegotiationPlotModal({
         if (fetchedProjects.length === 1 && !selectedProjectId) {
           setSelectedProjectId(fetchedProjects[0].id)
         }
+
+        // Load initial values for comparison
+        await loadInitialValues(fetchedProjects)
       } catch (error) {
         console.error('Error loading projects:', error)
         await Swal.fire({
@@ -242,20 +266,20 @@ export default function DealNegotiationPlotModal({
         }
 
         // Then check for units from Quotation timeline event
-        try {
-          const events = await timelineService.getLeadTimelineEvents(leadId)
-          const quotationEvent = events.find(
-            (event) =>
-              event.title === 'Deal Stage Changed to Quotation' &&
-              event.metadata &&
-              typeof event.metadata === 'object' &&
+          try {
+            const events = await timelineService.getLeadTimelineEvents(leadId)
+            const quotationEvent = events.find(
+              (event) =>
+                event.title === 'Deal Stage Changed to Quotation' &&
+                event.metadata &&
+                typeof event.metadata === 'object' &&
               'selected_unit_ids' in event.metadata
-          )
+            )
 
-          if (quotationEvent && quotationEvent.metadata && typeof quotationEvent.metadata === 'object') {
-            const metadata = quotationEvent.metadata as Record<string, unknown>
+            if (quotationEvent && quotationEvent.metadata && typeof quotationEvent.metadata === 'object') {
+              const metadata = quotationEvent.metadata as Record<string, unknown>
             const selectedUnitIdsFromQuotation = metadata.selected_unit_ids as string[] | undefined
-            const primaryUnitId = metadata.primary_unit_id as string | undefined
+              const primaryUnitId = metadata.primary_unit_id as string | undefined
 
             // Pre-select ALL units from quotation that exist in current project
             if (selectedUnitIdsFromQuotation && selectedUnitIdsFromQuotation.length > 0) {
@@ -267,11 +291,11 @@ export default function DealNegotiationPlotModal({
             } else if (primaryUnitId && details.plots.some(plot => plot.id === primaryUnitId)) {
               // Fallback to primary if selected_unit_ids not available
               unitsToPreSelect.add(primaryUnitId)
+              }
             }
+          } catch (timelineError) {
+            console.error('Error loading quotation units:', timelineError)
           }
-        } catch (timelineError) {
-          console.error('Error loading quotation units:', timelineError)
-        }
 
         // Set all pre-selected units
         if (unitsToPreSelect.size > 0) {
@@ -306,6 +330,69 @@ export default function DealNegotiationPlotModal({
     void loadProjectDetails()
   }, [selectedProjectId, profile, currentPlotId, leadId])
 
+  // Load initial values when modal opens
+  const loadInitialValues = async (fetchedProjects: Project[]) => {
+    try {
+      // Get negotiation timeline event
+      const events = await timelineService.getLeadTimelineEvents(leadId)
+      const negotiationEvent = events.find(
+        (event) =>
+          event.title === 'Deal Moved to Negotiation' &&
+          event.metadata &&
+          typeof event.metadata === 'object' &&
+          'new_stage' in event.metadata &&
+          event.metadata.new_stage === 'Negotiation'
+      )
+
+      let initialProjectId = ''
+      let initialUnitIds = new Set<string>()
+      let initialHoldStatus: HoldStatus = 'hold'
+      let initialHoldByName = profile?.name || ''
+      let initialHoldExpiryDate = ''
+
+      if (negotiationEvent?.metadata && typeof negotiationEvent.metadata === 'object') {
+        const metadata = negotiationEvent.metadata as Record<string, unknown>
+        
+        // Get unit IDs and project
+        const units = metadata.units as Array<{ id: string; project_id: string }> | undefined
+        if (units && units.length > 0) {
+          initialUnitIds = new Set(units.map(u => u.id))
+          if (units[0]?.project_id) {
+            initialProjectId = units[0].project_id
+          }
+        }
+
+        // Get hold status and details
+        initialHoldStatus = (metadata.hold_status as HoldStatus) || 'hold'
+        initialHoldByName = (metadata.hold_by as string) || profile?.name || ''
+        initialHoldExpiryDate = (metadata.hold_expiry_date as string) || ''
+      } else {
+        // Fallback to current lead data
+        const { data: currentLead } = await supabase
+          .from('leads')
+          .select('plot_id, primary_plot_id, plot_ids')
+          .eq('id', leadId)
+          .single()
+
+        if (currentLead) {
+          const normalizedIds = normalizeLeadPlotIds(currentLead)
+          initialUnitIds = new Set(normalizedIds)
+        }
+      }
+
+      setInitialValues({
+        projectId: initialProjectId,
+        unitIds: initialUnitIds,
+        holdStatus: initialHoldStatus,
+        holdByName: initialHoldByName,
+        holdExpiryDate: initialHoldExpiryDate
+      })
+    } catch (error) {
+      console.error('Error loading initial values:', error)
+      setInitialValues(null)
+    }
+  }
+
   const sectionOptions = useMemo(() => {
     if (!projectDetails?.blocks?.length) {
       return []
@@ -326,6 +413,24 @@ export default function DealNegotiationPlotModal({
   }, [projectDetails, selectedSectionId, searchTerm])
 
   const organizationId = getOrganizationId(profile)
+
+  // Check if values have changed from initial values
+  const hasValuesChanged = useMemo(() => {
+    if (!initialValues) return true // If no initial values, allow save
+
+    const projectChanged = selectedProjectId !== initialValues.projectId
+    
+    const unitIdsChanged = 
+      selectedUnitIds.size !== initialValues.unitIds.size ||
+      Array.from(selectedUnitIds).some(id => !initialValues.unitIds.has(id)) ||
+      Array.from(initialValues.unitIds).some(id => !selectedUnitIds.has(id))
+
+    const holdStatusChanged = holdStatus !== initialValues.holdStatus
+    const holdByNameChanged = holdByName.trim() !== initialValues.holdByName.trim()
+    const holdExpiryChanged = holdExpiryDate !== initialValues.holdExpiryDate
+
+    return projectChanged || unitIdsChanged || holdStatusChanged || holdByNameChanged || holdExpiryChanged
+  }, [initialValues, selectedProjectId, selectedUnitIds, holdStatus, holdByName, holdExpiryDate])
 
   const handleUnitSelection = (unitId: string) => {
     setSelectedUnitIds(prev => {
@@ -362,6 +467,31 @@ export default function DealNegotiationPlotModal({
       await Swal.fire({
         title: 'Hold By Required',
         text: 'Please specify who is holding this unit.',
+        icon: 'warning'
+      })
+      return false
+    }
+
+    // Validate hold expiry date (mandatory and must be future date)
+    if (!holdExpiryDate) {
+      await Swal.fire({
+        title: 'Hold Expiry Date Required',
+        text: 'Please select a hold expiry date. This date must be in the future.',
+        icon: 'warning'
+      })
+      return false
+    }
+
+    // Check if expiry date is in the future
+    const today = new Date()
+    today.setHours(0, 0, 0, 0)
+    const expiryDateObj = new Date(holdExpiryDate)
+    expiryDateObj.setHours(0, 0, 0, 0)
+
+    if (expiryDateObj <= today) {
+      await Swal.fire({
+        title: 'Invalid Hold Expiry Date',
+        text: 'Hold expiry date must be a future date (after today).',
         icon: 'warning'
       })
       return false
@@ -424,7 +554,7 @@ export default function DealNegotiationPlotModal({
 
           if (!belongsToCurrentLead) {
             // Unit is held by someone else and not part of this deal
-            heldByOthers.push(`${unit.plot_number} (held by ${unit.hold_by})`)
+          heldByOthers.push(`${unit.plot_number} (held by ${unit.hold_by})`)
           }
           // If belongsToCurrentLead is true, allow it (no error)
         }
@@ -465,6 +595,12 @@ export default function DealNegotiationPlotModal({
 
       const holdBy = holdByName.trim()
 
+      // Format hold expiry date for database (ISO string with time)
+      // Use 00:00:00Z to avoid timezone conversion issues when displaying
+      const formattedHoldExpiry = holdExpiryDate
+        ? new Date(`${holdExpiryDate}T00:00:00Z`).toISOString()
+        : null
+
       // Update units using ProjectService to ensure timeline events are created
       if (!profile) {
         throw new Error('User profile not found')
@@ -477,6 +613,7 @@ export default function DealNegotiationPlotModal({
             {
               status: holdStatus,
               hold_by: holdBy,
+              hold_valid_till: formattedHoldExpiry,
               sold_to: undefined,
               sold_by: undefined,
               price: undefined
@@ -616,7 +753,7 @@ export default function DealNegotiationPlotModal({
           event_type: 'status_change',
           event_subtype: 'status_updated',
           title: 'Deal Moved to Negotiation',
-          description: `Deal stage changed from "${oldStage}" to "Negotiation" by ${userName}. ${unitNumbers.length === 1 ? `Unit ${unitNumbers[0]} is` : `Units ${unitNumbers.join(', ')} are`} now on ${holdLabel} by ${holdBy}.`,
+          description: `Deal stage changed from "${oldStage}" to "Negotiation" by ${userName}. ${unitNumbers.length === 1 ? `Unit ${unitNumbers[0]} is` : `Units ${unitNumbers.join(', ')} are`} now on ${holdLabel} by ${holdBy}. Hold expires on ${formatDate(new Date(holdExpiryDate))}.`,
           metadata: {
             old_stage: oldStage,
             new_stage: 'Negotiation',
@@ -630,6 +767,7 @@ export default function DealNegotiationPlotModal({
             })),
             hold_status: holdStatus,
             hold_by: holdBy,
+            hold_expiry_date: holdExpiryDate,
             organization_id: organizationId
           },
           priority: 'normal',
@@ -650,7 +788,8 @@ export default function DealNegotiationPlotModal({
                 'Units reserved for negotiation:',
                 ...unitsData.map(unit => `• ${unit.plot_number}`),
                 holdStatus === 'hold' ? '• Hold Type: Hold' : '• Hold Type: Strong Hold',
-                `• Hold By: ${holdBy}`
+                `• Hold By: ${holdBy}`,
+                `• Hold Expiry: ${formatDate(new Date(holdExpiryDate))}`
               ]
                 .filter(Boolean)
                 .join('\n'),
@@ -853,6 +992,25 @@ export default function DealNegotiationPlotModal({
                     This field is automatically set to the logged-in user's name.
                   </p>
                 </div>
+
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-2">
+                    <i className="fas fa-calendar-times mr-2 text-warning"></i>
+                    Hold Expiry Date <span className="text-error">*</span>
+                  </label>
+                  <input
+                    type="date"
+                    value={holdExpiryDate}
+                    onChange={(e) => setHoldExpiryDate(e.target.value)}
+                    min={new Date().toISOString().split('T')[0]}
+                    className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                    required
+                  />
+                  <p className="text-xs text-neutral-500 mt-2">
+                    Date when the hold expires. Must be a future date.{' '}
+                    {holdExpiryDate ? '' : 'If not provided, this will inherit from the quotation expiry date.'}
+                  </p>
+                </div>
               </div>
             </div>
           </div>
@@ -868,7 +1026,7 @@ export default function DealNegotiationPlotModal({
           </button>
           <button
             onClick={handleSave}
-            disabled={saving || !selectedProjectId || selectedUnitIds.size === 0 || !holdByName.trim()}
+            disabled={saving || !selectedProjectId || selectedUnitIds.size === 0 || !holdByName.trim() || !holdExpiryDate || !hasValuesChanged}
             className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
           >
             {saving ? (

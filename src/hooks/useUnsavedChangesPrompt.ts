@@ -105,7 +105,7 @@ export function useUnsavedChangesPrompt({
         return
       }
       event.preventDefault()
-      // eslint-disable-next-line no-param-reassign
+       
       event.returnValue = ''
     }
 

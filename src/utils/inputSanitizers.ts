@@ -243,6 +243,48 @@ const getFieldLabel = (fieldType: 'password' | 'email' | 'phone' | 'company' | '
   }
 }
 
+/**
+ * Validates notes input
+ * @param value - The notes value to validate
+ * @returns Error message string or null if valid
+ */
+export const validateNotesInput = (value: string): string | null => {
+  // If empty, it's valid (notes are optional)
+  if (!value || !value.trim()) {
+    return null
+  }
+
+  const trimmed = value.trim()
+
+  // Check if contains at least one alphabet character
+  if (!/[A-Za-z]/.test(trimmed)) {
+    return 'Notes must contain at least one alphabet character'
+  }
+
+  // Count words (split by whitespace and filter empty strings)
+  const words = trimmed.split(/\s+/).filter(word => word.length > 0)
+  
+  if (words.length > 100) {
+    return 'Notes cannot exceed 100 words'
+  }
+
+  return null
+}
+
+/**
+ * Sanitizes notes input by trimming and limiting to reasonable length
+ * @param value - The notes value to sanitize
+ * @returns Sanitized notes string
+ */
+export const sanitizeNotesInput = (value: string): string => {
+  // Trim whitespace
+  const trimmed = value.trim()
+  
+  // Limit to a reasonable character length (assuming average 5 chars per word, 100 words = ~500 chars, add buffer)
+  const maxChars = 600
+  return trimmed.slice(0, maxChars)
+}
+
 export {
   MAX_NAME_LENGTH,
   MAX_EMAIL_LENGTH,

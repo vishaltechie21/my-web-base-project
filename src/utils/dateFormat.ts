@@ -27,10 +27,13 @@ export function formatDate(value: DateInput, options?: Intl.DateTimeFormatOption
 
 export function formatDatePreserveInput(value: DateInput): string {
   if (typeof value === 'string') {
+    // Match ISO date format (YYYY-MM-DD) at the start of the string
+    // This handles both date-only strings and ISO timestamps
     const match = value.match(/^(\d{4})-(\d{2})-(\d{2})/);
     if (match) {
       const [, year, month, day] = match;
-      return `${day}-${month}-${year}`;
+      // Return in DD/MM/YYYY format to match formatDate output
+      return `${day}/${month}/${year}`;
     }
   }
   return formatDate(value);
