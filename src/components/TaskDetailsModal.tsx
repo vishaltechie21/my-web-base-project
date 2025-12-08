@@ -6,6 +6,7 @@ import type { TaskWithDetails, TaskStatus, TaskPriority, TaskMetadata } from '..
 import Swal from 'sweetalert2'
 import { useUnsavedChangesPrompt } from '../hooks/useUnsavedChangesPrompt'
 import { useNavigationGuard } from '../hooks/useNavigationGuard'
+import { validateInputLength, MAX_GENERAL_TEXT_LENGTH } from '../utils/inputSanitizers'
 
 interface TaskDetailsModalProps {
   isOpen: boolean
@@ -33,6 +34,7 @@ export default function TaskDetailsModal({
     task_status: 'open' as TaskStatus,
     task_priority: 'normal' as TaskPriority
   })
+  const [descriptionError, setDescriptionError] = useState<string | null>(null)
   const guardMessage = 'Please save or cancel your changes before leaving the task.'
   const shouldGuardNavigation = Boolean(isOpen && isEditing && profile?.role === 'agent')
 
@@ -73,10 +75,11 @@ export default function TaskDetailsModal({
   useEffect(() => {
     if (task) {
       setFormData({
-        description: task.description || '',
+        description: (task.description || '').trim(),
         task_status: task.task_metadata.task_status,
         task_priority: task.task_metadata.task_priority
       })
+      setDescriptionError(null)
       setIsEditing(false)
     }
   }, [task])
@@ -115,9 +118,32 @@ export default function TaskDetailsModal({
   }, [])
 
   const handleInputChange = (field: string, value: string) => {
+    // Clear validation errors when user changes input
+    if (field === 'description' && descriptionError) {
+      setDescriptionError(null)
+    }
+
+    let sanitizedValue = value
+
+    // Sanitize description: allow alphanumeric, spaces, and common punctuation
+    if (field === 'description') {
+      sanitizedValue = value.replace(/[^A-Za-z0-9\s\-_.,!?()\n]/g, '')
+      // Limit to max length
+      if (sanitizedValue.length > MAX_GENERAL_TEXT_LENGTH) {
+        sanitizedValue = sanitizedValue.slice(0, MAX_GENERAL_TEXT_LENGTH)
+      }
+      
+      // Validate character limit
+      const lengthError = validateInputLength(sanitizedValue, 'text', MAX_GENERAL_TEXT_LENGTH)
+      setDescriptionError(lengthError)
+    }
+
+    // Use sanitized value for description, original value for other fields
+    const finalValue = field === 'description' ? sanitizedValue : value
+
     setFormData(prev => ({
       ...prev,
-      [field]: value
+      [field]: finalValue
     }))
   }
 
@@ -128,6 +154,16 @@ export default function TaskDetailsModal({
 
     if (profile?.role === 'organization') {
       alert('Organization users do not have permission to update tasks')
+      return false
+    }
+
+    // Clear description error first
+    setDescriptionError(null)
+
+    // Validate description character limits
+    const descriptionLengthError = validateInputLength(formData.description, 'text', MAX_GENERAL_TEXT_LENGTH)
+    if (descriptionLengthError) {
+      setDescriptionError(descriptionLengthError)
       return false
     }
 
@@ -144,12 +180,14 @@ export default function TaskDetailsModal({
         updates.task_priority = formData.task_priority
       }
 
-      const descriptionChanged = formData.description !== (task.description || '')
+      const trimmedDescription = formData.description.trim()
+      const currentDescription = (task.description || '').trim()
+      const descriptionChanged = trimmedDescription !== currentDescription
 
       await TaskService.updateTask(
         task.id,
         updates,
-        descriptionChanged ? formData.description : undefined,
+        descriptionChanged ? (trimmedDescription || undefined) : undefined,
         profile?.id
       )
 
@@ -187,11 +225,12 @@ export default function TaskDetailsModal({
   const handleCancelEdit = () => {
     if (task) {
       setFormData({
-        description: task.description || '',
+        description: (task.description || '').trim(),
         task_status: task.task_metadata.task_status,
         task_priority: task.task_metadata.task_priority
       })
     }
+    setDescriptionError(null)
     setIsEditing(false)
   }
 
@@ -438,7 +477,7 @@ export default function TaskDetailsModal({
   }
 
   const hasChanges =
-    formData.description !== (task.description || '') ||
+    formData.description.trim() !== (task.description || '').trim() ||
     formData.task_status !== task.task_metadata.task_status ||
     formData.task_priority !== task.task_metadata.task_priority
 
@@ -605,17 +644,27 @@ export default function TaskDetailsModal({
               Description
             </label>
             {isEditing && canEditTask ? (
-              <textarea
-                value={formData.description}
-                onChange={(e) => handleInputChange('description', e.target.value)}
-                rows={5}
-                className="w-full px-4 py-3 bg-white border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-none"
-                placeholder="Enter task description..."
-              />
+              <>
+                <textarea
+                  value={formData.description}
+                  onChange={(e) => handleInputChange('description', e.target.value)}
+                  rows={5}
+                  maxLength={MAX_GENERAL_TEXT_LENGTH}
+                  aria-invalid={descriptionError ? 'true' : 'false'}
+                  className={`w-full px-4 py-3 bg-white border rounded-lg text-sm focus:outline-none focus:ring-2 transition-all resize-none break-words overflow-wrap-anywhere whitespace-pre-wrap ${
+                    descriptionError ? 'border-error focus:ring-error/40 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
+                  }`}
+                  placeholder="Enter task description..."
+                  style={{ wordBreak: 'break-word', overflowWrap: 'break-word' }}
+                />
+                {descriptionError && (
+                  <p className="mt-1 text-sm text-error">{descriptionError}</p>
+                )}
+              </>
             ) : (
               <div className="p-4 bg-white border border-neutral-200 rounded-lg min-h-[120px]">
-                {task.description ? (
-                  <p className="text-neutral-700 whitespace-pre-wrap leading-relaxed">{task.description}</p>
+                {task.description && task.description.trim() ? (
+                  <p className="text-neutral-700 whitespace-pre-wrap leading-relaxed break-words">{task.description.trim()}</p>
                 ) : (
                   <p className="text-neutral-400 italic">No description provided</p>
                 )}
@@ -638,7 +687,7 @@ export default function TaskDetailsModal({
               </button>
               <button
                 onClick={() => { void handleSave() }}
-                disabled={isSubmitting || !hasChanges}
+                disabled={isSubmitting || !hasChanges || Boolean(descriptionError)}
                 className="px-3 py-1.5 text-sm bg-primary text-white rounded-lg hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
               >
                 {isSubmitting ? (
@@ -830,17 +879,27 @@ export default function TaskDetailsModal({
                 Description
               </label>
               {isEditing && canEditTask ? (
-                <textarea
-                  value={formData.description}
-                  onChange={(e) => handleInputChange('description', e.target.value)}
-                  rows={5}
-                  className="w-full px-4 py-3 bg-white border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all resize-none"
-                  placeholder="Enter task description..."
-                />
+                <>
+                  <textarea
+                    value={formData.description}
+                    onChange={(e) => handleInputChange('description', e.target.value)}
+                    rows={5}
+                    maxLength={MAX_GENERAL_TEXT_LENGTH}
+                    aria-invalid={descriptionError ? 'true' : 'false'}
+                    className={`w-full px-4 py-3 bg-white border rounded-lg text-sm focus:outline-none focus:ring-2 transition-all resize-none break-words overflow-wrap-anywhere whitespace-pre-wrap ${
+                      descriptionError ? 'border-error focus:ring-error/40 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
+                    }`}
+                    placeholder="Enter task description..."
+                    style={{ wordBreak: 'break-word', overflowWrap: 'break-word' }}
+                  />
+                  {descriptionError && (
+                    <p className="mt-1 text-sm text-error">{descriptionError}</p>
+                  )}
+                </>
               ) : (
                 <div className="p-4 bg-white border border-neutral-200 rounded-lg min-h-[120px]">
-                  {task.description ? (
-                    <p className="text-neutral-700 whitespace-pre-wrap leading-relaxed">{task.description}</p>
+                  {task.description && task.description.trim() ? (
+                    <p className="text-neutral-700 whitespace-pre-wrap leading-relaxed break-words">{task.description.trim()}</p>
                   ) : (
                     <p className="text-neutral-400 italic">No description provided</p>
                   )}
@@ -863,7 +922,7 @@ export default function TaskDetailsModal({
                 </button>
                 <button
                   onClick={() => { void handleSave() }}
-                  disabled={isSubmitting || !hasChanges}
+                  disabled={isSubmitting || !hasChanges || Boolean(descriptionError)}
                   className="px-3 py-1.5 text-sm bg-primary text-white rounded-lg hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
                 >
                   {isSubmitting ? (

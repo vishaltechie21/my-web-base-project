@@ -134,6 +134,15 @@ export default function CreateTaskModal({
     return `${hours}:${minutes}`
   }
 
+  // Get minimum time (current time + 30 minutes) in HH:MM format
+  const getMinimumTime = () => {
+    const now = new Date()
+    const minTime = new Date(now.getTime() + 30 * 60 * 1000) // Add 30 minutes
+    const hours = String(minTime.getHours()).padStart(2, '0')
+    const minutes = String(minTime.getMinutes()).padStart(2, '0')
+    return { hours: minTime.getHours(), minutes: minTime.getMinutes(), timeString: `${hours}:${minutes}` }
+  }
+
   // Check if the selected due date is today
   const isTodaySelected = () => {
     if (!formData.due_date) return false
@@ -374,10 +383,24 @@ export default function CreateTaskModal({
           const meetingDateTime = new Date(selectedDate)
           meetingDateTime.setHours(hours, minutes, 0, 0)
           const now = new Date()
+          
+          // Only apply 30-minute minimum if the selected date is today
+          const isToday = isMeetingTodaySelected()
+          if (isToday) {
+            const minTime = new Date(now.getTime() + 30 * 60 * 1000) // Current time + 30 minutes
 
-          if (meetingDateTime < now) {
-            setValidationError('Meeting date and time cannot be in the past. Please select a future date and time.')
-            return
+            if (meetingDateTime < minTime) {
+              setMeetingTimeError('Meeting time must be at least 30 minutes from now.')
+              setValidationError('Meeting time must be at least 30 minutes from now.')
+              return
+            }
+          } else {
+            // For future dates, just check it's not in the past
+            if (meetingDateTime < now) {
+              setMeetingTimeError('Meeting time cannot be in the past.')
+              setValidationError('Meeting time cannot be in the past.')
+              return
+            }
           }
         }
 
@@ -396,15 +419,48 @@ export default function CreateTaskModal({
         const meetingDateTime = new Date(baseDate)
         meetingDateTime.setHours(hours, minutes, 0, 0)
         const now = new Date()
+        
+        // Only apply 30-minute minimum if the selected date is today
+        const isToday = isMeetingTodaySelected() || (!formData.meeting_date)
+        if (isToday) {
+          const minTime = new Date(now.getTime() + 30 * 60 * 1000) // Current time + 30 minutes
 
-        const safeValue = meetingDateTime < now ? getCurrentTime() : finalValue
+          // Check if selected time is at least 30 minutes in the future
+          if (meetingDateTime < minTime) {
+            const minTimeObj = getMinimumTime()
+            const safeValue = minTimeObj.timeString
+            setMeetingTimeError('Meeting time must be at least 30 minutes from now.')
+            setValidationError(null)
+            setFormData(prev => ({
+              ...prev,
+              meeting_time: safeValue,
+              due_time: safeValue
+            }))
+            return
+          }
+        } else {
+          // For future dates, just check it's not in the past
+          if (meetingDateTime < now) {
+            const minTimeObj = getMinimumTime()
+            const safeValue = minTimeObj.timeString
+            setMeetingTimeError('Meeting time cannot be in the past.')
+            setValidationError(null)
+            setFormData(prev => ({
+              ...prev,
+              meeting_time: safeValue,
+              due_time: safeValue
+            }))
+            return
+          }
+        }
 
+        setMeetingTimeError(null)
         setValidationError(null)
 
         setFormData(prev => ({
           ...prev,
-          meeting_time: safeValue,
-          due_time: safeValue
+          meeting_time: finalValue,
+          due_time: finalValue
         }))
         return
       }
@@ -442,14 +498,43 @@ export default function CreateTaskModal({
       const dueDateTime = new Date(baseDate)
       dueDateTime.setHours(hours, minutes, 0, 0)
       const now = new Date()
+      
+      // Only apply 30-minute minimum if the selected date is today
+      const isToday = isTodaySelected() || (!formData.due_date)
+      if (isToday) {
+        const minTime = new Date(now.getTime() + 30 * 60 * 1000) // Current time + 30 minutes
 
-      const safeValue = dueDateTime < now ? getCurrentTime() : finalValue
+        // Check if selected time is at least 30 minutes in the future
+        if (dueDateTime < minTime) {
+          const minTimeObj = getMinimumTime()
+          const safeValue = minTimeObj.timeString
+          setDueTimeError('Due time must be at least 30 minutes from now.')
+          setFormData(prev => ({
+            ...prev,
+            due_time: safeValue
+          }))
+          return
+        }
+      } else {
+        // For future dates, just check it's not in the past
+        if (dueDateTime < now) {
+          const minTimeObj = getMinimumTime()
+          const safeValue = minTimeObj.timeString
+          setDueTimeError('Due time cannot be in the past.')
+          setFormData(prev => ({
+            ...prev,
+            due_time: safeValue
+          }))
+          return
+        }
+      }
 
+      setDueTimeError(null)
       setValidationError(null)
 
       setFormData(prev => ({
         ...prev,
-        due_time: safeValue
+        due_time: finalValue
       }))
       return
     }
@@ -486,15 +571,21 @@ export default function CreateTaskModal({
       const meetingDateTime = new Date(baseDate)
       meetingDateTime.setHours(hours, minutes, 0, 0)
       const now = new Date()
+      const minTime = new Date(now.getTime() + 30 * 60 * 1000) // Current time + 30 minutes
 
-      if (meetingDateTime < now) {
+      if (meetingDateTime < minTime) {
+        const minTimeObj = getMinimumTime()
+        setMeetingTimeError('Meeting time must be at least 30 minutes from now.')
         setValidationError(null)
         setFormData(prev => ({
           ...prev,
-          meeting_time: getCurrentTime()
+          meeting_time: minTimeObj.timeString
         }))
         return
       }
+
+      setMeetingTimeError(null)
+      setValidationError(null)
     }
     
     setFormData(prev => ({
@@ -604,11 +695,24 @@ export default function CreateTaskModal({
           const meetingDateTime = new Date(meetingDate)
           meetingDateTime.setHours(hours, minutes, 0, 0)
           const now = new Date()
+          
+          // Only apply 30-minute minimum if the selected date is today
+          const isToday = isMeetingTodaySelected()
+          if (isToday) {
+            const minTime = new Date(now.getTime() + 30 * 60 * 1000) // Current time + 30 minutes
 
-          if (meetingDateTime < now) {
-            setMeetingTimeError('Meeting date and time cannot be in the past. Please select a future date and time.')
-            setIsSubmitting(false)
-            return
+            if (meetingDateTime < minTime) {
+              setMeetingTimeError('Meeting time must be at least 30 minutes from now.')
+              setIsSubmitting(false)
+              return
+            }
+          } else {
+            // For future dates, just check it's not in the past
+            if (meetingDateTime < now) {
+              setMeetingTimeError('Meeting time cannot be in the past.')
+              setIsSubmitting(false)
+              return
+            }
           }
         }
       }
@@ -632,11 +736,24 @@ export default function CreateTaskModal({
         const dueDateTime = new Date(dueDate)
         dueDateTime.setHours(hours, minutes, 0, 0)
         const now = new Date()
+        
+        // Only apply 30-minute minimum if the selected date is today
+        const isToday = isTodaySelected()
+        if (isToday) {
+          const minTime = new Date(now.getTime() + 30 * 60 * 1000) // Current time + 30 minutes
 
-        if (dueDateTime < now) {
-          setDueTimeError('Due date and time cannot be in the past. Please select a future date and time.')
-          setIsSubmitting(false)
-          return
+          if (dueDateTime < minTime) {
+            setDueTimeError('Due time must be at least 30 minutes from now.')
+            setIsSubmitting(false)
+            return
+          }
+        } else {
+          // For future dates, just check it's not in the past
+          if (dueDateTime < now) {
+            setDueTimeError('Due time cannot be in the past.')
+            setIsSubmitting(false)
+            return
+          }
         }
       }
     } else if (formData.due_time) {
@@ -644,8 +761,9 @@ export default function CreateTaskModal({
       const dueDateTime = new Date()
       dueDateTime.setHours(hours, minutes, 0, 0)
       const now = new Date()
-      if (dueDateTime < now) {
-        setDueTimeError('Due date and time cannot be in the past. Please select a future date and time.')
+      const minTime = new Date(now.getTime() + 30 * 60 * 1000) // Current time + 30 minutes
+      if (dueDateTime < minTime) {
+        setDueTimeError('Due time must be at least 30 minutes from now.')
         setIsSubmitting(false)
         return
       }
@@ -919,12 +1037,12 @@ export default function CreateTaskModal({
                             </label>
                             <div className="mt-1 grid grid-cols-2 gap-2">
                               <select
-                                value={formData.meeting_time ? formData.meeting_time.split(':')[0] : (isMeetingTodaySelected() || !formData.meeting_date ? getCurrentTime().split(':')[0] : '00')}
+                                value={formData.meeting_time ? formData.meeting_time.split(':')[0] : (isMeetingTodaySelected() || !formData.meeting_date ? String(getMinimumTime().hours).padStart(2, '0') : '00')}
                                 onChange={(e) => {
                                   const h = e.target.value
-                                  const now = new Date()
-                                  const minH = (!formData.meeting_date || isMeetingTodaySelected()) ? now.getHours() : 0
-                                  const minM = (!formData.meeting_date || isMeetingTodaySelected()) && Number(h) === minH ? now.getMinutes() : 0
+                                  const minTime = getMinimumTime()
+                                  const minH = (!formData.meeting_date || isMeetingTodaySelected()) ? minTime.hours : 0
+                                  const minM = (!formData.meeting_date || isMeetingTodaySelected()) && Number(h) === minH ? minTime.minutes : 0
                                   const m = formData.meeting_time ? formData.meeting_time.split(':')[1] : String(minM).padStart(2,'0')
                                   const adjM = Number(m) < minM ? String(minM).padStart(2,'0') : m
                                   handleInputChange('meeting_time', `${h}:${adjM}`)
@@ -934,21 +1052,21 @@ export default function CreateTaskModal({
                                 required
                               >
                                 {(() => {
-                                  const now = new Date()
-                                  const start = (!formData.meeting_date || isMeetingTodaySelected()) ? now.getHours() : 0
+                                  const minTime = getMinimumTime()
+                                  const start = (!formData.meeting_date || isMeetingTodaySelected()) ? minTime.hours : 0
                                   const arr:number[] = []
                                   for (let h = start; h < 24; h++) arr.push(h)
                                   return arr.map(h => <option key={h} value={String(h).padStart(2,'0')}>{String(h).padStart(2,'0')}</option>)
                                 })()}
                               </select>
                               <select
-                                value={formData.meeting_time ? formData.meeting_time.split(':')[1] : (isMeetingTodaySelected() || !formData.meeting_date ? getCurrentTime().split(':')[1] : '00')}
+                                value={formData.meeting_time ? formData.meeting_time.split(':')[1] : (isMeetingTodaySelected() || !formData.meeting_date ? String(getMinimumTime().minutes).padStart(2, '0') : '00')}
                                 onChange={(e) => {
                                   const m = e.target.value
-                                  const now = new Date()
-                                  const minH = (!formData.meeting_date || isMeetingTodaySelected()) ? now.getHours() : -1
+                                  const minTime = getMinimumTime()
+                                  const minH = (!formData.meeting_date || isMeetingTodaySelected()) ? minTime.hours : -1
                                   const curH = formData.meeting_time ? Number(formData.meeting_time.split(':')[0]) : (minH >= 0 ? minH : 0)
-                                  const start = ((!formData.meeting_date || isMeetingTodaySelected()) && curH === minH) ? now.getMinutes() : 0
+                                  const start = ((!formData.meeting_date || isMeetingTodaySelected()) && curH === minH) ? minTime.minutes : 0
                                   const adjM = Number(m) < start ? String(start).padStart(2,'0') : m
                                   const h = formData.meeting_time ? formData.meeting_time.split(':')[0] : String(curH).padStart(2,'0')
                                   handleInputChange('meeting_time', `${h}:${adjM}`)
@@ -958,10 +1076,10 @@ export default function CreateTaskModal({
                                 required
                               >
                                 {(() => {
-                                  const now = new Date()
-                                  const minH = (!formData.meeting_date || isMeetingTodaySelected()) ? now.getHours() : -1
+                                  const minTime = getMinimumTime()
+                                  const minH = (!formData.meeting_date || isMeetingTodaySelected()) ? minTime.hours : -1
                                   const curH = formData.meeting_time ? Number(formData.meeting_time.split(':')[0]) : (minH >= 0 ? minH : 0)
-                                  const start = ((!formData.meeting_date || isMeetingTodaySelected()) && curH === minH) ? now.getMinutes() : 0
+                                  const start = ((!formData.meeting_date || isMeetingTodaySelected()) && curH === minH) ? minTime.minutes : 0
                                   const arr:number[] = []
                                   for (let m = start; m < 60; m++) arr.push(m)
                                   return arr.map(m => <option key={m} value={String(m).padStart(2,'0')}>{String(m).padStart(2,'0')}</option>)
@@ -1010,12 +1128,12 @@ export default function CreateTaskModal({
                             </label>
                             <div className="mt-1 grid grid-cols-2 gap-2">
                               <select
-                                value={formData.due_time ? formData.due_time.split(':')[0] : (isTodaySelected() || !formData.due_date ? getCurrentTime().split(':')[0] : '00')}
+                                value={formData.due_time ? formData.due_time.split(':')[0] : (isTodaySelected() || !formData.due_date ? String(getMinimumTime().hours).padStart(2, '0') : '00')}
                                 onChange={(e) => {
                                   const h = e.target.value
-                                  const now = new Date()
-                                  const minH = (!formData.due_date || isTodaySelected()) ? now.getHours() : 0
-                                  const minM = (!formData.due_date || isTodaySelected()) && Number(h) === minH ? now.getMinutes() : 0
+                                  const minTime = getMinimumTime()
+                                  const minH = (!formData.due_date || isTodaySelected()) ? minTime.hours : 0
+                                  const minM = (!formData.due_date || isTodaySelected()) && Number(h) === minH ? minTime.minutes : 0
                                   const m = formData.due_time ? formData.due_time.split(':')[1] : String(minM).padStart(2,'0')
                                   const adjM = Number(m) < minM ? String(minM).padStart(2,'0') : m
                                   handleInputChange('due_time', `${h}:${adjM}`)
@@ -1026,21 +1144,21 @@ export default function CreateTaskModal({
                                 }`}
                               >
                                 {(() => {
-                                  const now = new Date()
-                                  const start = (!formData.due_date || isTodaySelected()) ? now.getHours() : 0
+                                  const minTime = getMinimumTime()
+                                  const start = (!formData.due_date || isTodaySelected()) ? minTime.hours : 0
                                   const arr:number[] = []
                                   for (let h = start; h < 24; h++) arr.push(h)
                                   return arr.map(h => <option key={h} value={String(h).padStart(2,'0')}>{String(h).padStart(2,'0')}</option>)
                                 })()}
                               </select>
                               <select
-                                value={formData.due_time ? formData.due_time.split(':')[1] : (isTodaySelected() || !formData.due_date ? getCurrentTime().split(':')[1] : '00')}
+                                value={formData.due_time ? formData.due_time.split(':')[1] : (isTodaySelected() || !formData.due_date ? String(getMinimumTime().minutes).padStart(2, '0') : '00')}
                                 onChange={(e) => {
                                   const m = e.target.value
-                                  const now = new Date()
-                                  const minH = (!formData.due_date || isTodaySelected()) ? now.getHours() : -1
+                                  const minTime = getMinimumTime()
+                                  const minH = (!formData.due_date || isTodaySelected()) ? minTime.hours : -1
                                   const curH = formData.due_time ? Number(formData.due_time.split(':')[0]) : (minH >= 0 ? minH : 0)
-                                  const start = ((!formData.due_date || isTodaySelected()) && curH === minH) ? now.getMinutes() : 0
+                                  const start = ((!formData.due_date || isTodaySelected()) && curH === minH) ? minTime.minutes : 0
                                   const adjM = Number(m) < start ? String(start).padStart(2,'0') : m
                                   const h = formData.due_time ? formData.due_time.split(':')[0] : String(curH).padStart(2,'0')
                                   handleInputChange('due_time', `${h}:${adjM}`)
@@ -1051,10 +1169,10 @@ export default function CreateTaskModal({
                                 }`}
                               >
                                 {(() => {
-                                  const now = new Date()
-                                  const minH = (!formData.due_date || isTodaySelected()) ? now.getHours() : -1
+                                  const minTime = getMinimumTime()
+                                  const minH = (!formData.due_date || isTodaySelected()) ? minTime.hours : -1
                                   const curH = formData.due_time ? Number(formData.due_time.split(':')[0]) : (minH >= 0 ? minH : 0)
-                                  const start = ((!formData.due_date || isTodaySelected()) && curH === minH) ? now.getMinutes() : 0
+                                  const start = ((!formData.due_date || isTodaySelected()) && curH === minH) ? minTime.minutes : 0
                                   const arr:number[] = []
                                   for (let m = start; m < 60; m++) arr.push(m)
                                   return arr.map(m => <option key={m} value={String(m).padStart(2,'0')}>{String(m).padStart(2,'0')}</option>)
@@ -1081,10 +1199,11 @@ export default function CreateTaskModal({
                         onChange={(e) => handleInputChange('description', e.target.value)}
                         rows={4}
                         maxLength={MAX_GENERAL_TEXT_LENGTH}
-                        className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-background-secondary text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors resize-none ${
+                        className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-background-secondary text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors resize-none break-words overflow-wrap-anywhere whitespace-pre-wrap ${
                           descriptionError ? 'border-error focus:ring-error/40 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
                         }`}
                         placeholder="Enter task description..."
+                        style={{ wordBreak: 'break-word', overflowWrap: 'break-word' }}
                       />
                       {descriptionError &&   (
                         <p className="mt-1 text-sm text-error">{descriptionError}</p>
@@ -1296,12 +1415,12 @@ export default function CreateTaskModal({
                       </label>
                       <div className="grid grid-cols-2 gap-2">
                         <select
-                          value={formData.meeting_time ? formData.meeting_time.split(':')[0] : (isMeetingTodaySelected() || !formData.meeting_date ? getCurrentTime().split(':')[0] : '00')}
+                          value={formData.meeting_time ? formData.meeting_time.split(':')[0] : (isMeetingTodaySelected() || !formData.meeting_date ? String(getMinimumTime().hours).padStart(2, '0') : '00')}
                           onChange={(e) => {
                             const h = e.target.value
-                            const now = new Date()
-                            const minH = (!formData.meeting_date || isMeetingTodaySelected()) ? now.getHours() : 0
-                            const minM = (!formData.meeting_date || isMeetingTodaySelected()) && Number(h) === minH ? now.getMinutes() : 0
+                            const minTime = getMinimumTime()
+                            const minH = (!formData.meeting_date || isMeetingTodaySelected()) ? minTime.hours : 0
+                            const minM = (!formData.meeting_date || isMeetingTodaySelected()) && Number(h) === minH ? minTime.minutes : 0
                             const m = formData.meeting_time ? formData.meeting_time.split(':')[1] : String(minM).padStart(2,'0')
                             const adjM = Number(m) < minM ? String(minM).padStart(2,'0') : m
                             handleInputChange('meeting_time', `${h}:${adjM}`)
@@ -1313,21 +1432,21 @@ export default function CreateTaskModal({
                           required
                         >
                           {(() => {
-                            const now = new Date()
-                            const start = (!formData.meeting_date || isMeetingTodaySelected()) ? now.getHours() : 0
+                            const minTime = getMinimumTime()
+                            const start = (!formData.meeting_date || isMeetingTodaySelected()) ? minTime.hours : 0
                             const arr:number[] = []
                             for (let h = start; h < 24; h++) arr.push(h)
                             return arr.map(h => <option key={h} value={String(h).padStart(2,'0')}>{String(h).padStart(2,'0')}</option>)
                           })()}
                         </select>
                         <select
-                          value={formData.meeting_time ? formData.meeting_time.split(':')[1] : (isMeetingTodaySelected() || !formData.meeting_date ? getCurrentTime().split(':')[1] : '00')}
+                          value={formData.meeting_time ? formData.meeting_time.split(':')[1] : (isMeetingTodaySelected() || !formData.meeting_date ? String(getMinimumTime().minutes).padStart(2, '0') : '00')}
                           onChange={(e) => {
                             const m = e.target.value
-                            const now = new Date()
-                            const minH = (!formData.meeting_date || isMeetingTodaySelected()) ? now.getHours() : -1
+                            const minTime = getMinimumTime()
+                            const minH = (!formData.meeting_date || isMeetingTodaySelected()) ? minTime.hours : -1
                             const curH = formData.meeting_time ? Number(formData.meeting_time.split(':')[0]) : (minH >= 0 ? minH : 0)
-                            const start = ((!formData.meeting_date || isMeetingTodaySelected()) && curH === minH) ? now.getMinutes() : 0
+                            const start = ((!formData.meeting_date || isMeetingTodaySelected()) && curH === minH) ? minTime.minutes : 0
                             const adjM = Number(m) < start ? String(start).padStart(2,'0') : m
                             const h = formData.meeting_time ? formData.meeting_time.split(':')[0] : String(curH).padStart(2,'0')
                             handleInputChange('meeting_time', `${h}:${adjM}`)
@@ -1339,10 +1458,10 @@ export default function CreateTaskModal({
                           required
                         >
                           {(() => {
-                            const now = new Date()
-                            const minH = (!formData.meeting_date || isMeetingTodaySelected()) ? now.getHours() : -1
+                            const minTime = getMinimumTime()
+                            const minH = (!formData.meeting_date || isMeetingTodaySelected()) ? minTime.hours : -1
                             const curH = formData.meeting_time ? Number(formData.meeting_time.split(':')[0]) : (minH >= 0 ? minH : 0)
-                            const start = ((!formData.meeting_date || isMeetingTodaySelected()) && curH === minH) ? now.getMinutes() : 0
+                            const start = ((!formData.meeting_date || isMeetingTodaySelected()) && curH === minH) ? minTime.minutes : 0
                             const arr:number[] = []
                             for (let m = start; m < 60; m++) arr.push(m)
                             return arr.map(m => <option key={m} value={String(m).padStart(2,'0')}>{String(m).padStart(2,'0')}</option>)
@@ -1384,12 +1503,12 @@ export default function CreateTaskModal({
                       </label>
                       <div className="grid grid-cols-2 gap-2">
                         <select
-                          value={formData.due_time ? formData.due_time.split(':')[0] : (isTodaySelected() || !formData.due_date ? getCurrentTime().split(':')[0] : '00')}
+                          value={formData.due_time ? formData.due_time.split(':')[0] : (isTodaySelected() || !formData.due_date ? String(getMinimumTime().hours).padStart(2, '0') : '00')}
                           onChange={(e) => {
                             const h = e.target.value
-                            const now = new Date()
-                            const minH = (!formData.due_date || isTodaySelected()) ? now.getHours() : 0
-                            const minM = (!formData.due_date || isTodaySelected()) && Number(h) === minH ? now.getMinutes() : 0
+                            const minTime = getMinimumTime()
+                            const minH = (!formData.due_date || isTodaySelected()) ? minTime.hours : 0
+                            const minM = (!formData.due_date || isTodaySelected()) && Number(h) === minH ? minTime.minutes : 0
                             const m = formData.due_time ? formData.due_time.split(':')[1] : String(minM).padStart(2,'0')
                             const adjM = Number(m) < minM ? String(minM).padStart(2,'0') : m
                             handleInputChange('due_time', `${h}:${adjM}`)
@@ -1400,21 +1519,21 @@ export default function CreateTaskModal({
                           }`}
                         >
                           {(() => {
-                            const now = new Date()
-                            const start = (!formData.due_date || isTodaySelected()) ? now.getHours() : 0
+                            const minTime = getMinimumTime()
+                            const start = (!formData.due_date || isTodaySelected()) ? minTime.hours : 0
                             const arr:number[] = []
                             for (let h = start; h < 24; h++) arr.push(h)
                             return arr.map(h => <option key={h} value={String(h).padStart(2,'0')}>{String(h).padStart(2,'0')}</option>)
                           })()}
                         </select>
                         <select
-                          value={formData.due_time ? formData.due_time.split(':')[1] : (isTodaySelected() || !formData.due_date ? getCurrentTime().split(':')[1] : '00')}
+                          value={formData.due_time ? formData.due_time.split(':')[1] : (isTodaySelected() || !formData.due_date ? String(getMinimumTime().minutes).padStart(2, '0') : '00')}
                           onChange={(e) => {
                             const m = e.target.value
-                            const now = new Date()
-                            const minH = (!formData.due_date || isTodaySelected()) ? now.getHours() : -1
+                            const minTime = getMinimumTime()
+                            const minH = (!formData.due_date || isTodaySelected()) ? minTime.hours : -1
                             const curH = formData.due_time ? Number(formData.due_time.split(':')[0]) : (minH >= 0 ? minH : 0)
-                            const start = ((!formData.due_date || isTodaySelected()) && curH === minH) ? now.getMinutes() : 0
+                            const start = ((!formData.due_date || isTodaySelected()) && curH === minH) ? minTime.minutes : 0
                             const adjM = Number(m) < start ? String(start).padStart(2,'0') : m
                             const h = formData.due_time ? formData.due_time.split(':')[0] : String(curH).padStart(2,'0')
                             handleInputChange('due_time', `${h}:${adjM}`)
@@ -1425,10 +1544,10 @@ export default function CreateTaskModal({
                           }`}
                         >
                           {(() => {
-                            const now = new Date()
-                            const minH = (!formData.due_date || isTodaySelected()) ? now.getHours() : -1
+                            const minTime = getMinimumTime()
+                            const minH = (!formData.due_date || isTodaySelected()) ? minTime.hours : -1
                             const curH = formData.due_time ? Number(formData.due_time.split(':')[0]) : (minH >= 0 ? minH : 0)
-                            const start = ((!formData.due_date || isTodaySelected()) && curH === minH) ? now.getMinutes() : 0
+                            const start = ((!formData.due_date || isTodaySelected()) && curH === minH) ? minTime.minutes : 0
                             const arr:number[] = []
                             for (let m = start; m < 60; m++) arr.push(m)
                             return arr.map(m => <option key={m} value={String(m).padStart(2,'0')}>{String(m).padStart(2,'0')}</option>)
@@ -1452,10 +1571,11 @@ export default function CreateTaskModal({
                     onChange={(e) => handleInputChange('description', e.target.value)}
                     rows={3}
                     maxLength={MAX_GENERAL_TEXT_LENGTH}
-                    className={`w-full px-3 py-2 border rounded-lg focus:ring-2 transition-colors resize-none ${
+                    className={`w-full px-3 py-2 border rounded-lg focus:ring-2 transition-colors resize-none break-words overflow-wrap-anywhere whitespace-pre-wrap ${
                       descriptionError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-transparent'
                     }`}
                     placeholder="Enter task description..."
+                    style={{ wordBreak: 'break-word', overflowWrap: 'break-word' }}
                   />
                   {descriptionError && (
                     <p className="mt-1 text-sm text-error">{descriptionError}</p>
