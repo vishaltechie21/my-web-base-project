@@ -975,7 +975,9 @@ export default function Organizations() {
           </div>
           <div className="flex items-center space-x-2 sm:space-x-3">
             <div className="rounded-lg sm:rounded-xl bg-white px-3 sm:px-4 py-2 shadow-sm ring-1 ring-neutral-200">
-              <div className="text-xs sm:text-sm font-medium text-neutral-900">{organizations.length} Organizations</div>
+              <div className="text-xs sm:text-sm font-medium text-neutral-900">
+                {organizations.length} {organizations.length === 1 ? 'Organization' : 'Organizations'}
+              </div>
               <div className="text-xs text-neutral-500">Total Active</div>
             </div>
           </div>
@@ -2444,7 +2446,7 @@ function PermissionManagementModal({
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold">Manage Permissions</h2>
-              <p className="text-primary-light">{organization.name}</p>
+              <p className="text-gray-50 text-base font-semibold mt-1">{organization.name}</p>
             </div>
             <button
               onClick={onClose}
@@ -2671,7 +2673,7 @@ function StatusManagementModal({
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold">Manage Lead Statuses</h2>
-              <p className="text-primary-light">{organization.name}</p>
+              <p className="text-gray-50 text-base font-semibold mt-1">{organization.name}</p>
             </div>
             <button
               onClick={onClose}

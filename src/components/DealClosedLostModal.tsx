@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
@@ -70,14 +70,67 @@ export default function DealClosedLostModal({
   const [lossReason, setLossReason] = useState('')
   const [customReason, setCustomReason] = useState('')
   const [isSaving, setIsSaving] = useState(false)
+  const [initialValues, setInitialValues] = useState<{
+    budget: string
+    lossReason: string
+    customReason: string
+  } | null>(null)
 
+  // Load initial values when modal opens
   useEffect(() => {
     if (isOpen) {
-      setBudget('')
-      setLossReason('')
-      setCustomReason('')
+      const loadInitials = async () => {
+        try {
+          const { data: currentLead } = await supabase
+            .from('leads')
+            .select('deal_value, deal_loss_reason, deal_stage')
+            .eq('id', leadId)
+            .single()
+
+          if (currentLead?.deal_stage === 'Closed Lost') {
+            setInitialValues({
+              budget: currentLead.deal_value ? String(currentLead.deal_value) : '',
+              lossReason: currentLead.deal_loss_reason || '',
+              customReason: ''
+            })
+            // Pre-fill form with existing values
+            setBudget(currentLead.deal_value ? String(currentLead.deal_value) : '')
+            setLossReason(currentLead.deal_loss_reason || '')
+            setCustomReason('')
+          } else {
+            setInitialValues({
+              budget: '',
+              lossReason: '',
+              customReason: ''
+            })
+            setBudget('')
+            setLossReason('')
+            setCustomReason('')
+          }
+        } catch (error) {
+          console.error('Error loading initial values:', error)
+          setInitialValues(null)
+          setBudget('')
+          setLossReason('')
+          setCustomReason('')
+        }
+      }
+      void loadInitials()
+    } else {
+      setInitialValues(null)
     }
-  }, [isOpen])
+  }, [isOpen, leadId])
+
+  // Check if values have changed from initial values
+  const hasValuesChanged = useMemo(() => {
+    if (!initialValues) return true // If no initial values, allow save
+
+    const budgetChanged = budget !== initialValues.budget
+    const reasonChanged = lossReason !== initialValues.lossReason
+    const customChanged = customReason.trim() !== initialValues.customReason.trim()
+
+    return budgetChanged || reasonChanged || customChanged
+  }, [initialValues, budget, lossReason, customReason])
 
   const handleSave = async () => {
     if (!budget || isNaN(Number(budget)) || Number(budget) <= 0) {
@@ -482,11 +535,11 @@ export default function DealClosedLostModal({
           >
             Cancel
           </button>
-          <button
-            onClick={handleSave}
-            disabled={isSaving || !budget || !lossReason || (showCustomReason && !customReason.trim())}
-            className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
-          >
+            <button
+              onClick={handleSave}
+              disabled={isSaving || !budget || !lossReason || (showCustomReason && !customReason.trim()) || !hasValuesChanged}
+              className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
+            >
             {isSaving ? (
               <>
                 <i className="fas fa-spinner fa-spin mr-2"></i>
