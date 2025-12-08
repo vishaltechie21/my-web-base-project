@@ -1724,12 +1724,14 @@ export default function DealQuotationModal({
         }
 
         // Create timeline events
+        // Use 'status_change' and 'status_updated' for both new quotations and updates
+        // since 'update' and 'quotation_updated' are not valid timeline event types
         let eventId: string | null = null
         for (const event of timelineEvents) {
           eventId = await timelineService.createTimelineEvent({
             lead_id: leadId,
-            event_type: isUpdate ? 'update' : 'status_change',
-            event_subtype: isUpdate ? 'quotation_updated' : 'status_updated',
+            event_type: 'status_change',
+            event_subtype: 'status_updated',
             title: event.title,
             description: event.description,
             metadata: event.metadata as Json,

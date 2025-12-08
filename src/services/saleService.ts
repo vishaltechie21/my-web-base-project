@@ -123,8 +123,8 @@ export class SaleService {
               {
                 status: 'sold',
                 price: item.sold_price,
-                sold_to: input.sold_to || null,
-                sold_by: input.sold_by || null,
+                sold_to: input.sold_to || undefined,
+                sold_by: input.sold_by || undefined,
                 hold_by: null,
                 hold_valid_till: null
               },
