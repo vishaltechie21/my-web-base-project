@@ -761,7 +761,6 @@ function TeamMembersList({ members, navigate }: {
                       <i className={`fas fa-chevron-down text-neutral-600 transition-transform duration-200 ${isCollapsed ? '' : 'rotate-180'}`}></i>
                     </button>
                   )}
-                  <i className="fas fa-chevron-right text-neutral-400 group-hover:text-primary transition-colors duration-200 ml-2"></i>
                 </div>
               </div>
             </div>

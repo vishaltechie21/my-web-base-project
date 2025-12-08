@@ -31,6 +31,23 @@ interface TimelineTaskRow {
 export class TaskService {
   static async createTask(taskData: CreateTaskData): Promise<string> {
     try {
+      // Validate that the lead exists in the database
+      if (taskData.lead_id) {
+        const { data: leadData, error: leadError } = await supabase
+          .from('leads')
+          .select('id')
+          .eq('id', taskData.lead_id)
+          .single()
+
+        if (leadError || !leadData) {
+          // If it's a PGRST116 error (not found), provide a clearer error message
+          if (leadError?.code === 'PGRST116') {
+            throw new Error(`Cannot create task: Lead with ID "${taskData.lead_id}" does not exist. Please ensure the lead is saved before creating a task.`)
+          }
+          throw new Error(`Failed to validate lead: ${leadError?.message || 'Lead not found'}`)
+        }
+      }
+
       // Prepare task metadata
       const taskMetadata: TaskMetadata = {
         task_type: taskData.task_type,
@@ -67,6 +84,13 @@ export class TaskService {
 
       if (error) {
         console.error('Error creating task:', error)
+        // Provide more specific error messages for common issues
+        if (error.code === '23503') {
+          // Foreign key constraint violation
+          if (error.message.includes('lead_id_fkey')) {
+            throw new Error(`Cannot create task: The lead associated with this task does not exist. Please ensure the lead is saved before creating a task.`)
+          }
+        }
         throw new Error(`Failed to create task: ${error.message}`)
       }
 

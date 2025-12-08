@@ -13,6 +13,8 @@ import { timelineService } from '../../services/timelineService'
 import { QuotationExpiryService } from '../../services/quotationExpiryService.ts'
 import type { ReopenRequest } from '../../components/ReopenDealModal'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
+import { useNavigationGuard } from '../../hooks/useNavigationGuard'
+import type { NavigateOptions, To } from 'react-router-dom'
 import LeadProfileHeader from './LeadProfileHeader'
 import LeadOwnerCard from './LeadOwnerCard'
 import LeadProfileDealStages from './LeadProfileDealStages'
@@ -875,7 +877,7 @@ export default function LeadProfile() {
         return true
     }, [editingFieldWithChanges, isGlobalEditing, isTimelineNoteEditing])
 
-    const guardDenyAction = useCallback(async () => {
+    const guardDenyAction = useCallback(async (to?: To | number, options?: NavigateOptions) => {
         try {
             if (isTimelineNoteEditing) {
                 const action = timelineGuardActionsRef.current.onDeny
@@ -888,11 +890,21 @@ export default function LeadProfile() {
 
             if (editingFieldWithChanges && handleCancelIndividualEditRef.current) {
                 handleCancelIndividualEditRef.current(editingFieldWithChanges)
+                
+                // Always navigate to leads list page when discarding (same behavior for browser back and page back button)
+                // This ensures browser back discard goes to leads list, not just one step back
+                navigate('/organization/leads?status=all', options)
+                // Return true to signal that navigation was handled, so guard doesn't call window.history.back()
                 return true
             }
 
             if (isGlobalEditing && handleCancelEditRef.current) {
                 handleCancelEditRef.current()
+                
+                // Always navigate to leads list page when discarding (same behavior for browser back and page back button)
+                // This ensures browser back discard goes to leads list, not just one step back
+                navigate('/organization/leads?status=all', options)
+                // Return true to signal that navigation was handled, so guard doesn't call window.history.back()
                 return true
             }
         } catch (error) {
@@ -900,7 +912,7 @@ export default function LeadProfile() {
             return false
         }
         return true
-    }, [editingFieldWithChanges, isGlobalEditing, isTimelineNoteEditing])
+    }, [editingFieldWithChanges, isGlobalEditing, isTimelineNoteEditing, navigate])
 
     const guardMessage = React.useMemo(() => {
         if (isTimelineNoteEditing) {
@@ -931,6 +943,10 @@ export default function LeadProfile() {
         source: isTimelineNoteEditing ? 'timeline' : 'lead',
         timelineEventId: isTimelineNoteEditing ? activeTimelineEventId : null
     })
+
+    // Use navigation guard to handle browser back button when editing fields
+    
+    useNavigationGuard('Please save or cancel your changes before navigating away.')
 
     // Intercept navigation clicks (React Router NavLink and regular links) and top action buttons
     useEffect(() => {
