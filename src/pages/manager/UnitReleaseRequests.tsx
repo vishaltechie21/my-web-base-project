@@ -10,6 +10,7 @@ export default function UnitReleaseRequests() {
   const [recentDecisions, setRecentDecisions] = useState<UnitReleaseRequestWithRelations[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [processingAction, setProcessingAction] = useState<{ requestId: string; action: 'approve' | 'reject' } | null>(null)
 
   const loadRequests = useCallback(async () => {
     if (!profile?.id) return
@@ -39,6 +40,11 @@ export default function UnitReleaseRequests() {
     action: 'approve' | 'reject'
   ) => {
     if (!profile) return
+    
+    // Prevent processing if already processing this request (any action)
+    if (processingAction?.requestId === request.id) {
+      return
+    }
 
     if (action === 'approve') {
       const result = await Swal.fire({
@@ -63,6 +69,9 @@ export default function UnitReleaseRequests() {
       if (!result.isConfirmed) {
         return
       }
+
+      // Set processing state
+      setProcessingAction({ requestId: request.id, action: 'approve' })
 
       try {
         await unitReleaseRequestService.decideReleaseRequest(
@@ -89,6 +98,9 @@ export default function UnitReleaseRequests() {
           text: err instanceof Error ? err.message : 'Unable to approve release request.',
           icon: 'error'
         })
+      } finally {
+        // Clear processing state
+        setProcessingAction(null)
       }
       return
     }
@@ -107,6 +119,9 @@ export default function UnitReleaseRequests() {
     if (!rejection.isConfirmed) {
       return
     }
+
+    // Set processing state
+    setProcessingAction({ requestId: request.id, action: 'reject' })
 
     try {
       await unitReleaseRequestService.decideReleaseRequest(
@@ -130,6 +145,9 @@ export default function UnitReleaseRequests() {
         text: err instanceof Error ? err.message : 'Unable to reject this request.',
         icon: 'error'
       })
+    } finally {
+      // Clear processing state
+      setProcessingAction(null)
     }
   }
 
@@ -170,16 +188,32 @@ export default function UnitReleaseRequests() {
           <button
             type="button"
             onClick={() => handleDecision(request, 'approve')}
-            className="px-4 py-2 bg-success text-white rounded-lg text-sm font-semibold hover:bg-success-dark transition"
+            disabled={processingAction?.requestId === request.id}
+            className="px-4 py-2 bg-success text-white rounded-lg text-sm font-semibold hover:bg-success-dark transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
           >
-            Approve
+            {processingAction?.requestId === request.id && processingAction?.action === 'approve' ? (
+              <>
+                <i className="fas fa-spinner fa-spin"></i>
+                Processing...
+              </>
+            ) : (
+              'Approve'
+            )}
           </button>
           <button
             type="button"
             onClick={() => handleDecision(request, 'reject')}
-            className="px-4 py-2 bg-error text-white rounded-lg text-sm font-semibold hover:bg-error-dark transition"
+            disabled={processingAction?.requestId === request.id}
+            className="px-4 py-2 bg-error text-white rounded-lg text-sm font-semibold hover:bg-error-dark transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
           >
-            Reject
+            {processingAction?.requestId === request.id && processingAction?.action === 'reject' ? (
+              <>
+                <i className="fas fa-spinner fa-spin"></i>
+                Processing...
+              </>
+            ) : (
+              'Reject'
+            )}
           </button>
         </div>
       </div>

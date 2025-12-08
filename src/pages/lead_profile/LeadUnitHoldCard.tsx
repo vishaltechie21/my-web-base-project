@@ -1,7 +1,10 @@
+import { useState, useEffect } from 'react'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
 import type { CrmUserProfile } from '../../types/user'
 import type { Database } from '../../../supabase/types/database.types'
 import { formatDate, formatDatePreserveInput } from '../../utils/dateFormat'
+import { QuotationService } from '../../services/quotationService'
+import { SaleService } from '../../services/saleService'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 
@@ -63,6 +66,83 @@ export default function LeadUnitHoldCard({
   loading,
   onRequestRelease
 }: LeadUnitHoldCardProps) {
+  const [quotationData, setQuotationData] = useState<{
+    unitPrices: Map<string, number> // Map<plotId, unitPrice>
+    expiryDate: string | null
+  }>({ unitPrices: new Map(), expiryDate: null })
+  const [saleData, setSaleData] = useState<{
+    unitSoldPrices: Map<string, number> // Map<plotId, soldPrice>
+  }>({ unitSoldPrices: new Map() })
+  const [loadingQuotation, setLoadingQuotation] = useState(false)
+  const [loadingSale, setLoadingSale] = useState(false)
+
+  useEffect(() => {
+    const loadQuotationData = async () => {
+      if (!hasInventoryFeature || !lead.id) return
+
+      setLoadingQuotation(true)
+      try {
+        const latestQuotation = await QuotationService.getLatestQuotation(lead.id)
+        if (latestQuotation && latestQuotation.items) {
+          // Map quotation items to unit prices
+          const unitPricesMap = new Map<string, number>()
+          latestQuotation.items.forEach(item => {
+            if (item.plot_id && item.unit_price) {
+              unitPricesMap.set(item.plot_id, Number(item.unit_price))
+            }
+          })
+          setQuotationData({
+            unitPrices: unitPricesMap,
+            expiryDate: latestQuotation.expiry_date
+          })
+        } else {
+          // No quotation found
+          setQuotationData({ unitPrices: new Map(), expiryDate: null })
+        }
+      } catch (error) {
+        console.error('Error loading quotation data:', error)
+        setQuotationData({ unitPrices: new Map(), expiryDate: null })
+      } finally {
+        setLoadingQuotation(false)
+      }
+    }
+
+    void loadQuotationData()
+  }, [lead.id, hasInventoryFeature])
+
+  useEffect(() => {
+    const loadSaleData = async () => {
+      if (!hasInventoryFeature || !lead.id) return
+
+      setLoadingSale(true)
+      try {
+        const leadSale = await SaleService.getLeadSale(lead.id)
+        if (leadSale && leadSale.items) {
+          // Map sale items to unit sold prices
+          const unitSoldPricesMap = new Map<string, number>()
+          leadSale.items.forEach(item => {
+            if (item.plot_id && item.sold_price) {
+              unitSoldPricesMap.set(item.plot_id, Number(item.sold_price))
+            }
+          })
+          setSaleData({
+            unitSoldPrices: unitSoldPricesMap
+          })
+        } else {
+          // No sale found
+          setSaleData({ unitSoldPrices: new Map() })
+        }
+      } catch (error) {
+        console.error('Error loading sale data:', error)
+        setSaleData({ unitSoldPrices: new Map() })
+      } finally {
+        setLoadingSale(false)
+      }
+    }
+
+    void loadSaleData()
+  }, [lead.id, hasInventoryFeature])
+
   if (!hasInventoryFeature) {
     return null
   }
@@ -84,7 +164,14 @@ export default function LeadUnitHoldCard({
     const statusStyle = STATUS_STYLES[unit.status]
     const unitRequests = requestsByPlot[unit.id] ?? []
     const hasPendingRequest = unitRequests.some(request => request.status === 'requested')
-    const disableRequestButton = !canRequestRelease || unit.status === 'available' || hasPendingRequest
+    const disableRequestButton = !canRequestRelease || unit.status === 'available' || hasPendingRequest || unit.status === 'sold'
+    
+    // Check if unit is sold - show sold price instead of quotation amount
+    const isSold = unit.status === 'sold'
+    const soldPrice = saleData.unitSoldPrices.get(unit.id)
+    const quotationPrice = quotationData.unitPrices.get(unit.id)
+    const quotationExpiry = quotationData.expiryDate
+    const isExpired = quotationExpiry ? new Date(quotationExpiry) < new Date() : false
 
     return (
       <div key={unit.id} className="border border-neutral-200 rounded-lg p-4 bg-white shadow-sm">
@@ -111,6 +198,33 @@ export default function LeadUnitHoldCard({
               {unit.holdValidTill ? formatDatePreserveInput(unit.holdValidTill) : 'Not Set'}
             </span>
           </p>
+          {/* Show sold price if unit is sold, otherwise show quotation amount */}
+          {isSold && soldPrice !== undefined && (
+            <p>
+              Sold Price:{' '}
+              <span className="font-semibold text-success">
+                ₹{soldPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
+            </p>
+          )}
+          {!isSold && quotationPrice !== undefined && (
+            <>
+              <p>
+                Quotation Amount:{' '}
+                <span className="font-semibold text-primary">
+                  ₹{quotationPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+              </p>
+              {quotationExpiry && (
+                <p className={isExpired ? 'text-error' : ''}>
+                  Quotation Expiry:{' '}
+                  <span className="font-semibold">
+                    {formatDatePreserveInput(quotationExpiry)} {isExpired && '(Expired)'}
+                  </span>
+                </p>
+              )}
+            </>
+          )}
         </div>
         {hasPendingRequest && (
           <div className="mt-3 rounded-lg bg-warning-light/60 border border-warning-light px-3 py-2 text-warning text-xs font-semibold">
