@@ -32,6 +32,7 @@ interface ZohoStyleFilterPanelProps {
   onClose?: () => void
   inventoryScope?: 'grid' | 'list'
   onInventoryScopeChange?: (scope: 'grid' | 'list') => void
+  plotDistribution?: { unassignedCount: number; blockAssignedCount: number }
 }
 
 export default function ZohoStyleFilterPanel({
@@ -46,7 +47,8 @@ export default function ZohoStyleFilterPanel({
   isCollapsed = false,
   onClose,
   inventoryScope = 'grid',
-  onInventoryScopeChange
+  onInventoryScopeChange,
+  plotDistribution
 }: ZohoStyleFilterPanelProps) {
   const [searchTerm, setSearchTerm] = useState('')
   const [organizations, setOrganizations] = useState<Array<{ id: string, name: string }>>([])
@@ -1091,6 +1093,37 @@ export default function ZohoStyleFilterPanel({
           active: false
         }
       ]
+
+      // Conditionally add Assignment Status filter only if project has relevant plot distribution
+      if (plotDistribution) {
+        const { unassignedCount, blockAssignedCount } = plotDistribution
+        const hasUnassigned = unassignedCount > 0
+        const hasBlockAssigned = blockAssignedCount > 0
+        
+        // Only show filter if project has at least one type of plot assignment
+        if (hasUnassigned || hasBlockAssigned) {
+          const assignmentOptions: string[] = []
+          if (hasUnassigned) {
+            assignmentOptions.push('Unassigned')
+          }
+          if (hasBlockAssigned) {
+            assignmentOptions.push('Block-Assigned')
+          }
+          
+          if (assignmentOptions.length > 0) {
+            filters.push({
+              id: 'assignment_status',
+              field: 'assignment_status',
+              label: 'Assignment Status',
+              type: 'multiselect',
+              operator: 'include',
+              value: [],
+              options: assignmentOptions,
+              active: false
+            })
+          }
+        }
+      }
 
       return filters
     } else if (normalizedEntityType === 'attendance') {

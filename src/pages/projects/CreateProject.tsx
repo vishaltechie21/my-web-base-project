@@ -137,10 +137,12 @@ export default function CreateProject() {
   }
 
   /**
-   * Sanitize unit series - numeric only, max 10 digits
+   * Sanitize unit series - alphanumeric with separators, max length enforced
    */
   const sanitizeUnitSeries = (value: string): string => {
-    return value.replace(/\D/g, '').slice(0, MAX_UNIT_SERIES_LENGTH)
+    // Allow alphanumeric characters and common separators (hyphen, underscore, space)
+    // Remove only special characters that might cause issues
+    return value.replace(/[^a-zA-Z0-9\s\-_]/g, '').slice(0, MAX_UNIT_SERIES_LENGTH)
   }
 
   /**
