@@ -438,8 +438,14 @@ export default function DealQuotationModal({
 
   // Update total amount based on unit prices
   const updateTotalAmount = useCallback((unitIds: Set<string>, prices: Map<string, string>) => {
-    if (!hasInventoryFeature || unitIds.size === 0) {
-      return // Don't auto-calculate if no inventory feature or no units
+    if (!hasInventoryFeature) {
+      return // Don't auto-calculate if no inventory feature
+    }
+
+    // If no units selected, reset quotation amount to empty
+    if (unitIds.size === 0) {
+      setQuotationAmount('')
+      return
     }
 
     // Calculate total from units that have valid prices
@@ -459,8 +465,8 @@ export default function DealQuotationModal({
     if (hasAnyValidPrice) {
       setQuotationAmount(String(total))
     } else {
-      // No valid prices, set to 0
-      setQuotationAmount('0')
+      // No valid prices, set to empty (not 0) so user can enter amount manually
+      setQuotationAmount('')
     }
   }, [hasInventoryFeature])
 
@@ -534,7 +540,7 @@ export default function DealQuotationModal({
 
   // Recalculate total whenever unit prices or selected units change
   useEffect(() => {
-    if (hasInventoryFeature && selectedUnitIds.size > 0) {
+    if (hasInventoryFeature) {
       updateTotalAmount(selectedUnitIds, unitPrices)
     }
   }, [selectedUnitIds, unitPrices, hasInventoryFeature, updateTotalAmount])

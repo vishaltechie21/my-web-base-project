@@ -242,7 +242,7 @@ export default function DealNegotiationPlotModal({
       if (!selectedProjectId || !profile) {
         setProjectDetails(null)
         setSelectedSectionId('')
-        setSelectedUnitIds(new Set())
+        // Don't clear selectedUnitIds here - preserve units from other projects
         return
       }
 
@@ -251,13 +251,10 @@ export default function DealNegotiationPlotModal({
         const details = await ProjectService.getProject(selectedProjectId, profile)
         setProjectDetails(details)
 
-        if (details.blocks?.length > 0) {
-          setSelectedSectionId(details.blocks[0].id)
-        } else {
-          setSelectedSectionId('')
-        }
+        // Don't auto-select a section - let user choose "All Sections" to see unassigned units
+        setSelectedSectionId('')
 
-        // Pre-select ALL units from quotation, not just primary
+        // Pre-select units from quotation that exist in current project
         const unitsToPreSelect = new Set<string>()
 
         // First check currentPlotId if provided
@@ -266,42 +263,47 @@ export default function DealNegotiationPlotModal({
         }
 
         // Then check for units from Quotation timeline event
-          try {
-            const events = await timelineService.getLeadTimelineEvents(leadId)
-            const quotationEvent = events.find(
-              (event) =>
-                event.title === 'Deal Stage Changed to Quotation' &&
-                event.metadata &&
-                typeof event.metadata === 'object' &&
-              'selected_unit_ids' in event.metadata
-            )
+        try {
+          const events = await timelineService.getLeadTimelineEvents(leadId)
+          const quotationEvent = events.find(
+            (event) =>
+              event.title === 'Deal Stage Changed to Quotation' &&
+              event.metadata &&
+              typeof event.metadata === 'object' &&
+            'selected_unit_ids' in event.metadata
+          )
 
-            if (quotationEvent && quotationEvent.metadata && typeof quotationEvent.metadata === 'object') {
-              const metadata = quotationEvent.metadata as Record<string, unknown>
-            const selectedUnitIdsFromQuotation = metadata.selected_unit_ids as string[] | undefined
-              const primaryUnitId = metadata.primary_unit_id as string | undefined
+          if (quotationEvent && quotationEvent.metadata && typeof quotationEvent.metadata === 'object') {
+            const metadata = quotationEvent.metadata as Record<string, unknown>
+          const selectedUnitIdsFromQuotation = metadata.selected_unit_ids as string[] | undefined
+            const primaryUnitId = metadata.primary_unit_id as string | undefined
 
-            // Pre-select ALL units from quotation that exist in current project
-            if (selectedUnitIdsFromQuotation && selectedUnitIdsFromQuotation.length > 0) {
-              selectedUnitIdsFromQuotation.forEach(unitId => {
-                if (details.plots.some(plot => plot.id === unitId)) {
-                  unitsToPreSelect.add(unitId)
-                }
-              })
-            } else if (primaryUnitId && details.plots.some(plot => plot.id === primaryUnitId)) {
-              // Fallback to primary if selected_unit_ids not available
-              unitsToPreSelect.add(primaryUnitId)
+          // Pre-select ALL units from quotation that exist in current project
+          if (selectedUnitIdsFromQuotation && selectedUnitIdsFromQuotation.length > 0) {
+            selectedUnitIdsFromQuotation.forEach(unitId => {
+              if (details.plots.some(plot => plot.id === unitId)) {
+                unitsToPreSelect.add(unitId)
               }
+            })
+          } else if (primaryUnitId && details.plots.some(plot => plot.id === primaryUnitId)) {
+            // Fallback to primary if selected_unit_ids not available
+            unitsToPreSelect.add(primaryUnitId)
             }
-          } catch (timelineError) {
-            console.error('Error loading quotation units:', timelineError)
           }
+        } catch (timelineError) {
+          console.error('Error loading quotation units:', timelineError)
+        }
 
-        // Set all pre-selected units
+        // Preserve existing selected units (from other projects) and merge with units from quotation
+        setSelectedUnitIds(prevSelected => {
+          const mergedUnits = new Set(prevSelected)
+          // Merge quotation units with existing selected units
+          unitsToPreSelect.forEach(id => mergedUnits.add(id))
+          return mergedUnits
+        })
+
+        // Set section and hold status from first unit in current project (if any)
         if (unitsToPreSelect.size > 0) {
-          setSelectedUnitIds(unitsToPreSelect)
-
-          // Set section and hold status from first unit
           const firstUnitId = Array.from(unitsToPreSelect)[0]
           const firstUnit = details.plots.find(plot => plot.id === firstUnitId)
           if (firstUnit) {
@@ -404,7 +406,11 @@ export default function DealNegotiationPlotModal({
     if (!projectDetails) return []
 
     return projectDetails.plots.filter(plot => {
-      const matchesSection = selectedSectionId ? plot.block_id === selectedSectionId : true
+      // If no section selected (All Sections), show all units including unassigned
+      // If a section is selected, show units from that section OR unassigned units (block_id is null/empty)
+      const matchesSection = selectedSectionId 
+        ? (plot.block_id === selectedSectionId || !plot.block_id || plot.block_id === '')
+        : true
       const matchesSearch = searchTerm
         ? plot.plot_number.toLowerCase().includes(searchTerm.toLowerCase())
         : true
@@ -899,13 +905,14 @@ export default function DealNegotiationPlotModal({
                     onChange={(event) => setSelectedSectionId(event.target.value)}
                     className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
                   >
+                    <option value="">All Sections</option>
                     {sectionOptions.map(section => (
                       <option key={section.id} value={section.id}>
                         {section.name}
                       </option>
                     ))}
                   </select>
-                  <p className="text-xs text-neutral-500 mt-2">Sections represent blocks/towers/wings.</p>
+                  <p className="text-xs text-neutral-500 mt-2">Sections represent blocks/towers/wings. "All Sections" includes unassigned units.</p>
                 </div>
               )}
 
