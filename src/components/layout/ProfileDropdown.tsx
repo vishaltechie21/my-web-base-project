@@ -114,7 +114,7 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
 
         {/* Dropdown Menu */}
         {isOpen && (
-          <div className="absolute right-0 top-12 w-64 bg-white rounded-lg shadow-lg border border-neutral-200 z-[9999] overflow-hidden">
+          <div className="absolute right-0 top-20  w-74 bg-white rounded-lg shadow-lg border border-neutral-200 z-[9999] overflow-hidden">
             {/* Profile Header */}
             <div className="px-4 py-3 border-b border-neutral-200 bg-gradient-to-r from-primary/5 to-primary/10">
               <div className="flex items-center gap-3">

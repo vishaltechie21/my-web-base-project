@@ -157,9 +157,13 @@ export default function AddOrganization() {
       setStep(1)
       setIsFormActive(false)
       setHasUserInteracted(false)
-      const targetPath = typeof to === 'string' ? to : getRoleBasedRoute('/organizations', profile?.role)
+      
+      // Always navigate to organizations list page (same behavior for browser back and page back button)
+      // This ensures browser back discard goes to organizations list, not just one step back
+      const targetPath = getRoleBasedRoute('/organizations', profile?.role)
       navigate(targetPath, options)
-      return false
+      // Return true to signal that navigation was handled, so guard doesn't call window.history.back()
+      return true
     },
     beforeUnload: true
   })

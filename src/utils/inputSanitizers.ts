@@ -232,8 +232,6 @@ const getFieldLabel = (fieldType: 'password' | 'email' | 'phone' | 'company' | '
       return 'this field'
     case 'title':
       return 'the title'
-    case 'title':
-      return 'the title'
     case 'unit_number':
       return 'the unit number'
     case 'unit_location':
