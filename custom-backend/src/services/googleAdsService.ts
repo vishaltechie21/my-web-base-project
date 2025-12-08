@@ -18,7 +18,15 @@ export class GoogleAdsAPI {
       console.log('🔑 Backend: Access token length:', accessToken?.length || 0);
       
       if (!API_CONFIG.GOOGLE_ADS.DEVELOPER_TOKEN) {
-        throw new Error('Google Ads developer token is not configured');
+        console.error('❌ Backend: Google Ads developer token is missing!');
+        console.error('❌ Backend: Check environment variables:');
+        console.error('   - GOOGLE_ADS_DEVELOPER_TOKEN');
+        console.error('   - VITE_GOOGLE_ADS_DEVELOPER_TOKEN');
+        console.error('❌ Backend: Add one of these to your .env file in the project root');
+        throw new Error(
+          'Google Ads developer token is not configured. ' +
+          'Add GOOGLE_ADS_DEVELOPER_TOKEN or VITE_GOOGLE_ADS_DEVELOPER_TOKEN to your .env file.'
+        );
       }
       
       // Use only API version v21
