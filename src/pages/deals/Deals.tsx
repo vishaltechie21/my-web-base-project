@@ -313,6 +313,30 @@ export default function Deals() {
     return () => { isMounted = false }
   }, [profile?.id, profile?.role, profile?.organization_id, stageFilterValue, viewType])
 
+  // Listen for quotation expiry events to refresh deals data
+  useEffect(() => {
+    const handleQuotationExpired = () => {
+      // Trigger a refresh by re-running the deals fetch
+      // The useEffect above will handle the actual refresh
+      if (profile?.id && profile?.role && profile?.organization_id) {
+        // Force re-render by updating a dependency or just re-check expired quotations
+        void QuotationExpiryService.checkAllExpiredQuotations().then((processedCount: number) => {
+          if (processedCount > 0) {
+            console.log(`Processed ${processedCount} expired quotation(s) - refreshing deals list`)
+            // The deals list will be refreshed automatically via Socket.IO event
+          }
+        }).catch((error: unknown) => {
+          console.error('Error checking expired quotations:', error)
+        })
+      }
+    }
+
+    window.addEventListener('quotationExpired', handleQuotationExpired)
+    return () => {
+      window.removeEventListener('quotationExpired', handleQuotationExpired)
+    }
+  }, [profile?.id, profile?.role, profile?.organization_id])
+
   // Filter rows based on search and stage
   const filteredRows = useMemo(() => {
     return rows.filter(row => {

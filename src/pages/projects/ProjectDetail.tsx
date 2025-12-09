@@ -440,6 +440,21 @@ export default function ProjectDetail() {
     }
   }, [id, profile, profileLoading, fetchProject])
 
+  // Listen for quotation expiry events to refresh project data
+  useEffect(() => {
+    const handleQuotationExpired = () => {
+      // Refresh project data when units are released due to quotation expiry
+      if (id && profile) {
+        void fetchProject()
+      }
+    }
+
+    window.addEventListener('quotationExpired', handleQuotationExpired)
+    return () => {
+      window.removeEventListener('quotationExpired', handleQuotationExpired)
+    }
+  }, [id, profile, fetchProject])
+
   const releaseExpiredHoldUnits = useCallback(async () => {
     if (!project || !profile) {
       return
