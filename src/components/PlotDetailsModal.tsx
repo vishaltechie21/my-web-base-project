@@ -10,9 +10,11 @@ import UnitTimelineModal from './UnitTimelineModal'
 import {
   validateUnitNumber,
   validateUnitLocation,
+  validateUnitDescription,
   validatePrice,
   MAX_UNIT_NUMBER_LENGTH,
   MAX_UNIT_LOCATION_LENGTH,
+  MAX_UNIT_DESCRIPTION_LENGTH,
   MAX_PRICE_LENGTH
 } from '../utils/inputSanitizers'
 
@@ -95,6 +97,7 @@ export default function PlotDetailsModal({
   const [plotSizeValue, setPlotSizeValue] = useState('')
   const [plotSizeUnit, setPlotSizeUnit] = useState<UnitSizeUnit>('sq ft')
   const [unitLocation, setUnitLocation] = useState('')
+  const [unitDescription, setUnitDescription] = useState('')
   const [width, setWidth] = useState('')
   const [length, setLength] = useState('')
   const [dimensionUnit, setDimensionUnit] = useState<DimensionUnit>('ft')
@@ -135,6 +138,7 @@ export default function PlotDetailsModal({
         currentPlotSize !== (plot.plot_size || '') ||
         formData.price !== (plot.price ? String(plot.price) : '') ||
         unitLocation.trim() !== (plot.unit_location || '').trim() ||
+        unitDescription.trim() !== (plot.unit_description || '').trim() ||
         width !== (plot.width ? String(plot.width) : '') ||
         length !== (plot.length ? String(plot.length) : '') ||
         dimensionUnit !== (plot.dimension_unit || 'ft')
@@ -150,11 +154,12 @@ export default function PlotDetailsModal({
       formData.hold_valid_till.trim() !== '' ||
       plotSizeValue.trim() !== '' ||
       unitLocation.trim() !== '' ||
+      unitDescription.trim() !== '' ||
       width.trim() !== '' ||
       length.trim() !== '' ||
       formData.price.trim() !== ''
     )
-  }, [plot, formData, plotSizeValue, plotSizeUnit, unitLocation, width, length, dimensionUnit, defaultUserName])
+  }, [plot, formData, plotSizeValue, plotSizeUnit, unitLocation, unitDescription, width, length, dimensionUnit, defaultUserName])
 
   useEffect(() => {
     const active = isOpen && hasFormChanges
@@ -266,6 +271,7 @@ export default function PlotDetailsModal({
         setPlotSizeUnit('sq ft')
       }
       setUnitLocation(plot.unit_location || '')
+      setUnitDescription(plot.unit_description || '')
       setWidth(plot.width ? String(plot.width) : '')
       setLength(plot.length ? String(plot.length) : '')
     } else {
@@ -282,6 +288,7 @@ export default function PlotDetailsModal({
       setPlotSizeValue('')
       setPlotSizeUnit('sq ft')
       setUnitLocation('')
+      setUnitDescription('')
       setWidth('')
       setLength('')
       setDimensionUnit('ft')
@@ -380,6 +387,13 @@ export default function PlotDetailsModal({
       newErrors.unit_location = unitLocationError
     }
 
+    // Validate unit description (optional)
+    const unitDescriptionValue = unitDescription.trim()
+    const unitDescriptionError = validateUnitDescription(unitDescriptionValue)
+    if (unitDescriptionError) {
+      newErrors.unit_description = unitDescriptionError
+    }
+
     if (formData.status === 'sold') {
       const isAlphaOnly = (value: string) => /^[A-Za-z\s]+$/.test(value)
       if (!formData.sold_to.trim()) {
@@ -426,18 +440,10 @@ export default function PlotDetailsModal({
       }
     }
 
-    // Validate price if provided
-    if (formData.price) {
-      if (isNaN(Number(formData.price))) {
-        newErrors.price = 'Price must be a valid number'
-      } else if (Number(formData.price) < 0) {
-        newErrors.price = 'Price cannot be negative'
-      } else {
-        const priceError = validatePrice(formData.price)
-        if (priceError) {
-          newErrors.price = priceError
-        }
-      }
+    // Validate price (mandatory)
+    const priceError = validatePrice(formData.price, true)
+    if (priceError) {
+      newErrors.price = priceError
     }
 
     // Validate dimensions and plot size (only if unit size is NOT "gaj")
@@ -588,6 +594,7 @@ export default function PlotDetailsModal({
       const widthValue = width.trim() ? Number(width) : undefined
       const lengthValue = length.trim() ? Number(length) : undefined
       const unitLocationValue = unitLocation.trim()
+      const unitDescriptionValue = unitDescription.trim() || undefined
       // If plot size is in gaj, dimension unit must be ft (if dimensions are provided)
       const dimensionUnitValue = (widthValue && lengthValue)
         ? (plotSizeUnit === 'gaj' ? 'ft' : dimensionUnit)
@@ -608,6 +615,7 @@ export default function PlotDetailsModal({
         const updateData: UpdatePlotData = {
           plot_number: formData.plot_number.trim(),
           unit_location: unitLocationValue,
+          unit_description: unitDescriptionValue,
           status: formData.status,
           sold_to: formData.status === 'sold' ? formData.sold_to.trim() : undefined,
           sold_by: formData.status === 'sold' ? formData.sold_by.trim() : undefined,
@@ -635,6 +643,7 @@ export default function PlotDetailsModal({
           grid_col: gridCol,
           status: formData.status,
           unit_location: unitLocationValue,
+          unit_description: unitDescriptionValue,
           block_id: blockId || undefined,
           sold_to: formData.status === 'sold' ? formData.sold_to.trim() : undefined,
           sold_by: formData.status === 'sold' ? formData.sold_by.trim() : undefined,
@@ -839,6 +848,60 @@ export default function PlotDetailsModal({
               )}
               <p className="text-xs text-neutral-500 mt-1">
                 Mention landmarks or access notes to help agents locate the unit quickly.
+              </p>
+            </div>
+
+            {/* Unit Description */}
+            <div>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">
+                Unit Description
+              </label>
+              <textarea
+                value={unitDescription}
+                onChange={(e) => {
+                  const val = e.target.value
+                  // Block input if max length reached
+                  if (val.length > MAX_UNIT_DESCRIPTION_LENGTH) {
+                    setErrors(prev => ({
+                      ...prev,
+                      unit_description: `You have reached the maximum character limit for the unit description (${MAX_UNIT_DESCRIPTION_LENGTH} characters)`
+                    }))
+                    return // Block update
+                  }
+                  
+                  setUnitDescription(val)
+                  
+                  // Show warning at limit
+                  if (val.length === MAX_UNIT_DESCRIPTION_LENGTH) {
+                    setErrors(prev => ({
+                      ...prev,
+                      unit_description: `You have reached the maximum character limit for the unit description (${MAX_UNIT_DESCRIPTION_LENGTH} characters)`
+                    }))
+                  } else if (errors.unit_description) {
+                    setErrors(prev => ({ ...prev, unit_description: undefined }))
+                  }
+                }}
+                onBlur={(e) => {
+                  const error = validateUnitDescription(e.target.value)
+                  if (error) {
+                    setErrors(prev => ({ ...prev, unit_description: error }))
+                  } else if (errors.unit_description) {
+                    setErrors(prev => ({ ...prev, unit_description: undefined }))
+                  }
+                }}
+                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.unit_description ? 'border-error focus:ring-error' : 'border-neutral-300 focus:ring-success'
+                  }`}
+                maxLength={MAX_UNIT_DESCRIPTION_LENGTH}
+                placeholder={`Enter unit description (Max ${MAX_UNIT_DESCRIPTION_LENGTH} chars, optional)`}
+                rows={3}
+                disabled={submitting || isReadOnly}
+                readOnly={isReadOnly}
+              />
+              {errors.unit_description && (
+                <p className="text-error text-xs mt-1">{errors.unit_description}</p>
+              )}
+              <p className="text-xs text-neutral-500 mt-1">
+                Optional description of the unit. Must contain at least one alphabet character.
               </p>
             </div>
 
@@ -1158,7 +1221,7 @@ export default function PlotDetailsModal({
             {/* Price */}
             <div>
               <label className="block text-sm font-medium text-neutral-600 mb-1">
-                Price
+                Price <span className="text-error">*</span>
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-600 font-medium">
@@ -1168,7 +1231,7 @@ export default function PlotDetailsModal({
                   value={formData.price}
                   onChange={(e) => updateField('price', e.target.value)}
                   onBlur={(e) => {
-                    const error = validatePrice(e.target.value)
+                    const error = validatePrice(e.target.value, true)
                     if (error) {
                       setErrors(prev => ({ ...prev, price: error }))
                     } else if (errors.price) {
@@ -1182,6 +1245,7 @@ export default function PlotDetailsModal({
                   placeholder="0.00"
                   min="0"
                   step="0.01"
+                  required
                   disabled={submitting || isReadOnly}
                 />
               </div>

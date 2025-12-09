@@ -1,5 +1,6 @@
 import { supabase } from '../../supabase/lib/supabase';
 import type { AssignmentMethod, AssignmentRule } from '../types/assignment';
+import { ProjectAgentService } from './projectAgentService';
 
 export class RuleManagementService {
 
@@ -27,7 +28,8 @@ export class RuleManagementService {
         return [];
       }
 
-      return data || [];
+      // Ensure project_id is included in the response (it's part of * but TypeScript needs explicit typing)
+      return (data || []) as AssignmentRule[];
     } catch (error) {
       console.error('Error in getOrganizationRules:', error);
       return [];
@@ -40,7 +42,8 @@ export class RuleManagementService {
     ruleName: string,
     description: string,
     agentIds: string[],
-    assignmentMethod: AssignmentMethod = 'round_robin'
+    assignmentMethod: AssignmentMethod = 'round_robin',
+    projectId?: string | null
   ): Promise<any> {
     try {
       // Create the rule
@@ -51,6 +54,7 @@ export class RuleManagementService {
           rule_name: ruleName,
           description: description,
           assignment_method: assignmentMethod,
+          project_id: projectId || null,
           is_default: false,
           is_active: true
         })
@@ -81,6 +85,16 @@ export class RuleManagementService {
         }
       }
 
+      // Sync agents to project_agents if project_id is set
+      if (projectId && agentIds.length > 0) {
+        try {
+          await ProjectAgentService.syncAgentsFromRule(newRule.id);
+        } catch (syncError) {
+          console.error('Error syncing agents to project:', syncError);
+          // Don't throw - rule was created successfully, sync can be retried
+        }
+      }
+
       return newRule;
     } catch (error) {
       console.error('Error in createCustomRule:', error);
@@ -96,6 +110,7 @@ export class RuleManagementService {
       description?: string;
       is_active?: boolean;
       assignment_method?: AssignmentMethod;
+      project_id?: string | null;
     }
   ): Promise<void> {
     try {
@@ -110,6 +125,16 @@ export class RuleManagementService {
       if (error) {
         console.error('Error updating rule:', error);
         throw error;
+      }
+
+      // Sync agents to project_agents if project_id is being set or updated
+      if (updates.project_id !== undefined) {
+        try {
+          await ProjectAgentService.syncAgentsFromRule(ruleId);
+        } catch (syncError) {
+          console.error('Error syncing agents to project:', syncError);
+          // Don't throw - rule was updated successfully, sync can be retried
+        }
       }
     } catch (error) {
       console.error('Error in updateRule:', error);
@@ -132,6 +157,22 @@ export class RuleManagementService {
       if (error) {
         console.error('Error adding agent to rule:', error);
         throw error;
+      }
+
+      // If rule has project_id, sync agent to project_agents
+      try {
+        const { data: rule } = await supabase
+          .from('assignment_rules')
+          .select('project_id')
+          .eq('id', ruleId)
+          .single();
+
+        if (rule?.project_id) {
+          await ProjectAgentService.assignAgentToProject(rule.project_id, agentId);
+        }
+      } catch (syncError) {
+        console.error('Error syncing agent to project:', syncError);
+        // Don't throw - agent was added to rule successfully
       }
     } catch (error) {
       console.error('Error in addAgentToRule:', error);
@@ -415,7 +456,8 @@ export class RuleManagementService {
     description: string,
     selectedManagers: string[],
     selectedIndividualAgents: string[],
-    assignmentMethod: AssignmentMethod = 'round_robin'
+    assignmentMethod: AssignmentMethod = 'round_robin',
+    projectId?: string | null
   ): Promise<any> {
     try {
       // Expand manager selections to agent IDs
@@ -435,7 +477,8 @@ export class RuleManagementService {
         ruleName,
         description,
         finalAgentIds,
-        assignmentMethod
+        assignmentMethod,
+        projectId
       );
     } catch (error) {
       console.error('Error in createCustomRuleWithManagers:', error);

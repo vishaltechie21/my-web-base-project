@@ -1,10 +1,13 @@
-import { useState, useEffect, useRef, useMemo } from 'react'
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { ProjectService } from '../../services/projectService'
+import { ProjectAgentService } from '../../services/projectAgentService'
+import { RuleManagementService } from '../../services/ruleManagementService'
 import type { UpdateProjectData, ProjectWithPlots, Block, UpdateBlockData, CreateBlockData } from '../../types/project'
+import type { Agent } from '../../types/assignment'
 import { NumberInput } from '../../components/NumberInput'
 import PlotHandlingModal from '../../components/PlotHandlingModal'
 import PlotReassignmentWizard, { type PlotReassignment } from '../../components/PlotReassignmentWizard'
@@ -68,6 +71,12 @@ export default function EditProject() {
   // State for plot reassignment wizard
   const [showReassignmentWizard, setShowReassignmentWizard] = useState(false)
 
+  // State for agent assignments
+  const [availableAgents, setAvailableAgents] = useState<Agent[]>([])
+  const [assignedAgentIds, setAssignedAgentIds] = useState<string[]>([])
+  const [initialAssignedAgentIds, setInitialAssignedAgentIds] = useState<string[]>([])
+  const [loadingAgents, setLoadingAgents] = useState(false)
+
   // Calculate grid dimensions for projects without blocks (same logic as ProjectDetail)
   const calculateGridDimensions = (numPlots: number): { rows: number; cols: number } => {
     if (numPlots <= 0) return { rows: 0, cols: 0 }
@@ -77,6 +86,29 @@ export default function EditProject() {
   }
 
   const hasBlocks = blocks.length > 0
+
+  const loadAgents = useCallback(async () => {
+    if (!profile?.organization_id || !id) return
+
+    try {
+      setLoadingAgents(true)
+      // Load available agents
+      const agents = await RuleManagementService.getAvailableAgents(profile.organization_id)
+      setAvailableAgents(agents)
+
+      // Load assigned agents for this project
+      const projectAgents = await ProjectAgentService.getProjectAgents(id)
+      const assignedIds = projectAgents
+        .filter(pa => pa.is_active)
+        .map(pa => pa.agent_id)
+      setAssignedAgentIds(assignedIds)
+      setInitialAssignedAgentIds(assignedIds) // Store initial state for change detection
+    } catch (error) {
+      console.error('Error loading agents:', error)
+    } finally {
+      setLoadingAgents(false)
+    }
+  }, [profile?.organization_id, id])
 
   useEffect(() => {
     if (profile && profile.role !== 'organization') {
@@ -89,6 +121,12 @@ export default function EditProject() {
       fetchProject()
     }
   }, [id, profile, profileLoading])
+
+  useEffect(() => {
+    if (id && profile && !profileLoading) {
+      loadAgents()
+    }
+  }, [id, profile, profileLoading, loadAgents])
 
   // Sanitization functions
   const MAX_PROJECT_NAME_LENGTH = 50
@@ -440,11 +478,11 @@ export default function EditProject() {
       if (blocks.length === 0) {
         void Swal.fire({
           title: 'No Blocks Available',
-          text: 'Please create blocks first before reassigning plots. You can create blocks after selecting "Keep Unassigned" option.',
+          text: 'Please create blocks first before reassigning plots. The reassignment wizard will open automatically after you create and save your first block.',
           icon: 'info',
           confirmButtonText: 'OK'
         })
-        setPlotHandlingOption('keep')
+        // Keep plotHandlingOption as 'reassign' so we can trigger wizard after block creation
         setShowBlockForm(true)
       } else {
         setShowReassignmentWizard(true)
@@ -605,8 +643,13 @@ export default function EditProject() {
     // Check new blocks
     const hasNewBlocks = newBlocks.length > 0
 
-    return projectChanged || hasBlockEdits || hasNewBlocks
-  }, [project, formData, blockEdits, blocks, newBlocks])
+    // Check agent assignment changes
+    const agentsChanged = assignedAgentIds.length !== initialAssignedAgentIds.length ||
+      !assignedAgentIds.every(id => initialAssignedAgentIds.includes(id)) ||
+      !initialAssignedAgentIds.every(id => assignedAgentIds.includes(id))
+
+    return projectChanged || hasBlockEdits || hasNewBlocks || agentsChanged
+  }, [project, formData, blockEdits, blocks, newBlocks, assignedAgentIds, initialAssignedAgentIds])
 
   /**
    * Handle removing a new block from the newBlocks array
@@ -995,10 +1038,33 @@ export default function EditProject() {
         await Promise.all(createPromises)
       }
 
+      // Save agent assignments
+      if (id) {
+        try {
+          await ProjectAgentService.assignAgentsToProject(id, assignedAgentIds, profile)
+        } catch (error) {
+          console.error('Error saving agent assignments:', error)
+          // Don't throw - project was updated successfully, agent assignment can be retried
+          void Swal.fire({
+            title: 'Warning',
+            html: 'Project updated successfully, but there was an issue saving agent assignments. Please try updating agents again.',
+            icon: 'warning',
+            confirmButtonText: 'OK'
+          })
+        }
+      }
+
       // Refresh project data to get updated blocks
-      if (newBlocks.length > 0) {
+      const hadNoBlocksBefore = blocks.length === 0
+      // Preserve plotHandlingOption and newBlocks count before fetchProject() resets them
+      const wasReassignIntent = plotHandlingOption === 'reassign'
+      const createdNewBlocks = newBlocks.length > 0
+      if (createdNewBlocks) {
         await fetchProject()
       }
+
+      // Check if user originally wanted to reassign plots and we just created the first blocks
+      const shouldTriggerReassignment = wasReassignIntent && createdNewBlocks && hadNoBlocksBefore
 
       setFormSubmitted(true)
       setHasFormChanges(false)
@@ -1010,13 +1076,22 @@ export default function EditProject() {
         confirmButtonText: 'OK'
       })
 
-      // Handle pending navigation if any
-      if (pendingNavigationRef.current) {
-        const { to } = pendingNavigationRef.current
-        pendingNavigationRef.current = null
-        navigate(to)
+      // If user wanted to reassign and we just created the first blocks, open reassignment wizard
+      if (shouldTriggerReassignment) {
+        // Wait a bit for the success message to be acknowledged, then open wizard
+        setTimeout(() => {
+          setShowReassignmentWizard(true)
+          setPlotHandlingOption(null) // Reset after triggering wizard
+        }, 500)
       } else {
-        navigate(`/projects/${id}`)
+        // Handle pending navigation if any
+        if (pendingNavigationRef.current) {
+          const { to } = pendingNavigationRef.current
+          pendingNavigationRef.current = null
+          navigate(to)
+        } else {
+          navigate(`/projects/${id}`)
+        }
       }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to update project'
@@ -2118,6 +2193,85 @@ export default function EditProject() {
                     </div>
                   )}
                 </div>
+              </div>
+
+              {/* Assigned Agents Section */}
+              <div className="mt-8 pt-6 border-t border-neutral-200">
+                <div className="mb-4">
+                  <h3 className="text-lg font-semibold text-neutral-900 flex items-center mb-1">
+                    <i className="fas fa-users text-primary mr-3"></i>
+                    Assigned Agents
+                  </h3>
+                  <p className="text-sm text-neutral-600 ml-8">
+                    Select agents who can view and select this project in deal stages. Agents can also be assigned via assignment rules.
+                  </p>
+                </div>
+
+                {loadingAgents ? (
+                  <div className="flex items-center justify-center py-8">
+                    <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary-200 border-t-primary"></div>
+                    <span className="ml-3 text-sm text-neutral-600">Loading agents...</span>
+                  </div>
+                ) : (
+                  <div className="border border-neutral-300 rounded-lg bg-neutral-50 p-4 max-h-64 overflow-y-auto">
+                    {availableAgents.length === 0 ? (
+                      <p className="text-center text-neutral-500 py-4 text-sm">
+                        No agents available in your organization
+                      </p>
+                    ) : (
+                      <div className="space-y-3">
+                        {availableAgents.map((agent) => (
+                          <label
+                            key={agent.id}
+                            className="flex items-center space-x-3 p-3 hover:bg-white rounded-lg cursor-pointer transition-colors"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={assignedAgentIds.includes(agent.id)}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setAssignedAgentIds(prev => [...prev, agent.id])
+                                  setHasFormChanges(true)
+                                } else {
+                                  setAssignedAgentIds(prev => prev.filter(id => id !== agent.id))
+                                  setHasFormChanges(true)
+                                }
+                              }}
+                              className="h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded flex-shrink-0"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <div className="text-sm font-medium text-neutral-900 truncate">
+                                <i className="fas fa-user mr-2 text-info"></i>
+                                {agent.name}
+                              </div>
+                              <div className="text-xs text-neutral-500 truncate">{agent.email}</div>
+                            </div>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {assignedAgentIds.length > 0 && (
+                  <div className="mt-4 bg-primary-50 p-4 rounded-lg border border-primary-200">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h4 className="text-sm font-medium text-primary-900">Assignment Summary</h4>
+                        <div className="mt-1 text-xs text-primary-700">
+                          <p className="font-medium">{assignedAgentIds.length} agent{assignedAgentIds.length !== 1 ? 's' : ''} assigned to this project</p>
+                          <p className="mt-1">These agents will be able to see and select this project in deal stages.</p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-lg font-bold text-primary-900">
+                          {assignedAgentIds.length}
+                        </div>
+                        <div className="text-xs text-primary-600">Agents</div>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Form Actions */}

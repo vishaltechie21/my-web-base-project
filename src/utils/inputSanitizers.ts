@@ -10,6 +10,7 @@ const MAX_GENERAL_TEXT_LENGTH = 200
 const MAX_TITLE_LENGTH = 30
 const MAX_UNIT_NUMBER_LENGTH = 10
 const MAX_UNIT_LOCATION_LENGTH = 100
+const MAX_UNIT_DESCRIPTION_LENGTH = 100
 const MAX_PRICE_LENGTH = 10
 
 /**
@@ -43,12 +44,61 @@ export const validateUnitLocation = (value: string): string | null => {
 }
 
 /**
+ * Validates unit description (optional field)
+ */
+export const validateUnitDescription = (value: string): string | null => {
+  // If empty, it's valid (description is optional)
+  if (!value || !value.trim()) {
+    return null
+  }
+
+  const trimmed = value.trim()
+
+  // Check if contains at least one alphabet character
+  if (!/[A-Za-z]/.test(trimmed)) {
+    return 'Unit description must contain at least one alphabet character'
+  }
+
+  // Check max length
+  if (trimmed.length > MAX_UNIT_DESCRIPTION_LENGTH) {
+    return `Unit description cannot exceed ${MAX_UNIT_DESCRIPTION_LENGTH} characters`
+  }
+
+  return null
+}
+
+/**
  * Validates price
  */
-export const validatePrice = (value: string): string | null => {
-  if (value && value.length > MAX_PRICE_LENGTH) {
+export const validatePrice = (value: string, required: boolean = false): string | null => {
+  const trimmed = value?.trim() || ''
+  
+  // Check if required
+  if (required && !trimmed) {
+    return 'Price is required'
+  }
+  
+  // If not required and empty, it's valid
+  if (!required && !trimmed) {
+    return null
+  }
+  
+  // Validate length if value is provided
+  if (trimmed && trimmed.length > MAX_PRICE_LENGTH) {
     return `Price cannot exceed ${MAX_PRICE_LENGTH} digits`
   }
+  
+  // Validate that it's a valid number
+  if (trimmed) {
+    const numValue = Number(trimmed)
+    if (isNaN(numValue)) {
+      return 'Price must be a valid number'
+    }
+    if (numValue < 0) {
+      return 'Price cannot be negative'
+    }
+  }
+  
   return null
 }
 
@@ -297,5 +347,6 @@ export {
   MAX_TITLE_LENGTH,
   MAX_UNIT_NUMBER_LENGTH,
   MAX_UNIT_LOCATION_LENGTH,
+  MAX_UNIT_DESCRIPTION_LENGTH,
   MAX_PRICE_LENGTH
 }

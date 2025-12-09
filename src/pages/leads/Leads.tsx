@@ -70,6 +70,24 @@ export default function Leads() {
   // Performance optimization
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
 
+  // Derived lead counts (exclude deals when counting statuses)
+  const nonDealRows = useMemo(
+    () => rows.filter(row => row.is_deal === null || row.is_deal === false),
+    [rows]
+  )
+  const notContactedCount = useMemo(
+    () => nonDealRows.filter(r => r.status === 'Not Contacted').length,
+    [nonDealRows]
+  )
+  const contactedCount = useMemo(
+    () => nonDealRows.filter(r => r.status === 'Contacted').length,
+    [nonDealRows]
+  )
+  const otherLeadCount = useMemo(
+    () => nonDealRows.filter(r => r.status !== 'Not Contacted' && r.status !== 'Contacted').length,
+    [nonDealRows]
+  )
+
   /**
    * Truncates text to exactly 10 characters with ellipsis
    * @param text - The text to truncate
@@ -134,7 +152,7 @@ export default function Leads() {
             setViewMode('agent')
           }
 
-          // Fetch leads for this specific agent
+          // Fetch leads for this specific agent (include deals)
           const { data, error } = await supabase
             .from('leads')
             .select(`
@@ -143,7 +161,6 @@ export default function Leads() {
             assigned_user:users!leads_assigned_to_fkey(name, email)
           `)
             .eq('assigned_to', agentId)
-            .or('is_deal.is.null,is_deal.eq.false')
             .order('created_at', { ascending: false })
 
           if (!isMounted) return
@@ -167,7 +184,6 @@ export default function Leads() {
             organization:users!leads_organization_id_fkey(name, email),
             assigned_user:users!leads_assigned_to_fkey(name, email)
           `)
-            .or('is_deal.is.null,is_deal.eq.false')
             .order('created_at', { ascending: false })
 
           // Apply role-based filtering for lead visibility
@@ -492,9 +508,14 @@ export default function Leads() {
         row.phone?.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
         row.description?.toLowerCase().includes(debouncedSearchTerm.toLowerCase())
 
-      const matchesStatus = statusFilter === 'all' || 
-        row.status === statusFilter ||
-        (statusFilter === 'Other' && (row.status === 'Unqualified' || row.status === 'Junk Lead'))
+        const matchesStatus = statusFilter === 'all'
+          ? (row.is_deal === null || row.is_deal === false) // When showing 'all', exclude deals (only show leads)
+          : statusFilter === 'deals'
+            ? row.is_deal === true // When showing 'deals', only show deals
+            : statusFilter === 'Other'
+              ? (row.is_deal === null || row.is_deal === false) && row.status !== 'Not Contacted' && row.status !== 'Contacted'
+              : (row.status === statusFilter && (row.is_deal === null || row.is_deal === false)) // For other status filters, only match leads (not deals)
+
 
       const matchesOrganization = organizationFilter === 'all' || row.organization_id === organizationFilter
 
@@ -1272,9 +1293,12 @@ export default function Leads() {
 
                 {/* Total Deals – moved directly after total leads */}
                 <div 
-                  onClick={() => navigate('/deals')}
-                  className="bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 border hover:border-primary"
-                >
+                  onClick={() => setStatusFilter(statusFilter === 'deals' ? 'all' : 'deals')}
+                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
+                    statusFilter === 'deals' 
+                      ? 'border-2 border-primary bg-primary-50' 
+                      : 'border hover:border-primary'
+                  }`} >
                   <div className="flex items-center">
                     <div className="w-10 h-10 bg-success-light rounded-lg flex items-center justify-center mr-3">
                       <i className="fas fa-handshake text-success text-lg"></i>
@@ -1301,7 +1325,7 @@ export default function Leads() {
                     </div>
                     <div>
                       <p className="text-xs font-medium text-neutral-600">Not Contacted</p>
-                      <p className="text-xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Not Contacted').length}</p>
+                      <p className="text-xl font-bold text-neutral-900">{notContactedCount}</p>
                     </div>
                   </div>
                 </div>
@@ -1321,7 +1345,7 @@ export default function Leads() {
                     </div>
                     <div>
                       <p className="text-xs font-medium text-neutral-600">Contacted</p>
-                      <p className="text-xl font-bold text-neutral-900">{rows.filter(r => r.status === 'Contacted').length}</p>
+                      <p className="text-xl font-bold text-neutral-900">{contactedCount}</p>
                     </div>
                   </div>
                 </div>
@@ -1342,7 +1366,7 @@ export default function Leads() {
                     <div>
                       <p className="text-xs font-medium text-neutral-600">Other</p>
                       <p className="text-xl font-bold text-neutral-900">
-                        {rows.filter(r => r.status === 'Unqualified' || r.status === 'Junk Lead').length}
+                        {otherLeadCount}
                       </p>
                     </div>
                   </div>

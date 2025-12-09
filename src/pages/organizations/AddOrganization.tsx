@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { CrmRole, OrganizationPermission, CRMFeature } from '../../types/user'
-import { getAvailablePermissions, PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
+import { CORE_PERMISSIONS, getAvailablePermissions, HRMS_PERMISSIONS, PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
 import { getAvailableFeatures, FEATURE_DESCRIPTIONS, FEATURE_ICONS } from '../../utils/features'
 import { sendOrganizationWelcomeNotification } from '../../utils/notifications'
 import { DefaultRulesService } from '../../services/defaultRulesService'
@@ -20,6 +20,9 @@ import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 const AVAILABLE_FEATURES = getAvailableFeatures()
 const AVAILABLE_PERMISSIONS = getAvailablePermissions()
 const AVAILABLE_STATUS_OPTIONS = OrganizationLeadStatusService.getAvailableStatusOptions()
+
+// Employee permissions that should be combined
+const EMPLOYEE_PERMISSIONS: OrganizationPermission[] = ['create_employees', 'view_employees', 'edit_employees', 'delete_employees']
 
 const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
 const MAX_PROFILE_IMAGE_BYTES = 250 * 1024
@@ -93,6 +96,7 @@ export default function AddOrganization() {
   const [plannedUsers, setPlannedUsers] = useState<PlannedUser[]>([])
   const [showAllPermissions, setShowAllPermissions] = useState(false)
   const [showStatusOptions, setShowStatusOptions] = useState(false)
+  const [showHrmsPermissions, setShowHrmsPermissions] = useState(false)
   const [managerNameErrors, setManagerNameErrors] = useState<Record<string, string | null>>({})
   const [managerEmailErrors, setManagerEmailErrors] = useState<Record<string, string | null>>({})
   const [managerPasswordErrors, setManagerPasswordErrors] = useState<Record<string, string | null>>({})
@@ -235,10 +239,33 @@ export default function AddOrganization() {
     }
   }
 
+  const hrmsFeatureSelected = organization.features.includes('hrms')
+  const visiblePermissions = CORE_PERMISSIONS
   const allFeaturesSelected = AVAILABLE_FEATURES.every((feature) =>
     organization.features.includes(feature)
   )
-  const allPermissionsSelected = AVAILABLE_PERMISSIONS.every((permission) =>
+  
+  // Filter out onboarding/offboarding and employee permissions from individual permissions (they're combined)
+  const hrmsPermissionsWithoutCombined = HRMS_PERMISSIONS.filter(
+    p => p !== 'manage_onboarding' && 
+         p !== 'manage_offboarding' && 
+         !EMPLOYEE_PERMISSIONS.includes(p)
+  )
+  const hrmsPermissionsSelected = hrmsPermissionsWithoutCombined.every((permission) =>
+    organization.permissions.includes(permission)
+  ) && organization.permissions.includes('manage_onboarding') && 
+      organization.permissions.includes('manage_offboarding') &&
+      EMPLOYEE_PERMISSIONS.every(p => organization.permissions.includes(p))
+  
+  // Combined boarding permission check
+  const boardingPermissionsSelected = organization.permissions.includes('manage_onboarding') && 
+                                      organization.permissions.includes('manage_offboarding')
+  
+  // Combined employee permission check
+  const employeePermissionsSelected = EMPLOYEE_PERMISSIONS.every(p => 
+    organization.permissions.includes(p)
+  )
+  const allPermissionsSelected = (hrmsFeatureSelected ? [...CORE_PERMISSIONS, ...HRMS_PERMISSIONS] : CORE_PERMISSIONS).every((permission) =>
     organization.permissions.includes(permission)
   )
   const allStatusesSelected = AVAILABLE_STATUS_OPTIONS.every((statusMeta) =>
@@ -255,8 +282,71 @@ export default function AddOrganization() {
   const handleToggleAllPermissions = (checked: boolean) => {
     setOrganization(prev => ({
       ...prev,
-      permissions: checked ? [...AVAILABLE_PERMISSIONS] : []
+      permissions: checked
+        ? (hrmsFeatureSelected ? [...CORE_PERMISSIONS, ...HRMS_PERMISSIONS] : [...CORE_PERMISSIONS])
+        : []
     }))
+  }
+
+  const handleToggleAllHrmsPermissions = (checked: boolean) => {
+    setOrganization(prev => {
+      const coreOnly = prev.permissions.filter(permission => CORE_PERMISSIONS.includes(permission))
+      if (!checked) {
+        return { ...prev, permissions: coreOnly }
+      }
+
+      return {
+        ...prev,
+        permissions: [...coreOnly, ...HRMS_PERMISSIONS]
+      }
+    })
+  }
+
+  const handleToggleBoardingPermissions = (checked: boolean) => {
+    setOrganization(prev => {
+      if (checked) {
+        // Add both onboarding and offboarding permissions
+        const newPermissions = [...prev.permissions]
+        if (!newPermissions.includes('manage_onboarding')) {
+          newPermissions.push('manage_onboarding')
+        }
+        if (!newPermissions.includes('manage_offboarding')) {
+          newPermissions.push('manage_offboarding')
+        }
+        return { ...prev, permissions: newPermissions }
+      } else {
+        // Remove both onboarding and offboarding permissions
+        return {
+          ...prev,
+          permissions: prev.permissions.filter(
+            p => p !== 'manage_onboarding' && p !== 'manage_offboarding'
+          )
+        }
+      }
+    })
+  }
+
+  const handleToggleEmployeePermissions = (checked: boolean) => {
+    setOrganization(prev => {
+      if (checked) {
+        // Add all employee permissions
+        const newPermissions = [...prev.permissions]
+        EMPLOYEE_PERMISSIONS.forEach(permission => {
+          if (!newPermissions.includes(permission)) {
+            newPermissions.push(permission)
+          }
+        })
+        return { ...prev, permissions: newPermissions }
+      } else {
+        // Remove all employee permissions
+        return {
+          ...prev,
+          permissions: prev.permissions.filter(
+            p => !EMPLOYEE_PERMISSIONS.includes(p)
+          )
+        }
+      }
+    })
   }
 
   const handleToggleAllStatuses = (checked: boolean) => {
@@ -265,6 +355,19 @@ export default function AddOrganization() {
       leadStatuses: checked ? AVAILABLE_STATUS_OPTIONS.map(option => option.status) : []
     }))
   }
+
+// Drop HRMS-specific permissions if HRMS feature is turned off
+useEffect(() => {
+  if (!hrmsFeatureSelected) {
+    setOrganization(prev => ({
+      ...prev,
+      permissions: prev.permissions.filter(permission => CORE_PERMISSIONS.includes(permission))
+    }))
+    setShowHrmsPermissions(false)
+  } else {
+    setShowHrmsPermissions(true)
+  }
+}, [hrmsFeatureSelected])
 
   // Load current actor role; only Administrator can create bundles
   useEffect(() => {
@@ -882,7 +985,10 @@ export default function AddOrganization() {
                           } else {
                             setOrganization(prev => ({
                               ...prev,
-                              features: prev.features.filter(f => f !== feature)
+                          features: prev.features.filter(f => f !== feature),
+                          permissions: feature === 'hrms'
+                            ? prev.permissions.filter(permission => CORE_PERMISSIONS.includes(permission))
+                            : prev.permissions
                             }))
                           }
                         }}
@@ -959,7 +1065,13 @@ export default function AddOrganization() {
                 </label>
               </div>
 
-              {AVAILABLE_PERMISSIONS.map((permission) => (
+              {!hrmsFeatureSelected && (
+                <div className="p-4 bg-primary-50 border border-primary-200 rounded-lg text-sm text-primary-700">
+                  Enable the HRMS feature to configure HR permissions (attendance, employees, tasks, leaves, payroll, and more).
+                </div>
+              )}
+
+              {visiblePermissions.map((permission) => (
                 <div key={permission} className="group">
                   <label className="flex items-start space-x-4 p-4 rounded-xl border border-neutral-200 hover:border-primary-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer">
                     <div className="flex-shrink-0 mt-1">
@@ -1001,6 +1113,173 @@ export default function AddOrganization() {
                   </label>
                 </div>
               ))}
+
+              {/* HRMS permissions grouped like Status when HRMS feature is enabled */}
+              <div className="mt-2 group">
+                <label className={`flex items-start space-x-4 p-4 rounded-xl border transition-all duration-200 ${hrmsFeatureSelected ? 'border-neutral-200 hover:border-primary-300 hover:bg-primary-100 cursor-pointer' : 'border-neutral-200 bg-neutral-50'}`}>
+                  <div className="flex-shrink-0 mt-1">
+                    <input
+                      type="checkbox"
+                      checked={hrmsFeatureSelected && showHrmsPermissions}
+                      onChange={(e) => {
+                        const { checked } = e.target
+                        if (!hrmsFeatureSelected) return
+                        setShowHrmsPermissions(checked)
+                        if (!checked) {
+                          handleToggleAllHrmsPermissions(false)
+                        }
+                      }}
+                      disabled={!hrmsFeatureSelected}
+                      className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded cursor-pointer disabled:cursor-not-allowed"
+                    />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center space-x-2">
+                        <i className="fas fa-user-tie text-primary"></i>
+                        <div className="text-sm font-semibold text-neutral-800">
+                          HRMS Permissions
+                        </div>
+                      </div>
+                      <div className={`px-2 py-1 rounded-full text-xs font-medium ${hrmsPermissionsSelected
+                          ? 'bg-success-light text-success-dark'
+                          : 'bg-neutral-100 text-neutral-500'
+                        }`}>
+                        {hrmsFeatureSelected
+                          ? hrmsPermissionsSelected
+                            ? 'All Selected'
+                            : `${organization.permissions.filter(p => HRMS_PERMISSIONS.includes(p)).length} Selected`
+                          : 'Enable HRMS'}
+                      </div>
+                    </div>
+                    <div className="text-xs text-neutral-500">
+                      {hrmsFeatureSelected
+                        ? 'Grant HRMS-specific permissions for attendance, employees, tasks, leaves, and more.'
+                        : 'Turn on the HRMS feature (Step 2) to manage HR permissions.'}
+                    </div>
+                  </div>
+                </label>
+
+                {showHrmsPermissions && hrmsFeatureSelected && (
+                  <div className="mt-4 ml-9 p-4 bg-neutral-50 rounded-lg border border-neutral-200">
+                    <div className="mb-3 flex justify-end">
+                      <label className="flex items-center space-x-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={hrmsPermissionsSelected}
+                          onChange={(e) => handleToggleAllHrmsPermissions(e.target.checked)}
+                          className="h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded cursor-pointer"
+                        />
+                        <span className="text-xs font-semibold text-neutral-700">Select all HRMS permissions</span>
+                      </label>
+                    </div>
+
+                    {/* Combined Employee Permission */}
+                    <div className="mb-4">
+                      <label className="flex items-start space-x-3 p-3 rounded-lg border border-neutral-200 hover:border-primary-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={employeePermissionsSelected}
+                          onChange={(e) => handleToggleEmployeePermissions(e.target.checked)}
+                          className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-semibold text-neutral-800">
+                              Manage Employees
+                            </span>
+                            <span className={`px-2 py-1 rounded-full text-[11px] font-medium ${employeePermissionsSelected
+                                ? 'bg-success-light text-success-dark'
+                                : 'bg-neutral-100 text-neutral-500'
+                              }`}>
+                              {employeePermissionsSelected ? 'Selected' : 'Not Selected'}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-xs text-neutral-500">
+                            Create, view, edit, and delete employees in HRMS
+                          </p>
+                        </div>
+                      </label>
+                    </div>
+
+                    {/* Combined Boarding Permission */}
+                    <div className="mb-4">
+                      <label className="flex items-start space-x-3 p-3 rounded-lg border border-neutral-200 hover:border-primary-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={boardingPermissionsSelected}
+                          onChange={(e) => handleToggleBoardingPermissions(e.target.checked)}
+                          className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-semibold text-neutral-800">
+                              Manage Boarding
+                            </span>
+                            <span className={`px-2 py-1 rounded-full text-[11px] font-medium ${boardingPermissionsSelected
+                                ? 'bg-success-light text-success-dark'
+                                : 'bg-neutral-100 text-neutral-500'
+                              }`}>
+                              {boardingPermissionsSelected ? 'Selected' : 'Not Selected'}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-xs text-neutral-500">
+                            Manage employee onboarding and offboarding processes
+                          </p>
+                        </div>
+                      </label>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {hrmsPermissionsWithoutCombined.map((permission) => {
+                        const selected = organization.permissions.includes(permission)
+                        return (
+                          <label
+                            key={permission}
+                            className="flex items-start space-x-3 p-3 rounded-lg border border-neutral-200 hover:border-primary-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={selected}
+                              onChange={(e) => {
+                                const { checked } = e.target
+                                if (checked) {
+                                  setOrganization(prev => ({
+                                    ...prev,
+                                    permissions: [...prev.permissions, permission]
+                                  }))
+                                } else {
+                                  setOrganization(prev => ({
+                                    ...prev,
+                                    permissions: prev.permissions.filter(p => p !== permission)
+                                  }))
+                                }
+                              }}
+                              className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between">
+                                <span className="text-sm font-semibold text-neutral-800">
+                                  {permission.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                                </span>
+                                <span className={`px-2 py-1 rounded-full text-[11px] font-medium ${selected
+                                    ? 'bg-success-light text-success-dark'
+                                    : 'bg-neutral-100 text-neutral-500'
+                                  }`}>
+                                  {selected ? 'Selected' : 'Not Selected'}
+                                </span>
+                              </div>
+                              <p className="mt-1 text-xs text-neutral-500">
+                                {PERMISSION_DESCRIPTIONS[permission]}
+                              </p>
+                            </div>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Lead Status Configuration - Collapsible Checkbox */}

@@ -1091,6 +1091,15 @@ export default function ZohoStyleFilterPanel({
           value: [],
           options: holdByOptions,
           active: false
+        },
+        {
+          id: 'unit_description',
+          field: 'unit_description',
+          label: 'Description',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
         }
       ]
 
