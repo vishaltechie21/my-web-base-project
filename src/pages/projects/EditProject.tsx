@@ -736,25 +736,6 @@ export default function EditProject() {
     }
   }
 
-  useEffect(() => {
-    const detail = hasFormChanges
-      ? { disabled: true, message: 'Please save or cancel the project before navigating away.' }
-      : { disabled: false }
-
-    window.dispatchEvent(
-      new CustomEvent('lead-profile-edit-state-change', {
-        detail
-      })
-    )
-
-    return () => {
-      window.dispatchEvent(
-        new CustomEvent('lead-profile-edit-state-change', {
-          detail: { disabled: false }
-        })
-      )
-    }
-  }, [hasFormChanges])
 
   const updateField = (field: keyof UpdateProjectData, value: string | number) => {
     let sanitizedValue: string | number = value
@@ -1243,7 +1224,12 @@ export default function EditProject() {
     // Check for new blocks being added
     const hasNewBlocks = newBlocks.length > 0
 
-    return projectChanged || hasBlockChanges || hasNewBlocks
+    // Check agent assignment changes
+    const agentsChanged = assignedAgentIds.length !== initialAssignedAgentIds.length ||
+      !assignedAgentIds.every(id => initialAssignedAgentIds.includes(id)) ||
+      !initialAssignedAgentIds.every(id => assignedAgentIds.includes(id))
+
+    return projectChanged || hasBlockChanges || hasNewBlocks || agentsChanged
   }
 
   // Track if form is active (has changes and not submitted)
