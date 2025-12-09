@@ -134,7 +134,7 @@ export default function Leads() {
             setViewMode('agent')
           }
 
-          // Fetch leads for this specific agent
+          // Fetch leads for this specific agent (include deals)
           const { data, error } = await supabase
             .from('leads')
             .select(`
@@ -143,7 +143,6 @@ export default function Leads() {
             assigned_user:users!leads_assigned_to_fkey(name, email)
           `)
             .eq('assigned_to', agentId)
-            .or('is_deal.is.null,is_deal.eq.false')
             .order('created_at', { ascending: false })
 
           if (!isMounted) return
@@ -167,7 +166,6 @@ export default function Leads() {
             organization:users!leads_organization_id_fkey(name, email),
             assigned_user:users!leads_assigned_to_fkey(name, email)
           `)
-            .or('is_deal.is.null,is_deal.eq.false')
             .order('created_at', { ascending: false })
 
           // Apply role-based filtering for lead visibility
@@ -492,9 +490,13 @@ export default function Leads() {
         row.phone?.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
         row.description?.toLowerCase().includes(debouncedSearchTerm.toLowerCase())
 
-      const matchesStatus = statusFilter === 'all' || 
-        row.status === statusFilter ||
-        (statusFilter === 'Other' && (row.status === 'Unqualified' || row.status === 'Junk Lead'))
+        const matchesStatus = statusFilter === 'all' ? 
+        (row.is_deal === null || row.is_deal === false) : // When showing 'all', exclude deals (only show leads)
+        statusFilter === 'deals' ? 
+          row.is_deal === true : // When showing 'deals', only show deals
+          (row.status === statusFilter && (row.is_deal === null || row.is_deal === false)) || // For other status filters, only match leads (not deals)
+          (statusFilter === 'Other' && (row.status === 'Unqualified' || row.status === 'Junk Lead') && (row.is_deal === null || row.is_deal === false))
+
 
       const matchesOrganization = organizationFilter === 'all' || row.organization_id === organizationFilter
 
@@ -1272,9 +1274,12 @@ export default function Leads() {
 
                 {/* Total Deals – moved directly after total leads */}
                 <div 
-                  onClick={() => navigate('/deals')}
-                  className="bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 border hover:border-primary"
-                >
+                  onClick={() => setStatusFilter(statusFilter === 'deals' ? 'all' : 'deals')}
+                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
+                    statusFilter === 'deals' 
+                      ? 'border-2 border-primary bg-primary-50' 
+                      : 'border hover:border-primary'
+                  }`} >
                   <div className="flex items-center">
                     <div className="w-10 h-10 bg-success-light rounded-lg flex items-center justify-center mr-3">
                       <i className="fas fa-handshake text-success text-lg"></i>
