@@ -27,6 +27,7 @@ type InventoryFilterState = {
   holdByOperator: 'include' | 'exclude'
   assignmentStatus: string[]
   assignmentStatusOperator: 'include' | 'exclude'
+  description: string
 }
 
 // Plot status colors mapping
@@ -152,6 +153,7 @@ export default function ProjectDetail() {
     const holdBy: string[] = []
     let assignmentStatusOperator: 'include' | 'exclude' = 'include'
     const assignmentStatus: string[] = []
+    let description = ''
 
     inventoryFilters?.fieldFilters.forEach(filter => {
       if (filter.field === 'block_id' && Array.isArray(filter.value)) {
@@ -191,6 +193,10 @@ export default function ProjectDetail() {
         assignmentStatusOperator = filter.operator
         assignmentStatus.push(...(filter.value as string[]))
       }
+
+      if (filter.field === 'unit_description' && typeof filter.value === 'string') {
+        description = filter.value.trim()
+      }
     })
 
     return {
@@ -207,7 +213,8 @@ export default function ProjectDetail() {
       holdBy,
       holdByOperator,
       assignmentStatus,
-      assignmentStatusOperator
+      assignmentStatusOperator,
+      description
     }
   }, [inventoryFilters])
 
@@ -371,6 +378,15 @@ export default function ProjectDetail() {
         }
         
         return inventoryFilterState.assignmentStatusOperator === 'exclude' ? !match : match
+      })
+    }
+
+    // Filter by description (case-insensitive partial match)
+    if (inventoryFilterState.description) {
+      const searchTerm = inventoryFilterState.description.toLowerCase()
+      plots = plots.filter(plot => {
+        const plotDescription = (plot.unit_description || '').toLowerCase()
+        return plotDescription.includes(searchTerm)
       })
     }
 
@@ -693,6 +709,7 @@ export default function ProjectDetail() {
           'Block': blockName,
           'Status': statusLabel,
           'Unit Location': plot.unit_location || '—',
+          'Unit Description': plot.unit_description || '—',
           'Plot Size': plot.plot_size || '—',
           'Dimensions (Formatted)': dimensions,
           'Width': plot.width ?? '—',
@@ -722,6 +739,7 @@ export default function ProjectDetail() {
         { wch: 20 }, // Block
         { wch: 15 }, // Status
         { wch: 25 }, // Unit Location
+        { wch: 30 }, // Unit Description
         { wch: 15 }, // Plot Size
         { wch: 30 }, // Dimensions (Formatted)
         { wch: 12 }, // Width
@@ -786,11 +804,798 @@ export default function ProjectDetail() {
     }
   }, [filteredPlots, project, blockNameMap, quotationHoldInfoMap])
 
+  /**
+   * Download sample import template file
+   * Only available for organization role users
+   */
+  const handleDownloadSampleTemplate = useCallback(() => {
+    // Sample data rows with examples
+    const sampleData = [
+      {
+        'Unit Number': 'A-101',
+        'Block': 'Tower A',
+        'Status': 'Available',
+        'Unit Location': 'Ground Floor',
+        'Unit Description': 'Corner unit with garden view',
+        'Plot Size': '1200 sqft',
+        'Dimensions (Formatted)': '30 × 40 FT',
+        'Width': '30',
+        'Length': '40',
+        'Dimension Unit': 'FT',
+        'Price': '₹50,00,000',
+        'Price (Numeric)': '5000000',
+        'Sold To': '',
+        'Sold By': '',
+        'Hold By': '',
+        'Hold Till': '',
+        'Hold Date': '',
+        'Grid Row': '0',
+        'Grid Column': '0'
+      },
+      {
+        'Unit Number': 'A-102',
+        'Block': 'Tower A',
+        'Status': 'Hold',
+        'Unit Location': 'First Floor',
+        'Unit Description': 'Premium unit with balcony',
+        'Plot Size': '1500 sqft',
+        'Dimensions (Formatted)': '30 × 50 FT',
+        'Width': '30',
+        'Length': '50',
+        'Dimension Unit': 'FT',
+        'Price': '₹65,00,000',
+        'Price (Numeric)': '6500000',
+        'Sold To': '',
+        'Sold By': '',
+        'Hold By': 'John Doe',
+        'Hold Till': '2024-12-31',
+        'Hold Date': '',
+        'Grid Row': '0',
+        'Grid Column': '1'
+      },
+      {
+        'Unit Number': 'B-201',
+        'Block': 'Tower B',
+        'Status': 'Sold',
+        'Unit Location': 'Second Floor',
+        'Unit Description': 'Spacious unit',
+        'Plot Size': '1800 sqft',
+        'Dimensions (Formatted)': '40 × 45 FT',
+        'Width': '40',
+        'Length': '45',
+        'Dimension Unit': 'FT',
+        'Price': '₹80,00,000',
+        'Price (Numeric)': '8000000',
+        'Sold To': 'Jane Smith',
+        'Sold By': 'Agent Name',
+        'Hold By': '',
+        'Hold Till': '',
+        'Hold Date': '',
+        'Grid Row': '1',
+        'Grid Column': '0'
+      }
+    ]
+
+    // Create workbook and worksheet
+    const workbook = XLSX.utils.book_new()
+    const worksheet = XLSX.utils.json_to_sheet(sampleData)
+
+    // Set column widths for better readability
+    const columnWidths = [
+      { wch: 15 }, // Unit Number
+      { wch: 20 }, // Block
+      { wch: 15 }, // Status
+      { wch: 25 }, // Unit Location
+      { wch: 30 }, // Unit Description
+      { wch: 15 }, // Plot Size
+      { wch: 30 }, // Dimensions (Formatted)
+      { wch: 12 }, // Width
+      { wch: 12 }, // Length
+      { wch: 15 }, // Dimension Unit
+      { wch: 18 }, // Price
+      { wch: 15 }, // Price (Numeric)
+      { wch: 25 }, // Sold To
+      { wch: 20 }, // Sold By
+      { wch: 20 }, // Hold By
+      { wch: 20 }, // Hold Till
+      { wch: 20 }, // Hold Date
+      { wch: 12 }, // Grid Row
+      { wch: 12 }  // Grid Column
+    ]
+    worksheet['!cols'] = columnWidths
+
+    // Add worksheet to workbook
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Sample Template')
+
+    // Generate Excel file and trigger download
+    const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' })
+    const blob = new Blob([excelBuffer], { 
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
+    })
+    
+    const url = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = url
+    link.download = 'units_import_template.xlsx'
+    link.click()
+    window.URL.revokeObjectURL(url)
+  }, [])
+
+  /**
+   * Import units from Excel file
+   * Only available for organization role users
+   */
+  const handleImportUnits = useCallback(async () => {
+    if (!project || !profile) {
+      await Swal.fire({
+        title: 'Error',
+        text: 'Project information or user profile is not available.',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    // Show info about template download
+    const templateInfo = await Swal.fire({
+      title: 'Import Units',
+      html: `
+        <div style="text-align: left;">
+          <p style="margin-bottom: 10px;"><strong>Before importing:</strong></p>
+          <ul style="margin-left: 20px; margin-bottom: 15px;">
+            <li>Download the sample template to see the required format</li>
+            <li>Fill in your unit data following the template structure</li>
+            <li>Ensure all required fields are filled (Unit Number, Status, Block, Price)</li>
+            <li>For Hold/Strong Hold status, include Hold By and Hold Till</li>
+          </ul>
+          <p style="margin-top: 15px;"><strong>Required columns:</strong></p>
+          <p style="font-size: 12px; color: #666;">Unit Number, Block, Status, Price (Numeric), Unit Location, Unit Description, Plot Size, Width, Length, Dimension Unit, Sold To, Sold By, Hold By, Hold Till, Grid Row, Grid Column</p>
+        </div>
+      `,
+      icon: 'info',
+      showCancelButton: true,
+      confirmButtonText: 'Continue Import',
+      cancelButtonText: 'Download Template First',
+      confirmButtonColor: 'var(--color-primary)',
+      cancelButtonColor: 'var(--color-neutral-400)'
+    })
+
+    if (templateInfo.isDismissed && templateInfo.dismiss === Swal.DismissReason.cancel) {
+      // User clicked "Download Template First"
+      handleDownloadSampleTemplate()
+      return
+    }
+
+    if (!templateInfo.isConfirmed) {
+      return
+    }
+
+    // Create file input element
+    const fileInput = document.createElement('input')
+    fileInput.type = 'file'
+    fileInput.accept = '.xlsx,.xls,.csv'
+    fileInput.style.display = 'none'
+
+    fileInput.onchange = async (e: Event) => {
+      const target = e.target as HTMLInputElement
+      const file = target.files?.[0]
+      if (!file) return
+
+      try {
+        // Show loading indicator
+        const loadingModal = Swal.fire({
+          title: 'Processing File...',
+          text: 'Please wait while we parse and validate your file.',
+          allowOutsideClick: false,
+          allowEscapeKey: false,
+          showConfirmButton: false,
+          didOpen: () => {
+            Swal.showLoading()
+          }
+        })
+
+        // Read file
+        const arrayBuffer = await file.arrayBuffer()
+        const workbook = XLSX.read(arrayBuffer, { type: 'array' })
+        const firstSheetName = workbook.SheetNames[0]
+        const worksheet = workbook.Sheets[firstSheetName]
+        const rawData = XLSX.utils.sheet_to_json(worksheet, { raw: false }) as Array<Record<string, unknown>>
+
+        if (rawData.length === 0) {
+          await Swal.close()
+          await Swal.fire({
+            title: 'Empty File',
+            text: 'The Excel file contains no data rows.',
+            icon: 'error',
+            confirmButtonText: 'OK'
+          })
+          return
+        }
+
+        // Close loading modal
+        await Swal.close()
+
+        // Validate and parse data
+        const validationResult = await validateImportData(rawData, project, profile)
+
+        if (!validationResult.isValid) {
+          // Show detailed error modal
+          const errorMessages = validationResult.errors.map((err, idx) => `${idx + 1}. ${err}`).join('\n')
+          await Swal.fire({
+            title: 'Validation Failed',
+            html: `
+              <div style="text-align: left; max-height: 400px; overflow-y: auto;">
+                <p style="margin-bottom: 10px; font-weight: bold;">The import file contains errors. Please fix them and try again:</p>
+                <pre style="white-space: pre-wrap; font-size: 12px; background: #f5f5f5; padding: 10px; border-radius: 4px;">${errorMessages}</pre>
+              </div>
+            `,
+            icon: 'error',
+            confirmButtonText: 'OK',
+            width: '600px'
+          })
+          return
+        }
+
+        // Show confirmation modal
+        const confirmResult = await Swal.fire({
+          title: 'Confirm Import',
+          html: `
+            <div style="text-align: left;">
+              <p><strong>Ready to import:</strong></p>
+              <ul style="margin-left: 20px; margin-top: 10px;">
+                <li>Total units: <strong>${validationResult.validRows.length}</strong></li>
+                ${validationResult.blocksToCreate.length > 0 ? `<li>Blocks to create: <strong>${validationResult.blocksToCreate.length}</strong></li>` : ''}
+              </ul>
+              <p style="margin-top: 15px;">Do you want to proceed?</p>
+            </div>
+          `,
+          icon: 'question',
+          showCancelButton: true,
+          confirmButtonText: 'Yes, Import',
+          cancelButtonText: 'Cancel',
+          confirmButtonColor: 'var(--color-primary)',
+          cancelButtonColor: 'var(--color-neutral-400)'
+        })
+
+        if (!confirmResult.isConfirmed) {
+          return
+        }
+
+        // Execute import
+        await executeImport(validationResult, project, profile, rawData)
+
+      } catch (error) {
+        console.error('Import failed:', error)
+        const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred'
+        await Swal.close()
+        await Swal.fire({
+          title: 'Import Failed',
+          text: `Failed to import units: ${errorMessage}. Please try again.`,
+          icon: 'error',
+          confirmButtonText: 'OK'
+        })
+      } finally {
+        // Clean up file input
+        document.body.removeChild(fileInput)
+      }
+    }
+
+    document.body.appendChild(fileInput)
+    fileInput.click()
+  }, [project, profile, fetchProject, handleDownloadSampleTemplate])
+
+  /**
+   * Validate import data
+   */
+  const validateImportData = async (
+    rawData: Array<Record<string, unknown>>,
+    project: ProjectWithPlots,
+    userProfile: NonNullable<typeof profile>
+  ): Promise<{
+    isValid: boolean
+    errors: string[]
+    validRows: Array<{
+      plot_number: string
+      block_id: string | null
+      status: 'available' | 'sold' | 'hold' | 'strong_hold'
+      unit_location: string | null
+      unit_description: string | null
+      plot_size: string | null
+      width: number | null
+      length: number | null
+      dimension_unit: string | null
+      price: number
+      sold_to: string | null
+      sold_by: string | null
+      hold_by: string | null
+      hold_valid_till: string | null
+      grid_row: number | null
+      grid_col: number | null
+    }>
+    blocksToCreate: Array<{ name: string; unitCount: number }>
+    blockNameToIdMap: Record<string, string>
+  }> => {
+    const errors: string[] = []
+    const validRows: Array<{
+      plot_number: string
+      block_id: string | null
+      blockName?: string
+      status: 'available' | 'sold' | 'hold' | 'strong_hold'
+      unit_location: string | null
+      unit_description: string | null
+      plot_size: string | null
+      width: number | null
+      length: number | null
+      dimension_unit: string | null
+      price: number
+      sold_to: string | null
+      sold_by: string | null
+      hold_by: string | null
+      hold_valid_till: string | null
+      grid_row: number | null
+      grid_col: number | null
+    }> = []
+
+    // Check required columns
+    const requiredColumns = ['Unit Number', 'Status', 'Block', 'Price (Numeric)']
+    const firstRow = rawData[0]
+    const missingColumns = requiredColumns.filter(col => !(col in firstRow))
+    if (missingColumns.length > 0) {
+      errors.push(`Missing required columns: ${missingColumns.join(', ')}`)
+      return { isValid: false, errors, validRows: [], blocksToCreate: [], blockNameToIdMap: {} }
+    }
+
+    // Normalize status labels to status values
+    const statusLabelToValue: Record<string, 'available' | 'sold' | 'hold' | 'strong_hold'> = {
+      'Available': 'available',
+      'available': 'available',
+      'Sold': 'sold',
+      'sold': 'sold',
+      'Hold': 'hold',
+      'hold': 'hold',
+      'Strong Hold': 'strong_hold',
+      'strong_hold': 'strong_hold'
+    }
+
+    // Get existing blocks
+    const existingBlocks = project.blocks || []
+    const existingBlockNameMap = new Map<string, string>()
+    existingBlocks.forEach(block => {
+      existingBlockNameMap.set(block.name.toLowerCase(), block.id)
+    })
+
+    // Track blocks from import file
+    const blocksFromImport = new Map<string, number>() // blockName -> unitCount
+    const blockNameToIdMap: Record<string, string> = {}
+
+    // Track unit numbers for duplicate detection
+    const unitNumbersInFile = new Set<string>()
+    const unitNumbersInDb = new Set<string>()
+    project.plots.forEach(plot => {
+      unitNumbersInDb.add(plot.plot_number.toLowerCase())
+    })
+
+    // Parse and validate each row
+    for (let i = 0; i < rawData.length; i++) {
+      const row = rawData[i]
+      const rowNum = i + 2 // Excel row number (1-indexed, +1 for header)
+
+      // Unit Number (required)
+      const unitNumber = String(row['Unit Number'] || '').trim()
+      if (!unitNumber) {
+        errors.push(`Row ${rowNum}: Unit Number is required`)
+        continue
+      }
+      const unitNumberLower = unitNumber.toLowerCase()
+      if (unitNumbersInFile.has(unitNumberLower)) {
+        errors.push(`Row ${rowNum}: Duplicate Unit Number "${unitNumber}" found in import file`)
+        continue
+      }
+      unitNumbersInFile.add(unitNumberLower)
+
+      // Status (required)
+      const statusLabel = String(row['Status'] || '').trim()
+      const status = statusLabelToValue[statusLabel]
+      if (!status) {
+        errors.push(`Row ${rowNum}: Invalid Status "${statusLabel}". Must be one of: Available, Sold, Hold, Strong Hold`)
+        continue
+      }
+
+      // Price (mandatory)
+      const priceValue = row['Price (Numeric)']
+      let price: number | null = null
+      if (priceValue !== undefined && priceValue !== null && priceValue !== '' && priceValue !== '—') {
+        const priceStr = String(priceValue).trim().replace(/[₹,]/g, '')
+        const parsedPrice = parseFloat(priceStr)
+        if (isNaN(parsedPrice) || parsedPrice <= 0) {
+          errors.push(`Row ${rowNum}: Invalid Price. Must be a positive number.`)
+          continue
+        }
+        price = parsedPrice
+      }
+      if (price === null || price <= 0) {
+        errors.push(`Row ${rowNum}: Price is mandatory. Unit "${unitNumber}" has no valid price.`)
+        continue
+      }
+
+      // Hold/Strong Hold validation
+      if (status === 'hold' || status === 'strong_hold') {
+        const holdBy = String(row['Hold By'] || '').trim()
+        const holdTill = String(row['Hold Till'] || '').trim()
+        if (!holdBy || holdBy === '—' || holdBy === '') {
+          errors.push(`Row ${rowNum}: Hold/Strong Hold units must have "Hold By". Unit "${unitNumber}" is missing Hold By.`)
+          continue
+        }
+        if (!holdTill || holdTill === '—' || holdTill === '') {
+          errors.push(`Row ${rowNum}: Hold/Strong Hold units must have "Hold Till" (expiry date). Unit "${unitNumber}" is missing Hold Till.`)
+          continue
+        }
+        // Validate date format
+        const holdTillDate = new Date(holdTill)
+        if (isNaN(holdTillDate.getTime())) {
+          errors.push(`Row ${rowNum}: Invalid Hold Till date format for unit "${unitNumber}". Use YYYY-MM-DD format.`)
+          continue
+        }
+      }
+
+      // Block
+      const blockName = String(row['Block'] || '').trim()
+      if (!blockName || blockName === '—' || blockName === 'Unassigned') {
+        // Unit without block
+        validRows.push({
+          plot_number: unitNumber,
+          block_id: null,
+          status,
+          unit_location: String(row['Unit Location'] || '').trim() || null,
+          unit_description: String(row['Unit Description'] || '').trim() || null,
+          plot_size: String(row['Plot Size'] || '').trim() || null,
+          width: row['Width'] ? parseFloat(String(row['Width'])) : null,
+          length: row['Length'] ? parseFloat(String(row['Length'])) : null,
+          dimension_unit: row['Dimension Unit'] ? String(row['Dimension Unit']).trim().toLowerCase() : null,
+          price,
+          sold_to: status === 'sold' ? String(row['Sold To'] || '').trim() || null : null,
+          sold_by: status === 'sold' ? String(row['Sold By'] || '').trim() || null : null,
+          hold_by: (status === 'hold' || status === 'strong_hold') ? String(row['Hold By'] || '').trim() || null : null,
+          hold_valid_till: (status === 'hold' || status === 'strong_hold') ? String(row['Hold Till'] || '').trim() || null : null,
+          grid_row: row['Grid Row'] && row['Grid Row'] !== '—' ? parseInt(String(row['Grid Row']), 10) : null,
+          grid_col: row['Grid Column'] && row['Grid Column'] !== '—' ? parseInt(String(row['Grid Column']), 10) : null
+        })
+        continue
+      }
+
+      // Check if block exists or needs to be created
+      const blockNameLower = blockName.toLowerCase()
+      let blockId: string | null = null
+
+      if (existingBlockNameMap.has(blockNameLower)) {
+        blockId = existingBlockNameMap.get(blockNameLower)!
+        blockNameToIdMap[blockName] = blockId
+      } else {
+        // Track block for creation
+        if (!blocksFromImport.has(blockNameLower)) {
+          blocksFromImport.set(blockNameLower, 0)
+        }
+        blocksFromImport.set(blockNameLower, blocksFromImport.get(blockNameLower)! + 1)
+      }
+
+      validRows.push({
+        plot_number: unitNumber,
+        block_id: blockId,
+        blockName: blockId ? undefined : blockName, // Store block name if block needs to be created
+        status,
+        unit_location: String(row['Unit Location'] || '').trim() || null,
+        unit_description: String(row['Unit Description'] || '').trim() || null,
+        plot_size: String(row['Plot Size'] || '').trim() || null,
+        width: row['Width'] ? parseFloat(String(row['Width'])) : null,
+        length: row['Length'] ? parseFloat(String(row['Length'])) : null,
+        dimension_unit: row['Dimension Unit'] ? String(row['Dimension Unit']).trim().toLowerCase() : null,
+        price,
+        sold_to: status === 'sold' ? String(row['Sold To'] || '').trim() || null : null,
+        sold_by: status === 'sold' ? String(row['Sold By'] || '').trim() || null : null,
+        hold_by: (status === 'hold' || status === 'strong_hold') ? String(row['Hold By'] || '').trim() || null : null,
+        hold_valid_till: (status === 'hold' || status === 'strong_hold') ? String(row['Hold Till'] || '').trim() || null : null,
+        grid_row: row['Grid Row'] && row['Grid Row'] !== '—' ? parseInt(String(row['Grid Row']), 10) : null,
+        grid_col: row['Grid Column'] && row['Grid Column'] !== '—' ? parseInt(String(row['Grid Column']), 10) : null
+      })
+    }
+
+    // Prepare blocks to create (if project has no blocks) - declare before usage
+    const blocksToCreate: Array<{ name: string; unitCount: number }> = []
+
+    // Validate capacity constraints
+    // Count units per existing block
+    const blockUnitCounts = new Map<string, number>()
+    validRows.forEach(row => {
+      if (row.block_id) {
+        const blockId = row.block_id
+        blockUnitCounts.set(blockId, (blockUnitCounts.get(blockId) || 0) + 1)
+      }
+    })
+
+    // Check existing block capacities
+    existingBlocks.forEach(block => {
+      const unitCount = blockUnitCounts.get(block.id) || 0
+      if (unitCount > block.number_of_plots) {
+        errors.push(`Block "${block.name}" has capacity of ${block.number_of_plots} units, but import file contains ${unitCount} units for this block.`)
+      }
+    })
+
+    // Validate blocks to be created have correct unit counts
+    if (blocksToCreate.length > 0) {
+      blocksToCreate.forEach(blockData => {
+        // The unitCount in blocksToCreate should match the actual count from blocksFromImport
+        const actualCount = blocksFromImport.get(blockData.name.toLowerCase()) || 0
+        if (actualCount !== blockData.unitCount) {
+          errors.push(`Block "${blockData.name}" unit count mismatch. Expected ${blockData.unitCount}, found ${actualCount}.`)
+        }
+      })
+    }
+
+    // Check project capacity
+    const totalUnitsInImport = validRows.length
+    if (totalUnitsInImport > project.number_of_plots) {
+      errors.push(`Project has capacity of ${project.number_of_plots} units, but import file contains ${totalUnitsInImport} units.`)
+    }
+    if (existingBlocks.length === 0 && blocksFromImport.size > 0) {
+      blocksFromImport.forEach((unitCount, blockNameLower) => {
+        // Find original case block name
+        const originalBlockName = Array.from(new Set(
+          rawData.map(r => String(r['Block'] || '').trim()).filter(b => b.toLowerCase() === blockNameLower)
+        ))[0]
+        if (originalBlockName) {
+          blocksToCreate.push({ name: originalBlockName, unitCount })
+        }
+      })
+
+      // Validate total units in blocks don't exceed project capacity
+      const totalUnitsInBlocks = blocksToCreate.reduce((sum, b) => sum + b.unitCount, 0)
+      if (totalUnitsInBlocks > project.number_of_plots) {
+        errors.push(`Total units in blocks (${totalUnitsInBlocks}) exceeds project capacity (${project.number_of_plots} units).`)
+      }
+    } else if (existingBlocks.length > 0 && blocksFromImport.size > 0) {
+      // Project has blocks but import file contains new block names
+      errors.push(`Project already has blocks, but import file contains new block names. Please use existing block names: ${existingBlocks.map(b => b.name).join(', ')}`)
+    }
+
+    return {
+      isValid: errors.length === 0,
+      errors,
+      validRows,
+      blocksToCreate,
+      blockNameToIdMap
+    }
+  }
+
+  /**
+   * Execute import
+   */
+  const executeImport = async (
+    validationResult: {
+      validRows: Array<{
+        plot_number: string
+        block_id: string | null
+        status: 'available' | 'sold' | 'hold' | 'strong_hold'
+        unit_location: string | null
+        unit_description: string | null
+        plot_size: string | null
+        width: number | null
+        length: number | null
+        dimension_unit: string | null
+        price: number
+        sold_to: string | null
+        sold_by: string | null
+        hold_by: string | null
+        hold_valid_till: string | null
+        grid_row: number | null
+        grid_col: number | null
+        blockName?: string
+      }>
+      blocksToCreate: Array<{ name: string; unitCount: number }>
+      blockNameToIdMap: Record<string, string>
+    },
+    project: ProjectWithPlots,
+    userProfile: NonNullable<typeof profile>,
+    _rawData: Array<Record<string, unknown>>
+  ): Promise<void> => {
+    if (!profile) return
+
+    const loadingModal = Swal.fire({
+      title: 'Importing Units...',
+      text: 'Please wait while we import your units.',
+      allowOutsideClick: false,
+      allowEscapeKey: false,
+      showConfirmButton: false,
+      didOpen: () => {
+        Swal.showLoading()
+      }
+    })
+
+    try {
+      // Step 1: Create blocks if needed
+      const finalBlockNameToIdMap: Record<string, string> = { ...validationResult.blockNameToIdMap }
+      if (validationResult.blocksToCreate.length > 0) {
+        for (const blockData of validationResult.blocksToCreate) {
+          // Calculate grid dimensions (using same logic as ProjectService)
+          const numPlots = blockData.unitCount
+          const rows = Math.ceil(Math.sqrt(numPlots))
+          const cols = Math.ceil(numPlots / rows)
+          const block = await ProjectService.createBlock(
+            project.id,
+            {
+              name: blockData.name,
+              number_of_plots: blockData.unitCount,
+              grid_rows: rows,
+              grid_cols: cols
+            },
+            userProfile
+          )
+          finalBlockNameToIdMap[blockData.name] = block.id
+        }
+      }
+
+      // Step 2: Import units in batches
+      const batchSize = 50
+      let successCount = 0
+      let errorCount = 0
+      const errors: string[] = []
+
+      for (let i = 0; i < validationResult.validRows.length; i += batchSize) {
+        const batch = validationResult.validRows.slice(i, i + batchSize)
+        await Promise.all(
+          batch.map(async (row) => {
+            try {
+              // Resolve block ID
+              let blockId: string | undefined = undefined
+              if (row.block_id) {
+                blockId = row.block_id
+              } else if (row.blockName && finalBlockNameToIdMap[row.blockName]) {
+                // Block name was provided and block was just created
+                blockId = finalBlockNameToIdMap[row.blockName]
+              }
+
+              // Auto-assign grid position if not provided
+              let gridRow = row.grid_row
+              let gridCol = row.grid_col
+              if (gridRow === null || gridCol === null) {
+                // Find next available position
+                const position = await findNextAvailableGridPosition(project.id, blockId, project)
+                gridRow = position.row
+                gridCol = position.col
+              }
+
+              await ProjectService.createPlot(
+                project.id,
+                {
+                  plot_number: row.plot_number,
+                  grid_row: gridRow!,
+                  grid_col: gridCol!,
+                  status: row.status,
+                  unit_location: row.unit_location || '',
+                  unit_description: row.unit_description ?? undefined,
+                  block_id: blockId,
+                  sold_to: row.sold_to ?? undefined,
+                  sold_by: row.sold_by ?? undefined,
+                  hold_by: row.hold_by ?? undefined,
+                  hold_valid_till: row.hold_valid_till ?? undefined,
+                  plot_size: row.plot_size ?? undefined,
+                  width: row.width ?? undefined,
+                  length: row.length ?? undefined,
+                  dimension_unit: row.dimension_unit ?? undefined,
+                  price: row.price
+                },
+                userProfile
+              )
+              successCount++
+            } catch (error) {
+              errorCount++
+              const errorMsg = error instanceof Error ? error.message : 'Unknown error'
+              errors.push(`Unit "${row.plot_number}": ${errorMsg}`)
+            }
+          })
+        )
+      }
+
+      await Swal.close()
+
+      if (errorCount > 0) {
+        await Swal.fire({
+          title: 'Import Completed with Errors',
+          html: `
+            <div style="text-align: left;">
+              <p><strong>Import Summary:</strong></p>
+              <ul style="margin-left: 20px;">
+                <li>Successfully imported: ${successCount} units</li>
+                <li>Failed: ${errorCount} units</li>
+              </ul>
+              ${errors.length > 0 ? `<p style="margin-top: 10px;"><strong>Errors:</strong></p><pre style="white-space: pre-wrap; font-size: 11px; max-height: 200px; overflow-y: auto; background: #f5f5f5; padding: 10px;">${errors.slice(0, 10).join('\n')}${errors.length > 10 ? `\n... and ${errors.length - 10} more errors` : ''}</pre>` : ''}
+            </div>
+          `,
+          icon: errorCount === validationResult.validRows.length ? 'error' : 'warning',
+          confirmButtonText: 'OK',
+          width: '600px'
+        })
+      } else {
+        await Swal.fire({
+          title: 'Import Successful!',
+          text: `Successfully imported ${successCount} unit(s).`,
+          icon: 'success',
+          confirmButtonText: 'OK'
+        })
+      }
+
+      // Refresh project data
+      await fetchProject()
+    } catch (error) {
+      await Swal.close()
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred'
+      await Swal.fire({
+        title: 'Import Failed',
+        text: `Failed to import units: ${errorMessage}`,
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }
+
+  /**
+   * Find next available grid position
+   */
+  const findNextAvailableGridPosition = async (
+    projectId: string,
+    blockId: string | undefined,
+    project: ProjectWithPlots
+  ): Promise<{ row: number; col: number }> => {
+    // Get existing plots for this block/project
+    const existingPlots = project.plots.filter(p => {
+      if (blockId) {
+        return p.block_id === blockId
+      } else {
+        return p.block_id === null || p.block_id === ''
+      }
+    })
+
+    // Get grid dimensions
+    let maxRows = 0
+    let maxCols = 0
+    if (blockId) {
+      const block = project.blocks?.find(b => b.id === blockId)
+      if (block) {
+        maxRows = block.grid_rows
+        maxCols = block.grid_cols
+      }
+    } else {
+      // Calculate grid dimensions for project without blocks
+      const numPlots = project.number_of_plots
+      maxRows = Math.ceil(Math.sqrt(numPlots))
+      maxCols = Math.ceil(numPlots / maxRows)
+    }
+
+    // Create set of occupied positions
+    const occupiedPositions = new Set<string>()
+    existingPlots.forEach(plot => {
+      occupiedPositions.add(`${plot.grid_row}-${plot.grid_col}`)
+    })
+
+    // Find first available position
+    for (let row = 0; row < maxRows; row++) {
+      for (let col = 0; col < maxCols; col++) {
+        const positionKey = `${row}-${col}`
+        if (!occupiedPositions.has(positionKey)) {
+          return { row, col }
+        }
+      }
+    }
+
+    // If no position found, throw error
+    throw new Error('No available grid positions found')
+  }
+
   const getPlotTooltipContent = (plot: Plot | null): string => {
     if (!plot) return 'Click to add unit details'
     
     let content = `Unit: ${plot.plot_number}\nStatus: ${STATUS_LABELS[plot.status]}`
     if (plot.unit_location) content += `\nLocation: ${plot.unit_location}`
+    if (plot.unit_description) content += `\nDescription: ${plot.unit_description}`
     if (plot.plot_size) content += `\nSize: ${plot.plot_size}`
     
     // Add dimensions if available (width × length)
@@ -1041,15 +1846,37 @@ export default function ProjectDetail() {
                   )}
                 </button>
                 {profile?.role === 'organization' && (
-                  <button
-                    type="button"
-                    onClick={() => navigate(`/projects/${id}/edit`)}
-                    className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg"
-                    title="Edit Project"
-                  >
-                    <i className="fas fa-edit"></i>
-                    <span>Edit Project</span>
-                  </button>
+                  <>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={handleDownloadSampleTemplate}
+                        className="px-3 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 cursor-pointer flex items-center gap-2 border border-neutral-300"
+                        title="Download Sample Template"
+                      >
+                        <i className="fas fa-download"></i>
+                        <span className="hidden sm:inline">Template</span>
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleImportUnits}
+                        className="px-4 py-2 bg-info text-white rounded-lg hover:bg-info-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg"
+                        title="Import Units from Excel"
+                      >
+                        <i className="fas fa-file-import"></i>
+                        <span>Import Units</span>
+                      </button>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => navigate(`/projects/${id}/edit`)}
+                      className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer flex items-center gap-2 shadow-lg"
+                      title="Edit Project"
+                    >
+                      <i className="fas fa-edit"></i>
+                      <span>Edit Project</span>
+                    </button>
+                  </>
                 )}
               </div>
             </div>

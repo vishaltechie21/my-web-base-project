@@ -33,6 +33,7 @@ export interface Plot {
   block_id: string | null
   plot_number: string
   unit_location: string | null
+  unit_description: string | null
   grid_row: number
   grid_col: number
   status: PlotStatus
@@ -78,6 +79,7 @@ export interface CreatePlotData {
   grid_col: number
   status: PlotStatus
   unit_location: string
+  unit_description?: string
   block_id?: string
   sold_to?: string
   sold_by?: string
@@ -93,6 +95,7 @@ export interface CreatePlotData {
 export interface UpdatePlotData {
   plot_number?: string
   unit_location?: string
+  unit_description?: string
   status?: PlotStatus
   block_id?: string
   sold_to?: string
@@ -121,4 +124,14 @@ export interface UpdateBlockData {
   grid_rows?: number
   grid_cols?: number
   plot_number_series_start?: string
+}
+
+// Project Agent Assignment interface matching database schema
+export interface ProjectAgent {
+  id: string
+  project_id: string
+  agent_id: string
+  is_active: boolean
+  created_at: string
+  updated_at: string
 }
