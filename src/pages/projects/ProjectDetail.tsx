@@ -8,8 +8,9 @@ import ZohoStyleFilterPanel, { type ZohoFilterData, type FieldFilter } from '../
 import PlotDistributionIndicator from '../../components/PlotDistributionIndicator'
 import Swal from 'sweetalert2'
 import { supabase } from '../../../supabase/lib/supabase'
-import { formatDate, formatDatePreserveInput } from '../../utils/dateFormat'
+import { formatDatePreserveInput } from '../../utils/dateFormat'
 import UnitStatusPieChart from '../../components/UnitStatusPieChart'
+import * as XLSX from 'xlsx'
 
 type InventoryFilterState = {
   includeBlocks: string[]
@@ -620,6 +621,171 @@ export default function ProjectDetail() {
     setSelectedBlockId(project?.blocks?.[0]?.id ?? null)
   }
 
+  /**
+   * Export filtered inventory data to Excel format
+   * Only available for organization role users
+   */
+  const handleExportFilteredResults = useCallback(async () => {
+    try {
+      if (filteredPlots.length === 0) {
+        await Swal.fire({
+          title: 'No Results',
+          text: 'There are no units matching the current filters to export.',
+          icon: 'info',
+          confirmButtonText: 'OK'
+        })
+        return
+      }
+
+      if (!project) {
+        await Swal.fire({
+          title: 'Error',
+          text: 'Project information is not available.',
+          icon: 'error',
+          confirmButtonText: 'OK'
+        })
+        return
+      }
+
+      // Show loading indicator (don't await, so it doesn't block)
+      const loadingModal = Swal.fire({
+        title: 'Preparing Export...',
+        text: 'Please wait while we prepare your data.',
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        showConfirmButton: false,
+        didOpen: () => {
+          Swal.showLoading()
+        }
+      })
+
+      // Format plots data for Excel export with human-readable labels
+      const excelData = filteredPlots.map((plot) => {
+        const blockName = plot.block_id ? (blockNameMap[plot.block_id] || 'Unassigned') : 'Unassigned'
+        const statusLabel = STATUS_LABELS[plot.status] || plot.status
+        
+        // Format dimensions in human-readable format
+        let dimensions = '—'
+        if (plot.width && plot.length && plot.dimension_unit) {
+          const widthFormatted = Number(plot.width).toLocaleString('en-IN', {
+            maximumFractionDigits: 2,
+            minimumFractionDigits: plot.width % 1 === 0 ? 0 : 2
+          })
+          const lengthFormatted = Number(plot.length).toLocaleString('en-IN', {
+            maximumFractionDigits: 2,
+            minimumFractionDigits: plot.length % 1 === 0 ? 0 : 2
+          })
+          dimensions = `${widthFormatted} × ${lengthFormatted} ${plot.dimension_unit.toUpperCase()}`
+        }
+
+        // Format price with currency symbol
+        const priceFormatted = plot.price 
+          ? `₹${Number(plot.price).toLocaleString('en-IN')}` 
+          : '—'
+
+        // Get hold information from quotation hold map
+        const holdInfo = quotationHoldInfoMap[plot.id]
+        const holdTill = plot.hold_valid_till || holdInfo?.holdTill
+        const holdDate = holdInfo?.holdDate
+
+        return {
+          'Unit Number': plot.plot_number || '—',
+          'Block': blockName,
+          'Status': statusLabel,
+          'Unit Location': plot.unit_location || '—',
+          'Plot Size': plot.plot_size || '—',
+          'Dimensions (Formatted)': dimensions,
+          'Width': plot.width ?? '—',
+          'Length': plot.length ?? '—',
+          'Dimension Unit': plot.dimension_unit ? plot.dimension_unit.toUpperCase() : '—',
+          'Price': priceFormatted,
+          'Price (Numeric)': plot.price ?? '—',
+          'Sold To': plot.sold_to || '—',
+          'Sold By': plot.sold_by || '—',
+          'Hold By': plot.hold_by || '—',
+          'Hold Till': holdTill ? formatDatePreserveInput(holdTill) : '—',
+          'Hold Date': holdDate ? formatDatePreserveInput(holdDate) : '—',
+          'Grid Row': plot.grid_row ?? '—',
+          'Grid Column': plot.grid_col ?? '—',
+          'Created At': plot.created_at ? formatDatePreserveInput(plot.created_at) : '—',
+          'Updated At': plot.updated_at ? formatDatePreserveInput(plot.updated_at) : '—'
+        }
+      })
+
+      // Create workbook and worksheet
+      const workbook = XLSX.utils.book_new()
+      const worksheet = XLSX.utils.json_to_sheet(excelData)
+
+      // Set column widths for better readability
+      const columnWidths = [
+        { wch: 15 }, // Unit Number
+        { wch: 20 }, // Block
+        { wch: 15 }, // Status
+        { wch: 25 }, // Unit Location
+        { wch: 15 }, // Plot Size
+        { wch: 30 }, // Dimensions (Formatted)
+        { wch: 12 }, // Width
+        { wch: 12 }, // Length
+        { wch: 15 }, // Dimension Unit
+        { wch: 18 }, // Price
+        { wch: 15 }, // Price (Numeric)
+        { wch: 25 }, // Sold To
+        { wch: 20 }, // Sold By
+        { wch: 20 }, // Hold By
+        { wch: 20 }, // Hold Till
+        { wch: 20 }, // Hold Date
+        { wch: 12 }, // Grid Row
+        { wch: 12 }, // Grid Column
+        { wch: 20 }, // Created At
+        { wch: 20 }  // Updated At
+      ]
+      worksheet['!cols'] = columnWidths
+
+      // Add worksheet to workbook with project name (Excel sheet names max 31 chars)
+      const sheetName = `${project.name} - Inventory`.substring(0, 31)
+      XLSX.utils.book_append_sheet(workbook, worksheet, sheetName)
+
+      // Generate Excel file and trigger download
+      const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' })
+      const blob = new Blob([excelBuffer], { 
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
+      })
+      
+      const url = window.URL.createObjectURL(blob)
+      const link = document.createElement('a')
+      link.href = url
+      const projectName = project.name.replace(/[^a-z0-9]/gi, '_').toLowerCase() || 'project'
+      const dateStr = new Date().toISOString().split('T')[0]
+      link.download = `${projectName}_inventory_${dateStr}.xlsx`
+      link.click()
+      window.URL.revokeObjectURL(url)
+
+      // Close loading modal and show success message
+      // Use setTimeout to ensure modal is fully closed and removed from DOM before showing success
+      await Swal.close()
+      // Small delay to ensure loading state is fully cleared from DOM
+      await new Promise(resolve => setTimeout(resolve, 200))
+      await Swal.fire({
+        icon: 'success',
+        title: 'Export Complete!',
+        text: `Successfully exported ${filteredPlots.length} unit(s) to Excel.`,
+        confirmButtonText: 'OK'
+      })
+    } catch (error) {
+      console.error('Export failed:', error)
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred'
+      await Swal.close()
+      // Small delay to ensure loading state is cleared
+      await new Promise(resolve => setTimeout(resolve, 100))
+      await Swal.fire({
+        title: 'Export Failed',
+        text: `Failed to export filtered results: ${errorMessage}. Please try again.`,
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }, [filteredPlots, project, blockNameMap, quotationHoldInfoMap])
+
   const getPlotTooltipContent = (plot: Plot | null): string => {
     if (!plot) return 'Click to add unit details'
     
@@ -845,6 +1011,17 @@ export default function ProjectDetail() {
                     </button>
                   </div>
                 )}
+                {profile?.role === 'organization' && activeInventoryFiltersCount > 0 && (
+                  <button
+                    type="button"
+                    onClick={handleExportFilteredResults}
+                    className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-success text-white hover:bg-success-dark shadow-sm cursor-pointer"
+                    title="Export filtered data to Excel"
+                  >
+                    <i className="fas fa-file-excel mr-2"></i>
+                    Export ({filteredPlots.length})
+                  </button>
+                )}
                 <button
                   type="button"
                   data-filter-toggle="true"
@@ -935,6 +1112,16 @@ export default function ProjectDetail() {
                   </div>
                 </div>
                 <div className="flex items-center space-x-2">
+                  {profile?.role === 'organization' && (
+                    <button
+                      type="button"
+                      onClick={handleExportFilteredResults}
+                      className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer bg-info-light px-3 py-1.5 rounded-md hover:bg-info/10"
+                    >
+                      <i className="fas fa-file-excel mr-1"></i>
+                      Export to Excel
+                    </button>
+                  )}
                   <button
                     type="button"
                     className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
