@@ -380,6 +380,82 @@ export default function AdPlatforms() {
               Coming Soon
             </button>
           </div>
+
+          {/* Housing.com */}
+          <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-6 shadow-sm">
+            <div className="flex items-start mb-4">
+              <div className="w-16 h-16 bg-neutral-300 rounded-xl flex items-center justify-center mr-4">
+                <i className="fas fa-home text-neutral-500 text-2xl"></i>
+              </div>
+              <div className="flex-1">
+                <h3 className="text-xl font-semibold text-neutral-600 mb-1">Housing.com</h3>
+                <p className="text-neutral-500 text-sm">
+                  Import leads from Housing.com platform
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3 mb-6">
+              <div className="flex items-center">
+                <i className="fas fa-clock text-neutral-400 mr-2"></i>
+                <span className="text-sm text-neutral-500">Property inquiry leads</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-clock text-neutral-400 mr-2"></i>
+                <span className="text-sm text-neutral-500">Property listing data</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-clock text-neutral-400 mr-2"></i>
+                <span className="text-sm text-neutral-500">Customer contact information</span>
+              </div>
+            </div>
+
+            <button
+              disabled
+              className="w-full bg-neutral-300 text-neutral-500 px-4 py-3 rounded-lg cursor-not-allowed font-medium flex items-center justify-center"
+            >
+              <i className="fas fa-clock mr-2"></i>
+              Coming Soon
+            </button>
+          </div>
+
+          {/* 99acres */}
+          <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-6 shadow-sm">
+            <div className="flex items-start mb-4">
+              <div className="w-16 h-16 bg-neutral-300 rounded-xl flex items-center justify-center mr-4">
+                <i className="fas fa-building text-neutral-500 text-2xl"></i>
+              </div>
+              <div className="flex-1">
+                <h3 className="text-xl font-semibold text-neutral-600 mb-1">99acres</h3>
+                <p className="text-neutral-500 text-sm">
+                  Import leads from 99acres platform
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3 mb-6">
+              <div className="flex items-center">
+                <i className="fas fa-clock text-neutral-400 mr-2"></i>
+                <span className="text-sm text-neutral-500">Property inquiry leads</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-clock text-neutral-400 mr-2"></i>
+                <span className="text-sm text-neutral-500">Property listing data</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-clock text-neutral-400 mr-2"></i>
+                <span className="text-sm text-neutral-500">Customer contact information</span>
+              </div>
+            </div>
+
+            <button
+              disabled
+              className="w-full bg-neutral-300 text-neutral-500 px-4 py-3 rounded-lg cursor-not-allowed font-medium flex items-center justify-center"
+            >
+              <i className="fas fa-clock mr-2"></i>
+              Coming Soon
+            </button>
+          </div>
         </div>
       </div>
 
