@@ -183,7 +183,7 @@ export default function EmployeeTimelineEvent({
           {/* Description */}
           {event.description && (
             <div className="mb-3">
-              <p className="text-sm text-gray-700 leading-relaxed inline">{event.description}</p>
+              <p className="text-sm text-gray-700 leading-relaxed inline break-words">{event.description}</p>
             </div>
           )}
         </div>
