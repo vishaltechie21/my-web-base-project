@@ -227,12 +227,25 @@ export default function CreateTaskModal({
       setTaskPriorityError(null)
       pendingNavigationRef.current = null
       
-      // Navigate back to task type selection page (same behavior for browser back and page back button)
-      // This ensures browser back discard goes to task type selection, not just one step back
+      //  Navigate to task type selection page (2 steps back from form)
+      // User wants both browser back and page back to go 2 steps back (same place)
       const targetPath = `/activities/new?leadId=${leadId}`
-      releaseAndNavigate(targetPath, options)
-      // Return true to signal that navigation was handled, so guard doesn't call window.history.back()
-      return true
+     
+      // Navigate to task type page and replace current history entry
+      navigate(targetPath, { replace: true, ...options })
+
+
+
+      // so window.history.back() stays at task type page.
+      if (to === -1) {
+        // Use setTimeout to ensure navigation completes first
+        setTimeout(() => {
+          // Push task type page again so window.history.back() from here stays at task type page
+          window.history.pushState({ fromDiscard: true }, '', targetPath)
+        }, 50)
+      }
+
+      return false
     },
     beforeUnload: true
   })
