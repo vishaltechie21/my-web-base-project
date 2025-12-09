@@ -1563,7 +1563,7 @@ export default function Leads() {
                 >
                   <div className="flex items-center">
                     <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center mr-3">
-                      <i className="fas fa-users text-primary text-lg"></i>
+                      <i className="fas fa-chart-bar text-primary text-lg"></i>
                     </div>
                     <div>
                       <p className="text-xs font-medium text-neutral-600">
