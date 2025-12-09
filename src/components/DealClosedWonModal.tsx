@@ -935,12 +935,24 @@ export default function DealClosedWonModal({
         const soldUnitsDescription =
           hasInventoryFeature && soldUnitsList.length > 0
             ? `${soldUnitsList.length === 1 ? 'Unit' : 'Units'} ${soldUnitsList
-                .map(unit => unit.unitNumber)
+                .map(unit => {
+                  // Format: Unit A-1 (Project Name, Section Name) or Unit A-1 (Project Name)
+                  if (unit.sectionName) {
+                    return `${unit.unitNumber} (${unit.projectName}, ${unit.sectionName})`
+                  }
+                  return `${unit.unitNumber} (${unit.projectName})`
+                })
                 .join(', ')} sold to ${soldTo.trim()}.`
             : ''
         const releasedUnitsDescription =
           hasInventoryFeature && releasedUnitsList.length > 0
-            ? ` Released units: ${releasedUnitsList.map(unit => unit.unitNumber).join(', ')}.`
+            ? ` Released units: ${releasedUnitsList.map(unit => {
+                // Format: Unit A-1 (Project Name, Section Name) or Unit A-1 (Project Name)
+                if (unit.sectionName) {
+                  return `${unit.unitNumber} (${unit.projectName}, ${unit.sectionName})`
+                }
+                return `${unit.unitNumber} (${unit.projectName})`
+              }).join(', ')}.`
             : ''
 
         const eventId = await timelineService.createTimelineEvent({
@@ -994,10 +1006,22 @@ export default function DealClosedWonModal({
               content: [
                 `Deal closed successfully with final amount of ₹${Number(amount).toLocaleString('en-IN')}.`,
                 hasInventoryFeature && soldUnitsList.length > 0
-                  ? `Sold Units: ${soldUnitsList.map(unit => unit.unitNumber).join(', ')}`
+                  ? `Sold Units: ${soldUnitsList.map(unit => {
+                      // Format: Unit A-1 (Project Name, Section Name) or Unit A-1 (Project Name)
+                      if (unit.sectionName) {
+                        return `${unit.unitNumber} (${unit.projectName}, ${unit.sectionName})`
+                      }
+                      return `${unit.unitNumber} (${unit.projectName})`
+                    }).join(', ')}`
                   : null,
                 hasInventoryFeature && releasedUnitsList.length > 0
-                  ? `Released Units: ${releasedUnitsList.map(unit => unit.unitNumber).join(', ')}`
+                  ? `Released Units: ${releasedUnitsList.map(unit => {
+                      // Format: Unit A-1 (Project Name, Section Name) or Unit A-1 (Project Name)
+                      if (unit.sectionName) {
+                        return `${unit.unitNumber} (${unit.projectName}, ${unit.sectionName})`
+                      }
+                      return `${unit.unitNumber} (${unit.projectName})`
+                    }).join(', ')}`
                   : null,
                 hasInventoryFeature ? `Sold To: ${soldTo.trim()}` : null,
                 hasInventoryFeature ? `Sold By: ${soldBy.trim()}` : null
