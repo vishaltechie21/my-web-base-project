@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useProfile } from '../../hooks/useProfile'
+import { usePermissions } from '../../components/layout/permissions-context'
 import { HrmsTaskService } from '../../services/hrmsTaskService'
 import { EmployeeService } from '../../services/employeeService'
 import { HrManagementService } from '../../services/hrManagementService'
@@ -40,6 +41,7 @@ function useDebounce<T>(value: T, delay: number): T {
 
 export default function Tasks() {
   const { data: profile } = useProfile()
+  const { hasPermission } = usePermissions()
   const [loading, setLoading] = useState(true)
   const [tasks, setTasks] = useState<HrmsTask[]>([])
   const [employees, setEmployees] = useState<TaskAssignableUser[]>([])

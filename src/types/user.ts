@@ -5,6 +5,7 @@ export type OrganizationPermission =
   | 'delete_agents'
   | 'add_managers'
   | 'add_agents'
+  | 'create_employees'
   | 'view_employees'
   | 'edit_employees'
   | 'delete_employees'
@@ -16,6 +17,7 @@ export type OrganizationPermission =
   | 'manage_offboarding'
   | 'configure_payroll'
   | 'configure_biometric'
+  | 'manage_hr_tasks'
 
 export type CRMFeature =
   | 'leads'              // Lead Management Module

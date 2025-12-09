@@ -7,18 +7,43 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   delete_agents: 'Delete agents from the organization',
   add_managers: 'Add managers to the organization',
   add_agents: 'Add agents to the organization',
+  create_employees: 'Create new employees in HRMS',
   view_employees: 'View employee information',
   edit_employees: 'Edit employee information',
   delete_employees: 'Delete employees from the organization',
-  manage_attendance: 'Manage employee attendance',
+  manage_attendance: 'Manage and mark employee attendance (including manual entries)',
   approve_leaves: 'Approve or reject leave requests',
   manage_performance: 'Manage employee performance and KPIs',
   manage_documents: 'Manage employee documents',
   manage_onboarding: 'Manage employee onboarding process',
   manage_offboarding: 'Manage employee offboarding process',
   configure_payroll: 'Configure payroll integrations',
-  configure_biometric: 'Configure biometric attendance devices'
+  configure_biometric: 'Configure biometric attendance devices',
+  manage_hr_tasks: 'Create, delete, and update HRMS tasks and statuses'
 }
+
+export const CORE_PERMISSIONS: OrganizationPermission[] = [
+  'add_managers',
+  'add_agents',
+  'delete_managers',
+  'delete_agents'
+]
+
+export const HRMS_PERMISSIONS: OrganizationPermission[] = [
+  'create_employees',
+  'view_employees',
+  'edit_employees',
+  'delete_employees',
+  'manage_attendance',
+  'approve_leaves',
+  'manage_performance',
+  'manage_documents',
+  'manage_onboarding',
+  'manage_offboarding',
+  'configure_payroll',
+  'configure_biometric',
+  'manage_hr_tasks'
+]
 
 // Cache for organization permissions to avoid repeated DB calls
 const organizationPermissionsCache = new Map<string, { permissions: OrganizationPermission[], timestamp: number }>()
@@ -155,12 +180,7 @@ export function canPerformAction(user: CrmUserProfile | null, action: Organizati
 
 // Get available permissions for Organization
 export function getAvailablePermissions(): OrganizationPermission[] {
-  return [
-    'add_managers',
-    'add_agents',
-    'delete_managers',
-    'delete_agents'
-  ]
+  return [...CORE_PERMISSIONS, ...HRMS_PERMISSIONS]
 }
 
 // Validate permissions array
