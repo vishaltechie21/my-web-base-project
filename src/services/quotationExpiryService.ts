@@ -83,11 +83,12 @@ export class QuotationExpiryService {
       }
 
       // Check if expiry date has passed (using UTC for consistency)
+      // FIX: Use > instead of >= and check end of expiry day to expire on the expiry date itself
       const today = new Date()
       const todayUTC = new Date(Date.UTC(today.getFullYear(), today.getMonth(), today.getDate()))
-      const expiryUTC = new Date(expiryDate + 'T00:00:00Z') // Parse as UTC date
+      const expiryUTC = new Date(expiryDate + 'T23:59:59Z') // End of expiry day
 
-      if (expiryUTC >= todayUTC) {
+      if (expiryUTC > todayUTC) {
         return false // Not expired yet
       }
 
@@ -117,24 +118,55 @@ export class QuotationExpiryService {
 
       if (selectedUnitIds.length === 0) {
         // No units to release, but still create expiry event
-        await this.createExpiryTimelineEvent(leadId, quotationEventId, [], metadata.expiry_date, [], [], [])
+        await this.createExpiryTimelineEvent(leadId, quotationEventId, [], [], metadata.expiry_date, [], [], [])
         return
       }
 
       // Release all units from hold
       const releasedUnits: string[] = []
+      const releasedUnitsWithProject: Array<{ unitName: string; unitId: string; projectId: string | null; projectName: string | null }> = []
       const failedUnits: string[] = []
       const alreadySoldUnits: string[] = []
       const alreadyReleasedUnits: string[] = []
 
+      // First, get all unit data with project IDs in batch
+      const { data: unitsData } = await supabase
+        .from('plots')
+        .select('id, plot_number, status, project_id')
+        .in('id', selectedUnitIds)
+
+      // Build map of unit data and collect project IDs
+      const unitDataMap = new Map<string, { plot_number: string; status: string; project_id: string | null }>()
+      const projectIdsSet = new Set<string>()
+
+      unitsData?.forEach(unit => {
+        unitDataMap.set(unit.id, {
+          plot_number: unit.plot_number,
+          status: unit.status,
+          project_id: unit.project_id
+        })
+        if (unit.project_id) {
+          projectIdsSet.add(unit.project_id)
+        }
+      })
+
+      // Fetch project names for all projects in one query
+      const projectNameMap = new Map<string, string>()
+      if (projectIdsSet.size > 0) {
+        const { data: projectsData } = await supabase
+          .from('projects')
+          .select('id, name')
+          .in('id', Array.from(projectIdsSet))
+
+        projectsData?.forEach(project => {
+          projectNameMap.set(project.id, project.name)
+        })
+      }
+
+      // Now process each unit for release
       for (const unitId of selectedUnitIds) {
         try {
-          // Get current unit status before releasing
-          const { data: unitData } = await supabase
-            .from('plots')
-            .select('plot_number, status')
-            .eq('id', unitId)
-            .single()
+          const unitData = unitDataMap.get(unitId)
 
           if (!unitData) {
             const unitInfo = unitsOnHold.find((u) => u.id === unitId)
@@ -183,7 +215,14 @@ export class QuotationExpiryService {
               console.error(`Error releasing unit ${unitId}:`, unitError)
               failedUnits.push(unitData.plot_number || unitId)
             } else {
-              releasedUnits.push(unitData.plot_number || unitId)
+              const unitName = unitData.plot_number || unitId
+              releasedUnits.push(unitName)
+              releasedUnitsWithProject.push({
+                unitName,
+                unitId,
+                projectId: unitData.project_id || null,
+                projectName: unitData.project_id ? (projectNameMap.get(unitData.project_id) || null) : null
+              })
             }
           } else {
             // Unit in some other state
@@ -196,12 +235,17 @@ export class QuotationExpiryService {
         }
       }
 
-      // Get current lead data to check if we need to update plot_ids and deal stage
+      // Get current lead data BEFORE making any changes to check deal stage and determine stage reversion
       const { data: currentLead } = await supabase
         .from('leads')
-        .select('plot_id, primary_plot_id, plot_ids, deal_stage')
+        .select('plot_id, primary_plot_id, plot_ids, deal_stage, full_name')
         .eq('id', leadId)
         .single()
+
+      if (!currentLead) {
+        console.error(`Lead ${leadId} not found`)
+        return
+      }
 
       // Calculate which units are still valid (not released)
       const releasedUnitIds = releasedUnits.map(unitName => {
@@ -217,112 +261,133 @@ export class QuotationExpiryService {
         })
       )
 
-      // Update lead.plot_ids to remove released units
-      if (currentLead && releasedUnitIds.length > 0) {
-        const existingPlotIds = Array.isArray(currentLead.plot_ids) ? [...currentLead.plot_ids] : []
-        const updatedPlotIds = existingPlotIds.filter(id => !releasedUnitIds.includes(id))
-        
-        const updatePayload: {
-          plot_ids?: string[] | null
-          plot_id?: string | null
-          primary_plot_id?: string | null
-          deal_stage?: string
-          deal_value?: number | null
-        } = {
-          plot_ids: updatedPlotIds.length > 0 ? updatedPlotIds : null
-        }
+      // Calculate final plot_id and primary_plot_id after release (matching unit release request logic)
+      const existingPlotIds = Array.isArray(currentLead.plot_ids) ? [...currentLead.plot_ids] : []
+      const updatedPlotIds = existingPlotIds.filter(id => !releasedUnitIds.includes(id))
+      const finalPlotId = currentLead.plot_id && releasedUnitIds.includes(currentLead.plot_id)
+        ? (remainingUnitIds[0] ?? null)
+        : currentLead.plot_id
+      const finalPrimaryPlotId = currentLead.primary_plot_id && releasedUnitIds.includes(currentLead.primary_plot_id)
+        ? (remainingUnitIds[0] ?? null)
+        : currentLead.primary_plot_id
 
-        // Update primary plot if it was released
-        if (currentLead.plot_id && releasedUnitIds.includes(currentLead.plot_id)) {
-          updatePayload.plot_id = remainingUnitIds[0] || null
-        }
+      // Check if all units are released - must check all three fields like unit release request does
+      const allUnitsReleased =
+        updatedPlotIds.length === 0 &&
+        !finalPlotId &&
+        !finalPrimaryPlotId
 
-        if (currentLead.primary_plot_id && releasedUnitIds.includes(currentLead.primary_plot_id)) {
-          updatePayload.primary_plot_id = remainingUnitIds[0] || null
-        }
+      const isQuotationStage = currentLead.deal_stage === 'Quotation'
 
-        // Update quotation if deal is in Quotation stage and units are being released
-        let updatedDealValue: number | null | undefined
-        if (currentLead.deal_stage === 'Quotation' && releasedUnitIds.length > 0) {
-          try {
-            // Get latest quotation for this lead
-            const latestQuotation = await QuotationService.getLatestQuotation(leadId)
-            if (latestQuotation) {
-              // Remove the released units from quotation
-              const updatedQuotation = await QuotationService.removeQuotationItemsByPlotIds(
-                latestQuotation.id,
-                releasedUnitIds
-              )
-              
-              // Update deal_value to match quotation total
-              if (updatedQuotation.items.length > 0) {
-                // Still has items, use new total
-                updatedDealValue = updatedQuotation.total_amount
-              } else {
-                // No items left, clear deal_value (will be handled by stage reversion)
-                updatedDealValue = null
-              }
+      // Determine new stage if all units are released
+      let newStage: string | undefined
+      if (allUnitsReleased && isQuotationStage) {
+        // Revert Quotation → Site Visit (if exists) or Qualified
+        const events = await timelineService.getLeadTimelineEvents(leadId)
+        const siteVisitEvent = events.find(e => 
+          e.title === 'Deal Stage Changed to Site Visit' ||
+          (e.metadata && typeof e.metadata === 'object' && 'new_stage' in e.metadata && e.metadata.new_stage === 'Site Visit')
+        )
+        newStage = siteVisitEvent ? 'Site Visit' : 'Qualified'
+      }
+
+      // Update quotation if deal is in Quotation stage and units are being released
+      let updatedDealValue: number | null | undefined
+      if (isQuotationStage && releasedUnitIds.length > 0) {
+        try {
+          // Get latest quotation for this lead
+          const latestQuotation = await QuotationService.getLatestQuotation(leadId)
+          if (latestQuotation) {
+            // Remove the released units from quotation
+            const updatedQuotation = await QuotationService.removeQuotationItemsByPlotIds(
+              latestQuotation.id,
+              releasedUnitIds
+            )
+            
+            // Update deal_value to match quotation total
+            if (updatedQuotation.items.length > 0) {
+              // Still has items, use new total
+              updatedDealValue = updatedQuotation.total_amount
+            } else {
+              // No items left, clear deal_value (will be handled by stage reversion)
+              updatedDealValue = null
             }
-          } catch (quotationError) {
-            console.error('Error updating quotation when units expired:', quotationError)
-            // Continue with lead update even if quotation update fails
           }
+        } catch (quotationError) {
+          console.error('Error updating quotation when units expired:', quotationError)
+          // Continue with lead update even if quotation update fails
         }
+      }
 
-        // If all units are released and deal is in Quotation stage, revert to previous stage
-        const allUnitsReleased = 
-          remainingUnitIds.length === 0 && 
-          (!currentLead.plot_id || releasedUnitIds.includes(currentLead.plot_id)) &&
-          (!currentLead.primary_plot_id || releasedUnitIds.includes(currentLead.primary_plot_id))
+      // Build update payload - only include fields that need updating
+      const updatePayload: {
+        plot_ids?: string[] | null
+        plot_id?: string | null
+        primary_plot_id?: string | null
+        deal_stage?: string
+        deal_value?: number | null
+      } = {}
 
-        if (allUnitsReleased && currentLead.deal_stage === 'Quotation') {
-          // Revert to Site Visit if exists, otherwise Qualified
-          // Check timeline for previous stage
-          const events = await timelineService.getLeadTimelineEvents(leadId)
-          const siteVisitEvent = events.find(e => 
-            e.title === 'Deal Stage Changed to Site Visit' ||
-            (e.metadata && typeof e.metadata === 'object' && 'new_stage' in e.metadata && e.metadata.new_stage === 'Site Visit')
-          )
-          const previousStage = siteVisitEvent ? 'Site Visit' : 'Qualified'
-          
-          updatePayload.deal_stage = previousStage
-          updatePayload.deal_value = null // Clear deal value when reverting
-        } else if (updatedDealValue !== undefined) {
-          // Update deal_value with new quotation total (if not reverting stage)
-          updatePayload.deal_value = updatedDealValue
-        }
+      // Always update plot_ids, plot_id, and primary_plot_id when units are released
+      if (releasedUnitIds.length > 0) {
+        updatePayload.plot_ids = updatedPlotIds.length > 0 ? updatedPlotIds : null
+        updatePayload.plot_id = finalPlotId
+        updatePayload.primary_plot_id = finalPrimaryPlotId
+      }
 
+      if (newStage) {
+        updatePayload.deal_stage = newStage
+        updatePayload.deal_value = null // Clear deal value when reverting from Quotation
+      } else if (updatedDealValue !== undefined) {
+        // Update deal_value with new quotation total (if not reverting stage)
+        updatePayload.deal_value = updatedDealValue
+      }
+
+      // Update lead with all changes
+      if (Object.keys(updatePayload).length > 0) {
         await supabase
           .from('leads')
           .update(updatePayload)
           .eq('id', leadId)
 
-        // Create timeline event for stage reversion if needed
-        if (allUnitsReleased && currentLead.deal_stage === 'Quotation') {
-          const events = await timelineService.getLeadTimelineEvents(leadId)
-          const siteVisitEvent = events.find(e => 
-            e.title === 'Deal Stage Changed to Site Visit' ||
-            (e.metadata && typeof e.metadata === 'object' && 'new_stage' in e.metadata && e.metadata.new_stage === 'Site Visit')
-          )
-          const previousStage = siteVisitEvent ? 'Site Visit' : 'Qualified'
+        // Create timeline event for automatic stage reversion (with correct timestamp)
+        if (allUnitsReleased && newStage) {
+          // Get last released unit with project info for timeline description
+          const lastReleasedUnit = releasedUnitsWithProject.length > 0
+            ? releasedUnitsWithProject[releasedUnitsWithProject.length - 1]
+            : null
+          const lastReleasedUnitName = lastReleasedUnit?.unitName || 'Unknown'
+          const lastReleasedUnitProject = lastReleasedUnit?.projectName
+            ? ` (${lastReleasedUnit.projectName})`
+            : ''
 
-          await timelineService.createTimelineEvent({
+          const eventId = await timelineService.createTimelineEvent({
             lead_id: leadId,
             event_type: 'status_change',
             event_subtype: 'status_updated',
-            title: `Deal Stage Changed to ${previousStage}`,
-            description: `Deal automatically reverted from "Quotation" to "${previousStage}" because all quoted units were released due to quotation expiry.`,
+            title: `Deal Stage Changed to ${newStage}`,
+            description: `Deal automatically reverted from "${currentLead.deal_stage}" to "${newStage}" because all units were released due to quotation expiry. Last unit released: ${lastReleasedUnitName}${lastReleasedUnitProject}.`,
             metadata: {
-              old_stage: 'Quotation',
-              new_stage: previousStage,
+              old_stage: currentLead.deal_stage,
+              new_stage: newStage,
               field: 'deal_stage',
+              changed_by: 'System',
               reason: 'All units released due to quotation expiry',
               auto_reverted: true,
+              last_released_unit: lastReleasedUnitName,
+              last_released_unit_id: lastReleasedUnit?.unitId || null,
+              last_released_unit_project_id: lastReleasedUnit?.projectId || null,
+              last_released_unit_project_name: lastReleasedUnit?.projectName || null,
               expired_quotation_event_id: quotationEventId
             },
             priority: 'normal',
             is_private: false
           })
+
+          // Dispatch custom event to notify timeline components to refresh
+          window.dispatchEvent(new CustomEvent('timelineEventCreated', {
+            detail: { leadId, eventId }
+          }))
         }
       }
 
@@ -331,6 +396,7 @@ export class QuotationExpiryService {
         leadId,
         quotationEventId,
         releasedUnits,
+        releasedUnitsWithProject,
         metadata.expiry_date,
         failedUnits,
         alreadySoldUnits,
@@ -353,6 +419,7 @@ export class QuotationExpiryService {
     leadId: string,
     quotationEventId: string,
     releasedUnits: string[],
+    releasedUnitsWithProject: Array<{ unitName: string; unitId: string; projectId: string | null; projectName: string | null }>,
     expiryDate: string,
     failedUnits: string[] = [],
     alreadySoldUnits: string[] = [],
@@ -386,9 +453,14 @@ export class QuotationExpiryService {
 
       const formattedExpiryDate = formatDate(expiryDate)
       let description = `Quotation expired on ${formattedExpiryDate}.`
-      
+
       if (releasedUnits.length > 0) {
-        description += ` Units released from hold: ${releasedUnits.join(', ')}.`
+        // Format units with project names for description
+        const unitDescriptions = releasedUnitsWithProject.map((unit: { unitName: string; projectName: string | null }) => {
+          const projectInfo = unit.projectName ? ` (${unit.projectName})` : ''
+          return `${unit.unitName}${projectInfo}`
+        })
+        description += ` Units released from hold: ${unitDescriptions.join(', ')}.`
       }
       
       if (alreadyReleasedUnits.length > 0) {
@@ -417,6 +489,12 @@ export class QuotationExpiryService {
           expired_quotation_event_id: quotationEventId,
           expiry_date: expiryDate,
           released_units: releasedUnits,
+          released_units_with_project: releasedUnitsWithProject.map((unit: { unitName: string; unitId: string; projectId: string | null; projectName: string | null }) => ({
+            unit_name: unit.unitName,
+            unit_id: unit.unitId,
+            project_id: unit.projectId,
+            project_name: unit.projectName
+          })),
           already_sold_units: alreadySoldUnits,
           already_released_units: alreadyReleasedUnits,
           failed_units: failedUnits,
