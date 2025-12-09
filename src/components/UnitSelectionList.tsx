@@ -82,6 +82,10 @@ export function UnitSelectionList({
       lines.push(`Location: ${unit.unit_location}`)
     }
 
+    if (unit.unit_description) {
+      lines.push(`Description: ${unit.unit_description}`)
+    }
+
     if (unit.plot_size) {
       lines.push(`Size: ${unit.plot_size}`)
     }

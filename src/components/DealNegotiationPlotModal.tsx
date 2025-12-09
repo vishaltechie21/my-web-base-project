@@ -88,6 +88,7 @@ export default function DealNegotiationPlotModal({
   const [currentLeadPlotIds, setCurrentLeadPlotIds] = useState<Set<string>>(new Set())
   const [leadAssignedTo, setLeadAssignedTo] = useState<string | null>(null) // Current lead's assigned_to
   const [unitsLinkedToUserLeads, setUnitsLinkedToUserLeads] = useState<Set<string>>(new Set()) // Units linked to leads assigned to current user
+  const [quotationUnitIds, setQuotationUnitIds] = useState<Set<string>>(new Set()) // Units that were quoted for this deal
   const [initialValues, setInitialValues] = useState<{
     projectId: string
     unitIds: Set<string>
@@ -114,6 +115,7 @@ export default function DealNegotiationPlotModal({
       setInitialValues(null)
       setLeadAssignedTo(null)
       setUnitsLinkedToUserLeads(new Set())
+      setQuotationUnitIds(new Set())
     }
   }, [isOpen, profile?.name])
 
@@ -186,6 +188,51 @@ export default function DealNegotiationPlotModal({
 
     void loadUnitsLinkedToUserLeads()
   }, [isOpen, profile?.id])
+
+  // Load quotation units when modal opens
+  useEffect(() => {
+    const loadQuotationUnits = async () => {
+      if (!isOpen || !leadId) {
+        setQuotationUnitIds(new Set())
+        return
+      }
+
+      try {
+        const events = await timelineService.getLeadTimelineEvents(leadId)
+        const quotationEvent = events.find(
+          (event) =>
+            event.title === 'Deal Stage Changed to Quotation' &&
+            event.metadata &&
+            typeof event.metadata === 'object' &&
+            'new_stage' in event.metadata &&
+            event.metadata.new_stage === 'Quotation' &&
+            'selected_unit_ids' in event.metadata
+        )
+
+        if (quotationEvent && quotationEvent.metadata && typeof quotationEvent.metadata === 'object') {
+          const metadata = quotationEvent.metadata as Record<string, unknown>
+          const selectedUnitIds = metadata.selected_unit_ids as string[] | undefined
+          const primaryUnitId = metadata.primary_unit_id as string | undefined
+          
+          if (selectedUnitIds && selectedUnitIds.length > 0) {
+            setQuotationUnitIds(new Set(selectedUnitIds))
+          } else if (primaryUnitId) {
+            // Fallback to primary unit if selected_unit_ids not available
+            setQuotationUnitIds(new Set([primaryUnitId]))
+          } else {
+            setQuotationUnitIds(new Set())
+          }
+        } else {
+          setQuotationUnitIds(new Set())
+        }
+      } catch (error) {
+        console.error('Error loading quotation units:', error)
+        setQuotationUnitIds(new Set())
+      }
+    }
+
+    void loadQuotationUnits()
+  }, [isOpen, leadId])
 
   // Load projects and check for quotation units when modal opens
   useEffect(() => {
@@ -454,15 +501,14 @@ export default function DealNegotiationPlotModal({
   const filteredUnits = useMemo(() => {
     if (!projectDetails || !profile) return []
 
-    // Administrators and organization users can see all units
-    const isAdminOrOrg = profile.role === 'administrator' || profile.role === 'organization'
-
-    const currentUserName = profile.name || ''
-    const isCurrentLeadAssignedToUser = leadAssignedTo === profile.id
+    // Filter: Only show units that:
+    // 1. Were quoted for this deal (in quotationUnitIds)
+    // 2. Are currently on hold (status === 'hold' or 'strong_hold')
+    // 3. Already selected units (so they don't disappear when user deselects)
+    // 4. Units linked to current lead (for backward compatibility)
 
     return projectDetails.plots.filter(plot => {
-      // If no section selected (All Sections), show all units including unassigned
-      // If a section is selected, show units from that section OR unassigned units (block_id is null/empty)
+      // Section and search filters
       const matchesSection = selectedSectionId 
         ? (plot.block_id === selectedSectionId || !plot.block_id || plot.block_id === '')
         : true
@@ -470,53 +516,32 @@ export default function DealNegotiationPlotModal({
         ? plot.plot_number.toLowerCase().includes(searchTerm.toLowerCase())
         : true
 
-      // Administrators and organization users can see all units (except sold)
-      if (isAdminOrOrg) {
-        const isSold = plot.status === 'sold'
-        const isSelected = selectedUnitIds.has(plot.id)
-        // Show all units except sold (unless selected)
-        const shouldShow = !isSold || isSelected
-        return matchesSection && matchesSearch && shouldShow
-      }
-
-      // For agents: Filter units based on visibility rules:
-      // 1. Available units - always visible
-      // 2. Units already selected - always visible (so they don't disappear)
-      // 3. Units held by current user (hold_by matches user name)
-      // 4. Units linked to current lead (if lead is assigned to current user)
-      // 5. Units linked to other leads assigned to current user
-      // Hide: Units held/sold by other agents (unless linked to user's leads)
-
-      const isAvailable = plot.status === 'available'
+      // Check if unit was quoted for this deal
+      const wasQuoted = quotationUnitIds.has(plot.id)
+      
+      // Check if unit is currently on hold
+      const isOnHold = plot.status === 'hold' || plot.status === 'strong_hold'
+      
+      // Check if unit is already selected (preserve selection)
       const isSelected = selectedUnitIds.has(plot.id)
-      const isHeldByCurrentUser = (plot.status === 'hold' || plot.status === 'strong_hold') &&
-        plot.hold_by &&
-        plot.hold_by.trim() === currentUserName.trim()
-      const isLinkedToCurrentLead = isCurrentLeadAssignedToUser && currentLeadPlotIds.has(plot.id)
-      const isLinkedToUserLead = unitsLinkedToUserLeads.has(plot.id)
-      const isSold = plot.status === 'sold'
+      
+      // Check if unit is linked to current lead (backward compatibility)
+      const isLinkedToCurrentLead = currentLeadPlotIds.has(plot.id)
 
-      // Show unit if:
-      // - Available, OR
-      // - Already selected, OR
-      // - Held by current user, OR
-      // - Linked to current lead (if assigned to user), OR
-      // - Linked to any lead assigned to current user
-      // Hide if sold (unless it meets one of the above conditions)
-      const shouldShow = isAvailable ||
-        isSelected ||
-        isHeldByCurrentUser ||
-        isLinkedToCurrentLead ||
-        isLinkedToUserLead
+      // Show unit only if:
+      // - It was quoted for this deal AND is on hold, OR
+      // - It's already selected (preserve user selection), OR
+      // - It's linked to current lead (backward compatibility for existing deals)
+      const shouldShow = (wasQuoted && isOnHold) || isSelected || isLinkedToCurrentLead
 
-      // Don't show sold units unless they meet visibility criteria
-      if (isSold && !shouldShow) {
+      // Don't show sold units (unless they're already selected for some reason)
+      if (plot.status === 'sold' && !isSelected && !isLinkedToCurrentLead) {
         return false
       }
 
       return matchesSection && matchesSearch && shouldShow
     })
-  }, [projectDetails, selectedSectionId, searchTerm, selectedUnitIds, profile, leadAssignedTo, currentLeadPlotIds, unitsLinkedToUserLeads])
+  }, [projectDetails, selectedSectionId, searchTerm, selectedUnitIds, quotationUnitIds, currentLeadPlotIds])
 
   const organizationId = getOrganizationId(profile)
 
@@ -1084,7 +1109,7 @@ export default function DealNegotiationPlotModal({
                 <div className="flex items-center justify-between mb-4">
                   <h3 className="text-lg font-semibold text-neutral-900 flex items-center gap-2">
                     <i className="fas fa-layer-group text-primary" />
-                    Available Units
+                    Quoted Units on Hold
                   </h3>
                   <span className="text-sm text-neutral-500">
                     {filteredUnits.length} unit{filteredUnits.length !== 1 ? 's' : ''} found
