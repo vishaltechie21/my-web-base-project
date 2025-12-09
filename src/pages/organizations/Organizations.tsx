@@ -55,6 +55,16 @@ export default function Organizations() {
   const [editingOrganization, setEditingOrganization] = useState<CrmUserProfile | null>(null)
   const [statusUpdatingOrgId, setStatusUpdatingOrgId] = useState<string | null>(null)
 
+  // Derived counts with case-insensitive status matching
+  const activeOrganizationsCount = useMemo(
+    () => organizations.filter(org => (org.status ?? '').toLowerCase() === 'active').length,
+    [organizations]
+  )
+  const suspendedOrganizationsCount = useMemo(
+    () => organizations.filter(org => (org.status ?? '').toLowerCase() === 'suspended').length,
+    [organizations]
+  )
+
   useEffect(() => {
     const active = showEditModal || editingOrganization !== null
     const detail = active
@@ -994,7 +1004,7 @@ export default function Organizations() {
             <div className="ml-3 sm:ml-4">
               <div className="text-xs sm:text-sm font-medium text-neutral-600">Active Organizations</div>
               <div className="text-xl sm:text-2xl font-bold text-neutral-900">
-                {organizations.filter(org => org.status === 'active').length}
+                {activeOrganizationsCount}
               </div>
             </div>
           </div>
@@ -1008,7 +1018,7 @@ export default function Organizations() {
             <div className="ml-3 sm:ml-4">
               <div className="text-xs sm:text-sm font-medium text-neutral-600">Suspended Organizations</div>
               <div className="text-xl sm:text-2xl font-bold text-neutral-900">
-                {organizations.filter(org => org.status === 'suspended').length}
+                {suspendedOrganizationsCount}
               </div>
             </div>
           </div>
