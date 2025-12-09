@@ -7,7 +7,7 @@ import {
     extractWhatsappDigits,
     sanitizeWhatsappInputDigits,
     buildWhatsappValue     
-} from './leadProfileWhatsappUtils'
+} from './leadProfileWhatsappUtils'      
 import type { Database } from '../../../supabase/types/database.types'
 import type { CrmUserProfile } from '../../types/user'
 import { formatDate } from '../../utils/dateFormat'
