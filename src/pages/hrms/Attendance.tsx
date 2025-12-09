@@ -7,6 +7,7 @@ import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndica
 import Swal from 'sweetalert2'
 import type { AttendanceRecord, AttendanceSummary, AttendanceStatus } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
+import { usePermissions } from '../../components/layout/permissions-context'
 
 // Import useDebounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -27,6 +28,7 @@ function useDebounce<T>(value: T, delay: number): T {
 
 export default function Attendance() {
   const { data: profile } = useProfile()
+  const { hasPermission } = usePermissions()
   const [loading, setLoading] = useState(true)
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([])
   const [employees, setEmployees] = useState<CrmUserProfile[]>([])
@@ -58,11 +60,12 @@ export default function Attendance() {
   // Debounce search term
   const debouncedSearchTerm = useDebounce(searchTerm, 300)
 
-  // Define role-based flags early (before useEffects that use them)
-  // Organizations should only monitor attendance; HR can manage attendance for assigned employees
-  const canMarkAttendance = profile?.role === 'hr'
+  // Define permission/role-based flags early (before useEffects that use them)
+  // Organizations should only monitor attendance; HR or users with manage_attendance can manage attendance
+  const canManageAttendance = (profile?.role === 'hr') || hasPermission('manage_attendance')
+  const canMarkAttendance = canManageAttendance
   const isEmployee = profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'other'
-  const isViewOnly = profile?.role !== 'hr'
+  const isViewOnly = !canManageAttendance
 
   useEffect(() => {
     if (!profile) return
@@ -524,7 +527,7 @@ export default function Attendance() {
 
   // Manual attendance marking (for HR)
   const handleManualAttendance = async () => {
-    if (!profile || profile.role !== 'hr' || !manualForm.employee_id) return
+  if (!profile || !canManageAttendance || !manualForm.employee_id) return
 
     try {
       const attendanceService = new AttendanceService(profile)
@@ -940,6 +943,8 @@ export default function Attendance() {
                                     hour12: true 
                                   })}
                                 </span>
+                              ) : canManageAttendance ? (
+                                <span className="text-neutral-400 italic text-sm">Not checked out</span>
                               ) : (
                                 <span className="text-neutral-400 italic text-sm">Not checked out</span>
                               )}
@@ -1157,44 +1162,48 @@ export default function Attendance() {
                           {canMarkAttendance && !isViewOnly && (
                             <td className="py-4 px-5 whitespace-nowrap">
                               {todayRecord ? (
-                                <button
-                                  onClick={async () => {
-                                    const { value: status } = await Swal.fire({
-                                      title: 'Update Status',
-                                      input: 'select',
-                                      inputOptions: {
-                                        present: 'Present',
-                                        absent: 'Absent',
-                                        half_day: 'Half Day',
-                                        on_leave: 'On Leave'
-                                      },
-                                      inputValue: todayRecord.status,
-                                      showCancelButton: true,
-                                      confirmButtonText: 'Update',
-                                      inputValidator: (value) => {
-                                        if (!value) {
-                                          return 'You need to select a status!'
+                                canManageAttendance ? (
+                                  <button
+                                    onClick={async () => {
+                                      const { value: status } = await Swal.fire({
+                                        title: 'Update Status',
+                                        input: 'select',
+                                        inputOptions: {
+                                          present: 'Present',
+                                          absent: 'Absent',
+                                          half_day: 'Half Day',
+                                          on_leave: 'On Leave'
+                                        },
+                                        inputValue: todayRecord.status,
+                                        showCancelButton: true,
+                                        confirmButtonText: 'Update',
+                                        inputValidator: (value) => {
+                                          if (!value) {
+                                            return 'You need to select a status!'
+                                          }
+                                        }
+                                      })
+
+                                      if (status) {
+                                        try {
+                                          const attendanceService = new AttendanceService(profile!)
+                                          await attendanceService.updateAttendanceStatus(todayRecord.id, status as AttendanceStatus)
+                                          await Swal.fire('Success', 'Status updated successfully', 'success')
+                                          window.location.reload()
+                                        } catch (error) {
+                                          await Swal.fire('Error', error instanceof Error ? error.message : 'Failed to update status', 'error')
                                         }
                                       }
-                                    })
-
-                                    if (status) {
-                                      try {
-                                        const attendanceService = new AttendanceService(profile!)
-                                        await attendanceService.updateAttendanceStatus(todayRecord.id, status as AttendanceStatus)
-                                        await Swal.fire('Success', 'Status updated successfully', 'success')
-                                        window.location.reload()
-                                      } catch (error) {
-                                        await Swal.fire('Error', error instanceof Error ? error.message : 'Failed to update status', 'error')
-                                      }
-                                    }
-                                  }}
-                                  className="px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors shadow-sm"
-                                  title="Edit Status"
-                                >
-                                  <i className="fas fa-edit mr-1.5"></i>
-                                  Edit
-                                </button>
+                                    }}
+                                    className="px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors shadow-sm"
+                                    title="Edit Status"
+                                  >
+                                    <i className="fas fa-edit mr-1.5"></i>
+                                    Edit
+                                  </button>
+                                ) : (
+                                  <span className="text-xs text-neutral-500">View only</span>
+                                )
                               ) : (
                                 <button
                                   onClick={() => {

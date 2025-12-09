@@ -1,6 +1,7 @@
 import { NavLink } from 'react-router-dom'
 import { useState, type MouseEvent } from 'react'
 import { useProfile } from '../../hooks/useProfile'
+import { hasPermissionSync } from '../../utils/permissions'
 
 type DisabledAttemptHandler = () => void
 
@@ -115,8 +116,34 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
   const isHr = profile?.role === 'hr'
   const isManager = profile?.role === 'manager'
   const isAgent = profile?.role === 'agent'
-  const canAccessOnboarding = isOrganization || isHr
-  const canAccessOffboarding = isOrganization || isHr || isManager
+  const orgPermissions = profile?.permissions ?? undefined
+
+  // Permission checks for each sidebar item
+  // Administrator has all permissions, others need explicit permissions
+  const canViewEmployees = isAdministrator || hasPermissionSync(profile, 'view_employees', orgPermissions) || hasPermissionSync(profile, 'create_employees', orgPermissions)
+  const canManageAttendance = isAdministrator || hasPermissionSync(profile, 'manage_attendance', orgPermissions)
+  const canApproveLeaves = isAdministrator || hasPermissionSync(profile, 'approve_leaves', orgPermissions)
+  const canManagePerformance = isAdministrator || hasPermissionSync(profile, 'manage_performance', orgPermissions)
+  const canManageDocuments = isAdministrator || hasPermissionSync(profile, 'manage_documents', orgPermissions)
+  const canManageHrTasks = isAdministrator || hasPermissionSync(profile, 'manage_hr_tasks', orgPermissions)
+  const canManageOnboarding = isAdministrator || hasPermissionSync(profile, 'manage_onboarding', orgPermissions)
+  const canManageOffboarding = isAdministrator || hasPermissionSync(profile, 'manage_offboarding', orgPermissions)
+  const canConfigurePayroll = isAdministrator || hasPermissionSync(profile, 'configure_payroll', orgPermissions)
+  const canConfigureBiometric = isAdministrator || hasPermissionSync(profile, 'configure_biometric', orgPermissions)
+
+  // Show sections based on permissions - strict permission control
+  const showEmployees = (isAdministrator || isOrganization) && canViewEmployees
+  const showAttendance = canManageAttendance || isHr || isManager || isAgent
+  const showLeaves = canApproveLeaves || isHr || isManager || isAgent
+  const showPerformance = canManagePerformance || isHr || isManager || isAgent
+  const showDocuments = canManageDocuments || isHr || isManager || isAgent
+  const showTasks = canManageHrTasks || isHr || isManager || isAgent
+  const showBoarding = canManageOnboarding || canManageOffboarding || isAgent
+  const showPayrollIntegration = (isAdministrator || isOrganization) && canConfigurePayroll
+  const showBiometricIntegration = (isAdministrator || isOrganization) && canConfigureBiometric
+  const showIntegrationSection = showPayrollIntegration || showBiometricIntegration
+  const canAccessOnboarding = (isOrganization || isHr) && canManageOnboarding
+  const canAccessOffboarding = (isOrganization || isHr || isManager) && canManageOffboarding
 
   return (
     <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-4 flex flex-col sidebar-scrollbar">
@@ -134,8 +161,8 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       </div>
 
-      {/* Employees - Only visible for Administrator and Organization */}
-      {(isAdministrator || isOrganization) && (
+      {/* Employees - Permission controlled */}
+      {showEmployees && (
         <div>
           <NavItem 
             to="/hrms/employees" 
@@ -147,95 +174,105 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       )}
 
-      {/* Attendance */}
-      <div>
-        {(isOrganization || isHr) ? (
-          <>
-            <SectionHeader
-              title="Attendance"
-              icon={<i className="fas fa-calendar-check" aria-hidden></i>}
-              isOpen={attendanceOpen}
-              onClick={() => setAttendanceOpen(!attendanceOpen)}
-              collapsed={collapsed}
-            />
-            {!collapsed && attendanceOpen && (
-              <div className="pl-6 space-y-2 mt-2">
-                <NavItem
-                  to={isHr ? '/hr/attendance' : '/hrms/attendance'}
-                  icon={<i className="fas fa-list" aria-hidden></i>}
-                  label="Attendance Records"
-                  onClick={onNavigate}
-                  collapsed={collapsed}
-                />
-                {isHr && (
+      {/* Attendance - Permission controlled */}
+      {showAttendance && (
+        <div>
+          {(isOrganization || isHr) ? (
+            <>
+              <SectionHeader
+                title="Attendance"
+                icon={<i className="fas fa-calendar-check" aria-hidden></i>}
+                isOpen={attendanceOpen}
+                onClick={() => setAttendanceOpen(!attendanceOpen)}
+                collapsed={collapsed}
+              />
+              {!collapsed && attendanceOpen && (
+                <div className="pl-6 space-y-2 mt-2">
                   <NavItem
-                    to="/hrms/attendance/manual"
-                    icon={<i className="fas fa-edit" aria-hidden></i>}
-                    label="Manual Attendance"
+                    to={isHr ? '/hr/attendance' : '/hrms/attendance'}
+                    icon={<i className="fas fa-list" aria-hidden></i>}
+                    label="Attendance Records"
                     onClick={onNavigate}
                     collapsed={collapsed}
                   />
-                )}
-              </div>
-            )}
-          </>
-        ) : (
+                  {isHr && canManageAttendance && (
+                    <NavItem
+                      to="/hrms/attendance/manual"
+                      icon={<i className="fas fa-edit" aria-hidden></i>}
+                      label="Manual Attendance"
+                      onClick={onNavigate}
+                      collapsed={collapsed}
+                    />
+                  )}
+                </div>
+              )}
+            </>
+          ) : (
+            <NavItem 
+              to="/hrms/attendance" 
+              icon={<i className="fas fa-calendar-check" aria-hidden></i>} 
+              label="Attendance" 
+              onClick={onNavigate} 
+              collapsed={collapsed}
+            />
+          )}
+        </div>
+      )}
+
+      {/* Leaves - Permission controlled */}
+      {showLeaves && (
+        <div>
           <NavItem 
-            to="/hrms/attendance" 
-            icon={<i className="fas fa-calendar-check" aria-hidden></i>} 
-            label="Attendance" 
+            to={isHr ? '/hr/leaves' : '/hrms/leaves'} 
+            icon={<i className="fas fa-calendar-times" aria-hidden></i>} 
+            label="Leaves" 
             onClick={onNavigate} 
             collapsed={collapsed}
           />
-        )}
-      </div>
+        </div>
+      )}
 
-      {/* Leaves */}
-      <div>
-        <NavItem 
-          to={isHr ? '/hr/leaves' : '/hrms/leaves'} 
-          icon={<i className="fas fa-calendar-times" aria-hidden></i>} 
-          label="Leaves" 
-          onClick={onNavigate} 
-          collapsed={collapsed}
-        />
-      </div>
+      {/* Performance - Permission controlled */}
+      {showPerformance && (
+        <div>
+          <NavItem 
+            to="/hrms/performance" 
+            icon={<i className="fas fa-chart-line" aria-hidden></i>} 
+            label="Performance" 
+            onClick={onNavigate} 
+            collapsed={collapsed}
+          />
+        </div>
+      )}
 
-      {/* Performance */}
-      <div>
-        <NavItem 
-          to="/hrms/performance" 
-          icon={<i className="fas fa-chart-line" aria-hidden></i>} 
-          label="Performance" 
-          onClick={onNavigate} 
-          collapsed={collapsed}
-        />
-      </div>
+      {/* Documents - Permission controlled */}
+      {showDocuments && (
+        <div>
+          <NavItem 
+            to="/hrms/documents" 
+            icon={<i className="fas fa-file" aria-hidden></i>} 
+            label="Documents" 
+            onClick={onNavigate} 
+            collapsed={collapsed}
+          />
+        </div>
+      )}
 
-      {/* Documents */}
-      <div>
-        <NavItem 
-          to="/hrms/documents" 
-          icon={<i className="fas fa-file" aria-hidden></i>} 
-          label="Documents" 
-          onClick={onNavigate} 
-          collapsed={collapsed}
-        />
-      </div>
+      {/* Tasks - Permission controlled */}
+      {showTasks && (
+        <div>
+          <NavItem 
+            to="/hrms/tasks" 
+            icon={<i className="fas fa-tasks" aria-hidden></i>} 
+            label="Tasks" 
+            onClick={onNavigate} 
+            collapsed={collapsed}
+          />
+        </div>
+      )}
 
-      {/* Tasks */}
-      <div>
-        <NavItem 
-          to="/hrms/tasks" 
-          icon={<i className="fas fa-tasks" aria-hidden></i>} 
-          label="Tasks" 
-          onClick={onNavigate} 
-          collapsed={collapsed}
-        />
-      </div>
-
-      {/* Boarding (Onboarding + Offboarding) */}
-      {(canAccessOnboarding || canAccessOffboarding || isAgent) && (
+      {/* Boarding (Onboarding + Offboarding) - Permission controlled */}
+      {showBoarding && (
         <div>
           <SectionHeader
             title="Boarding"
@@ -264,25 +301,25 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
                   collapsed={collapsed}
                 />
               )}
-              {isOrganization && (
-                <>
-                  <NavItem
-                    to="/hrms/onboarding/checklists"
-                    icon={<i className="fas fa-list-check" aria-hidden></i>}
-                    label="Onboarding Checklists"
-                    onClick={onNavigate}
-                    collapsed={collapsed}
-                  />
-                  <NavItem
-                    to="/hrms/offboarding/checklists"
-                    icon={<i className="fas fa-list-check" aria-hidden></i>}
-                    label="Offboarding Checklists"
-                    onClick={onNavigate}
-                    collapsed={collapsed}
-                  />
-                </>
+              {isOrganization && canManageOnboarding && (
+                <NavItem
+                  to="/hrms/onboarding/checklists"
+                  icon={<i className="fas fa-list-check" aria-hidden></i>}
+                  label="Onboarding Checklists"
+                  onClick={onNavigate}
+                  collapsed={collapsed}
+                />
               )}
-              {isAgent && (
+              {isOrganization && canManageOffboarding && (
+                <NavItem
+                  to="/hrms/offboarding/checklists"
+                  icon={<i className="fas fa-list-check" aria-hidden></i>}
+                  label="Offboarding Checklists"
+                  onClick={onNavigate}
+                  collapsed={collapsed}
+                />
+              )}
+              {isAgent && canManageOffboarding && (
                 <NavItem
                   to="/hrms/offboarding/my"
                   icon={<i className="fas fa-user-shield" aria-hidden></i>}
@@ -297,7 +334,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
       )}
 
       {/* Integration Section - Admin/Organization Only */}
-      {(isAdministrator || isOrganization) && (
+      {showIntegrationSection && (
         <div>
           <SectionHeader
             title="Integration"
@@ -308,20 +345,24 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
           />
           {!collapsed && integrationsOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem 
-                to="/hrms/biometric" 
-                icon={<i className="fas fa-fingerprint" aria-hidden></i>} 
-                label="Bio Integration" 
-                onClick={onNavigate} 
-                collapsed={collapsed}
-              />
-              <NavItem 
-                to="/hrms/payroll" 
-                icon={<i className="fas fa-dollar-sign" aria-hidden></i>} 
-                label="Payroll Integration" 
-                onClick={onNavigate} 
-                collapsed={collapsed}
-              />
+              {showBiometricIntegration && (
+                <NavItem 
+                  to="/hrms/biometric" 
+                  icon={<i className="fas fa-fingerprint" aria-hidden></i>} 
+                  label="Bio Integration" 
+                  onClick={onNavigate} 
+                  collapsed={collapsed}
+                />
+              )}
+              {showPayrollIntegration && (
+                <NavItem 
+                  to="/hrms/payroll" 
+                  icon={<i className="fas fa-dollar-sign" aria-hidden></i>} 
+                  label="Payroll Integration" 
+                  onClick={onNavigate} 
+                  collapsed={collapsed}
+                />
+              )}
             </div>
           )}
         </div>
