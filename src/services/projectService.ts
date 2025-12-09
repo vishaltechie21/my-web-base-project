@@ -103,6 +103,8 @@ export class ProjectService {
 
   /**
    * Get all projects for an organization based on logged-in user
+   * For agents: Only returns projects assigned to them via project_agents table
+   * For organizations/managers: Returns all organization projects
    */
   static async getProjects(user: CrmUserProfile): Promise<Project[]> {
     try {
@@ -111,6 +113,44 @@ export class ProjectService {
         throw new Error('Organization ID not found')
       }
 
+      // If user is an agent, filter by assigned projects
+      if (user.role === 'agent') {
+        // First get project IDs assigned to this agent
+        const { data: assignments, error: assignmentsError } = await supabase
+          .from('project_agents')
+          .select('project_id')
+          .eq('agent_id', user.id)
+          .eq('is_active', true)
+
+        if (assignmentsError) {
+          console.error('Error fetching project assignments:', assignmentsError)
+          throw new Error(`Failed to fetch project assignments: ${assignmentsError.message}`)
+        }
+
+        const projectIds = (assignments || []).map(a => a.project_id)
+
+        // If no assignments, return empty array
+        if (projectIds.length === 0) {
+          return []
+        }
+
+        // Get projects for these IDs that belong to the organization
+        const { data, error } = await supabase
+          .from('projects')
+          .select('*')
+          .eq('organization_id', organizationId)
+          .in('id', projectIds)
+          .order('created_at', { ascending: false })
+
+        if (error) {
+          console.error('Error fetching projects for agent:', error)
+          throw new Error(`Failed to fetch projects: ${error.message}`)
+        }
+
+        return (data as Project[]) || []
+      }
+
+      // For organizations/managers: return all organization projects
       const { data, error } = await supabase
         .from('projects')
         .select('*')
@@ -819,6 +859,7 @@ export class ProjectService {
       }
 
       const sanitizedLocation = data.unit_location?.trim() || null
+      const sanitizedDescription = data.unit_description?.trim() || null
 
       const { data: plotData, error } = await supabase
         .from('plots')
@@ -830,6 +871,7 @@ export class ProjectService {
           grid_col: data.grid_col,
           status: data.status,
           unit_location: sanitizedLocation,
+          unit_description: sanitizedDescription,
           sold_to: data.sold_to || null,
           sold_by: data.sold_by || null,
           hold_by: data.hold_by || null,

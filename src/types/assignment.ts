@@ -8,6 +8,7 @@ export interface AssignmentRule {
   is_default: boolean;
   is_active: boolean;
   assignment_method: AssignmentMethod; // New field added
+  project_id?: string | null; // Reference to project (nullable for backward compatibility)
   assignment_rule_agents: Array<{
     id: string;
     agent_id: string;

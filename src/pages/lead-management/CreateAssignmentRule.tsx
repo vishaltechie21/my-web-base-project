@@ -1,14 +1,17 @@
 import React, { useState, useEffect, useCallback, useRef, useMemo } from 'react';
 import { useNavigate, useParams, type NavigateOptions, type To } from 'react-router-dom';
 import { RuleManagementService } from '../../services/ruleManagementService';
+import { ProjectService } from '../../services/projectService';
+import { ProjectAgentService } from '../../services/projectAgentService';
 import { useProfile } from '../../hooks/useProfile';
 import type { AssignmentRule, AssignmentMethod, Manager, Agent, AssignmentAlgorithmOption } from '../../types/assignment';
+import type { Project } from '../../types/project';
 import Swal from 'sweetalert2';
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
 import { useFormContext } from '../../components/layout/FormContext';
 import { validateInputLength, MAX_GENERAL_TEXT_LENGTH, MAX_NAME_LENGTH, sanitizeAlphabeticInput, validateNameInput
- } from '../../utils/inputSanitizers';
+} from '../../utils/inputSanitizers';
 
 export default function CreateAssignmentRule() {
   const navigate = useNavigate();
@@ -18,13 +21,16 @@ export default function CreateAssignmentRule() {
   const [formData, setFormData] = useState({
     rule_name: '',
     description: '',
-    assignment_method: 'round_robin' as AssignmentMethod
+    assignment_method: 'round_robin' as AssignmentMethod,
+    project_id: '' as string | null
   });
   const [availableManagers, setAvailableManagers] = useState<Manager[]>([]);
   const [selectedManagers, setSelectedManagers] = useState<string[]>([]);
   const [availableIndividualAgents, setAvailableIndividualAgents] = useState<Agent[]>([]);
   const [selectedIndividualAgents, setSelectedIndividualAgents] = useState<string[]>([]);
   const [availableAlgorithms, setAvailableAlgorithms] = useState<AssignmentAlgorithmOption[]>([]);
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [loadingProjects, setLoadingProjects] = useState(false);
   const [loading, setLoading] = useState(false);
   const [managersLoading, setManagersLoading] = useState(true);
   const [ruleLoading, setRuleLoading] = useState(false);
@@ -70,12 +76,14 @@ export default function CreateAssignmentRule() {
   const hasAnyInput = useMemo(() => {
     // Default values that shouldn't trigger form active state
     const defaultValues = {
-      assignment_method: 'round_robin'
+      assignment_method: 'round_robin',
+      project_id: ''
     };
     
     const hasFormData = formData.rule_name.trim().length > 0 ||
       formData.description.trim().length > 0 ||
-      (formData.assignment_method !== defaultValues.assignment_method);
+      (formData.assignment_method !== defaultValues.assignment_method) ||
+      (formData.project_id !== defaultValues.project_id && formData.project_id !== null);
     
     const hasSelections = selectedManagers.length > 0 ||
       selectedIndividualAgents.length > 0 ||
@@ -114,7 +122,8 @@ export default function CreateAssignmentRule() {
       setFormData({
         rule_name: '',
         description: '',
-        assignment_method: 'round_robin'
+        assignment_method: 'round_robin',
+        project_id: ''
       });
       setSelectedManagers([]);
       setSelectedIndividualAgents([]);
@@ -200,21 +209,40 @@ export default function CreateAssignmentRule() {
     }
   }, [ruleId, profile?.organization_id, loadRuleData]);
 
+  const loadProjects = useCallback(async () => {
+    if (!profile) return;
+    
+    try {
+      setLoadingProjects(true);
+      const fetchedProjects = await ProjectService.getProjects(profile);
+      setProjects(fetchedProjects);
+    } catch (error) {
+      console.error('Error loading projects:', error);
+    } finally {
+      setLoadingProjects(false);
+    }
+  }, [profile]);
+
   useEffect(() => {
     if (profile?.organization_id) {
       fetchManagers();
+      loadProjects();
     }
     // Load available algorithms
     setAvailableAlgorithms(RuleManagementService.getAvailableAlgorithms());
-  }, [profile?.organization_id, fetchManagers]);
+  }, [profile?.organization_id, fetchManagers, loadProjects]);
 
   useEffect(() => {
     if (rule) {
       setFormData({
         rule_name: rule.rule_name,
         description: rule.description || '',
-        assignment_method: rule.assignment_method || 'round_robin'
+        assignment_method: rule.assignment_method || 'round_robin',
+        project_id: rule.project_id || ''
       });
+      
+      // Reset project ref when loading rule (so auto-populate works if project changes)
+      previousProjectIdRef.current = rule.project_id || null;
       
       // For edit mode, we need to determine which agents came from managers
       // For now, we'll treat all agents as individual agents in edit mode
@@ -222,8 +250,65 @@ export default function CreateAssignmentRule() {
       const agentIds = rule.assignment_rule_agents.map(agent => agent.agent_id);
       setSelectedIndividualAgents(agentIds);
       setSelectedManagers([]); // Reset managers for edit mode
+    } else {
+      // Reset project ref when creating new rule
+      previousProjectIdRef.current = null;
     }
   }, [rule]);
+
+  // Auto-populate agents when project is selected (only on initial selection)
+  const previousProjectIdRef = useRef<string | null>(null);
+  useEffect(() => {
+    const loadProjectAgents = async () => {
+      if (!formData.project_id || !profile) {
+        previousProjectIdRef.current = formData.project_id;
+        return;
+      }
+
+      // Only auto-populate if project was just selected (not already selected)
+      if (previousProjectIdRef.current === formData.project_id) {
+        return;
+      }
+
+      try {
+        const projectAgents = await ProjectAgentService.getProjectAgents(formData.project_id);
+        const agentIds = projectAgents
+          .filter(pa => pa.is_active)
+          .map(pa => pa.agent_id);
+
+        if (agentIds.length > 0) {
+          // Get all available agents to find their IDs
+          const allAgents = await RuleManagementService.getAvailableAgents(profile.organization_id!);
+          const projectAgentDetails = allAgents.filter(agent => agentIds.includes(agent.id));
+
+          // Auto-select agents from project
+          // Only add agents that are not already selected
+          const agentsToAdd = projectAgentDetails
+            .filter(agent => !selectedIndividualAgents.includes(agent.id))
+            .map(agent => agent.id);
+
+          if (agentsToAdd.length > 0) {
+            setSelectedIndividualAgents(prev => [...prev, ...agentsToAdd]);
+            
+            // Show info message
+            void Swal.fire({
+              title: 'Agents Auto-Selected',
+              html: `${agentsToAdd.length} agent${agentsToAdd.length !== 1 ? 's' : ''} from this project ${agentsToAdd.length !== 1 ? 'have' : 'has'} been automatically added to the rule.`,
+              icon: 'info',
+              timer: 3000,
+              showConfirmButton: false
+            });
+          }
+        }
+      } catch (error) {
+        console.error('Error loading project agents:', error);
+      } finally {
+        previousProjectIdRef.current = formData.project_id;
+      }
+    };
+
+    loadProjectAgents();
+  }, [formData.project_id, profile, selectedIndividualAgents]);
 
   // Update available individual agents when managers are selected
   useEffect(() => {
@@ -391,7 +476,8 @@ export default function CreateAssignmentRule() {
         await RuleManagementService.updateRule(rule.id, {
           rule_name: formData.rule_name,
           description: formData.description,
-          assignment_method: formData.assignment_method
+          assignment_method: formData.assignment_method,
+          project_id: formData.project_id || null
         });
 
         // Only update agents if there are changes in selection
@@ -434,7 +520,8 @@ export default function CreateAssignmentRule() {
           formData.description,
           selectedManagers,
           selectedIndividualAgents,
-          formData.assignment_method
+          formData.assignment_method,
+          formData.project_id || null
         );
 
         await Swal.fire({
@@ -565,6 +652,51 @@ export default function CreateAssignmentRule() {
               />
               {ruleErrors.description && (
                 <p id="description-error" className="mt-2 text-xs text-error" role="alert">{ruleErrors.description}</p>
+              )}
+            </div>
+
+            {/* Project Selection */}
+            <div>
+              <label htmlFor="project_id" className="block text-sm font-semibold text-neutral-900 mb-2">
+                Project <span className="text-neutral-500 font-normal">(Optional)</span>
+              </label>
+              {loadingProjects ? (
+                <div className="flex items-center justify-center py-8 border border-neutral-300 rounded-lg bg-neutral-50">
+                  <div className="animate-spin rounded-full h-6 w-6 border-2 border-primary-200 border-t-primary"></div>
+                  <span className="ml-3 text-sm text-neutral-600">Loading projects...</span>
+                </div>
+              ) : (
+                <select
+                  id="project_id"
+                  value={formData.project_id || ''}
+                  onChange={(e) => {
+                    const projectId = e.target.value || null;
+                    setFormData(prev => ({ ...prev, project_id: projectId }));
+                  }}
+                  className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                >
+                  <option value="">Select a project (optional)</option>
+                  {projects.map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <p className="mt-2 text-xs text-neutral-500">
+                <i className="fas fa-info-circle mr-1"></i>
+                Selecting a project will automatically add agents assigned to that project to this rule. Agents will also get access to view this project in deal stages.
+              </p>
+              {formData.project_id && (
+                <div className="mt-2 p-3 bg-info-light rounded-lg border border-info/20">
+                  <div className="flex items-start space-x-2">
+                    <i className="fas fa-check-circle text-info mt-0.5"></i>
+                    <div className="text-xs text-neutral-700">
+                      <p className="font-medium">Project-linked rule</p>
+                      <p>Agents in this rule will automatically get access to the selected project.</p>
+                    </div>
+                  </div>
+                </div>
               )}
             </div>
 

@@ -2,14 +2,30 @@ import { useState, useEffect } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { ProjectService } from '../../services/projectService'
+import { ProjectAgentService } from '../../services/projectAgentService'
 import type { Project } from '../../types/project'
 import Swal from 'sweetalert2'
 import { formatDate } from '../../utils/dateFormat'
 
+interface ProjectAgent {
+  id: string
+  agent_id: string
+  is_active: boolean
+  users: {
+    id: string
+    name: string
+    email: string
+  }
+}
+
+interface ProjectWithAgents extends Project {
+  agents?: ProjectAgent[]
+}
+
 export default function Projects() {
   const navigate = useNavigate()
   const { data: profile, loading: profileLoading } = useProfile()
-  const [projects, setProjects] = useState<Project[]>([])
+  const [projects, setProjects] = useState<ProjectWithAgents[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [searchParams] = useSearchParams()
@@ -28,16 +44,30 @@ export default function Projects() {
       setError(null)
       const organizationId = searchParams.get('organization')
 
+      let data: Project[]
       if (profile.role === 'administrator') {
         if (!organizationId) {
           throw new Error('Organization ID not found')
         }
-        const data = await ProjectService.getProjectsForOrganizationId(organizationId)
-        setProjects(data)
+        data = await ProjectService.getProjectsForOrganizationId(organizationId)
       } else {
-        const data = await ProjectService.getProjects(profile)
-        setProjects(data)
+        data = await ProjectService.getProjects(profile)
       }
+
+      // Fetch agents for each project
+      const projectsWithAgents = await Promise.all(
+        data.map(async (project) => {
+          try {
+            const agents = await ProjectAgentService.getProjectAgentsWithDetails(project.id)
+            return { ...project, agents }
+          } catch (err) {
+            console.error(`Error fetching agents for project ${project.id}:`, err)
+            return { ...project, agents: [] }
+          }
+        })
+      )
+
+      setProjects(projectsWithAgents)
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to fetch projects'
       setError(errorMessage)
@@ -254,6 +284,34 @@ export default function Projects() {
                   <span>{project.number_of_plots} plots (Grid: {project.number_of_plots}×{project.number_of_plots})</span>
                 </div>
               </div>
+
+              {/* Assigned Agents Section */}
+              {project.agents && project.agents.length > 0 && (
+                <div className="mt-4 pt-4 border-t border-neutral-200">
+                  <div className="mb-2">
+                    <h4 className="text-xs font-medium text-neutral-700 mb-2 flex items-center">
+                      <i className="fas fa-users text-primary text-xs mr-1.5"></i>
+                      Assigned Agents ({project.agents.length})
+                    </h4>
+                    <div className="flex flex-wrap gap-2">
+                      {project.agents.slice(0, 5).map((agent) => (
+                        <div
+                          key={agent.id}
+                          className="h-7 px-2 py-1 bg-white text-neutral-700 text-xs rounded border border-neutral-300 flex items-center justify-center overflow-hidden shadow-sm min-w-0"
+                          title={agent.users.name}
+                        >
+                          <span className="truncate">{agent.users.name}</span>
+                        </div>
+                      ))}
+                      {project.agents.length > 5 && (
+                        <div className="h-7 px-2 py-1 bg-neutral-100 text-neutral-600 text-xs rounded border border-neutral-300 flex items-center justify-center">
+                          +{project.agents.length - 5} more
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
 
               <div className="mt-4 pt-4 border-t border-neutral-200">
                 <div className="flex items-center justify-between text-xs text-neutral-500">
