@@ -419,6 +419,7 @@ export class QuotationExpiryService {
     leadId: string,
     quotationEventId: string,
     releasedUnits: string[],
+    releasedUnitsWithProject: Array<{ unitName: string; unitId: string; projectId: string | null; projectName: string | null }>,
     expiryDate: string,
     failedUnits: string[] = [],
     alreadySoldUnits: string[] = [],
@@ -452,9 +453,14 @@ export class QuotationExpiryService {
 
       const formattedExpiryDate = formatDate(expiryDate)
       let description = `Quotation expired on ${formattedExpiryDate}.`
-      
+
       if (releasedUnits.length > 0) {
-        description += ` Units released from hold: ${releasedUnits.join(', ')}.`
+        // Format units with project names for description
+        const unitDescriptions = releasedUnitsWithProject.map((unit: { unitName: string; projectName: string | null }) => {
+          const projectInfo = unit.projectName ? ` (${unit.projectName})` : ''
+          return `${unit.unitName}${projectInfo}`
+        })
+        description += ` Units released from hold: ${unitDescriptions.join(', ')}.`
       }
       
       if (alreadyReleasedUnits.length > 0) {
@@ -483,7 +489,7 @@ export class QuotationExpiryService {
           expired_quotation_event_id: quotationEventId,
           expiry_date: expiryDate,
           released_units: releasedUnits,
-          released_units_with_project: releasedUnitsWithProject.map(unit => ({
+          released_units_with_project: releasedUnitsWithProject.map((unit: { unitName: string; unitId: string; projectId: string | null; projectName: string | null }) => ({
             unit_name: unit.unitName,
             unit_id: unit.unitId,
             project_id: unit.projectId,
