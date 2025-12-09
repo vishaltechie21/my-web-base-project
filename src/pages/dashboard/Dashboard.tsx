@@ -380,6 +380,9 @@ function StatCard({ title, value, icon, onClick, isActive }: {
   isActive?: boolean
 }) {
 
+  // Check if icon is an image path (starts with / or contains .svg/.png/.jpg)
+  const isImageIcon = icon.startsWith('/') || icon.includes('.svg') || icon.includes('.png') || icon.includes('.jpg')
+
   return (
     <div
       className={`bg-background-secondary p-6 rounded-lg shadow-lg border transition-all duration-200 ${isActive
@@ -392,7 +395,15 @@ function StatCard({ title, value, icon, onClick, isActive }: {
     >
       <div className="flex items-center">
         <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
-          <i className={`${icon} text-xl text-primary`}></i>
+          {isImageIcon ? (
+            <img 
+              src={icon.startsWith('/') ? icon : `/${icon}`} 
+              alt={title} 
+              className="w-6 h-6 object-contain"
+            />
+          ) : (
+            <i className={`${icon} text-xl text-primary`}></i>
+          )}
         </div>
         <div>
           <p className="text-sm font-medium text-neutral-600">{title}</p>
@@ -1164,7 +1175,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
           <StatCard
             title="Total Agents"
             value={(managerTeamMembers?.length || agentCount || 0).toLocaleString()}
-            icon="fas fa-user-tie"
+            icon="/total-agents.svg"
             onClick={() => {
               setActiveCard?.('agents')
               navigateTo('/manager/my-team')
