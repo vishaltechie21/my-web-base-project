@@ -1404,7 +1404,7 @@ export default function Leads() {
   }, [searchTerm, leadSourceFilter, zohoFilters])
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex h-screen ">
       {/* Filter Sidebar */}
       {showZohoFilters && (
         <div 
@@ -1427,7 +1427,7 @@ export default function Leads() {
       )}
 
       {/* Main Content */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 ">
       {/* Permission Check */}
       {profileLoading ? (
         <div className="flex items-center justify-center min-h-[400px]">
