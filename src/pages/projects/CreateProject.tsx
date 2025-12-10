@@ -4,7 +4,10 @@ import { useProfile } from '../../hooks/useProfile'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { ProjectService } from '../../services/projectService'
+import { ProjectAgentService } from '../../services/projectAgentService'
+import { RuleManagementService } from '../../services/ruleManagementService'
 import type { CreateProjectData, CreateBlockData } from '../../types/project'
+import type { Agent } from '../../types/assignment'
 import { NumberInput } from '../../components/NumberInput'
 import Swal from 'sweetalert2'
 
@@ -36,6 +39,11 @@ export default function CreateProject() {
   const [hasFormChanges, setHasFormChanges] = useState(false)
   const pendingNavigationRef = useRef<{ to: string; options?: any } | null>(null)
 
+  // State for agent assignments
+  const [availableAgents, setAvailableAgents] = useState<Agent[]>([])
+  const [assignedAgentIds, setAssignedAgentIds] = useState<string[]>([])
+  const [loadingAgents, setLoadingAgents] = useState(false)
+
   const totalBlockPlots = blocks.reduce((sum, block) => sum + block.number_of_plots, 0)
   const remainingPlots = Math.max(formData.number_of_plots - totalBlockPlots, 0)
   const hasBlocks = blocks.length > 0
@@ -64,6 +72,27 @@ export default function CreateProject() {
     const cols = Math.ceil(numPlots / rows)
     return { rows, cols }
   }
+
+  const loadAgents = useCallback(async () => {
+    if (!profile?.organization_id) return
+
+    try {
+      setLoadingAgents(true)
+      // Load available agents
+      const agents = await RuleManagementService.getAvailableAgents(profile.organization_id)
+      setAvailableAgents(agents)
+    } catch (error) {
+      console.error('Error loading agents:', error)
+    } finally {
+      setLoadingAgents(false)
+    }
+  }, [profile?.organization_id])
+
+  useEffect(() => {
+    if (!profileLoading && profile) {
+      loadAgents()
+    }
+  }, [profile, profileLoading, loadAgents])
 
   // Auto-calculate grid dimensions for blocks when number_of_plots changes
   const handleBlockNumberPlotsChange = (value: number) => {
@@ -389,6 +418,22 @@ export default function CreateProject() {
         profile
       )
 
+      // Save agent assignments
+      if (assignedAgentIds.length > 0) {
+        try {
+          await ProjectAgentService.assignAgentsToProject(project.id, assignedAgentIds, profile)
+        } catch (error) {
+          console.error('Error saving agent assignments:', error)
+          // Don't throw - project was created successfully, agent assignment can be retried
+          void Swal.fire({
+            title: 'Warning',
+            html: 'Project created successfully, but there was an issue saving agent assignments. You can assign agents later from the project edit page.',
+            icon: 'warning',
+            confirmButtonText: 'OK'
+          })
+        }
+      }
+
       setFormSubmitted(true)
       setHasFormChanges(false)
 
@@ -451,7 +496,8 @@ export default function CreateProject() {
       formData.address.trim() !== '' ||
       formData.number_of_plots > 0 ||
       hasBlocks ||
-      blockFormHasChanges
+      blockFormHasChanges ||
+      assignedAgentIds.length > 0
     )
   }
 
@@ -1111,51 +1157,6 @@ export default function CreateProject() {
                         {blockFormErrors.grid_cols && <p className="text-xs text-error mt-1">{blockFormErrors.grid_cols}</p>}
                       </div>
 
-                      <div className="md:col-span-2">
-                        <label className="block text-sm font-medium text-neutral-700 mb-1">
-                          Unit Number Series Starts From
-                        </label>
-                        <input
-                          type="text"
-                          value={blockForm.plot_number_series_start || ''}
-                          onChange={(e) => {
-                            const val = e.target.value
-                            if (val.length <= MAX_UNIT_SERIES_LENGTH) {
-                              handleBlockFieldChange('plot_number_series_start', val)
-                              // Show error if limit reached
-                              if (val.length === MAX_UNIT_SERIES_LENGTH) {
-                                setBlockFormErrors(prev => ({ ...prev, plot_number_series_start: `You have reached the maximum character limit for the unit series (${MAX_UNIT_SERIES_LENGTH} characters)` }))
-                              } else {
-                                // Clear error if below limit
-                                setBlockFormErrors(prev => {
-                                  const newErrors = { ...prev }
-                                  delete newErrors.plot_number_series_start
-                                  return newErrors
-                                })
-                              }
-                            }
-                          }}
-                          className="w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
-                          placeholder="e.g., A-1, B-101"
-                          disabled={!formData.number_of_plots}
-                          onBlur={(e) => {
-                            const value = e.target.value
-                            if (value.length >= MAX_UNIT_SERIES_LENGTH) {
-                              setBlockFormErrors(prev => ({ ...prev, plot_number_series_start: `You have reached the maximum character limit for the unit series (${MAX_UNIT_SERIES_LENGTH} characters)` }))
-                            } else {
-                              setBlockFormErrors(prev => {
-                                const newErrors = { ...prev }
-                                delete newErrors.plot_number_series_start
-                                return newErrors
-                              })
-                            }
-                          }}
-                        />
-                        {blockFormErrors.plot_number_series_start && (
-                          <p className="text-xs text-error mt-1">{blockFormErrors.plot_number_series_start}</p>
-                        )}
-                      </div>
-
                       <div className="md:col-span-2 flex flex-wrap gap-3">
                         <button
                           type="button"
@@ -1186,7 +1187,6 @@ export default function CreateProject() {
                               <h4 className="text-base font-semibold text-neutral-900">{block.name}</h4>
                               <p className="text-sm text-neutral-600">
                                 {block.number_of_plots} units • Grid {block.grid_rows}×{block.grid_cols}
-                                {block.plot_number_series_start ? ` • Series starts from ${block.plot_number_series_start}` : ''}
                               </p>
                             </div>
                             <button
@@ -1203,6 +1203,85 @@ export default function CreateProject() {
                     </div>
                   )}
                 </div>
+              </div>
+
+              {/* Assigned Agents Section */}
+              <div className="mt-8 pt-6 border-t border-neutral-200">
+                <div className="mb-4">
+                  <h3 className="text-lg font-semibold text-neutral-900 flex items-center mb-1">
+                    <i className="fas fa-users text-primary mr-3"></i>
+                    Assigned Agents
+                  </h3>
+                  <p className="text-sm text-neutral-600 ml-8">
+                    Select agents who can view and select this project in deal stages. Agents can also be assigned via assignment rules.
+                  </p>
+                </div>
+
+                {loadingAgents ? (
+                  <div className="flex items-center justify-center py-8">
+                    <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary-200 border-t-primary"></div>
+                    <span className="ml-3 text-sm text-neutral-600">Loading agents...</span>
+                  </div>
+                ) : (
+                  <div className="border border-neutral-300 rounded-lg bg-neutral-50 p-4 max-h-64 overflow-y-auto">
+                    {availableAgents.length === 0 ? (
+                      <p className="text-center text-neutral-500 py-4 text-sm">
+                        No agents available in your organization
+                      </p>
+                    ) : (
+                      <div className="space-y-3">
+                        {availableAgents.map((agent) => (
+                          <label
+                            key={agent.id}
+                            className="flex items-center space-x-3 p-3 hover:bg-white rounded-lg cursor-pointer transition-colors"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={assignedAgentIds.includes(agent.id)}
+                              onChange={(e) => {
+                                if (e.target.checked) {
+                                  setAssignedAgentIds(prev => [...prev, agent.id])
+                                  setHasFormChanges(true)
+                                } else {
+                                  setAssignedAgentIds(prev => prev.filter(id => id !== agent.id))
+                                  setHasFormChanges(true)
+                                }
+                              }}
+                              className="h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded flex-shrink-0"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <div className="text-sm font-medium text-neutral-900 truncate">
+                                <i className="fas fa-user mr-2 text-info"></i>
+                                {agent.name}
+                              </div>
+                              <div className="text-xs text-neutral-500 truncate">{agent.email}</div>
+                            </div>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {assignedAgentIds.length > 0 && (
+                  <div className="mt-4 bg-primary-50 p-4 rounded-lg border border-primary-200">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h4 className="text-sm font-medium text-primary-900">Assignment Summary</h4>
+                        <div className="mt-1 text-xs text-primary-700">
+                          <p className="font-medium">{assignedAgentIds.length} agent{assignedAgentIds.length !== 1 ? 's' : ''} will be assigned to this project</p>
+                          <p className="mt-1">These agents will be able to see and select this project in deal stages.</p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-lg font-bold text-primary-900">
+                          {assignedAgentIds.length}
+                        </div>
+                        <div className="text-xs text-primary-600">Agents</div>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Form Actions */}

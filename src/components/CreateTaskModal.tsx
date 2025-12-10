@@ -103,6 +103,18 @@ export default function CreateTaskModal({
   const [dueDateError, setDueDateError] = useState<string | null>(null)
   const [dueTimeError, setDueTimeError] = useState<string | null>(null)
   const [taskPriorityError, setTaskPriorityError] = useState<string | null>(null)
+  
+  // Real-time current time state that updates every minute to keep time options fresh
+  const [currentTime, setCurrentTime] = useState(new Date())
+
+  // Update current time every minute to keep time options fresh
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setCurrentTime(new Date())
+    }, 60000) // Update every minute
+
+    return () => clearInterval(interval)
+  }, [])
 
   // Check if form has any input data
   const hasFormData = Boolean(
@@ -134,13 +146,44 @@ export default function CreateTaskModal({
     return `${hours}:${minutes}`
   }
 
-  // Get minimum time (current time + 30 minutes) in HH:MM format
+  // Get minimum time (current time + 32 minutes) in HH:MM format
+  // Uses currentTime state to ensure real-time updates
   const getMinimumTime = () => {
-    const now = new Date()
-    const minTime = new Date(now.getTime() + 30 * 60 * 1000) // Add 30 minutes
+    const now = currentTime
+    const minTime = new Date(now.getTime() + 32 * 60 * 1000) // Add 32 minutes
     const hours = String(minTime.getHours()).padStart(2, '0')
     const minutes = String(minTime.getMinutes()).padStart(2, '0')
     return { hours: minTime.getHours(), minutes: minTime.getMinutes(), timeString: `${hours}:${minutes}` }
+  }
+  
+  // Get valid minutes for a given hour - shows minutes starting from 32 minutes from now
+  // Uses currentTime state for real-time updates
+  // The first option (32 minutes) will be accepted by validation
+  const getValidMinutes = (selectedHour: number, isToday: boolean, dateStr?: string) => {
+    // If it's not today (future date), all minutes are valid
+    if (!isToday) {
+      return Array.from({ length: 60 }, (_, i) => i)
+    }
+    
+    // For today (or when no date is selected, assume today), apply 32-minute minimum
+    const now = currentTime
+    const minTime32 = new Date(now.getTime() + 32 * 60 * 1000) // 32 minutes from now
+    const minHour = minTime32.getHours()
+    const minMinute = minTime32.getMinutes()
+    
+    // If selected hour is before minimum hour, no valid minutes
+    if (selectedHour < minHour) {
+      return []
+    }
+    
+    // If selected hour is after minimum hour, all minutes are valid
+    if (selectedHour > minHour) {
+      return Array.from({ length: 60 }, (_, i) => i)
+    }
+    
+    // If selected hour equals minimum hour, show minutes >= minMinute (32 minutes from now)
+    // This ensures the first option shown is always valid and accepted
+    return Array.from({ length: 60 - minMinute }, (_, i) => i + minMinute)
   }
 
   // Check if the selected due date is today
@@ -397,10 +440,13 @@ export default function CreateTaskModal({
           meetingDateTime.setHours(hours, minutes, 0, 0)
           const now = new Date()
           
-          // Only apply 30-minute minimum if the selected date is today
+          // Only apply 32-minute minimum if the selected date is today
           const isToday = isMeetingTodaySelected()
           if (isToday) {
-            const minTime = new Date(now.getTime() + 30 * 60 * 1000) // Current time + 30 minutes
+            const minTime = new Date(currentTime.getTime() + 32 * 60 * 1000) // Current time + 32 minutes
+            // Round to nearest minute to avoid millisecond precision issues
+            minTime.setSeconds(0, 0)
+            meetingDateTime.setSeconds(0, 0)
 
             if (meetingDateTime < minTime) {
               setMeetingTimeError('Meeting time must be at least 30 minutes from now.')
@@ -433,12 +479,15 @@ export default function CreateTaskModal({
         meetingDateTime.setHours(hours, minutes, 0, 0)
         const now = new Date()
         
-        // Only apply 30-minute minimum if the selected date is today
+        // Only apply 32-minute minimum if the selected date is today
         const isToday = isMeetingTodaySelected() || (!formData.meeting_date)
         if (isToday) {
-          const minTime = new Date(now.getTime() + 30 * 60 * 1000) // Current time + 30 minutes
+          const minTime = new Date(currentTime.getTime() + 32 * 60 * 1000) // Current time + 32 minutes
+          // Round to nearest minute to avoid millisecond precision issues
+          minTime.setSeconds(0, 0)
+          meetingDateTime.setSeconds(0, 0)
 
-          // Check if selected time is at least 30 minutes in the future
+          // Check if selected time is at least 32 minutes in the future
           if (meetingDateTime < minTime) {
             const minTimeObj = getMinimumTime()
             const safeValue = minTimeObj.timeString
@@ -507,17 +556,28 @@ export default function CreateTaskModal({
 
     if (field === 'due_time' && finalValue) {
       const [hours, minutes] = finalValue.split(':').map(Number)
-      const baseDate = formData.due_date ? new Date(formData.due_date) : new Date()
-      const dueDateTime = new Date(baseDate)
-      dueDateTime.setHours(hours, minutes, 0, 0)
-      const now = new Date()
       
-      // Only apply 30-minute minimum if the selected date is today
+      // Properly create date object from date string (YYYY-MM-DD format)
+      let dueDateTime: Date
+      if (formData.due_date) {
+        // Parse the date string properly to avoid timezone issues
+        const [year, month, day] = formData.due_date.split('-').map(Number)
+        dueDateTime = new Date(year, month - 1, day, hours, minutes, 0, 0)
+      } else {
+        // If no date selected, use today
+        const now = new Date()
+        dueDateTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes, 0, 0)
+      }
+      
+      // Only apply 32-minute minimum if the selected date is today
       const isToday = isTodaySelected() || (!formData.due_date)
       if (isToday) {
-        const minTime = new Date(now.getTime() + 30 * 60 * 1000) // Current time + 30 minutes
+        const minTime = new Date(currentTime.getTime() + 32 * 60 * 1000) // Current time + 32 minutes
+        // Round to nearest minute to avoid millisecond precision issues
+        minTime.setSeconds(0, 0)
+        dueDateTime.setSeconds(0, 0)
 
-        // Check if selected time is at least 30 minutes in the future
+        // Check if selected time is at least 32 minutes in the future (>= 32 minutes)
         if (dueDateTime < minTime) {
           const minTimeObj = getMinimumTime()
           const safeValue = minTimeObj.timeString
@@ -530,7 +590,7 @@ export default function CreateTaskModal({
         }
       } else {
         // For future dates, just check it's not in the past
-        if (dueDateTime < now) {
+        if (dueDateTime < currentTime) {
           const minTimeObj = getMinimumTime()
           const safeValue = minTimeObj.timeString
           setDueTimeError('Due time cannot be in the past.')
@@ -584,7 +644,10 @@ export default function CreateTaskModal({
       const meetingDateTime = new Date(baseDate)
       meetingDateTime.setHours(hours, minutes, 0, 0)
       const now = new Date()
-      const minTime = new Date(now.getTime() + 30 * 60 * 1000) // Current time + 30 minutes
+      const minTime = new Date(currentTime.getTime() + 32 * 60 * 1000) // Current time + 32 minutes
+      // Round to nearest minute to avoid millisecond precision issues
+      minTime.setSeconds(0, 0)
+      meetingDateTime.setSeconds(0, 0)
 
       if (meetingDateTime < minTime) {
         const minTimeObj = getMinimumTime()
@@ -709,10 +772,13 @@ export default function CreateTaskModal({
           meetingDateTime.setHours(hours, minutes, 0, 0)
           const now = new Date()
           
-          // Only apply 30-minute minimum if the selected date is today
+          // Only apply 32-minute minimum if the selected date is today
           const isToday = isMeetingTodaySelected()
           if (isToday) {
-            const minTime = new Date(now.getTime() + 30 * 60 * 1000) // Current time + 30 minutes
+            const minTime = new Date(currentTime.getTime() + 32 * 60 * 1000) // Current time + 32 minutes
+            // Round to nearest minute to avoid millisecond precision issues
+            minTime.setSeconds(0, 0)
+            meetingDateTime.setSeconds(0, 0)
 
             if (meetingDateTime < minTime) {
               setMeetingTimeError('Meeting time must be at least 30 minutes from now.')
@@ -750,10 +816,13 @@ export default function CreateTaskModal({
         dueDateTime.setHours(hours, minutes, 0, 0)
         const now = new Date()
         
-        // Only apply 30-minute minimum if the selected date is today
+        // Only apply 32-minute minimum if the selected date is today
         const isToday = isTodaySelected()
         if (isToday) {
-          const minTime = new Date(now.getTime() + 30 * 60 * 1000) // Current time + 30 minutes
+          const minTime = new Date(currentTime.getTime() + 32 * 60 * 1000) // Current time + 32 minutes
+          // Round to nearest minute to avoid millisecond precision issues
+          minTime.setSeconds(0, 0)
+          dueDateTime.setSeconds(0, 0)
 
           if (dueDateTime < minTime) {
             setDueTimeError('Due time must be at least 30 minutes from now.')
@@ -771,10 +840,15 @@ export default function CreateTaskModal({
       }
     } else if (formData.due_time) {
       const [hours, minutes] = formData.due_time.split(':').map(Number)
-      const dueDateTime = new Date()
-      dueDateTime.setHours(hours, minutes, 0, 0)
+      // Properly create date object - use today's date with selected time
       const now = new Date()
-      const minTime = new Date(now.getTime() + 30 * 60 * 1000) // Current time + 30 minutes
+      const dueDateTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes, 0, 0)
+      const minTime = new Date(currentTime.getTime() + 32 * 60 * 1000) // Current time + 32 minutes
+      // Round to nearest minute to avoid millisecond precision issues
+      minTime.setSeconds(0, 0)
+      dueDateTime.setSeconds(0, 0)
+      
+      // Check if selected time is at least 32 minutes in the future
       if (dueDateTime < minTime) {
         setDueTimeError('Due time must be at least 30 minutes from now.')
         setIsSubmitting(false)
@@ -1089,13 +1163,10 @@ export default function CreateTaskModal({
                                 required
                               >
                                 {(() => {
-                                  const minTime = getMinimumTime()
-                                  const minH = (!formData.meeting_date || isMeetingTodaySelected()) ? minTime.hours : -1
-                                  const curH = formData.meeting_time ? Number(formData.meeting_time.split(':')[0]) : (minH >= 0 ? minH : 0)
-                                  const start = ((!formData.meeting_date || isMeetingTodaySelected()) && curH === minH) ? minTime.minutes : 0
-                                  const arr:number[] = []
-                                  for (let m = start; m < 60; m++) arr.push(m)
-                                  return arr.map(m => <option key={m} value={String(m).padStart(2,'0')}>{String(m).padStart(2,'0')}</option>)
+                                  const isToday = isMeetingTodaySelected() || !formData.meeting_date
+                                  const selectedHour = formData.meeting_time ? Number(formData.meeting_time.split(':')[0]) : (isToday ? getMinimumTime().hours : 0)
+                                  const validMinutes = getValidMinutes(selectedHour, isToday, formData.meeting_date)
+                                  return validMinutes.map(m => <option key={m} value={String(m).padStart(2,'0')}>{String(m).padStart(2,'0')}</option>)
                                 })()}
                               </select>
                             </div>
@@ -1182,13 +1253,10 @@ export default function CreateTaskModal({
                                 }`}
                               >
                                 {(() => {
-                                  const minTime = getMinimumTime()
-                                  const minH = (!formData.due_date || isTodaySelected()) ? minTime.hours : -1
-                                  const curH = formData.due_time ? Number(formData.due_time.split(':')[0]) : (minH >= 0 ? minH : 0)
-                                  const start = ((!formData.due_date || isTodaySelected()) && curH === minH) ? minTime.minutes : 0
-                                  const arr:number[] = []
-                                  for (let m = start; m < 60; m++) arr.push(m)
-                                  return arr.map(m => <option key={m} value={String(m).padStart(2,'0')}>{String(m).padStart(2,'0')}</option>)
+                                  const isToday = isTodaySelected() || !formData.due_date
+                                  const selectedHour = formData.due_time ? Number(formData.due_time.split(':')[0]) : (isToday ? getMinimumTime().hours : 0)
+                                  const validMinutes = getValidMinutes(selectedHour, isToday, formData.due_date)
+                                  return validMinutes.map(m => <option key={m} value={String(m).padStart(2,'0')}>{String(m).padStart(2,'0')}</option>)
                                 })()}
                               </select>
                             </div>
@@ -1471,13 +1539,10 @@ export default function CreateTaskModal({
                           required
                         >
                           {(() => {
-                            const minTime = getMinimumTime()
-                            const minH = (!formData.meeting_date || isMeetingTodaySelected()) ? minTime.hours : -1
-                            const curH = formData.meeting_time ? Number(formData.meeting_time.split(':')[0]) : (minH >= 0 ? minH : 0)
-                            const start = ((!formData.meeting_date || isMeetingTodaySelected()) && curH === minH) ? minTime.minutes : 0
-                            const arr:number[] = []
-                            for (let m = start; m < 60; m++) arr.push(m)
-                            return arr.map(m => <option key={m} value={String(m).padStart(2,'0')}>{String(m).padStart(2,'0')}</option>)
+                            const isToday = isMeetingTodaySelected() || !formData.meeting_date
+                            const selectedHour = formData.meeting_time ? Number(formData.meeting_time.split(':')[0]) : (isToday ? getMinimumTime().hours : 0)
+                            const validMinutes = getValidMinutes(selectedHour, isToday, formData.meeting_date)
+                            return validMinutes.map(m => <option key={m} value={String(m).padStart(2,'0')}>{String(m).padStart(2,'0')}</option>)
                           })()}
                         </select>
                       </div>
@@ -1557,13 +1622,10 @@ export default function CreateTaskModal({
                           }`}
                         >
                           {(() => {
-                            const minTime = getMinimumTime()
-                            const minH = (!formData.due_date || isTodaySelected()) ? minTime.hours : -1
-                            const curH = formData.due_time ? Number(formData.due_time.split(':')[0]) : (minH >= 0 ? minH : 0)
-                            const start = ((!formData.due_date || isTodaySelected()) && curH === minH) ? minTime.minutes : 0
-                            const arr:number[] = []
-                            for (let m = start; m < 60; m++) arr.push(m)
-                            return arr.map(m => <option key={m} value={String(m).padStart(2,'0')}>{String(m).padStart(2,'0')}</option>)
+                            const isToday = isTodaySelected() || !formData.due_date
+                            const selectedHour = formData.due_time ? Number(formData.due_time.split(':')[0]) : (isToday ? getMinimumTime().hours : 0)
+                            const validMinutes = getValidMinutes(selectedHour, isToday, formData.due_date)
+                            return validMinutes.map(m => <option key={m} value={String(m).padStart(2,'0')}>{String(m).padStart(2,'0')}</option>)
                           })()}
                         </select>
                       </div>
