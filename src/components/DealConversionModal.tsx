@@ -288,7 +288,6 @@ export default function DealConversionModal({
                   <span className="inline-flex items-center px-3 py-1 rounded-full bg-neutral-200 text-neutral-700 text-sm font-medium">
                     {leadDisplayName}
                   </span>
-                  <span className="text-xs text-neutral-500">(Layout: Customer)</span>
                 </div>
               </div>
             )}

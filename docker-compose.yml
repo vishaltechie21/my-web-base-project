@@ -46,12 +46,24 @@ services:
     ports:
       - "3001:3001"
     restart: unless-stopped
+    # Load all environment variables from root .env file
+    # This automatically loads ALL variables from .env into the container
+    env_file:
+      - .env
     environment:
-      SUPABASE_URL: ${SUPABASE_URL}
-      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+      # Override/Set Docker-specific variables
       NODE_ENV: production
       PORT: 3001
-      CORS_ORIGIN: ${CORS_ORIGIN:-https://rushclick-crm-zzn8.onrender.com}
+      # Set defaults for variables that might not be in .env
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:80}
+      RENDER_URL: ${RENDER_URL:-http://localhost:80}
+      DEFAULT_COUNTRY_CODE: ${DEFAULT_COUNTRY_CODE:-${VITE_DEFAULT_COUNTRY_CODE:-91}}
+      USE_WEBHOOKS: ${USE_WEBHOOKS:-false}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-Maxpine CRM}
+      EMAIL_SERVICE_PROVIDER: ${EMAIL_SERVICE_PROVIDER:-smtp}
     depends_on:
       - web
     command: ["node", "custom-backend/dist/server.js"]

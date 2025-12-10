@@ -66,7 +66,7 @@ export default function LeadSourceStats({
       case 'website':
         return 'fas fa-globe'
       case 'import lead':
-        return 'fas fa-upload'
+        return 'fas fa-file-import'
       case 'ivr incoming':
         return 'fas fa-phone-volume'
       case 'other':

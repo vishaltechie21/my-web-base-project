@@ -1,5 +1,37 @@
 import dotenv from "dotenv";
-dotenv.config({ path: '../.env' }); 
+import { existsSync } from "fs";
+import { resolve } from "path";
+import { fileURLToPath } from "url";
+import { dirname } from "path";
+
+// Try to load .env file from project root (for local development)
+// In Docker, environment variables are loaded via docker-compose env_file
+// Supports both dev mode (server.ts) and production mode (dist/server.js)
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = dirname(__filename);
+
+// Try multiple possible paths for .env file
+const possiblePaths = [
+  resolve(__dirname, '../../.env'),  // Production: custom-backend/dist/ -> root
+  resolve(__dirname, '../.env'),     // Dev: custom-backend/ -> root
+  resolve(process.cwd(), '.env'),     // Fallback: current working directory
+];
+
+let envPath: string | null = null;
+for (const path of possiblePaths) {
+  if (existsSync(path)) {
+    envPath = path;
+    break;
+  }
+}
+
+if (envPath) {
+  dotenv.config({ path: envPath });
+} else {
+  // In Docker/production, env vars are already set via environment
+  // dotenv.config() will use process.env values if file doesn't exist
+  dotenv.config();
+} 
 
 import express from 'express';
 import cors from 'cors';
@@ -31,6 +63,7 @@ import hrmsDashboardRoutes from './src/routes/hrmsDashboard.js';
 import performanceRoutes from './src/routes/performance.js';
 import onboardingRoutes from './src/routes/onboarding.js';
 import offboardingRoutes from './src/routes/offboarding.js';
+import { QuotationExpiryService } from './src/services/quotationExpiryService.js';
 
 const app = express();
 const server = http.createServer(app);
@@ -562,6 +595,12 @@ server.listen(SERVER_CONFIG.PORT, () => {
   console.log(`Maxpine CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
   console.log(`Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
   console.log(`Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
+  
+  // Set Socket.IO instance for quotation expiry service
+  QuotationExpiryService.setSocketIO(io);
+  
+  // Start quotation expiry scheduled check
+  QuotationExpiryService.startScheduledCheck();
   
   // Start keep-alive service for Render free tier (with delay to avoid 502 errors)
   if (process.env.NODE_ENV === 'production') {

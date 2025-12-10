@@ -998,7 +998,7 @@ export default function Organizations() {
           <div className="flex items-center space-x-2 sm:space-x-3">
             <div className="rounded-lg sm:rounded-xl bg-white px-3 sm:px-4 py-2 shadow-sm ring-1 ring-neutral-200">
               <div className="text-xs sm:text-sm font-medium text-neutral-900">
-                {organizations.length} {organizations.length === 1 ? 'Organization' : 'Organizations'}
+                {activeOrganizationsCount} {activeOrganizationsCount === 1 ? 'Organization' : 'Organizations'}
               </div>
               <div className="text-xs text-neutral-500">Total Active</div>
             </div>
