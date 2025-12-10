@@ -5,12 +5,15 @@ import { LeaveService } from '../../services/leaveService'
 import { EmployeeService } from '../../services/employeeService'
 import { LeavePolicyService } from '../../services/leavePolicyService'
 import { LeaveBalanceService } from '../../services/leaveBalanceService'
+import { HolidayService } from '../../services/holidayService'
 import { supabase } from '../../../supabase/lib/supabase'
-import type { LeaveRequest, LeaveType, LeaveBalance } from '../../types/hrms'
+import type { LeaveRequest, LeaveType, LeaveBalance, LeaveRequestStatus, Holiday, CreateHolidayData } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import Swal from 'sweetalert2'
 import { getLeaveBalanceMetrics } from '../../utils/leaveBalanceMetrics'
 import Loader from '../../components/Loader'
+import { validateInputLength } from '../../utils/inputSanitizers'
+import { format, startOfMonth, endOfMonth, eachDayOfInterval, isSameMonth, isSameDay, addMonths, subMonths, startOfWeek, endOfWeek, parseISO, isWithinInterval } from 'date-fns'
 
 export default function Leaves() {
   const { data: profile } = useProfile()
@@ -28,6 +31,8 @@ export default function Leaves() {
     end_date: '',
     reason: ''
   })
+
+  const [refreshKey, setRefreshKey] = useState(0)
 
   const currentYear = new Date().getFullYear()
 
@@ -117,7 +122,7 @@ export default function Leaves() {
           if (profile.role === 'agent' || profile.role === 'manager' || profile.role === 'other') {
             const balanceService = new LeaveBalanceService(profile)
             let balanceResponse = await balanceService.calculateLeaveBalance(profile.id, currentYear)
-            
+
             // If no balances found, auto-initialize them based on active leave types
             if (balanceResponse.success && balanceResponse.data) {
               if (balanceResponse.data.length === 0 && organizationId) {
@@ -127,7 +132,7 @@ export default function Leaves() {
                   organizationId,
                   currentYear
                 )
-                
+
                 if (initResponse.success) {
                   // Reload balances after initialization
                   balanceResponse = await balanceService.calculateLeaveBalance(profile.id, currentYear)
@@ -146,7 +151,7 @@ export default function Leaves() {
                 const activeLeaveTypes = types.filter((lt) => lt.is_active)
                 const balanceTypeIds = new Set(balanceResponse.data.map((b) => b.leave_type_id))
                 const missingTypes = activeLeaveTypes.filter((lt) => !balanceTypeIds.has(lt.id))
-                
+
                 // If there are new leave types without balances, initialize them
                 if (missingTypes.length > 0 && organizationId) {
                   // Create balances for missing leave types
@@ -158,7 +163,7 @@ export default function Leaves() {
                       .eq('leave_type_id', leaveType.id)
                       .eq('year', currentYear)
                       .single()
-                    
+
                     if (!existing) {
                       await supabase.from('leave_balances').insert({
                         user_id: profile.id,
@@ -170,7 +175,7 @@ export default function Leaves() {
                       })
                     }
                   }
-                  
+
                   // Reload balances after adding missing ones
                   balanceResponse = await balanceService.calculateLeaveBalance(profile.id, currentYear)
                   if (balanceResponse.success && balanceResponse.data) {
@@ -188,7 +193,7 @@ export default function Leaves() {
                   organizationId,
                   currentYear
                 )
-                
+
                 if (initResponse.success) {
                   balanceResponse = await balanceService.calculateLeaveBalance(profile.id, currentYear)
                   if (balanceResponse.success && balanceResponse.data) {
@@ -216,17 +221,69 @@ export default function Leaves() {
     }
 
     loadData()
-  }, [currentYear, profile, filteredTeamMemberId])
+  }, [currentYear, profile, filteredTeamMemberId, refreshKey])
 
   const handleRequestLeave = async () => {
     if (!profile) return
+
+    // Validate end date is not before start date
+    if (requestForm.start_date && requestForm.end_date && requestForm.end_date < requestForm.start_date) {
+      await Swal.fire({
+        title: 'Validation Error',
+        text: 'End date must be the same as or after the start date',
+        icon: 'error'
+      })
+      return
+    }
+
+    // Validation for Sick Leave
+    const selectedLeaveType = leaveTypes.find(t => t.id === requestForm.leave_type_id)
+    if (selectedLeaveType?.name.toLowerCase() === 'sick leave') {
+      if (!requestForm.reason.trim()) {
+        await Swal.fire({
+          title: 'Validation Error',
+          text: 'Reason is required for Sick Leave',
+          icon: 'error'
+        })
+        return
+      }
+      const today = new Date().toISOString().split('T')[0]
+      if (requestForm.start_date > today || requestForm.end_date > today) {
+        await Swal.fire({
+          title: 'Validation Error',
+          text: 'Future dates are not allowed for Sick Leave',
+          icon: 'error'
+        })
+        return
+      }
+    } else if (selectedLeaveType) {
+      // For other leave types, validation for past dates
+      const today = new Date().toISOString().split('T')[0]
+      if (requestForm.start_date < today || requestForm.end_date < today) {
+        await Swal.fire({
+          title: 'Validation Error',
+          text: 'Past dates are not allowed for this leave type',
+          icon: 'error'
+        })
+        return
+      }
+    }
+
     try {
       const leaveService = new LeaveService(profile)
       await leaveService.requestLeave(profile.id, requestForm)
       setShowRequestForm(false)
       setRequestForm({ leave_type_id: '', start_date: '', end_date: '', reason: '' })
-      // Reload data
-      window.location.reload()
+
+      // Show success message and refresh data
+      await Swal.fire({
+        title: 'Success',
+        text: 'Leave request submitted successfully',
+        icon: 'success',
+        timer: 1500,
+        showConfirmButton: false
+      })
+      setRefreshKey(prev => prev + 1)
     } catch (error) {
       console.error('Error requesting leave:', error)
       alert(error instanceof Error ? error.message : 'Failed to request leave')
@@ -246,8 +303,15 @@ export default function Leaves() {
     try {
       const leaveService = new LeaveService(profile)
       await leaveService.approveLeaveRequest(requestId, profile.id)
-      // Reload data
-      window.location.reload()
+      // Show success message and refresh data
+      await Swal.fire({
+        title: 'Success',
+        text: 'Leave request approved successfully',
+        icon: 'success',
+        timer: 1500,
+        showConfirmButton: false
+      })
+      setRefreshKey(prev => prev + 1)
     } catch (error) {
       console.error('Error approving leave:', error)
       alert('Failed to approve leave')
@@ -269,8 +333,15 @@ export default function Leaves() {
     try {
       const leaveService = new LeaveService(profile)
       await leaveService.rejectLeaveRequest(requestId, profile.id, reason)
-      // Reload data
-      window.location.reload()
+      // Show success message and refresh data
+      await Swal.fire({
+        title: 'Success',
+        text: 'Leave request rejected successfully',
+        icon: 'success',
+        timer: 1500,
+        showConfirmButton: false
+      })
+      setRefreshKey(prev => prev + 1)
     } catch (error) {
       console.error('Error rejecting leave:', error)
       alert('Failed to reject leave')
@@ -310,7 +381,7 @@ export default function Leaves() {
                   setFilteredTeamMemberId(null)
                   setSearchParams({})
                 }}
-                className="mt-2 text-sm text-primary hover:text-primary/80 flex items-center"
+                className="mt-2 text-sm text-primary hover:text-primary/80 flex items-center cursor-pointer"
               >
                 <i className="fas fa-times-circle mr-1" />
                 Clear filter
@@ -434,13 +505,12 @@ export default function Leaves() {
                       </div>
                       <div className="w-full bg-neutral-200 rounded-full h-1.5">
                         <div
-                          className={`h-1.5 rounded-full transition-all ${
-                            metrics.utilizationPercent >= 90
-                              ? 'bg-error'
-                              : metrics.utilizationPercent >= 70
+                          className={`h-1.5 rounded-full transition-all ${metrics.utilizationPercent >= 90
+                            ? 'bg-error'
+                            : metrics.utilizationPercent >= 70
                               ? 'bg-warning'
                               : 'bg-success'
-                          }`}
+                            }`}
                           style={{ width: `${Math.min(metrics.utilizationPercent, 100)}%` }}
                         ></div>
                       </div>
@@ -470,11 +540,10 @@ export default function Leaves() {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
-              className={`px-4 py-3 font-medium text-sm border-b-2 transition-colors ${
-                activeTab === tab.id
-                  ? 'border-primary text-primary'
-                  : 'border-transparent text-neutral-600 hover:text-neutral-900'
-              }`}
+              className={`px-4 py-3 font-medium text-sm border-b-2 transition-colors cursor-pointer ${activeTab === tab.id
+                ? 'border-primary text-primary'
+                : 'border-transparent text-neutral-600 hover:text-neutral-900'
+                }`}
             >
               <i className={`${tab.icon} mr-2`}></i>
               {tab.label}
@@ -496,10 +565,19 @@ export default function Leaves() {
         {activeTab === 'balance' && (profile?.role === 'agent' || profile?.role === 'manager') && (
           <LeaveBalanceTab balances={displayBalances} year={currentYear} />
         )}
-        {activeTab === 'calendar' && <LeaveCalendarTab />}
+        {activeTab === 'calendar' && (
+          <LeaveCalendarTab
+            leaveRequests={leaveRequests}
+            leaveTypes={leaveTypes}
+            profile={profile}
+            onApprove={handleApproveLeave}
+            onReject={handleRejectLeave}
+            canApprove={profile?.role === 'organization' || profile?.role === 'manager'}
+          />
+        )}
         {activeTab === 'types' && (
-          <LeaveTypesTab 
-            types={leaveTypes} 
+          <LeaveTypesTab
+            types={leaveTypes}
             profile={profile}
             onReload={async () => {
               if (!profile) return
@@ -547,7 +625,14 @@ export default function Leaves() {
                 <input
                   type="date"
                   value={requestForm.start_date}
-                  onChange={(e) => setRequestForm({ ...requestForm, start_date: e.target.value })}
+                  max={leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' ? new Date().toISOString().split('T')[0] : undefined}
+                  min={leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() !== 'sick leave' ? new Date().toISOString().split('T')[0] : undefined}
+                  onChange={(e) => {
+                    const newStartDate = e.target.value
+                    // If end date is before new start date, set end date to start date
+                    const updatedEndDate = requestForm.end_date && requestForm.end_date < newStartDate ? newStartDate : requestForm.end_date
+                    setRequestForm({ ...requestForm, start_date: newStartDate, end_date: updatedEndDate })
+                  }}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
@@ -556,29 +641,77 @@ export default function Leaves() {
                 <input
                   type="date"
                   value={requestForm.end_date}
+                  max={leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' ? new Date().toISOString().split('T')[0] : undefined}
+                  min={requestForm.start_date || (leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() !== 'sick leave' ? new Date().toISOString().split('T')[0] : undefined)}
                   onChange={(e) => setRequestForm({ ...requestForm, end_date: e.target.value })}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                 />
+                {requestForm.start_date && requestForm.end_date && requestForm.end_date < requestForm.start_date && (
+                  <p className="text-error text-sm mt-1">End date must be the same as or after the start date</p>
+                )}
               </div>
               <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Reason</label>
+                <label className="block text-sm font-medium text-neutral-700 mb-2">
+                  Reason
+                  {leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' && <span className="text-red-500 ml-1">*</span>}
+                </label>
                 <textarea
                   value={requestForm.reason}
+                  maxLength={100}
+                  placeholder="Enter reason"                
                   onChange={(e) => setRequestForm({ ...requestForm, reason: e.target.value })}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                   rows={3}
                 />
+                <div className="mt-2 flex items-center justify-between text-sm">
+                  <span className="text-neutral-500">
+                    Character count: <span className={`font-semibold ${requestForm.reason.length >= 100 ? 'text-error' : 'text-neutral-700'}`}>
+                      {requestForm.reason.length}
+                    </span> / 100
+                  </span>
+                  {validateInputLength(requestForm.reason, 'text', 100) && (
+                    <span className="text-error text-xs font-medium">
+                      {validateInputLength(requestForm.reason, 'text', 100)}
+                    </span>
+                  )}
+                </div>
               </div>
               <div className="flex justify-end space-x-3">
                 <button
                   onClick={() => setShowRequestForm(false)}
-                  className="px-4 py-2 border border-neutral-300 rounded-lg hover:bg-neutral-50"
+                  className="px-4 py-2 border border-neutral-300 rounded-lg hover:bg-neutral-50 cursor-pointer"
                 >
                   Cancel
                 </button>
                 <button
                   onClick={handleRequestLeave}
-                  className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90"
+                  disabled={
+                    !requestForm.leave_type_id ||
+                    !requestForm.start_date ||
+                    !requestForm.end_date ||
+                    (requestForm.start_date && requestForm.end_date && requestForm.end_date < requestForm.start_date) ||
+                    (leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' &&
+                      (!requestForm.reason.trim() ||
+                        requestForm.start_date > new Date().toISOString().split('T')[0] ||
+                        requestForm.end_date > new Date().toISOString().split('T')[0])) ||
+                    (leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() !== 'sick leave' &&
+                      (requestForm.start_date < new Date().toISOString().split('T')[0] ||
+                        requestForm.end_date < new Date().toISOString().split('T')[0]))
+                  }
+                  className={`px-4 py-2 rounded-lg text-white ${!requestForm.leave_type_id ||
+                    !requestForm.start_date ||
+                    !requestForm.end_date ||
+                    (requestForm.start_date && requestForm.end_date && requestForm.end_date < requestForm.start_date) ||
+                    (leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' &&
+                      (!requestForm.reason.trim() ||
+                        requestForm.start_date > new Date().toISOString().split('T')[0] ||
+                        requestForm.end_date > new Date().toISOString().split('T')[0])) ||
+                    (leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() !== 'sick leave' &&
+                      (requestForm.start_date < new Date().toISOString().split('T')[0] ||
+                        requestForm.end_date < new Date().toISOString().split('T')[0]))
+                    ? 'bg-neutral-400 cursor-not-allowed'
+                    : 'bg-primary hover:bg-primary/90 cursor-pointer'
+                    }`}
                 >
                   Submit Request
                 </button>
@@ -610,24 +743,23 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove }: { reque
                   <p className="text-neutral-700 mt-2">{request.reason}</p>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <span className={`px-2 py-1 rounded text-sm ${
-                    request.status === 'approved' ? 'bg-success/10 text-success' :
+                  <span className={`px-2 py-1 rounded text-sm ${request.status === 'approved' ? 'bg-success/10 text-success' :
                     request.status === 'rejected' ? 'bg-error/10 text-error' :
-                    'bg-warning/10 text-warning'
-                  }`}>
+                      'bg-warning/10 text-warning'
+                    }`}>
                     {request.status}
                   </span>
                   {canApprove && request.status === 'pending' && (
                     <>
                       <button
                         onClick={() => onApprove(request.id)}
-                        className="px-3 py-1 bg-success text-white rounded text-sm hover:bg-success/90"
+                        className="px-3 py-1 bg-success text-white rounded text-sm hover:bg-success/90 cursor-pointer"
                       >
                         Approve
                       </button>
                       <button
                         onClick={() => onReject(request.id)}
-                        className="px-3 py-1 bg-error text-white rounded text-sm hover:bg-error/90"
+                        className="px-3 py-1 bg-error text-white rounded text-sm hover:bg-error/90 cursor-pointer"
                       >
                         Reject
                       </button>
@@ -687,13 +819,12 @@ function LeaveBalanceTab({ balances, year }: { balances: LeaveBalance[]; year: n
                   </div>
                   <div className="w-full bg-neutral-200 rounded-full h-2">
                     <div
-                      className={`h-2 rounded-full transition-all ${
-                        utilizationPercent >= 90
-                          ? 'bg-error'
-                          : utilizationPercent >= 70
+                      className={`h-2 rounded-full transition-all ${utilizationPercent >= 90
+                        ? 'bg-error'
+                        : utilizationPercent >= 70
                           ? 'bg-warning'
                           : 'bg-success'
-                      }`}
+                        }`}
                       style={{ width: `${Math.min(utilizationPercent, 100)}%` }}
                     ></div>
                   </div>
@@ -717,9 +848,8 @@ function LeaveBalanceTab({ balances, year }: { balances: LeaveBalance[]; year: n
                   )}
                   <div className="flex justify-between pt-2 border-t border-neutral-200">
                     <span className="font-medium text-neutral-700">Available:</span>
-                    <span className={`font-bold ${
-                      availableDays > 0 ? 'text-success' : 'text-error'
-                    }`}>
+                    <span className={`font-bold ${availableDays > 0 ? 'text-success' : 'text-error'
+                      }`}>
                       {availableDays}
                     </span>
                   </div>
@@ -733,20 +863,1018 @@ function LeaveBalanceTab({ balances, year }: { balances: LeaveBalance[]; year: n
   )
 }
 
-function LeaveCalendarTab() {
+function LeaveCalendarTab({
+  leaveRequests,
+  leaveTypes,
+  profile,
+  onApprove,
+  onReject,
+  canApprove
+}: {
+  leaveRequests: LeaveRequest[]
+  leaveTypes: LeaveType[]
+  profile: CrmUserProfile | null | undefined
+  onApprove?: (id: string) => void
+  onReject?: (id: string) => void
+  canApprove?: boolean
+}) {
+  const [viewMode, setViewMode] = useState<'month' | 'week'>('month')
+  const [currentDate, setCurrentDate] = useState(new Date())
+  const [selectedEmployee, setSelectedEmployee] = useState<string | 'all'>('all')
+  const [statusFilter, setStatusFilter] = useState<LeaveRequestStatus | 'all'>('all')
+  const [leaveTypeFilter, setLeaveTypeFilter] = useState<string | 'all'>('all')
+  const [selectedLeave, setSelectedLeave] = useState<LeaveRequest | null>(null)
+  const [showLeaveModal, setShowLeaveModal] = useState(false)
+  const [employees, setEmployees] = useState<CrmUserProfile[]>([])
+  const [loadingEmployees, setLoadingEmployees] = useState(false)
+  const [holidays, setHolidays] = useState<Holiday[]>([])
+  const [loadingHolidays, setLoadingHolidays] = useState(false)
+  const [showHolidayModal, setShowHolidayModal] = useState(false)
+  const [selectedHoliday, setSelectedHoliday] = useState<Holiday | null>(null)
+  const [showHolidayForm, setShowHolidayForm] = useState(false)
+  const canManageHolidays = profile?.role === 'organization' || profile?.role === 'hr'
+
+  // Fetch employees for filtering (for managers and organizations)
+  useEffect(() => {
+    const loadEmployees = async () => {
+      if (!profile || (profile.role !== 'manager' && profile.role !== 'organization')) {
+        return
+      }
+
+      setLoadingEmployees(true)
+      try {
+        const employeeService = new EmployeeService(profile)
+        const organizationId = profile.organization_id || profile.id
+
+        if (profile.role === 'organization') {
+          // Organization sees all employees
+          const orgEmployees = await employeeService.getEmployeesByOrganization(organizationId, {
+            roles: ['manager', 'agent', 'other']
+          })
+          setEmployees(orgEmployees)
+        } else if (profile.role === 'manager') {
+          // Manager sees their team members
+          const { data: teamData } = await supabase
+            .from('users')
+            .select('*')
+            .eq('parent_id', profile.id)
+            .eq('role', 'agent')
+            .order('name')
+
+          if (teamData) {
+            setEmployees([profile, ...(teamData as CrmUserProfile[])])
+          } else {
+            setEmployees([profile])
+          }
+        }
+      } catch (error) {
+        console.error('Error loading employees for calendar:', error)
+      } finally {
+        setLoadingEmployees(false)
+      }
+    }
+
+    loadEmployees()
+  }, [profile])
+
+  // Fetch holidays
+  useEffect(() => {
+    const loadHolidays = async () => {
+      if (!profile) return
+
+      setLoadingHolidays(true)
+      try {
+        const holidayService = new HolidayService(profile)
+        const organizationId = profile.role === 'administrator' ? null : profile.organization_id || profile.id
+
+        if (organizationId) {
+          // Fetch holidays for current month + 1 month buffer
+          const monthStart = startOfMonth(currentDate)
+          const monthEnd = endOfMonth(addMonths(currentDate, 1))
+          const orgHolidays = await holidayService.getHolidays(organizationId, monthStart, monthEnd)
+          setHolidays(orgHolidays)
+        }
+      } catch (error) {
+        console.error('Error loading holidays:', error)
+      } finally {
+        setLoadingHolidays(false)
+      }
+    }
+
+    loadHolidays()
+  }, [profile, currentDate])
+
+  // Filter leave requests based on filters
+  const filteredLeaves = useMemo(() => {
+    let filtered = [...leaveRequests]
+
+    // Filter by employee
+    if (selectedEmployee !== 'all' && profile) {
+      if (profile.role === 'agent' || profile.role === 'other') {
+        filtered = filtered.filter(l => l.user_id === profile.id)
+      } else {
+        filtered = filtered.filter(l => l.user_id === selectedEmployee)
+      }
+    } else if (profile && (profile.role === 'agent' || profile.role === 'other')) {
+      // Agents always see only their own leaves
+      filtered = filtered.filter(l => l.user_id === profile.id)
+    }
+
+    // Filter by status
+    if (statusFilter !== 'all') {
+      filtered = filtered.filter(l => l.status === statusFilter)
+    }
+
+    // Filter by leave type
+    if (leaveTypeFilter !== 'all') {
+      filtered = filtered.filter(l => l.leave_type_id === leaveTypeFilter)
+    }
+
+    return filtered
+  }, [leaveRequests, selectedEmployee, statusFilter, leaveTypeFilter, profile])
+
+  // Transform leaves to calendar events
+  const calendarEvents = useMemo(() => {
+    const events: Array<{
+      leave: LeaveRequest
+      date: Date
+      isStart: boolean
+      isEnd: boolean
+    }> = []
+
+    filteredLeaves.forEach(leave => {
+      const startDate = parseISO(leave.start_date)
+      const endDate = parseISO(leave.end_date)
+      const days = eachDayOfInterval({ start: startDate, end: endDate })
+
+      days.forEach((day, index) => {
+        events.push({
+          leave,
+          date: day,
+          isStart: index === 0,
+          isEnd: index === days.length - 1
+        })
+      })
+    })
+
+    return events
+  }, [filteredLeaves])
+
+  // Get events for a specific date
+  const getEventsForDate = (date: Date) => {
+    return calendarEvents.filter(event => isSameDay(event.date, date))
+  }
+
+  // Get holidays for a specific date
+  const getHolidaysForDate = (date: Date) => {
+    const dateStr = format(date, 'yyyy-MM-dd')
+    return holidays.filter(holiday => holiday.date === dateStr)
+  }
+
+  // Get calendar grid days
+  const calendarDays = useMemo(() => {
+    const monthStart = startOfMonth(currentDate)
+    const monthEnd = endOfMonth(currentDate)
+    const calendarStart = startOfWeek(monthStart, { weekStartsOn: 0 })
+    const calendarEnd = endOfWeek(monthEnd, { weekStartsOn: 0 })
+
+    return eachDayOfInterval({ start: calendarStart, end: calendarEnd })
+  }, [currentDate])
+
+  // Navigation handlers
+  const handlePrevMonth = () => {
+    setCurrentDate(prev => subMonths(prev, 1))
+  }
+
+  const handleNextMonth = () => {
+    setCurrentDate(prev => addMonths(prev, 1))
+  }
+
+  const handleToday = () => {
+    setCurrentDate(new Date())
+  }
+
+  // Handle leave click
+  const handleLeaveClick = (leave: LeaveRequest) => {
+    setSelectedLeave(leave)
+    setShowLeaveModal(true)
+  }
+
+  // Get color for leave status
+  const getStatusColor = (status: LeaveRequestStatus) => {
+    switch (status) {
+      case 'approved':
+        return 'bg-success/20 border-success text-success'
+      case 'pending':
+        return 'bg-warning/20 border-warning text-warning'
+      case 'rejected':
+        return 'bg-error/20 border-error text-error'
+      case 'cancelled':
+        return 'bg-neutral-400/20 border-neutral-400 text-neutral-600'
+      default:
+        return 'bg-neutral-200 border-neutral-300 text-neutral-700'
+    }
+  }
+
+  // Statistics
+  const stats = useMemo(() => {
+    const monthStart = startOfMonth(currentDate)
+    const monthEnd = endOfMonth(currentDate)
+    const monthLeaves = filteredLeaves.filter(leave => {
+      const startDate = parseISO(leave.start_date)
+      const endDate = parseISO(leave.end_date)
+      return (
+        isWithinInterval(startDate, { start: monthStart, end: monthEnd }) ||
+        isWithinInterval(endDate, { start: monthStart, end: monthEnd }) ||
+        (startDate <= monthStart && endDate >= monthEnd)
+      )
+    })
+
+    return {
+      total: monthLeaves.length,
+      pending: monthLeaves.filter(l => l.status === 'pending').length,
+      approved: monthLeaves.filter(l => l.status === 'approved').length,
+      rejected: monthLeaves.filter(l => l.status === 'rejected').length
+    }
+  }, [filteredLeaves, currentDate])
+
   return (
     <div>
-      <h2 className="text-lg font-semibold text-neutral-900 mb-4">Leave Calendar</h2>
-      <p className="text-neutral-600">Calendar view coming soon...</p>
+      <div className="flex items-center justify-between mb-6">
+        <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+          <i className="fas fa-calendar mr-2 text-neutral-600"></i>
+          Leave Calendar
+        </h2>
+
+        {/* Action Buttons */}
+        <div className="flex items-center gap-2">
+          {canManageHolidays && (
+            <button
+              onClick={() => {
+                setSelectedHoliday(null)
+                setShowHolidayForm(true)
+              }}
+              className="px-4 py-2 bg-info text-white rounded-lg hover:bg-info/90 transition-colors cursor-pointer flex items-center"
+            >
+              <i className="fas fa-plus mr-2"></i>
+              Add Holiday
+            </button>
+          )}
+          <button
+            onClick={() => setViewMode('month')}
+            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+              viewMode === 'month'
+                ? 'bg-primary text-white'
+                : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+            }`}
+          >
+            Month
+          </button>
+        </div>
+      </div>
+
+      {/* Filters */}
+      <div className="mb-6 space-y-4">
+        {/* Employee Filter (for managers/orgs) */}
+        {(profile?.role === 'manager' || profile?.role === 'organization') && (
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Employee
+            </label>
+            <select
+              value={selectedEmployee}
+              onChange={(e) => setSelectedEmployee(e.target.value)}
+              className="px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              disabled={loadingEmployees}
+            >
+              <option value="all">All Employees</option>
+              {employees.map(emp => (
+                <option key={emp.id} value={emp.id}>
+                  {emp.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
+
+        {/* Status and Leave Type Filters */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+          {/* Status Filter */}
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Status
+            </label>
+            <div className="flex flex-wrap gap-2">
+              {(['all', 'pending', 'approved', 'rejected', 'cancelled'] as const).map(status => (
+                <button
+                  key={status}
+                  onClick={() => setStatusFilter(status)}
+                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
+                    statusFilter === status
+                      ? 'bg-primary text-white'
+                      : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                  }`}
+                >
+                  {status === 'all' ? 'All' : status.charAt(0).toUpperCase() + status.slice(1)}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {/* Leave Type Filter */}
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Leave Type
+            </label>
+            <select
+              value={leaveTypeFilter}
+              onChange={(e) => setLeaveTypeFilter(e.target.value)}
+              className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+            >
+              <option value="all">All Leave Types</option>
+              {leaveTypes.map(type => (
+                <option key={type.id} value={type.id}>
+                  {type.name}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
+      </div>
+
+      {/* Statistics */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4 mb-6">
+        <div className="bg-white p-4 rounded-lg border">
+          <p className="text-sm text-neutral-600 mb-1">Total Leaves</p>
+          <p className="text-2xl font-bold text-neutral-900">{stats.total}</p>
+        </div>
+        <div className="bg-warning/10 p-4 rounded-lg border border-warning/20">
+          <p className="text-sm text-neutral-600 mb-1">Pending</p>
+          <p className="text-2xl font-bold text-warning">{stats.pending}</p>
+        </div>
+        <div className="bg-success/10 p-4 rounded-lg border border-success/20">
+          <p className="text-sm text-neutral-600 mb-1">Approved</p>
+          <p className="text-2xl font-bold text-success">{stats.approved}</p>
+        </div>
+        <div className="bg-error/10 p-4 rounded-lg border border-error/20">
+          <p className="text-sm text-neutral-600 mb-1">Rejected</p>
+          <p className="text-2xl font-bold text-error">{stats.rejected}</p>
+        </div>
+      </div>
+
+      {/* Calendar */}
+      <div className="bg-white rounded-lg border border-neutral-200 overflow-hidden">
+        {/* Calendar Header */}
+        <div className="flex items-center justify-between p-4 border-b border-neutral-200">
+          <button
+            onClick={handlePrevMonth}
+            className="p-2 hover:bg-neutral-100 rounded-lg transition-colors"
+          >
+            <i className="fas fa-chevron-left text-neutral-600"></i>
+          </button>
+          <div className="flex items-center gap-4">
+            <h3 className="text-lg font-semibold text-neutral-900">
+              {format(currentDate, 'MMMM yyyy')}
+            </h3>
+            <button
+              onClick={handleToday}
+              className="px-3 py-1.5 bg-neutral-100 hover:bg-neutral-200 rounded-lg text-sm font-medium text-neutral-700 transition-colors"
+            >
+              Today
+            </button>
+          </div>
+          <button
+            onClick={handleNextMonth}
+            className="p-2 hover:bg-neutral-100 rounded-lg transition-colors"
+          >
+            <i className="fas fa-chevron-right text-neutral-600"></i>
+          </button>
+        </div>
+
+        {/* Calendar Grid */}
+        <div className="p-4">
+          {/* Day Headers */}
+          <div className="grid grid-cols-7 gap-2 mb-2">
+            {['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'].map(day => (
+              <div
+                key={day}
+                className="text-center text-sm font-semibold text-neutral-600 py-2"
+              >
+                {day}
+              </div>
+            ))}
+          </div>
+
+          {/* Calendar Days */}
+          <div className="grid grid-cols-7 gap-2">
+            {calendarDays.map((day, index) => {
+              const isCurrentMonth = isSameMonth(day, currentDate)
+              const isToday = isSameDay(day, new Date())
+              const dayEvents = getEventsForDate(day)
+              const dayHolidays = getHolidaysForDate(day)
+
+              return (
+                <div
+                  key={index}
+                  className={`min-h-[100px] border border-neutral-200 rounded-lg p-2 ${
+                    !isCurrentMonth ? 'bg-neutral-50 opacity-50' : 'bg-white'
+                  } ${isToday ? 'ring-2 ring-primary' : ''} ${
+                    dayHolidays.length > 0 ? 'bg-purple-50/30' : ''
+                  }`}
+                >
+                  <div
+                    className={`text-sm font-medium mb-1 ${
+                      isToday
+                        ? 'text-primary'
+                        : isCurrentMonth
+                          ? 'text-neutral-900'
+                          : 'text-neutral-400'
+                    }`}
+                  >
+                    {format(day, 'd')}
+                  </div>
+                  <div className="space-y-1">
+                    {/* Show holidays first */}
+                    {dayHolidays.map((holiday, holidayIndex) => (
+                      <div
+                        key={`holiday-${holiday.id}-${holidayIndex}`}
+                        onClick={() => {
+                          setSelectedHoliday(holiday)
+                          setShowHolidayModal(true)
+                        }}
+                        className="text-xs p-1.5 rounded border cursor-pointer hover:opacity-80 transition-opacity truncate bg-purple-100 border-purple-300 text-purple-800"
+                        title={`Holiday: ${holiday.name}${holiday.description ? ` - ${holiday.description}` : ''}`}
+                      >
+                        <div className="font-medium truncate flex items-center">
+                          <i className="fas fa-star mr-1 text-[10px]"></i>
+                          {holiday.name}
+                        </div>
+                      </div>
+                    ))}
+
+                    {/* Show leave events */}
+                    {dayEvents.slice(0, dayHolidays.length > 0 ? 2 : 3).map((event, eventIndex) => {
+                      const leave = event.leave
+                      return (
+                        <div
+                          key={`${leave.id}-${eventIndex}`}
+                          onClick={() => handleLeaveClick(leave)}
+                          className={`text-xs p-1.5 rounded border cursor-pointer hover:opacity-80 transition-opacity truncate ${getStatusColor(leave.status)}`}
+                          title={`${leave.user?.name || 'Employee'}: ${leave.leave_type?.name || 'Leave'} (${leave.status})`}
+                        >
+                          <div className="font-medium truncate">
+                            {profile?.role === 'agent' || profile?.role === 'other'
+                              ? leave.leave_type?.name || 'Leave'
+                              : leave.user?.name || 'Employee'}
+                          </div>
+                          {event.isStart && (
+                            <div className="text-[10px] opacity-75 truncate">
+                              {leave.leave_type?.name || 'Leave'}
+                            </div>
+                          )}
+                        </div>
+                      )
+                    })}
+                    {dayEvents.length + dayHolidays.length > (dayHolidays.length > 0 ? 3 : 4) && (
+                      <div className="text-xs text-neutral-500 font-medium px-1">
+                        +{dayEvents.length + dayHolidays.length - (dayHolidays.length > 0 ? 3 : 4)} more
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
+          </div>
+        </div>
+      </div>
+
+      {/* Legend */}
+      <div className="mt-6 flex flex-wrap gap-4 items-center">
+        <span className="text-sm font-medium text-neutral-700">Legend:</span>
+        <div className="flex items-center gap-2">
+          <div className="w-4 h-4 bg-purple-100 border border-purple-300 rounded"></div>
+          <span className="text-sm text-neutral-600">Holiday</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="w-4 h-4 bg-success/20 border border-success rounded"></div>
+          <span className="text-sm text-neutral-600">Approved</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="w-4 h-4 bg-warning/20 border border-warning rounded"></div>
+          <span className="text-sm text-neutral-600">Pending</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="w-4 h-4 bg-error/20 border border-error rounded"></div>
+          <span className="text-sm text-neutral-600">Rejected</span>
+        </div>
+        <div className="flex items-center gap-2">
+          <div className="w-4 h-4 bg-neutral-400/20 border border-neutral-400 rounded"></div>
+          <span className="text-sm text-neutral-600">Cancelled</span>
+        </div>
+      </div>
+
+      {/* Leave Details Modal */}
+      {showLeaveModal && selectedLeave && (
+        <LeaveDetailsModal
+          leave={selectedLeave}
+          onClose={() => {
+            setShowLeaveModal(false)
+            setSelectedLeave(null)
+          }}
+          onApprove={
+            canApprove && selectedLeave.status === 'pending' && onApprove
+              ? () => {
+                  onApprove(selectedLeave.id)
+                  setShowLeaveModal(false)
+                  setSelectedLeave(null)
+                }
+              : undefined
+          }
+          onReject={
+            canApprove && selectedLeave.status === 'pending' && onReject
+              ? async () => {
+                  setShowLeaveModal(false)
+                  onReject(selectedLeave.id)
+                  setSelectedLeave(null)
+                }
+              : undefined
+          }
+        />
+      )}
+
+      {/* Holiday Details Modal */}
+      {showHolidayModal && selectedHoliday && (
+        <HolidayDetailsModal
+          holiday={selectedHoliday}
+          onClose={() => {
+            setShowHolidayModal(false)
+            setSelectedHoliday(null)
+          }}
+          onEdit={
+            canManageHolidays
+              ? () => {
+                  setShowHolidayModal(false)
+                  setShowHolidayForm(true)
+                }
+              : undefined
+          }
+          onDelete={
+            canManageHolidays
+              ? async () => {
+                  if (!profile) return
+                  const result = await Swal.fire({
+                    title: 'Delete Holiday?',
+                    text: `Are you sure you want to delete "${selectedHoliday.name}"?`,
+                    icon: 'warning',
+                    showCancelButton: true,
+                    confirmButtonColor: '#ef4444',
+                    cancelButtonColor: '#6b7280',
+                    confirmButtonText: 'Yes, delete it'
+                  })
+
+                  if (result.isConfirmed) {
+                    try {
+                      const holidayService = new HolidayService(profile)
+                      await holidayService.deleteHoliday(selectedHoliday.id)
+                      await Swal.fire('Deleted!', 'Holiday has been deleted.', 'success')
+                      setHolidays(prev => prev.filter(h => h.id !== selectedHoliday.id))
+                      setShowHolidayModal(false)
+                      setSelectedHoliday(null)
+                    } catch (error) {
+                      await Swal.fire('Error', error instanceof Error ? error.message : 'Failed to delete holiday', 'error')
+                    }
+                  }
+                }
+              : undefined
+          }
+        />
+      )}
+
+      {/* Holiday Form Modal */}
+      {showHolidayForm && (
+        <HolidayFormModal
+          holiday={selectedHoliday}
+          profile={profile}
+          onClose={() => {
+            setShowHolidayForm(false)
+            setSelectedHoliday(null)
+          }}
+          onSave={async (data) => {
+            if (!profile) return
+            try {
+              const holidayService = new HolidayService(profile)
+              const organizationId = profile.organization_id || profile.id
+
+              if (selectedHoliday) {
+                // Update existing holiday
+                const updated = await holidayService.updateHoliday(selectedHoliday.id, data)
+                setHolidays(prev => prev.map(h => h.id === updated.id ? updated : h))
+                await Swal.fire('Success!', 'Holiday updated successfully', 'success')
+              } else {
+                // Create new holiday
+                const created = await holidayService.createHoliday(organizationId, data)
+                setHolidays(prev => [...prev, created])
+                await Swal.fire('Success!', 'Holiday created successfully', 'success')
+              }
+
+              setShowHolidayForm(false)
+              setSelectedHoliday(null)
+            } catch (error) {
+              await Swal.fire('Error', error instanceof Error ? error.message : 'Failed to save holiday', 'error')
+            }
+          }}
+        />
+      )}
     </div>
   )
 }
 
-function LeaveTypesTab({ 
-  types, 
-  profile, 
-  onReload 
-}: { 
+// Leave Details Modal Component
+function LeaveDetailsModal({
+  leave,
+  onClose,
+  onApprove,
+  onReject
+}: {
+  leave: LeaveRequest
+  onClose: () => void
+  onApprove?: () => void
+  onReject?: () => void
+}) {
+  const getStatusColor = (status: LeaveRequestStatus) => {
+    switch (status) {
+      case 'approved':
+        return 'bg-success/10 text-success'
+      case 'pending':
+        return 'bg-warning/10 text-warning'
+      case 'rejected':
+        return 'bg-error/10 text-error'
+      case 'cancelled':
+        return 'bg-neutral-200 text-neutral-600'
+      default:
+        return 'bg-neutral-100 text-neutral-700'
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+      <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-2xl font-bold text-neutral-900">Leave Details</h2>
+          <button
+            onClick={onClose}
+            className="text-neutral-500 hover:text-neutral-700 cursor-pointer"
+          >
+            <i className="fas fa-times text-xl"></i>
+          </button>
+        </div>
+
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">Employee</label>
+            <p className="text-neutral-900 font-medium">{leave.user?.name || 'Unknown'}</p>
+            {leave.user?.email && (
+              <p className="text-sm text-neutral-500">{leave.user.email}</p>
+            )}
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">Leave Type</label>
+            <p className="text-neutral-900">{leave.leave_type?.name || 'Unknown'}</p>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">Dates</label>
+            <p className="text-neutral-900">
+              {format(parseISO(leave.start_date), 'MMM dd, yyyy')} -{' '}
+              {format(parseISO(leave.end_date), 'MMM dd, yyyy')}
+            </p>
+            <p className="text-sm text-neutral-500">{leave.total_days} day(s)</p>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">Status</label>
+            <span className={`px-3 py-1 rounded-md text-sm font-medium inline-block ${getStatusColor(leave.status)}`}>
+              {leave.status.charAt(0).toUpperCase() + leave.status.slice(1)}
+            </span>
+          </div>
+
+          {leave.reason && (
+            <div>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">Reason</label>
+              <p className="text-neutral-900 whitespace-pre-wrap">{leave.reason}</p>
+            </div>
+          )}
+
+          {leave.approved_by && leave.approver && (
+            <div>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">Approved By</label>
+              <p className="text-neutral-900">{leave.approver.name}</p>
+              {leave.approved_at && (
+                <p className="text-sm text-neutral-500">
+                  {format(parseISO(leave.approved_at), 'MMM dd, yyyy HH:mm')}
+                </p>
+              )}
+            </div>
+          )}
+
+          {leave.rejection_reason && (
+            <div>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">
+                Rejection Reason
+              </label>
+              <p className="text-neutral-900">{leave.rejection_reason}</p>
+            </div>
+          )}
+
+          {onApprove || onReject ? (
+            <div className="flex justify-end gap-3 pt-4 border-t border-neutral-200">
+              {onReject && (
+                <button
+                  onClick={onReject}
+                  className="px-4 py-2 bg-error text-white rounded-lg hover:bg-error/90 transition-colors cursor-pointer"
+                >
+                  Reject
+                </button>
+              )}
+              {onApprove && (
+                <button
+                  onClick={onApprove}
+                  className="px-4 py-2 bg-success text-white rounded-lg hover:bg-success/90 transition-colors cursor-pointer"
+                >
+                  Approve
+                </button>
+              )}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Holiday Details Modal Component
+function HolidayDetailsModal({
+  holiday,
+  onClose,
+  onEdit,
+  onDelete
+}: {
+  holiday: Holiday
+  onClose: () => void
+  onEdit?: () => void
+  onDelete?: () => void
+}) {
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+      <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-2xl font-bold text-neutral-900">Holiday Details</h2>
+          <button
+            onClick={onClose}
+            className="text-neutral-500 hover:text-neutral-700 cursor-pointer"
+          >
+            <i className="fas fa-times text-xl"></i>
+          </button>
+        </div>
+
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">Holiday Name</label>
+            <p className="text-neutral-900 font-medium">{holiday.name}</p>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">Date</label>
+            <p className="text-neutral-900">
+              {format(parseISO(holiday.date), 'MMM dd, yyyy')}
+            </p>
+            <p className="text-sm text-neutral-500">
+              {format(parseISO(holiday.date), 'EEEE')}
+            </p>
+          </div>
+
+          {holiday.description && (
+            <div>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">Description</label>
+              <p className="text-neutral-900 whitespace-pre-wrap">{holiday.description}</p>
+            </div>
+          )}
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">Recurring</label>
+            <span className={`px-3 py-1 rounded-md text-sm font-medium inline-block ${
+              holiday.is_recurring
+                ? 'bg-success/10 text-success'
+                : 'bg-neutral-100 text-neutral-600'
+            }`}>
+              {holiday.is_recurring ? 'Yes' : 'No'}
+            </span>
+          </div>
+
+          {holiday.created_by_user && (
+            <div>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">Created By</label>
+              <p className="text-neutral-900">{holiday.created_by_user.name}</p>
+              <p className="text-sm text-neutral-500">
+                {format(parseISO(holiday.created_at), 'MMM dd, yyyy')}
+              </p>
+            </div>
+          )}
+
+          {onEdit || onDelete ? (
+            <div className="flex justify-end gap-3 pt-4 border-t border-neutral-200">
+              {onDelete && (
+                <button
+                  onClick={onDelete}
+                  className="px-4 py-2 bg-error text-white rounded-lg hover:bg-error/90 transition-colors cursor-pointer"
+                >
+                  Delete
+                </button>
+              )}
+              {onEdit && (
+                <button
+                  onClick={onEdit}
+                  className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors cursor-pointer"
+                >
+                  Edit
+                </button>
+              )}
+            </div>
+          ) : null}
+        </div>
+      </div>
+    </div>
+  )
+}
+
+// Holiday Form Modal Component
+function HolidayFormModal({
+  holiday,
+  profile,
+  onClose,
+  onSave
+}: {
+  holiday: Holiday | null
+  profile: CrmUserProfile | null | undefined
+  onClose: () => void
+  onSave: (data: CreateHolidayData) => Promise<void>
+}) {
+  const [formData, setFormData] = useState({
+    name: holiday?.name || '',
+    date: holiday?.date || new Date().toISOString().split('T')[0],
+    description: holiday?.description || '',
+    is_recurring: holiday?.is_recurring || false
+  })
+  const [saving, setSaving] = useState(false)
+
+  // Update form data when holiday prop changes (for editing)
+  useEffect(() => {
+    if (holiday) {
+      setFormData({
+        name: holiday.name,
+        date: holiday.date,
+        description: holiday.description || '',
+        is_recurring: holiday.is_recurring
+      })
+    } else {
+      setFormData({
+        name: '',
+        date: new Date().toISOString().split('T')[0],
+        description: '',
+        is_recurring: false
+      })
+    }
+  }, [holiday])
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+    if (!formData.name.trim() || !formData.date) {
+      await Swal.fire({
+        title: 'Validation Error',
+        text: 'Please fill in all required fields',
+        icon: 'error'
+      })
+      return
+    }
+
+    setSaving(true)
+    try {
+      await onSave({
+        name: formData.name.trim(),
+        date: formData.date,
+        description: formData.description.trim() || undefined,
+        is_recurring: formData.is_recurring
+      })
+    } catch (error) {
+      // Error already handled in parent
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
+      <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto">
+        <div className="flex items-center justify-between mb-4">
+          <h2 className="text-2xl font-bold text-neutral-900">
+            {holiday ? 'Edit Holiday' : 'Add Holiday'}
+          </h2>
+          <button
+            onClick={onClose}
+            className="text-neutral-500 hover:text-neutral-700 cursor-pointer"
+          >
+            <i className="fas fa-times text-xl"></i>
+          </button>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-4">
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Holiday Name <span className="text-error">*</span>
+            </label>
+            <input
+              type="text"
+              value={formData.name}
+              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              placeholder="e.g., New Year, Christmas"
+              required
+              maxLength={100}
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Date <span className="text-error">*</span>
+            </label>
+            <input
+              type="date"
+              value={formData.date}
+              onChange={(e) => setFormData({ ...formData, date: e.target.value })}
+              className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              required
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Description
+            </label>
+            <textarea
+              value={formData.description}
+              onChange={(e) => setFormData({ ...formData, description: e.target.value })}
+              className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              rows={3}
+              placeholder="Optional description..."
+              maxLength={500}
+            />
+          </div>
+
+          <div className="flex items-center">
+            <input
+              type="checkbox"
+              id="is_recurring"
+              checked={formData.is_recurring}
+              onChange={(e) => setFormData({ ...formData, is_recurring: e.target.checked })}
+              className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary"
+            />
+            <label htmlFor="is_recurring" className="ml-2 text-sm text-neutral-700">
+              Recurring holiday (applies every year)
+            </label>
+          </div>
+
+          <div className="flex justify-end gap-3 pt-4 border-t border-neutral-200">
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 border border-neutral-300 rounded-lg hover:bg-neutral-50 transition-colors cursor-pointer"
+            >
+              Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={saving || !formData.name.trim() || !formData.date}
+              className={`px-4 py-2 rounded-lg text-white transition-colors ${
+                saving || !formData.name.trim() || !formData.date
+                  ? 'bg-neutral-400 cursor-not-allowed'
+                  : 'bg-primary hover:bg-primary/90 cursor-pointer'
+              }`}
+            >
+              {saving ? 'Saving...' : holiday ? 'Update' : 'Create'}
+            </button>
+          </div>
+        </form>
+      </div>
+    </div>
+  )
+}
+
+function LeaveTypesTab({
+  types,
+  profile,
+  onReload
+}: {
   types: LeaveType[]
   profile: CrmUserProfile | null | undefined
   onReload: () => void
@@ -767,11 +1895,11 @@ function LeaveTypesTab({
 
   const hasFormChanges = editingType
     ? formData.name.trim() !== editingType.name.trim() ||
-      (typeof formData.max_days_per_year === 'number'
-        ? formData.max_days_per_year
-        : 0) !== (editingType.max_days_per_year ?? 0) ||
-      formData.carry_forward_allowed !== editingType.carry_forward_allowed ||
-      formData.requires_approval !== editingType.requires_approval
+    (typeof formData.max_days_per_year === 'number'
+      ? formData.max_days_per_year
+      : 0) !== (editingType.max_days_per_year ?? 0) ||
+    formData.carry_forward_allowed !== editingType.carry_forward_allowed ||
+    formData.requires_approval !== editingType.requires_approval
     : true
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -814,7 +1942,7 @@ function LeaveTypesTab({
     }
 
     // Validate max_days_per_year
-    const maxDays = typeof formData.max_days_per_year === 'string' 
+    const maxDays = typeof formData.max_days_per_year === 'string'
       ? (formData.max_days_per_year === '' ? 0 : parseInt(formData.max_days_per_year))
       : formData.max_days_per_year
 
@@ -1031,9 +2159,8 @@ function LeaveTypesTab({
           {types.map((type) => (
             <div
               key={type.id}
-              className={`border rounded-lg p-4 ${
-                type.is_active ? 'border-neutral-200 bg-white' : 'border-neutral-300 bg-neutral-50'
-              }`}
+              className={`border rounded-lg p-4 ${type.is_active ? 'border-neutral-200 bg-white' : 'border-neutral-300 bg-neutral-50'
+                }`}
             >
               <div className="flex items-start justify-between mb-3">
                 <h3
@@ -1043,11 +2170,10 @@ function LeaveTypesTab({
                   {type.name}
                 </h3>
                 <span
-                  className={`px-2 py-1 rounded text-xs font-medium ${
-                    type.is_active
-                      ? 'bg-success/10 text-success'
-                      : 'bg-neutral-200 text-neutral-600'
-                  }`}
+                  className={`px-2 py-1 rounded text-xs font-medium ${type.is_active
+                    ? 'bg-success/10 text-success'
+                    : 'bg-neutral-200 text-neutral-600'
+                    }`}
                 >
                   {type.is_active ? 'Active' : 'Inactive'}
                 </span>
@@ -1144,12 +2270,12 @@ function LeaveTypesTab({
                   onChange={(e) => {
                     const value = e.target.value
                     setFormData({ ...formData, name: value })
-                    
+
                     // Clear error when user starts typing
                     if (nameError) {
                       setNameError(null)
                     }
-                    
+
                     // Validate in real-time
                     if (value.length > MAX_NAME_LENGTH) {
                       setNameError(`Leave Type Name cannot exceed ${MAX_NAME_LENGTH} characters`)
@@ -1170,11 +2296,10 @@ function LeaveTypesTab({
                     }
                   }}
                   placeholder="e.g., Sick Leave, Casual Leave"
-                  className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 ${
-                    nameError 
-                      ? 'border-error focus:ring-error' 
-                      : 'border-neutral-300 focus:ring-primary'
-                  }`}
+                  className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 ${nameError
+                    ? 'border-error focus:ring-error'
+                    : 'border-neutral-300 focus:ring-primary'
+                    }`}
                   required
                 />
                 {nameError && (
@@ -1206,12 +2331,12 @@ function LeaveTypesTab({
                     }
                     const value = inputValue === '' ? '' : parseInt(inputValue) || ''
                     setFormData({ ...formData, max_days_per_year: value })
-                    
+
                     // Clear error when user starts typing
                     if (maxDaysError) {
                       setMaxDaysError(null)
                     }
-                    
+
                     // Validate max length in real-time
                     if (typeof value === 'number' && value > MAX_DAYS_LIMIT) {
                       setMaxDaysError(`Max Days Per Year cannot exceed ${MAX_DAYS_LIMIT} days`)
@@ -1231,11 +2356,10 @@ function LeaveTypesTab({
                       setMaxDaysError(null)
                     }
                   }}
-                  className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 ${
-                    maxDaysError 
-                      ? 'border-error focus:ring-error' 
-                      : 'border-neutral-300 focus:ring-primary'
-                  }`}
+                  className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 ${maxDaysError
+                    ? 'border-error focus:ring-error'
+                    : 'border-neutral-300 focus:ring-primary'
+                    }`}
                   required
                 />
                 {maxDaysError && (
@@ -1294,25 +2418,24 @@ function LeaveTypesTab({
                 <button
                   type="submit"
                   disabled={
-                    !formData.name.trim() || 
-                    formData.max_days_per_year === '' || 
-                    typeof formData.max_days_per_year !== 'number' || 
+                    !formData.name.trim() ||
+                    formData.max_days_per_year === '' ||
+                    typeof formData.max_days_per_year !== 'number' ||
                     formData.max_days_per_year <= 0 ||
                     !!nameError ||
                     !!maxDaysError ||
                     (editingType !== null && !hasFormChanges)
                   }
-                  className={`px-4 py-2 rounded-lg transition-colors ${
-                    !formData.name.trim() || 
-                    formData.max_days_per_year === '' || 
-                    typeof formData.max_days_per_year !== 'number' || 
+                  className={`px-4 py-2 rounded-lg transition-colors ${!formData.name.trim() ||
+                    formData.max_days_per_year === '' ||
+                    typeof formData.max_days_per_year !== 'number' ||
                     formData.max_days_per_year <= 0 ||
                     !!nameError ||
                     !!maxDaysError ||
                     (editingType !== null && !hasFormChanges)
-                      ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
-                      : 'bg-primary text-white hover:bg-primary/90 cursor-pointer'
-                  }`}
+                    ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
+                    : 'bg-primary text-white hover:bg-primary/90 cursor-pointer'
+                    }`}
                 >
                   {editingType ? 'Update' : 'Create'}
                 </button>

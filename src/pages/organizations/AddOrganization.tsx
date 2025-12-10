@@ -842,7 +842,7 @@ useEffect(() => {
                   maxLength={MAX_NAME_LENGTH}
                   aria-invalid={organizationNameError ? 'true' : 'false'}
                   className={`w-full rounded-xl border px-4 py-3 focus:ring-2 transition-colors duration-200 ${
-                    organizationNameError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                    organizationNameError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
                   }`}
                 />
                 {organizationNameError && (
@@ -865,7 +865,7 @@ useEffect(() => {
                   autoComplete='new-password'
                   aria-invalid={organizationEmailError ? 'true' : 'false'}
                   className={`w-full rounded-xl border px-4 py-3 focus:ring-2 transition-colors duration-200 ${
-                    organizationEmailError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                    organizationEmailError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
                   }`}
                 />
                 {organizationEmailError && (
@@ -887,7 +887,7 @@ useEffect(() => {
                   maxLength={MAX_PASSWORD_LENGTH}
                   autoComplete="new-password"
                   className={`w-full rounded-xl border px-4 py-3 pr-12 focus:ring-2 transition-colors duration-200 ${
-                    organizationPasswordError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                    organizationPasswordError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
                   }`}
                 />
                 {organizationPasswordError && (
@@ -942,7 +942,7 @@ useEffect(() => {
               </div>
             </div>
 
-            <div className="mt-8 flex justify-between">
+            <div className="mt-8 flex justify-end gap-6">
               <button
                 type="button"
                 onClick={async () => {
@@ -1041,7 +1041,7 @@ useEffect(() => {
               ))}
             </div>
 
-            <div className="mt-8 flex justify-between">
+            <div className="mt-8 flex justify-end gap-6">
               <button
                 type="button"
                 onClick={() => setStep(1)}
@@ -1419,7 +1419,7 @@ useEffect(() => {
               )}
             </div>
 
-            <div className="mt-8 flex justify-between">
+            <div className="mt-8 flex justify-end gap-6">
               <button
                 type="button"
                 onClick={() => setStep(2)}
@@ -1519,7 +1519,7 @@ useEffect(() => {
                         className={`w-full rounded-lg border px-3 py-2 focus:ring-2 transition-colors duration-200 ${
                           managerNameErrors[s.id]
                             ? 'border-error focus:ring-error focus:border-error'
-                            : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                            : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
                         }`}
                       />
                       {managerNameErrors[s.id] && (
@@ -1545,7 +1545,7 @@ useEffect(() => {
                         className={`w-full rounded-lg border px-3 py-2 focus:ring-2 transition-colors duration-200 ${
                           managerEmailErrors[s.id]
                             ? 'border-error focus:ring-error focus:border-error'
-                            : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                            : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
                         }`}
                       />
                       {managerEmailErrors[s.id] && (
@@ -1554,32 +1554,7 @@ useEffect(() => {
                         </p>
                       )}
                     </div>
-                    <div className="space-y-2">
-                      <label className="block text-sm font-semibold text-neutral-600">Password</label>
-                      <PasswordInput
-                        placeholder="Password"
-                        value={s.password}
-                        onChange={(e) => {
-                          const value = e.target.value
-                          updateManager(s.id, { password: value })
-                          const error = validatePasswordLength(value)
-                          setManagerPasswordErrors(prev => ({ ...prev, [s.id]: error }))
-                        }}
-                        minLength={MIN_PASSWORD_LENGTH}
-                        maxLength={MAX_PASSWORD_LENGTH}
-                        autoComplete="new-password"
-                        className={`w-full rounded-lg border px-3 py-2 focus:ring-2 transition-colors duration-200 ${
-                          managerPasswordErrors[s.id]
-                            ? 'border-error focus:ring-error focus:border-error'
-                            : 'border-neutral-300 focus:ring-primary focus:border-primary'
-                        }`}
-                      />
-                      {managerPasswordErrors[s.id] && (
-                        <p className="mt-1 text-xs text-error" role="alert">
-                          {managerPasswordErrors[s.id]}
-                        </p>
-                      )}
-                    </div>
+                    
                     <div className="space-y-2">
                       <label className="block text-sm font-semibold text-neutral-600">Mobile Number</label>
                       <input
@@ -1617,12 +1592,38 @@ useEffect(() => {
                         className={`w-full rounded-lg border px-3 py-2 focus:ring-2 transition-colors duration-200 ${
                           managerPhoneErrors[s.id]
                             ? 'border-error focus:ring-error focus:border-error'
-                            : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                            : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
                         }`}
                       />
                       {managerPhoneErrors[s.id] && (
                         <p className="mt-1 text-xs text-error" role="alert">
                           {managerPhoneErrors[s.id]}
+                        </p>
+                      )}
+                    </div>
+                    <div className="space-y-2">
+                      <label className="block text-sm font-semibold text-neutral-600">Password</label>
+                      <PasswordInput
+                        placeholder="Password"
+                        value={s.password}
+                        onChange={(e) => {
+                          const value = e.target.value
+                          updateManager(s.id, { password: value })
+                          const error = validatePasswordLength(value)
+                          setManagerPasswordErrors(prev => ({ ...prev, [s.id]: error }))
+                        }}
+                        minLength={MIN_PASSWORD_LENGTH}
+                        maxLength={MAX_PASSWORD_LENGTH}
+                        autoComplete="new-password"
+                        className={`w-full rounded-lg border px-3 py-2 focus:ring-2 transition-colors duration-200 ${
+                          managerPasswordErrors[s.id]
+                            ? 'border-error focus:ring-error focus:border-error'
+                            : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
+                        }`}
+                      />
+                      {managerPasswordErrors[s.id] && (
+                        <p className="mt-1 text-xs text-error" role="alert">
+                          {managerPasswordErrors[s.id]}
                         </p>
                       )}
                     </div>
@@ -1640,7 +1641,7 @@ useEffect(() => {
                           const parsed = Number.parseInt(value, 10)
                           updateManager(s.id, { usersCount: Number.isNaN(parsed) ? undefined : Math.max(1, parsed) })
                         }}
-                        className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                        className="w-full rounded-lg border border-neutral-300 px-3 py-2 duration-200 border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary"
                       />
                     </div>
                     <div className="space-y-2">
@@ -1836,7 +1837,7 @@ useEffect(() => {
               </div>
             </div>
 
-            <div className="flex justify-between">
+            <div className="flex justify-end gap-6">
               <button
                 type="button"
                 onClick={() => setStep(4)}
@@ -2072,7 +2073,7 @@ function PlannedUsersEditor({
                       className={`w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 transition-colors duration-200 ${
                         nameError
                           ? 'border-error focus:ring-error focus:border-error'
-                          : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                          : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
                       }`}
                     />
                     {nameError && (
@@ -2092,7 +2093,7 @@ function PlannedUsersEditor({
                       className={`w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 transition-colors duration-200 ${
                         emailError
                           ? 'border-error focus:ring-error focus:border-error'
-                          : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                          : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
                       }`}
                     />
                     {emailError && (
@@ -2112,7 +2113,7 @@ function PlannedUsersEditor({
                       className={`w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 transition-colors duration-200 ${
                         phoneError
                           ? 'border-error focus:ring-error focus:border-error'
-                          : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                          : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
                       }`}
                     />
                     {phoneError && (
@@ -2133,7 +2134,7 @@ function PlannedUsersEditor({
                       className={`w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 transition-colors duration-200 ${
                         passwordError
                           ? 'border-error focus:ring-error focus:border-error'
-                          : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                          : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
                       }`}
                     />
                     {passwordError && (

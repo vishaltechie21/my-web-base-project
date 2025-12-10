@@ -304,6 +304,7 @@ export type Database = {
           is_active: boolean | null
           is_default: boolean | null
           organization_id: string
+          project_id: string | null
           rule_name: string
           updated_at: string
         }
@@ -315,6 +316,7 @@ export type Database = {
           is_active?: boolean | null
           is_default?: boolean | null
           organization_id: string
+          project_id?: string | null
           rule_name: string
           updated_at?: string
         }
@@ -326,6 +328,7 @@ export type Database = {
           is_active?: boolean | null
           is_default?: boolean | null
           organization_id?: string
+          project_id?: string | null
           rule_name?: string
           updated_at?: string
         }
@@ -335,6 +338,13 @@ export type Database = {
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assignment_rules_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
             referencedColumns: ["id"]
           },
         ]
@@ -906,6 +916,57 @@ export type Database = {
           },
           {
             foreignKeyName: "employee_timeline_events_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      holidays: {
+        Row: {
+          created_at: string
+          created_by: string
+          date: string
+          description: string | null
+          id: string
+          is_recurring: boolean
+          name: string
+          organization_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          date: string
+          description?: string | null
+          id?: string
+          is_recurring?: boolean
+          name: string
+          organization_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          date?: string
+          description?: string | null
+          id?: string
+          is_recurring?: boolean
+          name?: string
+          organization_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "holidays_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "holidays_organization_id_fkey"
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "users"
@@ -1947,6 +2008,7 @@ export type Database = {
           sold_by: string | null
           sold_to: string | null
           status: Database["public"]["Enums"]["plot_status"]
+          unit_description: string | null
           unit_location: string | null
           updated_at: string
           width: number | null
@@ -1968,6 +2030,7 @@ export type Database = {
           sold_by?: string | null
           sold_to?: string | null
           status?: Database["public"]["Enums"]["plot_status"]
+          unit_description?: string | null
           unit_location?: string | null
           updated_at?: string
           width?: number | null
@@ -1989,6 +2052,7 @@ export type Database = {
           sold_by?: string | null
           sold_to?: string | null
           status?: Database["public"]["Enums"]["plot_status"]
+          unit_description?: string | null
           unit_location?: string | null
           updated_at?: string
           width?: number | null
@@ -2003,6 +2067,48 @@ export type Database = {
           },
           {
             foreignKeyName: "plots_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_agents: {
+        Row: {
+          agent_id: string
+          created_at: string
+          id: string
+          is_active: boolean | null
+          project_id: string
+          updated_at: string
+        }
+        Insert: {
+          agent_id: string
+          created_at?: string
+          id?: string
+          is_active?: boolean | null
+          project_id: string
+          updated_at?: string
+        }
+        Update: {
+          agent_id?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean | null
+          project_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_agents_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_agents_project_id_fkey"
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
@@ -2047,6 +2153,233 @@ export type Database = {
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quotation_items: {
+        Row: {
+          created_at: string
+          discount_amount: number
+          id: string
+          item_order: number
+          line_total: number
+          plot_id: string
+          quantity: number
+          quotation_id: string
+          unit_price: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          discount_amount?: number
+          id?: string
+          item_order?: number
+          line_total: number
+          plot_id: string
+          quantity?: number
+          quotation_id: string
+          unit_price: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          discount_amount?: number
+          id?: string
+          item_order?: number
+          line_total?: number
+          plot_id?: string
+          quantity?: number
+          quotation_id?: string
+          unit_price?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quotation_items_plot_id_fkey"
+            columns: ["plot_id"]
+            isOneToOne: false
+            referencedRelation: "plots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotation_items_quotation_id_fkey"
+            columns: ["quotation_id"]
+            isOneToOne: false
+            referencedRelation: "quotations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quotations: {
+        Row: {
+          created_at: string
+          created_by: string
+          expiry_date: string | null
+          id: string
+          lead_id: string
+          notes: string | null
+          project_id: string
+          quotation_date: string
+          quotation_number: string | null
+          total_amount: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          expiry_date?: string | null
+          id?: string
+          lead_id: string
+          notes?: string | null
+          project_id: string
+          quotation_date?: string
+          quotation_number?: string | null
+          total_amount: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          expiry_date?: string | null
+          id?: string
+          lead_id?: string
+          notes?: string | null
+          project_id?: string
+          quotation_date?: string
+          quotation_number?: string | null
+          total_amount?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quotations_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotations_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotations_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sale_items: {
+        Row: {
+          created_at: string
+          id: string
+          item_order: number
+          plot_id: string
+          sale_id: string
+          sold_price: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          item_order?: number
+          plot_id: string
+          sale_id: string
+          sold_price: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          item_order?: number
+          plot_id?: string
+          sale_id?: string
+          sold_price?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sale_items_plot_id_fkey"
+            columns: ["plot_id"]
+            isOneToOne: false
+            referencedRelation: "plots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sale_items_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "sales"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sales: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          lead_id: string
+          notes: string | null
+          quotation_id: string | null
+          sale_date: string
+          sold_by: string | null
+          sold_to: string | null
+          total_amount: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          lead_id: string
+          notes?: string | null
+          quotation_id?: string | null
+          sale_date?: string
+          sold_by?: string | null
+          sold_to?: string | null
+          total_amount: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          lead_id?: string
+          notes?: string | null
+          quotation_id?: string | null
+          sale_date?: string
+          sold_by?: string | null
+          sold_to?: string | null
+          total_amount?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_quotation_id_fkey"
+            columns: ["quotation_id"]
+            isOneToOne: false
+            referencedRelation: "quotations"
             referencedColumns: ["id"]
           },
         ]
@@ -2690,6 +3023,12 @@ export type Database = {
       payroll_sync_status: "success" | "failed" | "partial"
       payroll_sync_type: "salary" | "incentive" | "attendance" | "full"
       plot_status: "available" | "sold" | "hold" | "strong_hold"
+      profile_type:
+        | "site_manager"
+        | "engineer"
+        | "accountant"
+        | "receptionist"
+        | "it"
       task_status: "open" | "closed"
       task_type: "call" | "meeting" | "email"
       unit_release_request_status:
@@ -2884,6 +3223,13 @@ export const Constants = {
       payroll_sync_status: ["success", "failed", "partial"],
       payroll_sync_type: ["salary", "incentive", "attendance", "full"],
       plot_status: ["available", "sold", "hold", "strong_hold"],
+      profile_type: [
+        "site_manager",
+        "engineer",
+        "accountant",
+        "receptionist",
+        "it",
+      ],
       task_status: ["open", "closed"],
       task_type: ["call", "meeting", "email"],
       unit_release_request_status: [
