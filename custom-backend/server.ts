@@ -173,7 +173,7 @@ app.post('/api/meta/set-organization', async (req, res) => {
       });
     }
 
-    await facebookLeads.setOrganization(organization_id, { autoStartPolling: true });
+    await facebookLeads.setOrganization(organization_id);
     
     return res.json({
       success: true,
@@ -246,99 +246,18 @@ app.get('/api/leads/fetch-now', async (req, res) => {
   }
 });
 
-// API: Configure Polling Interval for Production
-app.post('/api/leads/set-polling-interval', (req, res) => {
-  try {
-    const { intervalMs, preset } = req.body;
-    
-    let newInterval = intervalMs || 300000; // Default to 5 minutes
-    
-    // If preset is provided, use recommended intervals
-    if (preset) {
-      const intervals = {
-        development: 2000,      // 2 seconds - for testing
-        low_volume: 300000,     // 5 minutes - for low-volume forms
-        medium_volume: 120000,  // 2 minutes - for medium-volume forms  
-        high_volume: 60000,     // 1 minute - for high-volume forms
-        production_safe: 300000 // 5 minutes - recommended for production
-      };
-      
-      newInterval = intervals[preset as keyof typeof intervals];
-      
-      if (!newInterval) {
-        return res.status(400).json({
-          success: false,
-          error: 'Invalid preset',
-          available_presets: Object.keys(intervals),
-          message: 'Use one of the available presets or provide intervalMs directly'
-        });
-      }
-    }
-    
-    if (!newInterval || newInterval < 1000) {
-      return res.status(400).json({
-        success: false,
-        error: 'Invalid interval',
-        message: 'Interval must be at least 1000ms (1 second)'
-      });
-    }
-    
-    facebookLeads.setPollingInterval(newInterval);
-    
-    return res.json({
-      success: true,
-      message: `Polling interval set to ${newInterval}ms (${newInterval/1000} seconds)`,
-      intervalMs: newInterval,
-      intervalSeconds: newInterval/1000,
-      preset: preset || 'custom',
-      status: facebookLeads.getStatus()
-    });
-    
-  } catch (error) {
-    return res.status(500).json({
-      success: false,
-      error: error instanceof Error ? error.message : 'Unknown error'
-    });
-  }
-});
-
-// API: Get Recommended Polling Intervals
-app.get('/api/leads/polling-intervals', (req, res) => {
-  // Import the class method (can't use static method directly)
-  const intervals = {
-    development: { ms: 2000, seconds: 2, description: 'For testing only' },
-    low_volume: { ms: 300000, seconds: 300, description: '5 minutes - for forms with few leads per day' },
-    medium_volume: { ms: 120000, seconds: 120, description: '2 minutes - for moderate lead volume' },
-    high_volume: { ms: 60000, seconds: 60, description: '1 minute - for high-volume forms' },
-    production_safe: { ms: 300000, seconds: 300, description: '5 minutes - recommended for production' }
-  };
-  
-  res.json({
-    success: true,
-    message: 'Recommended polling intervals for different use cases',
-    intervals,
-    current_interval: facebookLeads.getStatus().pollingInterval || 'Not set',
-    recommendations: {
-      production: 'Use production_safe (5 minutes) or longer',
-      development: 'Use development (2 seconds) for testing only',
-      api_limits: 'Meta Graph API allows 600 calls per 10 minutes per user'
-    }
-  });
-});
-
 // API: Get Real-Time Webhook Configuration Guide
 app.get('/api/webhooks/meta/config-guide', (req, res) => {
   const baseUrl = req.headers.host || 'your-domain.com';
   const protocol = req.headers['x-forwarded-proto'] || 'https';
   const webhookUrl = `${protocol}://${baseUrl}/webhook/facebook-leadgen`;
   
-  const isWebhooksEnabled = process.env.USE_WEBHOOKS === 'true' || process.env.NODE_ENV === 'production';
-  
+  // Webhooks are always enabled (polling removed - webhooks are the only delivery method)
   res.json({
     success: true,
     message: 'Meta Webhook Configuration Guide',
-    current_mode: isWebhooksEnabled ? 'Real-time webhooks' : 'Polling mode',
-    webhook_status: isWebhooksEnabled ? 'ENABLED ⚡' : 'DISABLED (using polling)',
+    current_mode: 'Real-time webhooks',
+    webhook_status: 'ENABLED ⚡',
     
     webhook_configuration: {
       webhook_url: webhookUrl,
@@ -350,7 +269,7 @@ app.get('/api/webhooks/meta/config-guide', (req, res) => {
     setup_instructions: {
       step_1: {
         title: 'Enable Webhooks in Your App',
-        action: 'Add USE_WEBHOOKS=true to your .env file'
+        action: 'Webhooks are always enabled - configure webhook URL in Meta Developer Console'
       },
       step_2: {
         title: 'Configure Meta Developer Console',
@@ -372,7 +291,7 @@ app.get('/api/webhooks/meta/config-guide', (req, res) => {
     
     benefits: {
       real_time: 'Leads delivered in 0.1-2 seconds instead of 0-180 seconds',
-      api_efficient: 'No continuous polling - only when leads arrive',
+      api_efficient: 'Only API calls when leads arrive - no polling needed',
       cost_effective: 'Reduces server load and API calls by 99.9%',
       production_ready: 'Industry standard for real-time lead capture'
     },
@@ -386,30 +305,15 @@ app.get('/api/webhooks/meta/config-guide', (req, res) => {
   });
 });
 
-// API: Enable/Disable Real-Time Webhooks
+// API: Webhook Status (Webhooks are always enabled - no toggle needed)
 app.post('/api/webhooks/meta/toggle', (req, res) => {
   try {
-    const { enable } = req.body;
-    
-    if (typeof enable !== 'boolean') {
-      return res.status(400).json({
-        success: false,
-        error: 'Missing or invalid "enable" parameter',
-        message: 'Provide { "enable": true } or { "enable": false }'
-      });
-    }
-    
-    // Note: This would typically update an environment variable or database setting
-    // For now, we'll just show the instruction
-    
+    // Webhooks are always enabled - polling removed
     return res.json({
       success: true,
-      message: enable ? 'Webhooks enabled for real-time delivery' : 'Webhooks disabled, using polling mode',
-      action_required: enable ? 
-        'Set USE_WEBHOOKS=true in your .env file and restart the server' :
-        'Set USE_WEBHOOKS=false in your .env file and restart the server',
-      current_env_setting: `USE_WEBHOOKS=${process.env.USE_WEBHOOKS || 'false'}`,
-      restart_command: 'npm run backend:dev or npm run backend:prod'
+      message: 'Webhooks are always enabled for real-time lead delivery',
+      webhook_status: 'ENABLED ⚡',
+      note: 'Polling has been removed - webhooks are the only delivery method'
     });
     
   } catch (error) {
@@ -602,8 +506,9 @@ server.listen(SERVER_CONFIG.PORT, () => {
   // Start quotation expiry scheduled check
   QuotationExpiryService.startScheduledCheck();
   
-  // Start keep-alive service for Render free tier (with delay to avoid 502 errors)
-  if (process.env.NODE_ENV === 'production') {
+  // Start keep-alive service only if explicitly enabled (for Render.com free tier)
+  // For Digital Ocean VPS, this is not needed
+  if (process.env.NODE_ENV === 'production' && process.env.ENABLE_KEEP_ALIVE === 'true') {
     setTimeout(() => {
       KeepAliveService.start();
     }, 30000);
@@ -623,7 +528,7 @@ facebookLeads.setSocketIO(io);
     if (configs.length > 0) {
       const config = configs[0];
       if (config) {
-        await facebookLeads.setOrganization(config.organization_id, { autoStartPolling: false });
+        await facebookLeads.setOrganization(config.organization_id);
         const status = facebookLeads.getStatus();
         console.log(`Meta configuration loaded: ${status.forms.length} active forms for org ${config.organization_id}`);
       }
@@ -651,7 +556,7 @@ io.on('connection', async (socket: Socket) => {
       
       if (configs && configs.length > 0 && configs[0]) {
         const config = configs[0];
-        await facebookLeads.setOrganization(config.organization_id, { autoStartPolling: false });
+        await facebookLeads.setOrganization(config.organization_id);
       }
     } catch (error) {
       // Silently handle connection errors (already logged in service)
@@ -713,7 +618,7 @@ io.on('connection', async (socket: Socket) => {
         return;
       }
 
-      await facebookLeads.setOrganization(organization_id, { autoStartPolling: true });
+      await facebookLeads.setOrganization(organization_id);
 
       socket.emit('organization-set', {
         organization_id,
