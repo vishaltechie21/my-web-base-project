@@ -27,6 +27,26 @@ type RowDuplicateInfo = {
   emailDuplicate: DuplicateLeadInfo | null
 }
 
+type ValidationErrors = {
+  firstName?: string
+  leadSource?: string
+  email?: string
+  phone?: string
+  mobile?: string
+  street?: string
+  city?: string
+  state?: string
+  country?: string
+  postalCode?: string
+  dateOfBirth?: string
+  description?: string
+}
+
+type RowValidationInfo = {
+  rowIndex: number
+  errors: ValidationErrors
+}
+
 // Inline Duplicate Error Component
 function DuplicateLeadError({
   duplicateLead,
@@ -97,6 +117,7 @@ interface LeadsPreviewTableProps {
   data: Lead[]
   maxRows?: number
   duplicateErrors?: Map<number, RowDuplicateInfo>
+  validationErrors?: Map<number, RowValidationInfo>
 }
 
 // Helper function to get value from lead object with multiple possible column name variations
@@ -110,7 +131,23 @@ function getLeadValue(lead: Record<string, unknown>, possibleKeys: string[]): st
   return ''
 }
 
-export default function LeadsPreviewTable({ data, maxRows = 5, duplicateErrors }: LeadsPreviewTableProps) {
+// Inline Validation Error Component
+function ValidationError({ errors }: { errors: ValidationErrors }) {
+  const errorMessages = Object.values(errors).filter(Boolean)
+  if (errorMessages.length === 0) return null
+
+  return (
+    <div className="mt-1">
+      {errorMessages.map((error, idx) => (
+        <p key={idx} className="text-xs text-error" role="alert">
+          {error}
+        </p>
+      ))}
+    </div>
+  )
+}
+
+export default function LeadsPreviewTable({ data, maxRows = 5, duplicateErrors, validationErrors }: LeadsPreviewTableProps) {
   if (!data || data.length === 0) {
     return null
   }
@@ -139,17 +176,20 @@ export default function LeadsPreviewTable({ data, maxRows = 5, duplicateErrors }
               <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
                 Priority
               </th>
-              {duplicateErrors && duplicateErrors.size > 0 && (
+              {(duplicateErrors && duplicateErrors.size > 0) || (validationErrors && validationErrors.size > 0) ? (
                 <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
                   Status
                 </th>
-              )}
+              ) : null}
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-neutral-200">
             {displayData.map((lead, index) => {
-              const errorInfo = duplicateErrors?.get(index)
-              const hasError = errorInfo && (errorInfo.phoneDuplicate || errorInfo.emailDuplicate)
+              const duplicateInfo = duplicateErrors?.get(index)
+              const validationInfo = validationErrors?.get(index)
+              const hasDuplicateError = duplicateInfo && (duplicateInfo.phoneDuplicate || duplicateInfo.emailDuplicate)
+              const hasValidationError = validationInfo && Object.keys(validationInfo.errors).length > 0
+              const hasError = hasDuplicateError || hasValidationError
 
               // Get name with multiple variations
               const name = getLeadValue(lead, [
@@ -185,20 +225,26 @@ export default function LeadsPreviewTable({ data, maxRows = 5, duplicateErrors }
                   <td className="px-4 py-3 text-sm text-theme-primary">
                     <div>
                       {email || '-'}
-                      {errorInfo?.emailDuplicate && (
+                      {duplicateInfo?.emailDuplicate && (
                         <div className="mt-1">
-                          <DuplicateLeadError duplicateLead={errorInfo.emailDuplicate} duplicateType="email" />
+                          <DuplicateLeadError duplicateLead={duplicateInfo.emailDuplicate} duplicateType="email" />
                         </div>
+                      )}
+                      {validationInfo?.errors.email && (
+                        <ValidationError errors={{ email: validationInfo.errors.email }} />
                       )}
                     </div>
                   </td>
                   <td className="px-4 py-3 text-sm text-theme-primary">
                     <div>
                       {phone || '-'}
-                      {errorInfo?.phoneDuplicate && (
+                      {duplicateInfo?.phoneDuplicate && (
                         <div className="mt-1">
-                          <DuplicateLeadError duplicateLead={errorInfo.phoneDuplicate} duplicateType="phone" />
+                          <DuplicateLeadError duplicateLead={duplicateInfo.phoneDuplicate} duplicateType="phone" />
                         </div>
+                      )}
+                      {validationInfo?.errors.phone && (
+                        <ValidationError errors={{ phone: validationInfo.errors.phone }} />
                       )}
                     </div>
                   </td>
@@ -218,19 +264,24 @@ export default function LeadsPreviewTable({ data, maxRows = 5, duplicateErrors }
                       '-'
                     )}
                   </td>
-                  {duplicateErrors && duplicateErrors.size > 0 && (
+                  {(duplicateErrors && duplicateErrors.size > 0) || (validationErrors && validationErrors.size > 0) ? (
                     <td className="px-4 py-3 text-sm">
                       {hasError ? (
                         <span className="px-2 py-1 text-xs rounded-full bg-error-light text-error-dark">
-                          Duplicate
+                          {hasDuplicateError && hasValidationError ? 'Invalid & Duplicate' : hasValidationError ? 'Invalid' : 'Duplicate'}
                         </span>
                       ) : (
                         <span className="px-2 py-1 text-xs rounded-full bg-success-light text-success-dark">
                           Valid
                         </span>
                       )}
+                      {hasValidationError && validationInfo && (
+                        <div className="mt-1">
+                          <ValidationError errors={validationInfo.errors} />
+                        </div>
+                      )}
                     </td>
-                  )}
+                  ) : null}
                 </tr>
               )
             })}
