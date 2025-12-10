@@ -7,7 +7,7 @@ import {
     extractWhatsappDigits,
     sanitizeWhatsappInputDigits,
     buildWhatsappValue     
-} from './leadProfileWhatsappUtils'
+} from './leadProfileWhatsappUtils'      
 import type { Database } from '../../../supabase/types/database.types'
 import type { CrmUserProfile } from '../../types/user'
 import { formatDate } from '../../utils/dateFormat'
@@ -286,7 +286,7 @@ export default function LeadProfileOverview({
                 )}
 
                 {(lead.lead_source === 'Website' && lead.message) && (
-                    <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
+                    <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
                         <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                             <i className="fas fa-comment-dots mr-3 text-primary"></i>
                             Message
