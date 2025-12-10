@@ -22,6 +22,7 @@ import Organizations from './pages/organizations/Organizations'
 import OrganizationDetails from './pages/organizations/OrganizationDetails'
 import OrganizationTokens from './pages/organizations/OrganizationTokens'
 import MyOrganization from './pages/organizations/MyOrganization'
+import UsersList from './pages/users/UsersList'
 import LeadManagement from './pages/lead-management/LeadManagement'
 import CreateAssignmentRule from './pages/lead-management/CreateAssignmentRule'
 
@@ -1044,6 +1045,11 @@ export default function App() {
                     <Route path="/superadmin/organizations/tokens" element={
                       <RoleGuard allowedRoles={['administrator']}>
                         <OrganizationTokens />
+                      </RoleGuard>
+                    } />
+                    <Route path="/superadmin/users" element={
+                      <RoleGuard allowedRoles={['administrator']}>
+                        <UsersList />
                       </RoleGuard>
                     } />
                     

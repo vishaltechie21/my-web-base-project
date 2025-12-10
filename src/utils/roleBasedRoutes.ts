@@ -220,6 +220,9 @@ export function getRoleBasedRoute(
     '/organizations/tokens': {
       administrator: '/superadmin/organizations/tokens',
     },
+    '/users': {
+      administrator: '/superadmin/users',
+    },
   }
   
   const mapping = pathMappings[pathWithoutQuery]
