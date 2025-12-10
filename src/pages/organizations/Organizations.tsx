@@ -143,16 +143,28 @@ export default function Organizations() {
       // Fetch leads count for each organization
       if (list.length) {
         const orgIds = list.map((o) => o.id)
-        const { data: leadsRows, error: e4 } = await supabase
-          .from('leads')
-          .select('organization_id')
-          .in('organization_id', orgIds)
-        if (e4) throw e4
         const leadsCounts: Record<string, number> = {}
-        for (const r of (leadsRows as unknown as Array<{ organization_id: string | null }>) ?? []) {
-          const k = r.organization_id ?? ''
-          leadsCounts[k] = (leadsCounts[k] ?? 0) + 1
+        
+        // Use count queries for each organization to bypass 1000 limit
+        const countPromises = orgIds.map(async (orgId) => {
+          const { count, error } = await supabase
+            .from('leads')
+            .select('id', { count: 'exact', head: true })
+            .eq('organization_id', orgId)
+          
+          if (error) {
+            console.error(`Error fetching leads count for organization ${orgId}:`, error)
+            return { orgId, count: 0 }
+          }
+          
+          return { orgId, count: count || 0 }
+        })
+        
+        const results = await Promise.all(countPromises)
+        for (const result of results) {
+          leadsCounts[result.orgId] = result.count
         }
+        
         setLeadsCountByOrg(leadsCounts)
       } else {
         setLeadsCountByOrg({})
@@ -986,7 +998,7 @@ export default function Organizations() {
           <div className="flex items-center space-x-2 sm:space-x-3">
             <div className="rounded-lg sm:rounded-xl bg-white px-3 sm:px-4 py-2 shadow-sm ring-1 ring-neutral-200">
               <div className="text-xs sm:text-sm font-medium text-neutral-900">
-                {organizations.length} {organizations.length === 1 ? 'Organization' : 'Organizations'}
+                {activeOrganizationsCount} {activeOrganizationsCount === 1 ? 'Organization' : 'Organizations'}
               </div>
               <div className="text-xs text-neutral-500">Total Active</div>
             </div>
