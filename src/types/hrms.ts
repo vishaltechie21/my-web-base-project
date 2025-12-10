@@ -117,6 +117,27 @@ export interface LeaveCalendarDay {
   holiday_name?: string
 }
 
+export interface Holiday {
+  id: string
+  organization_id: string
+  name: string
+  date: string // date
+  description: string | null
+  is_recurring: boolean
+  created_by: string
+  created_at: string
+  updated_at: string
+  // Joined data
+  created_by_user?: { id: string; name: string; email: string }
+}
+
+export interface CreateHolidayData {
+  name: string
+  date: string
+  description?: string
+  is_recurring?: boolean
+}
+
 // Performance Management
 export interface KPITemplate {
   id: string

@@ -1089,6 +1089,11 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             title="Total Users"
             value={(metrics.revenue.total + metrics.activities.total).toLocaleString()}
             icon="fas fa-users"
+            onClick={() => {
+              setActiveCard?.('users')
+              navigateTo('/users')
+            }}
+            isActive={activeCard === 'users'}
           />
           <StatCard
             title="Total Leads"
