@@ -1407,31 +1407,31 @@ function OrganizationBox({
         )}
 
         {/* Actions */}
-        <div className="flex space-x-2">
+        <div className="flex flex-wrap gap-2">
           <button
             onClick={() => onManagePermissions()}
-            className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
           >
             <i className="fas fa-cog mr-1"></i>
             Permissions
           </button>
           <button
             onClick={() => onManageFeatures()}
-            className="flex-1 px-3 py-2 text-xs font-medium text-success bg-success-light rounded-md hover:bg-success transition-colors cursor-pointer"
+            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-success bg-success-light rounded-md hover:bg-success transition-colors cursor-pointer"
           >
             <i className="fas fa-check-square mr-1"></i>
             Features
           </button>
           <button
             onClick={() => onManageStatuses()}
-            className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
           >
             <i className="fas fa-tags mr-1"></i>
             Status
           </button>
           <button
             onClick={() => onEditOrganization()}
-            className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
           >
             <i className="fas fa-edit mr-1"></i>
             Edit
@@ -1439,7 +1439,7 @@ function OrganizationBox({
           <button
             onClick={() => onToggleStatus()}
             disabled={statusUpdatingOrgId === org.id}
-            className={`flex-1 px-3 py-2 text-xs font-medium rounded-md transition-colors ${
+            className={`px-3 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
               statusUpdatingOrgId === org.id
                 ? 'cursor-not-allowed opacity-60 bg-neutral-200 text-neutral-500'
                 : `cursor-pointer ${
@@ -1454,24 +1454,24 @@ function OrganizationBox({
           </button>
         </div>
 
-        <div className="flex space-x-2 mt-2">
+        <div className="flex flex-wrap gap-2 mt-2">
           <button
             onClick={() => onViewDetails()}
-            className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
           >
             <i className="fas fa-eye mr-1"></i>
             View Details
           </button>
           <button
             onClick={() => { void attemptNavigation(`/projects?organization=${org.id}`) }}
-            className="flex-1 px-3 py-2 text-xs font-medium text-success bg-success-light rounded-md hover:bg-success transition-colors cursor-pointer"
+            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-success bg-success-light rounded-md hover:bg-success transition-colors cursor-pointer"
           >
             <i className="fas fa-warehouse mr-1"></i>
             Inventory
           </button>
           <button
             onClick={() => onDeleteOrganization()}
-            className="flex-1 px-3 py-2 text-xs font-medium text-error bg-error-light rounded-md hover:bg-error-light transition-colors cursor-pointer"
+            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-error bg-error-light rounded-md hover:bg-error-light transition-colors cursor-pointer"
           >
             <i className="fas fa-trash mr-1"></i>
             Delete

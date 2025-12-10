@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useMemo, useCallback, memo } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { ProjectService } from '../../services/projectService'
 import type { ProjectWithPlots, Plot } from '../../types/project'
@@ -105,6 +105,7 @@ type QuotationHoldMetadata = {
 export default function ProjectDetail() {
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
+  const [searchParams] = useSearchParams()
   const { data: profile, loading: profileLoading } = useProfile()
   const [project, setProject] = useState<ProjectWithPlots | null>(null)
   const [loading, setLoading] = useState(true)
@@ -439,6 +440,26 @@ export default function ProjectDetail() {
       fetchProject()
     }
   }, [id, profile, profileLoading, fetchProject])
+
+  // Helper function to get back navigation URL with organization parameter preserved
+  const getBackNavigationUrl = useCallback(() => {
+    // Check if organization param exists in current URL
+    const organizationParam = searchParams.get('organization')
+    
+    // If we're an administrator and have organization param, preserve it
+    if (profile?.role === 'administrator') {
+      if (organizationParam) {
+        return `/projects?organization=${organizationParam}`
+      }
+      // Fallback: use project's organization_id if available
+      if (project?.organization_id) {
+        return `/projects?organization=${project.organization_id}`
+      }
+    }
+    
+    // For non-administrators, just go back to projects
+    return '/projects'
+  }, [searchParams, profile, project])
 
   // Listen for quotation expiry events to refresh project data
   useEffect(() => {
@@ -1859,7 +1880,7 @@ export default function ProjectDetail() {
               <div className="flex items-center">
                 <button
                   type="button"
-                  onClick={() => navigate('/projects')}
+                  onClick={() => navigate(getBackNavigationUrl())}
                   className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
                   title="Back to Projects"
                 >

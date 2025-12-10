@@ -34,7 +34,7 @@ export default function Projects() {
     if (profile && !profileLoading) {
       fetchProjects()
     }
-  }, [profile, profileLoading])
+  }, [profile, profileLoading, searchParams])
 
   const fetchProjects = async () => {
     if (!profile) return
@@ -87,7 +87,12 @@ export default function Projects() {
   }
 
   const handleProjectClick = (projectId: string) => {
-    navigate(`/projects/${projectId}`)
+    const organizationId = searchParams.get('organization')
+    if (profile?.role === 'administrator' && organizationId) {
+      navigate(`/projects/${projectId}?organization=${organizationId}`)
+    } else {
+      navigate(`/projects/${projectId}`)
+    }
   }
 
   const handleDeleteProject = async (project: Project, event?: React.MouseEvent) => {
@@ -128,6 +133,16 @@ export default function Projects() {
     }
   }
 
+  const handleBack = () => {
+    // For administrators coming from organizations page, go back to organizations
+    if (profile?.role === 'administrator' && searchParams.get('organization')) {
+      navigate('/organizations')
+    } else {
+      // For others, use browser back
+      navigate(-1)
+    }
+  }
+
   if (profileLoading || loading) {
     return (
       <div className="mx-auto w-full max-w-7xl">
@@ -160,6 +175,14 @@ export default function Projects() {
         {/* Header Section */}
         <div className="mb-8">
           <div className="flex items-center mb-4">
+            <button
+              type="button"
+              onClick={handleBack}
+              className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
+              title="Go back"
+            >
+              <i className="fas fa-arrow-left text-xl"></i>
+            </button>
             <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
               <i className="fas fa-warehouse text-white text-xl"></i>
             </div>
@@ -192,6 +215,14 @@ export default function Projects() {
       <div className="mb-8">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center">
+            <button
+              type="button"
+              onClick={handleBack}
+              className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
+              title="Go back"
+            >
+              <i className="fas fa-arrow-left text-xl"></i>
+            </button>
             <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
               <i className="fas fa-warehouse text-white text-xl"></i>
             </div>
