@@ -99,6 +99,17 @@ interface LeadsPreviewTableProps {
   duplicateErrors?: Map<number, RowDuplicateInfo>
 }
 
+// Helper function to get value from lead object with multiple possible column name variations
+function getLeadValue(lead: Record<string, unknown>, possibleKeys: string[]): string {
+  for (const key of possibleKeys) {
+    const value = lead[key]
+    if (value !== null && value !== undefined && String(value).trim() !== '') {
+      return String(value).trim()
+    }
+  }
+  return ''
+}
+
 export default function LeadsPreviewTable({ data, maxRows = 5, duplicateErrors }: LeadsPreviewTableProps) {
   if (!data || data.length === 0) {
     return null
@@ -140,14 +151,40 @@ export default function LeadsPreviewTable({ data, maxRows = 5, duplicateErrors }
               const errorInfo = duplicateErrors?.get(index)
               const hasError = errorInfo && (errorInfo.phoneDuplicate || errorInfo.emailDuplicate)
 
+              // Get name with multiple variations
+              const name = getLeadValue(lead, [
+                'Full Name', 'FULL NAME', 'full name', 'FullName', 'FULLNAME',
+                'Name', 'NAME', 'name', 'First Name', 'FIRST NAME', 'first name',
+                'FirstName', 'FIRSTNAME'
+              ])
+              
+              // Get email with multiple variations
+              const email = getLeadValue(lead, [
+                'EMail', 'Email', 'EMAIL', 'email', 'E-Mail', 'E-MAIL', 'e-mail',
+                'Email Address', 'EMAIL ADDRESS', 'email address'
+              ])
+              
+              // Get phone with multiple variations
+              const phone = getLeadValue(lead, [
+                'Phone', 'PHONE', 'phone', 'Mobile', 'MOBILE', 'mobile',
+                'Phone Number', 'PHONE NUMBER', 'phone number', 'PhoneNumber',
+                'Mobile Number', 'MOBILE NUMBER', 'mobile number', 'MobileNumber',
+                'Contact', 'CONTACT', 'contact'
+              ])
+              
+              // Get priority with multiple variations
+              const priority = getLeadValue(lead, [
+                'Priority', 'PRIORITY', 'priority'
+              ])
+
               return (
                 <tr key={index} className={`hover:bg-neutral-50 ${hasError ? 'bg-error-light/10' : ''}`}>
                   <td className="px-4 py-3 text-sm text-theme-primary sticky left-0 bg-white z-10 w-48">
-                    {lead['Full Name']}
+                    {name || '-'}
                   </td>
                   <td className="px-4 py-3 text-sm text-theme-primary">
                     <div>
-                      {lead.EMail}
+                      {email || '-'}
                       {errorInfo?.emailDuplicate && (
                         <div className="mt-1">
                           <DuplicateLeadError duplicateLead={errorInfo.emailDuplicate} duplicateType="email" />
@@ -157,7 +194,7 @@ export default function LeadsPreviewTable({ data, maxRows = 5, duplicateErrors }
                   </td>
                   <td className="px-4 py-3 text-sm text-theme-primary">
                     <div>
-                      {lead.Phone}
+                      {phone || '-'}
                       {errorInfo?.phoneDuplicate && (
                         <div className="mt-1">
                           <DuplicateLeadError duplicateLead={errorInfo.phoneDuplicate} duplicateType="phone" />
@@ -166,16 +203,20 @@ export default function LeadsPreviewTable({ data, maxRows = 5, duplicateErrors }
                     </div>
                   </td>
                   <td className="px-4 py-3 text-sm">
-                    <span
-                      className={`px-2 py-1 text-xs rounded-full ${lead.Priority === 'High'
-                          ? 'bg-error-light text-error-dark'
-                          : lead.Priority === 'Urgent'
-                            ? 'bg-warning-light text-warning-dark'
-                            : 'bg-primary-100 text-primary-dark'
-                        }`}
-                    >
-                      {lead.Priority}
-                    </span>
+                    {priority ? (
+                      <span
+                        className={`px-2 py-1 text-xs rounded-full ${priority === 'High' || priority === 'HIGH'
+                            ? 'bg-error-light text-error-dark'
+                            : priority === 'Urgent' || priority === 'URGENT'
+                              ? 'bg-warning-light text-warning-dark'
+                              : 'bg-primary-100 text-primary-dark'
+                          }`}
+                      >
+                        {priority}
+                      </span>
+                    ) : (
+                      '-'
+                    )}
                   </td>
                   {duplicateErrors && duplicateErrors.size > 0 && (
                     <td className="px-4 py-3 text-sm">
