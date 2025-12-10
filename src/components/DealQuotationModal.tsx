@@ -213,38 +213,11 @@ export default function DealQuotationModal({
         const details = await ProjectService.getProject(selectedProjectId, profile)
         setProjectDetails(details)
 
-        // If existing negotiation units are in this project, pre-select them only if still on hold
-        if (existingNegotiationUnits.size > 0) {
-          const unitsInCurrentProject = details.plots.filter(p => existingNegotiationUnits.has(p.id))
-          const validUnits = unitsInCurrentProject.filter(u => u.status === 'hold' || u.status === 'strong_hold')
-          
-          if (validUnits.length > 0 && keepExistingUnits) {
-            const newSelectedIds = new Set(selectedUnitIds)
-            const newPrices = new Map(unitPrices)
-            
-            validUnits.forEach(unit => {
-              newSelectedIds.add(unit.id)
-              if (!newPrices.has(unit.id)) {
-                newPrices.set(unit.id, '')
-              }
-            })
-            
-            setSelectedUnitIds(newSelectedIds)
-            setUnitPrices(newPrices)
-            
-            // Set section from first unit if available
-            if (validUnits[0].block_id) {
-              setSelectedSectionId(validUnits[0].block_id)
-            }
-          } else if (validUnits.length === 0) {
-            // All units were released, clear them from existingNegotiationUnits
-            setExistingNegotiationUnits(new Set())
-          }
-        }
-        
-        if (details.blocks?.length > 0 && existingNegotiationUnits.size === 0) {
+        // Only set default section if no section is currently selected
+        // This prevents resetting the section when units are selected
+        if (details.blocks?.length > 0 && !selectedSectionId) {
           setSelectedSectionId(details.blocks[0].id)
-        } else {
+        } else if (!selectedSectionId && (!details.blocks || details.blocks.length === 0)) {
           setSelectedSectionId('')
         }
       } catch (error) {
@@ -255,7 +228,46 @@ export default function DealQuotationModal({
     }
 
     void loadProjectDetails()
-  }, [selectedProjectId, profile, hasInventoryFeature, existingNegotiationUnits, keepExistingUnits, selectedUnitIds])
+  }, [selectedProjectId, profile, hasInventoryFeature])
+
+  // Handle existing negotiation units separately to avoid resetting section on unit selection
+  useEffect(() => {
+    if (!projectDetails || existingNegotiationUnits.size === 0 || !keepExistingUnits) {
+      return
+    }
+
+    const unitsInCurrentProject = projectDetails.plots.filter(p => existingNegotiationUnits.has(p.id))
+    const validUnits = unitsInCurrentProject.filter(u => u.status === 'hold' || u.status === 'strong_hold')
+    
+    if (validUnits.length > 0) {
+      // Use functional updates to avoid dependency on selectedUnitIds
+      setSelectedUnitIds(prev => {
+        const newSelectedIds = new Set(prev)
+        validUnits.forEach(unit => {
+          newSelectedIds.add(unit.id)
+        })
+        return newSelectedIds
+      })
+      
+      setUnitPrices(prev => {
+        const newPrices = new Map(prev)
+        validUnits.forEach(unit => {
+          if (!newPrices.has(unit.id)) {
+            newPrices.set(unit.id, '')
+          }
+        })
+        return newPrices
+      })
+      
+      // Set section from first unit if available and no section is currently selected
+      if (validUnits[0].block_id && !selectedSectionId) {
+        setSelectedSectionId(validUnits[0].block_id)
+      }
+    } else if (validUnits.length === 0) {
+      // All units were released, clear them from existingNegotiationUnits
+      setExistingNegotiationUnits(new Set())
+    }
+  }, [projectDetails, existingNegotiationUnits, keepExistingUnits, selectedSectionId])
 
   // Load unit details for all selected units (from all projects) for display in "Selected Units & Prices"
   const [allSelectedUnitDetails, setAllSelectedUnitDetails] = useState<Plot[]>([])
