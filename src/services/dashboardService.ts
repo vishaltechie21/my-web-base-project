@@ -186,69 +186,67 @@ export class DashboardService {
     const now = new Date()
     const lastMonth = new Date(now.getFullYear(), now.getMonth() - 1, now.getDate())
     const lastMonthStart = new Date(lastMonth.getFullYear(), lastMonth.getMonth(), 1)
+    const lastMonthEnd = new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
 
-    // Get all leads across all organizations
-    const { data: allLeads, error: leadsError } = await supabase
-      .from('leads')
-      .select('id, created_at, status, organization_id')
+    // Use count queries to get real totals (not limited to 1000)
+    const [totalLeadsResult, totalOrgsResult, totalManagersResult, totalAgentsResult] = await Promise.all([
+      supabase.from('leads').select('id', { count: 'exact', head: true }),
+      supabase.from('users').select('id', { count: 'exact', head: true }).eq('role', 'organization'),
+      supabase.from('users').select('id', { count: 'exact', head: true }).eq('role', 'manager'),
+      supabase.from('users').select('id', { count: 'exact', head: true }).eq('role', 'agent')
+    ])
 
-    // Get all organizations
-    const { data: organizations, error: orgError } = await supabase
-      .from('users')
-      .select('id, created_at')
-      .eq('role', 'organization')
+    const totalLeads = totalLeadsResult.count || 0
+    const totalOrgs = totalOrgsResult.count || 0
+    const totalManagers = totalManagersResult.count || 0
+    const totalAgents = totalAgentsResult.count || 0
 
-    // Get all managers
-    const { data: managers, error: managerError } = await supabase
-      .from('users')
-      .select('id, created_at')
-      .eq('role', 'manager')
+    // Get last month counts using count queries with date filters
+    const lastMonthStartISO = lastMonthStart.toISOString()
+    const lastMonthEndISO = new Date(lastMonthEnd.getTime() + 24 * 60 * 60 * 1000 - 1).toISOString() // End of last day
 
-    // Get all agents
-    const { data: agents, error: agentError } = await supabase
-      .from('users')
-      .select('id, created_at')
-      .eq('role', 'agent')
+    const [lastMonthLeadsResult, lastMonthOrgsResult, lastMonthManagersResult, lastMonthAgentsResult] = await Promise.all([
+      supabase.from('leads')
+        .select('id', { count: 'exact', head: true })
+        .gte('created_at', lastMonthStartISO)
+        .lte('created_at', lastMonthEndISO),
+      supabase.from('users')
+        .select('id', { count: 'exact', head: true })
+        .eq('role', 'organization')
+        .gte('created_at', lastMonthStartISO)
+        .lte('created_at', lastMonthEndISO),
+      supabase.from('users')
+        .select('id', { count: 'exact', head: true })
+        .eq('role', 'manager')
+        .gte('created_at', lastMonthStartISO)
+        .lte('created_at', lastMonthEndISO),
+      supabase.from('users')
+        .select('id', { count: 'exact', head: true })
+        .eq('role', 'agent')
+        .gte('created_at', lastMonthStartISO)
+        .lte('created_at', lastMonthEndISO)
+    ])
 
-    if (leadsError || orgError || managerError || agentError) {
-      console.error('Error fetching administrator metrics:', { leadsError, orgError, managerError, agentError })
-      return this.getDefaultMetrics()
-    }
+    const lastMonthLeads = lastMonthLeadsResult.count || 0
+    const lastMonthOrgs = lastMonthOrgsResult.count || 0
+    const lastMonthManagers = lastMonthManagersResult.count || 0
+    const lastMonthAgents = lastMonthAgentsResult.count || 0
 
-    const leads = allLeads || []
-    const orgs = organizations || []
-    const managersList = managers || []
-    const agentsList = agents || []
-
-    // Calculate last month leads
-    const lastMonthLeads = leads.filter(lead => {
-      const createdAt = new Date(lead.created_at)
-      return createdAt >= lastMonthStart && createdAt <= new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
-    }).length
-
-    // Calculate last month organizations
-    const lastMonthOrgs = orgs.filter(org => {
-      const createdAt = new Date(org.created_at)
-      return createdAt >= lastMonthStart && createdAt <= new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
-    }).length
-
-    // Calculate last month managers
-    const lastMonthManagers = managersList.filter(manager => {
-      const createdAt = new Date(manager.created_at)
-      return createdAt >= lastMonthStart && createdAt <= new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
-    }).length
-
-    // Calculate last month agents
-    const lastMonthAgents = agentsList.filter(agent => {
-      const createdAt = new Date(agent.created_at)
-      return createdAt >= lastMonthStart && createdAt <= new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
-    }).length
+    // Log errors if any
+    if (totalLeadsResult.error) console.error('Error fetching total leads count:', totalLeadsResult.error)
+    if (totalOrgsResult.error) console.error('Error fetching total organizations count:', totalOrgsResult.error)
+    if (totalManagersResult.error) console.error('Error fetching total managers count:', totalManagersResult.error)
+    if (totalAgentsResult.error) console.error('Error fetching total agents count:', totalAgentsResult.error)
+    if (lastMonthLeadsResult.error) console.error('Error fetching last month leads count:', lastMonthLeadsResult.error)
+    if (lastMonthOrgsResult.error) console.error('Error fetching last month organizations count:', lastMonthOrgsResult.error)
+    if (lastMonthManagersResult.error) console.error('Error fetching last month managers count:', lastMonthManagersResult.error)
+    if (lastMonthAgentsResult.error) console.error('Error fetching last month agents count:', lastMonthAgentsResult.error)
 
     return {
-      leads: this.calculateTrend(leads.length, lastMonthLeads), // Total Leads across all organizations
-      deals: this.calculateTrend(orgs.length, lastMonthOrgs), // Total Organizations
-      revenue: this.calculateTrend(managersList.length, lastMonthManagers), // Total Managers
-      activities: this.calculateTrend(agentsList.length, lastMonthAgents) // Total Agents
+      leads: this.calculateTrend(totalLeads, lastMonthLeads), // Total Leads across all organizations
+      deals: this.calculateTrend(totalOrgs, lastMonthOrgs), // Total Organizations
+      revenue: this.calculateTrend(totalManagers, lastMonthManagers), // Total Managers
+      activities: this.calculateTrend(totalAgents, lastMonthAgents) // Total Agents
     }
   }
 
@@ -887,7 +885,8 @@ export class DashboardService {
         break
     }
 
-    return query
+    // Use range to fetch all leads without 1000 limit restriction
+    return query.range(0, 999999)
   }
 
   /**
@@ -1005,43 +1004,41 @@ export class DashboardService {
         const monthStart = new Date(date.getFullYear(), date.getMonth(), 1)
         const monthEnd = new Date(date.getFullYear(), date.getMonth() + 1, 0)
 
-        // Get organizations created in this month
-        const { data: orgs } = await supabase
-          .from('users')
-          .select('id')
-          .eq('role', 'organization')
-          .gte('created_at', monthStart.toISOString())
-          .lte('created_at', monthEnd.toISOString())
+        const monthEndISO = new Date(monthEnd.getTime() + 24 * 60 * 60 * 1000 - 1).toISOString()
 
-        // Get managers created in this month
-        const { data: managers } = await supabase
-          .from('users')
-          .select('id')
-          .eq('role', 'manager')
-          .gte('created_at', monthStart.toISOString())
-          .lte('created_at', monthEnd.toISOString())
-
-        // Get agents created in this month
-        const { data: agents } = await supabase
-          .from('users')
-          .select('id')
-          .eq('role', 'agent')
-          .gte('created_at', monthStart.toISOString())
-          .lte('created_at', monthEnd.toISOString())
-
-        // Get leads created in this month
-        const { data: leads } = await supabase
-          .from('leads')
-          .select('id')
-          .gte('created_at', monthStart.toISOString())
-          .lte('created_at', monthEnd.toISOString())
+        // Use count queries to get real totals (not limited to 1000)
+        const [orgsResult, managersResult, agentsResult, leadsResult] = await Promise.all([
+          supabase
+            .from('users')
+            .select('id', { count: 'exact', head: true })
+            .eq('role', 'organization')
+            .gte('created_at', monthStart.toISOString())
+            .lte('created_at', monthEndISO),
+          supabase
+            .from('users')
+            .select('id', { count: 'exact', head: true })
+            .eq('role', 'manager')
+            .gte('created_at', monthStart.toISOString())
+            .lte('created_at', monthEndISO),
+          supabase
+            .from('users')
+            .select('id', { count: 'exact', head: true })
+            .eq('role', 'agent')
+            .gte('created_at', monthStart.toISOString())
+            .lte('created_at', monthEndISO),
+          // Get leads created up to end of this month (cumulative - all leads up to end of month)
+          supabase
+            .from('leads')
+            .select('id', { count: 'exact', head: true })
+            .lte('created_at', monthEndISO)
+        ])
 
         analyticsData.push({
           month,
-          organizations: orgs?.length || 0,
-          managers: managers?.length || 0,
-          agents: agents?.length || 0,
-          leads: leads?.length || 0
+          organizations: orgsResult.count || 0,
+          managers: managersResult.count || 0,
+          agents: agentsResult.count || 0,
+          leads: leadsResult.count || 0
         })
       }
 

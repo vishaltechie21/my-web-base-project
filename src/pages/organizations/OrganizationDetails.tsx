@@ -154,17 +154,25 @@ export default function OrganizationDetails() {
       const agentIds = agentList.map(agent => agent.id)
       if (agentIds.length === 0) return
 
-      const { data: leadCounts, error } = await supabase
-        .from('leads')
-        .select('assigned_to')
-        .in('assigned_to', agentIds)
+      // Use count queries for each agent to bypass 1000 limit
+      const countPromises = agentIds.map(async (agentId) => {
+        const { count, error } = await supabase
+          .from('leads')
+          .select('id', { count: 'exact', head: true })
+          .eq('assigned_to', agentId)
+        
+        if (error) {
+          console.error(`Error fetching leads count for agent ${agentId}:`, error)
+          return { agentId, count: 0 }
+        }
+        
+        return { agentId, count: count || 0 }
+      })
 
-      if (error) throw error
-
-      // Count leads per agent
+      const results = await Promise.all(countPromises)
       const counts: Record<string, number> = {}
-      agentIds.forEach(agentId => {
-        counts[agentId] = leadCounts?.filter(lead => lead.assigned_to === agentId).length || 0
+      results.forEach(result => {
+        counts[result.agentId] = result.count
       })
 
       setAgentLeadCounts(counts)
