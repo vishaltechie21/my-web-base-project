@@ -1109,7 +1109,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
           <StatCard
             title="Leads"
             value={metrics.leads.total.toLocaleString()}
-            icon="fas fa-users"
+            icon="fas fa-chart-bar"
             onClick={() => {
               setActiveCard?.('leads')
               navigateTo('/leads')
@@ -1155,7 +1155,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
           <StatCard
             title="Team Leads"
             value={metrics.leads.total.toLocaleString()}
-            icon="fas fa-users"
+            icon="fas fa-chart-bar"
             onClick={() => {
               setActiveCard?.('leads')
               navigateTo('/leads')
@@ -2103,7 +2103,7 @@ function TeamPerformanceSection({ user }: { user: CrmUserProfile | null }) {
   }
 
   const performanceData = [
-    { label: 'Total Leads', value: performanceMetrics?.totalLeads || 0, icon: 'fas fa-users', color: 'text-primary' },
+    { label: 'Total Leads', value: performanceMetrics?.totalLeads || 0, icon: 'fas fa-chart-bar', color: 'text-primary' },
     { label: 'Qualified Leads', value: performanceMetrics?.qualifiedLeads || 0, icon: 'fas fa-handshake', color: 'text-success' },
     { label: 'Conversion Rate', value: `${performanceMetrics?.conversionRate?.toFixed(1) || 0}%`, icon: 'fas fa-percentage', color: 'text-info' },
     { label: 'Team Size', value: teamMembers.length, icon: 'fas fa-user-tie', color: 'text-warning' }

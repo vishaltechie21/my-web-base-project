@@ -20,7 +20,7 @@ export const FEATURE_DESCRIPTIONS: Record<CRMFeature, string> = {
 
 // Feature icons for UI
 export const FEATURE_ICONS: Record<CRMFeature, string> = {
-  leads: 'fas fa-users',
+  leads: 'fas fa-chart-bar',
   deals: 'fas fa-handshake',
   calling: 'fas fa-phone',
   tasks: 'fas fa-tasks',
