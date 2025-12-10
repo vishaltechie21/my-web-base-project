@@ -251,7 +251,8 @@ export default function MyTeam() {
                                 <div className="flex items-center justify-between mb-4">
                                     <div className="flex items-center">
                                         <div className="w-12 h-12 bg-success-light rounded-full flex items-center justify-center">
-                                            <i className="fas fa-user text-success text-lg"></i>
+                                        {agent.profile_image ? <img src={agent.profile_image} alt={agent.name} className="w-12 h-12 rounded-full" /> : <i className="fas fa-user text-success text-lg"></i>}
+
                                         </div>
                                         <div className="ml-4">
                                             <h3 className="text-lg font-semibold text-neutral-900">{agent.name}</h3>

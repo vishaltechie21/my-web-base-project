@@ -669,6 +669,23 @@ export default function LeadProfile() {
         void refreshLead()
     }, [refreshLead])
 
+    // Listen for quotation expiry events to refresh lead data
+    useEffect(() => {
+        const handleQuotationExpired = (event: Event) => {
+            const customEvent = event as CustomEvent<{ leadId: string; releasedUnits: string[] }>
+            // Only refresh if it's for the current lead
+            if (customEvent.detail.leadId === id) {
+                void refreshLead()
+                void loadUnitHoldData()
+            }
+        }
+
+        window.addEventListener('quotationExpired', handleQuotationExpired as EventListener)
+        return () => {
+            window.removeEventListener('quotationExpired', handleQuotationExpired as EventListener)
+        }
+    }, [id, refreshLead, loadUnitHoldData])
+
     useEffect(() => {
         if (lead?.id && hasInventoryFeature) {
             void loadUnitHoldData()

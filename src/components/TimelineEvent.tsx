@@ -500,7 +500,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
           {/* Description */}
           {event.description && !showDescriptionDiff && (
             <div className="mb-3">
-              <p className="text-sm text-gray-700 leading-relaxed inline">{formatDatesInNoteContent(event.description)}</p>
+              <p className="text-sm text-gray-700 leading-relaxed inline break-words ">{formatDatesInNoteContent(event.description)}</p>
               {hasDescriptionChanges && onViewInteraction && (
                 <button
                   onClick={() => onViewInteraction(event.id)}

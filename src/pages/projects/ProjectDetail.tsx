@@ -440,6 +440,21 @@ export default function ProjectDetail() {
     }
   }, [id, profile, profileLoading, fetchProject])
 
+  // Listen for quotation expiry events to refresh project data
+  useEffect(() => {
+    const handleQuotationExpired = () => {
+      // Refresh project data when units are released due to quotation expiry
+      if (id && profile) {
+        void fetchProject()
+      }
+    }
+
+    window.addEventListener('quotationExpired', handleQuotationExpired)
+    return () => {
+      window.removeEventListener('quotationExpired', handleQuotationExpired)
+    }
+  }, [id, profile, fetchProject])
+
   const releaseExpiredHoldUnits = useCallback(async () => {
     if (!project || !profile) {
       return
@@ -828,9 +843,7 @@ export default function ProjectDetail() {
         'Sold By': '',
         'Hold By': '',
         'Hold Till': '',
-        'Hold Date': '',
-        'Grid Row': '0',
-        'Grid Column': '0'
+        'Hold Date': ''
       },
       {
         'Unit Number': 'A-102',
@@ -849,9 +862,7 @@ export default function ProjectDetail() {
         'Sold By': '',
         'Hold By': 'John Doe',
         'Hold Till': '2024-12-31',
-        'Hold Date': '',
-        'Grid Row': '0',
-        'Grid Column': '1'
+        'Hold Date': ''
       },
       {
         'Unit Number': 'B-201',
@@ -870,9 +881,7 @@ export default function ProjectDetail() {
         'Sold By': 'Agent Name',
         'Hold By': '',
         'Hold Till': '',
-        'Hold Date': '',
-        'Grid Row': '1',
-        'Grid Column': '0'
+        'Hold Date': ''
       }
     ]
 
@@ -898,9 +907,7 @@ export default function ProjectDetail() {
       { wch: 20 }, // Sold By
       { wch: 20 }, // Hold By
       { wch: 20 }, // Hold Till
-      { wch: 20 }, // Hold Date
-      { wch: 12 }, // Grid Row
-      { wch: 12 }  // Grid Column
+      { wch: 20 }  // Hold Date
     ]
     worksheet['!cols'] = columnWidths
 
@@ -949,7 +956,8 @@ export default function ProjectDetail() {
             <li>For Hold/Strong Hold status, include Hold By and Hold Till</li>
           </ul>
           <p style="margin-top: 15px;"><strong>Required columns:</strong></p>
-          <p style="font-size: 12px; color: #666;">Unit Number, Block, Status, Price (Numeric), Unit Location, Unit Description, Plot Size, Width, Length, Dimension Unit, Sold To, Sold By, Hold By, Hold Till, Grid Row, Grid Column</p>
+          <p style="font-size: 12px; color: #666;">Unit Number, Block, Status, Price (Numeric), Unit Location, Unit Description, Plot Size, Width, Length, Dimension Unit, Sold To, Sold By, Hold By, Hold Till</p>
+          <p style="font-size: 11px; color: #999; margin-top: 8px; font-style: italic;"><strong>Note:</strong> Grid Row and Grid Column are optional - they will be automatically assigned if left blank or omitted.</p>
         </div>
       `,
       icon: 'info',
@@ -1136,6 +1144,46 @@ export default function ProjectDetail() {
       grid_col: number | null
     }> = []
 
+    // Fetch organization users for validation
+    const organizationScopeId =
+      userProfile.role === 'organization'
+        ? userProfile.id
+        : userProfile.organization_id ?? userProfile.parent_id
+
+    const organizationUserNames = new Set<string>()
+    if (organizationScopeId) {
+      try {
+        const { data: orgUsers, error: usersError } = await supabase
+          .from('users')
+          .select('id, name, organization_id')
+          .eq('organization_id', organizationScopeId)
+          .order('name', { ascending: true })
+
+        if (!usersError && orgUsers) {
+          orgUsers.forEach(user => {
+            if (user?.name) {
+              organizationUserNames.add(user.name.trim().toLowerCase())
+            }
+          })
+        }
+        // Also add current user's name if available
+        if (userProfile.name) {
+          organizationUserNames.add(userProfile.name.trim().toLowerCase())
+        }
+      } catch (fetchError) {
+        console.error('Error fetching organization users for validation:', fetchError)
+        // Continue validation even if fetch fails - will validate against empty set
+      }
+    }
+
+    // Helper function to check if a name exists in organization
+    const isUserInOrganization = (name: string | null | undefined): boolean => {
+      if (!name || !name.trim()) return true // Empty is valid (will be validated separately)
+      if (organizationUserNames.size === 0) return true // If no users fetched, allow (shouldn't happen)
+      const normalized = name.trim().toLowerCase()
+      return organizationUserNames.has(normalized)
+    }
+
     // Check required columns
     const requiredColumns = ['Unit Number', 'Status', 'Block', 'Price (Numeric)']
     const firstRow = rawData[0]
@@ -1218,12 +1266,31 @@ export default function ProjectDetail() {
         continue
       }
 
+      // Sold status validation
+      if (status === 'sold') {
+        const soldBy = String(row['Sold By'] || '').trim()
+        if (!soldBy || soldBy === '—' || soldBy === '') {
+          errors.push(`Row ${rowNum}: Sold units must have "Sold By". Unit "${unitNumber}" is missing Sold By.`)
+          continue
+        }
+        // Validate Sold By exists in organization
+        if (!isUserInOrganization(soldBy)) {
+          errors.push(`Row ${rowNum}: "Sold By" name "${soldBy}" for unit "${unitNumber}" does not exist in your organization. Please use a valid user name from your organization.`)
+          continue
+        }
+      }
+
       // Hold/Strong Hold validation
       if (status === 'hold' || status === 'strong_hold') {
         const holdBy = String(row['Hold By'] || '').trim()
         const holdTill = String(row['Hold Till'] || '').trim()
         if (!holdBy || holdBy === '—' || holdBy === '') {
           errors.push(`Row ${rowNum}: Hold/Strong Hold units must have "Hold By". Unit "${unitNumber}" is missing Hold By.`)
+          continue
+        }
+        // Validate Hold By exists in organization
+        if (!isUserInOrganization(holdBy)) {
+          errors.push(`Row ${rowNum}: "Hold By" name "${holdBy}" for unit "${unitNumber}" does not exist in your organization. Please use a valid user name from your organization.`)
           continue
         }
         if (!holdTill || holdTill === '—' || holdTill === '') {
@@ -1433,66 +1500,61 @@ export default function ProjectDetail() {
         }
       }
 
-      // Step 2: Import units in batches
-      const batchSize = 50
+      // Step 2: Import units sequentially to avoid race conditions when auto-assigning grid positions
       let successCount = 0
       let errorCount = 0
       const errors: string[] = []
 
-      for (let i = 0; i < validationResult.validRows.length; i += batchSize) {
-        const batch = validationResult.validRows.slice(i, i + batchSize)
-        await Promise.all(
-          batch.map(async (row) => {
-            try {
-              // Resolve block ID
-              let blockId: string | undefined = undefined
-              if (row.block_id) {
-                blockId = row.block_id
-              } else if (row.blockName && finalBlockNameToIdMap[row.blockName]) {
-                // Block name was provided and block was just created
-                blockId = finalBlockNameToIdMap[row.blockName]
-              }
+      // Process imports sequentially to prevent race conditions in position assignment
+      for (const row of validationResult.validRows) {
+        try {
+          // Resolve block ID
+          let blockId: string | undefined = undefined
+          if (row.block_id) {
+            blockId = row.block_id
+          } else if (row.blockName && finalBlockNameToIdMap[row.blockName]) {
+            // Block name was provided and block was just created
+            blockId = finalBlockNameToIdMap[row.blockName]
+          }
 
-              // Auto-assign grid position if not provided
-              let gridRow = row.grid_row
-              let gridCol = row.grid_col
-              if (gridRow === null || gridCol === null) {
-                // Find next available position
-                const position = await findNextAvailableGridPosition(project.id, blockId, project)
-                gridRow = position.row
-                gridCol = position.col
-              }
+          // Auto-assign grid position if not provided
+          let gridRow = row.grid_row
+          let gridCol = row.grid_col
+          if (gridRow === null || gridCol === null) {
+            // Find next available position (queries database for latest state)
+            const position = await findNextAvailableGridPosition(project.id, blockId, project)
+            gridRow = position.row
+            gridCol = position.col
+          }
 
-              await ProjectService.createPlot(
-                project.id,
-                {
-                  plot_number: row.plot_number,
-                  grid_row: gridRow!,
-                  grid_col: gridCol!,
-                  status: row.status,
-                  unit_location: row.unit_location || '',
-                  unit_description: row.unit_description ?? undefined,
-                  block_id: blockId,
-                  sold_to: row.sold_to ?? undefined,
-                  sold_by: row.sold_by ?? undefined,
-                  hold_by: row.hold_by ?? undefined,
-                  hold_valid_till: row.hold_valid_till ?? undefined,
-                  plot_size: row.plot_size ?? undefined,
-                  width: row.width ?? undefined,
-                  length: row.length ?? undefined,
-                  dimension_unit: row.dimension_unit ?? undefined,
-                  price: row.price
-                },
-                userProfile
-              )
-              successCount++
-            } catch (error) {
-              errorCount++
-              const errorMsg = error instanceof Error ? error.message : 'Unknown error'
-              errors.push(`Unit "${row.plot_number}": ${errorMsg}`)
-            }
-          })
-        )
+          await ProjectService.createPlot(
+            project.id,
+            {
+              plot_number: row.plot_number,
+              grid_row: gridRow!,
+              grid_col: gridCol!,
+              status: row.status,
+              unit_location: row.unit_location || '',
+              unit_description: row.unit_description ?? undefined,
+              block_id: blockId,
+              sold_to: row.sold_to ?? undefined,
+              sold_by: row.sold_by ?? undefined,
+              hold_by: row.hold_by ?? undefined,
+              hold_valid_till: row.hold_valid_till ?? undefined,
+              plot_size: row.plot_size ?? undefined,
+              width: row.width ?? undefined,
+              length: row.length ?? undefined,
+              dimension_unit: row.dimension_unit ?? undefined,
+              price: row.price
+            },
+            userProfile
+          )
+          successCount++
+        } catch (error) {
+          errorCount++
+          const errorMsg = error instanceof Error ? error.message : 'Unknown error'
+          errors.push(`Unit "${row.plot_number}": ${errorMsg}`)
+        }
       }
 
       await Swal.close()
@@ -1539,20 +1601,47 @@ export default function ProjectDetail() {
 
   /**
    * Find next available grid position
+   * Queries database for latest plots to avoid race conditions during parallel imports
    */
   const findNextAvailableGridPosition = async (
     projectId: string,
     blockId: string | undefined,
     project: ProjectWithPlots
   ): Promise<{ row: number; col: number }> => {
-    // Get existing plots for this block/project
-    const existingPlots = project.plots.filter(p => {
-      if (blockId) {
-        return p.block_id === blockId
-      } else {
-        return p.block_id === null || p.block_id === ''
+    // Query database for latest plots to avoid race conditions during parallel imports
+    let existingPlots: Array<{ grid_row: number; grid_col: number }> = []
+    
+    if (blockId) {
+      const { data: plotsData, error } = await supabase
+        .from('plots')
+        .select('grid_row, grid_col')
+        .eq('project_id', projectId)
+        .eq('block_id', blockId)
+      
+      if (error) {
+        console.error('Error fetching plots for grid position:', error)
+        throw new Error('Failed to fetch existing plots')
       }
-    })
+      
+      if (plotsData) {
+        existingPlots = plotsData
+      }
+    } else {
+      const { data: plotsData, error } = await supabase
+        .from('plots')
+        .select('grid_row, grid_col')
+        .eq('project_id', projectId)
+        .is('block_id', null)
+      
+      if (error) {
+        console.error('Error fetching plots for grid position:', error)
+        throw new Error('Failed to fetch existing plots')
+      }
+      
+      if (plotsData) {
+        existingPlots = plotsData
+      }
+    }
 
     // Get grid dimensions
     let maxRows = 0
@@ -1573,7 +1662,9 @@ export default function ProjectDetail() {
     // Create set of occupied positions
     const occupiedPositions = new Set<string>()
     existingPlots.forEach(plot => {
-      occupiedPositions.add(`${plot.grid_row}-${plot.grid_col}`)
+      if (plot.grid_row !== null && plot.grid_col !== null) {
+        occupiedPositions.add(`${plot.grid_row}-${plot.grid_col}`)
+      }
     })
 
     // Find first available position

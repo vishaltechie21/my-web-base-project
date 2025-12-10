@@ -470,18 +470,36 @@ class UnitReleaseRequestService {
 
       // Create timeline event for automatic stage reversion
       if (allUnitsReleased && newStage) {
-        const unitName = (await supabase
+        // Fetch unit data with project information
+        const { data: unitData } = await supabase
           .from('plots')
-          .select('plot_number')
+          .select('plot_number, project_id')
           .eq('id', plotId)
-          .single()).data?.plot_number || plotId
+          .single()
+
+        const unitName = unitData?.plot_number || plotId
+        let projectId: string | null = null
+        let projectName: string | null = null
+
+        // Fetch project name if project_id exists
+        if (unitData?.project_id) {
+          projectId = unitData.project_id
+          const { data: projectData } = await supabase
+            .from('projects')
+            .select('name')
+            .eq('id', projectId)
+            .single()
+          projectName = projectData?.name || null
+        }
+
+        const projectInfo = projectName ? ` (${projectName})` : ''
 
         const eventId = await timelineService.createTimelineEvent({
           lead_id: leadId,
           event_type: 'status_change',
           event_subtype: 'status_updated',
           title: `Deal Stage Changed to ${newStage}`,
-          description: `Deal automatically reverted from "${data.deal_stage}" to "${newStage}" because all units were released. Last unit released: ${unitName}.`,
+          description: `Deal automatically reverted from "${data.deal_stage}" to "${newStage}" because all units were released. Last unit released: ${unitName}${projectInfo}.`,
           metadata: {
             old_stage: data.deal_stage,
             new_stage: newStage,
@@ -490,7 +508,9 @@ class UnitReleaseRequestService {
             reason: 'All units released via unit release request',
             auto_reverted: true,
             last_released_unit: unitName,
-            last_released_unit_id: plotId
+            last_released_unit_id: plotId,
+            last_released_unit_project_id: projectId,
+            last_released_unit_project_name: projectName
           },
           priority: 'normal',
           is_private: false
@@ -509,16 +529,41 @@ class UnitReleaseRequestService {
     const unitName = request.plot?.plot_number ?? request.plot_id
     const requestedBy = request.requested_by_user?.name ?? 'Agent'
 
+    // Fetch project information for the unit
+    let projectId: string | null = null
+    let projectName: string | null = null
+    if (request.plot_id) {
+      const { data: unitData } = await supabase
+        .from('plots')
+        .select('project_id')
+        .eq('id', request.plot_id)
+        .single()
+
+      if (unitData?.project_id) {
+        projectId = unitData.project_id
+        const { data: projectData } = await supabase
+          .from('projects')
+          .select('name')
+          .eq('id', projectId)
+          .single()
+        projectName = projectData?.name || null
+      }
+    }
+
+    const projectInfo = projectName ? ` (${projectName})` : ''
+
     await timelineService.createTimelineEvent({
       lead_id: request.lead_id,
       event_type: 'status_change',
       event_subtype: 'status_updated',
       title: 'Unit Release Requested',
-      description: `${requestedBy} requested to release unit ${unitName}.`,
+      description: `${requestedBy} requested to release unit ${unitName}${projectInfo}.`,
       metadata: {
         unit_release_request_id: request.id,
         plot_id: request.plot_id,
         plot_number: unitName,
+        project_id: projectId,
+        project_name: projectName,
         status: request.status,
         reason: request.reason,
         new_lead_id: request.new_lead_id
@@ -534,6 +579,8 @@ class UnitReleaseRequestService {
         unit_release_request_id: request.id,
         lead_id: request.lead_id,
         lead_name: leadName,
+        project_id: projectId,
+        project_name: projectName,
         reason: request.reason,
         new_lead_id: request.new_lead_id
       }
@@ -547,12 +594,35 @@ class UnitReleaseRequestService {
   ) {
     const unitName = request.plot?.plot_number ?? request.plot_id
     const leadName = request.lead?.full_name ?? request.lead_id
+
+    // Fetch project information for the unit
+    let projectId: string | null = null
+    let projectName: string | null = null
+    if (request.plot_id) {
+      const { data: unitData } = await supabase
+        .from('plots')
+        .select('project_id')
+        .eq('id', request.plot_id)
+        .single()
+
+      if (unitData?.project_id) {
+        projectId = unitData.project_id
+        const { data: projectData } = await supabase
+          .from('projects')
+          .select('name')
+          .eq('id', projectId)
+          .single()
+        projectName = projectData?.name || null
+      }
+    }
+
+    const projectInfo = projectName ? ` (${projectName})` : ''
     const decisionTitle =
       action === 'approve' ? 'Unit Release Approved' : 'Unit Release Rejected'
     const decisionDescription =
       action === 'approve'
-        ? `${profile.name} approved releasing unit ${unitName}.`
-        : `${profile.name} rejected the release request for unit ${unitName}.`
+        ? `${profile.name} approved releasing unit ${unitName}${projectInfo}.`
+        : `${profile.name} rejected the release request for unit ${unitName}${projectInfo}.`
 
     await timelineService.createTimelineEvent({
       lead_id: request.lead_id,
@@ -564,6 +634,8 @@ class UnitReleaseRequestService {
         unit_release_request_id: request.id,
         plot_id: request.plot_id,
         plot_number: unitName,
+        project_id: projectId,
+        project_name: projectName,
         status: request.status,
         decision_notes: request.decision_notes,
         decided_by: profile.name
@@ -579,6 +651,8 @@ class UnitReleaseRequestService {
         unit_release_request_id: request.id,
         lead_id: request.lead_id,
         lead_name: leadName,
+        project_id: projectId,
+        project_name: projectName,
         decision_notes: request.decision_notes,
         decided_by: profile.name
       }

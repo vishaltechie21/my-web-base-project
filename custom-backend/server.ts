@@ -63,6 +63,7 @@ import hrmsDashboardRoutes from './src/routes/hrmsDashboard.js';
 import performanceRoutes from './src/routes/performance.js';
 import onboardingRoutes from './src/routes/onboarding.js';
 import offboardingRoutes from './src/routes/offboarding.js';
+import { QuotationExpiryService } from './src/services/quotationExpiryService.js';
 
 const app = express();
 const server = http.createServer(app);
@@ -498,6 +499,12 @@ server.listen(SERVER_CONFIG.PORT, () => {
   console.log(`Maxpine CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
   console.log(`Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
   console.log(`Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
+  
+  // Set Socket.IO instance for quotation expiry service
+  QuotationExpiryService.setSocketIO(io);
+  
+  // Start quotation expiry scheduled check
+  QuotationExpiryService.startScheduledCheck();
   
   // Start keep-alive service only if explicitly enabled (for Render.com free tier)
   // For Digital Ocean VPS, this is not needed

@@ -191,17 +191,25 @@ export default function MyOrganization() {
       const agentIds = agentList.map(agent => agent.id)
       if (agentIds.length === 0) return
 
-      const { data: leadCounts, error } = await supabase
-        .from('leads')
-        .select('assigned_to')
-        .in('assigned_to', agentIds)
+      // Use count queries for each agent to bypass 1000 limit
+      const countPromises = agentIds.map(async (agentId) => {
+        const { count, error } = await supabase
+          .from('leads')
+          .select('id', { count: 'exact', head: true })
+          .eq('assigned_to', agentId)
+        
+        if (error) {
+          console.error(`Error fetching leads count for agent ${agentId}:`, error)
+          return { agentId, count: 0 }
+        }
+        
+        return { agentId, count: count || 0 }
+      })
 
-      if (error) throw error
-
-      // Count leads per agent
+      const results = await Promise.all(countPromises)
       const counts: Record<string, number> = {}
-      agentIds.forEach(agentId => {
-        counts[agentId] = leadCounts?.filter(lead => lead.assigned_to === agentId).length || 0
+      results.forEach(result => {
+        counts[result.agentId] = result.count
       })
 
       setAgentLeadCounts(counts)
@@ -1240,7 +1248,7 @@ export default function MyOrganization() {
                   <div className="flex items-start justify-between gap-3 mb-4">
                     <div className="flex items-center space-x-3 min-w-0 flex-1">
                       <div className="w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
-                        <i className="fas fa-user-tie text-primary text-lg"></i>
+                        {manager.profile_image ? <img src={manager.profile_image} alt={manager.name} className="w-12 h-12 rounded-full" /> : <i className="fas fa-user-tie text-primary text-lg"></i>}
                       </div>
                       <div className="flex-1 min-w-0">
                         <h3 className="font-semibold text-neutral-800 truncate" title={manager.name}>{manager.name}</h3>
@@ -1360,7 +1368,7 @@ export default function MyOrganization() {
                     <div className="flex items-start justify-between gap-3 mb-4">
                       <div className="flex items-center space-x-3 min-w-0">
                         <div className="w-12 h-12 bg-success-light rounded-full flex items-center justify-center">
-                          <i className="fas fa-user text-success text-lg"></i>
+                          {agent.profile_image ? <img src={agent.profile_image} alt={agent.name} className="w-12 h-12 rounded-full" /> : <i className="fas fa-user text-success text-lg"></i>}
                         </div>
                         <div className="min-w-0">
                           <h3 className="font-semibold text-neutral-800 truncate" title={agent.name}>{agent.name}</h3>

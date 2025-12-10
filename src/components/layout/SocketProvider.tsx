@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
 import { metaSocket } from '../../lib/socket';
+import { useProfile } from '../../hooks/useProfile';
 
 interface SocketContextType {
   isConnected: boolean;
@@ -13,6 +14,7 @@ interface SocketProviderProps {
 
 export function SocketProvider({ children }: SocketProviderProps) {
   const [isConnected, setIsConnected] = useState(false);
+  const { data: profile } = useProfile();
 
   useEffect(() => {
     // Connect to Socket.IO
@@ -32,6 +34,30 @@ export function SocketProvider({ children }: SocketProviderProps) {
         console.error('❌ Socket.IO connection error:', error);
         setIsConnected(false);
       });
+
+      // Listen for quotation expiry events
+      socketInstance.on('quotation-expired', (data: {
+        leadId: string;
+        organizationId: string | null;
+        releasedUnits: string[];
+        timestamp: string;
+      }) => {
+        // Only process if it's for the current user's organization
+        if (profile && data.organizationId) {
+          const userOrgId = profile.role === 'organization' ? profile.id : profile.organization_id;
+          if (userOrgId === data.organizationId) {
+            // Dispatch custom event for pages to listen and refresh
+            window.dispatchEvent(new CustomEvent('quotationExpired', {
+              detail: {
+                leadId: data.leadId,
+                releasedUnits: data.releasedUnits,
+                timestamp: data.timestamp
+              }
+            }));
+            console.log(`Quotation expired for lead ${data.leadId}, units released: ${data.releasedUnits.join(', ')}`);
+          }
+        }
+      });
     }
 
     // Cleanup on unmount
@@ -40,9 +66,10 @@ export function SocketProvider({ children }: SocketProviderProps) {
         socketInstance.off('connect');
         socketInstance.off('disconnect');
         socketInstance.off('connect_error');
+        socketInstance.off('quotation-expired');
       }
     };
-  }, []);
+  }, [profile]);
 
   const value: SocketContextType = {
     isConnected,
