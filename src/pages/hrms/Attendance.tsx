@@ -56,6 +56,7 @@ export default function Attendance() {
   const [isFilterHovered, setIsFilterHovered] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
+  const [currentTime, setCurrentTime] = useState(new Date())
   
   // Debounce search term
   const debouncedSearchTerm = useDebounce(searchTerm, 300)
@@ -66,6 +67,46 @@ export default function Attendance() {
   const canMarkAttendance = canManageAttendance
   const isEmployee = profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'other'
   const isViewOnly = !canManageAttendance
+  const isAgent = profile?.role === 'agent'
+
+  // Update current time every minute to refresh checkout countdown
+  useEffect(() => {
+    if (!isAgent || !todayAttendance || todayAttendance.check_out_time) return
+
+    const interval = setInterval(() => {
+      setCurrentTime(new Date())
+    }, 60000) // Update every minute
+
+    return () => clearInterval(interval)
+  }, [isAgent, todayAttendance])
+
+  // Check if checkout is allowed (4 hours must pass for agents)
+  const canCheckOut = useMemo(() => {
+    if (!todayAttendance || !isAgent) return true // Non-agents can always checkout
+    if (todayAttendance.check_out_time) return false // Already checked out
+    
+    const checkInTime = new Date(todayAttendance.check_in_time)
+    const hoursSinceCheckIn = (currentTime.getTime() - checkInTime.getTime()) / (1000 * 60 * 60)
+    
+    return hoursSinceCheckIn >= 4
+  }, [todayAttendance, isAgent, currentTime])
+
+  // Calculate time remaining until checkout is allowed (for agents)
+  const timeUntilCheckoutAllowed = useMemo(() => {
+    if (!todayAttendance || !isAgent || canCheckOut) return null
+    if (todayAttendance.check_out_time) return null
+    
+    const checkInTime = new Date(todayAttendance.check_in_time)
+    const hoursSinceCheckIn = (currentTime.getTime() - checkInTime.getTime()) / (1000 * 60 * 60)
+    const hoursRemaining = Math.max(0, 4 - hoursSinceCheckIn)
+    
+    if (hoursRemaining <= 0) return null
+    
+    const hours = Math.floor(hoursRemaining)
+    const minutes = Math.floor((hoursRemaining - hours) * 60)
+    
+    return { hours, minutes }
+  }, [todayAttendance, isAgent, canCheckOut, currentTime])
 
   useEffect(() => {
     if (!profile) return
@@ -745,14 +786,24 @@ export default function Attendance() {
                           <i className="fas fa-sign-out-alt text-primary text-2xl"></i>
                         </div>
                       ) : (
-                        <button
-                          onClick={handleCheckOut}
-                          disabled={isCheckingOut || todayAttendance.check_out_time !== null}
-                          className="w-full px-6 py-4 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors font-semibold text-lg disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          <i className="fas fa-sign-out-alt mr-2"></i>
-                          {isCheckingOut ? 'Checking Out...' : 'Check Out'}
-                        </button>
+                        <div className="space-y-3">
+                          <button
+                            onClick={handleCheckOut}
+                            disabled={isCheckingOut || todayAttendance.check_out_time !== null || !canCheckOut}
+                            className="w-full px-6 py-4 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors font-semibold text-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            <i className="fas fa-sign-out-alt mr-2"></i>
+                            {isCheckingOut ? 'Checking Out...' : 'Check Out'}
+                          </button>
+                          {!canCheckOut && timeUntilCheckoutAllowed && (
+                            <div className="p-4 bg-warning/10 rounded-lg border border-warning/20">
+                              <p className="text-sm text-warning font-medium text-center">
+                                <i className="fas fa-clock mr-2"></i>
+                                Check-out will be available in {timeUntilCheckoutAllowed.hours}h {timeUntilCheckoutAllowed.minutes}m
+                              </p>
+                            </div>
+                          )}
+                        </div>
                       )}
                       {todayAttendance.total_work_hours && (
                         <div className="p-4 bg-info/10 rounded-lg border border-info/20">
