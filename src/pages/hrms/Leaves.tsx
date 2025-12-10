@@ -29,6 +29,8 @@ export default function Leaves() {
     reason: ''
   })
 
+  const [refreshKey, setRefreshKey] = useState(0)
+
   const currentYear = new Date().getFullYear()
 
   const displayBalances = useMemo<LeaveBalance[]>(() => {
@@ -117,7 +119,7 @@ export default function Leaves() {
           if (profile.role === 'agent' || profile.role === 'manager' || profile.role === 'other') {
             const balanceService = new LeaveBalanceService(profile)
             let balanceResponse = await balanceService.calculateLeaveBalance(profile.id, currentYear)
-            
+
             // If no balances found, auto-initialize them based on active leave types
             if (balanceResponse.success && balanceResponse.data) {
               if (balanceResponse.data.length === 0 && organizationId) {
@@ -127,7 +129,7 @@ export default function Leaves() {
                   organizationId,
                   currentYear
                 )
-                
+
                 if (initResponse.success) {
                   // Reload balances after initialization
                   balanceResponse = await balanceService.calculateLeaveBalance(profile.id, currentYear)
@@ -146,7 +148,7 @@ export default function Leaves() {
                 const activeLeaveTypes = types.filter((lt) => lt.is_active)
                 const balanceTypeIds = new Set(balanceResponse.data.map((b) => b.leave_type_id))
                 const missingTypes = activeLeaveTypes.filter((lt) => !balanceTypeIds.has(lt.id))
-                
+
                 // If there are new leave types without balances, initialize them
                 if (missingTypes.length > 0 && organizationId) {
                   // Create balances for missing leave types
@@ -158,7 +160,7 @@ export default function Leaves() {
                       .eq('leave_type_id', leaveType.id)
                       .eq('year', currentYear)
                       .single()
-                    
+
                     if (!existing) {
                       await supabase.from('leave_balances').insert({
                         user_id: profile.id,
@@ -170,7 +172,7 @@ export default function Leaves() {
                       })
                     }
                   }
-                  
+
                   // Reload balances after adding missing ones
                   balanceResponse = await balanceService.calculateLeaveBalance(profile.id, currentYear)
                   if (balanceResponse.success && balanceResponse.data) {
@@ -188,7 +190,7 @@ export default function Leaves() {
                   organizationId,
                   currentYear
                 )
-                
+
                 if (initResponse.success) {
                   balanceResponse = await balanceService.calculateLeaveBalance(profile.id, currentYear)
                   if (balanceResponse.success && balanceResponse.data) {
@@ -216,17 +218,59 @@ export default function Leaves() {
     }
 
     loadData()
-  }, [currentYear, profile, filteredTeamMemberId])
+  }, [currentYear, profile, filteredTeamMemberId, refreshKey])
 
   const handleRequestLeave = async () => {
     if (!profile) return
+
+    // Validation for Sick Leave
+    const selectedLeaveType = leaveTypes.find(t => t.id === requestForm.leave_type_id)
+    if (selectedLeaveType?.name.toLowerCase() === 'sick leave') {
+      if (!requestForm.reason.trim()) {
+        await Swal.fire({
+          title: 'Validation Error',
+          text: 'Reason is required for Sick Leave',
+          icon: 'error'
+        })
+        return
+      }
+      const today = new Date().toISOString().split('T')[0]
+      if (requestForm.start_date > today || requestForm.end_date > today) {
+        await Swal.fire({
+          title: 'Validation Error',
+          text: 'Future dates are not allowed for Sick Leave',
+          icon: 'error'
+        })
+        return
+      }
+    } else if (selectedLeaveType) {
+      // For other leave types, validation for past dates
+      const today = new Date().toISOString().split('T')[0]
+      if (requestForm.start_date < today || requestForm.end_date < today) {
+        await Swal.fire({
+          title: 'Validation Error',
+          text: 'Past dates are not allowed for this leave type',
+          icon: 'error'
+        })
+        return
+      }
+    }
+
     try {
       const leaveService = new LeaveService(profile)
       await leaveService.requestLeave(profile.id, requestForm)
       setShowRequestForm(false)
       setRequestForm({ leave_type_id: '', start_date: '', end_date: '', reason: '' })
-      // Reload data
-      window.location.reload()
+
+      // Show success message and refresh data
+      await Swal.fire({
+        title: 'Success',
+        text: 'Leave request submitted successfully',
+        icon: 'success',
+        timer: 1500,
+        showConfirmButton: false
+      })
+      setRefreshKey(prev => prev + 1)
     } catch (error) {
       console.error('Error requesting leave:', error)
       alert(error instanceof Error ? error.message : 'Failed to request leave')
@@ -246,8 +290,15 @@ export default function Leaves() {
     try {
       const leaveService = new LeaveService(profile)
       await leaveService.approveLeaveRequest(requestId, profile.id)
-      // Reload data
-      window.location.reload()
+      // Show success message and refresh data
+      await Swal.fire({
+        title: 'Success',
+        text: 'Leave request approved successfully',
+        icon: 'success',
+        timer: 1500,
+        showConfirmButton: false
+      })
+      setRefreshKey(prev => prev + 1)
     } catch (error) {
       console.error('Error approving leave:', error)
       alert('Failed to approve leave')
@@ -269,8 +320,15 @@ export default function Leaves() {
     try {
       const leaveService = new LeaveService(profile)
       await leaveService.rejectLeaveRequest(requestId, profile.id, reason)
-      // Reload data
-      window.location.reload()
+      // Show success message and refresh data
+      await Swal.fire({
+        title: 'Success',
+        text: 'Leave request rejected successfully',
+        icon: 'success',
+        timer: 1500,
+        showConfirmButton: false
+      })
+      setRefreshKey(prev => prev + 1)
     } catch (error) {
       console.error('Error rejecting leave:', error)
       alert('Failed to reject leave')
@@ -434,13 +492,12 @@ export default function Leaves() {
                       </div>
                       <div className="w-full bg-neutral-200 rounded-full h-1.5">
                         <div
-                          className={`h-1.5 rounded-full transition-all ${
-                            metrics.utilizationPercent >= 90
-                              ? 'bg-error'
-                              : metrics.utilizationPercent >= 70
+                          className={`h-1.5 rounded-full transition-all ${metrics.utilizationPercent >= 90
+                            ? 'bg-error'
+                            : metrics.utilizationPercent >= 70
                               ? 'bg-warning'
                               : 'bg-success'
-                          }`}
+                            }`}
                           style={{ width: `${Math.min(metrics.utilizationPercent, 100)}%` }}
                         ></div>
                       </div>
@@ -470,11 +527,10 @@ export default function Leaves() {
             <button
               key={tab.id}
               onClick={() => setActiveTab(tab.id as any)}
-              className={`px-4 py-3 font-medium text-sm border-b-2 transition-colors ${
-                activeTab === tab.id
-                  ? 'border-primary text-primary'
-                  : 'border-transparent text-neutral-600 hover:text-neutral-900'
-              }`}
+              className={`px-4 py-3 font-medium text-sm border-b-2 transition-colors ${activeTab === tab.id
+                ? 'border-primary text-primary'
+                : 'border-transparent text-neutral-600 hover:text-neutral-900'
+                }`}
             >
               <i className={`${tab.icon} mr-2`}></i>
               {tab.label}
@@ -498,8 +554,8 @@ export default function Leaves() {
         )}
         {activeTab === 'calendar' && <LeaveCalendarTab />}
         {activeTab === 'types' && (
-          <LeaveTypesTab 
-            types={leaveTypes} 
+          <LeaveTypesTab
+            types={leaveTypes}
             profile={profile}
             onReload={async () => {
               if (!profile) return
@@ -547,6 +603,8 @@ export default function Leaves() {
                 <input
                   type="date"
                   value={requestForm.start_date}
+                  max={leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' ? new Date().toISOString().split('T')[0] : undefined}
+                  min={leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() !== 'sick leave' ? new Date().toISOString().split('T')[0] : undefined}
                   onChange={(e) => setRequestForm({ ...requestForm, start_date: e.target.value })}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                 />
@@ -556,14 +614,21 @@ export default function Leaves() {
                 <input
                   type="date"
                   value={requestForm.end_date}
+                  max={leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' ? new Date().toISOString().split('T')[0] : undefined}
+                  min={leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() !== 'sick leave' ? new Date().toISOString().split('T')[0] : undefined}
                   onChange={(e) => setRequestForm({ ...requestForm, end_date: e.target.value })}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Reason</label>
+                <label className="block text-sm font-medium text-neutral-700 mb-2">
+                  Reason
+                  {leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' && <span className="text-red-500 ml-1">*</span>}
+                </label>
                 <textarea
                   value={requestForm.reason}
+                  maxLength={40}
+                  placeholder="Enter reason"                
                   onChange={(e) => setRequestForm({ ...requestForm, reason: e.target.value })}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                   rows={3}
@@ -578,7 +643,31 @@ export default function Leaves() {
                 </button>
                 <button
                   onClick={handleRequestLeave}
-                  className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90"
+                  disabled={
+                    !requestForm.leave_type_id ||
+                    !requestForm.start_date ||
+                    !requestForm.end_date ||
+                    (leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' &&
+                      (!requestForm.reason.trim() ||
+                        requestForm.start_date > new Date().toISOString().split('T')[0] ||
+                        requestForm.end_date > new Date().toISOString().split('T')[0])) ||
+                    (leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() !== 'sick leave' &&
+                      (requestForm.start_date < new Date().toISOString().split('T')[0] ||
+                        requestForm.end_date < new Date().toISOString().split('T')[0]))
+                  }
+                  className={`px-4 py-2 rounded-lg text-white ${!requestForm.leave_type_id ||
+                    !requestForm.start_date ||
+                    !requestForm.end_date ||
+                    (leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() === 'sick leave' &&
+                      (!requestForm.reason.trim() ||
+                        requestForm.start_date > new Date().toISOString().split('T')[0] ||
+                        requestForm.end_date > new Date().toISOString().split('T')[0])) ||
+                    (leaveTypes.find(t => t.id === requestForm.leave_type_id)?.name.toLowerCase() !== 'sick leave' &&
+                      (requestForm.start_date < new Date().toISOString().split('T')[0] ||
+                        requestForm.end_date < new Date().toISOString().split('T')[0]))
+                    ? 'bg-neutral-400 cursor-not-allowed'
+                    : 'bg-primary hover:bg-primary/90'
+                    }`}
                 >
                   Submit Request
                 </button>
@@ -610,11 +699,10 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove }: { reque
                   <p className="text-neutral-700 mt-2">{request.reason}</p>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <span className={`px-2 py-1 rounded text-sm ${
-                    request.status === 'approved' ? 'bg-success/10 text-success' :
+                  <span className={`px-2 py-1 rounded text-sm ${request.status === 'approved' ? 'bg-success/10 text-success' :
                     request.status === 'rejected' ? 'bg-error/10 text-error' :
-                    'bg-warning/10 text-warning'
-                  }`}>
+                      'bg-warning/10 text-warning'
+                    }`}>
                     {request.status}
                   </span>
                   {canApprove && request.status === 'pending' && (
@@ -687,13 +775,12 @@ function LeaveBalanceTab({ balances, year }: { balances: LeaveBalance[]; year: n
                   </div>
                   <div className="w-full bg-neutral-200 rounded-full h-2">
                     <div
-                      className={`h-2 rounded-full transition-all ${
-                        utilizationPercent >= 90
-                          ? 'bg-error'
-                          : utilizationPercent >= 70
+                      className={`h-2 rounded-full transition-all ${utilizationPercent >= 90
+                        ? 'bg-error'
+                        : utilizationPercent >= 70
                           ? 'bg-warning'
                           : 'bg-success'
-                      }`}
+                        }`}
                       style={{ width: `${Math.min(utilizationPercent, 100)}%` }}
                     ></div>
                   </div>
@@ -717,9 +804,8 @@ function LeaveBalanceTab({ balances, year }: { balances: LeaveBalance[]; year: n
                   )}
                   <div className="flex justify-between pt-2 border-t border-neutral-200">
                     <span className="font-medium text-neutral-700">Available:</span>
-                    <span className={`font-bold ${
-                      availableDays > 0 ? 'text-success' : 'text-error'
-                    }`}>
+                    <span className={`font-bold ${availableDays > 0 ? 'text-success' : 'text-error'
+                      }`}>
                       {availableDays}
                     </span>
                   </div>
@@ -742,11 +828,11 @@ function LeaveCalendarTab() {
   )
 }
 
-function LeaveTypesTab({ 
-  types, 
-  profile, 
-  onReload 
-}: { 
+function LeaveTypesTab({
+  types,
+  profile,
+  onReload
+}: {
   types: LeaveType[]
   profile: CrmUserProfile | null | undefined
   onReload: () => void
@@ -767,11 +853,11 @@ function LeaveTypesTab({
 
   const hasFormChanges = editingType
     ? formData.name.trim() !== editingType.name.trim() ||
-      (typeof formData.max_days_per_year === 'number'
-        ? formData.max_days_per_year
-        : 0) !== (editingType.max_days_per_year ?? 0) ||
-      formData.carry_forward_allowed !== editingType.carry_forward_allowed ||
-      formData.requires_approval !== editingType.requires_approval
+    (typeof formData.max_days_per_year === 'number'
+      ? formData.max_days_per_year
+      : 0) !== (editingType.max_days_per_year ?? 0) ||
+    formData.carry_forward_allowed !== editingType.carry_forward_allowed ||
+    formData.requires_approval !== editingType.requires_approval
     : true
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -814,7 +900,7 @@ function LeaveTypesTab({
     }
 
     // Validate max_days_per_year
-    const maxDays = typeof formData.max_days_per_year === 'string' 
+    const maxDays = typeof formData.max_days_per_year === 'string'
       ? (formData.max_days_per_year === '' ? 0 : parseInt(formData.max_days_per_year))
       : formData.max_days_per_year
 
@@ -1031,9 +1117,8 @@ function LeaveTypesTab({
           {types.map((type) => (
             <div
               key={type.id}
-              className={`border rounded-lg p-4 ${
-                type.is_active ? 'border-neutral-200 bg-white' : 'border-neutral-300 bg-neutral-50'
-              }`}
+              className={`border rounded-lg p-4 ${type.is_active ? 'border-neutral-200 bg-white' : 'border-neutral-300 bg-neutral-50'
+                }`}
             >
               <div className="flex items-start justify-between mb-3">
                 <h3
@@ -1043,11 +1128,10 @@ function LeaveTypesTab({
                   {type.name}
                 </h3>
                 <span
-                  className={`px-2 py-1 rounded text-xs font-medium ${
-                    type.is_active
-                      ? 'bg-success/10 text-success'
-                      : 'bg-neutral-200 text-neutral-600'
-                  }`}
+                  className={`px-2 py-1 rounded text-xs font-medium ${type.is_active
+                    ? 'bg-success/10 text-success'
+                    : 'bg-neutral-200 text-neutral-600'
+                    }`}
                 >
                   {type.is_active ? 'Active' : 'Inactive'}
                 </span>
@@ -1144,12 +1228,12 @@ function LeaveTypesTab({
                   onChange={(e) => {
                     const value = e.target.value
                     setFormData({ ...formData, name: value })
-                    
+
                     // Clear error when user starts typing
                     if (nameError) {
                       setNameError(null)
                     }
-                    
+
                     // Validate in real-time
                     if (value.length > MAX_NAME_LENGTH) {
                       setNameError(`Leave Type Name cannot exceed ${MAX_NAME_LENGTH} characters`)
@@ -1170,11 +1254,10 @@ function LeaveTypesTab({
                     }
                   }}
                   placeholder="e.g., Sick Leave, Casual Leave"
-                  className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 ${
-                    nameError 
-                      ? 'border-error focus:ring-error' 
-                      : 'border-neutral-300 focus:ring-primary'
-                  }`}
+                  className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 ${nameError
+                    ? 'border-error focus:ring-error'
+                    : 'border-neutral-300 focus:ring-primary'
+                    }`}
                   required
                 />
                 {nameError && (
@@ -1206,12 +1289,12 @@ function LeaveTypesTab({
                     }
                     const value = inputValue === '' ? '' : parseInt(inputValue) || ''
                     setFormData({ ...formData, max_days_per_year: value })
-                    
+
                     // Clear error when user starts typing
                     if (maxDaysError) {
                       setMaxDaysError(null)
                     }
-                    
+
                     // Validate max length in real-time
                     if (typeof value === 'number' && value > MAX_DAYS_LIMIT) {
                       setMaxDaysError(`Max Days Per Year cannot exceed ${MAX_DAYS_LIMIT} days`)
@@ -1231,11 +1314,10 @@ function LeaveTypesTab({
                       setMaxDaysError(null)
                     }
                   }}
-                  className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 ${
-                    maxDaysError 
-                      ? 'border-error focus:ring-error' 
-                      : 'border-neutral-300 focus:ring-primary'
-                  }`}
+                  className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 ${maxDaysError
+                    ? 'border-error focus:ring-error'
+                    : 'border-neutral-300 focus:ring-primary'
+                    }`}
                   required
                 />
                 {maxDaysError && (
@@ -1294,25 +1376,24 @@ function LeaveTypesTab({
                 <button
                   type="submit"
                   disabled={
-                    !formData.name.trim() || 
-                    formData.max_days_per_year === '' || 
-                    typeof formData.max_days_per_year !== 'number' || 
+                    !formData.name.trim() ||
+                    formData.max_days_per_year === '' ||
+                    typeof formData.max_days_per_year !== 'number' ||
                     formData.max_days_per_year <= 0 ||
                     !!nameError ||
                     !!maxDaysError ||
                     (editingType !== null && !hasFormChanges)
                   }
-                  className={`px-4 py-2 rounded-lg transition-colors ${
-                    !formData.name.trim() || 
-                    formData.max_days_per_year === '' || 
-                    typeof formData.max_days_per_year !== 'number' || 
+                  className={`px-4 py-2 rounded-lg transition-colors ${!formData.name.trim() ||
+                    formData.max_days_per_year === '' ||
+                    typeof formData.max_days_per_year !== 'number' ||
                     formData.max_days_per_year <= 0 ||
                     !!nameError ||
                     !!maxDaysError ||
                     (editingType !== null && !hasFormChanges)
-                      ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
-                      : 'bg-primary text-white hover:bg-primary/90 cursor-pointer'
-                  }`}
+                    ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
+                    : 'bg-primary text-white hover:bg-primary/90 cursor-pointer'
+                    }`}
                 >
                   {editingType ? 'Update' : 'Create'}
                 </button>
