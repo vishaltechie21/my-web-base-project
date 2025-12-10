@@ -16,12 +16,9 @@ export class FacebookLeadsService {
   
   public isRunning: boolean = false;
   private timerInterval: NodeJS.Timeout | null = null;
-  private pollingInterval: NodeJS.Timeout | null = null; // Auto-polling every 2 seconds
   private startTime: Date | null = null;
   private countdown: number = 180; // 3 minutes in seconds
   private io: any = null; // Socket.IO instance
-  public autoPolling: boolean = false; // Enable/disable auto-polling
-  private pollingIntervalMs: number = 300000; // Default 5 minutes for production
 
   // Set Socket.IO instance for real-time updates
   setSocketIO(io: any): void {
@@ -29,14 +26,8 @@ export class FacebookLeadsService {
   }
 
   // Set organization ID and load configuration
-  async setOrganization(organizationId: string, options?: { autoStartPolling?: boolean }): Promise<void> {
+  async setOrganization(organizationId: string): Promise<void> {
     console.log('\n📋 Loading Meta configuration and forms for organization:', organizationId);
-    
-    // Stop any existing polling before switching organizations
-    if (this.autoPolling) {
-      console.log('🛑 Stopping existing auto-polling...');
-      this.stopAutoPolling();
-    }
     
     this.organizationId = organizationId;
     await this.loadConfiguration();
@@ -78,35 +69,11 @@ export class FacebookLeadsService {
         console.log(`   ${index + 1}. ${form.name} - ID: ${form.id}`);
       });
       
-      // Check if webhooks are enabled (recommended for production)
-      const useWebhooks = process.env.USE_WEBHOOKS === 'true' || process.env.NODE_ENV === 'production';
-      const isProduction = process.env.NODE_ENV === 'production';
-      
-      const shouldAutoStart = options?.autoStartPolling !== undefined ? options.autoStartPolling : true;
-
-      if (useWebhooks) {
-        console.log(`⚡ REAL-TIME MODE: Using webhooks for instant lead delivery`);
-        console.log(`📍 Webhook endpoint: POST /webhook/facebook-leadgen`);
-        console.log(`🎯 Leads will be delivered instantly (0.1-2 seconds)`);
-        console.log(`💡 Configure webhook URL in Meta Developer Console`);
-      } else {
-        // Fallback behavior: only start polling if explicitly allowed
-        const interval = isProduction ?
-          FacebookLeadsService.getRecommendedIntervals().production_safe :
-          FacebookLeadsService.getRecommendedIntervals().development;
-
-        this.setPollingInterval(interval);
-        if (shouldAutoStart) {
-          console.log(`🔄 POLLING MODE: Starting automatic polling (every ${interval/1000} seconds - ${isProduction ? 'PRODUCTION' : 'DEVELOPMENT'} mode)`);
-          console.log(`💡 To enable real-time webhooks, set USE_WEBHOOKS=true in .env`);
-          this.startAutoPolling();
-        } else {
-          console.log(`⏸️  Auto-polling disabled by caller (will not start automatically).`);
-          // Fetch leads once after loading forms (no continuous polling)
-          console.log(`🔄 Fetching leads once after loading forms...`);
-          this.fetchAllLeads().catch((e: any) => console.error('❌ Error fetching leads:', e));
-        }
-      }
+      // Webhooks are always used for real-time lead delivery (polling removed)
+      console.log(`⚡ REAL-TIME MODE: Using webhooks for instant lead delivery`);
+      console.log(`📍 Webhook endpoint: POST /webhook/facebook-leadgen`);
+      console.log(`🎯 Leads will be delivered instantly (0.1-2 seconds)`);
+      console.log(`💡 Configure webhook URL in Meta Developer Console`);
     }
     console.log('');
   }
@@ -298,75 +265,6 @@ export class FacebookLeadsService {
     });
   }
 
-  // Set polling interval (in milliseconds)
-  setPollingInterval(intervalMs: number): void {
-    this.pollingIntervalMs = intervalMs;
-    console.log(`⏰ Polling interval set to ${intervalMs}ms (${intervalMs/1000}s)`);
-    
-    // If already running, restart with new interval
-    if (this.autoPolling) {
-      console.log('🔄 Restarting polling with new interval...');
-      this.stopAutoPolling();
-      this.startAutoPolling();
-    }
-  }
-
-  // Get production-ready interval suggestions
-  static getRecommendedIntervals() {
-    return {
-      development: 2000,      
-      low_volume: 300000,     
-      medium_volume: 120000,  
-      high_volume: 60000,     
-      production_safe: 300000 
-    };
-  }
-
-  // Start auto-polling with configurable interval
-  startAutoPolling(): void {
-    if (this.autoPolling) {
-      console.log('⚠️ Auto-polling already running');
-      return;
-    }
-
-    this.autoPolling = true;
-    const intervalSec = this.pollingIntervalMs / 1000;
-    console.log(`🔄 Starting auto-polling (every ${intervalSec} seconds)`);
-    
-    // Emit auto-polling started event
-    this.emitUpdate('auto-polling-started', {
-      message: `Auto-polling started (every ${intervalSec} seconds)`,
-      interval: this.pollingIntervalMs,
-      status: this.getStatus()
-    });
-
-    // Run immediately first
-    this.fetchAllLeads();
-
-    // Then run at configured interval
-    this.pollingInterval = setInterval(async () => {
-      if (this.autoPolling) {
-        console.log(`\n[${new Date().toLocaleTimeString()}] 🔄 Auto-polling... (${intervalSec}s interval)`);
-        await this.fetchAllLeads();
-      }
-    }, this.pollingIntervalMs);
-  }
-
-  // Stop auto-polling
-  stopAutoPolling(): void {
-    if (this.pollingInterval) {
-      clearInterval(this.pollingInterval);
-      this.pollingInterval = null;
-    }
-    this.autoPolling = false;
-    console.log('🛑 Auto-polling stopped');
-    
-    // Emit auto-polling stopped event
-    this.emitUpdate('auto-polling-stopped', {
-      message: 'Auto-polling stopped',
-      status: this.getStatus()
-    });
-  }
 
   // Get form details from in-memory forms and config
   private async getFormDetails(formId: string): Promise<{ platform: string; form_name: string } | null> {
@@ -860,7 +758,6 @@ export class FacebookLeadsService {
 
     return {
       isRunning: this.isRunning,
-      autoPolling: this.autoPolling,
       organizationId: this.organizationId,
       hasConfig: !!this.currentConfig,
       pageId: this.currentConfig?.page_id || null,

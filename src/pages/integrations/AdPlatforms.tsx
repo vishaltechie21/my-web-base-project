@@ -250,10 +250,6 @@ export default function AdPlatforms() {
                 <i className="fas fa-check-circle text-success mr-2"></i>
                 <span className="text-sm text-neutral-700">Campaign performance data</span>
               </div>
-              <div className="flex items-center">
-                <i className="fas fa-check-circle text-success mr-2"></i>
-                <span className="text-sm text-neutral-700">Keyword tracking & analytics</span>
-              </div>
             </div>
 
             <button
@@ -327,10 +323,6 @@ export default function AdPlatforms() {
               <div className="flex items-center">
                 <i className="fas fa-clock text-neutral-400 mr-2"></i>
                 <span className="text-sm text-neutral-500">Campaign performance data</span>
-              </div>
-              <div className="flex items-center">
-                <i className="fas fa-clock text-neutral-400 mr-2"></i>
-                <span className="text-sm text-neutral-500">Professional audience insights</span>
               </div>
             </div>
 
