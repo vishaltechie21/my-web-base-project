@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useState, useEffect, useRef, useCallback } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
@@ -10,6 +10,7 @@ import Swal from 'sweetalert2'
 
 export default function CreateProject() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { data: profile, loading: profileLoading } = useProfile()
   const { attemptNavigation } = useNavigationGuard('Please save or cancel the project before navigating away.')
   const [formData, setFormData] = useState<CreateProjectData>({
@@ -39,6 +40,22 @@ export default function CreateProject() {
   const remainingPlots = Math.max(formData.number_of_plots - totalBlockPlots, 0)
   const hasBlocks = blocks.length > 0
   const isBlockAllocationValid = !hasBlocks || totalBlockPlots === formData.number_of_plots
+
+  // Helper function to get back navigation URL with organization parameter preserved
+  const getBackNavigationUrl = useCallback(() => {
+    // Check if organization param exists in current URL
+    const organizationParam = searchParams.get('organization')
+    
+    // If we're an administrator and have organization param, preserve it
+    if (profile?.role === 'administrator') {
+      if (organizationParam) {
+        return `/projects?organization=${organizationParam}`
+      }
+    }
+    
+    // For non-administrators, just go back to projects
+    return '/projects'
+  }, [searchParams, profile])
 
   // Calculate grid dimensions for projects without blocks (same logic as ProjectDetail)
   const calculateGridDimensions = (numPlots: number): { rows: number; cols: number } => {
@@ -91,9 +108,9 @@ export default function CreateProject() {
 
   useEffect(() => {
     if (profile && profile.role !== 'organization') {
-      navigate('/projects')
+      navigate(getBackNavigationUrl())
     }
-  }, [profile, navigate])
+  }, [profile, navigate, getBackNavigationUrl])
 
   // Sanitization functions
   const MAX_PROJECT_NAME_LENGTH = 50
@@ -388,7 +405,12 @@ export default function CreateProject() {
         pendingNavigationRef.current = null
         navigate(to)
       } else {
-        navigate(`/projects/${project.id}`)
+        const organizationId = searchParams.get('organization')
+        if (profile?.role === 'administrator' && organizationId) {
+          navigate(`/projects/${project.id}?organization=${organizationId}`)
+        } else {
+          navigate(`/projects/${project.id}`)
+        }
       }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to create project'
@@ -465,7 +487,8 @@ export default function CreateProject() {
       setFormSubmitted(false)
       setHasFormChanges(false)
       pendingNavigationRef.current = null
-      navigate(typeof to === 'string' ? to : '/projects', options)
+      const targetUrl = typeof to === 'string' ? to : getBackNavigationUrl()
+      navigate(targetUrl, options)
       return false
     }
   })

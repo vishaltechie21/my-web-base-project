@@ -1,5 +1,5 @@
-import { useState, useEffect, useRef, useMemo } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
@@ -14,6 +14,7 @@ import Swal from 'sweetalert2'
 export default function EditProject() {
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
+  const [searchParams] = useSearchParams()
   const { data: profile, loading: profileLoading } = useProfile()
   const { attemptNavigation } = useNavigationGuard('Please save or cancel the project before navigating away.')
   const [project, setProject] = useState<ProjectWithPlots | null>(null)
@@ -78,11 +79,31 @@ export default function EditProject() {
 
   const hasBlocks = blocks.length > 0
 
+  // Helper function to get back navigation URL with organization parameter preserved
+  const getBackNavigationUrl = useCallback(() => {
+    // Check if organization param exists in current URL
+    const organizationParam = searchParams.get('organization')
+    
+    // If we're an administrator and have organization param, preserve it
+    if (profile?.role === 'administrator') {
+      if (organizationParam) {
+        return `/projects?organization=${organizationParam}`
+      }
+      // Fallback: use project's organization_id if available
+      if (project?.organization_id) {
+        return `/projects?organization=${project.organization_id}`
+      }
+    }
+    
+    // For non-administrators, just go back to projects
+    return '/projects'
+  }, [searchParams, profile, project])
+
   useEffect(() => {
     if (profile && profile.role !== 'organization') {
-      navigate('/projects')
+      navigate(getBackNavigationUrl())
     }
-  }, [profile, navigate])
+  }, [profile, navigate, getBackNavigationUrl])
 
   useEffect(() => {
     if (id && profile && !profileLoading) {
@@ -687,7 +708,7 @@ export default function EditProject() {
         icon: 'error',
         confirmButtonText: 'OK'
       })
-      navigate('/projects')
+      navigate(getBackNavigationUrl())
     } finally {
       setLoading(false)
     }
