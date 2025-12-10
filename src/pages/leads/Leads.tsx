@@ -1912,7 +1912,7 @@ export default function Leads() {
                                 </div>
                                 <div className="min-w-0 flex-1">
                                   <div
-                                    className="text-sm font-semibold text-neutral-900 cursor-help"
+                                    className="text-sm font-semibold text-neutral-900 "
                                     title={row.full_name || (row.salutation ? `${row.salutation} ` : '') + (row.first_name ? `${row.first_name} ` : '') + (row.last_name ?? '-')}
                                   >
                                     {truncateText(row.full_name || (row.salutation ? `${row.salutation} ` : '') + (row.first_name ? `${row.first_name} ` : '') + (row.last_name ?? '-'))}
@@ -1921,14 +1921,14 @@ export default function Leads() {
                               </div>
                             </td>
                             <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">
-                              <span className="cursor-help" title={row.email ?? '-'}>
+                              <span className="" title={row.email ?? '-'}>
                                 {row.email ? truncateText(row.email) : '-'}
                               </span>
                             </td>
                             <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">{row.phone ?? '-'}</td>
                             <td className="px-3 py-4 whitespace-nowrap">
                               <span
-                                className="bg-primary/10 text-primary px-2 py-1 rounded-full text-xs font-semibold truncate cursor-help inline-block"
+                                className="bg-primary/10 text-primary px-2 py-1 rounded-full text-xs font-semibold truncate  inline-block"
                                 title={row.lead_source ?? '-'}
                                 style={{ maxWidth: '120px' }}
                               >
@@ -1937,7 +1937,7 @@ export default function Leads() {
                             </td>
                             <td className="px-3 py-4 whitespace-nowrap">
                             <span
-                              className="inline-flex items-center gap-1 bg-info-light text-info-dark px-2 py-1 rounded-full text-xs font-semibold truncate cursor-help"
+                              className="inline-flex items-center gap-1 bg-info-light text-info-dark px-2 py-1 rounded-full text-xs font-semibold truncate "
                               title={row.subsource ?? '-'}
                               style={{ maxWidth: '180px' }}
                             >

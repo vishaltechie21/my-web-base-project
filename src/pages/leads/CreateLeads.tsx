@@ -1567,7 +1567,7 @@ const LeadForm: React.FC = () => {
                 )}
               </div>
 
-              <div className="relative pb-32">
+              <div className="relative">
                 <label className="block text-sm font-medium text-neutral-700">Industry</label>
                 <select
                   value={form.industry}
