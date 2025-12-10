@@ -1796,56 +1796,6 @@ export default function EditProject() {
                         )}
                       </div>
 
-                      <div className="md:col-span-2">
-                        <label className="block text-sm font-medium text-neutral-700 mb-1">
-                          Unit Number Series Starts From
-                        </label>
-                        <input
-                          type="text"
-                          value={blockForm.plot_number_series_start || ''}
-                          onChange={(e) => {
-                            const val = e.target.value
-                            if (val.length <= MAX_UNIT_SERIES_LENGTH) {
-                              handleBlockFieldChange('plot_number_series_start', val)
-                              // Show error if limit reached
-                              if (val.length === MAX_UNIT_SERIES_LENGTH) {
-                                setBlockFormErrors(prev => ({ ...prev, plot_number_series_start: `You have reached the maximum character limit for the unit series (${MAX_UNIT_SERIES_LENGTH} characters)` }))
-                              } else {
-                                // Clear error if below limit
-                                setBlockFormErrors(prev => {
-                                  const newErrors = { ...prev }
-                                  delete newErrors.plot_number_series_start
-                                  return newErrors
-                                })
-                              }
-                            }
-                          }}
-                          className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors.plot_number_series_start ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
-                          placeholder="e.g., A-1, B-101"
-                          disabled={!formData.number_of_plots || formData.number_of_plots < 1}
-                          onBlur={(e) => {
-                            const value = e.target.value
-                            if (value.length >= MAX_UNIT_SERIES_LENGTH) {
-                              setBlockFormErrors(prev => ({ ...prev, plot_number_series_start: `You have reached the maximum character limit for the unit series (${MAX_UNIT_SERIES_LENGTH} characters)` }))
-                            } else {
-                              setBlockFormErrors(prev => {
-                                const newErrors = { ...prev }
-                                delete newErrors.plot_number_series_start
-                                return newErrors
-                              })
-                            }
-                          }}
-                        />
-                        {blockFormErrors.plot_number_series_start && (
-                          <p className="text-xs text-error mt-1">{blockFormErrors.plot_number_series_start}</p>
-                        )}
-                        {!blockFormErrors.plot_number_series_start && (
-                          <p className="text-xs text-neutral-500 mt-1">
-                            Optional: Starting number/prefix for unit numbering in this section
-                          </p>
-                        )}
-                      </div>
-
                       <div className="md:col-span-2 flex flex-wrap gap-3">
                         <button
                           type="button"
@@ -2018,15 +1968,6 @@ export default function EditProject() {
                               )}
                             </div>
 
-                            {/* Unit Series Start (Read-only) */}
-                            <div>
-                              <label className="block text-sm font-medium text-neutral-700 mb-1">
-                                Unit Series Start (Read-only)
-                              </label>
-                              <div className="px-3 py-2 rounded-lg border border-neutral-300 bg-neutral-50 text-neutral-600">
-                                {block.plot_number_series_start || 'Not set'}
-                              </div>
-                            </div>
                           </div>
 
                           <div className="mt-4 rounded-lg bg-neutral-50 border border-dashed border-neutral-200 p-3 text-sm text-neutral-700">
@@ -2111,15 +2052,6 @@ export default function EditProject() {
                             </div>
                           </div>
 
-                          {/* Unit Series Start */}
-                          <div>
-                            <label className="block text-sm font-medium text-neutral-700 mb-1">
-                              Unit Series Start
-                            </label>
-                            <div className="px-3 py-2 rounded-lg border border-neutral-300 bg-neutral-50 text-neutral-600">
-                              {block.plot_number_series_start || 'Not set'}
-                            </div>
-                          </div>
                         </div>
 
                         <div className="mt-4 rounded-lg bg-neutral-50 border border-dashed border-neutral-200 p-3 text-sm text-neutral-700">
