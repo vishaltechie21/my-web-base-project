@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../hooks/useProfile';
@@ -15,23 +15,11 @@ interface CallHistoryProps {
 }
 
 export default function CallHistory({ leadId, leadPhone, leadMobile, className = '' }: CallHistoryProps) {
-  const { data: user } = useProfile();
+  const { data: user, loading: profileLoading } = useProfile();
   const [callLogs, setCallLogs] = useState<TataTeleCallLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();
-
-  useEffect(() => {
-    if (user?.organization_token) {
-      loadCallHistory();
-    }
-  }, [user?.organization_token, leadId, leadPhone, leadMobile]);
-
-  const normalizePhoneNumber = (phone: string | null | undefined): string => {
-    if (!phone) return '';
-    // Remove all non-digit characters
-    return phone.replace(/\D/g, '');
-  };
 
   const handleNavigateToCallDetails = (callId: string) => {
     if (!callId) return;
@@ -56,12 +44,23 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
     event.stopPropagation();
   };
 
-  const loadCallHistory = async () => {
+  const normalizePhoneNumber = useCallback((phone: string | null | undefined): string => {
+    if (!phone) return '';
+    // Remove all non-digit characters
+    return phone.replace(/\D/g, '');
+  }, []);
+
+  const loadCallHistory = useCallback(async () => {
+    if (!user?.organization_token) {
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
       setError(null);
 
-      const logs = await tataTeleAPI.getCallLogs(user!.organization_token!, 500);
+      const logs = await tataTeleAPI.getCallLogs(user.organization_token, 500);
 
       console.log(`📞 [CallHistory] Loaded ${logs.length} total calls for lead ${leadId}`);
 
@@ -113,7 +112,21 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
     } finally {
       setLoading(false);
     }
-  };
+  }, [user?.organization_token, leadId, leadPhone, leadMobile, normalizePhoneNumber]);
+
+  useEffect(() => {
+    // Wait for profile to finish loading
+    if (profileLoading) {
+      return;
+    }
+
+    if (user?.organization_token) {
+      loadCallHistory();
+    } else {
+      // If no organization token, stop loading and show no data
+      setLoading(false);
+    }
+  }, [profileLoading, user?.organization_token, loadCallHistory]);
 
   const handleViewCallDetails = (call: TataTeleCallLog) => {
     navigate(`/calls/${call.id}`);
@@ -155,7 +168,7 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
   };
 
   if (loading) {
-    return <Loader embedded />
+    return <Loader embedded label="Loading call data..." />
   }
 
   return (

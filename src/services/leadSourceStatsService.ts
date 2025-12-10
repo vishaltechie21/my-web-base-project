@@ -28,42 +28,107 @@ export class LeadSourceStatsService {
     agentId?: string
   }): Promise<LeadSourceStatsResponse> {
     try {
-      let query = supabase
-        .from('leads')
-        .select('ad_platform, lead_source')
-        // Include both leads and deals in the count
 
-      // Filter by organization if provided
-      if (organizationId) {
-        query = query.eq('organization_id', organizationId)
-      }
-
-      if (agentId) {
-        query = query.eq('assigned_to', agentId)
-      }
-
-      const { data, error } = await query
-
-      if (error) {
-        console.error('Error fetching lead source stats:', error)
-        return { stats: [], total: 0 }
-      }
-
-      // Process the data to get counts
-      const sourceCounts: Record<string, number> = {}
-      let total = 0
-
-      data?.forEach(lead => {
-        // For Website category, use ad_platform
-        if (lead.ad_platform === 'website') {
-          sourceCounts['Website'] = (sourceCounts['Website'] || 0) + 1
-        } else {
-          // For all other categories, use lead_source
-          const source = lead.lead_source || 'Unknown'
-          sourceCounts[source] = (sourceCounts[source] || 0) + 1
+      // Use count queries for each source to bypass 1000 limit
+      // Create separate queries for each count
+      const buildCountQuery = (filters: { ad_platform?: string; lead_source?: string | string[]; lead_source_pattern?: string }) => {
+        let query = supabase.from('leads').select('id', { count: 'exact', head: true })
+        
+        if (organizationId) {
+          query = query.eq('organization_id', organizationId)
         }
-        total++
-      })
+        if (agentId) {
+          query = query.eq('assigned_to', agentId)
+        }
+        if (filters.ad_platform) {
+          query = query.eq('ad_platform', filters.ad_platform)
+        }
+        if (filters.lead_source) {
+          if (Array.isArray(filters.lead_source)) {
+            // Use 'in' for multiple exact matches
+            query = query.in('lead_source', filters.lead_source)
+          } else {
+            query = query.eq('lead_source', filters.lead_source)
+          }
+        }
+        if (filters.lead_source_pattern) {
+          // Use ilike for pattern matching (case-insensitive)
+          query = query.ilike('lead_source', filters.lead_source_pattern)
+        }
+        
+        return query
+      }
+
+      // Get total count
+      const totalQuery = buildCountQuery({})
+      const { count: totalCount } = await totalQuery
+      const total = totalCount || 0
+
+      // Count queries for each source
+      // Import Lead: match "Excel Import" and variations using OR condition
+      const buildImportLeadQuery = () => {
+        let query = supabase.from('leads').select('id', { count: 'exact', head: true })
+        
+        if (organizationId) {
+          query = query.eq('organization_id', organizationId)
+        }
+        if (agentId) {
+          query = query.eq('assigned_to', agentId)
+        }
+        // Match Excel Import, Import, Excel, CSV, Upload variations
+        query = query.or('lead_source.ilike.%excel import%,lead_source.ilike.%import%,lead_source.ilike.%excel%,lead_source.ilike.%csv%,lead_source.ilike.%upload%')
+        
+        return query
+      }
+
+      const countPromises = [
+        buildCountQuery({ ad_platform: 'website' }), // Website
+        buildCountQuery({ lead_source: 'Google' }), // Google
+        buildCountQuery({ lead_source: 'Meta' }), // Meta
+        buildCountQuery({ lead_source: ['Manual Entry', 'Manual'] }), // Manual
+        buildImportLeadQuery(), // Import Lead - matches Excel Import, Import, etc.
+        buildCountQuery({ lead_source: ['Inbound Call', 'IVR Incoming'] }), // IVR Incoming
+      ]
+
+      const results = await Promise.all(countPromises)
+
+      const sourceCounts: Record<string, number> = {}
+
+      // Website count
+      const websiteCount = results[0]?.count || 0
+      if (websiteCount > 0) {
+        sourceCounts['Website'] = websiteCount
+      }
+
+      // Google count
+      const googleCount = results[1]?.count || 0
+      if (googleCount > 0) {
+        sourceCounts['Google'] = googleCount
+      }
+
+      // Meta count
+      const metaCount = results[2]?.count || 0
+      if (metaCount > 0) {
+        sourceCounts['Meta'] = metaCount
+      }
+
+      // Manual count
+      const manualCount = results[3]?.count || 0
+      if (manualCount > 0) {
+        sourceCounts['Manual'] = manualCount
+      }
+
+      // Import Lead count
+      const importCount = results[4]?.count || 0
+      if (importCount > 0) {
+        sourceCounts['Import Lead'] = importCount
+      }
+
+      // IVR Incoming count
+      const ivrCount = results[5]?.count || 0
+      if (ivrCount > 0) {
+        sourceCounts['IVR Incoming'] = ivrCount
+      }
 
       // Convert to array and calculate percentages
       const stats: LeadSourceStats[] = Object.entries(sourceCounts)
