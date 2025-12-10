@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { PerformanceService } from '../../services/performanceService'
 import { EmployeeService } from '../../services/employeeService'
-import type { KPITemplate, EmployeeKPI, Appraisal, KPIAssignmentData, AppraisalFormData } from '../../types/hrms'
+import type { KPITemplate, EmployeeKPI, Appraisal, KPIAssignmentData, AppraisalFormData, AppraisalStatus } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
 import Swal from 'sweetalert2'
@@ -25,8 +25,6 @@ export default function Performance() {
   // Appraisal Modal States
   const [showAppraisalModal, setShowAppraisalModal] = useState(false)
   const [selectedAppraisal, setSelectedAppraisal] = useState<Appraisal | null>(null)
-
-  useEffect(() => {
 
   useEffect(() => {
     if (!profile) return
@@ -145,7 +143,7 @@ export default function Performance() {
     setShowAppraisalModal(true)
   }
 
-  const handleSaveAppraisal = async (data: AppraisalFormData & { status?: string; overall_rating?: number; employee_comments?: string; manager_comments?: string }) => {
+  const handleSaveAppraisal = async (data: AppraisalFormData & { userId?: string; status?: AppraisalStatus; overall_rating?: number; employee_comments?: string; manager_comments?: string }) => {
     if (!profile) return
 
     try {
@@ -153,10 +151,22 @@ export default function Performance() {
 
       if (selectedAppraisal) {
         // Update existing appraisal
-        await performanceService.updateAppraisal(selectedAppraisal.id, data)
+        await performanceService.updateAppraisal(selectedAppraisal.id, {
+          status: data.status,
+          overall_rating: data.overall_rating,
+          employee_comments: data.employee_comments,
+          manager_comments: data.manager_comments,
+          reviewer_id: data.reviewer_id,
+          appraisal_period: data.appraisal_period,
+          start_date: data.start_date,
+          end_date: data.end_date
+        })
       } else {
         // Create new appraisal
-        await performanceService.createAppraisal(data.userId || '', {
+        if (!data.userId) {
+          throw new Error('User ID is required to create an appraisal')
+        }
+        await performanceService.createAppraisal(data.userId, {
           appraisal_period: data.appraisal_period,
           start_date: data.start_date,
           end_date: data.end_date,
@@ -654,7 +664,7 @@ function AppraisalModal({
   appraisal: Appraisal | null
   employees: CrmUserProfile[]
   profile: CrmUserProfile | null | undefined
-  onSave: (data: AppraisalFormData & { userId?: string; status?: string; overall_rating?: number; employee_comments?: string; manager_comments?: string }) => Promise<void>
+  onSave: (data: AppraisalFormData & { userId?: string; status?: AppraisalStatus; overall_rating?: number; employee_comments?: string; manager_comments?: string }) => Promise<void>
   onClose: () => void
 }) {
   const isEditMode = !!appraisal
@@ -820,7 +830,7 @@ function AppraisalModal({
                 </label>
                 <select
                   value={formData.status}
-                  onChange={(e) => setFormData({ ...formData, status: e.target.value })}
+                  onChange={(e) => setFormData({ ...formData, status: e.target.value as AppraisalStatus })}
                   className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                 >
                   <option value="draft">Draft</option>

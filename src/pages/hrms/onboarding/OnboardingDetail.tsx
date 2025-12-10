@@ -593,11 +593,14 @@ export default function OnboardingDetail() {
                     const documentService = new DocumentService(profile)
                     
                     // Get document metadata for filename first
-                    const { data: document } = await documentService.getDocuments(onboarding.user_id)
-                    const resumeDoc = document.find(doc => doc.id === onboarding.user.resume_path)
+                    const documents = await documentService.getDocuments(onboarding.user_id)
+                    const resumeDoc = documents.find((doc: HRMSDocument) => doc.id === onboarding.user?.resume_path)
                     const fileName = resumeDoc?.file_name || `resume_${onboarding.employee_name || 'employee'}.pdf`
                     
                     // Download document
+                    if (!onboarding.user?.resume_path) {
+                      throw new Error('Resume path not found')
+                    }
                     const blob = await documentService.downloadDocument(onboarding.user.resume_path)
                     
                     // Create download link
