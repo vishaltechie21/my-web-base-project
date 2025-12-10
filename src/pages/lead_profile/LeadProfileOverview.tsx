@@ -6,7 +6,7 @@ import { countCharacters } from './leadProfileFormatting'
 import {
     extractWhatsappDigits,
     sanitizeWhatsappInputDigits,
-    buildWhatsappValue
+    buildWhatsappValue     
 } from './leadProfileWhatsappUtils'
 import type { Database } from '../../../supabase/types/database.types'
 import type { CrmUserProfile } from '../../types/user'
