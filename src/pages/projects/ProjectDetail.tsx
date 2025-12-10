@@ -1500,66 +1500,61 @@ export default function ProjectDetail() {
         }
       }
 
-      // Step 2: Import units in batches
-      const batchSize = 50
+      // Step 2: Import units sequentially to avoid race conditions when auto-assigning grid positions
       let successCount = 0
       let errorCount = 0
       const errors: string[] = []
 
-      for (let i = 0; i < validationResult.validRows.length; i += batchSize) {
-        const batch = validationResult.validRows.slice(i, i + batchSize)
-        await Promise.all(
-          batch.map(async (row) => {
-            try {
-              // Resolve block ID
-              let blockId: string | undefined = undefined
-              if (row.block_id) {
-                blockId = row.block_id
-              } else if (row.blockName && finalBlockNameToIdMap[row.blockName]) {
-                // Block name was provided and block was just created
-                blockId = finalBlockNameToIdMap[row.blockName]
-              }
+      // Process imports sequentially to prevent race conditions in position assignment
+      for (const row of validationResult.validRows) {
+        try {
+          // Resolve block ID
+          let blockId: string | undefined = undefined
+          if (row.block_id) {
+            blockId = row.block_id
+          } else if (row.blockName && finalBlockNameToIdMap[row.blockName]) {
+            // Block name was provided and block was just created
+            blockId = finalBlockNameToIdMap[row.blockName]
+          }
 
-              // Auto-assign grid position if not provided
-              let gridRow = row.grid_row
-              let gridCol = row.grid_col
-              if (gridRow === null || gridCol === null) {
-                // Find next available position
-                const position = await findNextAvailableGridPosition(project.id, blockId, project)
-                gridRow = position.row
-                gridCol = position.col
-              }
+          // Auto-assign grid position if not provided
+          let gridRow = row.grid_row
+          let gridCol = row.grid_col
+          if (gridRow === null || gridCol === null) {
+            // Find next available position (queries database for latest state)
+            const position = await findNextAvailableGridPosition(project.id, blockId, project)
+            gridRow = position.row
+            gridCol = position.col
+          }
 
-              await ProjectService.createPlot(
-                project.id,
-                {
-                  plot_number: row.plot_number,
-                  grid_row: gridRow!,
-                  grid_col: gridCol!,
-                  status: row.status,
-                  unit_location: row.unit_location || '',
-                  unit_description: row.unit_description ?? undefined,
-                  block_id: blockId,
-                  sold_to: row.sold_to ?? undefined,
-                  sold_by: row.sold_by ?? undefined,
-                  hold_by: row.hold_by ?? undefined,
-                  hold_valid_till: row.hold_valid_till ?? undefined,
-                  plot_size: row.plot_size ?? undefined,
-                  width: row.width ?? undefined,
-                  length: row.length ?? undefined,
-                  dimension_unit: row.dimension_unit ?? undefined,
-                  price: row.price
-                },
-                userProfile
-              )
-              successCount++
-            } catch (error) {
-              errorCount++
-              const errorMsg = error instanceof Error ? error.message : 'Unknown error'
-              errors.push(`Unit "${row.plot_number}": ${errorMsg}`)
-            }
-          })
-        )
+          await ProjectService.createPlot(
+            project.id,
+            {
+              plot_number: row.plot_number,
+              grid_row: gridRow!,
+              grid_col: gridCol!,
+              status: row.status,
+              unit_location: row.unit_location || '',
+              unit_description: row.unit_description ?? undefined,
+              block_id: blockId,
+              sold_to: row.sold_to ?? undefined,
+              sold_by: row.sold_by ?? undefined,
+              hold_by: row.hold_by ?? undefined,
+              hold_valid_till: row.hold_valid_till ?? undefined,
+              plot_size: row.plot_size ?? undefined,
+              width: row.width ?? undefined,
+              length: row.length ?? undefined,
+              dimension_unit: row.dimension_unit ?? undefined,
+              price: row.price
+            },
+            userProfile
+          )
+          successCount++
+        } catch (error) {
+          errorCount++
+          const errorMsg = error instanceof Error ? error.message : 'Unknown error'
+          errors.push(`Unit "${row.plot_number}": ${errorMsg}`)
+        }
       }
 
       await Swal.close()
@@ -1606,20 +1601,47 @@ export default function ProjectDetail() {
 
   /**
    * Find next available grid position
+   * Queries database for latest plots to avoid race conditions during parallel imports
    */
   const findNextAvailableGridPosition = async (
     projectId: string,
     blockId: string | undefined,
     project: ProjectWithPlots
   ): Promise<{ row: number; col: number }> => {
-    // Get existing plots for this block/project
-    const existingPlots = project.plots.filter(p => {
-      if (blockId) {
-        return p.block_id === blockId
-      } else {
-        return p.block_id === null || p.block_id === ''
+    // Query database for latest plots to avoid race conditions during parallel imports
+    let existingPlots: Array<{ grid_row: number; grid_col: number }> = []
+    
+    if (blockId) {
+      const { data: plotsData, error } = await supabase
+        .from('plots')
+        .select('grid_row, grid_col')
+        .eq('project_id', projectId)
+        .eq('block_id', blockId)
+      
+      if (error) {
+        console.error('Error fetching plots for grid position:', error)
+        throw new Error('Failed to fetch existing plots')
       }
-    })
+      
+      if (plotsData) {
+        existingPlots = plotsData
+      }
+    } else {
+      const { data: plotsData, error } = await supabase
+        .from('plots')
+        .select('grid_row, grid_col')
+        .eq('project_id', projectId)
+        .is('block_id', null)
+      
+      if (error) {
+        console.error('Error fetching plots for grid position:', error)
+        throw new Error('Failed to fetch existing plots')
+      }
+      
+      if (plotsData) {
+        existingPlots = plotsData
+      }
+    }
 
     // Get grid dimensions
     let maxRows = 0
@@ -1640,7 +1662,9 @@ export default function ProjectDetail() {
     // Create set of occupied positions
     const occupiedPositions = new Set<string>()
     existingPlots.forEach(plot => {
-      occupiedPositions.add(`${plot.grid_row}-${plot.grid_col}`)
+      if (plot.grid_row !== null && plot.grid_col !== null) {
+        occupiedPositions.add(`${plot.grid_row}-${plot.grid_col}`)
+      }
     })
 
     // Find first available position
