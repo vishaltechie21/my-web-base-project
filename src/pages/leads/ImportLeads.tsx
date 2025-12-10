@@ -11,6 +11,12 @@ import { createAutoTimelineEvent } from '../../utils/timelineUtils'
 import { RuleManagementService } from '../../services/ruleManagementService'
 import { AssignmentService } from '../../services/assignmentService'
 import type { AssignmentRule } from '../../types/assignment'
+import {
+  loadSampleFileFormats,
+  deleteSampleFileFormat,
+  type SampleFileData
+} from '../../utils/sampleFileFormats'
+import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 
 const VALID_AGENT_STATUSES = new Set(['active', 'available', 'pending'])
 
@@ -309,29 +315,76 @@ function parseDateTime(value: unknown): string | null {
   return null
 }
 
+// Helper function to get value from row with multiple possible column name variations
+function getRowValue(row: ExcelRow, possibleKeys: string[]): string | null {
+  for (const key of possibleKeys) {
+    const value = row[key]
+    if (value !== null && value !== undefined && String(value).trim() !== '') {
+      return String(value).trim()
+    }
+  }
+  return null
+}
+
 function mapExcelRowToDb(row: ExcelRow, organizationId?: string): LeadsInsert {
+  // Get first name - try multiple variations
+  const firstName = getRowValue(row, ['First Name', 'FIRST NAME', 'First Name', 'first name', 'FirstName', 'FIRSTNAME', 'Name', 'NAME', 'name']) || null
+  
+  // Get last name - try multiple variations
+  const lastName = getRowValue(row, ['Last Name', 'LAST NAME', 'last name', 'LastName', 'LASTNAME']) || null
+  
+  // Get full name - try multiple variations
+  const fullName = getRowValue(row, ['Full Name', 'FULL NAME', 'full name', 'FullName', 'FULLNAME', 'Name', 'NAME', 'name']) || null
+  
+  // Get phone - try multiple variations (Phone, Mobile, etc.)
+  const phone = getRowValue(row, [
+    'Phone', 'PHONE', 'phone', 'Mobile', 'MOBILE', 'mobile', 
+    'Phone Number', 'PHONE NUMBER', 'phone number', 'PhoneNumber',
+    'Mobile Number', 'MOBILE NUMBER', 'mobile number', 'MobileNumber',
+    'Contact', 'CONTACT', 'contact', 'Contact Number', 'CONTACT NUMBER'
+  ]) || null
+  
+  // Get email - try multiple variations
+  const email = getRowValue(row, [
+    'EMail', 'Email', 'EMAIL', 'email', 'E-Mail', 'E-MAIL', 'e-mail',
+    'Email Address', 'EMAIL ADDRESS', 'email address'
+  ]) || null
+  
+  // Build full_name if not provided but first/last name are available
+  const finalFullName = fullName || (firstName && lastName ? `${firstName} ${lastName}`.trim() : firstName || lastName) || null
+  
+  // Generate unique ID if not provided - use index to ensure uniqueness
+  const rowIndex = (row as { __index?: number }).__index ?? Math.random()
+  const generateId = () => {
+    const timestamp = Date.now()
+    const random = Math.random().toString(36).substring(2, 15)
+    return `lead_${timestamp}_${random}_${rowIndex}`
+  }
+  
+  const providedId = String(row['Id'] ?? row['ID'] ?? row['id'] ?? '').trim()
+  
   return {
-    id: String(row['Id'] ?? '').trim(),
-    title: row['Title'] ? String(row['Title']) : null,
-    first_name: row['First Name'] ? String(row['First Name']) : null,
-    last_name: row['Last Name'] ? String(row['Last Name']) : null,
-    full_name: row['Full Name'] ? String(row['Full Name']) : null,
-    company: row['Company'] ? String(row['Company']) : null,
-    street: row['Street'] ? String(row['Street']) : null,
-    city: row['City'] ? String(row['City']) : null,
-    state: row['State'] ? String(row['State']) : null,
-    postal_code: row['Postal Code'] ? String(row['Postal Code']) : null,
-    country: row['Country'] ? String(row['Country']) : null,
-    fax: row['Fax'] ? String(row['Fax']) : null,
-    phone: row['Phone'] ? String(row['Phone']) : null,
-    activity_time: row['Activity Time'] ? parseDateTime(row['Activity Time']) : null,
-    currency: row['Currency'] ? String(row['Currency']) : null,
-    date_of_birth: row['Date Of Birth'] ? parseDob(row['Date Of Birth']) : null,
-    email: row['EMail'] ? String(row['EMail']) : null,
-    priority: row['Priority'] ? (String(row['Priority']) as Database['public']['Enums']['crm_lead_priority']) : null,
-    private: parseBoolean(row['Private']),
-    web_page: row['Web Page'] ? String(row['Web Page']) : null,
-    email_opt_out: parseBoolean(row['Email Opt Out']),
+    id: providedId || generateId(),
+    title: getRowValue(row, ['Title', 'TITLE', 'title']) || null,
+    first_name: firstName,
+    last_name: lastName,
+    full_name: finalFullName,
+    company: getRowValue(row, ['Company', 'COMPANY', 'company', 'Organization', 'ORGANIZATION']) || null,
+    street: getRowValue(row, ['Street', 'STREET', 'street', 'Address', 'ADDRESS', 'address']) || null,
+    city: getRowValue(row, ['City', 'CITY', 'city']) || null,
+    state: getRowValue(row, ['State', 'STATE', 'state', 'Province', 'PROVINCE']) || null,
+    postal_code: getRowValue(row, ['Postal Code', 'POSTAL CODE', 'postal code', 'PostalCode', 'ZIP', 'zip', 'Zip Code', 'ZIP CODE']) || null,
+    country: getRowValue(row, ['Country', 'COUNTRY', 'country']) || null,
+    fax: getRowValue(row, ['Fax', 'FAX', 'fax']) || null,
+    phone: phone,
+    activity_time: getRowValue(row, ['Activity Time', 'ACTIVITY TIME', 'activity time', 'ActivityTime']) ? parseDateTime(getRowValue(row, ['Activity Time', 'ACTIVITY TIME', 'activity time', 'ActivityTime'])!) : null,
+    currency: getRowValue(row, ['Currency', 'CURRENCY', 'currency']) || null,
+    date_of_birth: getRowValue(row, ['Date Of Birth', 'DATE OF BIRTH', 'date of birth', 'DateOfBirth', 'DOB', 'dob', 'Birth Date', 'BIRTH DATE']) ? parseDob(getRowValue(row, ['Date Of Birth', 'DATE OF BIRTH', 'date of birth', 'DateOfBirth', 'DOB', 'dob', 'Birth Date', 'BIRTH DATE'])!) : null,
+    email: email,
+    priority: getRowValue(row, ['Priority', 'PRIORITY', 'priority']) ? (getRowValue(row, ['Priority', 'PRIORITY', 'priority']) as Database['public']['Enums']['crm_lead_priority']) : null,
+    private: getRowValue(row, ['Private', 'PRIVATE', 'private']) ? parseBoolean(getRowValue(row, ['Private', 'PRIVATE', 'private'])!) : null,
+    web_page: getRowValue(row, ['Web Page', 'WEB PAGE', 'web page', 'WebPage', 'Website', 'WEBSITE', 'URL', 'url']) || null,
+    email_opt_out: getRowValue(row, ['Email Opt Out', 'EMAIL OPT OUT', 'email opt out', 'EmailOptOut']) ? parseBoolean(getRowValue(row, ['Email Opt Out', 'EMAIL OPT OUT', 'email opt out', 'EmailOptOut'])!) : null,
     // Add required fields for the current database schema
     status: 'Not Contacted', // Default status
     organization_id: organizationId || null, // Link to organization
@@ -359,6 +412,7 @@ export default function ImportLeads() {
   const [selectedRuleId, setSelectedRuleId] = useState<string>('')
   const [loadingRules, setLoadingRules] = useState(false)
   const [importedLeadIds, setImportedLeadIds] = useState<string[]>([])
+  const [customFormats, setCustomFormats] = useState<SampleFileData[]>([])
 
   const logLeadCreationEvents = async (leads: Array<Database['public']['Tables']['leads']['Row']>) => {
     if (!profile || leads.length === 0) {
@@ -1065,6 +1119,100 @@ export default function ImportLeads() {
     })
   }
 
+  // Load custom sample file formats on mount
+  useEffect(() => {
+    const formats = loadSampleFileFormats()
+    setCustomFormats(formats)
+  }, [])
+
+  // Reload formats when navigating back to this page
+  useEffect(() => {
+    const handleFocus = () => {
+      const formats = loadSampleFileFormats()
+      setCustomFormats(formats)
+    }
+    window.addEventListener('focus', handleFocus)
+    return () => window.removeEventListener('focus', handleFocus)
+  }, [])
+
+  // Download custom sample file
+  const handleDownloadCustomSample = (format: SampleFileData) => {
+    try {
+      // Create worksheet with headers only
+      const headers = format.headers
+      const worksheet = XLSX.utils.aoa_to_sheet([headers])
+
+      // Create workbook
+      const workbook = XLSX.utils.book_new()
+      XLSX.utils.book_append_sheet(workbook, worksheet, 'Leads')
+
+      // Generate Excel file buffer
+      const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' })
+
+      // Create and download the file
+      const blob = new Blob([excelBuffer], {
+        type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
+      })
+      const link = document.createElement('a')
+      const url = URL.createObjectURL(blob)
+      const sanitizedName = format.name.replace(/[^a-zA-Z0-9]/g, '_')
+      link.setAttribute('href', url)
+      link.setAttribute('download', `${sanitizedName}_sample.xlsx`)
+      link.style.visibility = 'hidden'
+      document.body.appendChild(link)
+      link.click()
+      document.body.removeChild(link)
+      URL.revokeObjectURL(url)
+    } catch (error) {
+      void Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: 'Failed to generate sample file'
+      })
+    }
+  }
+
+  // Delete custom sample file
+  const handleDeleteCustomSample = async (format: SampleFileData) => {
+    const result = await Swal.fire({
+      icon: 'question',
+      title: 'Delete Sample File Format?',
+      text: `Are you sure you want to delete '${format.name}'?`,
+      showCancelButton: true,
+      confirmButtonText: 'Delete',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: 'var(--color-error)',
+      cancelButtonColor: 'var(--color-neutral-500)'
+    })
+
+    if (result.isConfirmed) {
+      try {
+        deleteSampleFileFormat(format.id)
+        const formats = loadSampleFileFormats()
+        setCustomFormats(formats)
+        
+        await Swal.fire({
+          icon: 'success',
+          title: 'Deleted',
+          text: 'Custom sample file format deleted successfully',
+          timer: 2000,
+          showConfirmButton: false
+        })
+      } catch (error) {
+        await Swal.fire({
+          icon: 'error',
+          title: 'Error',
+          text: 'Failed to delete sample file format'
+        })
+      }
+    }
+  }
+
+  // Navigate to create sample file page
+  const handleCreateCustomSample = () => {
+    navigate(getRoleBasedRoute('/leads/import/create-sample', profile?.role))
+  }
+
   const handleDownloadSample = () => {
     // Create sample data based on the Excel format shown in the image
     const sampleData = [
@@ -1196,14 +1344,24 @@ export default function ImportLeads() {
         return
       }
       
-      // Map rows to database format
+      // Map rows to database format - add index to each row for unique ID generation
       const mapped: LeadsInsert[] = rows
-        .map(row => mapExcelRowToDb(row, organizationId))
-        .filter((r) => r.id && r.id.length > 0)
+        .map((row, index) => {
+          // Add index to row for unique ID generation
+          const rowWithIndex = { ...row, __index: index }
+          return mapExcelRowToDb(rowWithIndex, organizationId)
+        })
+        .filter((r) => {
+          // A valid lead must have at least a name or phone number
+          const hasName = (r.full_name && r.full_name.trim() !== '') || 
+                         (r.first_name && r.first_name.trim() !== '')
+          const hasPhone = r.phone && r.phone.trim() !== ''
+          return hasName || hasPhone
+        })
 
       if (mapped.length === 0) {
         setIsImporting(false)
-        showErrorPopup('No valid records found to import. Please check your data format.')
+        showErrorPopup('No valid records found to import. Each record must have at least a name or phone number.')
         return
       }
 
@@ -1309,15 +1467,43 @@ export default function ImportLeads() {
         return
       }
 
+      // Use insert instead of upsert to create new leads
+      // Ensure all IDs are unique by regenerating them if needed
+      const leadsToInsert = leadsToImport.map((lead, index) => {
+        // Generate a fresh unique ID for each lead to avoid conflicts
+        // This ensures all leads are imported as new records
+        const timestamp = Date.now()
+        const random = Math.random().toString(36).substring(2, 15)
+        const uniqueId = `lead_${timestamp}_${random}_${index}_${Math.random().toString(36).substring(2, 9)}`
+        return { ...lead, id: uniqueId }
+      })
+      
+      // Insert all leads - use insert to create new records
       const { data: insertData, error } = await supabase
         .from('leads')
-        .upsert(leadsToImport, { onConflict: 'id' })
+        .insert(leadsToInsert)
         .select()
 
       if (error) {
         setIsImporting(false)
-        showErrorPopup(`Database error: ${error.message}`)
-      } else {
+        console.error('Import error:', error)
+        showErrorPopup(`Database error: ${error.message}. Please check your data and try again.`)
+        return
+      }
+      
+      // Verify all leads were inserted
+      if (!insertData || insertData.length === 0) {
+        setIsImporting(false)
+        showErrorPopup('No leads were imported. Please check your data format and try again.')
+        return
+      }
+      
+      // Check if all leads were imported
+      if (insertData.length < leadsToImport.length) {
+        console.warn(`Only ${insertData.length} out of ${leadsToImport.length} leads were imported`)
+      }
+      
+      if (insertData && insertData.length > 0) {
         setIsImporting(false)
         setDuplicateErrors(new Map())
         
@@ -1482,6 +1668,55 @@ export default function ImportLeads() {
             </button>
           </div>
 
+          {/* Create Custom Sample File Format */}
+          <div className="mb-6">
+            <button
+              onClick={handleCreateCustomSample}
+              className="inline-flex items-center gap-2 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors font-medium"
+            >
+              <i className="fas fa-plus"></i>
+              Create Your Own Sample File Format
+            </button>
+          </div>
+
+          {/* Custom Sample Files */}
+          {customFormats.length > 0 && (
+            <div className="mb-6">
+              <h3 className="text-lg font-medium text-neutral-800 mb-4">Your Custom Sample Files</h3>
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                {customFormats.map(format => (
+                  <div
+                    key={format.id}
+                    className="bg-background-secondary p-4 rounded-lg shadow-lg border border-neutral-200 hover:shadow-xl transition-shadow"
+                  >
+                    <div className="flex items-start justify-between mb-3">
+                      <div className="flex-1">
+                        <h4 className="text-base font-semibold text-neutral-900 mb-1">{format.name}</h4>
+                        <p className="text-sm text-neutral-600">
+                          {format.columns.length} column{format.columns.length !== 1 ? 's' : ''}
+                        </p>
+                      </div>
+                      <button
+                        onClick={() => handleDeleteCustomSample(format)}
+                        className="ml-2 text-error hover:text-error-dark transition-colors"
+                        title="Delete format"
+                      >
+                        <i className="fas fa-trash"></i>
+                      </button>
+                    </div>
+                    <button
+                      onClick={() => handleDownloadCustomSample(format)}
+                      className="w-full mt-3 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors font-medium text-sm"
+                    >
+                      <i className="fas fa-download mr-2"></i>
+                      Download
+                    </button>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
           {/* Import Instructions */}
           <div className="mb-6 p-4 bg-info/10 border border-info/20 rounded-lg">
             <div className="flex items-start gap-3">
@@ -1489,8 +1724,7 @@ export default function ImportLeads() {
               <div>
                 <h4 className="text-sm font-medium text-info mb-1">Import Guidelines</h4>
                 <p className="text-sm text-neutral-600">
-                  You can import up to 5000 records through an .xls, .xlsx, .vcf or .csv file. 
-                  To import more than 5000 records at a time, use a .csv file.
+                  You can import up to 5000 records through an .xls, .xlsx file. 
                 </p>
               </div>
             </div>
@@ -1500,7 +1734,7 @@ export default function ImportLeads() {
           <div className="flex justify-end gap-4 pt-6 border-t border-neutral-200">
             <button 
               className="px-6 py-3 border border-neutral-300 text-neutral-700 rounded-lg hover:bg-neutral-50 transition-colors font-medium"
-              onClick={() => navigate('/leads')}
+              onClick={() => navigate(getRoleBasedRoute('/leads', profile?.role))}
             >
               Cancel
             </button>

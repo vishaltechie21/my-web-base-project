@@ -122,6 +122,11 @@ export function getRoleBasedRoute(
       manager: '/manager/leads/import',
       organization: '/organization/leads/import',
     },
+    '/leads/import/create-sample': {
+      agent: '/agent/leads/import/create-sample',
+      manager: '/manager/leads/import/create-sample',
+      organization: '/organization/leads/import/create-sample',
+    },
     '/deals': {
       agent: '/agent/deals',
       manager: '/manager/deals',
