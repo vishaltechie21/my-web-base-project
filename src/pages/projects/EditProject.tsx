@@ -488,6 +488,29 @@ export default function EditProject() {
     setShowBlockForm(true)
   }
 
+  const handleAddBlockAndClose = () => {
+    // Remove plot handling modal - blocks are created directly and units auto-assigned
+    if (!validateBlockForm()) {
+      return
+    }
+    if (!hasFormChanges) {
+      setHasFormChanges(true)
+    }
+
+    const newBlock: CreateBlockData = {
+      name: blockForm.name.trim(),
+      number_of_plots: blockForm.number_of_plots,
+      grid_rows: blockForm.grid_rows,
+      grid_cols: blockForm.grid_cols,
+      plot_number_series_start: blockForm.plot_number_series_start?.trim() || undefined
+    }
+
+    setNewBlocks(prev => [...prev, newBlock])
+    resetBlockForm()
+    setBlockSectionError(null)
+    setShowBlockForm(false)
+  }
+
   /**
    * Handle plot handling modal option selection
    */
@@ -1940,12 +1963,21 @@ export default function EditProject() {
                       <div className="md:col-span-2 flex flex-wrap gap-3">
                         <button
                           type="button"
-                          onClick={handleAddBlock}
+                          onClick={handleAddBlockAndClose}
                           className="px-5 py-2 bg-success text-white rounded-lg hover:bg-success-dark focus:outline-none focus:ring-2 focus:ring-success focus:ring-offset-2 transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                           disabled={!formData.number_of_plots || formData.number_of_plots < 1}
                         >
                           <i className="fas fa-save mr-2"></i>
-                          Save Section
+                          Save & Close
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleAddBlock}
+                          className="px-5 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          disabled={!formData.number_of_plots || formData.number_of_plots < 1}
+                        >
+                          <i className="fas fa-plus mr-2"></i>
+                          Save & Add Another
                         </button>
                         <button
                           type="button"
