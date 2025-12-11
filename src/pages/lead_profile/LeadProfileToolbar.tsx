@@ -18,7 +18,7 @@ export default function LeadProfileToolbar({
     onEditLead
 }: LeadProfileToolbarProps) {
     const isDealClosed = lead.is_deal === true && lead.deal_stage && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')
-    const hasTaskButtons = !isDealClosed
+    const hasTaskButtons = !isDealClosed && profile?.role !== 'administrator'
     const hasEditButton = activeTab === 'overview' && !isDealClosed
 
     if (!hasTaskButtons && !hasEditButton) {

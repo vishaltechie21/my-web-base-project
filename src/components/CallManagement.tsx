@@ -771,7 +771,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
   // Calculate pagination info
   const totalPages = Math.ceil(totalCallsCount / callLimit);
-  const startIndex = (currentPage - 1) * callLimit + 1;
+  const startIndex = (currentPage - 1) * callLimit;
   const endIndex = Math.min(currentPage * callLimit, totalCallsCount);
 
   const formatDuration = (seconds: number) => {

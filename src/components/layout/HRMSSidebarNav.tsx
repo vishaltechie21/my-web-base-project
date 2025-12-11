@@ -116,6 +116,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
   const isHr = profile?.role === 'hr'
   const isManager = profile?.role === 'manager'
   const isAgent = profile?.role === 'agent'
+  const isOther = profile?.role === 'other'
   const orgPermissions = profile?.permissions ?? undefined
 
   // Permission checks for each sidebar item
@@ -138,7 +139,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
   const showPerformance = canManagePerformance || isHr || isManager || isAgent
   const showDocuments = canManageDocuments || isHr || isManager || isAgent
   const showTasks = canManageHrTasks || isHr || isManager || isAgent
-  const showBoarding = canManageOnboarding || canManageOffboarding || isAgent
+  const showBoarding = (canManageOnboarding || canManageOffboarding) && !isAgent && !isOther
   const showPayrollIntegration = (isAdministrator || isOrganization) && canConfigurePayroll
   const showBiometricIntegration = (isAdministrator || isOrganization) && canConfigureBiometric
   const showIntegrationSection = showPayrollIntegration || showBiometricIntegration

@@ -22,12 +22,14 @@ import Organizations from './pages/organizations/Organizations'
 import OrganizationDetails from './pages/organizations/OrganizationDetails'
 import OrganizationTokens from './pages/organizations/OrganizationTokens'
 import MyOrganization from './pages/organizations/MyOrganization'
+import UsersList from './pages/users/UsersList'
 import LeadManagement from './pages/lead-management/LeadManagement'
 import CreateAssignmentRule from './pages/lead-management/CreateAssignmentRule'
 
 import './App.css'
 import LeadForm from './pages/leads/CreateLeads'
 import ImportLeads from './pages/leads/ImportLeads'
+import CreateSampleFilePage from './pages/leads/CreateSampleFilePage'
 import MyTeam from './pages/manager/MyTeam'
 import UnitReleaseRequests from './pages/manager/UnitReleaseRequests'
 import ProfileSettings from './pages/profile/ProfileSettings'
@@ -215,6 +217,7 @@ export default function App() {
                       </RoleGuard>
                     } />
                     <Route path="/leads/import" element={<RoleBasedRedirect />} />
+                    <Route path="/leads/import/create-sample" element={<RoleBasedRedirect />} />
                     <Route path="/integrations" element={
                       <RoleGuard allowedRoles={['organization']}>
                         <FeatureGuard feature="integrations">
@@ -637,6 +640,13 @@ export default function App() {
                         </FeatureGuard>
                       </RoleGuard>
                     } />
+                    <Route path="/agent/leads/import/create-sample" element={
+                      <RoleGuard allowedRoles={['agent']}>
+                        <FeatureGuard feature="leads">
+                          <CreateSampleFilePage />
+                        </FeatureGuard>
+                      </RoleGuard>
+                    } />
                     <Route path="/agent/deals" element={
                       <RoleGuard allowedRoles={['agent']}>
                         <FeatureGuard feature="deals">
@@ -739,6 +749,13 @@ export default function App() {
                       <RoleGuard allowedRoles={['manager']}>
                         <FeatureGuard feature="leads">
                           <ImportLeads />
+                        </FeatureGuard>
+                      </RoleGuard>
+                    } />
+                    <Route path="/manager/leads/import/create-sample" element={
+                      <RoleGuard allowedRoles={['manager']}>
+                        <FeatureGuard feature="leads">
+                          <CreateSampleFilePage />
                         </FeatureGuard>
                       </RoleGuard>
                     } />
@@ -851,6 +868,13 @@ export default function App() {
                       <RoleGuard allowedRoles={['organization']}>
                         <FeatureGuard feature="leads">
                           <ImportLeads />
+                        </FeatureGuard>
+                      </RoleGuard>
+                    } />
+                    <Route path="/organization/leads/import/create-sample" element={
+                      <RoleGuard allowedRoles={['organization']}>
+                        <FeatureGuard feature="leads">
+                          <CreateSampleFilePage />
                         </FeatureGuard>
                       </RoleGuard>
                     } />
@@ -1021,6 +1045,11 @@ export default function App() {
                     <Route path="/superadmin/organizations/tokens" element={
                       <RoleGuard allowedRoles={['administrator']}>
                         <OrganizationTokens />
+                      </RoleGuard>
+                    } />
+                    <Route path="/superadmin/users" element={
+                      <RoleGuard allowedRoles={['administrator']}>
+                        <UsersList />
                       </RoleGuard>
                     } />
                     

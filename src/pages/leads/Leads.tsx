@@ -33,7 +33,7 @@ export default function Leads() {
   const [otherLeadCount, setOtherLeadCount] = useState<number>(0)
   const [filteredCount, setFilteredCount] = useState<number>(0)
   const [searchTerm, setSearchTerm] = useState('')
-  const [statusFilter, setStatusFilter] = useState('all')
+  const [statusFilter, setStatusFilter] = useState('')
   const [organizationFilter, setOrganizationFilter] = useState('all')
   const [leadSourceFilter, setLeadSourceFilter] = useState('all')
   const [organizations, setOrganizations] = useState<{ id: string, name: string }[]>([])
@@ -587,7 +587,7 @@ export default function Leads() {
       }
 
       // Only fetch filtered count if filters are active
-      const hasActiveFilters = debouncedSearchTerm || statusFilter !== 'all' || organizationFilter !== 'all' || leadSourceFilter !== 'all' || (advancedFilters.conditions.length > 0)
+      const hasActiveFilters = debouncedSearchTerm || (statusFilter !== 'all' && statusFilter !== '') || organizationFilter !== 'all' || leadSourceFilter !== 'all' || (advancedFilters.conditions.length > 0)
       
       if (!hasActiveFilters) {
         setFilteredCount(0) // Will use totalLeadsCount instead
@@ -625,7 +625,7 @@ export default function Leads() {
         // Apply status filter
         if (statusFilter === 'deals') {
           query = query.eq('is_deal', true)
-        } else if (statusFilter !== 'all') {
+        } else if (statusFilter !== 'all' && statusFilter !== '') {
           if (statusFilter === 'Other') {
             query = query.or('is_deal.is.null,is_deal.eq.false')
               .or('status.neq.Not Contacted,status.neq.Contacted,status.is.null')
@@ -711,7 +711,7 @@ export default function Leads() {
     setAdvancedFilters(emptyFilterGroup)
     setLeadSourceFilter('all') // Clear lead source filter
     setSearchTerm('') // Clear search term
-    setStatusFilter('all') // Clear status filter
+    setStatusFilter('') // Clear status filter (empty string = no selection)
     setZohoFilters(null) // Clear Zoho filters
     // Clear Zoho filters from localStorage
     try {
@@ -744,6 +744,8 @@ export default function Leads() {
     const statusParam = searchParams.get('status')
 
     if (!statusParam) {
+      // No status parameter - ensure nothing is selected
+      setStatusFilter('')
       return
     }
 
@@ -759,7 +761,7 @@ export default function Leads() {
       setAdvancedFilters(emptyFilterGroup)
       setLeadSourceFilter('all')
       setSearchTerm('')
-      setStatusFilter('all')
+      setStatusFilter('') // Keep empty so no card is selected, filtering will still show all leads
       setZohoFilters(null)
 
       try {
@@ -791,8 +793,8 @@ export default function Leads() {
         row.phone?.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
         row.description?.toLowerCase().includes(debouncedSearchTerm.toLowerCase())
 
-        const matchesStatus = statusFilter === 'all'
-          ? (row.is_deal === null || row.is_deal === false) // When showing 'all', exclude deals (only show leads)
+        const matchesStatus = (statusFilter === 'all' || statusFilter === '')
+          ? (row.is_deal === null || row.is_deal === false) // When showing 'all' or empty, exclude deals (only show leads)
           : statusFilter === 'deals'
             ? row.is_deal === true // When showing 'deals', only show deals
             : statusFilter === 'Other'
@@ -982,7 +984,7 @@ export default function Leads() {
 
   // Pagination calculations
   // Use real count from database when no filters are applied, otherwise use filtered count
-  const hasActiveFilters = searchTerm || statusFilter !== 'all' || organizationFilter !== 'all' || leadSourceFilter !== 'all' || (advancedFilters.conditions.length > 0)
+  const hasActiveFilters = searchTerm || (statusFilter !== 'all' && statusFilter !== '') || organizationFilter !== 'all' || leadSourceFilter !== 'all' || (advancedFilters.conditions.length > 0)
   const totalItems = hasActiveFilters ? filteredRows.length : totalLeadsCount
   const totalPages = Math.ceil(totalItems / itemsPerPage)
   const startIndex = (currentPage - 1) * itemsPerPage
@@ -1360,6 +1362,9 @@ export default function Leads() {
       }).length
     : 0
 
+  // Check if filter bar should be shown (includes status selection even if 'all')
+  const shouldShowFilterBar = searchTerm || statusFilter !== '' || organizationFilter !== 'all' || leadSourceFilter !== 'all' || (advancedFilters.conditions.length > 0) || activeZohoFiltersCount > 0
+
   // Get active filter names for display
   const activeFilterNames = useMemo(() => {
     const filterNames: string[] = []
@@ -1563,7 +1568,7 @@ export default function Leads() {
                 >
                   <div className="flex items-center">
                     <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center mr-3">
-                      <i className="fas fa-users text-primary text-lg"></i>
+                      <i className="fas fa-chart-bar text-primary text-lg"></i>
                     </div>
                     <div>
                       <p className="text-xs font-medium text-neutral-600">
@@ -1706,7 +1711,7 @@ export default function Leads() {
             </div>
 
             {/* Results Summary */}
-            {(filteredRows.length !== rows.length || leadSourceFilter !== 'all' || activeZohoFiltersCount > 0) && (
+            {shouldShowFilterBar && (
               <div className="bg-primary-100 border-l-8 border-primary shadow-lg rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300 ring-2 ring-primary/20 hover:ring-primary/40 transition-all duration-300">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                   <div className="flex items-center">
@@ -1790,12 +1795,12 @@ export default function Leads() {
                   </div>
                   <h3 className="text-lg font-semibold text-neutral-900 mb-2">No leads found</h3>
                   <p className="text-neutral-600 mb-4">
-                    {searchTerm || statusFilter !== 'all'
+                    {searchTerm || (statusFilter !== 'all' && statusFilter !== '')
                       ? 'Try adjusting your search or filter criteria.'
                       : 'Get started by importing leads from your advertising platforms.'
                     }
                   </p>
-                  {!searchTerm && statusFilter === 'all' && profile?.role === 'organization' && (
+                  {!searchTerm && (statusFilter === 'all' || statusFilter === '') && profile?.role === 'organization' && (
                     <button
                       onClick={() => navigate('/leads/import')}
                       className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
@@ -1912,7 +1917,7 @@ export default function Leads() {
                                 </div>
                                 <div className="min-w-0 flex-1">
                                   <div
-                                    className="text-sm font-semibold text-neutral-900 cursor-help"
+                                    className="text-sm font-semibold text-neutral-900 "
                                     title={row.full_name || (row.salutation ? `${row.salutation} ` : '') + (row.first_name ? `${row.first_name} ` : '') + (row.last_name ?? '-')}
                                   >
                                     {truncateText(row.full_name || (row.salutation ? `${row.salutation} ` : '') + (row.first_name ? `${row.first_name} ` : '') + (row.last_name ?? '-'))}
@@ -1921,14 +1926,14 @@ export default function Leads() {
                               </div>
                             </td>
                             <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">
-                              <span className="cursor-help" title={row.email ?? '-'}>
+                              <span className="" title={row.email ?? '-'}>
                                 {row.email ? truncateText(row.email) : '-'}
                               </span>
                             </td>
                             <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">{row.phone ?? '-'}</td>
                             <td className="px-3 py-4 whitespace-nowrap">
                               <span
-                                className="bg-primary/10 text-primary px-2 py-1 rounded-full text-xs font-semibold truncate cursor-help inline-block"
+                                className="bg-primary/10 text-primary px-2 py-1 rounded-full text-xs font-semibold truncate  inline-block"
                                 title={row.lead_source ?? '-'}
                                 style={{ maxWidth: '120px' }}
                               >
@@ -1937,7 +1942,7 @@ export default function Leads() {
                             </td>
                             <td className="px-3 py-4 whitespace-nowrap">
                             <span
-                              className="inline-flex items-center gap-1 bg-info-light text-info-dark px-2 py-1 rounded-full text-xs font-semibold truncate cursor-help"
+                              className="inline-flex items-center gap-1 bg-info-light text-info-dark px-2 py-1 rounded-full text-xs font-semibold truncate "
                               title={row.subsource ?? '-'}
                               style={{ maxWidth: '180px' }}
                             >
