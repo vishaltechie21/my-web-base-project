@@ -205,6 +205,15 @@ export function getRoleBasedRoute(
     '/integrations/webhook': {
       organization: '/organization/integrations/webhook',
     },
+    '/integrations/whatsapp': {
+      organization: '/organization/integrations/whatsapp',
+    },
+    '/integrations/whatsapp/templates': {
+      organization: '/organization/integrations/whatsapp/templates',
+    },
+    '/integrations/whatsapp/conversations': {
+      organization: '/organization/integrations/whatsapp/conversations',
+    },
     '/lead-management': {
       organization: '/organization/rules/lead',
     },

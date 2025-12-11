@@ -446,6 +446,67 @@ export default function CreateSampleFilePage() {
           </div>
         </div>
       </form>
+       {/* Validation Guidelines Section */}
+       <div className="mb-8">
+            <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
+              <i className="fas fa-info-circle w-5 h-5 mr-2 text-neutral-600"></i>
+              Validation Guidelines
+            </h2>
+            <div className="bg-info-light border border-info/20 rounded-lg p-6">
+              <h3 className="text-base font-semibold text-neutral-900 mb-4">Column Validation Rules:</h3>
+              <ul className="space-y-3 text-sm text-neutral-700">
+                <li className="flex items-start">
+                  <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
+                  <span><strong className="text-neutral-900">First Name:</strong> Required field. Cannot be empty.</span>
+                </li>
+                <li className="flex items-start">
+                  <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
+                  <span><strong className="text-neutral-900">Mobile/Phone:</strong> Required field. Must be between 10-13 digits. If starting with +91, must have exactly 12 digits total (e.g., +919876543210).</span>
+                </li>
+                <li className="flex items-start">
+                  <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
+                  <span><strong className="text-neutral-900">Email:</strong> Optional. If provided, must be a valid email format (e.g., user@example.com).</span>
+                </li>
+                <li className="flex items-start">
+                  <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
+                  <span><strong className="text-neutral-900">Title:</strong> Optional. Maximum 30 characters allowed.</span>
+                </li>
+                <li className="flex items-start">
+                  <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
+                  <span><strong className="text-neutral-900">Description:</strong> Optional. Maximum 200 characters allowed.</span>
+                </li>
+                <li className="flex items-start">
+                  <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
+                  <span><strong className="text-neutral-900">Is Deal:</strong> Optional. Must be either <strong className="text-neutral-900">true</strong> or <strong className="text-neutral-900">false</strong> (case-insensitive). No other values accepted.</span>
+                </li>
+                <li className="flex items-start">
+                  <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
+                  <span><strong className="text-neutral-900">Street:</strong> Optional. If provided, must include at least one alphabetic character.</span>
+                </li>
+                <li className="flex items-start">
+                  <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
+                  <span><strong className="text-neutral-900">City:</strong> Optional. If provided, must contain only alphabets and spaces.</span>
+                </li>
+                <li className="flex items-start">
+                  <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
+                  <span><strong className="text-neutral-900">State:</strong> Optional. If provided, must contain only alphabets and spaces.</span>
+                </li>
+                <li className="flex items-start">
+                  <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
+                  <span><strong className="text-neutral-900">Country:</strong> Optional. If provided, must contain only alphabets and spaces.</span>
+                </li>
+                <li className="flex items-start">
+                  <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
+                  <span><strong className="text-neutral-900">Postal Code:</strong> Optional. If provided, must be exactly 6 digits.</span>
+                </li>
+                <li className="flex items-start">
+                  <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
+                  <span><strong className="text-neutral-900">Alternate Number (Mobile):</strong> Optional. If provided and starts with +91, must have exactly 10 digits after +91. Otherwise, must be exactly 10 digits.</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+
     </div>
   )
 }
