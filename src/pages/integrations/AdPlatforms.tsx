@@ -8,6 +8,7 @@ import { linkedinAdsAPI } from '../../lib/linkedin-ads-api';
 import { xAdsAPI } from '../../lib/x-ads-api';
 import { SiGoogleads } from 'react-icons/si';
 import RuleSelectionModal from '../../components/integrations/RuleSelectionModal';
+import PlatformConfigModal from '../../components/integrations/PlatformConfigModal';
 import { sendAdPlatformSyncNotification } from '../../utils/notifications';
 
 interface AdAccount {
@@ -35,6 +36,8 @@ export default function AdPlatforms() {
     icon: string;
     handler: () => void;
   } | null>(null);
+  const [showHousingModal, setShowHousingModal] = useState(false);
+  const [show99acresModal, setShow99acresModal] = useState(false);
 
   // Load ad accounts
   useEffect(() => {
@@ -230,7 +233,7 @@ export default function AdPlatforms() {
           {/* Google Ads */}
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
-              <div className="w-16 h-16 bg-blue-600 rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <div className="w-16 h-16 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
                 <SiGoogleads className="text-white text-2xl" />
               </div>
               <div className="flex-1">
@@ -255,7 +258,7 @@ export default function AdPlatforms() {
             <button
               onClick={handleLinkGoogleAds}
               disabled={isLinking && linkingPlatform === 'google_ads'}
-              className="w-full bg-blue-600 text-white px-4 py-3 rounded-lg hover:bg-blue-700 transition-colors duration-200 font-medium flex items-center justify-center disabled:opacity-50"
+              className="w-full bg-primary text-white px-4 py-3 rounded-lg hover:bg-primary-dark transition-colors duration-200 font-medium flex items-center justify-center disabled:opacity-50"
             >
               <i className="fas fa-link mr-2"></i>
               {isLinking && linkingPlatform === 'google_ads' ? 'Connecting...' : 'Connect Google Ads'}
@@ -265,7 +268,7 @@ export default function AdPlatforms() {
           {/* Meta Ads */}
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
-              <div className="w-16 h-16 bg-facebook rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <div className="w-16 h-16 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
                 <i className="fab fa-meta text-white text-2xl"></i>
               </div>
               <div className="flex-1">
@@ -294,10 +297,86 @@ export default function AdPlatforms() {
             <button
               onClick={handleLinkMetaAds}
               disabled={isLinking && linkingPlatform === 'meta_ads'}
-              className="w-full bg-facebook text-white px-4 py-3 rounded-lg hover:bg-facebook-dark transition-colors duration-200 font-medium flex items-center justify-center disabled:opacity-50"
+              className="w-full bg-primary text-white px-4 py-3 rounded-lg hover:bg-facebook-dark transition-colors duration-200 font-medium flex items-center justify-center disabled:opacity-50"
             >
               <i className="fas fa-link mr-2"></i>
               {isLinking && linkingPlatform === 'meta_ads' ? 'Connecting...' : 'Connect Meta Ads'}
+            </button>
+          </div>
+
+          {/* Housing.com */}
+          <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
+            <div className="flex items-start mb-4">
+              <div className="w-16 h-16 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                <i className="fas fa-home text-white text-2xl"></i>
+              </div>
+              <div className="flex-1">
+                <h3 className="text-xl font-semibold text-neutral-900 mb-1">Housing.com</h3>
+                <p className="text-neutral-600 text-sm">
+                  Import leads from Housing.com platform
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3 mb-6">
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Property inquiry leads</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Property listing data</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Customer contact information</span>
+              </div>
+            </div>
+
+            <button
+              onClick={() => setShowHousingModal(true)}
+              className="w-full bg-primary text-white px-4 py-3 rounded-lg hover:bg-primary-dark transition-colors duration-200 font-medium flex items-center justify-center"
+            >
+              <i className="fas fa-link mr-2"></i>
+              Connect Housing.com
+            </button>
+          </div>
+
+          {/* 99acres */}
+          <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
+            <div className="flex items-start mb-4">
+              <div className="w-16 h-16 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                <i className="fas fa-building text-white text-2xl"></i>
+              </div>
+              <div className="flex-1">
+                <h3 className="text-xl font-semibold text-neutral-900 mb-1">99acres</h3>
+                <p className="text-neutral-600 text-sm">
+                  Import leads from 99acres platform
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3 mb-6">
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Property inquiry leads</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Property listing data</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Customer contact information</span>
+              </div>
+            </div>
+
+            <button
+              onClick={() => setShow99acresModal(true)}
+              className="w-full bg-primary text-white px-4 py-3 rounded-lg hover:bg-primary-dark transition-colors duration-200 font-medium flex items-center justify-center"
+            >
+              <i className="fas fa-link mr-2"></i>
+              Connect 99acres
             </button>
           </div>
 
@@ -361,82 +440,6 @@ export default function AdPlatforms() {
               <div className="flex items-center">
                 <i className="fas fa-clock text-neutral-400 mr-2"></i>
                 <span className="text-sm text-neutral-500">Real-time engagement metrics</span>
-              </div>
-            </div>
-
-            <button
-              disabled
-              className="w-full bg-neutral-300 text-neutral-500 px-4 py-3 rounded-lg cursor-not-allowed font-medium flex items-center justify-center"
-            >
-              <i className="fas fa-clock mr-2"></i>
-              Coming Soon
-            </button>
-          </div>
-
-          {/* Housing.com */}
-          <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-6 shadow-sm">
-            <div className="flex items-start mb-4">
-              <div className="w-16 h-16 bg-neutral-300 rounded-xl flex items-center justify-center mr-4">
-                <i className="fas fa-home text-neutral-500 text-2xl"></i>
-              </div>
-              <div className="flex-1">
-                <h3 className="text-xl font-semibold text-neutral-600 mb-1">Housing.com</h3>
-                <p className="text-neutral-500 text-sm">
-                  Import leads from Housing.com platform
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-3 mb-6">
-              <div className="flex items-center">
-                <i className="fas fa-clock text-neutral-400 mr-2"></i>
-                <span className="text-sm text-neutral-500">Property inquiry leads</span>
-              </div>
-              <div className="flex items-center">
-                <i className="fas fa-clock text-neutral-400 mr-2"></i>
-                <span className="text-sm text-neutral-500">Property listing data</span>
-              </div>
-              <div className="flex items-center">
-                <i className="fas fa-clock text-neutral-400 mr-2"></i>
-                <span className="text-sm text-neutral-500">Customer contact information</span>
-              </div>
-            </div>
-
-            <button
-              disabled
-              className="w-full bg-neutral-300 text-neutral-500 px-4 py-3 rounded-lg cursor-not-allowed font-medium flex items-center justify-center"
-            >
-              <i className="fas fa-clock mr-2"></i>
-              Coming Soon
-            </button>
-          </div>
-
-          {/* 99acres */}
-          <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-6 shadow-sm">
-            <div className="flex items-start mb-4">
-              <div className="w-16 h-16 bg-neutral-300 rounded-xl flex items-center justify-center mr-4">
-                <i className="fas fa-building text-neutral-500 text-2xl"></i>
-              </div>
-              <div className="flex-1">
-                <h3 className="text-xl font-semibold text-neutral-600 mb-1">99acres</h3>
-                <p className="text-neutral-500 text-sm">
-                  Import leads from 99acres platform
-                </p>
-              </div>
-            </div>
-
-            <div className="space-y-3 mb-6">
-              <div className="flex items-center">
-                <i className="fas fa-clock text-neutral-400 mr-2"></i>
-                <span className="text-sm text-neutral-500">Property inquiry leads</span>
-              </div>
-              <div className="flex items-center">
-                <i className="fas fa-clock text-neutral-400 mr-2"></i>
-                <span className="text-sm text-neutral-500">Property listing data</span>
-              </div>
-              <div className="flex items-center">
-                <i className="fas fa-clock text-neutral-400 mr-2"></i>
-                <span className="text-sm text-neutral-500">Customer contact information</span>
               </div>
             </div>
 
@@ -531,6 +534,34 @@ export default function AdPlatforms() {
           onRuleSelected={handleRuleSelected}
           platformName={selectedPlatform.name}
           platformIcon={selectedPlatform.icon}
+        />
+      )}
+
+      {/* Housing.com Configuration Modal */}
+      {showHousingModal && (
+        <PlatformConfigModal
+          isOpen={showHousingModal}
+          onClose={() => setShowHousingModal(false)}
+          onSave={() => {
+            // Reload data if needed
+            loadAdAccounts();
+          }}
+          organizationToken={user?.organization_token || user?.organization_token_inherited || ''}
+          platformName="Housing.com"
+        />
+      )}
+
+      {/* 99acres Configuration Modal */}
+      {show99acresModal && (
+        <PlatformConfigModal
+          isOpen={show99acresModal}
+          onClose={() => setShow99acresModal(false)}
+          onSave={() => {
+            // Reload data if needed
+            loadAdAccounts();
+          }}
+          organizationToken={user?.organization_token || user?.organization_token_inherited || ''}
+          platformName="99acres"
         />
       )}
     </div>
