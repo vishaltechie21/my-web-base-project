@@ -3,6 +3,7 @@ import { useAuth } from './auth-context'
 import { useNavigate } from 'react-router-dom'
 import Avatar from '../Avatar'
 import Swal from 'sweetalert2'
+import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import type { Database } from '../../../supabase/types/database.types'
 
 interface ProfileDropdownProps {
@@ -18,6 +19,7 @@ interface ProfileDropdownProps {
 export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel }: ProfileDropdownProps) {
   const { signOut } = useAuth()
   const navigate = useNavigate()
+  const { attemptNavigation } = useNavigationGuard()
   const [isOpen, setIsOpen] = useState(false)
   const dropdownRef = useRef<HTMLDivElement>(null)
   const defaultGuardMessage = 'Please save or cancel your changes before signing out.'
@@ -144,7 +146,7 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
                     return
                   }
                   setIsOpen(false)
-                  navigate('/profile')
+                  await attemptNavigation('/profile')
                 }}
                 disabled={signOutGuard.disabled}
                 aria-disabled={signOutGuard.disabled}
