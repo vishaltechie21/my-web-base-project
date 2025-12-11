@@ -1209,15 +1209,6 @@ export default function ZohoStyleFilterPanel({
           value: [],
           options: ['active', 'inactive', 'suspended'],
           active: false
-        },
-        {
-          id: 'date_range',
-          field: 'created_at',
-          label: 'Date Range',
-          type: 'daterange',
-          operator: 'include',
-          value: { from: '', to: '' },
-          active: false
         }
       ]
       return filters
@@ -1278,6 +1269,18 @@ export default function ZohoStyleFilterPanel({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agents, entityType])
+
+  // Update fieldFilters when agents are loaded for employees
+  useEffect(() => {
+    if (normalizedEntityType === 'employees' && agents.length > 0) {
+      // Always update fieldFilters for employees when agents change
+      // This ensures employee options are populated
+      const newFilters = getFieldFilters()
+      const mergedFilters = mergeSavedFilters(newFilters)
+      setFieldFilters(mergedFilters)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agents, normalizedEntityType])
 
   // Update filters when inventory-specific data loads
   useEffect(() => {

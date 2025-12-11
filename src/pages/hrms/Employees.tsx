@@ -37,6 +37,11 @@ export default function Employees() {
   const [isFilterHovered, setIsFilterHovered] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
   
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1)
+  const [itemsPerPage, setItemsPerPage] = useState(10)
+  const [isPaginating, setIsPaginating] = useState(false)
+  
   // Debounce search term
   const debouncedSearchTerm = useDebounce(searchTerm, 300)
 
@@ -139,6 +144,31 @@ export default function Employees() {
     return filtered
   }, [employees, zohoFilters, debouncedSearchTerm])
 
+  // Pagination calculations
+  const totalItems = filteredEmployees.length
+  const totalPages = Math.ceil(totalItems / itemsPerPage)
+  const startIndex = (currentPage - 1) * itemsPerPage
+  const endIndex = startIndex + itemsPerPage
+  const paginatedEmployees = filteredEmployees.slice(startIndex, endIndex)
+
+  // Reset to first page when filters change
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [debouncedSearchTerm, zohoFilters])
+
+  // Smooth pagination handler
+  const handlePageChange = (newPage: number) => {
+    if (newPage === currentPage) return
+
+    setIsPaginating(true)
+
+    // Add a small delay to show loading state and prevent abrupt changes
+    setTimeout(() => {
+      setCurrentPage(newPage)
+      setIsPaginating(false)
+    }, 150)
+  }
+
   const handleApplyFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters)
     setShowFilters(false)
@@ -166,7 +196,7 @@ export default function Employees() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex h-screen">
       {/* Filter Sidebar */}
       {showFilters && (
         <div 
@@ -189,10 +219,11 @@ export default function Employees() {
       )}
 
       {/* Main Content */}
-      <div className="flex-1 overflow-hidden">
-        <div className="mx-auto w-full max-w-7xl p-6">
+      <div className="flex-1 flex flex-col overflow-hidden">
+        <div className="flex-1 overflow-y-auto [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden">
+          <div className="w-full h-full flex flex-col p-6">
           {/* Header */}
-          <div className="mb-8">
+          <div className="mb-6 flex-shrink-0">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center">
                 <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -251,39 +282,89 @@ export default function Employees() {
 
           {/* Active Filters Indicator */}
           {activeFilterCount > 0 && (
-            <ActiveFiltersIndicator
-              filterCount={activeFilterCount}
-              onClear={handleClearFilters}
-              onToggleFilters={() => setShowFilters(!showFilters)}
-              filtersVisible={showFilters}
-            />
+            <div className="flex-shrink-0 mb-4">
+              <ActiveFiltersIndicator
+                filterCount={activeFilterCount}
+                onClear={handleClearFilters}
+                onToggleFilters={() => setShowFilters(!showFilters)}
+                filtersVisible={showFilters}
+              />
+            </div>
           )}
 
           {/* Employees Table */}
-          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-            <div className="flex items-center justify-between mb-4">
-              <h2 className="text-lg font-semibold text-neutral-900">Employees</h2>
-              {filteredEmployees.length > 0 && (
-                <div className="text-sm text-neutral-600">
-                  {filteredEmployees.length} employee{filteredEmployees.length !== 1 ? 's' : ''}
+          <div className="bg-background-secondary rounded-lg shadow-lg border flex-1 flex flex-col min-h-0">
+            {/* Table Header */}
+            <div className="px-6 py-4 border-b border-neutral-200 flex-shrink-0">
+              <div className="flex justify-between items-center">
+                <div>
+                  <h2 className="text-lg font-semibold text-neutral-900">Employees</h2>
+                  <p className="text-sm text-neutral-500 mt-1">
+                    View {totalItems > 0 ? `${startIndex + 1}-${Math.min(endIndex, totalItems)}` : '0-0'} of total {totalItems} items
+                  </p>
                 </div>
-              )}
+                <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
+                  <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
+                    <i className="fas fa-list-ul text-primary"></i>
+                    Show:
+                  </label>
+                  <select
+                    value={itemsPerPage}
+                    onChange={(e) => {
+                      setItemsPerPage(Number(e.target.value))
+                      handlePageChange(1)
+                    }}
+                    disabled={isPaginating}
+                    className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <option value={10}>10 items</option>
+                    <option value={20}>20 items</option>
+                    <option value={50}>50 items</option>
+                    <option value={100}>100 items</option>
+                  </select>
+                </div>
+              </div>
             </div>
-            <div className="overflow-x-auto">
-              <table className="w-full">
-                <thead>
-                  <tr className="border-b border-neutral-200">
-                    <th className="text-left py-3 px-4 font-semibold text-neutral-900">Name</th>
-                    <th className="text-left py-3 px-4 font-semibold text-neutral-900">Email</th>
-                    <th className="text-left py-3 px-4 font-semibold text-neutral-900">Role</th>
-                    <th className="text-left py-3 px-4 font-semibold text-neutral-900">Status</th>
-                    <th className="text-left py-3 px-4 font-semibold text-neutral-900">Actions</th>
+
+            {/* Table Container */}
+            <div 
+              className="flex-1 overflow-x-auto overflow-y-auto relative scroll-smooth overscroll-x-contain [scrollbar-width:none] [-ms-overflow-style:none] [&::-webkit-scrollbar]:hidden min-h-0" 
+              style={{ 
+                WebkitOverflowScrolling: 'touch', 
+                scrollBehavior: 'smooth',
+                touchAction: 'pan-x',
+                overscrollBehaviorX: 'contain'
+              }}
+            >
+              <table className="min-w-[1000px] w-full divide-y divide-neutral-200">
+                <thead className="bg-neutral-50">
+                  <tr>
+                    <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px]">
+                      <i className="fas fa-user mr-2"></i>
+                      Name
+                    </th>
+                    <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px]">
+                      <i className="fas fa-envelope mr-2"></i>
+                      Email
+                    </th>
+                    <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                      <i className="fas fa-user-tag mr-2"></i>
+                      Role
+                    </th>
+                    <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                      <i className="fas fa-info-circle mr-2"></i>
+                      Status
+                    </th>
+                    <th className="px-3 py-4 text-center text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[150px]">
+                      <i className="fas fa-cog mr-2"></i>
+                      Actions
+                    </th>
                   </tr>
                 </thead>
-                <tbody>
-                  {filteredEmployees.length === 0 ? (
+                <tbody className="bg-white divide-y divide-neutral-200">
+                  {paginatedEmployees.length === 0 ? (
                     <tr>
-                      <td colSpan={5} className="py-12 text-center">
+                      <td colSpan={5} className="px-6 py-12 text-center">
                         <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
                           <i className="fas fa-users text-neutral-400 text-2xl"></i>
                         </div>
@@ -296,13 +377,13 @@ export default function Employees() {
                       </td>
                     </tr>
                   ) : (
-                    filteredEmployees.map((employee) => (
+                    paginatedEmployees.map((employee) => (
                       <tr
                         key={employee.id}
-                        className="border-b border-neutral-200 hover:bg-neutral-50 cursor-pointer transition-colors"
+                        className="hover:bg-neutral-50 transition-all duration-200 cursor-pointer min-h-[60px]"
                         onClick={() => navigate(`/hrms/employees/${employee.id}`)}
                       >
-                        <td className="py-3 px-4">
+                        <td className="px-3 py-4 whitespace-nowrap">
                           <div className="flex items-center">
                             {employee.profile_image ? (
                               <img
@@ -315,46 +396,61 @@ export default function Employees() {
                                 <i className="fas fa-user text-primary"></i>
                               </div>
                             )}
-                            <span className="font-medium text-neutral-900">{employee.name}</span>
+                            <div className="min-w-0 flex-1">
+                              <div className="text-sm font-semibold text-neutral-900">
+                                {employee.name}
+                              </div>
+                            </div>
                           </div>
                         </td>
-                        <td className="py-3 px-4 text-neutral-700">{employee.email}</td>
-                        <td className="py-3 px-4">
+                        <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">
+                          {employee.email}
+                        </td>
+                        <td className="px-3 py-4 whitespace-nowrap">
                           <div className="flex flex-col gap-1">
-                            <span className="px-2 py-1 bg-primary/10 text-primary rounded text-sm capitalize">
+                            <span className="px-2 py-1 bg-primary/10 text-primary rounded-full text-xs font-semibold capitalize inline-block w-fit">
                               {employee.role}
                             </span>
                             {employee.role === 'other' && employee.profile_type && (
-                              <span className="px-2 py-1 bg-neutral-100 text-neutral-700 rounded text-xs">
+                              <span className="px-2 py-1 bg-neutral-100 text-neutral-700 rounded-full text-xs w-fit">
                                 {employee.profile_type}
                               </span>
                             )}
                           </div>
                         </td>
-                        <td className="py-3 px-4">
+                        <td className="px-3 py-4 whitespace-nowrap">
                           <span
-                            className={`px-2 py-1 rounded text-sm capitalize ${
+                            className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${
                               employee.status === 'active'
-                                ? 'bg-success/10 text-success'
+                                ? 'bg-success-light text-success-dark border-success/30'
                                 : employee.status === 'inactive'
-                                ? 'bg-neutral-200 text-neutral-600'
-                                : 'bg-error/10 text-error'
+                                ? 'bg-neutral-200 text-neutral-600 border-neutral-300'
+                                : 'bg-error-light text-error-dark border-error/30'
                             }`}
                           >
+                            <i className={`fas ${
+                              employee.status === 'active'
+                                ? 'fa-check-circle'
+                                : employee.status === 'inactive'
+                                ? 'fa-pause-circle'
+                                : 'fa-times-circle'
+                            } mr-1.5`}></i>
                             {employee.status}
                           </span>
                         </td>
-                        <td className="py-3 px-4">
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation()
-                              navigate(`/hrms/employees/${employee.id}`)
-                            }}
-                            className="px-3 py-1.5 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm"
-                          >
-                            <i className="fas fa-eye mr-2"></i>
-                            View
-                          </button>
+                        <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500">
+                          <div className="flex items-center justify-center">
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                navigate(`/hrms/employees/${employee.id}`)
+                              }}
+                              className="px-3 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 text-xs font-semibold flex items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              <i className="fas fa-eye mr-2"></i>
+                              View
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     ))
@@ -362,6 +458,58 @@ export default function Employees() {
                 </tbody>
               </table>
             </div>
+
+            {/* Pagination Controls */}
+            {totalItems > 0 && (
+              <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <button
+                      onClick={() => handlePageChange(1)}
+                      disabled={currentPage === 1 || isPaginating}
+                      className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <i className="fas fa-angle-double-left mr-1"></i>
+                      First
+                    </button>
+                    <button
+                      onClick={() => handlePageChange(Math.max(currentPage - 1, 1))}
+                      disabled={currentPage === 1 || isPaginating}
+                      className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <i className="fas fa-angle-left mr-1"></i>
+                      Previous
+                    </button>
+                  </div>
+
+                  <div className="flex items-center space-x-2">
+                    <span className="text-sm text-neutral-600">
+                      Page {currentPage} of {totalPages}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center space-x-2">
+                    <button
+                      onClick={() => handlePageChange(Math.min(currentPage + 1, totalPages))}
+                      disabled={currentPage === totalPages || isPaginating}
+                      className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      Next
+                      <i className="fas fa-angle-right ml-1"></i>
+                    </button>
+                    <button
+                      onClick={() => handlePageChange(totalPages)}
+                      disabled={currentPage === totalPages || isPaginating}
+                      className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      Last
+                      <i className="fas fa-angle-double-right ml-1"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
           </div>
         </div>
       </div>
