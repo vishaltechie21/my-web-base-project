@@ -1400,8 +1400,7 @@ export default function DealClosedWonModal({
             disabled={
               isSaving ||
               !amount ||
-              (hasInventoryFeature && (!plotIds.length || !soldTo.trim() || !soldBy.trim())) ||
-              !hasValuesChanged
+              (hasInventoryFeature && (!plotIds.length || !soldTo.trim() || !soldBy.trim()))
             }
             className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
           >
