@@ -1,6 +1,9 @@
 import type { OrganizationPermission, CrmUserProfile } from '../types/user'
 import { supabase } from '../../supabase/lib/supabase'
 
+// Re-export OrganizationPermission for use in other modules
+export type { OrganizationPermission }
+
 // Permission descriptions for UI
 export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   delete_managers: 'Delete managers from the organization',
