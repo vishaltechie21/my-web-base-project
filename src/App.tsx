@@ -43,6 +43,8 @@ import CallingPlatforms from './pages/integrations/CallingPlatforms'
 import AdPlatforms from './pages/integrations/AdPlatforms'
 import WebsiteIntegrations from './pages/integrations/WebsiteIntegrations'
 import WebhookIntegrations from './pages/integrations/WebhookIntegrations'
+import WhatsAppTemplates from './pages/integrations/WhatsAppTemplates'
+import WhatsAppConversations from './pages/integrations/WhatsAppConversations'
 import CallManagementPage from './pages/calls/CallManagement'
 import CallDetails from './pages/calls/CallDetails'
 import MissedCalls from './pages/calls/MissedCalls'
@@ -293,6 +295,20 @@ export default function App() {
                       <RoleGuard allowedRoles={['organization']}>
                         <FeatureGuard feature="integrations">
                           <WebhookIntegrations />
+                        </FeatureGuard>
+                      </RoleGuard>
+                    } />
+                    <Route path="/integrations/whatsapp/templates" element={
+                      <RoleGuard allowedRoles={['organization']}>
+                        <FeatureGuard feature="integrations">
+                          <WhatsAppTemplates />
+                        </FeatureGuard>
+                      </RoleGuard>
+                    } />
+                    <Route path="/integrations/whatsapp/conversations" element={
+                      <RoleGuard allowedRoles={['organization']}>
+                        <FeatureGuard feature="integrations">
+                          <WhatsAppConversations />
                         </FeatureGuard>
                       </RoleGuard>
                     } />
@@ -966,6 +982,20 @@ export default function App() {
                       <RoleGuard allowedRoles={['organization']}>
                         <FeatureGuard feature="integrations">
                           <WebhookIntegrations />
+                        </FeatureGuard>
+                      </RoleGuard>
+                    } />
+                    <Route path="/organization/integrations/whatsapp/templates" element={
+                      <RoleGuard allowedRoles={['organization']}>
+                        <FeatureGuard feature="integrations">
+                          <WhatsAppTemplates />
+                        </FeatureGuard>
+                      </RoleGuard>
+                    } />
+                    <Route path="/organization/integrations/whatsapp/conversations" element={
+                      <RoleGuard allowedRoles={['organization']}>
+                        <FeatureGuard feature="integrations">
+                          <WhatsAppConversations />
                         </FeatureGuard>
                       </RoleGuard>
                     } />
