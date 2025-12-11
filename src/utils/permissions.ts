@@ -1,6 +1,9 @@
 import type { OrganizationPermission, CrmUserProfile } from '../types/user'
 import { supabase } from '../../supabase/lib/supabase'
 
+// Re-export OrganizationPermission for use in other modules
+export type { OrganizationPermission }
+
 // Permission descriptions for UI
 export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   delete_managers: 'Delete managers from the organization',
@@ -104,8 +107,8 @@ export async function hasPermission(user: CrmUserProfile | null, permission: Org
   // Administrator is read-only
   if (user.role === 'administrator') return false
 
-  // Organization checks their own permissions
-  if (user.role === 'organization') {
+  // Organization and HR check their own permissions
+  if (user.role === 'organization' || user.role === 'hr') {
     return user.permissions?.includes(permission) ?? false
   }
 
@@ -126,8 +129,8 @@ export function hasPermissionSync(user: CrmUserProfile | null, permission: Organ
   // Administrator is read-only
   if (user.role === 'administrator') return false
 
-  // Organization checks their own permissions
-  if (user.role === 'organization') {
+  // Organization and HR check their own permissions
+  if (user.role === 'organization' || user.role === 'hr') {
     return user.permissions?.includes(permission) ?? false
   }
 
@@ -160,8 +163,8 @@ export async function getUserPermissions(user: CrmUserProfile | null): Promise<O
     return []
   }
 
-  // Organization gets permissions from their own record
-  if (user.role === 'organization') {
+  // Organization and HR get permissions from their own record
+  if (user.role === 'organization' || user.role === 'hr') {
     return user.permissions || []
   }
 

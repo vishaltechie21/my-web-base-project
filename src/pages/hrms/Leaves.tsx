@@ -560,6 +560,7 @@ export default function Leaves() {
             onApprove={handleApproveLeave}
             onReject={handleRejectLeave}
             canApprove={profile?.role === 'organization' || profile?.role === 'manager'}
+            profile={profile}
           />
         )}
         {activeTab === 'balance' && (profile?.role === 'agent' || profile?.role === 'manager') && (
@@ -724,7 +725,7 @@ export default function Leaves() {
   )
 }
 
-function LeaveRequestsTab({ requests, onApprove, onReject, canApprove }: { requests: LeaveRequest[]; onApprove: (id: string) => void; onReject: (id: string) => void; canApprove: boolean }) {
+function LeaveRequestsTab({ requests, onApprove, onReject, canApprove, profile }: { requests: LeaveRequest[]; onApprove: (id: string) => void; onReject: (id: string) => void; canApprove: boolean; profile: CrmUserProfile | null | undefined }) {
   return (
     <div>
       <h2 className="text-lg font-semibold text-neutral-900 mb-4">Leave Requests</h2>
@@ -749,22 +750,38 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove }: { reque
                     }`}>
                     {request.status}
                   </span>
-                  {canApprove && request.status === 'pending' && (
-                    <>
-                      <button
-                        onClick={() => onApprove(request.id)}
-                        className="px-3 py-1 bg-success text-white rounded text-sm hover:bg-success/90 cursor-pointer"
-                      >
-                        Approve
-                      </button>
-                      <button
-                        onClick={() => onReject(request.id)}
-                        className="px-3 py-1 bg-error text-white rounded text-sm hover:bg-error/90 cursor-pointer"
-                      >
-                        Reject
-                      </button>
-                    </>
-                  )}
+                  {canApprove && request.status === 'pending' && (() => {
+                    // For managers: disable approve/reject for their own leave requests
+                    const isOwnRequest = profile?.role === 'manager' && request.user_id === profile.id
+                    return (
+                      <>
+                        <button
+                          onClick={() => onApprove(request.id)}
+                          disabled={isOwnRequest}
+                          className={`px-3 py-1 rounded text-sm ${
+                            isOwnRequest
+                              ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
+                              : 'bg-success text-white hover:bg-success/90 cursor-pointer'
+                          }`}
+                          title={isOwnRequest ? 'Managers cannot approve their own leave requests' : 'Approve leave request'}
+                        >
+                          Approve
+                        </button>
+                        <button
+                          onClick={() => onReject(request.id)}
+                          disabled={isOwnRequest}
+                          className={`px-3 py-1 rounded text-sm ${
+                            isOwnRequest
+                              ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
+                              : 'bg-error text-white hover:bg-error/90 cursor-pointer'
+                          }`}
+                          title={isOwnRequest ? 'Managers cannot reject their own leave requests' : 'Reject leave request'}
+                        >
+                          Reject
+                        </button>
+                      </>
+                    )
+                  })()}
                 </div>
               </div>
             </div>
@@ -1369,33 +1386,38 @@ function LeaveCalendarTab({
       </div>
 
       {/* Leave Details Modal */}
-      {showLeaveModal && selectedLeave && (
-        <LeaveDetailsModal
-          leave={selectedLeave}
-          onClose={() => {
-            setShowLeaveModal(false)
-            setSelectedLeave(null)
-          }}
-          onApprove={
-            canApprove && selectedLeave.status === 'pending' && onApprove
-              ? () => {
-                onApprove(selectedLeave.id)
-                setShowLeaveModal(false)
-                setSelectedLeave(null)
-              }
-              : undefined
-          }
-          onReject={
-            canApprove && selectedLeave.status === 'pending' && onReject
-              ? async () => {
-                setShowLeaveModal(false)
-                onReject(selectedLeave.id)
-                setSelectedLeave(null)
-              }
-              : undefined
-          }
-        />
-      )}
+      {showLeaveModal && selectedLeave && (() => {
+        // For managers: prevent approving their own leave requests
+        const isOwnRequest = profile?.role === 'manager' && selectedLeave.user_id === profile.id
+        const canApproveThisRequest = canApprove && selectedLeave.status === 'pending' && !isOwnRequest
+        return (
+          <LeaveDetailsModal
+            leave={selectedLeave}
+            onClose={() => {
+              setShowLeaveModal(false)
+              setSelectedLeave(null)
+            }}
+            onApprove={
+              canApproveThisRequest && onApprove
+                ? () => {
+                  onApprove(selectedLeave.id)
+                  setShowLeaveModal(false)
+                  setSelectedLeave(null)
+                }
+                : undefined
+            }
+            onReject={
+              canApproveThisRequest && onReject
+                ? async () => {
+                  setShowLeaveModal(false)
+                  onReject(selectedLeave.id)
+                  setSelectedLeave(null)
+                }
+                : undefined
+            }
+          />
+        )
+      })()}
 
       {/* Holiday Details Modal */}
       {showHolidayModal && selectedHoliday && (
