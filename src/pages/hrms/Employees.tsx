@@ -55,8 +55,16 @@ export default function Employees() {
         }
 
         if (organizationId) {
+          // For HR and Manager, they will only see assigned employees (filtered in service)
+          // For Organization and Administrator, they see all employees
           const data = await employeeService.getEmployeesByOrganization(organizationId, {
             // Show all employee-type roles in the HRMS Employees list
+            roles: ['manager', 'agent', 'hr', 'other']
+          })
+          setEmployees(data)
+        } else if (profile?.role === 'administrator') {
+          // Administrator can see all employees across organizations
+          const data = await employeeService.getEmployeesByOrganization('', {
             roles: ['manager', 'agent', 'hr', 'other']
           })
           setEmployees(data)
@@ -192,7 +200,13 @@ export default function Employees() {
                 </div>
                 <div>
                   <h1 className="text-4xl font-bold text-neutral-800 mb-2">Employees</h1>
-                  <p className="text-neutral-600 text-lg">Manage your organization's employees</p>
+                  <p className="text-neutral-600 text-lg">
+                    {profile?.role === 'hr'
+                      ? 'View employees assigned to you'
+                      : profile?.role === 'manager'
+                      ? 'View your team members'
+                      : 'Manage your organization\'s employees'}
+                  </p>
                 </div>
               </div>
 

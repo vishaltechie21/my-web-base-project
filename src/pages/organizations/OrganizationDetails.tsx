@@ -13,6 +13,7 @@ import { UserService } from '../../services/userService'
 import { hashPassword } from '../../utils/hash'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
+import Loader from '../../components/Loader'
 
 /**
  * Sanitize email input - removes invalid characters and trims whitespace
@@ -1080,14 +1081,7 @@ export default function OrganizationDetails() {
   }
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-neutral-100 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
-          <p className="mt-4 text-neutral-600">Loading organization details...</p>
-        </div>
-      </div>
-    )
+    return <Loader fullScreen label="Loading organization details..." />
   }
 
   if (error || !organization) {

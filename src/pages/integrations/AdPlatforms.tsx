@@ -297,7 +297,7 @@ export default function AdPlatforms() {
             <button
               onClick={handleLinkMetaAds}
               disabled={isLinking && linkingPlatform === 'meta_ads'}
-              className="w-full bg-primary text-white px-4 py-3 rounded-lg hover:bg-facebook-dark transition-colors duration-200 font-medium flex items-center justify-center disabled:opacity-50"
+              className="w-full bg-primary text-white px-4 py-3 rounded-lg hover:bg-primary-dark transition-colors duration-200 font-medium flex items-center justify-center disabled:opacity-50"
             >
               <i className="fas fa-link mr-2"></i>
               {isLinking && linkingPlatform === 'meta_ads' ? 'Connecting...' : 'Connect Meta Ads'}

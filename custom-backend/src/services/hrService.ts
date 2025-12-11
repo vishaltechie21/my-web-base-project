@@ -39,7 +39,7 @@ export class HrService {
     return name.trim().replace(/\s+/g, ' ');
   }
 
-  static async createHrUser(orgId: string, name: string, email: string, password?: string): Promise<{
+  static async createHrUser(orgId: string, name: string, email: string, password?: string, permissions?: string[]): Promise<{
     hr: HrUserRecord;
     tempPassword?: string;
   }> {
@@ -92,6 +92,7 @@ export class HrService {
         parent_id: orgId,
         organization_id: orgId,
         status: 'active',
+        permissions: permissions || [],
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString(),
       })
@@ -108,12 +109,33 @@ export class HrService {
     };
   }
 
+  static async updateHrPermissions(orgId: string, hrId: string, permissions: string[]): Promise<HrUserRecord> {
+    await this.ensureOrganization(orgId);
+    await this.ensureHrWithinOrg(hrId, orgId);
+
+    const { data: updated, error: updateError } = await supabase
+      .from('users')
+      .update({
+        permissions,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', hrId)
+      .select()
+      .single();
+
+    if (updateError || !updated) {
+      throw new Error(updateError?.message || 'Failed to update HR permissions');
+    }
+
+    return updated as HrUserRecord;
+  }
+
   static async getAllHrUsers(orgId: string): Promise<HrUserRecord[]> {
     await this.ensureOrganization(orgId);
 
     const { data, error } = await supabase
       .from('users')
-      .select('id, name, email, role, status, organization_id, created_at, updated_at')
+      .select('id, name, email, role, status, organization_id, created_at, updated_at, permissions')
       .eq('organization_id', orgId)
       .eq('role', 'hr')
       .order('created_at', { ascending: true });
