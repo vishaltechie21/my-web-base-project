@@ -330,8 +330,19 @@ export default function AgentDashboard() {
                   }
                 }}
               >
-                <div className="flex-1">
-                  <p className="font-semibold text-neutral-900">{task.title}</p>
+                <div className="flex-1 min-w-0">
+                  <p 
+                    className="font-semibold text-neutral-900 truncate cursor-help" 
+                    title={task.title}
+                    style={{
+                      maxWidth: '100%',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    {task.title}
+                  </p>
                   <p className="text-sm text-neutral-500 capitalize">Status: {task.status}</p>
                 </div>
                 <div className="mt-3 sm:mt-0 text-right">

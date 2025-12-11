@@ -335,13 +335,92 @@ export class DashboardService {
       return createdAt <= lastMonthEnd
     }).length
 
-    // Calculate actual deals (where is_deal === true)
-    const deals = leads.filter(lead => lead.is_deal === true).length
+    // Get all-time deal count using count query (handles all deals, not limited to 1000)
+    let dealCountQuery = supabase.from('leads').select('id', { count: 'exact', head: true })
+      .eq('is_deal', true)
 
-    const lastMonthDeals = leads.filter(lead => {
+    // Apply the same filters as buildLeadsQuery for deal count
+    switch (this.user?.role) {
+      case 'organization':
+        dealCountQuery = dealCountQuery.eq('organization_id', this.user.id)
+        break
+      case 'manager': {
+        const { data: managerAgents } = await supabase
+          .from('users')
+          .select('id')
+          .eq('parent_id', this.user.id)
+          .eq('role', 'agent')
+
+        const agentIds = managerAgents?.map(agent => agent.id) || []
+        if (agentIds.length > 0) {
+          dealCountQuery = dealCountQuery.in('assigned_to', agentIds)
+        } else {
+          dealCountQuery = dealCountQuery.eq('id', 'no-agents-for-manager')
+        }
+        break
+      }
+      case 'agent':
+        dealCountQuery = dealCountQuery.eq('assigned_to', this.user.id)
+        break
+    }
+
+    const { count: totalDeals, error: dealCountError } = await dealCountQuery
+
+    // Get last month deals count using count query with date filters
+    const lastMonthStartISO = lastMonthStart.toISOString()
+    const lastMonthEndISO = new Date(lastMonthEnd.getTime() + 24 * 60 * 60 * 1000 - 1).toISOString()
+
+    let lastMonthDealCountQuery = supabase.from('leads').select('id', { count: 'exact', head: true })
+      .eq('is_deal', true)
+      .gte('created_at', lastMonthStartISO)
+      .lte('created_at', lastMonthEndISO)
+
+    // Apply the same filters for last month deals
+    switch (this.user?.role) {
+      case 'organization':
+        lastMonthDealCountQuery = lastMonthDealCountQuery.eq('organization_id', this.user.id)
+        break
+      case 'manager': {
+        const { data: managerAgents } = await supabase
+          .from('users')
+          .select('id')
+          .eq('parent_id', this.user.id)
+          .eq('role', 'agent')
+
+        const agentIds = managerAgents?.map(agent => agent.id) || []
+        if (agentIds.length > 0) {
+          lastMonthDealCountQuery = lastMonthDealCountQuery.in('assigned_to', agentIds)
+        } else {
+          lastMonthDealCountQuery = lastMonthDealCountQuery.eq('id', 'no-agents-for-manager')
+        }
+        break
+      }
+      case 'agent':
+        lastMonthDealCountQuery = lastMonthDealCountQuery.eq('assigned_to', this.user.id)
+        break
+    }
+
+    const { count: lastMonthDealsCount, error: lastMonthDealCountError } = await lastMonthDealCountQuery
+
+    if (dealCountError) {
+      console.error('Error fetching deal count:', dealCountError)
+    }
+    if (lastMonthDealCountError) {
+      console.error('Error fetching last month deal count:', lastMonthDealCountError)
+    }
+
+    // Use count query result for deals (handles all deals, not just first 1000)
+    const deals = totalDeals !== null && totalDeals !== undefined ? totalDeals : (leads.filter(lead => lead.is_deal === true).length || 0)
+    const lastMonthDeals = lastMonthDealsCount !== null && lastMonthDealsCount !== undefined ? lastMonthDealsCount : (leads.filter(lead => {
       const createdAt = new Date(lead.created_at)
       return createdAt >= lastMonthStart && createdAt <= lastMonthEnd && lead.is_deal === true
-    }).length
+    }).length || 0)
+
+    if (totalDeals === null || totalDeals === undefined) {
+      console.warn('⚠️ Deal count query returned null/undefined, using data query filter length')
+    }
+
+    console.log('✅ Final deal count being used:', deals)
 
     // Calculate revenue based on actual deal values
     const dealsWithValue = leads.filter(lead => lead.is_deal === true && lead.deal_value)
@@ -474,13 +553,44 @@ export class DashboardService {
       return createdAt <= lastMonthEnd
     }).length
 
-    // Calculate actual deals (where is_deal === true)
-    const deals = leads.filter(lead => lead.is_deal === true).length
+    // Get all-time deal count using count query (handles all deals, not limited to 1000)
+    const { count: totalDeals, error: dealCountError } = await supabase
+      .from('leads')
+      .select('id', { count: 'exact', head: true })
+      .in('assigned_to', agentIds)
+      .eq('is_deal', true)
 
-    const lastMonthDeals = leads.filter(lead => {
+    // Get last month deals count using count query with date filters
+    const lastMonthStartISO = lastMonthStart.toISOString()
+    const lastMonthEndISO = new Date(lastMonthEnd.getTime() + 24 * 60 * 60 * 1000 - 1).toISOString()
+
+    const { count: lastMonthDealsCount, error: lastMonthDealCountError } = await supabase
+      .from('leads')
+      .select('id', { count: 'exact', head: true })
+      .in('assigned_to', agentIds)
+      .eq('is_deal', true)
+      .gte('created_at', lastMonthStartISO)
+      .lte('created_at', lastMonthEndISO)
+
+    if (dealCountError) {
+      console.error('Error fetching manager deal count:', dealCountError)
+    }
+    if (lastMonthDealCountError) {
+      console.error('Error fetching manager last month deal count:', lastMonthDealCountError)
+    }
+
+    // Use count query result for deals (handles all deals, not just first 1000)
+    const deals = totalDeals !== null && totalDeals !== undefined ? totalDeals : (leads.filter(lead => lead.is_deal === true).length || 0)
+    const lastMonthDeals = lastMonthDealsCount !== null && lastMonthDealsCount !== undefined ? lastMonthDealsCount : (leads.filter(lead => {
       const createdAt = new Date(lead.created_at)
       return createdAt >= lastMonthStart && createdAt <= lastMonthEnd && lead.is_deal === true
-    }).length
+    }).length || 0)
+
+    if (totalDeals === null || totalDeals === undefined) {
+      console.warn('⚠️ Manager Deal count query returned null/undefined, using data query filter length')
+    }
+
+    console.log('✅ Manager Final deal count being used:', deals)
 
     // Calculate revenue based on actual deal values
     const dealsWithValue = leads.filter(lead => lead.is_deal === true && lead.deal_value)
@@ -591,13 +701,44 @@ export class DashboardService {
       return createdAt <= lastMonthEnd
     }).length
 
-    // Calculate actual deals (where is_deal === true)
-    const deals = leads.filter(lead => lead.is_deal === true).length
+    // Get all-time deal count using count query (handles all deals, not limited to 1000)
+    const { count: totalDeals, error: dealCountError } = await supabase
+      .from('leads')
+      .select('id', { count: 'exact', head: true })
+      .eq('assigned_to', this.user?.id)
+      .eq('is_deal', true)
 
-    const lastMonthDeals = leads.filter(lead => {
+    // Get last month deals count using count query with date filters
+    const lastMonthStartISO = lastMonthStart.toISOString()
+    const lastMonthEndISO = new Date(lastMonthEnd.getTime() + 24 * 60 * 60 * 1000 - 1).toISOString()
+
+    const { count: lastMonthDealsCount, error: lastMonthDealCountError } = await supabase
+      .from('leads')
+      .select('id', { count: 'exact', head: true })
+      .eq('assigned_to', this.user?.id)
+      .eq('is_deal', true)
+      .gte('created_at', lastMonthStartISO)
+      .lte('created_at', lastMonthEndISO)
+
+    if (dealCountError) {
+      console.error('Error fetching agent deal count:', dealCountError)
+    }
+    if (lastMonthDealCountError) {
+      console.error('Error fetching agent last month deal count:', lastMonthDealCountError)
+    }
+
+    // Use count query result for deals (handles all deals, not just first 1000)
+    const deals = totalDeals !== null && totalDeals !== undefined ? totalDeals : (leads.filter(lead => lead.is_deal === true).length || 0)
+    const lastMonthDeals = lastMonthDealsCount !== null && lastMonthDealsCount !== undefined ? lastMonthDealsCount : (leads.filter(lead => {
       const createdAt = new Date(lead.created_at)
       return createdAt >= lastMonthStart && createdAt <= lastMonthEnd && lead.is_deal === true
-    }).length
+    }).length || 0)
+
+    if (totalDeals === null || totalDeals === undefined) {
+      console.warn('⚠️ Agent Deal count query returned null/undefined, using data query filter length')
+    }
+
+    console.log('✅ Agent Final deal count being used:', deals)
 
     // Calculate revenue based on actual deal values
     const dealsWithValue = leads.filter(lead => lead.is_deal === true && lead.deal_value)
@@ -1049,11 +1190,6 @@ export class DashboardService {
     }
   }
 
-  /**
-   * Get pipeline analytics data with role-specific content
-   * - Agents: Lead status data (Qualified, Contacted, etc.)
-   * - Managers/Organizations: User counts (Managers, Agents, Total Leads)
-   */
   private async getPipelineAnalytics(startYear?: number, startMonth?: number, endYear?: number, endMonth?: number): Promise<PipelineAnalyticsData[] | undefined> {
     // Only show pipeline analytics for agents, managers, and organizations
     if (this.user?.role === 'administrator') {
@@ -1087,6 +1223,8 @@ export class DashboardService {
         months.push({
           monthKey,
           monthName,
+          monthStart: new Date(currentDate.getFullYear(), currentDate.getMonth(), 1),
+          monthEnd: new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 0),
           data: this.user?.role === 'agent' ? {
             notContacted: 0,
             attemptedToContact: 0,
@@ -1106,105 +1244,146 @@ export class DashboardService {
         currentDate.setMonth(currentDate.getMonth() + 1)
       }
 
-      // Group data by month
-      const monthlyData = new Map(months.map(m => [m.monthKey, m.data]))
-
       if (this.user?.role === 'agent') {
-        // For agents: Show lead status data
-        const leadsQuery = await this.buildLeadsQuery()
-        const { data: leadsData, error: leadsError } = await leadsQuery
+        // For agents: Use count queries with status filters for each month
+        for (const month of months) {
+          const monthStartISO = month.monthStart.toISOString()
+          const monthEndISO = new Date(month.monthEnd.getTime() + 24 * 60 * 60 * 1000 - 1).toISOString()
 
-        if (leadsError || !leadsData) {
-          console.error('Error fetching leads for agent pipeline analytics:', leadsError)
-          return []
+          // Count leads by status for this month - build separate queries for each status
+          const [notContactedResult, attemptedResult, contactedResult, qualifiedResult, unqualifiedResult, junkResult, lostResult] = await Promise.all([
+            supabase
+              .from('leads')
+              .select('id', { count: 'exact', head: true })
+              .eq('assigned_to', this.user.id)
+              .eq('status', 'Not Contacted')
+              .gte('created_at', monthStartISO)
+              .lte('created_at', monthEndISO),
+            supabase
+              .from('leads')
+              .select('id', { count: 'exact', head: true })
+              .eq('assigned_to', this.user.id)
+              .eq('status', 'Attempted to Contact')
+              .gte('created_at', monthStartISO)
+              .lte('created_at', monthEndISO),
+            supabase
+              .from('leads')
+              .select('id', { count: 'exact', head: true })
+              .eq('assigned_to', this.user.id)
+              .eq('status', 'Contacted')
+              .gte('created_at', monthStartISO)
+              .lte('created_at', monthEndISO),
+            supabase
+              .from('leads')
+              .select('id', { count: 'exact', head: true })
+              .eq('assigned_to', this.user.id)
+              .eq('status', 'Qualified')
+              .gte('created_at', monthStartISO)
+              .lte('created_at', monthEndISO),
+            supabase
+              .from('leads')
+              .select('id', { count: 'exact', head: true })
+              .eq('assigned_to', this.user.id)
+              .eq('status', 'Unqualified')
+              .gte('created_at', monthStartISO)
+              .lte('created_at', monthEndISO),
+            supabase
+              .from('leads')
+              .select('id', { count: 'exact', head: true })
+              .eq('assigned_to', this.user.id)
+              .eq('status', 'Junk Lead')
+              .gte('created_at', monthStartISO)
+              .lte('created_at', monthEndISO),
+            supabase
+              .from('leads')
+              .select('id', { count: 'exact', head: true })
+              .eq('assigned_to', this.user.id)
+              .eq('status', 'Lost Lead')
+              .gte('created_at', monthStartISO)
+              .lte('created_at', monthEndISO)
+          ])
+
+          month.data.notContacted = notContactedResult.count || 0
+          month.data.attemptedToContact = attemptedResult.count || 0
+          month.data.contacted = contactedResult.count || 0
+          month.data.qualified = qualifiedResult.count || 0
+          month.data.unqualified = unqualifiedResult.count || 0
+          month.data.junkLead = junkResult.count || 0
+          month.data.lostLead = lostResult.count || 0
         }
-
-        // Count leads by status and month
-        leadsData.forEach((lead: LeadRow) => {
-          const createdAt = new Date(lead.created_at)
-          const monthKey = `${createdAt.getFullYear()}-${String(createdAt.getMonth() + 1).padStart(2, '0')}`
-
-          // Only process if this month is in our range
-          if (monthlyData.has(monthKey)) {
-            const data = monthlyData.get(monthKey)!
-
-            // Count leads by status
-            switch (lead.status) {
-              case 'Not Contacted':
-                data.notContacted!++
-                break
-              case 'Attempted to Contact':
-                data.attemptedToContact!++
-                break
-              case 'Contacted':
-                data.contacted!++
-                break
-              case 'Qualified':
-                data.qualified!++
-                break
-              case 'Unqualified':
-                data.unqualified!++
-                break
-              case 'Junk Lead':
-                data.junkLead!++
-                break
-              case 'Lost Lead':
-                data.lostLead!++
-                break
-            }
-          }
-        })
       } else {
-        // For managers and organizations: Show user counts
-        const [usersQuery, leadsQuery] = await Promise.all([
-          this.buildUsersQuery(),
-          this.buildLeadsQuery()
-        ])
+        // For managers and organizations: Use count queries for users and leads
+        for (const month of months) {
+          const monthStartISO = month.monthStart.toISOString()
+          const monthEndISO = new Date(month.monthEnd.getTime() + 24 * 60 * 60 * 1000 - 1).toISOString()
 
-        const [{ data: usersData, error: usersError }, { data: leadsData, error: leadsError }] = await Promise.all([
-          usersQuery,
-          leadsQuery
-        ])
+          if (this.user?.role === 'organization') {
+            // Count managers for this month
+            const managersResult = await supabase
+              .from('users')
+              .select('id', { count: 'exact', head: true })
+              .eq('organization_id', this.user.id)
+              .eq('role', 'manager')
+              .gte('created_at', monthStartISO)
+              .lte('created_at', monthEndISO)
 
-        if (usersError || !usersData) {
-          console.error('Error fetching users for pipeline analytics:', usersError)
-          return []
-        }
+            // Count agents for this month
+            const agentsResult = await supabase
+              .from('users')
+              .select('id', { count: 'exact', head: true })
+              .eq('organization_id', this.user.id)
+              .eq('role', 'agent')
+              .gte('created_at', monthStartISO)
+              .lte('created_at', monthEndISO)
 
-        if (leadsError || !leadsData) {
-          console.error('Error fetching leads for pipeline analytics:', leadsError)
-          return []
-        }
+            // Count leads for this month
+            const leadsResult = await supabase
+              .from('leads')
+              .select('id', { count: 'exact', head: true })
+              .eq('organization_id', this.user.id)
+              .gte('created_at', monthStartISO)
+              .lte('created_at', monthEndISO)
 
-        // Count users by role and month
-        usersData.forEach((user: UserRow) => {
-          const createdAt = new Date(user.created_at)
-          const monthKey = `${createdAt.getFullYear()}-${String(createdAt.getMonth() + 1).padStart(2, '0')}`
+            month.data.managers = managersResult.count || 0
+            month.data.agents = agentsResult.count || 0
+            month.data.totalLeads = leadsResult.count || 0
+          } else if (this.user?.role === 'manager') {
+            // Get agent IDs for this manager
+            const { data: managerAgents } = await supabase
+              .from('users')
+              .select('id')
+              .eq('parent_id', this.user.id)
+              .eq('role', 'agent')
 
-          // Only process if this month is in our range
-          if (monthlyData.has(monthKey)) {
-            const data = monthlyData.get(monthKey)!
+            const agentIds = managerAgents?.map(agent => agent.id) || []
 
-            // Count users by role - exclude managers count for manager role
-            if (user.role === 'manager' && this.user?.role !== 'manager') {
-              data.managers!++
-            } else if (user.role === 'agent') {
-              data.agents!++
+            if (agentIds.length > 0) {
+              // Count agents for this month (agents under this manager)
+              const agentsResult = await supabase
+                .from('users')
+                .select('id', { count: 'exact', head: true })
+                .in('id', agentIds)
+                .gte('created_at', monthStartISO)
+                .lte('created_at', monthEndISO)
+
+              // Count leads for this month (leads assigned to agents under this manager)
+              const leadsResult = await supabase
+                .from('leads')
+                .select('id', { count: 'exact', head: true })
+                .in('assigned_to', agentIds)
+                .gte('created_at', monthStartISO)
+                .lte('created_at', monthEndISO)
+
+              month.data.agents = agentsResult.count || 0
+              month.data.totalLeads = leadsResult.count || 0
+            } else {
+              month.data.agents = 0
+              month.data.totalLeads = 0
             }
+            // Managers don't show manager count
+            month.data.managers = 0
           }
-        })
-
-        // Count leads by month
-        leadsData.forEach((lead: LeadRow) => {
-          const createdAt = new Date(lead.created_at)
-          const monthKey = `${createdAt.getFullYear()}-${String(createdAt.getMonth() + 1).padStart(2, '0')}`
-
-          // Only process if this month is in our range
-          if (monthlyData.has(monthKey)) {
-            const data = monthlyData.get(monthKey)!
-            data.totalLeads!++
-          }
-        })
+        }
       }
 
       // Convert to final array format

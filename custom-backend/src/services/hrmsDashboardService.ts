@@ -153,7 +153,7 @@ export class HrmsDashboardService {
       .from(USERS_TABLE)
       .select('id')
       .eq('organization_id', organizationId)
-      .in('role', ['manager', 'agent']);
+      .in('role', ['manager', 'agent', 'other']);
 
     if (error) {
       throw new Error(error.message || 'Failed to load organization employees');

@@ -190,57 +190,12 @@ function parseBoolean(value: unknown): boolean | null {
   return null
 }
 
-function parseDob(value: unknown): string | null {
-  if (!value) return null
-  
-  const s = String(value).trim()
-  
-  // Handle various date formats
-  const patterns = [
-    // dd/mm/yyyy
-    /^(\d{2})\/(\d{2})\/(\d{4})$/,
-    // dd-mm-yyyy
-    /^(\d{2})-(\d{2})-(\d{4})$/,
-    // mm/dd/yyyy
-    /^(\d{2})\/(\d{2})\/(\d{4})$/,
-    // yyyy-mm-dd
-    /^(\d{4})-(\d{2})-(\d{2})$/
-  ]
-  
-  for (const pattern of patterns) {
-    const match = s.match(pattern)
-    if (match) {
-      let dd, mm, yyyy
-      
-      if (pattern.source.includes('\\d{4}-\\d{2}-\\d{2}')) {
-        // yyyy-mm-dd format
-        [, yyyy, mm, dd] = match
-      } else {
-        // dd/mm/yyyy or dd-mm-yyyy format
-        [, dd, mm, yyyy] = match
-      }
-      
-      // Validate the date components
-      const day = parseInt(dd, 10)
-      const month = parseInt(mm, 10)
-      const year = parseInt(yyyy, 10)
-      
-      if (day >= 1 && day <= 31 && month >= 1 && month <= 12 && year >= 1900) {
-        return `${year}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`
-      }
-    }
-  }
-  
-  // If no pattern matches, try to parse as a JavaScript Date
-  try {
-    const date = new Date(s)
-    if (!isNaN(date.getTime())) {
-      return date.toISOString().split('T')[0] // Return only the date part
-    }
-  } catch (e) {
-    // Ignore parsing errors
-  }
-  
+function parseIsDeal(value: unknown): boolean | null {
+  if (value === null || value === undefined) return null
+  const s = String(value).trim().toLowerCase()
+  // Only accept strict true/false values
+  if (s === 'true') return true
+  if (s === 'false') return false
   return null
 }
 
@@ -330,9 +285,10 @@ function getRowValue(row: ExcelRow, possibleKeys: string[]): string | null {
 /**
  * Validates a lead according to the same rules as the create lead form
  * @param lead - The lead data to validate
+ * @param rawRow - Optional raw Excel row data for additional validation
  * @returns Validation errors object, empty if valid
  */
-function validateLead(lead: LeadsInsert): ValidationErrors {
+function validateLead(lead: LeadsInsert, rawRow?: ExcelRow): ValidationErrors {
   const errors: ValidationErrors = {}
 
   // First name is required
@@ -420,19 +376,33 @@ function validateLead(lead: LeadsInsert): ValidationErrors {
     }
   }
 
-  // Date of birth validation: cannot be in the future
-  if (lead.date_of_birth) {
-    const selectedDate = new Date(lead.date_of_birth)
-    const today = new Date()
-    if (selectedDate > today) {
-      errors.dateOfBirth = 'Date of birth cannot be in the future'
+  // Is Deal validation: must be true or false if provided
+  if (rawRow) {
+    const isDealValue = getRowValue(rawRow, ['Is Deal', 'IS DEAL', 'is deal', 'IsDeal', 'isDeal', 'IS_DEAL'])
+    if (isDealValue) {
+      const parsed = parseIsDeal(isDealValue)
+      if (parsed === null) {
+        errors.isDeal = 'Is Deal must be either true or false'
+      } else if (parsed !== true && parsed !== false) {
+        errors.isDeal = 'Is Deal must be either true or false'
+      }
+    }
+  } else if (lead.is_deal !== null && lead.is_deal !== undefined) {
+    if (lead.is_deal !== true && lead.is_deal !== false) {
+      errors.isDeal = 'Is Deal must be either true or false'
     }
   }
 
-  // Description validation: if provided, must have at least 20 characters
+  // Title validation: if provided, must be 30 characters or fewer
+  const titleValue = lead.title ? lead.title.trim() : ''
+  if (titleValue && titleValue.length > 30) {
+    errors.title = 'Title must be 30 characters or fewer'
+  }
+
+  // Description validation: if provided, must be 200 characters or fewer
   const descriptionValue = lead.description ? lead.description.trim() : ''
-  if (descriptionValue && countCharacters(descriptionValue) < 20) {
-    errors.description = `Description must contain at least 20 characters. Current character count: ${countCharacters(descriptionValue)}`
+  if (descriptionValue && countCharacters(descriptionValue) > 200) {
+    errors.description = `Description must contain at most 200 characters. Current character count: ${countCharacters(descriptionValue)}`
   }
 
   return errors
@@ -491,12 +461,17 @@ function mapExcelRowToDb(row: ExcelRow, organizationId?: string): LeadsInsert {
     phone: phone,
     activity_time: getRowValue(row, ['Activity Time', 'ACTIVITY TIME', 'activity time', 'ActivityTime']) ? parseDateTime(getRowValue(row, ['Activity Time', 'ACTIVITY TIME', 'activity time', 'ActivityTime'])!) : null,
     currency: getRowValue(row, ['Currency', 'CURRENCY', 'currency']) || null,
-    date_of_birth: getRowValue(row, ['Date Of Birth', 'DATE OF BIRTH', 'date of birth', 'DateOfBirth', 'DOB', 'dob', 'Birth Date', 'BIRTH DATE']) ? parseDob(getRowValue(row, ['Date Of Birth', 'DATE OF BIRTH', 'date of birth', 'DateOfBirth', 'DOB', 'dob', 'Birth Date', 'BIRTH DATE'])!) : null,
+    is_deal: (() => {
+      const isDealValue = getRowValue(row, ['Is Deal', 'IS DEAL', 'is deal', 'IsDeal', 'isDeal', 'IS_DEAL'])
+      if (!isDealValue) return null
+      return parseIsDeal(isDealValue)
+    })(),
     email: email,
     priority: getRowValue(row, ['Priority', 'PRIORITY', 'priority']) ? (getRowValue(row, ['Priority', 'PRIORITY', 'priority']) as Database['public']['Enums']['crm_lead_priority']) : null,
     private: getRowValue(row, ['Private', 'PRIVATE', 'private']) ? parseBoolean(getRowValue(row, ['Private', 'PRIVATE', 'private'])!) : null,
     web_page: getRowValue(row, ['Web Page', 'WEB PAGE', 'web page', 'WebPage', 'Website', 'WEBSITE', 'URL', 'url']) || null,
     email_opt_out: getRowValue(row, ['Email Opt Out', 'EMAIL OPT OUT', 'email opt out', 'EmailOptOut']) ? parseBoolean(getRowValue(row, ['Email Opt Out', 'EMAIL OPT OUT', 'email opt out', 'EmailOptOut'])!) : null,
+    description: getRowValue(row, ['Description', 'DESCRIPTION', 'description']) || null,
     // Add required fields for the current database schema
     status: 'Not Contacted', // Default status
     organization_id: organizationId || null, // Link to organization
@@ -522,7 +497,8 @@ type ValidationErrors = {
   state?: string
   country?: string
   postalCode?: string
-  dateOfBirth?: string
+  isDeal?: string
+  title?: string
   description?: string
 }
 
@@ -637,7 +613,7 @@ export default function ImportLeads() {
           
           const validationMap = new Map<number, RowValidationInfo>()
           for (let i = 0; i < mapped.length; i++) {
-            const errors = validateLead(mapped[i])
+            const errors = validateLead(mapped[i], json[i])
             if (Object.keys(errors).length > 0) {
               validationMap.set(i, {
                 rowIndex: i,
@@ -682,7 +658,7 @@ export default function ImportLeads() {
           
           const validationMap = new Map<number, RowValidationInfo>()
           for (let i = 0; i < mapped.length; i++) {
-            const errors = validateLead(mapped[i])
+            const errors = validateLead(mapped[i], json[i])
             if (Object.keys(errors).length > 0) {
               validationMap.set(i, {
                 rowIndex: i,
@@ -1415,10 +1391,29 @@ export default function ImportLeads() {
     setDuplicateErrors(new Map())
     setValidationErrors(new Map())
     
+    // Show loading popup
+    Swal.fire({
+      title: 'Importing Leads',
+      html: `
+        <div class="text-center">
+          <p class="text-lg text-neutral-700 mb-4">
+            Please wait while we import your leads...
+          </p>
+        </div>
+      `,
+      allowOutsideClick: false,
+      allowEscapeKey: false,
+      showConfirmButton: false,
+      didOpen: () => {
+        Swal.showLoading()
+      }
+    })
+    
     try {
       const rows = await parseSelectedFile()
       if (rows.length === 0) {
         setIsImporting(false)
+        Swal.close()
         showErrorPopup('No rows found in the file. Please check your Excel file and try again.')
         return
       }
@@ -1428,6 +1423,7 @@ export default function ImportLeads() {
       
       if (!organizationId) {
         setIsImporting(false)
+        Swal.close()
         showErrorPopup('Organization ID is required for import.')
         return
       }
@@ -1442,6 +1438,7 @@ export default function ImportLeads() {
 
       if (mapped.length === 0) {
         setIsImporting(false)
+        Swal.close()
         showErrorPopup('No records found in the file.')
         return
       }
@@ -1452,7 +1449,8 @@ export default function ImportLeads() {
       
       for (let i = 0; i < mapped.length; i++) {
         const lead = mapped[i]
-        const errors = validateLead(lead)
+        const rawRow = rows[i]
+        const errors = validateLead(lead, rawRow)
         
         if (Object.keys(errors).length > 0) {
           validationMap.set(i, {
@@ -1467,6 +1465,7 @@ export default function ImportLeads() {
       if (validationErrorCount > 0) {
         setValidationErrors(validationMap)
         setIsImporting(false)
+        Swal.close()
         
         const result = await Swal.fire({
           title: 'Validation Errors Found',
@@ -1515,6 +1514,7 @@ export default function ImportLeads() {
 
       if (validLeads.length === 0) {
         setIsImporting(false)
+        Swal.close()
         showErrorPopup('No valid leads found to import. Please fix validation errors and try again.')
         return
       }
@@ -1579,6 +1579,7 @@ export default function ImportLeads() {
       if (duplicateCount > 0) {
         setDuplicateErrors(duplicateMap)
         setIsImporting(false)
+        Swal.close()
         
         const result = await Swal.fire({
           title: 'Duplicate Leads Found',
@@ -1629,6 +1630,7 @@ export default function ImportLeads() {
 
       if (leadsToImport.length === 0) {
         setIsImporting(false)
+        Swal.close()
         showErrorPopup('All leads in the file are duplicates. No leads to import.')
         return
       }
@@ -1652,6 +1654,7 @@ export default function ImportLeads() {
 
       if (error) {
         setIsImporting(false)
+        Swal.close()
         console.error('Import error:', error)
         showErrorPopup(`Database error: ${error.message}. Please check your data and try again.`)
         return
@@ -1660,6 +1663,7 @@ export default function ImportLeads() {
       // Verify all leads were inserted
       if (!insertData || insertData.length === 0) {
         setIsImporting(false)
+        Swal.close()
         showErrorPopup('No leads were imported. Please check your data format and try again.')
         return
       }
@@ -1696,7 +1700,7 @@ export default function ImportLeads() {
           } catch (sideEffectError) {
             console.error('Import side effect error:', sideEffectError)
           }
-        
+        Swal.close()       
         // Show success popup with duplicate and validation info
         const skippedCount = validationErrorCount + duplicateCount
         if (skippedCount > 0) {
@@ -1745,6 +1749,7 @@ export default function ImportLeads() {
     } catch (e) {
       const err = e as Error
       setIsImporting(false)
+      Swal.close()
       showErrorPopup(`Import failed: ${err.message}`)
     }
   }
