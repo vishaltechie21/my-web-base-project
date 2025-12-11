@@ -1,9 +1,10 @@
 import { supabase } from '../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../types/user'
 import type { HrmsTask, CreateHrmsTaskData, UpdateHrmsTaskData, HrmsTaskStatus } from '../types/hrms'
+import EmployeeTimelineService from './employeeTimelineService'
 
 export class HrmsTaskService {
-  constructor(private user: CrmUserProfile) {}
+  constructor(private user: CrmUserProfile) { }
 
   private async getHrManagedEmployeeIds(): Promise<string[]> {
     if (!this.user || this.user.role !== 'hr') {
@@ -22,6 +23,34 @@ export class HrmsTaskService {
     }
 
     return (data ?? []).map((row) => row.id as string)
+  }
+
+
+
+  /**
+   * Helper to create timeline event safely
+   */
+  private async createTimelineEventSafe(
+    employeeId: string,
+    eventType: 'task_assigned' | 'task_completed',
+    title: string,
+    description: string,
+    metadata: any = {},
+    priority: 'low' | 'normal' | 'high' | 'urgent' = 'normal'
+  ) {
+    try {
+      const timelineService = new EmployeeTimelineService(this.user)
+      await timelineService.createTimelineEvent({
+        employee_id: employeeId,
+        event_type: eventType,
+        title,
+        description,
+        metadata,
+        priority
+      })
+    } catch (e) {
+      console.error(`Failed to create timeline event (${eventType}):`, e)
+    }
   }
 
   /**
@@ -119,6 +148,16 @@ export class HrmsTaskService {
       console.error('Error creating HRMS task:', error)
       throw new Error(`Failed to create task: ${error.message}`)
     }
+
+    // Log timeline event
+    await this.createTimelineEventSafe(
+      task.assigned_to,
+      'task_assigned',
+      'Task Assigned',
+      `Task "${task.title}" assigned by ${task.assigned_by_user?.name || 'Manager'}. Due: ${new Date(task.due_date).toLocaleDateString()}`,
+      { task_id: task.id },
+      task.priority
+    )
 
     return task as HrmsTask
   }
@@ -222,6 +261,18 @@ export class HrmsTaskService {
       throw new Error(`Failed to update task: ${error.message}`)
     }
 
+    // Log completion timeline event
+    if (updatedTask.status === 'completed' && task.status !== 'completed') {
+      await this.createTimelineEventSafe(
+        updatedTask.assigned_to,
+        'task_completed',
+        'Task Completed',
+        `Task "${updatedTask.title}" has been completed by ${updatedTask.completed_by_user?.name || 'User'}.`,
+        { task_id: updatedTask.id },
+        updatedTask.priority
+      )
+    }
+
     return updatedTask as HrmsTask
   }
 
@@ -285,15 +336,15 @@ export class HrmsTaskService {
 
         const teamMemberIds = (teamMembers || []).map((m) => m.id as string)
         const allAssignedToIds = [this.user.id, ...teamMemberIds]
-        
+
         // Fetch tasks in two queries and combine to avoid OR syntax issues
         const [assignedTasksResult, createdTasksResult] = await Promise.all([
           // Tasks assigned to manager or team members
           allAssignedToIds.length > 0
             ? supabase
-                .from('hrms_tasks')
-                .select('id')
-                .in('assigned_to', allAssignedToIds)
+              .from('hrms_tasks')
+              .select('id')
+              .in('assigned_to', allAssignedToIds)
             : { data: [], error: null },
           // Tasks created by manager
           supabase
@@ -378,23 +429,23 @@ export class HrmsTaskService {
     }
 
     const tasks = (data || []) as HrmsTask[]
-    
+
     // Automatically check and mark overdue tasks (client-side logic)
     // This ensures tasks are marked as overdue when fetched
     const now = new Date()
     const overdueTaskIds: string[] = []
-    
+
     for (const task of tasks) {
       if (task.status === 'completed' || task.status === 'cancelled' || task.status === 'overdue') {
         continue
       }
-      
+
       const dueDate = new Date(task.due_date)
       if (dueDate < now && !task.completed_at) {
         overdueTaskIds.push(task.id)
       }
     }
-    
+
     // Update overdue tasks in batch if any found
     if (overdueTaskIds.length > 0 && ['administrator', 'organization', 'hr'].includes(this.user.role)) {
       // Only admin/organization/hr can update status, but we check overdue for all users
@@ -403,7 +454,7 @@ export class HrmsTaskService {
           .from('hrms_tasks')
           .update({ status: 'overdue', updated_at: now.toISOString() })
           .in('id', overdueTaskIds)
-        
+
         // Update local task status
         for (const task of tasks) {
           if (overdueTaskIds.includes(task.id)) {

@@ -32,7 +32,9 @@ export default function TaskDetailsModal({
   const [formData, setFormData] = useState({
     description: '',
     task_status: 'open' as TaskStatus,
-    task_priority: 'normal' as TaskPriority
+    task_priority: 'normal' as TaskPriority,
+    due_date: '',
+    due_time: ''
   })
   const [descriptionError, setDescriptionError] = useState<string | null>(null)
   const guardMessage = 'Please save or cancel your changes before leaving the task.'
@@ -71,13 +73,32 @@ export default function TaskDetailsModal({
   // Check if user can edit (not organization)
   const canEditTask = profile?.role !== 'organization'
 
+  // Helper function to format due_date for input (YYYY-MM-DD format)
+  const formatDueDateForInput = (dateString: string | null | undefined): string => {
+    if (!dateString) return ''
+    try {
+      const date = new Date(dateString)
+      if (!isNaN(date.getTime())) {
+        const year = date.getFullYear()
+        const month = String(date.getMonth() + 1).padStart(2, '0')
+        const day = String(date.getDate()).padStart(2, '0')
+        return `${year}-${month}-${day}`
+      }
+    } catch (e) {
+      console.error('Error parsing due_date:', e)
+    }
+    return ''
+  }
+
   // Initialize form data when task changes
   useEffect(() => {
     if (task) {
       setFormData({
         description: (task.description || '').trim(),
         task_status: task.task_metadata.task_status,
-        task_priority: task.task_metadata.task_priority
+        task_priority: task.task_metadata.task_priority,
+        due_date: formatDueDateForInput(task.task_metadata.due_date),
+        due_time: task.task_metadata.due_time || ''
       })
       setDescriptionError(null)
       setIsEditing(false)
@@ -180,6 +201,20 @@ export default function TaskDetailsModal({
         updates.task_priority = formData.task_priority
       }
 
+      // Handle due_date update
+      const currentDueDate = task.task_metadata.due_date || ''
+      const newDueDate = formData.due_date.trim()
+      if (newDueDate !== currentDueDate) {
+        updates.due_date = newDueDate || undefined
+      }
+
+      // Handle due_time update
+      const currentDueTime = task.task_metadata.due_time || ''
+      const newDueTime = formData.due_time.trim()
+      if (newDueTime !== currentDueTime) {
+        updates.due_time = newDueTime || undefined
+      }
+
       const trimmedDescription = formData.description.trim()
       const currentDescription = (task.description || '').trim()
       const descriptionChanged = trimmedDescription !== currentDescription
@@ -220,14 +255,16 @@ export default function TaskDetailsModal({
     } finally {
       setIsSubmitting(false)
     }
-  }, [task, profile?.role, formData.task_status, formData.task_priority, formData.description, onTaskUpdated, profile?.id])
+  }, [task, profile?.role, formData.task_status, formData.task_priority, formData.description, formData.due_date, formData.due_time, onTaskUpdated, profile?.id])
 
   const handleCancelEdit = () => {
     if (task) {
       setFormData({
         description: (task.description || '').trim(),
         task_status: task.task_metadata.task_status,
-        task_priority: task.task_metadata.task_priority
+        task_priority: task.task_metadata.task_priority,
+        due_date: formatDueDateForInput(task.task_metadata.due_date),
+        due_time: task.task_metadata.due_time || ''
       })
     }
     setDescriptionError(null)
@@ -479,7 +516,9 @@ export default function TaskDetailsModal({
   const hasChanges =
     formData.description.trim() !== (task.description || '').trim() ||
     formData.task_status !== task.task_metadata.task_status ||
-    formData.task_priority !== task.task_metadata.task_priority
+    formData.task_priority !== task.task_metadata.task_priority ||
+    formData.due_date !== formatDueDateForInput(task.task_metadata.due_date) ||
+    formData.due_time !== (task.task_metadata.due_time || '')
 
   // Render as page or modal based on asPage prop
   if (asPage) {
@@ -542,7 +581,7 @@ export default function TaskDetailsModal({
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
           {/* Status, Priority, and Due Date Section */}
-          <div className={`grid gap-6 ${task.task_metadata.due_date ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-1 md:grid-cols-2'}`}>
+          <div className={`grid gap-6 ${(task.task_metadata.due_date || (isEditing && canEditTask)) ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-1 md:grid-cols-2'}`}>
             <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
               <label className="block text-sm font-semibold text-neutral-700 mb-3">
                 Status
@@ -590,20 +629,60 @@ export default function TaskDetailsModal({
             </div>
 
             {/* Due Date Section */}
-            {task.task_metadata.due_date && (
+            {(task.task_metadata.due_date || (isEditing && canEditTask)) && (
               <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
                 <label className="block text-sm font-semibold text-neutral-700 mb-3">
-                  Due Date{task.task_metadata.due_time && ' & Time'}
+                  Due Date & Time
                 </label>
-                <div className="flex items-center gap-3 text-neutral-700">
-                  <div className="w-8 h-8 bg-warning/10 rounded-lg flex items-center justify-center">
-                    <i className="fas fa-clock text-warning text-sm"></i>
+                {isEditing && canEditTask ? (
+                  <div className="space-y-3">
+                    <div>
+                      <input
+                        type="date"
+                        value={formData.due_date}
+                        onChange={(e) => handleInputChange('due_date', e.target.value)}
+                        min={(() => {
+                          const today = new Date()
+                          const year = today.getFullYear()
+                          const month = String(today.getMonth() + 1).padStart(2, '0')
+                          const day = String(today.getDate()).padStart(2, '0')
+                          return `${year}-${month}-${day}`
+                        })()}
+                        className="w-full px-4 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-medium text-neutral-600 mb-1">
+                        Time (24-hour format)
+                      </label>
+                      <input
+                        type="time"
+                        value={formData.due_time}
+                        onChange={(e) => handleInputChange('due_time', e.target.value)}
+                        className="w-full px-4 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                      />
+                      <p className="text-xs text-neutral-500 mt-1">
+                        Leave time empty if not needed
+                      </p>
+                    </div>
                   </div>
-                  <span className="font-medium">
-                    {formatDate(task.task_metadata.due_date)}
-                    {task.task_metadata.due_time && ` at ${task.task_metadata.due_time}`}
-                  </span>
-                </div>
+                ) : (
+                  <div className="flex items-center gap-3 text-neutral-700">
+                    <div className="w-8 h-8 bg-warning/10 rounded-lg flex items-center justify-center">
+                      <i className="fas fa-clock text-warning text-sm"></i>
+                    </div>
+                    <span className="font-medium">
+                      {task.task_metadata.due_date ? (
+                        <>
+                          {formatDate(task.task_metadata.due_date)}
+                          {task.task_metadata.due_time && ` at ${task.task_metadata.due_time}`}
+                        </>
+                      ) : (
+                        'Not set'
+                      )}
+                    </span>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -777,7 +856,7 @@ export default function TaskDetailsModal({
           {/* Content */}
           <div className="flex-1 overflow-y-auto p-6 space-y-6">
             {/* Status, Priority, and Due Date Section */}
-            <div className={`grid gap-6 ${task.task_metadata.due_date ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-1 md:grid-cols-2'}`}>
+            <div className={`grid gap-6 ${(task.task_metadata.due_date || (isEditing && canEditTask)) ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-1 md:grid-cols-2'}`}>
               <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
                 <label className="block text-sm font-semibold text-neutral-700 mb-3">
                   Status
@@ -825,20 +904,60 @@ export default function TaskDetailsModal({
               </div>
 
               {/* Due Date Section */}
-              {task.task_metadata.due_date && (
+              {(task.task_metadata.due_date || (isEditing && canEditTask)) && (
                 <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
                   <label className="block text-sm font-semibold text-neutral-700 mb-3">
-                    Due Date{task.task_metadata.due_time && ' & Time'}
+                    Due Date & Time
                   </label>
-                  <div className="flex items-center gap-3 text-neutral-700">
-                    <div className="w-8 h-8 bg-warning/10 rounded-lg flex items-center justify-center">
-                      <i className="fas fa-clock text-warning text-sm"></i>
+                  {isEditing && canEditTask ? (
+                    <div className="space-y-3">
+                      <div>
+                        <input
+                          type="date"
+                          value={formData.due_date}
+                          onChange={(e) => handleInputChange('due_date', e.target.value)}
+                          min={(() => {
+                            const today = new Date()
+                            const year = today.getFullYear()
+                            const month = String(today.getMonth() + 1).padStart(2, '0')
+                            const day = String(today.getDate()).padStart(2, '0')
+                            return `${year}-${month}-${day}`
+                          })()}
+                          className="w-full px-4 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                        />
+                      </div>
+                      <div>
+                        <label className="block text-xs font-medium text-neutral-600 mb-1">
+                          Time (24-hour format)
+                        </label>
+                        <input
+                          type="time"
+                          value={formData.due_time}
+                          onChange={(e) => handleInputChange('due_time', e.target.value)}
+                          className="w-full px-4 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all"
+                        />
+                        <p className="text-xs text-neutral-500 mt-1">
+                          Leave time empty if not needed
+                        </p>
+                      </div>
                     </div>
-                    <span className="font-medium">
-                      {formatDate(task.task_metadata.due_date)}
-                      {task.task_metadata.due_time && ` at ${task.task_metadata.due_time}`}
-                    </span>
-                  </div>
+                  ) : (
+                    <div className="flex items-center gap-3 text-neutral-700">
+                      <div className="w-8 h-8 bg-warning/10 rounded-lg flex items-center justify-center">
+                        <i className="fas fa-clock text-warning text-sm"></i>
+                      </div>
+                      <span className="font-medium">
+                        {task.task_metadata.due_date ? (
+                          <>
+                            {formatDate(task.task_metadata.due_date)}
+                            {task.task_metadata.due_time && ` at ${task.task_metadata.due_time}`}
+                          </>
+                        ) : (
+                          'Not set'
+                        )}
+                      </span>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

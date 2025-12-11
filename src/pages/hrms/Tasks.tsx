@@ -57,14 +57,15 @@ export default function Tasks() {
     update_reminder_hours: 24
   })
   const [createFormErrors, setCreateFormErrors] = useState<{ title?: string; description?: string }>({})
-  
+
   // Filter state
   const [showFilters, setShowFilters] = useState(false)
   const [isFilterCollapsed] = useState(false)
   const [isFilterHovered, setIsFilterHovered] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
-  
+  const [activeTab, setActiveTab] = useState<'current' | 'completed'>('current')
+
   // Debounce search term
   const debouncedSearchTerm = useDebounce(searchTerm, 300)
 
@@ -176,6 +177,13 @@ export default function Tasks() {
   const filteredTasks = useMemo(() => {
     let filtered = [...tasks]
 
+    // Apply Tab Filter
+    if (activeTab === 'current') {
+      filtered = filtered.filter(t => ['pending', 'in_progress', 'overdue'].includes(t.status))
+    } else {
+      filtered = filtered.filter(t => ['completed', 'cancelled'].includes(t.status))
+    }
+
     // Apply search filter
     if (debouncedSearchTerm) {
       const searchLower = debouncedSearchTerm.toLowerCase()
@@ -184,11 +192,11 @@ export default function Tasks() {
         const description = task.description?.toLowerCase() || ''
         const assignedToName = task.assigned_to_user?.name?.toLowerCase() || ''
         const assignedByName = task.assigned_by_user?.name?.toLowerCase() || ''
-        
+
         return title.includes(searchLower) ||
-               description.includes(searchLower) ||
-               assignedToName.includes(searchLower) ||
-               assignedByName.includes(searchLower)
+          description.includes(searchLower) ||
+          assignedToName.includes(searchLower) ||
+          assignedByName.includes(searchLower)
       })
     }
 
@@ -218,7 +226,7 @@ export default function Tasks() {
         } else if (filter.type === 'daterange' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
           const fromDate = filter.value.from ? new Date(filter.value.from) : null
           const toDate = filter.value.to ? new Date(filter.value.to) : null
-          
+
           if (fromDate || toDate) {
             filtered = filtered.filter(t => {
               const taskDate = new Date(t.due_date)
@@ -232,7 +240,7 @@ export default function Tasks() {
     }
 
     return filtered
-  }, [tasks, zohoFilters, debouncedSearchTerm])
+  }, [tasks, zohoFilters, debouncedSearchTerm, activeTab])
 
   const handleApplyFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters)
@@ -382,14 +390,14 @@ export default function Tasks() {
         description: trimmedDescription,
         due_date: formattedDueDate
       })
-      
+
       await Swal.fire({
         title: 'Success!',
         text: 'Task created successfully',
         icon: 'success',
         confirmButtonText: 'OK'
       })
-      
+
       setShowCreateModal(false)
       setCreateForm({
         title: '',
@@ -399,7 +407,7 @@ export default function Tasks() {
         due_date: '',
         update_reminder_hours: 24
       })
-      
+
       // Reload tasks
       const loadedTasks = await taskService.getTasks()
       setTasks(loadedTasks)
@@ -450,11 +458,11 @@ export default function Tasks() {
     try {
       const taskService = new HrmsTaskService(profile)
       await taskService.updateTask(taskId, { status: newStatus, status_update_note: statusUpdateNote || undefined })
-      
+
       // Reload tasks
       const loadedTasks = await taskService.getTasks()
       setTasks(loadedTasks)
-      
+
       await Swal.fire({
         title: 'Success!',
         text: 'Task updated successfully',
@@ -490,14 +498,14 @@ export default function Tasks() {
     try {
       const taskService = new HrmsTaskService(profile)
       await taskService.deleteTask(taskId)
-      
+
       await Swal.fire({
         title: 'Deleted!',
         text: 'Task has been deleted',
         icon: 'success',
         confirmButtonText: 'OK'
       })
-      
+
       // Reload tasks
       const loadedTasks = await taskService.getTasks()
       setTasks(loadedTasks)
@@ -575,7 +583,7 @@ export default function Tasks() {
     <div className="flex h-screen overflow-hidden">
       {/* Filter Sidebar */}
       {showFilters && (
-        <div 
+        <div
           className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
           onMouseEnter={() => setIsFilterHovered(true)}
           onMouseLeave={() => setIsFilterHovered(false)}
@@ -598,7 +606,7 @@ export default function Tasks() {
       <div className="flex-1 overflow-hidden">
         <div className="mx-auto w-full max-w-7xl p-6">
           {/* Header */}
-          <div className="mb-8">
+          <div className="mb-6">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center">
                 <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -670,6 +678,40 @@ export default function Tasks() {
             />
           )}
 
+          {/* Tabs */}
+          <div className="mb-4">
+            <div className="border-b border-neutral-200">
+              <nav className="-mb-px flex space-x-8" aria-label="Tabs">
+                <button
+                  onClick={() => setActiveTab('current')}
+                  className={`${activeTab === 'current'
+                      ? 'border-primary text-primary'
+                      : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
+                    } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center`}
+                >
+                  Current Tasks
+                  <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium md:inline-block ${activeTab === 'current' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'
+                    }`}>
+                    {tasks.filter(t => ['pending', 'in_progress', 'overdue'].includes(t.status)).length}
+                  </span>
+                </button>
+                <button
+                  onClick={() => setActiveTab('completed')}
+                  className={`${activeTab === 'completed'
+                      ? 'border-primary text-primary'
+                      : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
+                    } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center`}
+                >
+                  Completed Tasks
+                  <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium md:inline-block ${activeTab === 'completed' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'
+                    }`}>
+                    {tasks.filter(t => ['completed', 'cancelled'].includes(t.status)).length}
+                  </span>
+                </button>
+              </nav>
+            </div>
+          </div>
+
           {/* Tasks Table */}
           <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
             <div className="flex items-center justify-between mb-4">
@@ -705,8 +747,8 @@ export default function Tasks() {
                           {searchTerm || activeFilterCount > 0
                             ? 'Try adjusting your search or filters'
                             : canCreateTask
-                            ? 'Create your first task to get started'
-                            : 'No tasks have been assigned to you yet'}
+                              ? 'Create your first task to get started'
+                              : 'No tasks have been assigned to you yet'}
                         </p>
                       </td>
                     </tr>
@@ -719,9 +761,8 @@ export default function Tasks() {
                       return (
                         <tr
                           key={task.id}
-                          className={`border-b border-neutral-200 hover:bg-neutral-50 transition-colors ${
-                            hasPerformanceImpact ? 'bg-error/5' : ''
-                          }`}
+                          className={`border-b border-neutral-200 hover:bg-neutral-50 transition-colors ${hasPerformanceImpact ? 'bg-error/5' : ''
+                            }`}
                         >
                           <td className="py-3 px-4 max-w-xs">
                             <div className="flex items-center">
