@@ -44,6 +44,7 @@ export default function CreateProject() {
   const [assignedAgentIds, setAssignedAgentIds] = useState<string[]>([])
   const [loadingAgents, setLoadingAgents] = useState(false)
   const [protectedAgentIds, setProtectedAgentIds] = useState<Set<string>>(new Set())
+  const [lockedAgentIds, setLockedAgentIds] = useState<Set<string>>(new Set()) // Agents that were saved with THIS project and are permanently locked
 
   const totalBlockPlots = blocks.reduce((sum, block) => sum + block.number_of_plots, 0)
   const remainingPlots = Math.max(formData.number_of_plots - totalBlockPlots, 0)
@@ -433,6 +434,9 @@ export default function CreateProject() {
       if (assignedAgentIds.length > 0) {
         try {
           await ProjectAgentService.assignAgentsToProject(project.id, assignedAgentIds, profile)
+          
+          // Lock all saved agents after successful save
+          setLockedAgentIds(new Set(assignedAgentIds))
         } catch (error) {
           console.error('Error saving agent assignments:', error)
           // Don't throw - project was created successfully, agent assignment can be retried
@@ -680,6 +684,29 @@ export default function CreateProject() {
     resetBlockForm()
     setBlockSectionError(null)
     setShowBlockForm(true)
+  }
+
+  const handleAddBlockAndClose = () => {
+    if (!validateBlockForm()) {
+      return
+    }
+    if (!hasFormChanges) {
+      setHasFormChanges(true)
+    }
+
+    const newBlock: CreateBlockData = {
+      name: blockForm.name.trim(),
+      number_of_plots: blockForm.number_of_plots,
+      grid_rows: blockForm.grid_rows,
+      grid_cols: blockForm.grid_cols,
+      plot_number_series_start: blockForm.plot_number_series_start?.trim() || undefined
+    }
+
+    const updatedBlocks = [...blocks, newBlock]
+    setBlocks(updatedBlocks)
+    resetBlockForm()
+    setBlockSectionError(null)
+    setShowBlockForm(false)
   }
 
   const handleRemoveBlock = (index: number) => {
@@ -1171,19 +1198,31 @@ export default function CreateProject() {
                       <div className="md:col-span-2 flex flex-wrap gap-3">
                         <button
                           type="button"
-                          onClick={handleAddBlock}
-                          className="px-5 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 cursor-pointer disabled:opacity-50"
-                          disabled={!formData.number_of_plots}
+                          onClick={handleAddBlockAndClose}
+                          className="px-5 py-2 bg-success text-white rounded-lg hover:bg-success-dark focus:outline-none focus:ring-2 focus:ring-success focus:ring-offset-2 transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          disabled={!formData.number_of_plots || formData.number_of_plots < 1}
                         >
-                          <i className="fas fa-plus mr-2"></i>
-                          Add Section
+                          <i className="fas fa-save mr-2"></i>
+                          Save & Close
                         </button>
                         <button
                           type="button"
-                          onClick={resetBlockForm}
-                          className="px-5 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 cursor-pointer"
+                          onClick={handleAddBlock}
+                          className="px-5 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          disabled={!formData.number_of_plots || formData.number_of_plots < 1}
                         >
-                          Reset
+                          <i className="fas fa-plus mr-2"></i>
+                          Save & Add Another
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            resetBlockForm()
+                            setShowBlockForm(false)
+                          }}
+                          className="px-5 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 focus:outline-none focus:ring-2 focus:ring-neutral-500 focus:ring-offset-2 transition-colors duration-200 cursor-pointer"
+                        >
+                          Cancel
                         </button>
                       </div>
                     </div>
@@ -1249,23 +1288,24 @@ export default function CreateProject() {
                             <input
                               type="checkbox"
                               checked={assignedAgentIds.includes(agent.id)}
-                              disabled={protectedAgentIds.has(agent.id) && assignedAgentIds.includes(agent.id)}
+                              disabled={lockedAgentIds.has(agent.id) && assignedAgentIds.includes(agent.id)}
                               onChange={async (e) => {
                                 if (e.target.checked) {
                                   setAssignedAgentIds(prev => [...prev, agent.id])
                                   setHasFormChanges(true)
                                 } else {
-                                  // Check if agent is protected before allowing uncheck
-                                  const protectionStatus = await ProjectAgentService.isAgentProtected(agent.id)
-                                  if (protectionStatus.isProtected) {
+                                  // Prevent deselection if agent is locked (was saved with this project)
+                                  if (lockedAgentIds.has(agent.id)) {
                                     await Swal.fire({
                                       title: 'Cannot Remove Agent',
-                                      text: `This agent is assigned via ${protectionStatus.reason === 'rule' ? 'assignment rules' : 'other projects'} and cannot be removed.`,
+                                      text: 'This agent was saved with this project and cannot be removed. Agents are permanently locked after saving.',
                                       icon: 'warning',
                                       confirmButtonText: 'OK'
                                     })
                                     return
                                   }
+                                  
+                                  // Allow free deselection before saving (no protection check here)
                                   setAssignedAgentIds(prev => prev.filter(id => id !== agent.id))
                                   setHasFormChanges(true)
                                 }
@@ -1276,8 +1316,8 @@ export default function CreateProject() {
                               <div className="text-sm font-medium text-neutral-900 truncate">
                                 <i className="fas fa-user mr-2 text-info"></i>
                                 {agent.name}
-                                {protectedAgentIds.has(agent.id) && assignedAgentIds.includes(agent.id) && (
-                                  <span className="ml-2 text-xs text-amber-600" title="This agent is assigned via rules or other projects and cannot be removed">
+                                {lockedAgentIds.has(agent.id) && (
+                                  <span className="ml-2 text-xs text-primary" title="This agent was saved with this project and is permanently locked">
                                     <i className="fas fa-lock"></i>
                                   </span>
                                 )}
