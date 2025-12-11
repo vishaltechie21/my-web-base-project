@@ -34,7 +34,7 @@ export default function Dashboard() {
   const { data: dashboardData, loading, error, user } = useDashboardData()
   const { data: profile } = useProfile()
   const navigate = useNavigate()
-  
+
   // Helper to navigate with role-based routes
   const navigateTo = (path: string) => {
     navigate(getRoleBasedRoute(path, profile?.role))
@@ -139,7 +139,7 @@ export default function Dashboard() {
   useEffect(() => {
     if (user?.role === 'manager') {
       loadManagerData()
-      
+
       // Also query agent count directly for faster display
       const fetchAgentCount = async () => {
         try {
@@ -148,7 +148,7 @@ export default function Dashboard() {
             .select('id', { count: 'exact', head: true })
             .eq('parent_id', user.id)
             .eq('role', 'agent')
-          
+
           if (!error && count !== null) {
             setAgentCount(count)
           }
@@ -156,7 +156,7 @@ export default function Dashboard() {
           console.error('Error fetching agent count:', error)
         }
       }
-      
+
       fetchAgentCount()
     } else {
       setAgentCount(0)
@@ -288,7 +288,7 @@ export default function Dashboard() {
     )
   }
 
-  const { metrics, pipelineStages, recentTasks, recentLeads, teamMembers} = dashboardData
+  const { metrics, pipelineStages, recentTasks, recentLeads, teamMembers } = dashboardData
 
   return (
     <div className="mx-auto w-full max-w-7xl">
@@ -433,19 +433,19 @@ function StatCard({ title, value, icon, onClick, isActive }: {
   return (
     <div
       className={`bg-background-secondary p-6 rounded-lg shadow-lg border transition-all duration-200 ${isActive
-          ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-          : onClick
-            ? 'cursor-pointer hover:shadow-xl hover:border-primary-200'
-            : ''
+        ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+        : onClick
+          ? 'cursor-pointer hover:shadow-xl hover:border-primary-200'
+          : ''
         }`}
       onClick={onClick}
     >
       <div className="flex items-center">
         <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
           {isImageIcon ? (
-            <img 
-              src={icon.startsWith('/') ? icon : `/${icon}`} 
-              alt={title} 
+            <img
+              src={icon.startsWith('/') ? icon : `/${icon}`}
+              alt={title}
               className="w-6 h-6 object-contain"
             />
           ) : (
@@ -687,11 +687,11 @@ function TeamMembersList({ members, navigate }: {
   // Group members by role and build hierarchy
   const managers = members.filter(m => m.role === 'manager')
   const agents = members.filter(m => m.role === 'agent')
-  
+
   // State for collapsed managers - start with all managers collapsed by default
   const [collapsedManagers, setCollapsedManagers] = useState<Set<string>>(new Set())
   const [initialized, setInitialized] = useState(false)
-  
+
   // Initialize collapsed state with all manager IDs on mount
   useEffect(() => {
     if (!initialized && managers.length > 0) {
@@ -886,17 +886,17 @@ function TeamMembersList({ members, navigate }: {
   )
 }
 
-function RecentLeadsList({ leads, navigate, showMoreButton = false, profile }: { 
-  leads: Array<{ 
-    id: string; 
-    full_name: string | null; 
-    email: string | null; 
-    status: string | null; 
+function RecentLeadsList({ leads, navigate, showMoreButton = false, profile }: {
+  leads: Array<{
+    id: string;
+    full_name: string | null;
+    email: string | null;
+    status: string | null;
     created_at: string;
     lead_source?: string | null;
     subsource?: string | null;
     assigned_user?: { id: string; name: string; email: string } | null;
-  }>, 
+  }>,
   navigate?: (path: string) => void;
   showMoreButton?: boolean;
   profile?: CrmUserProfile | null;
@@ -1113,12 +1113,12 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
   agentCount?: number,
   profile?: CrmUserProfile | null,
   nonContactedLeadsCount?: number) {
-  
+
   // Helper to navigate with role-based routes
   const navigateTo = (path: string) => {
     navigate(getRoleBasedRoute(path, profile?.role))
   }
-  
+
   switch (userRole) {
     case 'administrator':
       return (
@@ -1231,7 +1231,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="/total-agents.svg"
             onClick={() => {
               setActiveCard?.('agents')
-              navigateTo('/manager/my-team')
+              navigate('/organization/team')
             }}
             isActive={activeCard === 'agents'}
           />
@@ -1342,17 +1342,17 @@ function getRoleSpecificSections(
                   <p className="text-sm text-neutral-600 mt-1">Latest 10 leads from your organization</p>
                 </div>
                 <div>
-                  <RecentLeadsList 
-                    leads={recentLeads.map(lead => ({ 
-                      id: lead.id, 
-                      full_name: lead.full_name, 
-                      email: lead.email, 
-                      status: lead.status, 
+                  <RecentLeadsList
+                    leads={recentLeads.map(lead => ({
+                      id: lead.id,
+                      full_name: lead.full_name,
+                      email: lead.email,
+                      status: lead.status,
                       created_at: lead.created_at,
                       lead_source: lead.lead_source,
                       subsource: lead.subsource,
                       assigned_user: (lead as any).assigned_user || null
-                    }))} 
+                    }))}
                     navigate={navigate}
                     showMoreButton={true}
                     profile={profile}
