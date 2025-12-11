@@ -4,6 +4,7 @@ import type { Plot, Block } from '../types/project'
 interface PlotDistributionIndicatorProps {
   plots: Plot[]
   blocks: Block[]
+  totalUnits?: number // Total project capacity including empty slots
   className?: string
   showWarning?: boolean
 }
@@ -12,20 +13,23 @@ type DistributionStatus = 'all_unassigned' | 'all_block_assigned' | 'mixed'
 
 export default function PlotDistributionIndicator({
   plots,
-  blocks,
+  blocks: _blocks,
+  totalUnits,
   className = '',
   showWarning = true
 }: PlotDistributionIndicatorProps) {
   const distribution = useMemo(() => {
-    const totalPlots = plots.length
+    const actualPlots = plots.length
     const unassignedPlots = plots.filter(p => p.block_id === null || p.block_id === '')
     const blockAssignedPlots = plots.filter(p => p.block_id !== null && p.block_id !== '')
     
     const unassignedCount = unassignedPlots.length
     const blockAssignedCount = blockAssignedPlots.length
+    // Use totalUnits (project capacity) if provided, otherwise fall back to actual plots count
+    const totalPlots = totalUnits ?? actualPlots
 
     let status: DistributionStatus
-    if (totalPlots === 0) {
+    if (actualPlots === 0) {
       status = 'all_unassigned'
     } else if (unassignedCount === 0) {
       status = 'all_block_assigned'
@@ -37,11 +41,12 @@ export default function PlotDistributionIndicator({
 
     return {
       totalPlots,
+      actualPlots,
       unassignedCount,
       blockAssignedCount,
       status
     }
-  }, [plots])
+  }, [plots, totalUnits])
 
   if (distribution.totalPlots === 0) {
     return null
@@ -95,23 +100,12 @@ export default function PlotDistributionIndicator({
               <i className={`${config.badge.icon} text-lg`}></i>
             </div>
             <div>
-              <h4 className="text-sm font-semibold text-neutral-900">Plot Distribution</h4>
-              <p className="text-xs text-neutral-600">Current plot organization status</p>
+              <h4 className="text-sm font-semibold text-neutral-900">Unit Distribution</h4>
+              <p className="text-xs text-neutral-600">Current organization units status</p>
             </div>
           </div>
 
           <div className="flex items-center gap-4 flex-wrap">
-            {/* Block Assigned Badge */}
-            {blockAssignedCount > 0 && (
-              <div className="flex items-center gap-2 px-3 py-1.5 bg-success/10 border border-success/20 rounded-lg">
-                <i className="fas fa-th-large text-success text-sm"></i>
-                <span className="text-sm font-medium text-neutral-900">
-                  <span className="text-success font-semibold">{blockAssignedCount}</span>
-                  {' '}in blocks
-                </span>
-              </div>
-            )}
-
             {/* Unassigned Badge */}
             {unassignedCount > 0 && (
               <div className="flex items-center gap-2 px-3 py-1.5 bg-info/10 border border-info/20 rounded-lg">
@@ -128,7 +122,7 @@ export default function PlotDistributionIndicator({
               <i className="fas fa-calculator text-neutral-600 text-sm"></i>
               <span className="text-sm font-medium text-neutral-700">
                 <span className="font-semibold">{distribution.totalPlots}</span>
-                {' '}total
+                {' '}Total Units
               </span>
             </div>
           </div>
@@ -139,19 +133,12 @@ export default function PlotDistributionIndicator({
               <div className="flex items-start gap-2">
                 <i className="fas fa-info-circle text-warning text-sm mt-0.5"></i>
                 <p className="text-xs text-neutral-700">
-                  <span className="font-medium">Mixed distribution detected:</span> Some plots are assigned to blocks while others remain unassigned. 
-                  Consider organizing all plots into blocks for better management.
+                  <span className="font-medium">Mixed distribution detected:</span> Some units are assigned to blocks while others remain unassigned. 
+                  Consider organizing all units into blocks for better management.
                 </p>
               </div>
             </div>
           )}
-        </div>
-
-        {/* Status Badge */}
-        <div className={`ml-4 px-3 py-1.5 rounded-lg ${config.badge.bg} ${config.badge.text}`}>
-          <span className="text-xs font-semibold uppercase tracking-wide">
-            {config.badge.label}
-          </span>
         </div>
       </div>
     </div>
