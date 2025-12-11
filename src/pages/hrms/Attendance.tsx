@@ -71,29 +71,29 @@ export default function Attendance() {
 
   // Update current time every minute to refresh checkout countdown
   useEffect(() => {
-    if (!isAgent || !todayAttendance || todayAttendance.check_out_time) return
+    if (!todayAttendance || todayAttendance.check_out_time) return
 
     const interval = setInterval(() => {
       setCurrentTime(new Date())
     }, 60000) // Update every minute
 
     return () => clearInterval(interval)
-  }, [isAgent, todayAttendance])
+  }, [todayAttendance])
 
-  // Check if checkout is allowed (4 hours must pass for agents)
+  // Check if checkout is allowed (4 hours must pass for all roles)
   const canCheckOut = useMemo(() => {
-    if (!todayAttendance || !isAgent) return true // Non-agents can always checkout
+    if (!todayAttendance) return false
     if (todayAttendance.check_out_time) return false // Already checked out
     
     const checkInTime = new Date(todayAttendance.check_in_time)
     const hoursSinceCheckIn = (currentTime.getTime() - checkInTime.getTime()) / (1000 * 60 * 60)
     
     return hoursSinceCheckIn >= 4
-  }, [todayAttendance, isAgent, currentTime])
+  }, [todayAttendance, currentTime])
 
-  // Calculate time remaining until checkout is allowed (for agents)
+  // Calculate time remaining until checkout is allowed (for all roles)
   const timeUntilCheckoutAllowed = useMemo(() => {
-    if (!todayAttendance || !isAgent || canCheckOut) return null
+    if (!todayAttendance || canCheckOut) return null
     if (todayAttendance.check_out_time) return null
     
     const checkInTime = new Date(todayAttendance.check_in_time)
@@ -106,7 +106,7 @@ export default function Attendance() {
     const minutes = Math.floor((hoursRemaining - hours) * 60)
     
     return { hours, minutes }
-  }, [todayAttendance, isAgent, canCheckOut, currentTime])
+  }, [todayAttendance, canCheckOut, currentTime])
 
   useEffect(() => {
     if (!profile) return

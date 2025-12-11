@@ -241,6 +241,34 @@ export class LeaveService {
         throw new Error('Leave request is not pending')
       }
 
+      // For managers: prevent approving their own leave requests
+      if (this.user.role === 'manager') {
+        // Check if manager is trying to approve their own leave
+        if (leaveRequest.user_id === approverId) {
+          throw new Error('Managers cannot approve their own leave requests')
+        }
+
+        // Verify that the employee is assigned to this manager
+        const { data: employee, error: employeeError } = await supabase
+          .from('users')
+          .select('id, reporting_manager_id, parent_id')
+          .eq('id', leaveRequest.user_id)
+          .single()
+
+        if (employeeError || !employee) {
+          throw new Error('Employee not found')
+        }
+
+        // Check if the employee reports to this manager via reporting_manager_id or parent_id
+        const isAssignedEmployee = 
+          employee.reporting_manager_id === approverId || 
+          employee.parent_id === approverId
+
+        if (!isAssignedEmployee) {
+          throw new Error('You can only approve leave requests for employees assigned to you')
+        }
+      }
+
       // Update leave request
       const { data, error } = await supabase
         .from('leave_requests')
@@ -312,6 +340,49 @@ export class LeaveService {
       // Check permissions - only organization or manager roles can reject
       if (this.user.role !== 'organization' && this.user.role !== 'manager') {
         throw new Error('Only organization and manager accounts can reject leave requests')
+      }
+
+      // Get leave request
+      const { data: leaveRequest, error: fetchError } = await supabase
+        .from('leave_requests')
+        .select('*')
+        .eq('id', requestId)
+        .single()
+
+      if (fetchError || !leaveRequest) {
+        throw new Error('Leave request not found')
+      }
+
+      if (leaveRequest.status !== 'pending') {
+        throw new Error('Leave request is not pending')
+      }
+
+      // For managers: prevent rejecting their own leave requests
+      if (this.user.role === 'manager') {
+        // Check if manager is trying to reject their own leave
+        if (leaveRequest.user_id === approverId) {
+          throw new Error('Managers cannot reject their own leave requests')
+        }
+
+        // Verify that the employee is assigned to this manager
+        const { data: employee, error: employeeError } = await supabase
+          .from('users')
+          .select('id, reporting_manager_id, parent_id')
+          .eq('id', leaveRequest.user_id)
+          .single()
+
+        if (employeeError || !employee) {
+          throw new Error('Employee not found')
+        }
+
+        // Check if the employee reports to this manager via reporting_manager_id or parent_id
+        const isAssignedEmployee = 
+          employee.reporting_manager_id === approverId || 
+          employee.parent_id === approverId
+
+        if (!isAssignedEmployee) {
+          throw new Error('You can only reject leave requests for employees assigned to you')
+        }
       }
 
       const { data, error } = await supabase

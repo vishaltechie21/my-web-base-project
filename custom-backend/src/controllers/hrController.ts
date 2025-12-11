@@ -18,6 +18,7 @@ interface CreateHrRequest {
   name: string;
   email: string;
   password?: string;
+  permissions?: string[];
 }
 
 interface AssignRequest {
@@ -39,8 +40,8 @@ export class HrController {
         return;
       }
 
-      const { name, email, password }: CreateHrRequest = req.body ?? {};
-      const result = await HrService.createHrUser(orgId, name, email, password);
+      const { name, email, password, permissions }: CreateHrRequest = req.body ?? {};
+      const result = await HrService.createHrUser(orgId, name, email, password, permissions);
 
       res.status(201).json({
         success: true,
@@ -52,6 +53,37 @@ export class HrController {
       res.status(400).json({
         success: false,
         error: error instanceof Error ? error.message : 'Failed to create HR user',
+      });
+    }
+  }
+
+  static async updateHrPermissions(req: Request, res: Response): Promise<void> {
+    try {
+      const { userRole: role, userId: orgId } = getRequestContext(req);
+      if (role !== 'organization' || !orgId) {
+        res.status(403).json({ success: false, error: 'Only organizations can update HR permissions' });
+        return;
+      }
+
+      const hrId = req.params.hrId;
+      const { permissions }: { permissions?: string[] } = req.body ?? {};
+
+      if (!hrId) {
+        res.status(400).json({ success: false, error: 'HR ID is required' });
+        return;
+      }
+
+      const result = await HrService.updateHrPermissions(orgId, hrId, permissions || []);
+
+      res.json({
+        success: true,
+        hr: result,
+        message: 'HR permissions updated successfully',
+      });
+    } catch (error) {
+      res.status(400).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to update HR permissions',
       });
     }
   }
