@@ -48,7 +48,7 @@ export default function EmployeeTimelineView({
         // Get employee data to create initial event
         const employeeService = new EmployeeService(profile)
         const employee = await employeeService.getEmployeeById(employeeId)
-        
+
         if (employee && employee.created_at) {
           // Create employee created event
           await createEmployeeTimelineEvent(profile, {
@@ -81,10 +81,10 @@ export default function EmployeeTimelineView({
     try {
       setLoading(true)
       setError(null)
-      
+
       // Sync initial events if needed (one-time sync)
       await syncInitialEvents()
-      
+
       const service = new EmployeeTimelineService(profile)
       const timelineEvents = await service.getEmployeeTimelineEvents(employeeId)
       setEvents(timelineEvents)
@@ -115,7 +115,7 @@ export default function EmployeeTimelineView({
     }
   }, [employeeId])
 
-  const mapEventType = (eventType: string): 'created' | 'joined' | 'attendance' | 'leave' | 'kpi' | 'appraisal' | 'document' => {
+  const mapEventType = (eventType: string): 'created' | 'joined' | 'attendance' | 'leave' | 'kpi' | 'appraisal' | 'document' | 'task_assigned' | 'task_completed' => {
     if (eventType.startsWith('attendance_')) return 'attendance'
     if (eventType.startsWith('leave_')) return 'leave'
     if (eventType.startsWith('kpi_')) return 'kpi'
@@ -123,6 +123,8 @@ export default function EmployeeTimelineView({
     if (eventType.startsWith('document_')) return 'document'
     if (eventType === 'employee_created') return 'created'
     if (eventType === 'employee_joined') return 'joined'
+    if (eventType === 'task_assigned') return 'task_assigned'
+    if (eventType === 'task_completed') return 'task_completed'
     return 'created'
   }
 
