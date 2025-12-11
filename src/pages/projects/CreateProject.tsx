@@ -686,6 +686,29 @@ export default function CreateProject() {
     setShowBlockForm(true)
   }
 
+  const handleAddBlockAndClose = () => {
+    if (!validateBlockForm()) {
+      return
+    }
+    if (!hasFormChanges) {
+      setHasFormChanges(true)
+    }
+
+    const newBlock: CreateBlockData = {
+      name: blockForm.name.trim(),
+      number_of_plots: blockForm.number_of_plots,
+      grid_rows: blockForm.grid_rows,
+      grid_cols: blockForm.grid_cols,
+      plot_number_series_start: blockForm.plot_number_series_start?.trim() || undefined
+    }
+
+    const updatedBlocks = [...blocks, newBlock]
+    setBlocks(updatedBlocks)
+    resetBlockForm()
+    setBlockSectionError(null)
+    setShowBlockForm(false)
+  }
+
   const handleRemoveBlock = (index: number) => {
     if (!hasFormChanges) {
       setHasFormChanges(true)
@@ -1175,19 +1198,31 @@ export default function CreateProject() {
                       <div className="md:col-span-2 flex flex-wrap gap-3">
                         <button
                           type="button"
-                          onClick={handleAddBlock}
-                          className="px-5 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 cursor-pointer disabled:opacity-50"
-                          disabled={!formData.number_of_plots}
+                          onClick={handleAddBlockAndClose}
+                          className="px-5 py-2 bg-success text-white rounded-lg hover:bg-success-dark focus:outline-none focus:ring-2 focus:ring-success focus:ring-offset-2 transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          disabled={!formData.number_of_plots || formData.number_of_plots < 1}
                         >
-                          <i className="fas fa-plus mr-2"></i>
-                          Add Section
+                          <i className="fas fa-save mr-2"></i>
+                          Save & Close
                         </button>
                         <button
                           type="button"
-                          onClick={resetBlockForm}
-                          className="px-5 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 cursor-pointer"
+                          onClick={handleAddBlock}
+                          className="px-5 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          disabled={!formData.number_of_plots || formData.number_of_plots < 1}
                         >
-                          Reset
+                          <i className="fas fa-plus mr-2"></i>
+                          Save & Add Another
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            resetBlockForm()
+                            setShowBlockForm(false)
+                          }}
+                          className="px-5 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 focus:outline-none focus:ring-2 focus:ring-neutral-500 focus:ring-offset-2 transition-colors duration-200 cursor-pointer"
+                        >
+                          Cancel
                         </button>
                       </div>
                     </div>
