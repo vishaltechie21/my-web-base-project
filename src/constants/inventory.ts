@@ -76,4 +76,21 @@ export type QuotationHoldMetadata = {
   }>
 }
 
+export type QuotationHoldInfo = {
+  holdTill?: string
+  holdDate?: string
+}
+
+import type { Plot } from '../types/project'
+
+export type InventoryBlockSection = {
+  blockId: string
+  blockName: string
+  color: { border: string; bg: string; dot: string; dotOpacity?: string; name: string }
+  columns: number
+  rows: number
+  cells: Array<{ plot: Plot | null }>
+  totalSlots: number
+  actualUnits: number
+}
 

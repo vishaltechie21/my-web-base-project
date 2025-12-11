@@ -3,12 +3,7 @@ import { supabase } from '../../supabase/lib/supabase'
 import type { ProjectWithPlots, Plot } from '../types/project'
 import type { CrmUserProfile } from '../types/user'
 import { ProjectService } from '../services/projectService'
-import type { QuotationHoldMetadata } from '../constants/inventory'
-
-type QuotationHoldInfo = {
-  holdTill?: string
-  holdDate?: string
-}
+import type { QuotationHoldMetadata, QuotationHoldInfo } from '../constants/inventory'
 
 /**
  * Hook for managing quotation hold information
