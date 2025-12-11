@@ -25,8 +25,6 @@ type InventoryFilterState = {
   soldToOperator: 'include' | 'exclude'
   holdBy: string[]
   holdByOperator: 'include' | 'exclude'
-  assignmentStatus: string[]
-  assignmentStatusOperator: 'include' | 'exclude'
   description: string
 }
 
@@ -130,16 +128,6 @@ export default function ProjectDetail() {
   const hasBlocks = blockCount > 0
   const showInventoryViewToggle = blockCount > 1
 
-  // Calculate plot distribution for conditional filter display
-  const plotDistribution = useMemo(() => {
-    if (!project?.plots) {
-      return { unassignedCount: 0, blockAssignedCount: 0 }
-    }
-    const unassignedCount = project.plots.filter(p => p.block_id === null || p.block_id === '').length
-    const blockAssignedCount = project.plots.filter(p => p.block_id !== null && p.block_id !== '').length
-    return { unassignedCount, blockAssignedCount }
-  }, [project?.plots])
-
   const inventoryFilterState = useMemo<InventoryFilterState>(() => {
     const includeBlocks: string[] = []
     const excludeBlocks: string[] = []
@@ -153,8 +141,6 @@ export default function ProjectDetail() {
     const soldTo: string[] = []
     let holdByOperator: 'include' | 'exclude' = 'include'
     const holdBy: string[] = []
-    let assignmentStatusOperator: 'include' | 'exclude' = 'include'
-    const assignmentStatus: string[] = []
     let description = ''
 
     inventoryFilters?.fieldFilters.forEach(filter => {
@@ -191,11 +177,6 @@ export default function ProjectDetail() {
         holdBy.push(...(filter.value as string[]))
       }
 
-      if (filter.field === 'assignment_status' && Array.isArray(filter.value)) {
-        assignmentStatusOperator = filter.operator
-        assignmentStatus.push(...(filter.value as string[]))
-      }
-
       if (filter.field === 'unit_description' && typeof filter.value === 'string') {
         description = filter.value.trim()
       }
@@ -214,8 +195,6 @@ export default function ProjectDetail() {
       soldToOperator,
       holdBy,
       holdByOperator,
-      assignmentStatus,
-      assignmentStatusOperator,
       description
     }
   }, [inventoryFilters])
@@ -408,24 +387,6 @@ export default function ProjectDetail() {
         const value = plot.hold_by || ''
         const match = inventoryFilterState.holdBy.includes(value)
         return inventoryFilterState.holdByOperator === 'exclude' ? !match : match
-      })
-    }
-
-    // Filter by assignment status (unassigned vs block-assigned)
-    if (inventoryFilterState.assignmentStatus.length > 0) {
-      plots = plots.filter(plot => {
-        const isUnassigned = plot.block_id === null || plot.block_id === ''
-        const isBlockAssigned = plot.block_id !== null && plot.block_id !== ''
-        
-        let match = false
-        if (inventoryFilterState.assignmentStatus.includes('Other') && isUnassigned) {
-          match = true
-        }
-        if (inventoryFilterState.assignmentStatus.includes('Block-Assigned') && isBlockAssigned) {
-          match = true
-        }
-        
-        return inventoryFilterState.assignmentStatusOperator === 'exclude' ? !match : match
       })
     }
 
@@ -902,10 +863,10 @@ export default function ProjectDetail() {
         'Status': 'Available',
         'Unit Location': 'Ground Floor',
         'Unit Description': 'Corner unit with garden view',
-        'Plot Size': '1200 sqft',
+        'Plot Size (sqft only)': '1200 sqft',
         'Width': '30',
         'Length': '40',
-        'Dimension Unit': 'FT',
+        'Dimension Unit (FT Only)': 'FT',
         'Price (Numeric)': '5000000',
         'Sold To': '',
         'Sold By': '',
@@ -919,10 +880,10 @@ export default function ProjectDetail() {
         'Status': 'Hold',
         'Unit Location': 'First Floor',
         'Unit Description': 'Premium unit with balcony',
-        'Plot Size': '1500 sqft',
+        'Plot Size (sqft only)': '1500 sqft',
         'Width': '30',
         'Length': '50',
-        'Dimension Unit': 'FT',
+        'Dimension Unit (FT Only)': 'FT',
         'Price (Numeric)': '6500000',
         'Sold To': '',
         'Sold By': '',
@@ -936,10 +897,10 @@ export default function ProjectDetail() {
         'Status': 'Sold',
         'Unit Location': 'Second Floor',
         'Unit Description': 'Spacious unit',
-        'Plot Size': '1800 sqft',
+        'Plot Size (sqft only)': '1800 sqft',
         'Width': '40',
         'Length': '45',
-        'Dimension Unit': 'FT',
+        'Dimension Unit (FT Only)': 'FT',
         'Price (Numeric)': '8000000',
         'Sold To': 'Jane Smith',
         'Sold By': 'Agent Name',
@@ -960,10 +921,10 @@ export default function ProjectDetail() {
       { wch: 15 }, // Status
       { wch: 25 }, // Unit Location
       { wch: 30 }, // Unit Description
-      { wch: 15 }, // Plot Size
+      { wch: 20 }, // Plot Size (sqft only)
       { wch: 12 }, // Width
       { wch: 12 }, // Length
-      { wch: 15 }, // Dimension Unit
+      { wch: 20 }, // Dimension Unit (FT Only)
       { wch: 15 }, // Price (Numeric)
       { wch: 25 }, // Sold To
       { wch: 20 }, // Sold By
@@ -1018,7 +979,7 @@ export default function ProjectDetail() {
             <li>For Hold/Strong Hold status, include Hold By and Hold Till</li>
           </ul>
           <p style="margin-top: 15px;"><strong>Required columns:</strong></p>
-          <p style="font-size: 12px; color: #666;">Unit Number, Block, Status, Price (Numeric), Unit Location, Unit Description, Plot Size, Width, Length, Dimension Unit, Sold To, Sold By, Hold By, Hold Till</p>
+          <p style="font-size: 12px; color: #666;">Unit Number, Block, Status, Price (Numeric), Unit Location, Unit Description, Plot Size (sqft only), Width, Length, Dimension Unit (FT Only), Sold To, Sold By, Hold By, Hold Till</p>
           <p style="font-size: 11px; color: #999; margin-top: 8px; font-style: italic;"><strong>Note:</strong> Grid Row and Grid Column are optional - they will be automatically assigned if left blank or omitted.</p>
           <p style="font-size: 11px; color: #e74c3c; margin-top: 8px; font-weight: bold;"><strong>Important:</strong> Plot Size must be in sqft format (e.g., "1200 sqft"). Dimension Unit must be "FT" (feet) only. Width × Length (in feet) must equal Plot Size (in sqft).</p>
         </div>
@@ -1395,10 +1356,14 @@ export default function ProjectDetail() {
       }
 
       // Validate Plot Size, Width, Length, and Dimension Unit
-      const plotSizeStr = String(row['Plot Size'] || '').trim()
+      // Support both "Plot Size" and "Plot Size (sqft only)" column names
+      const plotSizeStr = String((row['Plot Size'] || row['Plot Size (sqft only)']) || '').trim()
       const widthValue = row['Width'] ? parseFloat(String(row['Width'])) : null
       const lengthValue = row['Length'] ? parseFloat(String(row['Length'])) : null
-      const dimensionUnitStr = row['Dimension Unit'] ? String(row['Dimension Unit']).trim().toLowerCase() : null
+      // Support both "Dimension Unit" and "Dimension Unit (FT Only)" column names
+      const dimensionUnitStr = (row['Dimension Unit'] || row['Dimension Unit (FT Only)']) 
+        ? String(row['Dimension Unit'] || row['Dimension Unit (FT Only)']).trim().toLowerCase() 
+        : null
       
       // If any dimension field is provided, validate all
       if (plotSizeStr || widthValue !== null || lengthValue !== null || dimensionUnitStr) {
@@ -1456,10 +1421,12 @@ export default function ProjectDetail() {
           status,
           unit_location: String(row['Unit Location'] || '').trim() || null,
           unit_description: String(row['Unit Description'] || '').trim() || null,
-          plot_size: String(row['Plot Size'] || '').trim() || null,
+          plot_size: String((row['Plot Size'] || row['Plot Size (sqft only)']) || '').trim() || null,
           width: row['Width'] ? parseFloat(String(row['Width'])) : null,
           length: row['Length'] ? parseFloat(String(row['Length'])) : null,
-          dimension_unit: row['Dimension Unit'] ? String(row['Dimension Unit']).trim().toLowerCase() : null,
+          dimension_unit: (row['Dimension Unit'] || row['Dimension Unit (FT Only)']) 
+            ? String(row['Dimension Unit'] || row['Dimension Unit (FT Only)']).trim().toLowerCase() 
+            : null,
           price,
           sold_to: status === 'sold' ? String(row['Sold To'] || '').trim() || null : null,
           sold_by: status === 'sold' ? String(row['Sold By'] || '').trim() || null : null,
@@ -1496,7 +1463,9 @@ export default function ProjectDetail() {
         plot_size: String(row['Plot Size'] || '').trim() || null,
         width: row['Width'] ? parseFloat(String(row['Width'])) : null,
         length: row['Length'] ? parseFloat(String(row['Length'])) : null,
-        dimension_unit: row['Dimension Unit'] ? String(row['Dimension Unit']).trim().toLowerCase() : null,
+        dimension_unit: (row['Dimension Unit'] || row['Dimension Unit (FT Only)']) 
+          ? String(row['Dimension Unit'] || row['Dimension Unit (FT Only)']).trim().toLowerCase() 
+          : null,
         price,
         sold_to: status === 'sold' ? String(row['Sold To'] || '').trim() || null : null,
         sold_by: status === 'sold' ? String(row['Sold By'] || '').trim() || null : null,
@@ -2007,7 +1976,6 @@ export default function ProjectDetail() {
               userId={profile?.id || ''}
               organizationId={profile?.organization_id || undefined}
               projectId={project.id}
-              plotDistribution={plotDistribution}
               onApplyFilters={handleApplyInventoryFilters}
               onClearFilters={handleClearInventoryFilters}
               activeFilterCount={activeInventoryFiltersCount}
@@ -2252,7 +2220,7 @@ export default function ProjectDetail() {
           )}
 
           {/* Statistics Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 mb-6">
             <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default">
               <div className="flex items-center">
                 <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
@@ -2295,7 +2263,18 @@ export default function ProjectDetail() {
                 </div>
                 <div>
                   <p className="text-sm font-medium text-neutral-600">On Hold</p>
-                  <p className="text-2xl font-bold text-neutral-900">{(statusSummary.hold || 0) + (statusSummary.strong_hold || 0)}</p>
+                  <p className="text-2xl font-bold text-neutral-900">{statusSummary.hold || 0}</p>
+                </div>
+              </div>
+            </div>
+            <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default">
+              <div className="flex items-center">
+                <div className="w-12 h-12 rounded-xl flex items-center justify-center mr-4" style={{ backgroundColor: 'color-mix(in srgb, var(--color-chart-purple) 10%, transparent)' }}>
+                  <i className="fas fa-lock text-xl" style={{ color: 'var(--color-chart-purple)' }}></i>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-neutral-600">Strong Hold</p>
+                  <p className="text-2xl font-bold text-neutral-900">{statusSummary.strong_hold || 0}</p>
                 </div>
               </div>
             </div>
