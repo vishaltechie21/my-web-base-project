@@ -5,6 +5,6 @@ const API_BASE_URL =
   import.meta.env.VITE_API_BASE_URL ||
   (import.meta.env.DEV
     ? 'http://localhost:3002'
-    : 'https://maxpine-crm-66ng.onrender.com'); // Empty string = relative URLs for production (nginx handles routing)
+    : ''
 
 export { API_BASE_URL };
