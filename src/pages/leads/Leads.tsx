@@ -532,8 +532,9 @@ export default function Leads() {
           } else if (statusFilter === 'Contacted') {
             query = query.eq('status', 'Contacted')
           } else {
-            // Other statuses (not Not Contacted and not Contacted)
-            query = query.or('status.neq.Not Contacted,status.neq.Contacted,status.is.null')
+            // Other statuses: exclude 'Not Contacted' and 'Contacted'
+            query = query.or('status.is.null,status.neq.Not Contacted')
+              .or('status.is.null,status.neq.Contacted')
           }
           
           return query
@@ -628,7 +629,8 @@ export default function Leads() {
         } else if (statusFilter !== 'all' && statusFilter !== '') {
           if (statusFilter === 'Other') {
             query = query.or('is_deal.is.null,is_deal.eq.false')
-              .or('status.neq.Not Contacted,status.neq.Contacted,status.is.null')
+              .or('status.is.null,status.neq.Not Contacted')
+              .or('status.is.null,status.neq.Contacted')
           } else {
             query = query.eq('status', statusFilter)
               .or('is_deal.is.null,is_deal.eq.false')
@@ -650,6 +652,8 @@ export default function Leads() {
             query = query.or('lead_source.ilike.%google%,lead_source.ilike.%ads%')
           } else if (leadSourceFilter === 'Meta') {
             query = query.or('lead_source.ilike.%facebook%,lead_source.ilike.%meta%')
+          } else if (leadSourceFilter === 'Chat') {
+            query = query.or('lead_source.ilike.%manual%,lead_source.eq.Manual Entry,lead_source.eq.Cold Call,lead_source.eq.External Referral,lead_source.eq.Web Research')
           } else if (leadSourceFilter === 'Manual') {
             query = query.or('lead_source.ilike.%manual%,lead_source.eq.Cold Call,lead_source.eq.External Referral,lead_source.eq.Web Research')
           } else if (leadSourceFilter === 'Import Lead') {
@@ -814,6 +818,14 @@ export default function Leads() {
           leadSourceLower.includes('facebook') ||
           leadSourceLower.includes('meta')
         )) ||
+        (leadSourceFilter === 'Chat' && (
+          leadSourceLower === 'manual' ||
+          leadSourceLower === 'manual entry' ||
+          leadSourceLower === 'cold call' ||
+          leadSourceLower === 'external referral' ||
+          leadSourceLower === 'web research' ||
+          leadSourceLower.includes('manual')
+        )) ||
         (leadSourceFilter === 'Manual' && (
           leadSourceLower === 'manual' ||
           leadSourceLower === 'manual entry' ||
@@ -881,7 +893,14 @@ export default function Leads() {
                 } else if (sourceValue === 'Meta') {
                   return (fieldValue as string)?.toLowerCase().includes('facebook') || (fieldValue as string)?.toLowerCase().includes('meta')
                 } else if (sourceValue === 'Chat') {
-                  return (fieldValue as string)?.toLowerCase().includes('chat') || (fieldValue as string)?.toLowerCase().includes('live chat')
+                  // Chat filter maps to Manual Entry and Manual leads
+                  const fieldValueLower = (fieldValue as string)?.toLowerCase() || ''
+                  return fieldValueLower === 'manual' ||
+                    fieldValueLower === 'manual entry' ||
+                    fieldValueLower === 'cold call' ||
+                    fieldValueLower === 'external referral' ||
+                    fieldValueLower === 'web research' ||
+                    fieldValueLower.includes('manual')
                 } else if (sourceValue === 'Import Lead') {
                   return (fieldValue as string)?.toLowerCase().includes('import') || (fieldValue as string)?.toLowerCase().includes('upload')
                   } else if (sourceValue === 'IVR Incoming') {

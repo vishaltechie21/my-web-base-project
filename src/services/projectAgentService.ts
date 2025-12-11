@@ -393,5 +393,64 @@ export class ProjectAgentService {
       throw error
     }
   }
+
+  /**
+   * Check if an agent is assigned via assignment rules or to any project
+   * Returns true if the agent cannot be removed/unchecked
+   */
+  static async isAgentProtected(agentId: string): Promise<{
+    isProtected: boolean
+    reason: 'rule' | 'project' | null
+    details?: {
+      ruleIds?: string[]
+      projectIds?: string[]
+    }
+  }> {
+    try {
+      // Check if agent is assigned to any assignment rule
+      const { data: ruleAssignments, error: ruleError } = await supabase
+        .from('assignment_rule_agents')
+        .select('rule_id')
+        .eq('agent_id', agentId)
+        .eq('is_active', true)
+
+      if (ruleError) {
+        console.error('Error checking rule assignments:', ruleError)
+        // Continue to check projects even if this fails
+      }
+
+      // Check if agent is assigned to any project
+      const { data: projectAssignments, error: projectError } = await supabase
+        .from('project_agents')
+        .select('project_id')
+        .eq('agent_id', agentId)
+        .eq('is_active', true)
+
+      if (projectError) {
+        console.error('Error checking project assignments:', projectError)
+        // Continue with rule check results
+      }
+
+      const hasRuleAssignments = !!(ruleAssignments && ruleAssignments.length > 0)
+      const hasProjectAssignments = !!(projectAssignments && projectAssignments.length > 0)
+      const isProtected = hasRuleAssignments || hasProjectAssignments
+
+      return {
+        isProtected,
+        reason: hasRuleAssignments ? 'rule' : hasProjectAssignments ? 'project' : null,
+        details: {
+          ruleIds: ruleAssignments?.map(r => r.rule_id) || [],
+          projectIds: projectAssignments?.map(p => p.project_id) || []
+        }
+      }
+    } catch (error) {
+      console.error('Error in isAgentProtected:', error)
+      // Return false on error to allow removal (fail-safe)
+      return {
+        isProtected: false,
+        reason: null
+      }
+    }
+  }
 }
 
