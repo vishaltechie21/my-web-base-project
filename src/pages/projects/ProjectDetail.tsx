@@ -4,80 +4,23 @@ import { useProfile } from '../../hooks/useProfile'
 import { ProjectService } from '../../services/projectService'
 import type { ProjectWithPlots, Plot, Block } from '../../types/project'
 import PlotDetailsModal from '../../components/PlotDetailsModal'
-import ZohoStyleFilterPanel, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
+import ZohoStyleFilterPanel, { type ZohoFilterData } from '../../components/filters/FilterSlidebar'
 import PlotDistributionIndicator from '../../components/PlotDistributionIndicator'
 import Swal from 'sweetalert2'
 import { supabase } from '../../../supabase/lib/supabase'
-import { formatDatePreserveInput } from '../../utils/dateFormat'
 import UnitStatusPieChart from '../../components/UnitStatusPieChart'
 import * as XLSX from 'xlsx'
-
-type InventoryFilterState = {
-  includeBlocks: string[]
-  excludeBlocks: string[]
-  statuses: string[]
-  statusOperator: 'include' | 'exclude'
-  plotSizes: string[]
-  plotSizeOperator: 'include' | 'exclude'
-  soldBy: string[]
-  soldByOperator: 'include' | 'exclude'
-  soldTo: string[]
-  soldToOperator: 'include' | 'exclude'
-  holdBy: string[]
-  holdByOperator: 'include' | 'exclude'
-  description: string
-}
-
-// Plot status colors mapping
-const PLOT_STATUS_COLORS: Record<string, { bg: string; text: string; border: string }> = {
-  available: {
-    bg: 'bg-success',
-    text: 'text-white',
-    border: 'border-success'
-  },
-  sold: {
-    bg: 'bg-error',
-    text: 'text-white',
-    border: 'border-error'
-  },
-  hold: {
-    bg: 'bg-warning',
-    text: 'text-white',
-    border: 'border-warning'
-  },
-  strong_hold: {
-    bg: 'bg-chart-purple',
-    text: 'text-white',
-    border: 'border-chart-purple'
-  }
-}
-
-const STATUS_COLOR_TOKENS: Record<string, string> = {
-  available: 'var(--color-success)',
-  sold: 'var(--color-error)',
-  hold: 'var(--color-warning)',
-  strong_hold: 'var(--color-chart-purple)',
-  empty: 'var(--color-gray-200)'
-}
-
-const PLOT_BOX_SIZE_PX = 48
-const GRID_GAP_PX = 12
-
-// Status labels for display
-const STATUS_LABELS: Record<string, string> = {
-  empty: 'Empty',
-  available: 'Available',
-  sold: 'Sold',
-  hold: 'Hold',
-  strong_hold: 'Strong Hold'
-}
-
-const BLOCK_COLOR_FALLBACK = {
-  border: 'border-neutral-300',
-  bg: 'bg-neutral-50',
-  dot: 'bg-neutral-400',
-  name: 'Units'
-}
+import { PLOT_STATUS_COLORS, STATUS_COLOR_TOKENS, PLOT_BOX_SIZE_PX, GRID_GAP_PX, STATUS_LABELS, BLOCK_COLOR_FALLBACK } from '../../constants/inventory'
+import { useInventoryFilters } from '../../hooks/useInventoryFilters'
+import { useQuotationHolds } from '../../hooks/useQuotationHolds'
+import { getPlotTooltipContent } from '../../utils/plotTooltips'
+import { getBackNavigationUrl } from '../../utils/navigation'
+import { calculateGridDimensions } from '../../utils/gridCalculations'
+import { formatDatePreserveInput } from '../../utils/dateFormat'
+import PlotBox from '../../components/projects/ProjectDetail/PlotBox'
+import PlotBoxWithBlockMarker from '../../components/projects/ProjectDetail/PlotBoxWithBlockMarker'
+import BlockTabs from '../../components/projects/ProjectDetail/BlockTabs'
+import InventoryStatistics from '../../components/projects/ProjectDetail/InventoryStatistics'
 
 type InventoryBlockSection = {
   blockId: string
@@ -88,17 +31,6 @@ type InventoryBlockSection = {
   cells: Array<{ plot: Plot | null }>
   totalSlots: number
   actualUnits: number
-}
-
-type QuotationHoldMetadata = {
-  expiry_date?: string
-  selected_unit_ids?: string[]
-  units_on_hold?: Array<{
-    id: string
-    plot_number?: string
-    status?: string
-    hold_by?: string
-  }>
 }
 
 export default function ProjectDetail() {
@@ -121,111 +53,19 @@ export default function ProjectDetail() {
   const [showInventoryFilters, setShowInventoryFilters] = useState(false)
   const [inventoryViewMode, setInventoryViewMode] = useState<'grid' | 'list'>('grid')
   const gridContainerRef = useRef<HTMLDivElement>(null)
-  const [quotationHoldInfoMap, setQuotationHoldInfoMap] = useState<Record<string, { holdTill?: string; holdDate?: string }>>({})
 
   // Get blocks and determine if project has blocks
   const blockCount = project?.blocks?.length ?? 0
   const hasBlocks = blockCount > 0
   const showInventoryViewToggle = blockCount > 1
 
-  const inventoryFilterState = useMemo<InventoryFilterState>(() => {
-    const includeBlocks: string[] = []
-    const excludeBlocks: string[] = []
-    let statusOperator: 'include' | 'exclude' = 'include'
-    let plotSizeOperator: 'include' | 'exclude' = 'include'
-    const statuses: string[] = []
-    const plotSizes: string[] = []
-    let soldByOperator: 'include' | 'exclude' = 'include'
-    const soldBy: string[] = []
-    let soldToOperator: 'include' | 'exclude' = 'include'
-    const soldTo: string[] = []
-    let holdByOperator: 'include' | 'exclude' = 'include'
-    const holdBy: string[] = []
-    let description = ''
-
-    inventoryFilters?.fieldFilters.forEach(filter => {
-      if (filter.field === 'block_id' && Array.isArray(filter.value)) {
-        if (filter.operator === 'exclude') {
-          excludeBlocks.push(...(filter.value as string[]))
-        } else {
-          includeBlocks.push(...(filter.value as string[]))
-        }
-      }
-
-      if (filter.field === 'status' && Array.isArray(filter.value)) {
-        statusOperator = filter.operator
-        statuses.push(...(filter.value as string[]))
-      }
-
-      if (filter.field === 'plot_size' && Array.isArray(filter.value)) {
-        plotSizeOperator = filter.operator
-        plotSizes.push(...(filter.value as string[]))
-      }
-
-      if (filter.field === 'sold_by' && Array.isArray(filter.value)) {
-        soldByOperator = filter.operator
-        soldBy.push(...(filter.value as string[]))
-      }
-
-      if (filter.field === 'sold_to' && Array.isArray(filter.value)) {
-        soldToOperator = filter.operator
-        soldTo.push(...(filter.value as string[]))
-      }
-
-      if (filter.field === 'hold_by' && Array.isArray(filter.value)) {
-        holdByOperator = filter.operator
-        holdBy.push(...(filter.value as string[]))
-      }
-
-      if (filter.field === 'unit_description' && typeof filter.value === 'string') {
-        description = filter.value.trim()
-      }
-    })
-
-    return {
-      includeBlocks,
-      excludeBlocks,
-      statuses,
-      statusOperator,
-      plotSizes,
-      plotSizeOperator,
-      soldBy,
-      soldByOperator,
-      soldTo,
-      soldToOperator,
-      holdBy,
-      holdByOperator,
-      description
-    }
-  }, [inventoryFilters])
-
-  const { activeCount: activeInventoryFiltersCount, activeLabels: activeInventoryFilterLabels } = useMemo(() => {
-    if (!inventoryFilters?.fieldFilters) {
-      return { activeCount: 0, activeLabels: [] as string[] }
-    }
-
-    const activeFilters = inventoryFilters.fieldFilters.filter((filter: FieldFilter) => {
-      if (filter.type === 'multiselect') {
-        return Array.isArray(filter.value) && filter.value.length > 0
-      }
-      if (filter.type === 'daterange' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
-        return Boolean(filter.value.from || filter.value.to)
-      }
-      if (filter.type === 'number') {
-        return typeof filter.value === 'number' && filter.value > 0
-      }
-      return Boolean(filter.value)
-    })
-
-    return {
-      activeCount: activeFilters.length,
-      activeLabels: activeFilters.map(filter => filter.label ?? filter.field)
-    }
-  }, [inventoryFilters])
-
-  const activeInventoryFiltersLabel = activeInventoryFilterLabels.length > 0
-    ? activeInventoryFilterLabels.join(', ')
-    : 'Status'
+  // Use extracted hooks
+  const {
+    inventoryFilterState,
+    activeInventoryFiltersCount,
+    activeInventoryFilterLabels,
+    activeInventoryFiltersLabel
+  } = useInventoryFilters(inventoryFilters)
 
   // Set default selected block on project load
   useEffect(() => {
@@ -445,97 +285,17 @@ export default function ProjectDetail() {
 
   useEffect(() => {
     if (id && profile && !profileLoading) {
-      fetchProject()
+      void fetchProject()
     }
   }, [id, profile, profileLoading, fetchProject])
 
+  // Use quotation holds hook (after fetchProject is defined)
+  const { quotationHoldInfoMap } = useQuotationHolds(project, profile, fetchProject)
+
   // Helper function to get back navigation URL with organization parameter preserved
-  const getBackNavigationUrl = useCallback(() => {
-    // Check if organization param exists in current URL
-    const organizationParam = searchParams.get('organization')
-    
-    // If we're an administrator and have organization param, preserve it
-    if (profile?.role === 'administrator') {
-      if (organizationParam) {
-        return `/projects?organization=${organizationParam}`
-      }
-      // Fallback: use project's organization_id if available
-      if (project?.organization_id) {
-        return `/projects?organization=${project.organization_id}`
-      }
-    }
-    
-    // For non-administrators, just go back to projects
-    return '/projects'
+  const backNavigationUrl = useMemo(() => {
+    return getBackNavigationUrl(searchParams, profile, project)
   }, [searchParams, profile, project])
-
-  // Listen for quotation expiry events to refresh project data
-  useEffect(() => {
-    const handleQuotationExpired = () => {
-      // Refresh project data when units are released due to quotation expiry
-      if (id && profile) {
-        void fetchProject()
-      }
-    }
-
-    window.addEventListener('quotationExpired', handleQuotationExpired)
-    return () => {
-      window.removeEventListener('quotationExpired', handleQuotationExpired)
-    }
-  }, [id, profile, fetchProject])
-
-  const releaseExpiredHoldUnits = useCallback(async () => {
-    if (!project || !profile) {
-      return
-    }
-
-    const today = new Date()
-    today.setHours(0, 0, 0, 0)
-    const todayStr = today.toISOString().slice(0, 10)
-
-    const expiredPlots = project.plots.filter(plot => {
-      if (!(plot.status === 'hold' || plot.status === 'strong_hold')) {
-        return false
-      }
-      const holdInfo = quotationHoldInfoMap[plot.id]
-      const holdSource = plot.hold_valid_till || holdInfo?.holdTill
-      if (!holdSource) {
-        return false
-      }
-      const holdDateStr =
-        typeof holdSource === 'string'
-          ? holdSource.slice(0, 10)
-          : new Date(holdSource).toISOString().slice(0, 10)
-      return holdDateStr < todayStr
-    })
-
-    if (!expiredPlots.length) {
-      return
-    }
-
-    try {
-      await Promise.all(
-        expiredPlots.map(plot =>
-          ProjectService.updatePlot(
-            plot.id,
-            {
-              status: 'available',
-              hold_by: null,
-              hold_valid_till: null
-            },
-            profile
-          )
-        )
-      )
-      fetchProject()
-    } catch (err) {
-      console.error('Failed to auto-release expired holds:', err)
-    }
-  }, [project, profile, fetchProject, quotationHoldInfoMap])
-
-  useEffect(() => {
-    void releaseExpiredHoldUnits()
-  }, [releaseExpiredHoldUnits])
 
   const handlePlotClick = (gridRow: number, gridCol: number) => {
     if (!project) return
@@ -598,90 +358,6 @@ export default function ProjectDetail() {
     setShowPlotModal(true)
   }
 
-  const loadQuotationHoldExpiries = useCallback(async () => {
-    if (!project?.plots?.length) {
-      setQuotationHoldInfoMap({})
-      return
-    }
-
-    try {
-      const relevantPlotIds = new Set(project.plots.map(plot => plot.id))
-      const today = new Date()
-
-      const { data, error } = await supabase
-        .from('timeline_events')
-        .select(`
-          id,
-          event_date,
-          metadata,
-          lead_id,
-          leads!inner (
-            id,
-            deal_stage,
-            is_deal
-          )
-        `)
-        .eq('title', 'Deal Stage Changed to Quotation')
-        .eq('leads.is_deal', true)
-        .eq('leads.deal_stage', 'Quotation')
-
-      if (error || !data) {
-        console.error('Failed to load quotation hold expiries:', error)
-        setQuotationHoldInfoMap({})
-        return
-      }
-
-      const nextMap: Record<string, { holdTill?: string; holdDate?: string }> = {}
-
-      data.forEach(event => {
-        const metadata = (event.metadata ?? null) as QuotationHoldMetadata | null
-        const expiryDate = metadata?.expiry_date
-        const holdDateString = event.event_date ? event.event_date.slice(0, 10) : undefined
-
-        let holdTillValue: string | undefined
-        if (expiryDate) {
-          const expiry = new Date(expiryDate)
-          if (!Number.isNaN(expiry.getTime()) && expiry >= today) {
-            holdTillValue = expiryDate
-          }
-        }
-
-        const unitsOnHold = metadata?.units_on_hold ?? []
-
-        if (unitsOnHold.length > 0) {
-          unitsOnHold.forEach(unit => {
-            if (unit.id && relevantPlotIds.has(unit.id)) {
-              nextMap[unit.id] = {
-                holdTill: holdTillValue,
-                holdDate: holdDateString
-              }
-            }
-          })
-          return
-        }
-
-        if (Array.isArray(metadata?.selected_unit_ids)) {
-          metadata.selected_unit_ids.forEach(unitId => {
-            if (unitId && relevantPlotIds.has(unitId)) {
-              nextMap[unitId] = {
-                holdTill: holdTillValue,
-                holdDate: holdDateString
-              }
-            }
-          })
-        }
-      })
-
-      setQuotationHoldInfoMap(nextMap)
-    } catch (err) {
-      console.error('Unexpected error loading quotation holds:', err)
-      setQuotationHoldInfoMap({})
-    }
-  }, [project])
-
-  useEffect(() => {
-    void loadQuotationHoldExpiries()
-  }, [loadQuotationHoldExpiries])
 
   const handlePlotSaved = () => {
     setShowPlotModal(false)
@@ -1764,9 +1440,9 @@ export default function ProjectDetail() {
       }
     } else {
       // Calculate grid dimensions for project without blocks
-      const numPlots = project.number_of_plots
-      maxRows = Math.ceil(Math.sqrt(numPlots))
-      maxCols = Math.ceil(numPlots / maxRows)
+      const { rows, cols } = calculateGridDimensions(project.number_of_plots)
+      maxRows = rows
+      maxCols = cols
     }
 
     // Create set of occupied positions
@@ -1791,54 +1467,9 @@ export default function ProjectDetail() {
     throw new Error('No available grid positions found')
   }
 
-  const getPlotTooltipContent = (plot: Plot | null): string => {
-    if (!plot) return 'Click to add unit details'
-    
-    let content = `Unit: ${plot.plot_number}\nStatus: ${STATUS_LABELS[plot.status]}`
-    if (plot.unit_location) content += `\nLocation: ${plot.unit_location}`
-    if (plot.unit_description) content += `\nDescription: ${plot.unit_description}`
-    if (plot.plot_size) content += `\nSize: ${plot.plot_size}`
-    
-    // Add dimensions if available (width × length)
-    if (plot.width && plot.length && plot.dimension_unit) {
-      const widthFormatted = Number(plot.width).toLocaleString('en-IN', {
-        maximumFractionDigits: 2,
-        minimumFractionDigits: plot.width % 1 === 0 ? 0 : 2
-      })
-      const lengthFormatted = Number(plot.length).toLocaleString('en-IN', {
-        maximumFractionDigits: 2,
-        minimumFractionDigits: plot.length % 1 === 0 ? 0 : 2
-      })
-      content += `\nDimensions: ${widthFormatted} ${plot.dimension_unit.toUpperCase()} × ${lengthFormatted} ${plot.dimension_unit.toUpperCase()}`
-    }
-    
-    if (plot.price) content += `\nPrice: ₹${Number(plot.price).toLocaleString('en-IN')}`
-    if (plot.sold_to) content += `\nSold To: ${plot.sold_to}`
-    if (plot.sold_by) content += `\nSold By: ${plot.sold_by}`
-    const holdInfo = quotationHoldInfoMap[plot.id]
-    const holdExpiry = plot.hold_valid_till || holdInfo?.holdTill
-    const holdDate = holdInfo?.holdDate
-    const isHoldStatus = plot.status === 'hold' || plot.status === 'strong_hold'
-    if (isHoldStatus) {
-      if (plot.hold_by) {
-        content += `\nHold By: ${plot.hold_by}`
-      }
-      if (holdDate) {
-        content += `\nHold Date: ${formatDatePreserveInput(holdDate)}`
-      }
-      if (holdExpiry) {
-        const formattedExpiry = formatDatePreserveInput(holdExpiry)
-        content += `\nHold Till: ${formattedExpiry}`
-      }
-    }
-    
-    // Add note for sold plots that they're not editable
-    if (plot.status === 'sold') {
-      content += `\n\nNote: This unit is sold and cannot be edited`
-    }
-    
-    return content
-  }
+  const getPlotTooltip = useCallback((plot: Plot | null): string => {
+    return getPlotTooltipContent(plot, quotationHoldInfoMap)
+  }, [quotationHoldInfoMap])
 
   const isPlotEditable = (plot: Plot | null): boolean => {
     if (profile?.role === 'administrator') return false
@@ -1864,7 +1495,7 @@ export default function ProjectDetail() {
   }, [hasBlocks, inventoryViewMode, activeBlock, project])
 
   const statusSummary = useMemo(() => {
-    const summary: Record<string, number> = {
+    const summary = {
       empty: 0,
       available: 0,
       hold: 0,
@@ -1874,7 +1505,10 @@ export default function ProjectDetail() {
     
     // Count actual plots by status
     filteredPlots.forEach(plot => {
-      summary[plot.status] = (summary[plot.status] || 0) + 1
+      if (plot.status === 'available') summary.available++
+      else if (plot.status === 'hold') summary.hold++
+      else if (plot.status === 'strong_hold') summary.strong_hold++
+      else if (plot.status === 'sold') summary.sold++
     })
     
     // Calculate empty units = total slots - actual plots
@@ -1896,8 +1530,7 @@ export default function ProjectDetail() {
     if (total <= 0) {
       return { rows: 0, cols: 0, total: 0 }
     }
-    const rows = Math.ceil(Math.sqrt(total))
-    const cols = Math.ceil(total / rows)
+    const { rows, cols } = calculateGridDimensions(total)
     return { rows, cols, total }
   }, [activeBlock, project])
 
@@ -1993,7 +1626,7 @@ export default function ProjectDetail() {
               <div className="flex items-center">
                 <button
                   type="button"
-                  onClick={() => navigate(getBackNavigationUrl())}
+                  onClick={() => navigate(backNavigationUrl, { state: { fromProjectDetail: true } })}
                   className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
                   title="Back to Projects"
                 >
@@ -2121,53 +1754,13 @@ export default function ProjectDetail() {
 
           {/* Block Tabs - Show if project has blocks OR has units in "Other" */}
           {(hasBlocks || (project?.plots && project.plots.some(p => p.block_id === null))) && inventoryViewMode === 'grid' && (
-            <div className="mb-6 bg-background-secondary rounded-lg shadow-lg border border-neutral-200">
-              <div className="px-6 pt-4">
-                <div className="flex border-b border-neutral-200 overflow-x-auto">
-                  {/* Regular blocks */}
-                  {project.blocks.map((block) => (
-                    <button
-                      key={block.id}
-                      type="button"
-                      disabled={isBlockInteractionDisabled}
-                      onClick={() => setSelectedBlockId(block.id)}
-                      title={isBlockInteractionDisabled ? 'Block selection is controlled by filters or view mode' : undefined}
-                      className={`px-6 py-3 font-medium transition-colors whitespace-nowrap flex items-center gap-2 ${
-                        selectedBlockId === block.id
-                          ? 'border-b-2 border-primary text-primary'
-                          : 'text-neutral-500 hover:text-neutral-700 border-b-2 border-transparent'
-                      } ${isBlockInteractionDisabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
-                    >
-                      <i className="fas fa-th-large"></i>
-                      {block.name}
-                      <span className="text-xs ml-1">({block.number_of_plots} units)</span>
-                    </button>
-                  ))}
-                  
-                  {/* "Other" block tab - show if there are units with block_id = null */}
-                  {project?.plots && project.plots.some(p => p.block_id === null) && (
-                    <button
-                      key="other"
-                      type="button"
-                      disabled={isBlockInteractionDisabled}
-                      onClick={() => setSelectedBlockId('other')}
-                      title={isBlockInteractionDisabled ? 'Block selection is controlled by filters or view mode' : undefined}
-                      className={`px-6 py-3 font-medium transition-colors whitespace-nowrap flex items-center gap-2 ${
-                        selectedBlockId === 'other'
-                          ? 'border-b-2 border-primary text-primary'
-                          : 'text-neutral-500 hover:text-neutral-700 border-b-2 border-transparent'
-                      } ${isBlockInteractionDisabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
-                    >
-                      <i className="fas fa-folder"></i>
-                      Other
-                      <span className="text-xs ml-1">
-                        ({project.plots.filter(p => p.block_id === null).length} units)
-                      </span>
-                    </button>
-                  )}
-                </div>
-              </div>
-            </div>
+            <BlockTabs
+              blocks={project.blocks || []}
+              selectedBlockId={selectedBlockId}
+              onSelectBlock={setSelectedBlockId}
+              isDisabled={isBlockInteractionDisabled}
+              plots={project.plots || []}
+            />
           )}
 
           {/* Active Filters Chip */}
@@ -2220,76 +1813,7 @@ export default function ProjectDetail() {
           )}
 
           {/* Statistics Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 mb-6">
-            <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default">
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-cube text-xl text-primary"></i>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">Total Units</p>
-                  <p className="text-2xl font-bold text-neutral-900">
-                    {(statusSummary.empty || 0) + (statusSummary.available || 0) + (statusSummary.hold || 0) + (statusSummary.strong_hold || 0) + (statusSummary.sold || 0)}
-                  </p>
-                </div>
-              </div>
-            </div>
-            <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default">
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-neutral-300/10 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-square text-xl text-neutral-400"></i>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">Empty</p>
-                  <p className="text-2xl font-bold text-neutral-900">{statusSummary.empty || 0}</p>
-                </div>
-              </div>
-            </div>
-            <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default">
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-circle-check text-xl text-success"></i>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">Available</p>
-                  <p className="text-2xl font-bold text-neutral-900">{statusSummary.available || 0}</p>
-                </div>
-              </div>
-            </div>
-            <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default">
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-warning/10 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-clock text-xl text-warning"></i>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">On Hold</p>
-                  <p className="text-2xl font-bold text-neutral-900">{statusSummary.hold || 0}</p>
-                </div>
-              </div>
-            </div>
-            <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default">
-              <div className="flex items-center">
-                <div className="w-12 h-12 rounded-xl flex items-center justify-center mr-4" style={{ backgroundColor: 'color-mix(in srgb, var(--color-chart-purple) 10%, transparent)' }}>
-                  <i className="fas fa-lock text-xl" style={{ color: 'var(--color-chart-purple)' }}></i>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">Strong Hold</p>
-                  <p className="text-2xl font-bold text-neutral-900">{statusSummary.strong_hold || 0}</p>
-                </div>
-              </div>
-            </div>
-            <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default">
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-error/10 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-check-circle text-xl text-error"></i>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">Units Sold</p>
-                  <p className="text-2xl font-bold text-neutral-900">{statusSummary.sold || 0}</p>
-                </div>
-              </div>
-            </div>
-          </div>
+          <InventoryStatistics statusSummary={statusSummary} />
 
           {inventoryViewMode === 'grid' ? (
             <div className="grid gap-6 lg:grid-cols-3">
@@ -2347,7 +1871,7 @@ export default function ProjectDetail() {
                         statusColors={statusColors}
                         isEditable={isEditable}
                         onClick={() => handlePlotClick(gridRow, gridCol)}
-                        tooltipContent={getPlotTooltipContent(plot)}
+                        tooltipContent={getPlotTooltip(plot)}
                       />
                     )
                   })}
@@ -2370,7 +1894,7 @@ export default function ProjectDetail() {
                 onSelectEmptySlot={handleEmptySlotSelection}
                 blockNameMap={blockNameMap}
                 blocks={project.blocks}
-                getPlotTooltipContent={getPlotTooltipContent}
+                getPlotTooltipContent={getPlotTooltip}
                 isPlotEditable={isPlotEditable}
               />
             </>
@@ -2736,7 +2260,7 @@ const InventoryListView = memo(function InventoryListView({
                       isEditable={editable}
                       onClick={handleCellSelect}
                       tooltipContent={
-                        plot ? getPlotTooltipContent?.(plot) ?? '' : `Empty slot • ${section.blockName}`
+                        plot ? (getPlotTooltipContent?.(plot) ?? '') : `Empty slot • ${section.blockName}`
                       }
                       blockColor={section.color}
                       blockNameMap={blockNameMap}
@@ -2752,233 +2276,3 @@ const InventoryListView = memo(function InventoryListView({
   )
 })
 
-// Plot box used in the unified grid with block marker indicator
-const PlotBoxWithBlockMarker = memo(function PlotBoxWithBlockMarker({
-  isEmpty,
-  plot,
-  statusColors,
-  isEditable,
-  onClick,
-  tooltipContent,
-  blockColor,
-  blockNameMap
-}: {
-  isEmpty: boolean
-  plot: Plot | null
-  statusColors: { bg: string; text: string; border: string } | null
-  isEditable: boolean
-  onClick: () => void
-  tooltipContent: string
-  blockColor: { border: string; bg: string; dot: string; dotOpacity?: string; name: string }
-  blockNameMap: Record<string, string>
-}) {
-  const [showTooltip, setShowTooltip] = useState(false)
-  const [tooltipPosition, setTooltipPosition] = useState({ top: 0, left: 0 })
-  const boxRef = useRef<HTMLDivElement>(null)
-
-  const updateTooltipPosition = () => {
-    if (boxRef.current) {
-      const rect = boxRef.current.getBoundingClientRect()
-      setTooltipPosition({
-        top: rect.top + window.scrollY,
-        left: rect.left + rect.width / 2
-      })
-    }
-  }
-
-  const handleMouseEnter = () => {
-    updateTooltipPosition()
-    setShowTooltip(true)
-  }
-
-  const handleMouseLeave = () => {
-    setShowTooltip(false)
-  }
-
-  return (
-    <>
-      <div
-        ref={boxRef}
-        onClick={isEditable ? onClick : undefined}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        className={`
-          aspect-square
-          transition-all
-          duration-200
-          flex
-          items-center
-          justify-center
-          relative
-          rounded-md
-          border-2
-          ${blockColor.border}
-          shadow-sm
-          ${isEditable
-            ? 'cursor-pointer hover:scale-[1.05] hover:z-10 hover:ring-2 hover:ring-primary/50 hover:shadow-md'
-            : 'cursor-not-allowed opacity-75'
-          }
-          ${isEmpty
-            ? `bg-neutral-50 ${blockColor.bg} hover:bg-neutral-100 border-dashed`
-            : statusColors
-              ? `${statusColors.bg} ${statusColors.text} border-solid`
-              : 'bg-white border-solid'
-          }
-        `}
-        title={
-          isEmpty
-            ? `${blockColor.name} • Empty slot`
-            : !isEditable
-              ? 'This unit is sold and cannot be edited'
-              : (blockNameMap[plot?.block_id || ''] || blockColor.name)
-        }
-        style={{
-          width: '60px',
-          height: '60px'
-        }}
-      >
-        {isEmpty ? (
-          <i className="fas fa-plus text-neutral-500 text-xs"></i>
-        ) : (
-          <>
-            <div className="flex flex-col items-center justify-center text-center leading-tight px-0.5">
-              <span className="text-xs font-bold tracking-wide">{plot?.plot_number}</span>
-              {plot?.status && (
-                <span className="text-[8px] font-semibold uppercase mt-0.5 opacity-90">
-                  {STATUS_LABELS[plot.status]?.substring(0, 3)}
-                </span>
-              )}
-            </div>
-            <div
-              className={`absolute top-0.5 right-0.5 w-2.5 h-2.5 rounded-full ${blockColor.dot} ${blockColor.dotOpacity || ''} border-2 border-white shadow`}
-              title={blockColor.name}
-            ></div>
-          </>
-        )}
-      </div>
-      {showTooltip && tooltipContent && typeof window !== 'undefined' && (
-        <div
-          className="fixed px-3 py-2 bg-neutral-800 text-white text-sm rounded-lg shadow-lg z-[10000] max-w-xs break-words whitespace-pre-line pointer-events-none"
-          style={{
-            top: `${tooltipPosition.top}px`,
-            left: `${tooltipPosition.left}px`,
-            transform: 'translate(-50%, -100%)',
-            marginTop: '-8px'
-          }}
-        >
-          <div className="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-neutral-800"></div>
-          {tooltipContent}
-          {plot && blockColor.name !== 'No Block' && (
-            <div className="mt-1 pt-1 border-t border-neutral-600 text-xs">
-              Block: {blockColor.name}
-            </div>
-          )}
-        </div>
-      )}
-    </>
-  )
-})
-// Plot Box Component - Memoized for performance
-const PlotBox = memo(function PlotBox({
-  isEmpty,
-  plot,
-  statusColors,
-  isEditable,
-  onClick,
-  tooltipContent
-}: {
-  isEmpty: boolean
-  plot: Plot | null
-  statusColors: { bg: string; text: string; border: string } | null
-  isEditable: boolean
-  onClick: () => void
-  tooltipContent: string
-}) {
-  const [showTooltip, setShowTooltip] = useState(false)
-  const [tooltipPosition, setTooltipPosition] = useState({ top: 0, left: 0 })
-  const boxRef = useRef<HTMLDivElement>(null)
-
-  const updateTooltipPosition = () => {
-    if (boxRef.current) {
-      const rect = boxRef.current.getBoundingClientRect()
-      setTooltipPosition({
-        top: rect.top + window.scrollY,
-        left: rect.left + rect.width / 2
-      })
-    }
-  }
-
-  const handleMouseEnter = () => {
-    // Show tooltip for all plots (including sold) and empty plots
-    updateTooltipPosition()
-    setShowTooltip(true)
-  }
-
-  const handleMouseLeave = () => {
-    setShowTooltip(false)
-  }
-
-  return (
-    <>
-      <div
-        ref={boxRef}
-        onClick={isEditable ? onClick : undefined}
-        onMouseEnter={handleMouseEnter}
-        onMouseLeave={handleMouseLeave}
-        className={`
-          aspect-square
-          transition-all
-          duration-200
-          flex
-          items-center
-          justify-center
-          relative
-          rounded
-          border
-          ${isEditable
-            ? 'cursor-pointer hover:scale-[1.02] hover:z-10 hover:ring-2 hover:ring-primary/40'
-            : 'cursor-not-allowed opacity-75'
-          }
-          ${isEmpty
-            ? 'bg-neutral-50 border-neutral-200 hover:bg-neutral-100'
-            : statusColors
-              ? `${statusColors.bg} ${statusColors.text} ${statusColors.border}`
-              : 'bg-white border-neutral-200'
-          }
-        `}
-        title={!isEditable ? 'This unit is sold and cannot be edited' : undefined}
-        style={{
-          width: PLOT_BOX_SIZE_PX,
-          height: PLOT_BOX_SIZE_PX
-        }}
-      >
-        {isEmpty ? (
-          <i className="fas fa-plus text-neutral-500 text-xs"></i>
-        ) : (
-          <div className="flex flex-col items-center justify-center text-center leading-tight px-1">
-            <span className="text-xs font-bold tracking-wide">{plot?.plot_number}</span>
-            {plot?.status && (
-              <span className="text-[8px] font-semibold uppercase mt-0.5 opacity-90">
-                {STATUS_LABELS[plot.status]}
-              </span>
-            )}
-          </div>
-        )}
-      </div>
-      {showTooltip && tooltipContent && typeof window !== 'undefined' && (
-        <div
-          className="fixed px-3 py-2 bg-neutral-800 text-white text-sm rounded-lg shadow-lg z-[10000] max-w-xs break-words whitespace-pre-line pointer-events-none"
-          style={{
-            top: `${tooltipPosition.top}px`,
-            left: `${tooltipPosition.left}px`,
-            transform: 'translate(-50%, -100%)',
-            marginTop: '-8px'
-          }}
-        >
-          <div className="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-neutral-800"></div>
-          {tooltipContent}
-        </div>
-      )}
-    </>
-  )
-})
