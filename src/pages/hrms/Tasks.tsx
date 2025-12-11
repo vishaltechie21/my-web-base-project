@@ -768,15 +768,27 @@ export default function Tasks() {
                             <div className="flex items-center">
                               <div className="flex-1 min-w-0">
                                 <div
-                                  className="font-medium text-neutral-900 truncate"
+                                  className="font-medium text-neutral-900 truncate cursor-help"
                                   title={task.title}
+                                  style={{
+                                    maxWidth: '300px',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap'
+                                  }}
                                 >
                                   {task.title}
                                 </div>
                                 {task.description && (
                                   <div
-                                    className="text-sm text-neutral-500 truncate mt-1"
+                                    className="text-sm text-neutral-500 truncate mt-1 cursor-help"
                                     title={task.description}
+                                    style={{
+                                      maxWidth: '300px',
+                                      overflow: 'hidden',
+                                      textOverflow: 'ellipsis',
+                                      whiteSpace: 'nowrap'
+                                    }}
                                   >
                                     {task.description}
                                   </div>
