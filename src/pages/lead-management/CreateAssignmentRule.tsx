@@ -45,6 +45,8 @@ export default function CreateAssignmentRule() {
   const [allSelectedAgents, setAllSelectedAgents] = useState<Agent[]>([]);
   const [excludedAgents, setExcludedAgents] = useState<string[]>([]); // Agents excluded even if under manager
   const [ruleErrors, setRuleErrors] = useState<{ rule_name?: string; description?: string }>({});
+  const [protectedAgentIds, setProtectedAgentIds] = useState<Set<string>>(new Set());
+  const [lockedAgentIds, setLockedAgentIds] = useState<Set<string>>(new Set()); // Agents that were saved with THIS rule and are permanently locked
 
   const navigateWithGuardRelease = useCallback(
     (target: To | number, options?: NavigateOptions) => {
@@ -250,9 +252,14 @@ export default function CreateAssignmentRule() {
       const agentIds = rule.assignment_rule_agents.map(agent => agent.agent_id);
       setSelectedIndividualAgents(agentIds);
       setSelectedManagers([]); // Reset managers for edit mode
+      
+      // Lock all agents that were previously saved with this rule
+      setLockedAgentIds(new Set(agentIds));
     } else {
       // Reset project ref when creating new rule
       previousProjectIdRef.current = null;
+      // Clear locked agents for new rule
+      setLockedAgentIds(new Set());
     }
   }, [rule]);
 
@@ -290,12 +297,19 @@ export default function CreateAssignmentRule() {
           if (agentsToAdd.length > 0) {
             setSelectedIndividualAgents(prev => [...prev, ...agentsToAdd]);
             
+            // Mark these agents as protected since they're from a project
+            setProtectedAgentIds(prev => {
+              const newSet = new Set(prev);
+              agentsToAdd.forEach(agentId => newSet.add(agentId));
+              return newSet;
+            });
+            
             // Show info message
             void Swal.fire({
               title: 'Agents Auto-Selected',
-              html: `${agentsToAdd.length} agent${agentsToAdd.length !== 1 ? 's' : ''} from this project ${agentsToAdd.length !== 1 ? 'have' : 'has'} been automatically added to the rule.`,
+              html: `${agentsToAdd.length} agent${agentsToAdd.length !== 1 ? 's' : ''} from this project ${agentsToAdd.length !== 1 ? 'have' : 'has'} been automatically added to the rule. These agents cannot be removed as they are assigned to the project.`,
               icon: 'info',
-              timer: 3000,
+              timer: 4000,
               showConfirmButton: false
             });
           }
@@ -346,6 +360,21 @@ export default function CreateAssignmentRule() {
       );
       setAllSelectedAgents(uniqueSelectedAgents);
 
+      // Check which agents are protected (assigned to projects)
+      // Agents assigned to ANY project should be protected from removal
+      const protectedSet = new Set<string>()
+      for (const agent of uniqueSelectedAgents) {
+        const protectionStatus = await ProjectAgentService.isAgentProtected(agent.id)
+        // Protect if assigned to projects (regardless of rule status)
+        // The reason might be 'rule' if agent is in both rule and project, so check details
+        if (protectionStatus.isProtected && 
+            (protectionStatus.reason === 'project' || 
+             (protectionStatus.details?.projectIds && protectionStatus.details.projectIds.length > 0))) {
+          protectedSet.add(agent.id)
+        }
+      }
+      setProtectedAgentIds(protectedSet)
+
       // Calculate total count (excluding excluded agents)
       const totalCount = uniqueSelectedAgents.filter(agent => !excludedAgents.includes(agent.id)).length;
       setTotalAgentCount(totalCount);
@@ -393,22 +422,49 @@ export default function CreateAssignmentRule() {
   const handleManagerToggle = async (managerId: string) => {
     const isDeselecting = selectedManagers.includes(managerId);
     
+    if (isDeselecting && profile?.organization_id) {
+      // Check if any agents from this manager are locked (saved with this rule)
+      const managerAgents = await RuleManagementService.getAgentsUnderManager(managerId);
+      const managerAgentIds = managerAgents.map(agent => agent.id);
+      const hasLockedAgents = managerAgentIds.some(id => lockedAgentIds.has(id));
+      
+      if (hasLockedAgents) {
+        await Swal.fire({
+          title: 'Cannot Remove Manager',
+          text: 'Some agents from this manager were saved with this rule and cannot be removed. Agents are permanently locked after saving.',
+          icon: 'warning',
+          confirmButtonText: 'OK'
+        });
+        return;
+      }
+      
+      // Clean up excluded agents that belong to that manager
+      setExcludedAgents(prev => prev.filter(id => !managerAgentIds.includes(id)));
+    }
+    
     setSelectedManagers(prev => {
       const newSelection = prev.includes(managerId)
         ? prev.filter(id => id !== managerId)
         : [...prev, managerId];
       return newSelection;
     });
-
-    // If deselecting a manager, clean up excluded agents that belong to that manager
-    if (isDeselecting && profile?.organization_id) {
-      const managerAgents = await RuleManagementService.getAgentsUnderManager(managerId);
-      const managerAgentIds = managerAgents.map(agent => agent.id);
-      setExcludedAgents(prev => prev.filter(id => !managerAgentIds.includes(id)));
-    }
   };
 
-  const handleIndividualAgentToggle = (agentId: string) => {
+  const handleIndividualAgentToggle = async (agentId: string) => {
+    const isDeselecting = selectedIndividualAgents.includes(agentId);
+    
+    // Prevent deselection if agent is locked (was saved with this rule)
+    if (isDeselecting && lockedAgentIds.has(agentId)) {
+      await Swal.fire({
+        title: 'Cannot Remove Agent',
+        text: 'This agent was saved with this rule and cannot be removed. Agents are permanently locked after saving.',
+        icon: 'warning',
+        confirmButtonText: 'OK'
+      });
+      return;
+    }
+    
+    // Allow free selection/deselection before saving (no protection check here)
     setSelectedIndividualAgents(prev => {
       const newSelection = prev.includes(agentId)
         ? prev.filter(id => id !== agentId)
@@ -418,19 +474,31 @@ export default function CreateAssignmentRule() {
   };
 
   // Handle agent toggle from preview section
-  const handlePreviewAgentToggle = (agentId: string, isFromManager: boolean, isIndividual: boolean) => {
+  const handlePreviewAgentToggle = async (agentId: string, isFromManager: boolean, isIndividual: boolean) => {
     const isCurrentlyExcluded = excludedAgents.includes(agentId);
     
     if (isCurrentlyExcluded) {
       // Re-checking: remove from excluded list
       setExcludedAgents(prev => prev.filter(id => id !== agentId));
     } else {
+      // Unchecking: check if agent is locked first (saved with this rule)
+      if (lockedAgentIds.has(agentId)) {
+        await Swal.fire({
+          title: 'Cannot Remove Agent',
+          text: 'This agent was saved with this rule and cannot be removed. Agents are permanently locked after saving.',
+          icon: 'warning',
+          confirmButtonText: 'OK'
+        });
+        return;
+      }
+      
+      // Allow free exclusion before saving (no protection check here)
       // Unchecking: add to excluded list
       setExcludedAgents(prev => [...prev, agentId]);
       
       // Also remove from individual selection if it was individually selected
       if (isIndividual) {
-        handleIndividualAgentToggle(agentId);
+        await handleIndividualAgentToggle(agentId);
       }
     }
   };
@@ -490,9 +558,25 @@ export default function CreateAssignmentRule() {
           !currentAgentIds.every(id => newAgentIds.includes(id));
 
         if (hasAgentChanges) {
-          // Remove agents not in selected list
+          // Remove agents not in selected list (but check protection first)
           for (const agentId of currentAgentIds) {
             if (!newAgentIds.includes(agentId)) {
+              // Check if agent is protected before removing
+              const protectionStatus = await ProjectAgentService.isAgentProtected(agentId);
+              // Protect if assigned to ANY project (check details in case reason is 'rule' but agent is also in project)
+              if (protectionStatus.isProtected && 
+                  (protectionStatus.reason === 'project' || 
+                   (protectionStatus.details?.projectIds && protectionStatus.details.projectIds.length > 0))) {
+                await Swal.fire({
+                  title: 'Cannot Remove Agent',
+                  text: `Agent is assigned to projects and cannot be removed from the rule. Please include this agent in your selection.`,
+                  icon: 'warning',
+                  confirmButtonText: 'OK'
+                });
+                setSubmitting(false);
+                setLoading(false);
+                return;
+              }
               await RuleManagementService.removeAgentFromRule(rule.id, agentId);
             }
           }
@@ -504,6 +588,9 @@ export default function CreateAssignmentRule() {
             }
           }
         }
+
+        // Lock all saved agents after successful save
+        setLockedAgentIds(new Set(finalAgentIds));
 
         await Swal.fire({
           title: 'Success!',
@@ -523,6 +610,9 @@ export default function CreateAssignmentRule() {
           formData.assignment_method,
           formData.project_id || null
         );
+
+        // Lock all saved agents after successful save
+        setLockedAgentIds(new Set(finalAgentIds));
 
         await Swal.fire({
           title: 'Success!',
@@ -818,6 +908,11 @@ export default function CreateAssignmentRule() {
                           <div className="text-sm font-medium text-neutral-900 truncate">
                             <i className="fas fa-user mr-2 text-info"></i>
                             {agent.name}
+                            {lockedAgentIds.has(agent.id) && (
+                              <span className="ml-2 text-xs text-primary" title="This agent was saved and is permanently locked">
+                                <i className="fas fa-lock"></i>
+                              </span>
+                            )}
                           </div>
                           <div className="text-xs text-neutral-500 truncate">{agent.email}</div>
                         </div>
@@ -889,8 +984,9 @@ export default function CreateAssignmentRule() {
                             <input
                               type="checkbox"
                               checked={isChecked}
+                              disabled={lockedAgentIds.has(agent.id) && isChecked}
                               onChange={() => handlePreviewAgentToggle(agent.id, isFromManager, isIndividual)}
-                              className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded cursor-pointer"
+                              className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                               onClick={(e) => e.stopPropagation()}
                             />
                           </div>
@@ -908,6 +1004,11 @@ export default function CreateAssignmentRule() {
                               <h4 className={`text-sm font-semibold truncate ${isChecked ? 'text-neutral-900' : 'text-neutral-500'}`}>
                                 {agent.name}
                               </h4>
+                              {lockedAgentIds.has(agent.id) && (
+                                <span className="text-xs text-primary" title="This agent was saved with this rule and is permanently locked">
+                                  <i className="fas fa-lock"></i>
+                                </span>
+                              )}
                             </div>
                             <p className={`text-xs truncate mb-1 ${isChecked ? 'text-neutral-500' : 'text-neutral-400'}`}>
                               {agent.email}

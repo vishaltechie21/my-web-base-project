@@ -17,6 +17,7 @@ import {
   type SampleFileData
 } from '../../utils/sampleFileFormats'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
+import { countCharacters } from '../lead_profile/leadProfileFormatting'
 
 const VALID_AGENT_STATUSES = new Set(['active', 'available', 'pending'])
 
@@ -189,57 +190,12 @@ function parseBoolean(value: unknown): boolean | null {
   return null
 }
 
-function parseDob(value: unknown): string | null {
-  if (!value) return null
-  
-  const s = String(value).trim()
-  
-  // Handle various date formats
-  const patterns = [
-    // dd/mm/yyyy
-    /^(\d{2})\/(\d{2})\/(\d{4})$/,
-    // dd-mm-yyyy
-    /^(\d{2})-(\d{2})-(\d{4})$/,
-    // mm/dd/yyyy
-    /^(\d{2})\/(\d{2})\/(\d{4})$/,
-    // yyyy-mm-dd
-    /^(\d{4})-(\d{2})-(\d{2})$/
-  ]
-  
-  for (const pattern of patterns) {
-    const match = s.match(pattern)
-    if (match) {
-      let dd, mm, yyyy
-      
-      if (pattern.source.includes('\\d{4}-\\d{2}-\\d{2}')) {
-        // yyyy-mm-dd format
-        [, yyyy, mm, dd] = match
-      } else {
-        // dd/mm/yyyy or dd-mm-yyyy format
-        [, dd, mm, yyyy] = match
-      }
-      
-      // Validate the date components
-      const day = parseInt(dd, 10)
-      const month = parseInt(mm, 10)
-      const year = parseInt(yyyy, 10)
-      
-      if (day >= 1 && day <= 31 && month >= 1 && month <= 12 && year >= 1900) {
-        return `${year}-${mm.padStart(2, '0')}-${dd.padStart(2, '0')}`
-      }
-    }
-  }
-  
-  // If no pattern matches, try to parse as a JavaScript Date
-  try {
-    const date = new Date(s)
-    if (!isNaN(date.getTime())) {
-      return date.toISOString().split('T')[0] // Return only the date part
-    }
-  } catch (e) {
-    // Ignore parsing errors
-  }
-  
+function parseIsDeal(value: unknown): boolean | null {
+  if (value === null || value === undefined) return null
+  const s = String(value).trim().toLowerCase()
+  // Only accept strict true/false values
+  if (s === 'true') return true
+  if (s === 'false') return false
   return null
 }
 
@@ -326,6 +282,132 @@ function getRowValue(row: ExcelRow, possibleKeys: string[]): string | null {
   return null
 }
 
+/**
+ * Validates a lead according to the same rules as the create lead form
+ * @param lead - The lead data to validate
+ * @param rawRow - Optional raw Excel row data for additional validation
+ * @returns Validation errors object, empty if valid
+ */
+function validateLead(lead: LeadsInsert, rawRow?: ExcelRow): ValidationErrors {
+  const errors: ValidationErrors = {}
+
+  // First name is required
+  if (!lead.first_name || !lead.first_name.trim()) {
+    errors.firstName = 'First name is required'
+  }
+
+  // Lead source is required (should be set during mapping, but validate anyway)
+  if (!lead.lead_source || !lead.lead_source.trim()) {
+    errors.leadSource = 'Lead Source is required'
+  }
+
+  // Email format validation (if provided)
+  if (lead.email && lead.email.trim()) {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
+    if (!emailRegex.test(lead.email.trim())) {
+      errors.email = 'Please enter a valid email address'
+    }
+  }
+
+  // Phone number is required
+  const phoneValue = lead.phone ? lead.phone.trim() : ''
+  if (!phoneValue) {
+    errors.phone = 'Phone number is required'
+  } else {
+    // Mobile validation (phone field): require exactly 12 digits for +91 (country code + 10 digit number)
+    const phoneDigits = phoneValue.replace(/\D/g, '') // Remove non-digits
+    // If phone starts with +91, ensure it has exactly 12 digits total (91 country code + 10 digit number)
+    if (phoneValue.startsWith('+91')) {
+      if (phoneDigits.length !== 12) {
+        errors.phone = 'Mobile number must be exactly 10 digits after +91 (e.g., +919876543210)'
+      }
+    } else if (phoneDigits.length < 10 || phoneDigits.length > 13) {
+      errors.phone = 'Mobile number must be between 10 and 13 digits'
+    }
+  }
+
+  // Alternate Number validation (mobile field): optional, but if provided, must be valid
+  const mobileValue = lead.mobile ? lead.mobile.trim() : ''
+  const mobileDigits = mobileValue.replace(/\D/g, '') // Remove non-digits
+  // Check if mobile has actual digits beyond the country code (more than 2 digits means user entered a number)
+  if (mobileValue && mobileDigits.length > 2) {
+    // If mobile starts with +91, ensure it has exactly 12 digits total (91 country code + 10 digits)
+    if (mobileValue.startsWith('+91')) {
+      const digitsAfterPrefix = mobileDigits.length - 2 // Subtract 91 from total
+      if (digitsAfterPrefix !== 10) {
+        errors.mobile = 'Alternate number must be exactly 10 digits after +91'
+      }
+    } else if (mobileDigits.length !== 10) {
+      errors.mobile = 'Alternate number must be exactly 10 digits'
+    }
+  }
+
+  // Street validation: if provided, must include alphabetic characters
+  const streetValue = lead.street ? lead.street.trim() : ''
+  if (streetValue && !/[A-Za-z]/.test(streetValue)) {
+    errors.street = 'Street must include alphabetic characters'
+  }
+
+  // City validation: if provided, must contain only alphabets and spaces
+  const cityValue = lead.city ? lead.city.trim() : ''
+  if (cityValue && !/^[A-Za-z\s]+$/.test(cityValue)) {
+    errors.city = 'City can contain only alphabets and spaces'
+  }
+
+  // State validation: if provided, must contain only alphabets and spaces
+  const stateValue = lead.state ? lead.state.trim() : ''
+  if (stateValue && !/^[A-Za-z\s]+$/.test(stateValue)) {
+    errors.state = 'State can contain only alphabets and spaces'
+  }
+
+  // Country validation: if provided, must contain only alphabets and spaces
+  const countryValue = lead.country ? lead.country.trim() : ''
+  if (countryValue && !/^[A-Za-z\s]+$/.test(countryValue)) {
+    errors.country = 'Country can contain only alphabets and spaces'
+  }
+
+  // Postal code validation: if provided, must be exactly 6 digits
+  const postalValue = lead.postal_code ? lead.postal_code.trim() : ''
+  if (postalValue) {
+    if (postalValue.length !== 6) {
+      errors.postalCode = 'Postal code must be exactly 6 digits'
+    } else if (!/^\d+$/.test(postalValue)) {
+      errors.postalCode = 'Postal code must contain only digits'
+    }
+  }
+
+  // Is Deal validation: must be true or false if provided
+  if (rawRow) {
+    const isDealValue = getRowValue(rawRow, ['Is Deal', 'IS DEAL', 'is deal', 'IsDeal', 'isDeal', 'IS_DEAL'])
+    if (isDealValue) {
+      const parsed = parseIsDeal(isDealValue)
+      if (parsed === null) {
+        errors.isDeal = 'Is Deal must be either true or false'
+      } else if (parsed !== true && parsed !== false) {
+        errors.isDeal = 'Is Deal must be either true or false'
+      }
+    }
+  } else if (lead.is_deal !== null && lead.is_deal !== undefined) {
+    if (lead.is_deal !== true && lead.is_deal !== false) {
+      errors.isDeal = 'Is Deal must be either true or false'
+    }
+  }
+
+  // Title validation: if provided, must be 30 characters or fewer
+  const titleValue = lead.title ? lead.title.trim() : ''
+  if (titleValue && titleValue.length > 30) {
+    errors.title = 'Title must be 30 characters or fewer'
+  }
+
+  // Description validation: if provided, must be 200 characters or fewer
+  const descriptionValue = lead.description ? lead.description.trim() : ''
+  if (descriptionValue && countCharacters(descriptionValue) > 200) {
+    errors.description = `Description must contain at most 200 characters. Current character count: ${countCharacters(descriptionValue)}`
+  }
+
+  return errors
+}
+
 function mapExcelRowToDb(row: ExcelRow, organizationId?: string): LeadsInsert {
   // Get first name - try multiple variations
   const firstName = getRowValue(row, ['First Name', 'FIRST NAME', 'First Name', 'first name', 'FirstName', 'FIRSTNAME', 'Name', 'NAME', 'name']) || null
@@ -379,12 +461,17 @@ function mapExcelRowToDb(row: ExcelRow, organizationId?: string): LeadsInsert {
     phone: phone,
     activity_time: getRowValue(row, ['Activity Time', 'ACTIVITY TIME', 'activity time', 'ActivityTime']) ? parseDateTime(getRowValue(row, ['Activity Time', 'ACTIVITY TIME', 'activity time', 'ActivityTime'])!) : null,
     currency: getRowValue(row, ['Currency', 'CURRENCY', 'currency']) || null,
-    date_of_birth: getRowValue(row, ['Date Of Birth', 'DATE OF BIRTH', 'date of birth', 'DateOfBirth', 'DOB', 'dob', 'Birth Date', 'BIRTH DATE']) ? parseDob(getRowValue(row, ['Date Of Birth', 'DATE OF BIRTH', 'date of birth', 'DateOfBirth', 'DOB', 'dob', 'Birth Date', 'BIRTH DATE'])!) : null,
+    is_deal: (() => {
+      const isDealValue = getRowValue(row, ['Is Deal', 'IS DEAL', 'is deal', 'IsDeal', 'isDeal', 'IS_DEAL'])
+      if (!isDealValue) return null
+      return parseIsDeal(isDealValue)
+    })(),
     email: email,
     priority: getRowValue(row, ['Priority', 'PRIORITY', 'priority']) ? (getRowValue(row, ['Priority', 'PRIORITY', 'priority']) as Database['public']['Enums']['crm_lead_priority']) : null,
     private: getRowValue(row, ['Private', 'PRIVATE', 'private']) ? parseBoolean(getRowValue(row, ['Private', 'PRIVATE', 'private'])!) : null,
     web_page: getRowValue(row, ['Web Page', 'WEB PAGE', 'web page', 'WebPage', 'Website', 'WEBSITE', 'URL', 'url']) || null,
     email_opt_out: getRowValue(row, ['Email Opt Out', 'EMAIL OPT OUT', 'email opt out', 'EmailOptOut']) ? parseBoolean(getRowValue(row, ['Email Opt Out', 'EMAIL OPT OUT', 'email opt out', 'EmailOptOut'])!) : null,
+    description: getRowValue(row, ['Description', 'DESCRIPTION', 'description']) || null,
     // Add required fields for the current database schema
     status: 'Not Contacted', // Default status
     organization_id: organizationId || null, // Link to organization
@@ -399,6 +486,27 @@ type RowDuplicateInfo = {
   emailDuplicate: DuplicateLeadInfo | null
 }
 
+type ValidationErrors = {
+  firstName?: string
+  leadSource?: string
+  email?: string
+  phone?: string
+  mobile?: string
+  street?: string
+  city?: string
+  state?: string
+  country?: string
+  postalCode?: string
+  isDeal?: string
+  title?: string
+  description?: string
+}
+
+type RowValidationInfo = {
+  rowIndex: number
+  errors: ValidationErrors
+}
+
 export default function ImportLeads() {
   const { data: profile } = useProfile()
   const navigate = useNavigate()
@@ -408,6 +516,7 @@ export default function ImportLeads() {
   const [isImporting, setIsImporting] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [duplicateErrors, setDuplicateErrors] = useState<Map<number, RowDuplicateInfo>>(new Map())
+  const [validationErrors, setValidationErrors] = useState<Map<number, RowValidationInfo>>(new Map())
   const [assignmentRules, setAssignmentRules] = useState<AssignmentRule[]>([])
   const [selectedRuleId, setSelectedRuleId] = useState<string>('')
   const [loadingRules, setLoadingRules] = useState(false)
@@ -484,6 +593,7 @@ export default function ImportLeads() {
       setSelectedFile(file)
       setMessage(null) // Clear previous error messages
       setDuplicateErrors(new Map()) // Clear previous duplicate errors
+      setValidationErrors(new Map()) // Clear previous validation errors
       // Automatically parse and preview the file
       try {
         const buffer = await file.arrayBuffer()
@@ -492,6 +602,27 @@ export default function ImportLeads() {
         const worksheet = workbook.Sheets[sheetName]
         const json = XLSX.utils.sheet_to_json<ExcelRow>(worksheet, { defval: '' })
         setPreviewData(json)
+        
+        // Validate leads when file is parsed
+        const organizationId = profile?.role === 'organization' ? profile.id : profile?.organization_id || undefined
+        if (organizationId && json.length > 0) {
+          const mapped: LeadsInsert[] = json.map((row, index) => {
+            const rowWithIndex = { ...row, __index: index }
+            return mapExcelRowToDb(rowWithIndex, organizationId)
+          })
+          
+          const validationMap = new Map<number, RowValidationInfo>()
+          for (let i = 0; i < mapped.length; i++) {
+            const errors = validateLead(mapped[i], json[i])
+            if (Object.keys(errors).length > 0) {
+              validationMap.set(i, {
+                rowIndex: i,
+                errors
+              })
+            }
+          }
+          setValidationErrors(validationMap)
+        }
       } catch (error) {
         console.error('Error parsing file:', error)
         setMessage('Failed to parse file. Please ensure it is a valid Excel, CSV, or VCF file.')
@@ -507,6 +638,7 @@ export default function ImportLeads() {
       setSelectedFile(file)
       setMessage(null) // Clear previous error messages
       setDuplicateErrors(new Map()) // Clear previous duplicate errors
+      setValidationErrors(new Map()) // Clear previous validation errors
       // Automatically parse and preview the file
       try {
         const buffer = await file.arrayBuffer()
@@ -515,6 +647,27 @@ export default function ImportLeads() {
         const worksheet = workbook.Sheets[sheetName]
         const json = XLSX.utils.sheet_to_json<ExcelRow>(worksheet, { defval: '' })
         setPreviewData(json)
+        
+        // Validate leads when file is parsed
+        const organizationId = profile?.role === 'organization' ? profile.id : profile?.organization_id || undefined
+        if (organizationId && json.length > 0) {
+          const mapped: LeadsInsert[] = json.map((row, index) => {
+            const rowWithIndex = { ...row, __index: index }
+            return mapExcelRowToDb(rowWithIndex, organizationId)
+          })
+          
+          const validationMap = new Map<number, RowValidationInfo>()
+          for (let i = 0; i < mapped.length; i++) {
+            const errors = validateLead(mapped[i], json[i])
+            if (Object.keys(errors).length > 0) {
+              validationMap.set(i, {
+                rowIndex: i,
+                errors
+              })
+            }
+          }
+          setValidationErrors(validationMap)
+        }
       } catch (error) {
         console.error('Error parsing file:', error)
         setMessage('Failed to parse file. Please ensure it is a valid Excel, CSV, or VCF file.')
@@ -1109,6 +1262,8 @@ export default function ImportLeads() {
         setSelectedFile(null)
         setPreviewData(null)
         setMessage(null)
+        setValidationErrors(new Map())
+        setDuplicateErrors(new Map())
         // Clear file input
         const fileInput = document.getElementById('file-input') as HTMLInputElement
         if (fileInput) fileInput.value = ''
@@ -1213,98 +1368,6 @@ export default function ImportLeads() {
     navigate(getRoleBasedRoute('/leads/import/create-sample', profile?.role))
   }
 
-  const handleDownloadSample = () => {
-    // Create sample data based on the Excel format shown in the image
-    const sampleData = [
-      {
-        'Id': 'zcrm_9398239832938',
-        'Title': 'Developer',
-        'First Name': 'Matthew',
-        'Last Name': 'Adamson',
-        'Full Name': 'Matthew Adamson',
-        'Company': 'Shoppers',
-        'Street': 'Reed',
-        'City': 'Macquarie',
-        'State': 'Australia 2000 Sydney',
-        'Postal Code': '324',
-        'Country': 'Australia',
-        'Fax': '2834',
-        'Phone': '8239228855',
-        'Currency': 'AUD',
-        'Date Of Birth': '12/06/1987',
-        'EMail': 'matta@mail.com',
-        'Priority': 'Normal',
-        'Private': 'FALSE',
-        'Web Page': 'www.matta.au',
-        'Email Opt Out': '1'
-      },
-      {
-        'Id': 'zcrm_9398239832939',
-        'Title': 'Tester',
-        'First Name': 'Kevin',
-        'Last Name': 'Agent',
-        'Full Name': 'Kevin Agent',
-        'Company': 'Truman Mortgages',
-        'Street': 'Melbourne Mint Street Collins',
-        'City': 'Windsor',
-        'State': 'Alexandria',
-        'Postal Code': '232',
-        'Country': 'Australia',
-        'Fax': '8373',
-        'Phone': '9859658978',
-        'Currency': 'INR',
-        'Date Of Birth': '15/08/1990',  
-        'EMail': 'agentk@mail.com',
-        'Priority': 'High',
-        'Private': 'TRUE',
-        'Web Page': 'www.agentk.com',
-        'Email Opt Out': '0'
-      },
-      {
-        'Id': 'zcrm_9398239832940',
-        'Title': 'Manager',
-        'First Name': 'Rod',
-        'Last Name': 'Alderton',
-        'Full Name': 'Rod Alderton',
-        'Company': 'Command APT',
-        'Street': '2753 Richmond',
-        'City': 'Windsor',
-        'State': 'NSW Suite',
-        'Postal Code': '434',
-        'Country': 'Australia',
-        'Fax': '3454',
-        'Phone': '9585959598',
-        'Currency': 'USD',
-        'Date Of Birth': '22/03/1985',
-        'EMail': 'ralderton@mail.com',
-        'Priority': 'Urgent',
-        'Private': 'FALSE',
-        'Web Page': 'http://www.ralderton.co',
-        'Email Opt Out': '1'
-      }
-    ]
-
-    // Create a new workbook and worksheet
-    const workbook = XLSX.utils.book_new()
-    const worksheet = XLSX.utils.json_to_sheet(sampleData)
-
-    // Add the worksheet to the workbook
-    XLSX.utils.book_append_sheet(workbook, worksheet, 'Leads')
-
-    // Generate Excel file buffer
-    const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' })
-
-    // Create and download the file
-    const blob = new Blob([excelBuffer], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' })
-    const link = document.createElement('a')
-    const url = URL.createObjectURL(blob)
-    link.setAttribute('href', url)
-    link.setAttribute('download', 'sample_leads_import.xlsx')
-    link.style.visibility = 'hidden'
-    document.body.appendChild(link)
-    link.click()
-    document.body.removeChild(link)
-  }
 
   const parseSelectedFile = async () => {
     if (!selectedFile) return []
@@ -1326,11 +1389,31 @@ export default function ImportLeads() {
     
     setIsImporting(true)
     setDuplicateErrors(new Map())
+    setValidationErrors(new Map())
+    
+    // Show loading popup
+    Swal.fire({
+      title: 'Importing Leads',
+      html: `
+        <div class="text-center">
+          <p class="text-lg text-neutral-700 mb-4">
+            Please wait while we import your leads...
+          </p>
+        </div>
+      `,
+      allowOutsideClick: false,
+      allowEscapeKey: false,
+      showConfirmButton: false,
+      didOpen: () => {
+        Swal.showLoading()
+      }
+    })
     
     try {
       const rows = await parseSelectedFile()
       if (rows.length === 0) {
         setIsImporting(false)
+        Swal.close()
         showErrorPopup('No rows found in the file. Please check your Excel file and try again.')
         return
       }
@@ -1340,6 +1423,7 @@ export default function ImportLeads() {
       
       if (!organizationId) {
         setIsImporting(false)
+        Swal.close()
         showErrorPopup('Organization ID is required for import.')
         return
       }
@@ -1351,28 +1435,108 @@ export default function ImportLeads() {
           const rowWithIndex = { ...row, __index: index }
           return mapExcelRowToDb(rowWithIndex, organizationId)
         })
-        .filter((r) => {
-          // A valid lead must have at least a name or phone number
-          const hasName = (r.full_name && r.full_name.trim() !== '') || 
-                         (r.first_name && r.first_name.trim() !== '')
-          const hasPhone = r.phone && r.phone.trim() !== ''
-          return hasName || hasPhone
-        })
 
       if (mapped.length === 0) {
         setIsImporting(false)
-        showErrorPopup('No valid records found to import. Each record must have at least a name or phone number.')
+        Swal.close()
+        showErrorPopup('No records found in the file.')
         return
       }
 
-      // Check for duplicates
-      const duplicateMap = new Map<number, RowDuplicateInfo>()
-      let duplicateCount = 0
+      // Validate all leads
+      const validationMap = new Map<number, RowValidationInfo>()
+      let validationErrorCount = 0
       
       for (let i = 0; i < mapped.length; i++) {
         const lead = mapped[i]
+        const rawRow = rows[i]
+        const errors = validateLead(lead, rawRow)
+        
+        if (Object.keys(errors).length > 0) {
+          validationMap.set(i, {
+            rowIndex: i,
+            errors
+          })
+          validationErrorCount++
+        }
+      }
+
+      // If validation errors found, show them and ask user if they want to proceed
+      if (validationErrorCount > 0) {
+        setValidationErrors(validationMap)
+        setIsImporting(false)
+        Swal.close()
+        
+        const result = await Swal.fire({
+          title: 'Validation Errors Found',
+          html: `
+            <div class="text-center">
+              <div class="mb-4">
+                <i class="fas fa-exclamation-triangle text-warning text-6xl"></i>
+              </div>
+              <p class="text-lg text-neutral-700 mb-2">
+                Found <strong class="text-error">${validationErrorCount}</strong> lead(s) with validation errors in your import file.
+              </p>
+              <p class="text-sm text-neutral-500 mb-4">
+                Invalid leads will be skipped. Only valid leads will be imported.
+              </p>
+              <div class="bg-warning-light border border-warning/20 rounded-md p-3 mb-4 text-left">
+                <p class="text-sm text-neutral-700">
+                  <strong>Note:</strong> Review the validation errors below and fix them in your file, or proceed to import only valid leads.
+                </p>
+              </div>
+            </div>
+          `,
+          icon: 'warning',
+          showCancelButton: true,
+          confirmButtonText: 'Import Valid Leads',
+          cancelButtonText: 'Cancel',
+          confirmButtonColor: '#2d65bc',
+          cancelButtonColor: '#6b7280',
+          customClass: {
+            popup: 'rounded-lg',
+            confirmButton: 'px-6 py-2 rounded-md font-medium',
+            cancelButton: 'px-6 py-2 rounded-md font-medium'
+          },
+          buttonsStyling: false
+        })
+        
+        if (!result.isConfirmed) {
+          return
+        }
+      }
+
+      // Filter out invalid leads
+      const validLeads = mapped.filter((lead, index) => {
+        const validationInfo = validationMap.get(index)
+        return !validationInfo || Object.keys(validationInfo.errors).length === 0
+      })
+
+      if (validLeads.length === 0) {
+        setIsImporting(false)
+        Swal.close()
+        showErrorPopup('No valid leads found to import. Please fix validation errors and try again.')
+        return
+      }
+
+      // Check for duplicates (only on valid leads)
+      // Create a map from valid lead to its original index in mapped array
+      const validLeadToOriginalIndex = new Map<LeadsInsert, number>()
+      for (let i = 0; i < mapped.length; i++) {
+        const validationInfo = validationMap.get(i)
+        if (!validationInfo || Object.keys(validationInfo.errors).length === 0) {
+          validLeadToOriginalIndex.set(mapped[i], i)
+        }
+      }
+      
+      const duplicateMap = new Map<number, RowDuplicateInfo>()
+      let duplicateCount = 0
+      
+      for (let i = 0; i < validLeads.length; i++) {
+        const lead = validLeads[i]
+        const originalIndex = validLeadToOriginalIndex.get(lead) ?? i
         const rowDuplicateInfo: RowDuplicateInfo = {
-          rowIndex: i,
+          rowIndex: originalIndex,
           phoneDuplicate: null,
           emailDuplicate: null
         }
@@ -1407,7 +1571,7 @@ export default function ImportLeads() {
         
         // Only add to map if there are duplicates
         if (rowDuplicateInfo.phoneDuplicate || rowDuplicateInfo.emailDuplicate) {
-          duplicateMap.set(i, rowDuplicateInfo)
+          duplicateMap.set(originalIndex, rowDuplicateInfo)
         }
       }
       
@@ -1415,6 +1579,7 @@ export default function ImportLeads() {
       if (duplicateCount > 0) {
         setDuplicateErrors(duplicateMap)
         setIsImporting(false)
+        Swal.close()
         
         const result = await Swal.fire({
           title: 'Duplicate Leads Found',
@@ -1455,14 +1620,17 @@ export default function ImportLeads() {
         }
       }
       
-      // Filter out duplicates and import only unique leads
-      const leadsToImport = mapped.filter((lead, index) => {
-        const duplicateInfo = duplicateMap.get(index)
+      // Filter out duplicates and import only unique valid leads
+      const leadsToImport = validLeads.filter((lead) => {
+        const originalIndex = validLeadToOriginalIndex.get(lead)
+        if (originalIndex === undefined) return false
+        const duplicateInfo = duplicateMap.get(originalIndex)
         return !duplicateInfo || (!duplicateInfo.phoneDuplicate && !duplicateInfo.emailDuplicate)
       })
 
       if (leadsToImport.length === 0) {
         setIsImporting(false)
+        Swal.close()
         showErrorPopup('All leads in the file are duplicates. No leads to import.')
         return
       }
@@ -1486,6 +1654,7 @@ export default function ImportLeads() {
 
       if (error) {
         setIsImporting(false)
+        Swal.close()
         console.error('Import error:', error)
         showErrorPopup(`Database error: ${error.message}. Please check your data and try again.`)
         return
@@ -1494,6 +1663,7 @@ export default function ImportLeads() {
       // Verify all leads were inserted
       if (!insertData || insertData.length === 0) {
         setIsImporting(false)
+        Swal.close()
         showErrorPopup('No leads were imported. Please check your data format and try again.')
         return
       }
@@ -1506,6 +1676,7 @@ export default function ImportLeads() {
       if (insertData && insertData.length > 0) {
         setIsImporting(false)
         setDuplicateErrors(new Map())
+        setValidationErrors(new Map())
         
         const leadIds = insertData?.map(lead => lead.id) || []
         
@@ -1529,9 +1700,19 @@ export default function ImportLeads() {
           } catch (sideEffectError) {
             console.error('Import side effect error:', sideEffectError)
           }
-        
-        // Show success popup with duplicate info
-        if (duplicateCount > 0) {
+        Swal.close()       
+        // Show success popup with duplicate and validation info
+        const skippedCount = validationErrorCount + duplicateCount
+        if (skippedCount > 0) {
+          let skippedMessage = ''
+          if (validationErrorCount > 0 && duplicateCount > 0) {
+            skippedMessage = `${validationErrorCount} invalid lead(s) and ${duplicateCount} duplicate lead(s) were skipped.`
+          } else if (validationErrorCount > 0) {
+            skippedMessage = `${validationErrorCount} invalid lead(s) were skipped.`
+          } else {
+            skippedMessage = `${duplicateCount} duplicate lead(s) were skipped.`
+          }
+          
           await Swal.fire({
             title: 'Import Complete!',
             html: `
@@ -1543,7 +1724,7 @@ export default function ImportLeads() {
                   Successfully imported <strong class="text-primary">${leadsToImport.length}</strong> leads
                 </p>
                 <p class="text-sm text-neutral-500">
-                  ${duplicateCount} duplicate lead(s) were skipped.
+                  ${skippedMessage}
                 </p>
                 ${selectedRuleId ? '<p class="text-sm text-success mt-2"><i class="fas fa-check mr-1"></i>Leads assigned to rule</p>' : ''}
               </div>
@@ -1568,6 +1749,7 @@ export default function ImportLeads() {
     } catch (e) {
       const err = e as Error
       setIsImporting(false)
+      Swal.close()
       showErrorPopup(`Import failed: ${err.message}`)
     }
   }
@@ -1652,21 +1834,9 @@ export default function ImportLeads() {
               data={previewData as unknown as any[]} 
               maxRows={5}
               duplicateErrors={duplicateErrors.size > 0 ? duplicateErrors : undefined}
+              validationErrors={validationErrors.size > 0 ? validationErrors : undefined}
             />
           )}
-
-          {/* Sample File Downloads */}
-          <div className="mb-6">
-            <h3 className="text-lg font-medium text-neutral-800 mb-2">Sample File</h3>
-            <p className="text-sm text-neutral-600 mb-3">Download a sample file to see the correct format</p>
-            <button 
-              onClick={handleDownloadSample}
-              className="inline-flex items-center gap-2 text-primary hover:text-primary-dark transition-colors font-medium"
-            >
-              <i className="fas fa-file-excel"></i>
-              Download XLSX Sample
-            </button>
-          </div>
 
           {/* Create Custom Sample File Format */}
           <div className="mb-6">
