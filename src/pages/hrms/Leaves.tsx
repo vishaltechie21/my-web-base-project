@@ -490,7 +490,7 @@ export default function Leaves() {
                       onClick={() => setActiveTab('balance')}
                     >
                       <div className="flex items-start justify-between mb-2">
-                        <h3 className="font-semibold text-neutral-900">
+                        <h3 className="font-semibold text-neutral-900 w-xs truncate">
                           {balance.leave_type?.name || 'Leave'}
                         </h3>
                         <span className="text-2xl font-bold text-primary">
@@ -741,7 +741,7 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove, profile }
                   <p className="text-sm text-neutral-600">
                     {request.user?.name} • {new Date(request.start_date).toLocaleDateString()} - {new Date(request.end_date).toLocaleDateString()}
                   </p>
-                  <p className="text-neutral-700 mt-2">{request.reason}</p>
+                  <p className="text-neutral-700 mt-2 break-words">{request.reason}</p>
                 </div>
                 <div className="flex items-center space-x-2">
                   <span className={`px-2 py-1 rounded text-sm ${request.status === 'approved' ? 'bg-success-light text-success' :
