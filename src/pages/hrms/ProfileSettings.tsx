@@ -575,7 +575,7 @@ export default function HrmsProfileSettings() {
                           value={formData.email}
                           onChange={(e) => {
                             const value = e.target.value
-                            const error = validateInputLength(value, MAX_EMAIL_LENGTH, 'Email')
+                            const error = validateInputLength(value, 'email', MAX_EMAIL_LENGTH)
                             setFormData({ ...formData, email: value })
                             setEmailError(error)
                           }}
