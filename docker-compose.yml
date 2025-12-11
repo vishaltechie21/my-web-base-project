@@ -36,9 +36,9 @@ services:
     depends_on:
       - webhook
     volumes:
-      # Mount SSL certificates from Let's Encrypt
-      - /etc/letsencrypt/live/crm.maxpinetechnology.com/fullchain.pem:/etc/nginx/ssl/fullchain.pem:ro
-      - /etc/letsencrypt/live/crm.maxpinetechnology.com/privkey.pem:/etc/nginx/ssl/privkey.pem:ro
+      # Mount SSL certificates from Let's Encrypt archive (real files, not symlinks)
+      - /etc/letsencrypt/archive/crm.maxpinetechnology.com/fullchain1.pem:/etc/nginx/ssl/fullchain.pem:ro
+      - /etc/letsencrypt/archive/crm.maxpinetechnology.com/privkey1.pem:/etc/nginx/ssl/privkey.pem:ro
     networks:
       - maxpine-network
 
