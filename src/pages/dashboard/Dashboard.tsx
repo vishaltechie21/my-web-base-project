@@ -68,6 +68,9 @@ export default function Dashboard() {
   // State for active card highlighting
   const [activeCard, setActiveCard] = useState<string | null>(null)
 
+  // State for non-contacted leads count
+  const [nonContactedLeadsCount, setNonContactedLeadsCount] = useState<number>(0)
+
 
   // Load manager-specific data
   const loadManagerData = useCallback(async () => {
@@ -159,6 +162,50 @@ export default function Dashboard() {
       setAgentCount(0)
     }
   }, [user, loadManagerData])
+
+  // Fetch non-contacted leads count for agent role
+  useEffect(() => {
+    let isMounted = true
+
+    const fetchNonContactedLeadsCount = async () => {
+      if (!profile || profile.role !== 'agent') {
+        setNonContactedLeadsCount(0)
+        return
+      }
+
+      try {
+        // Build query for non-contacted leads
+        let query = supabase
+          .from('leads')
+          .select('id', { count: 'exact', head: true })
+          .or('is_deal.is.null,is_deal.eq.false')
+          .eq('assigned_to', profile.id)
+          .eq('status', 'Not Contacted')
+
+        const { count, error } = await query
+
+        if (!isMounted) return
+
+        if (error) {
+          console.error('Error fetching non-contacted leads count:', error)
+          setNonContactedLeadsCount(0)
+        } else {
+          setNonContactedLeadsCount(count || 0)
+        }
+      } catch (error) {
+        console.error('Error fetching non-contacted leads count:', error)
+        if (isMounted) {
+          setNonContactedLeadsCount(0)
+        }
+      }
+    }
+
+    fetchNonContactedLeadsCount()
+
+    return () => {
+      isMounted = false
+    }
+  }, [profile?.id, profile?.role])
 
   // Update analytics data when date range changes
   useEffect(() => {
@@ -271,7 +318,7 @@ export default function Dashboard() {
               ? 'sm:grid-cols-2 lg:grid-cols-4'
               : 'sm:grid-cols-1 lg:grid-cols-2'
         }`}>
-        {getMetricsCards(user?.role, metrics, navigate, recentTasks, recentLeads, managerTeamMembers, managerConversionRate, pipelineAnalyticsData, teamMembers, activeCard, setActiveCard, agentCount, profile)}
+        {getMetricsCards(user?.role, metrics, navigate, recentTasks, recentLeads, managerTeamMembers, managerConversionRate, pipelineAnalyticsData, teamMembers, activeCard, setActiveCard, agentCount, profile, nonContactedLeadsCount)}
       </div>
 
       {/* Main Content Grid */}
@@ -1064,7 +1111,8 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
   activeCard?: string | null,
   setActiveCard?: (card: string | null) => void,
   agentCount?: number,
-  profile?: CrmUserProfile | null) {
+  profile?: CrmUserProfile | null,
+  nonContactedLeadsCount?: number) {
   
   // Helper to navigate with role-based routes
   const navigateTo = (path: string) => {
@@ -1225,8 +1273,8 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             isActive={activeCard === 'contacted-leads'}
           />
           <StatCard
-            title="Uncontacted Leads"
-            value={(recentLeads?.filter(lead => lead.status === 'Not Contacted' || !lead.status).length || 0).toLocaleString()}
+            title="Non Contacted"
+            value={(nonContactedLeadsCount || 0).toLocaleString()}
             icon="fas fa-user-clock"
             onClick={() => {
               setActiveCard?.('uncontacted-leads')
