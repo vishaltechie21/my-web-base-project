@@ -658,7 +658,7 @@ export default function Leaves() {
                 <textarea
                   value={requestForm.reason}
                   maxLength={100}
-                  placeholder="Enter reason"                
+                  placeholder="Enter reason"
                   onChange={(e) => setRequestForm({ ...requestForm, reason: e.target.value })}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                   rows={3}
@@ -743,9 +743,9 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove }: { reque
                   <p className="text-neutral-700 mt-2">{request.reason}</p>
                 </div>
                 <div className="flex items-center space-x-2">
-                  <span className={`px-2 py-1 rounded text-sm ${request.status === 'approved' ? 'bg-success/10 text-success' :
-                    request.status === 'rejected' ? 'bg-error/10 text-error' :
-                      'bg-warning/10 text-warning'
+                  <span className={`px-2 py-1 rounded text-sm ${request.status === 'approved' ? 'bg-success-light text-success' :
+                    request.status === 'rejected' ? 'bg-error-light text-error' :
+                      'bg-warning-light text-warning'
                     }`}>
                     {request.status}
                   </span>
@@ -1064,13 +1064,13 @@ function LeaveCalendarTab({
   const getStatusColor = (status: LeaveRequestStatus) => {
     switch (status) {
       case 'approved':
-        return 'bg-success/20 border-success text-success'
+        return 'bg-success-light border-success text-success'
       case 'pending':
-        return 'bg-warning/20 border-warning text-warning'
+        return 'bg-warning-light border-warning text-warning'
       case 'rejected':
-        return 'bg-error/20 border-error text-error'
+        return 'bg-error-light border-error text-error'
       case 'cancelled':
-        return 'bg-neutral-400/20 border-neutral-400 text-neutral-600'
+        return 'bg-neutral-100 border-neutral-400 text-neutral-600'
       default:
         return 'bg-neutral-200 border-neutral-300 text-neutral-700'
     }
@@ -1122,11 +1122,10 @@ function LeaveCalendarTab({
           )}
           <button
             onClick={() => setViewMode('month')}
-            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-              viewMode === 'month'
-                ? 'bg-primary text-white'
-                : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
-            }`}
+            className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${viewMode === 'month'
+              ? 'bg-primary text-white'
+              : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+              }`}
           >
             Month
           </button>
@@ -1169,11 +1168,10 @@ function LeaveCalendarTab({
                 <button
                   key={status}
                   onClick={() => setStatusFilter(status)}
-                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${
-                    statusFilter === status
-                      ? 'bg-primary text-white'
-                      : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
-                  }`}
+                  className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors ${statusFilter === status
+                    ? 'bg-primary text-white'
+                    : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                    }`}
                 >
                   {status === 'all' ? 'All' : status.charAt(0).toUpperCase() + status.slice(1)}
                 </button>
@@ -1276,20 +1274,17 @@ function LeaveCalendarTab({
               return (
                 <div
                   key={index}
-                  className={`min-h-[100px] border border-neutral-200 rounded-lg p-2 ${
-                    !isCurrentMonth ? 'bg-neutral-50 opacity-50' : 'bg-white'
-                  } ${isToday ? 'ring-2 ring-primary' : ''} ${
-                    dayHolidays.length > 0 ? 'bg-purple-50/30' : ''
-                  }`}
+                  className={`min-h-[100px] border border-neutral-200 rounded-lg p-2 ${!isCurrentMonth ? 'bg-neutral-50 opacity-50' : 'bg-white'
+                    } ${isToday ? 'ring-2 ring-primary' : ''} ${dayHolidays.length > 0 ? 'bg-purple-50/30' : ''
+                    }`}
                 >
                   <div
-                    className={`text-sm font-medium mb-1 ${
-                      isToday
-                        ? 'text-primary'
-                        : isCurrentMonth
-                          ? 'text-neutral-900'
-                          : 'text-neutral-400'
-                    }`}
+                    className={`text-sm font-medium mb-1 ${isToday
+                      ? 'text-primary'
+                      : isCurrentMonth
+                        ? 'text-neutral-900'
+                        : 'text-neutral-400'
+                      }`}
                   >
                     {format(day, 'd')}
                   </div>
@@ -1356,19 +1351,19 @@ function LeaveCalendarTab({
           <span className="text-sm text-neutral-600">Holiday</span>
         </div>
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 bg-success/20 border border-success rounded"></div>
+          <div className="w-4 h-4 bg-success-light border border-success rounded"></div>
           <span className="text-sm text-neutral-600">Approved</span>
         </div>
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 bg-warning/20 border border-warning rounded"></div>
+          <div className="w-4 h-4 bg-warning-light border border-warning rounded"></div>
           <span className="text-sm text-neutral-600">Pending</span>
         </div>
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 bg-error/20 border border-error rounded"></div>
+          <div className="w-4 h-4 bg-error-light border border-error rounded"></div>
           <span className="text-sm text-neutral-600">Rejected</span>
         </div>
         <div className="flex items-center gap-2">
-          <div className="w-4 h-4 bg-neutral-400/20 border border-neutral-400 rounded"></div>
+          <div className="w-4 h-4 bg-neutral-100 border border-neutral-400 rounded"></div>
           <span className="text-sm text-neutral-600">Cancelled</span>
         </div>
       </div>
@@ -1384,19 +1379,19 @@ function LeaveCalendarTab({
           onApprove={
             canApprove && selectedLeave.status === 'pending' && onApprove
               ? () => {
-                  onApprove(selectedLeave.id)
-                  setShowLeaveModal(false)
-                  setSelectedLeave(null)
-                }
+                onApprove(selectedLeave.id)
+                setShowLeaveModal(false)
+                setSelectedLeave(null)
+              }
               : undefined
           }
           onReject={
             canApprove && selectedLeave.status === 'pending' && onReject
               ? async () => {
-                  setShowLeaveModal(false)
-                  onReject(selectedLeave.id)
-                  setSelectedLeave(null)
-                }
+                setShowLeaveModal(false)
+                onReject(selectedLeave.id)
+                setSelectedLeave(null)
+              }
               : undefined
           }
         />
@@ -1413,38 +1408,38 @@ function LeaveCalendarTab({
           onEdit={
             canManageHolidays
               ? () => {
-                  setShowHolidayModal(false)
-                  setShowHolidayForm(true)
-                }
+                setShowHolidayModal(false)
+                setShowHolidayForm(true)
+              }
               : undefined
           }
           onDelete={
             canManageHolidays
               ? async () => {
-                  if (!profile) return
-                  const result = await Swal.fire({
-                    title: 'Delete Holiday?',
-                    text: `Are you sure you want to delete "${selectedHoliday.name}"?`,
-                    icon: 'warning',
-                    showCancelButton: true,
-                    confirmButtonColor: '#ef4444',
-                    cancelButtonColor: '#6b7280',
-                    confirmButtonText: 'Yes, delete it'
-                  })
+                if (!profile) return
+                const result = await Swal.fire({
+                  title: 'Delete Holiday?',
+                  text: `Are you sure you want to delete "${selectedHoliday.name}"?`,
+                  icon: 'warning',
+                  showCancelButton: true,
+                  confirmButtonColor: '#ef4444',
+                  cancelButtonColor: '#6b7280',
+                  confirmButtonText: 'Yes, delete it'
+                })
 
-                  if (result.isConfirmed) {
-                    try {
-                      const holidayService = new HolidayService(profile)
-                      await holidayService.deleteHoliday(selectedHoliday.id)
-                      await Swal.fire('Deleted!', 'Holiday has been deleted.', 'success')
-                      setHolidays(prev => prev.filter(h => h.id !== selectedHoliday.id))
-                      setShowHolidayModal(false)
-                      setSelectedHoliday(null)
-                    } catch (error) {
-                      await Swal.fire('Error', error instanceof Error ? error.message : 'Failed to delete holiday', 'error')
-                    }
+                if (result.isConfirmed) {
+                  try {
+                    const holidayService = new HolidayService(profile)
+                    await holidayService.deleteHoliday(selectedHoliday.id)
+                    await Swal.fire('Deleted!', 'Holiday has been deleted.', 'success')
+                    setHolidays(prev => prev.filter(h => h.id !== selectedHoliday.id))
+                    setShowHolidayModal(false)
+                    setSelectedHoliday(null)
+                  } catch (error) {
+                    await Swal.fire('Error', error instanceof Error ? error.message : 'Failed to delete holiday', 'error')
                   }
                 }
+              }
               : undefined
           }
         />
@@ -1504,13 +1499,13 @@ function LeaveDetailsModal({
   const getStatusColor = (status: LeaveRequestStatus) => {
     switch (status) {
       case 'approved':
-        return 'bg-success/10 text-success'
+        return 'bg-success-light text-success'
       case 'pending':
-        return 'bg-warning/10 text-warning'
+        return 'bg-warning-light text-warning'
       case 'rejected':
-        return 'bg-error/10 text-error'
+        return 'bg-error-light text-error'
       case 'cancelled':
-        return 'bg-neutral-200 text-neutral-600'
+        return 'bg-neutral-100 text-neutral-600'
       default:
         return 'bg-neutral-100 text-neutral-700'
     }
@@ -1663,11 +1658,10 @@ function HolidayDetailsModal({
 
           <div>
             <label className="block text-sm font-medium text-neutral-600 mb-1">Recurring</label>
-            <span className={`px-3 py-1 rounded-md text-sm font-medium inline-block ${
-              holiday.is_recurring
-                ? 'bg-success/10 text-success'
-                : 'bg-neutral-100 text-neutral-600'
-            }`}>
+            <span className={`px-3 py-1 rounded-md text-sm font-medium inline-block ${holiday.is_recurring
+              ? 'bg-success/10 text-success'
+              : 'bg-neutral-100 text-neutral-600'
+              }`}>
               {holiday.is_recurring ? 'Yes' : 'No'}
             </span>
           </div>
@@ -1855,11 +1849,10 @@ function HolidayFormModal({
             <button
               type="submit"
               disabled={saving || !formData.name.trim() || !formData.date}
-              className={`px-4 py-2 rounded-lg text-white transition-colors ${
-                saving || !formData.name.trim() || !formData.date
-                  ? 'bg-neutral-400 cursor-not-allowed'
-                  : 'bg-primary hover:bg-primary/90 cursor-pointer'
-              }`}
+              className={`px-4 py-2 rounded-lg text-white transition-colors ${saving || !formData.name.trim() || !formData.date
+                ? 'bg-neutral-400 cursor-not-allowed'
+                : 'bg-primary hover:bg-primary/90 cursor-pointer'
+                }`}
             >
               {saving ? 'Saving...' : holiday ? 'Update' : 'Create'}
             </button>
