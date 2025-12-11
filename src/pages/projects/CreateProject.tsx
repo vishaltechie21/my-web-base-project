@@ -44,6 +44,7 @@ export default function CreateProject() {
   const [assignedAgentIds, setAssignedAgentIds] = useState<string[]>([])
   const [loadingAgents, setLoadingAgents] = useState(false)
   const [protectedAgentIds, setProtectedAgentIds] = useState<Set<string>>(new Set())
+  const [lockedAgentIds, setLockedAgentIds] = useState<Set<string>>(new Set()) // Agents that were saved with THIS project and are permanently locked
 
   const totalBlockPlots = blocks.reduce((sum, block) => sum + block.number_of_plots, 0)
   const remainingPlots = Math.max(formData.number_of_plots - totalBlockPlots, 0)
@@ -433,6 +434,9 @@ export default function CreateProject() {
       if (assignedAgentIds.length > 0) {
         try {
           await ProjectAgentService.assignAgentsToProject(project.id, assignedAgentIds, profile)
+          
+          // Lock all saved agents after successful save
+          setLockedAgentIds(new Set(assignedAgentIds))
         } catch (error) {
           console.error('Error saving agent assignments:', error)
           // Don't throw - project was created successfully, agent assignment can be retried
@@ -1249,23 +1253,24 @@ export default function CreateProject() {
                             <input
                               type="checkbox"
                               checked={assignedAgentIds.includes(agent.id)}
-                              disabled={protectedAgentIds.has(agent.id) && assignedAgentIds.includes(agent.id)}
+                              disabled={lockedAgentIds.has(agent.id) && assignedAgentIds.includes(agent.id)}
                               onChange={async (e) => {
                                 if (e.target.checked) {
                                   setAssignedAgentIds(prev => [...prev, agent.id])
                                   setHasFormChanges(true)
                                 } else {
-                                  // Check if agent is protected before allowing uncheck
-                                  const protectionStatus = await ProjectAgentService.isAgentProtected(agent.id)
-                                  if (protectionStatus.isProtected) {
+                                  // Prevent deselection if agent is locked (was saved with this project)
+                                  if (lockedAgentIds.has(agent.id)) {
                                     await Swal.fire({
                                       title: 'Cannot Remove Agent',
-                                      text: `This agent is assigned via ${protectionStatus.reason === 'rule' ? 'assignment rules' : 'other projects'} and cannot be removed.`,
+                                      text: 'This agent was saved with this project and cannot be removed. Agents are permanently locked after saving.',
                                       icon: 'warning',
                                       confirmButtonText: 'OK'
                                     })
                                     return
                                   }
+                                  
+                                  // Allow free deselection before saving (no protection check here)
                                   setAssignedAgentIds(prev => prev.filter(id => id !== agent.id))
                                   setHasFormChanges(true)
                                 }
@@ -1276,8 +1281,8 @@ export default function CreateProject() {
                               <div className="text-sm font-medium text-neutral-900 truncate">
                                 <i className="fas fa-user mr-2 text-info"></i>
                                 {agent.name}
-                                {protectedAgentIds.has(agent.id) && assignedAgentIds.includes(agent.id) && (
-                                  <span className="ml-2 text-xs text-amber-600" title="This agent is assigned via rules or other projects and cannot be removed">
+                                {lockedAgentIds.has(agent.id) && (
+                                  <span className="ml-2 text-xs text-primary" title="This agent was saved with this project and is permanently locked">
                                     <i className="fas fa-lock"></i>
                                   </span>
                                 )}

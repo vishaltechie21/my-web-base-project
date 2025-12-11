@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useMemo, useCallback, memo } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { ProjectService } from '../../services/projectService'
-import type { ProjectWithPlots, Plot } from '../../types/project'
+import type { ProjectWithPlots, Plot, Block } from '../../types/project'
 import PlotDetailsModal from '../../components/PlotDetailsModal'
 import ZohoStyleFilterPanel, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import PlotDistributionIndicator from '../../components/PlotDistributionIndicator'
@@ -67,6 +67,7 @@ const GRID_GAP_PX = 12
 
 // Status labels for display
 const STATUS_LABELS: Record<string, string> = {
+  empty: 'Empty',
   available: 'Available',
   sold: 'Sold',
   hold: 'Hold',
@@ -251,6 +252,9 @@ export default function ProjectDetail() {
   useEffect(() => {
     if (hasBlocks && !selectedBlockId && project && project.blocks.length > 0) {
       setSelectedBlockId(project.blocks[0].id)
+    } else if (!hasBlocks && project && project.plots && project.plots.some(p => p.block_id === null)) {
+      // If no blocks but has "Other" units, select "Other"
+      setSelectedBlockId('other')
     } else if (!hasBlocks) {
       setSelectedBlockId(null)
     }
@@ -262,11 +266,17 @@ export default function ProjectDetail() {
   }, [id])
 
   const blockNameMap = useMemo(() => {
-    if (!project?.blocks) return {}
-    return project.blocks.reduce<Record<string, string>>((acc, block) => {
-      acc[block.id] = block.name
-      return acc
-    }, {})
+    const map: Record<string, string> = {}
+    if (project?.blocks) {
+      project.blocks.forEach(block => {
+        map[block.id] = block.name
+      })
+    }
+    // Add "Other" block mapping
+    map['other'] = 'Other'
+    map['no-block'] = 'Other' // For list view compatibility
+    map[''] = 'Other' // Fallback
+    return map
   }, [project?.blocks])
 
   const effectiveBlockId = useMemo(() => {
@@ -293,18 +303,55 @@ export default function ProjectDetail() {
   }, [inventoryFilterState.includeBlocks, hasBlocks, selectedBlockId])
 
   const activeBlock = useMemo(() => {
-    if (!hasBlocks || !project || !effectiveBlockId) {
+    if (!project || !effectiveBlockId) {
       return null
     }
+    
+    // Handle "Other" block (virtual block for units with block_id = null)
+    // Check this FIRST, before checking hasBlocks, so it works even when hasBlocks = false
+    if (effectiveBlockId === 'other') {
+      // Calculate total slots for "Other" = project total - sum of all block slots
+      const totalBlockSlots = project.blocks?.reduce((sum, block) => sum + (block.number_of_plots || 0), 0) || 0
+      const otherTotalSlots = project.number_of_plots - totalBlockSlots
+      
+      if (otherTotalSlots > 0) {
+        // Create a virtual block for "Other" with total slots (empty + actual plots)
+        // Calculate grid dimensions (same logic as ProjectService)
+        const rows = Math.ceil(Math.sqrt(otherTotalSlots))
+        const cols = Math.ceil(otherTotalSlots / rows)
+        return {
+          id: 'other',
+          project_id: project.id,
+          name: 'Other',
+          number_of_plots: otherTotalSlots, // Total slots, not just actual plots
+          grid_rows: rows,
+          grid_cols: cols,
+          plot_number_series_start: null,
+          created_at: '',
+          updated_at: ''
+        } as Block
+      }
+      return null
+    }
+    
+    // For regular blocks, check hasBlocks
+    if (!hasBlocks) {
+      return null
+    }
+    
     return project.blocks.find(block => block.id === effectiveBlockId) || null
   }, [hasBlocks, project, effectiveBlockId])
 
   // Collect plots for current context (block vs legacy)
   const blockScopedPlots = useMemo(() => {
     if (!project) return []
-    if (hasBlocks) {
+    if (hasBlocks || project.plots.some(p => p.block_id === null)) {
       if (inventoryViewMode === 'list') {
         return project.plots
+      }
+      if (effectiveBlockId === 'other') {
+        // Return plots with block_id = null for "Other" block
+        return project.plots.filter(plot => plot.block_id === null)
       }
       if (effectiveBlockId) {
         return project.plots.filter(plot => plot.block_id === effectiveBlockId)
@@ -371,7 +418,7 @@ export default function ProjectDetail() {
         const isBlockAssigned = plot.block_id !== null && plot.block_id !== ''
         
         let match = false
-        if (inventoryFilterState.assignmentStatus.includes('Unassigned') && isUnassigned) {
+        if (inventoryFilterState.assignmentStatus.includes('Other') && isUnassigned) {
           match = true
         }
         if (inventoryFilterState.assignmentStatus.includes('Block-Assigned') && isBlockAssigned) {
@@ -539,11 +586,29 @@ export default function ProjectDetail() {
 
     // Allow viewing sold plots (for timeline), but they will be read-only in the modal
 
+    // Determine blockId:
+    // - If project has no blocks, always use null (same as projects without blocks)
+    // - If plot exists, use its block_id (could be null for unassigned)
+    // - If no plot and hasBlocks, use effectiveBlockId (but normalize 'other' to null)
+    // - If no plot and no blocks, use null
+    let blockId: string | null = null
+    if (!hasBlocks) {
+      // Project has no blocks - treat all units as unassigned (no blockId)
+      blockId = null
+    } else if (plot?.block_id) {
+      // Existing plot - use its block_id (could be null for unassigned units)
+      blockId = plot.block_id
+    } else if (effectiveBlockId && effectiveBlockId !== 'other') {
+      // Empty slot in a real block
+      blockId = effectiveBlockId
+    }
+    // else: blockId remains null (for empty slots in "Other" or projects without blocks)
+
     setSelectedPlot({
       plot,
       gridRow,
       gridCol,
-      blockId: plot?.block_id ?? effectiveBlockId ?? null
+      blockId
     })
     setShowPlotModal(true)
   }
@@ -713,7 +778,7 @@ export default function ProjectDetail() {
 
       // Format plots data for Excel export with human-readable labels
       const excelData = filteredPlots.map((plot) => {
-        const blockName = plot.block_id ? (blockNameMap[plot.block_id] || 'Unassigned') : 'Unassigned'
+        const blockName = plot.block_id ? (blockNameMap[plot.block_id] || 'Other') : 'Other'
         const statusLabel = STATUS_LABELS[plot.status] || plot.status
         
         // Format dimensions in human-readable format
@@ -1328,7 +1393,7 @@ export default function ProjectDetail() {
 
       // Block
       const blockName = String(row['Block'] || '').trim()
-      if (!blockName || blockName === '—' || blockName === 'Unassigned') {
+      if (!blockName || blockName === '—' || blockName === 'Other') {
         // Unit without block
         validRows.push({
           plot_number: unitNumber,
@@ -1757,18 +1822,43 @@ export default function ProjectDetail() {
     return plot.status !== 'sold'
   }
 
+  // Calculate total slots for current view context
+  const totalSlotsForView = useMemo(() => {
+    if (hasBlocks) {
+      if (inventoryViewMode === 'grid' && activeBlock) {
+        // For single block view, use block's number_of_plots
+        return activeBlock.number_of_plots || 0
+      } else if (inventoryViewMode === 'list' && project?.blocks) {
+        // For list view (all blocks), sum all block slots
+        return project.blocks.reduce((sum, block) => sum + (block.number_of_plots || 0), 0)
+      }
+    } else if (project) {
+      // For projects without blocks, use project's number_of_plots
+      return project.number_of_plots || 0
+    }
+    return 0
+  }, [hasBlocks, inventoryViewMode, activeBlock, project])
+
   const statusSummary = useMemo(() => {
     const summary: Record<string, number> = {
+      empty: 0,
       available: 0,
       hold: 0,
       strong_hold: 0,
       sold: 0
     }
+    
+    // Count actual plots by status
     filteredPlots.forEach(plot => {
       summary[plot.status] = (summary[plot.status] || 0) + 1
     })
+    
+    // Calculate empty units = total slots - actual plots
+    const actualPlotsCount = filteredPlots.length
+    summary.empty = Math.max(0, totalSlotsForView - actualPlotsCount)
+    
     return summary
-  }, [filteredPlots])
+  }, [filteredPlots, totalSlotsForView])
 
   const baseGridDimensions = useMemo(() => {
     if (activeBlock) {
@@ -1792,7 +1882,7 @@ export default function ProjectDetail() {
   const totalBoxes = baseGridDimensions.total
 
   const pieChartSegments = useMemo(() => {
-    const primarySegments = (['available', 'sold', 'hold', 'strong_hold'] as const).map((status) => ({
+    const primarySegments = (['empty', 'available', 'sold', 'hold', 'strong_hold'] as const).map((status) => ({
       key: status,
       label: STATUS_LABELS[status],
       value: statusSummary[status] || 0,
@@ -2000,16 +2090,18 @@ export default function ProjectDetail() {
               <PlotDistributionIndicator
                 plots={project.plots}
                 blocks={project.blocks || []}
+                totalUnits={project.number_of_plots}
                 showWarning={true}
               />
             </div>
           )}
 
-          {/* Block Tabs - Only show if project has blocks and grid view */}
-          {hasBlocks && inventoryViewMode === 'grid' && (
+          {/* Block Tabs - Show if project has blocks OR has units in "Other" */}
+          {(hasBlocks || (project?.plots && project.plots.some(p => p.block_id === null))) && inventoryViewMode === 'grid' && (
             <div className="mb-6 bg-background-secondary rounded-lg shadow-lg border border-neutral-200">
               <div className="px-6 pt-4">
                 <div className="flex border-b border-neutral-200 overflow-x-auto">
+                  {/* Regular blocks */}
                   {project.blocks.map((block) => (
                     <button
                       key={block.id}
@@ -2028,6 +2120,28 @@ export default function ProjectDetail() {
                       <span className="text-xs ml-1">({block.number_of_plots} units)</span>
                     </button>
                   ))}
+                  
+                  {/* "Other" block tab - show if there are units with block_id = null */}
+                  {project?.plots && project.plots.some(p => p.block_id === null) && (
+                    <button
+                      key="other"
+                      type="button"
+                      disabled={isBlockInteractionDisabled}
+                      onClick={() => setSelectedBlockId('other')}
+                      title={isBlockInteractionDisabled ? 'Block selection is controlled by filters or view mode' : undefined}
+                      className={`px-6 py-3 font-medium transition-colors whitespace-nowrap flex items-center gap-2 ${
+                        selectedBlockId === 'other'
+                          ? 'border-b-2 border-primary text-primary'
+                          : 'text-neutral-500 hover:text-neutral-700 border-b-2 border-transparent'
+                      } ${isBlockInteractionDisabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+                    >
+                      <i className="fas fa-folder"></i>
+                      Other
+                      <span className="text-xs ml-1">
+                        ({project.plots.filter(p => p.block_id === null).length} units)
+                      </span>
+                    </button>
+                  )}
                 </div>
               </div>
             </div>
@@ -2046,7 +2160,7 @@ export default function ProjectDetail() {
                       Filters Active: {activeInventoryFiltersLabel}
                     </span>
                     <span className="text-primary font-semibold text-sm">
-                      Showing {filteredPlots.length} of {hasBlocks ? blockScopedPlots.length : project?.number_of_plots ?? 0} units
+                      Showing {filteredPlots.length} of {totalSlotsForView} units
                     </span>
                   </div>
                 </div>
@@ -2083,7 +2197,7 @@ export default function ProjectDetail() {
           )}
 
           {/* Statistics Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
+          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
             <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default">
               <div className="flex items-center">
                 <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
@@ -2091,18 +2205,20 @@ export default function ProjectDetail() {
                 </div>
                 <div>
                   <p className="text-sm font-medium text-neutral-600">Total Units</p>
-                  <p className="text-2xl font-bold text-neutral-900">{filteredPlots.length}</p>
+                  <p className="text-2xl font-bold text-neutral-900">
+                    {(statusSummary.empty || 0) + (statusSummary.available || 0) + (statusSummary.hold || 0) + (statusSummary.strong_hold || 0) + (statusSummary.sold || 0)}
+                  </p>
                 </div>
               </div>
             </div>
             <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default">
               <div className="flex items-center">
-                <div className="w-12 h-12 bg-error/10 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-check-circle text-xl text-error"></i>
+                <div className="w-12 h-12 bg-neutral-300/10 rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-square text-xl text-neutral-400"></i>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-neutral-600">Units Sold</p>
-                  <p className="text-2xl font-bold text-neutral-900">{statusSummary.sold || 0}</p>
+                  <p className="text-sm font-medium text-neutral-600">Empty</p>
+                  <p className="text-2xl font-bold text-neutral-900">{statusSummary.empty || 0}</p>
                 </div>
               </div>
             </div>
@@ -2125,6 +2241,17 @@ export default function ProjectDetail() {
                 <div>
                   <p className="text-sm font-medium text-neutral-600">On Hold</p>
                   <p className="text-2xl font-bold text-neutral-900">{(statusSummary.hold || 0) + (statusSummary.strong_hold || 0)}</p>
+                </div>
+              </div>
+            </div>
+            <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default">
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-error/10 rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-check-circle text-xl text-error"></i>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-neutral-600">Units Sold</p>
+                  <p className="text-2xl font-bold text-neutral-900">{statusSummary.sold || 0}</p>
                 </div>
               </div>
             </div>
@@ -2230,7 +2357,12 @@ export default function ProjectDetail() {
           plot={selectedPlot.plot}
           gridRow={selectedPlot.gridRow}
           gridCol={selectedPlot.gridCol}
-          blockId={selectedPlot.blockId ?? selectedPlot.plot?.block_id ?? effectiveBlockId ?? undefined}
+          blockId={
+            // If project has no blocks, never use effectiveBlockId
+            !hasBlocks
+              ? (selectedPlot.blockId ?? selectedPlot.plot?.block_id ?? undefined)
+              : (selectedPlot.blockId ?? selectedPlot.plot?.block_id ?? effectiveBlockId ?? undefined)
+          }
         />
       )}
     </div>
@@ -2374,13 +2506,13 @@ const InventoryListView = memo(function InventoryListView({
     })
 
     if (unassignedPlots.length > 0) {
-      const unassignedColor = { ...BLOCK_COLOR_FALLBACK, name: blockNameMap[''] || 'Unassigned' }
+      const otherColor = { ...BLOCK_COLOR_FALLBACK, name: blockNameMap['other'] || 'Other' }
       sections.push(
         buildCells(
-          'no-block',
-          unassignedColor.name,
+          'other',
+          'Other',
           { number_of_plots: unassignedPlots.length },
-          unassignedColor,
+          otherColor,
           unassignedPlots
         )
       )
@@ -2411,8 +2543,8 @@ const InventoryListView = memo(function InventoryListView({
     }))
     if (unassignedPlots.length > 0) {
       entries.push({
-        id: 'no-block',
-        name: blockNameMap[''] || 'Unassigned',
+        id: 'other',
+        name: blockNameMap['other'] || 'Other',
         color: BLOCK_COLOR_FALLBACK,
         count: unassignedPlots.length
       })
@@ -2550,7 +2682,7 @@ const InventoryListView = memo(function InventoryListView({
                   const editable = isPlotEditable?.(plot ?? null) ?? !plot
                   const row = Math.floor(index / section.columns)
                   const col = index % section.columns
-                  const normalizedBlockId = section.blockId === 'no-block' ? null : section.blockId
+                  const normalizedBlockId = section.blockId === 'other' || section.blockId === 'no-block' ? null : section.blockId
 
                   const handleCellSelect = () => {
                     if (!editable) return

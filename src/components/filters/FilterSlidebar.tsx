@@ -1113,7 +1113,7 @@ export default function ZohoStyleFilterPanel({
         if (hasUnassigned || hasBlockAssigned) {
           const assignmentOptions: string[] = []
           if (hasUnassigned) {
-            assignmentOptions.push('Unassigned')
+            assignmentOptions.push('Other')
           }
           if (hasBlockAssigned) {
             assignmentOptions.push('Block-Assigned')
