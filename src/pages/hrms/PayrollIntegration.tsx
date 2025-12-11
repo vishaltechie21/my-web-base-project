@@ -234,9 +234,23 @@ export default function PayrollIntegration() {
 
       {/* Config Form Modal */}
       {showConfigForm && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
-            <h2 className="text-2xl font-bold text-neutral-900 mb-4">Payroll Configuration</h2>
+        <div 
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
+          onClick={() => setShowConfigForm(false)}
+        >
+          <div 
+            className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-2xl font-bold text-neutral-900">Payroll Configuration</h2>
+              <button
+                onClick={() => setShowConfigForm(false)}
+                className="text-neutral-500 hover:text-neutral-700 cursor-pointer"
+              >
+                <i className="fas fa-times text-xl"></i>
+              </button>
+            </div>
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">Provider</label>
