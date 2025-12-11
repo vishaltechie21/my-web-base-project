@@ -780,20 +780,6 @@ export default function ProjectDetail() {
       const excelData = filteredPlots.map((plot) => {
         const blockName = plot.block_id ? (blockNameMap[plot.block_id] || 'Other') : 'Other'
         const statusLabel = STATUS_LABELS[plot.status] || plot.status
-        
-        // Format dimensions in human-readable format
-        let dimensions = '—'
-        if (plot.width && plot.length && plot.dimension_unit) {
-          const widthFormatted = Number(plot.width).toLocaleString('en-IN', {
-            maximumFractionDigits: 2,
-            minimumFractionDigits: plot.width % 1 === 0 ? 0 : 2
-          })
-          const lengthFormatted = Number(plot.length).toLocaleString('en-IN', {
-            maximumFractionDigits: 2,
-            minimumFractionDigits: plot.length % 1 === 0 ? 0 : 2
-          })
-          dimensions = `${widthFormatted} × ${lengthFormatted} ${plot.dimension_unit.toUpperCase()}`
-        }
 
         // Format price with currency symbol
         const priceFormatted = plot.price 
@@ -812,7 +798,6 @@ export default function ProjectDetail() {
           'Unit Location': plot.unit_location || '—',
           'Unit Description': plot.unit_description || '—',
           'Plot Size': plot.plot_size || '—',
-          'Dimensions (Formatted)': dimensions,
           'Width': plot.width ?? '—',
           'Length': plot.length ?? '—',
           'Dimension Unit': plot.dimension_unit ? plot.dimension_unit.toUpperCase() : '—',
@@ -842,7 +827,6 @@ export default function ProjectDetail() {
         { wch: 25 }, // Unit Location
         { wch: 30 }, // Unit Description
         { wch: 15 }, // Plot Size
-        { wch: 30 }, // Dimensions (Formatted)
         { wch: 12 }, // Width
         { wch: 12 }, // Length
         { wch: 15 }, // Dimension Unit
@@ -919,11 +903,9 @@ export default function ProjectDetail() {
         'Unit Location': 'Ground Floor',
         'Unit Description': 'Corner unit with garden view',
         'Plot Size': '1200 sqft',
-        'Dimensions (Formatted)': '30 × 40 FT',
         'Width': '30',
         'Length': '40',
         'Dimension Unit': 'FT',
-        'Price': '₹50,00,000',
         'Price (Numeric)': '5000000',
         'Sold To': '',
         'Sold By': '',
@@ -938,11 +920,9 @@ export default function ProjectDetail() {
         'Unit Location': 'First Floor',
         'Unit Description': 'Premium unit with balcony',
         'Plot Size': '1500 sqft',
-        'Dimensions (Formatted)': '30 × 50 FT',
         'Width': '30',
         'Length': '50',
         'Dimension Unit': 'FT',
-        'Price': '₹65,00,000',
         'Price (Numeric)': '6500000',
         'Sold To': '',
         'Sold By': '',
@@ -957,11 +937,9 @@ export default function ProjectDetail() {
         'Unit Location': 'Second Floor',
         'Unit Description': 'Spacious unit',
         'Plot Size': '1800 sqft',
-        'Dimensions (Formatted)': '40 × 45 FT',
         'Width': '40',
         'Length': '45',
         'Dimension Unit': 'FT',
-        'Price': '₹80,00,000',
         'Price (Numeric)': '8000000',
         'Sold To': 'Jane Smith',
         'Sold By': 'Agent Name',
@@ -983,11 +961,9 @@ export default function ProjectDetail() {
       { wch: 25 }, // Unit Location
       { wch: 30 }, // Unit Description
       { wch: 15 }, // Plot Size
-      { wch: 30 }, // Dimensions (Formatted)
       { wch: 12 }, // Width
       { wch: 12 }, // Length
       { wch: 15 }, // Dimension Unit
-      { wch: 18 }, // Price
       { wch: 15 }, // Price (Numeric)
       { wch: 25 }, // Sold To
       { wch: 20 }, // Sold By
@@ -1044,6 +1020,7 @@ export default function ProjectDetail() {
           <p style="margin-top: 15px;"><strong>Required columns:</strong></p>
           <p style="font-size: 12px; color: #666;">Unit Number, Block, Status, Price (Numeric), Unit Location, Unit Description, Plot Size, Width, Length, Dimension Unit, Sold To, Sold By, Hold By, Hold Till</p>
           <p style="font-size: 11px; color: #999; margin-top: 8px; font-style: italic;"><strong>Note:</strong> Grid Row and Grid Column are optional - they will be automatically assigned if left blank or omitted.</p>
+          <p style="font-size: 11px; color: #e74c3c; margin-top: 8px; font-weight: bold;"><strong>Important:</strong> Plot Size must be in sqft format (e.g., "1200 sqft"). Dimension Unit must be "FT" (feet) only. Width × Length (in feet) must equal Plot Size (in sqft).</p>
         </div>
       `,
       icon: 'info',
@@ -1095,7 +1072,16 @@ export default function ProjectDetail() {
         const worksheet = workbook.Sheets[firstSheetName]
         const rawData = XLSX.utils.sheet_to_json(worksheet, { raw: false }) as Array<Record<string, unknown>>
 
-        if (rawData.length === 0) {
+        // Filter out completely empty rows (rows with no data in any column)
+        const filteredData = rawData.filter(row => {
+          // Check if row has any non-empty values
+          return Object.values(row).some(value => {
+            const strValue = String(value || '').trim()
+            return strValue !== '' && strValue !== '—' && strValue !== 'undefined' && strValue !== 'null'
+          })
+        })
+
+        if (filteredData.length === 0) {
           await Swal.close()
           await Swal.fire({
             title: 'Empty File',
@@ -1110,7 +1096,7 @@ export default function ProjectDetail() {
         await Swal.close()
 
         // Validate and parse data
-        const validationResult = await validateImportData(rawData, project, profile)
+        const validationResult = await validateImportData(filteredData, project, profile)
 
         if (!validationResult.isValid) {
           // Show detailed error modal
@@ -1177,6 +1163,23 @@ export default function ProjectDetail() {
     document.body.appendChild(fileInput)
     fileInput.click()
   }, [project, profile, fetchProject, handleDownloadSampleTemplate])
+
+  /**
+   * Parse plot size from string (e.g., "1200 sqft" -> { value: 1200, unit: "sqft" })
+   */
+  const parsePlotSize = (plotSize: string | null): { value: number; unit: string } | null => {
+    if (!plotSize || !plotSize.trim()) return null
+    
+    const trimmed = plotSize.trim()
+    // Match patterns like "1200 sqft", "1200sqft", "1200 sq ft", etc.
+    const match = trimmed.match(/^([\d.]+)\s*(sq\s*ft|sqft)/i)
+    if (!match) return null
+    
+    const value = parseFloat(match[1])
+    if (isNaN(value) || value <= 0) return null
+    
+    return { value, unit: 'sqft' }
+  }
 
   /**
    * Validate import data
@@ -1314,10 +1317,10 @@ export default function ProjectDetail() {
       const row = rawData[i]
       const rowNum = i + 2 // Excel row number (1-indexed, +1 for header)
 
-      // Unit Number (required)
+      // Unit Number (required) - skip rows without Unit Number (empty rows)
       const unitNumber = String(row['Unit Number'] || '').trim()
       if (!unitNumber) {
-        errors.push(`Row ${rowNum}: Unit Number is required`)
+        // Skip empty rows silently - they've already been filtered, but double-check here
         continue
       }
       const unitNumberLower = unitNumber.toLowerCase()
@@ -1387,6 +1390,58 @@ export default function ProjectDetail() {
         const holdTillDate = new Date(holdTill)
         if (isNaN(holdTillDate.getTime())) {
           errors.push(`Row ${rowNum}: Invalid Hold Till date format for unit "${unitNumber}". Use YYYY-MM-DD format.`)
+          continue
+        }
+      }
+
+      // Validate Plot Size, Width, Length, and Dimension Unit
+      const plotSizeStr = String(row['Plot Size'] || '').trim()
+      const widthValue = row['Width'] ? parseFloat(String(row['Width'])) : null
+      const lengthValue = row['Length'] ? parseFloat(String(row['Length'])) : null
+      const dimensionUnitStr = row['Dimension Unit'] ? String(row['Dimension Unit']).trim().toLowerCase() : null
+      
+      // If any dimension field is provided, validate all
+      if (plotSizeStr || widthValue !== null || lengthValue !== null || dimensionUnitStr) {
+        // Validate Plot Size format (must be in sqft)
+        const parsedPlotSize = parsePlotSize(plotSizeStr || null)
+        if (!parsedPlotSize) {
+          errors.push(`Row ${rowNum}: Plot Size "${plotSizeStr}" for unit "${unitNumber}" is invalid. Must be in sqft format (e.g., "1200 sqft").`)
+          continue
+        }
+        
+        // Validate Dimension Unit (must be "ft")
+        if (!dimensionUnitStr) {
+          errors.push(`Row ${rowNum}: Dimension Unit is required when Plot Size is provided for unit "${unitNumber}".`)
+          continue
+        }
+        if (dimensionUnitStr !== 'ft') {
+          errors.push(`Row ${rowNum}: Dimension Unit "${dimensionUnitStr.toUpperCase()}" for unit "${unitNumber}" is invalid. Only "FT" (feet) is allowed.`)
+          continue
+        }
+        
+        // Validate Width and Length are provided
+        if (widthValue === null || lengthValue === null) {
+          errors.push(`Row ${rowNum}: Width and Length are required when Plot Size is provided for unit "${unitNumber}".`)
+          continue
+        }
+        
+        // Validate Width and Length are positive numbers
+        if (isNaN(widthValue) || widthValue <= 0) {
+          errors.push(`Row ${rowNum}: Invalid Width "${row['Width']}" for unit "${unitNumber}". Must be a positive number.`)
+          continue
+        }
+        if (isNaN(lengthValue) || lengthValue <= 0) {
+          errors.push(`Row ${rowNum}: Invalid Length "${row['Length']}" for unit "${unitNumber}". Must be a positive number.`)
+          continue
+        }
+        
+        // Validate Width × Length = Plot Size (in sqft)
+        const calculatedArea = widthValue * lengthValue
+        const plotSizeValue = parsedPlotSize.value
+        const tolerance = 0.01 // Small tolerance for floating point comparison
+        
+        if (Math.abs(calculatedArea - plotSizeValue) > tolerance) {
+          errors.push(`Row ${rowNum}: Dimension mismatch for unit "${unitNumber}". Width × Length (${widthValue} × ${lengthValue} = ${calculatedArea} sqft) does not match Plot Size (${plotSizeValue} sqft).`)
           continue
         }
       }
