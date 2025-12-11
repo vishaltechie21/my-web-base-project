@@ -35,10 +35,10 @@ services:
     restart: unless-stopped
     depends_on:
       - webhook
-    volumes:
-      # SSL certificates temporarily disabled - HTTP-only mode for debugging
-      # - /etc/nginx/ssl-certs/fullchain.pem:/etc/nginx/ssl/fullchain.pem:ro
-      # - /etc/nginx/ssl-certs/privkey.pem:/etc/nginx/ssl/privkey.pem:ro
+    # SSL certificates temporarily disabled - HTTP-only mode for debugging
+    # volumes:
+    #   - /etc/nginx/ssl-certs/fullchain.pem:/etc/nginx/ssl/fullchain.pem:ro
+    #   - /etc/nginx/ssl-certs/privkey.pem:/etc/nginx/ssl/privkey.pem:ro
     networks:
       - maxpine-network
 
