@@ -326,18 +326,12 @@ export default function LeadProfileHeader({
                                     <i className="fas fa-redo"></i>
                                     Reopen Deal
                                 </button>
-                            ) : (profile?.role === 'agent' || profile?.role === 'manager') ? (
+                            ) : profile?.role === 'agent' ? (
                                 latestReopenRequest ? (
                                     <button
-                                        onClick={profile?.role === 'manager' ? undefined : handleAgentManagerReopenClick}
-                                        disabled={profile?.role === 'manager'}
-                                        className={`whitespace-nowrap px-4 py-2 bg-warning text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${
-                                            profile?.role === 'manager' 
-                                                ? 'opacity-60 cursor-not-allowed' 
-                                                : 'hover:bg-warning-dark cursor-pointer'
-                                        }`}
-                                        aria-disabled={profile?.role === 'manager'}
-                                        title={profile?.role === 'manager' ? 'A reopen request is pending from one of your agents. Only the organization can approve it.' : 'View your pending reopen request'}
+                                        onClick={handleAgentManagerReopenClick}
+                                        className="whitespace-nowrap px-4 py-2 bg-warning text-white rounded-lg hover:bg-warning-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer"
+                                        title="View your pending reopen request"
                                     >
                                         <i className="fas fa-clock"></i>
                                         Requested

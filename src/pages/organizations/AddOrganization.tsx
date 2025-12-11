@@ -199,9 +199,19 @@ export default function AddOrganization() {
     setResponseMsg({ type: 'error', text: message })
   }
 
+  const clearImageError = () => {
+    if (responseMsg?.type === 'error' && (responseMsg.text === PROFILE_IMAGE_LIMIT_ERROR || responseMsg.text.includes('profile image'))) {
+      setResponseMsg(null)
+    }
+  }
+
   const handleOrganizationProfileImageChange = async (file?: File) => {
     if (!file) {
       setOrganization(prev => ({ ...prev, profileImage: null }))
+      // Clear image error when removing image
+      if (responseMsg?.type === 'error' && (responseMsg.text === PROFILE_IMAGE_LIMIT_ERROR || responseMsg.text.includes('profile image'))) {
+        setResponseMsg(null)
+      }
       return
     }
 
@@ -213,6 +223,10 @@ export default function AddOrganization() {
     try {
       const dataUrl = await readFileAsDataUrl(file)
       setOrganization(prev => ({ ...prev, profileImage: dataUrl }))
+      // Clear image error when valid image is successfully uploaded
+      if (responseMsg?.type === 'error' && (responseMsg.text === PROFILE_IMAGE_LIMIT_ERROR || responseMsg.text.includes('profile image'))) {
+        setResponseMsg(null)
+      }
     } catch (error) {
       console.error('Error reading organization profile image:', error)
       reportImageError('Unable to read profile image. Please try a different file.')
@@ -222,6 +236,10 @@ export default function AddOrganization() {
   const handleManagerProfileImageChange = async (managerId: string, file?: File) => {
     if (!file) {
       updateManager(managerId, { profileImage: null })
+      // Clear image error when removing image
+      if (responseMsg?.type === 'error' && (responseMsg.text === PROFILE_IMAGE_LIMIT_ERROR || responseMsg.text.includes('profile image'))) {
+        setResponseMsg(null)
+      }
       return
     }
 
@@ -233,6 +251,10 @@ export default function AddOrganization() {
     try {
       const dataUrl = await readFileAsDataUrl(file)
       updateManager(managerId, { profileImage: dataUrl })
+      // Clear image error when valid image is successfully uploaded
+      if (responseMsg?.type === 'error' && (responseMsg.text === PROFILE_IMAGE_LIMIT_ERROR || responseMsg.text.includes('profile image'))) {
+        setResponseMsg(null)
+      }
     } catch (error) {
       console.error('Error reading manager profile image:', error)
       reportImageError('Unable to read profile image. Please try a different file.')
@@ -533,13 +555,13 @@ useEffect(() => {
       setCreatedSummary(null)
       // Get actor ID from custom session
       const savedSession = localStorage.getItem('user_session')
-      let actorId = null
-      let actorName = null
+      let actorId: string | null = null
+      let actorName: string | null = null
       if (savedSession) {
         try {
-          const session = JSON.parse(savedSession)
-          actorId = session.user_id
-          actorName = session.name
+          const session = JSON.parse(savedSession) as { user_id?: string; name?: string }
+          actorId = session.user_id ?? null
+          actorName = session.name ?? null
         } catch (e) {
           console.error('Error parsing session:', e)
         }
@@ -820,7 +842,7 @@ useEffect(() => {
                   maxLength={MAX_NAME_LENGTH}
                   aria-invalid={organizationNameError ? 'true' : 'false'}
                   className={`w-full rounded-xl border px-4 py-3 focus:ring-2 transition-colors duration-200 ${
-                    organizationNameError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                    organizationNameError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
                   }`}
                 />
                 {organizationNameError && (
@@ -843,7 +865,7 @@ useEffect(() => {
                   autoComplete='new-password'
                   aria-invalid={organizationEmailError ? 'true' : 'false'}
                   className={`w-full rounded-xl border px-4 py-3 focus:ring-2 transition-colors duration-200 ${
-                    organizationEmailError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                    organizationEmailError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
                   }`}
                 />
                 {organizationEmailError && (
@@ -865,7 +887,7 @@ useEffect(() => {
                   maxLength={MAX_PASSWORD_LENGTH}
                   autoComplete="new-password"
                   className={`w-full rounded-xl border px-4 py-3 pr-12 focus:ring-2 transition-colors duration-200 ${
-                    organizationPasswordError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                    organizationPasswordError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
                   }`}
                 />
                 {organizationPasswordError && (
@@ -920,7 +942,7 @@ useEffect(() => {
               </div>
             </div>
 
-            <div className="mt-8 flex justify-between">
+            <div className="mt-8 flex justify-end gap-6">
               <button
                 type="button"
                 onClick={async () => {
@@ -1019,7 +1041,7 @@ useEffect(() => {
               ))}
             </div>
 
-            <div className="mt-8 flex justify-between">
+            <div className="mt-8 flex justify-end gap-6">
               <button
                 type="button"
                 onClick={() => setStep(1)}
@@ -1397,7 +1419,7 @@ useEffect(() => {
               )}
             </div>
 
-            <div className="mt-8 flex justify-between">
+            <div className="mt-8 flex justify-end gap-6">
               <button
                 type="button"
                 onClick={() => setStep(2)}
@@ -1497,7 +1519,7 @@ useEffect(() => {
                         className={`w-full rounded-lg border px-3 py-2 focus:ring-2 transition-colors duration-200 ${
                           managerNameErrors[s.id]
                             ? 'border-error focus:ring-error focus:border-error'
-                            : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                            : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
                         }`}
                       />
                       {managerNameErrors[s.id] && (
@@ -1523,7 +1545,7 @@ useEffect(() => {
                         className={`w-full rounded-lg border px-3 py-2 focus:ring-2 transition-colors duration-200 ${
                           managerEmailErrors[s.id]
                             ? 'border-error focus:ring-error focus:border-error'
-                            : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                            : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
                         }`}
                       />
                       {managerEmailErrors[s.id] && (
@@ -1532,32 +1554,7 @@ useEffect(() => {
                         </p>
                       )}
                     </div>
-                    <div className="space-y-2">
-                      <label className="block text-sm font-semibold text-neutral-600">Password</label>
-                      <PasswordInput
-                        placeholder="Password"
-                        value={s.password}
-                        onChange={(e) => {
-                          const value = e.target.value
-                          updateManager(s.id, { password: value })
-                          const error = validatePasswordLength(value)
-                          setManagerPasswordErrors(prev => ({ ...prev, [s.id]: error }))
-                        }}
-                        minLength={MIN_PASSWORD_LENGTH}
-                        maxLength={MAX_PASSWORD_LENGTH}
-                        autoComplete="new-password"
-                        className={`w-full rounded-lg border px-3 py-2 focus:ring-2 transition-colors duration-200 ${
-                          managerPasswordErrors[s.id]
-                            ? 'border-error focus:ring-error focus:border-error'
-                            : 'border-neutral-300 focus:ring-primary focus:border-primary'
-                        }`}
-                      />
-                      {managerPasswordErrors[s.id] && (
-                        <p className="mt-1 text-xs text-error" role="alert">
-                          {managerPasswordErrors[s.id]}
-                        </p>
-                      )}
-                    </div>
+                    
                     <div className="space-y-2">
                       <label className="block text-sm font-semibold text-neutral-600">Mobile Number</label>
                       <input
@@ -1595,12 +1592,38 @@ useEffect(() => {
                         className={`w-full rounded-lg border px-3 py-2 focus:ring-2 transition-colors duration-200 ${
                           managerPhoneErrors[s.id]
                             ? 'border-error focus:ring-error focus:border-error'
-                            : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                            : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
                         }`}
                       />
                       {managerPhoneErrors[s.id] && (
                         <p className="mt-1 text-xs text-error" role="alert">
                           {managerPhoneErrors[s.id]}
+                        </p>
+                      )}
+                    </div>
+                    <div className="space-y-2">
+                      <label className="block text-sm font-semibold text-neutral-600">Password</label>
+                      <PasswordInput
+                        placeholder="Password"
+                        value={s.password}
+                        onChange={(e) => {
+                          const value = e.target.value
+                          updateManager(s.id, { password: value })
+                          const error = validatePasswordLength(value)
+                          setManagerPasswordErrors(prev => ({ ...prev, [s.id]: error }))
+                        }}
+                        minLength={MIN_PASSWORD_LENGTH}
+                        maxLength={MAX_PASSWORD_LENGTH}
+                        autoComplete="new-password"
+                        className={`w-full rounded-lg border px-3 py-2 focus:ring-2 transition-colors duration-200 ${
+                          managerPasswordErrors[s.id]
+                            ? 'border-error focus:ring-error focus:border-error'
+                            : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
+                        }`}
+                      />
+                      {managerPasswordErrors[s.id] && (
+                        <p className="mt-1 text-xs text-error" role="alert">
+                          {managerPasswordErrors[s.id]}
                         </p>
                       )}
                     </div>
@@ -1618,7 +1641,7 @@ useEffect(() => {
                           const parsed = Number.parseInt(value, 10)
                           updateManager(s.id, { usersCount: Number.isNaN(parsed) ? undefined : Math.max(1, parsed) })
                         }}
-                        className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                        className="w-full rounded-lg border border-neutral-300 px-3 py-2 duration-200 border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary"
                       />
                     </div>
                     <div className="space-y-2">
@@ -1665,6 +1688,7 @@ useEffect(() => {
                     })}
                     existing={plannedUsers.filter(u => u.managerId === s.id)}
                     onImageError={reportImageError}
+                    onImageSuccess={clearImageError}
                   />
                 </div>
               ))}
@@ -1813,7 +1837,7 @@ useEffect(() => {
               </div>
             </div>
 
-            <div className="flex justify-between">
+            <div className="flex justify-end gap-6">
               <button
                 type="button"
                 onClick={() => setStep(4)}
@@ -1884,13 +1908,15 @@ function PlannedUsersEditor({
   existing,
   onChange,
   desiredCount = 0,
-  onImageError
+  onImageError,
+  onImageSuccess
 }: {
   subId: string
   existing: PlannedUser[]
   onChange: (list: PlannedUser[]) => void
   desiredCount?: number
   onImageError?: (message: string) => void
+  onImageSuccess?: () => void
 }) {
   useEffect(() => {
     const rows = existing ?? []
@@ -1935,6 +1961,8 @@ function PlannedUsersEditor({
   const handleAgentProfileImageChange = async (id: string, file?: File) => {
     if (!file) {
       updateRow(id, { profileImage: null })
+      // Clear image error when removing image
+      onImageSuccess?.()
       return
     }
 
@@ -1946,6 +1974,8 @@ function PlannedUsersEditor({
     try {
       const dataUrl = await readFileAsDataUrl(file)
       updateRow(id, { profileImage: dataUrl })
+      // Clear image error when valid image is successfully uploaded
+      onImageSuccess?.()
     } catch (error) {
       console.error('Error reading agent profile image:', error)
       onImageError?.('Unable to read profile image. Please try a different file.')
@@ -2043,7 +2073,7 @@ function PlannedUsersEditor({
                       className={`w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 transition-colors duration-200 ${
                         nameError
                           ? 'border-error focus:ring-error focus:border-error'
-                          : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                          : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
                       }`}
                     />
                     {nameError && (
@@ -2063,7 +2093,7 @@ function PlannedUsersEditor({
                       className={`w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 transition-colors duration-200 ${
                         emailError
                           ? 'border-error focus:ring-error focus:border-error'
-                          : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                          : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
                       }`}
                     />
                     {emailError && (
@@ -2083,7 +2113,7 @@ function PlannedUsersEditor({
                       className={`w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 transition-colors duration-200 ${
                         phoneError
                           ? 'border-error focus:ring-error focus:border-error'
-                          : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                          : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
                       }`}
                     />
                     {phoneError && (
@@ -2104,7 +2134,7 @@ function PlannedUsersEditor({
                       className={`w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 transition-colors duration-200 ${
                         passwordError
                           ? 'border-error focus:ring-error focus:border-error'
-                          : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                          : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
                       }`}
                     />
                     {passwordError && (
