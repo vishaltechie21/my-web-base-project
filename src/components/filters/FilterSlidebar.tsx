@@ -1133,15 +1133,6 @@ export default function ZohoStyleFilterPanel({
           value: [],
           options: ['biometric', 'manual', 'mobile_app'],
           active: false
-        },
-        {
-          id: 'date_range',
-          field: 'date',
-          label: 'Date Range',
-          type: 'daterange',
-          operator: 'include',
-          value: { from: '', to: '' },
-          active: false
         }
       ]
       return filters
@@ -1165,15 +1156,6 @@ export default function ZohoStyleFilterPanel({
           operator: 'include',
           value: [],
           options: ['offer_letter', 'id_proof', 'address_proof', 'experience_certificate', 'salary_slip', 'policy', 'other'],
-          active: false
-        },
-        {
-          id: 'date_range',
-          field: 'created_at',
-          label: 'Date Range',
-          type: 'daterange',
-          operator: 'include',
-          value: { from: '', to: '' },
           active: false
         }
       ]

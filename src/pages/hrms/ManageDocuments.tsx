@@ -303,7 +303,7 @@ export default function ManageDocuments() {
                 })
             } else {
                 // For other file types, download instead
-                const a = document.createElement('a')
+                const a = window.document.createElement('a')
                 a.href = dataUrl
                 a.target = '_blank'
                 a.download = ''
@@ -466,8 +466,8 @@ export default function ManageDocuments() {
                         <div
                             onClick={() => setSelectedDocTypeFilter('all')}
                             className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedDocTypeFilter === 'all'
-                                    ? 'border-primary shadow-xl scale-105'
-                                    : 'border-transparent hover:border-primary/30 hover:shadow-xl'
+                                ? 'border-primary shadow-xl scale-105'
+                                : 'border-transparent hover:border-primary/30 hover:shadow-xl'
                                 }`}
                         >
                             <div className="flex items-center justify-between">
@@ -485,8 +485,8 @@ export default function ManageDocuments() {
                         <div
                             onClick={() => setSelectedDocTypeFilter('offer_letter')}
                             className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedDocTypeFilter === 'offer_letter'
-                                    ? 'border-blue-500 shadow-xl scale-105'
-                                    : 'border-transparent hover:border-blue-300 hover:shadow-xl'
+                                ? 'border-blue-500 shadow-xl scale-105'
+                                : 'border-transparent hover:border-blue-300 hover:shadow-xl'
                                 }`}
                         >
                             <div className="flex items-center justify-between">
@@ -504,8 +504,8 @@ export default function ManageDocuments() {
                         <div
                             onClick={() => setSelectedDocTypeFilter('id_proof')}
                             className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedDocTypeFilter === 'id_proof'
-                                    ? 'border-green-500 shadow-xl scale-105'
-                                    : 'border-transparent hover:border-green-300 hover:shadow-xl'
+                                ? 'border-green-500 shadow-xl scale-105'
+                                : 'border-transparent hover:border-green-300 hover:shadow-xl'
                                 }`}
                         >
                             <div className="flex items-center justify-between">
@@ -523,8 +523,8 @@ export default function ManageDocuments() {
                         <div
                             onClick={() => setSelectedDocTypeFilter('policy')}
                             className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedDocTypeFilter === 'policy'
-                                    ? 'border-purple-500 shadow-xl scale-105'
-                                    : 'border-transparent hover:border-purple-300 hover:shadow-xl'
+                                ? 'border-purple-500 shadow-xl scale-105'
+                                : 'border-transparent hover:border-purple-300 hover:shadow-xl'
                                 }`}
                         >
                             <div className="flex items-center justify-between">
@@ -542,8 +542,8 @@ export default function ManageDocuments() {
                         <div
                             onClick={() => setSelectedDocTypeFilter('other')}
                             className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedDocTypeFilter === 'other'
-                                    ? 'border-orange-500 shadow-xl scale-105'
-                                    : 'border-transparent hover:border-orange-300 hover:shadow-xl'
+                                ? 'border-orange-500 shadow-xl scale-105'
+                                : 'border-transparent hover:border-orange-300 hover:shadow-xl'
                                 }`}
                         >
                             <div className="flex items-center justify-between">
