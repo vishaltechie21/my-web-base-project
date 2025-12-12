@@ -64,6 +64,7 @@ export default function Deals() {
   
   // Deal counts by stage
   const [totalDealsCount, setTotalDealsCount] = useState<number>(0)
+  const [qualifiedCount, setQualifiedCount] = useState<number>(0)
   const [siteVisitCount, setSiteVisitCount] = useState<number>(0)
   const [quotationCount, setQuotationCount] = useState<number>(0)
   const [negotiationCount, setNegotiationCount] = useState<number>(0)
@@ -257,6 +258,15 @@ export default function Deals() {
 
           if (stageFilterValue) {
             query = query.eq('deal_stage', stageFilterValue)
+          } else if (stageFilter === 'Qualified') {
+            // Handle Qualified filter - include deals with Qualified stage or null deal_stage
+            query = query.or('deal_stage.eq.Qualified,deal_stage.is.null')
+          } else if (stageFilter !== 'all' && stageFilter !== 'Other') {
+            // Handle other stage filters
+            query = query.eq('deal_stage', stageFilter)
+          } else if (stageFilter === 'Other') {
+            // Handle Other filter - Closed Won or Closed Lost
+            query = query.in('deal_stage', ['Closed Won', 'Closed Lost'])
           }
 
           if (currentProfile.role === 'organization') {
@@ -329,6 +339,7 @@ export default function Deals() {
     ;(async () => {
       if (!profile || viewType !== 'all') {
         setTotalDealsCount(0)
+        setQualifiedCount(0)
         setSiteVisitCount(0)
         setQuotationCount(0)
         setNegotiationCount(0)
@@ -359,6 +370,10 @@ export default function Deals() {
 
         // Fetch total deals count
         const { count: totalCount, error: totalError } = await buildBaseQuery()
+
+        // Fetch Qualified count (including deals with null deal_stage, as they default to Qualified)
+        const { count: qualified, error: qualifiedError } = await buildBaseQuery()
+          .or('deal_stage.eq.Qualified,deal_stage.is.null')
 
         // Fetch Site Visit count
         const { count: siteVisit, error: siteVisitError } = await buildBaseQuery()
@@ -394,6 +409,13 @@ export default function Deals() {
               .eq('is_deal', true)
               .in('assigned_to', allowedAssignees)
 
+            const { count: qualifiedManager } = await supabase
+              .from('leads')
+              .select('id', { count: 'exact', head: true })
+              .eq('is_deal', true)
+              .in('assigned_to', allowedAssignees)
+              .or('deal_stage.eq.Qualified,deal_stage.is.null')
+
             const { count: siteVisitManager } = await supabase
               .from('leads')
               .select('id', { count: 'exact', head: true })
@@ -424,6 +446,7 @@ export default function Deals() {
 
             if (!isMounted) return
             setTotalDealsCount(totalCountManager || 0)
+            setQualifiedCount(qualifiedManager || 0)
             setSiteVisitCount(siteVisitManager || 0)
             setQuotationCount(quotationManager || 0)
             setNegotiationCount(negotiationManager || 0)
@@ -435,12 +458,14 @@ export default function Deals() {
         if (!isMounted) return
 
         if (totalError) console.error('Error fetching total deals count:', totalError)
+        if (qualifiedError) console.error('Error fetching qualified count:', qualifiedError)
         if (siteVisitError) console.error('Error fetching site visit count:', siteVisitError)
         if (quotationError) console.error('Error fetching quotation count:', quotationError)
         if (negotiationError) console.error('Error fetching negotiation count:', negotiationError)
         if (otherDealsError) console.error('Error fetching other deals count:', otherDealsError)
 
         setTotalDealsCount(totalCount || 0)
+        setQualifiedCount(qualified || 0)
         setSiteVisitCount(siteVisit || 0)
         setQuotationCount(quotation || 0)
         setNegotiationCount(negotiation || 0)
@@ -449,6 +474,7 @@ export default function Deals() {
         console.error('Error fetching deal counts:', error)
         if (isMounted) {
           setTotalDealsCount(0)
+          setQualifiedCount(0)
           setSiteVisitCount(0)
           setQuotationCount(0)
           setNegotiationCount(0)
@@ -516,7 +542,9 @@ export default function Deals() {
         ? true
         : stageFilter === 'Other'
           ? stageToCompare === 'Closed Won' || stageToCompare === 'Closed Lost'
-          : stageToCompare === stageFilter
+          : stageFilter === 'Qualified'
+            ? (stageToCompare === 'Qualified' || stageToCompare === null)
+            : stageToCompare === stageFilter
 
       // Deal source filter
       const leadSourceLower = row.lead_source?.toLowerCase() || ''
@@ -935,7 +963,7 @@ export default function Deals() {
         <div className="mx-auto w-full max-w-7xl">
           {/* Deal Stage Cards - Only show for main deals view */}
           {viewType === 'all' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-6">
               {/* Total Deals */}
               <div 
                 onClick={() => setStageFilter('all')}
@@ -952,6 +980,26 @@ export default function Deals() {
                   <div className="min-w-0 flex-1">
                     <p className="text-xs font-medium text-neutral-600 truncate">Total Deals</p>
                     <p className="text-xl font-bold text-neutral-900">{totalDealsCount}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Qualified */}
+              <div 
+                onClick={() => setStageFilter('Qualified')}
+                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
+                  stageFilter === 'Qualified' 
+                    ? 'border-2 border-primary bg-primary-50' 
+                    : 'border hover:border-primary'
+                }`}
+              >
+                <div className="flex items-center">
+                  <div className="w-10 h-10 bg-success-light rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
+                    <i className="fas fa-check-circle text-success text-lg"></i>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-neutral-600 truncate">Qualified</p>
+                    <p className="text-xl font-bold text-neutral-900">{qualifiedCount}</p>
                   </div>
                 </div>
               </div>
