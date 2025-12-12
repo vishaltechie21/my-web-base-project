@@ -147,7 +147,13 @@ export default function OffboardingDashboard() {
       {/* Stats - aligned with Onboarding dashboard styles */}
       <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4 mb-8">
         {/* Total */}
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+        <div
+          onClick={() => setFilterStatus('all')}
+          className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${filterStatus === 'all'
+              ? 'border-primary scale-105 shadow-xl'
+              : 'border-transparent hover:border-primary/30 hover:shadow-xl'
+            }`}
+        >
           <div className="flex items-center justify-between mb-2">
             <h3 className="text-sm font-medium text-neutral-600">Total</h3>
             <i className="fas fa-users text-primary text-xl"></i>
@@ -156,7 +162,13 @@ export default function OffboardingDashboard() {
         </div>
 
         {/* Pending */}
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+        <div
+          onClick={() => setFilterStatus('pending')}
+          className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${filterStatus === 'pending'
+              ? 'border-neutral-500 scale-105 shadow-xl'
+              : 'border-transparent hover:border-neutral-300 hover:shadow-xl'
+            }`}
+        >
           <div className="flex items-center justify-between mb-2">
             <h3 className="text-sm font-medium text-neutral-600">Pending</h3>
             <i className="fas fa-hourglass-start text-neutral-500 text-xl"></i>
@@ -165,7 +177,13 @@ export default function OffboardingDashboard() {
         </div>
 
         {/* In Progress */}
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+        <div
+          onClick={() => setFilterStatus('in_progress')}
+          className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${filterStatus === 'in_progress'
+              ? 'border-warning scale-105 shadow-xl'
+              : 'border-transparent hover:border-warning/30 hover:shadow-xl'
+            }`}
+        >
           <div className="flex items-center justify-between mb-2">
             <h3 className="text-sm font-medium text-neutral-600">In Progress</h3>
             <i className="fas fa-spinner text-warning text-xl"></i>
@@ -174,7 +192,13 @@ export default function OffboardingDashboard() {
         </div>
 
         {/* Completed */}
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+        <div
+          onClick={() => setFilterStatus('completed')}
+          className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${filterStatus === 'completed'
+              ? 'border-success scale-105 shadow-xl'
+              : 'border-transparent hover:border-success/30 hover:shadow-xl'
+            }`}
+        >
           <div className="flex items-center justify-between mb-2">
             <h3 className="text-sm font-medium text-neutral-600">Completed</h3>
             <i className="fas fa-check-circle text-success text-xl"></i>
