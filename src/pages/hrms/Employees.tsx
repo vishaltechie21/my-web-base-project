@@ -154,14 +154,15 @@ export default function Employees() {
     return filtered
   }, [employees, zohoFilters, debouncedSearchTerm, selectedRoleFilter])
 
-  // Calculate role counts
+  // Calculate role counts - only count active employees (status='active' or status is null/undefined)
   const roleCounts = useMemo(() => {
+    const activeEmployees = employees.filter(emp => !emp.status || emp.status === 'active')
     return {
-      total: employees.length,
-      manager: employees.filter(emp => emp.role === 'manager').length,
-      agent: employees.filter(emp => emp.role === 'agent').length,
-      hr: employees.filter(emp => emp.role === 'hr').length,
-      other: employees.filter(emp => emp.role === 'other').length,
+      total: activeEmployees.length,
+      manager: activeEmployees.filter(emp => emp.role === 'manager').length,
+      agent: activeEmployees.filter(emp => emp.role === 'agent').length,
+      hr: activeEmployees.filter(emp => emp.role === 'hr').length,
+      other: activeEmployees.filter(emp => emp.role === 'other').length,
     }
   }, [employees])
 

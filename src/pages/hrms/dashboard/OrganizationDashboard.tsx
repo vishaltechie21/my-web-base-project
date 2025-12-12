@@ -16,11 +16,15 @@ export default function OrganizationDashboard() {
     const loadStats = async () => {
       try {
         setLoading(true)
+        setError(null)
+        console.log('Loading organization dashboard stats...')
         const data = await HrmsDashboardService.getOrganizationDashboard()
+        console.log('Dashboard stats loaded:', data)
         if (isMounted) {
           setStats(data)
         }
       } catch (err) {
+        console.error('Error loading dashboard:', err)
         const message = err instanceof Error ? err.message : 'Failed to load dashboard'
         if (isMounted) {
           setError(message)
