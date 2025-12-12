@@ -60,6 +60,13 @@ export default function Deals() {
   const [itemsPerPage, setItemsPerPage] = useState(10)
   const [currentPage, setCurrentPage] = useState(1)
   
+  // Deal counts by stage
+  const [totalDealsCount, setTotalDealsCount] = useState<number>(0)
+  const [siteVisitCount, setSiteVisitCount] = useState<number>(0)
+  const [quotationCount, setQuotationCount] = useState<number>(0)
+  const [negotiationCount, setNegotiationCount] = useState<number>(0)
+  const [otherDealsCount, setOtherDealsCount] = useState<number>(0)
+  
   // Filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
@@ -313,6 +320,145 @@ export default function Deals() {
     return () => { isMounted = false }
   }, [profile?.id, profile?.role, profile?.organization_id, stageFilterValue, viewType])
 
+  // Fetch deal counts by stage (only for main deals view, not won/lost/reopen)
+  useEffect(() => {
+    let isMounted = true
+    ;(async () => {
+      if (!profile || viewType !== 'all') {
+        setTotalDealsCount(0)
+        setSiteVisitCount(0)
+        setQuotationCount(0)
+        setNegotiationCount(0)
+        setOtherDealsCount(0)
+        return
+      }
+
+      try {
+        // Build base query with role-based filtering
+        const buildBaseQuery = () => {
+          let query = supabase
+            .from('leads')
+            .select('id', { count: 'exact', head: true })
+            .eq('is_deal', true)
+
+          if (profile.role === 'organization') {
+            query = query.eq('organization_id', profile.id)
+          } else if (profile.role === 'manager') {
+            // Managers see deals assigned to their agents
+            // This will be handled separately
+          } else if (profile.role === 'agent') {
+            query = query.eq('assigned_to', profile.id)
+          }
+          // Administrators see all deals (no additional filter)
+
+          return query
+        }
+
+        // Fetch total deals count
+        const { count: totalCount, error: totalError } = await buildBaseQuery()
+
+        // Fetch Site Visit count
+        const { count: siteVisit, error: siteVisitError } = await buildBaseQuery()
+          .eq('deal_stage', 'Site Visit')
+
+        // Fetch Quotation count
+        const { count: quotation, error: quotationError } = await buildBaseQuery()
+          .eq('deal_stage', 'Quotation')
+
+        // Fetch Negotiation count
+        const { count: negotiation, error: negotiationError } = await buildBaseQuery()
+          .eq('deal_stage', 'Negotiation')
+
+        // Fetch Other Deals count (Closed Won + Closed Lost)
+        const { count: otherDeals, error: otherDealsError } = await buildBaseQuery()
+          .in('deal_stage', ['Closed Won', 'Closed Lost'])
+
+        // Handle manager role separately
+        if (profile.role === 'manager') {
+          const { data: managerAgents, error: agentsError } = await supabase
+            .from('users')
+            .select('id')
+            .eq('parent_id', profile.id)
+            .eq('role', 'agent')
+
+          if (!agentsError && managerAgents) {
+            const agentIds = managerAgents.map(agent => agent.id)
+            const allowedAssignees = [profile.id, ...agentIds]
+
+            const { count: totalCountManager } = await supabase
+              .from('leads')
+              .select('id', { count: 'exact', head: true })
+              .eq('is_deal', true)
+              .in('assigned_to', allowedAssignees)
+
+            const { count: siteVisitManager } = await supabase
+              .from('leads')
+              .select('id', { count: 'exact', head: true })
+              .eq('is_deal', true)
+              .in('assigned_to', allowedAssignees)
+              .eq('deal_stage', 'Site Visit')
+
+            const { count: quotationManager } = await supabase
+              .from('leads')
+              .select('id', { count: 'exact', head: true })
+              .eq('is_deal', true)
+              .in('assigned_to', allowedAssignees)
+              .eq('deal_stage', 'Quotation')
+
+            const { count: negotiationManager } = await supabase
+              .from('leads')
+              .select('id', { count: 'exact', head: true })
+              .eq('is_deal', true)
+              .in('assigned_to', allowedAssignees)
+              .eq('deal_stage', 'Negotiation')
+
+            const { count: otherDealsManager } = await supabase
+              .from('leads')
+              .select('id', { count: 'exact', head: true })
+              .eq('is_deal', true)
+              .in('assigned_to', allowedAssignees)
+              .in('deal_stage', ['Closed Won', 'Closed Lost'])
+
+            if (!isMounted) return
+            setTotalDealsCount(totalCountManager || 0)
+            setSiteVisitCount(siteVisitManager || 0)
+            setQuotationCount(quotationManager || 0)
+            setNegotiationCount(negotiationManager || 0)
+            setOtherDealsCount(otherDealsManager || 0)
+            return
+          }
+        }
+
+        if (!isMounted) return
+
+        if (totalError) console.error('Error fetching total deals count:', totalError)
+        if (siteVisitError) console.error('Error fetching site visit count:', siteVisitError)
+        if (quotationError) console.error('Error fetching quotation count:', quotationError)
+        if (negotiationError) console.error('Error fetching negotiation count:', negotiationError)
+        if (otherDealsError) console.error('Error fetching other deals count:', otherDealsError)
+
+        setTotalDealsCount(totalCount || 0)
+        setSiteVisitCount(siteVisit || 0)
+        setQuotationCount(quotation || 0)
+        setNegotiationCount(negotiation || 0)
+        setOtherDealsCount(otherDeals || 0)
+      } catch (error) {
+        console.error('Error fetching deal counts:', error)
+        if (isMounted) {
+          setTotalDealsCount(0)
+          setSiteVisitCount(0)
+          setQuotationCount(0)
+          setNegotiationCount(0)
+          setOtherDealsCount(0)
+        }
+      }
+    })()
+
+    return () => {
+      isMounted = false
+    }
+  }, [profile?.id, profile?.role, profile?.organization_id, viewType])
+
   // Listen for quotation expiry events to refresh deals data
   useEffect(() => {
     const handleQuotationExpired = () => {
@@ -363,7 +509,11 @@ export default function Deals() {
         ? row.reopenRequest?.requestedStage
         : row.deal_stage
 
-      const matchesStage = stageFilter === 'all' || stageToCompare === stageFilter
+      const matchesStage = stageFilter === 'all' 
+        ? true
+        : stageFilter === 'Other'
+          ? stageToCompare === 'Closed Won' || stageToCompare === 'Closed Lost'
+          : stageToCompare === stageFilter
 
       const basicFiltersMatch = matchesSearch && matchesStage
 
@@ -719,6 +869,115 @@ export default function Deals() {
         </div>
 
         <div className="mx-auto w-full max-w-7xl">
+          {/* Deal Stage Cards - Only show for main deals view */}
+          {viewType === 'all' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+              {/* Total Deals */}
+              <div 
+                onClick={() => setStageFilter('all')}
+                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
+                  stageFilter === 'all' 
+                    ? 'border-2 border-primary bg-primary-50' 
+                    : 'border hover:border-primary'
+                }`}
+              >
+                <div className="flex items-center">
+                  <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
+                    <i className="fas fa-handshake text-primary text-lg"></i>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-neutral-600 truncate">Total Deals</p>
+                    <p className="text-xl font-bold text-neutral-900">{totalDealsCount}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Site Visit */}
+              <div 
+                onClick={() => setStageFilter('Site Visit')}
+                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
+                  stageFilter === 'Site Visit' 
+                    ? 'border-2 border-primary bg-primary-50' 
+                    : 'border hover:border-primary'
+                }`}
+              >
+                <div className="flex items-center">
+                  <div className="w-10 h-10 bg-info-light rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
+                    <i className="fas fa-map-marker-alt text-info text-lg"></i>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-neutral-600 truncate">Site Visits</p>
+                    <p className="text-xl font-bold text-neutral-900">{siteVisitCount}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Quotation */}
+              <div 
+                onClick={() => setStageFilter('Quotation')}
+                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
+                  stageFilter === 'Quotation' 
+                    ? 'border-2 border-primary bg-primary-50' 
+                    : 'border hover:border-primary'
+                }`}
+              >
+                <div className="flex items-center">
+                  <div className="w-10 h-10 bg-warning-light rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
+                    <i className="fas fa-file-invoice text-warning text-lg"></i>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-neutral-600 truncate">Quotation</p>
+                    <p className="text-xl font-bold text-neutral-900">{quotationCount}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Negotiation */}
+              <div 
+                onClick={() => setStageFilter('Negotiation')}
+                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
+                  stageFilter === 'Negotiation' 
+                    ? 'border-2 border-primary bg-primary-50' 
+                    : 'border hover:border-primary'
+                }`}
+              >
+                <div className="flex items-center">
+                  <div className="w-10 h-10 bg-success-light rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
+                    <i className="fas fa-handshake text-success text-lg"></i>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-neutral-600 truncate">Negotiation</p>
+                    <p className="text-xl font-bold text-neutral-900">{negotiationCount}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Other Deals */}
+              <div 
+                onClick={() => {
+                  // For "Other Deals", we need to filter by both Closed Won and Closed Lost
+                  // Since stageFilter only supports one value, we'll use a special value
+                  setStageFilter('Other')
+                }}
+                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
+                  stageFilter === 'Other' 
+                    ? 'border-2 border-primary bg-primary-50' 
+                    : 'border hover:border-primary'
+                }`}
+              >
+                <div className="flex items-center">
+                  <div className="w-10 h-10 bg-neutral-50 rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
+                    <i className="fas fa-ellipsis-h text-neutral-600 text-lg"></i>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-neutral-600 truncate">Other Deals</p>
+                    <p className="text-xl font-bold text-neutral-900">{otherDealsCount}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Results Summary */}
           {(filteredRows.length !== rows.length || activeZohoFiltersCount > 0 || searchTerm) && (
             <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">

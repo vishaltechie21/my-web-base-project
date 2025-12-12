@@ -411,7 +411,7 @@ export default function Leads() {
     return () => { isMounted = false }
   }, [canViewLeads, profile?.id, profile?.organization_id, profile?.role, agentId])
 
-  // Fetch total leads count (including deals)
+  // Fetch total leads count (excluding deals)
   useEffect(() => {
     let isMounted = true
     ;(async () => {
@@ -424,6 +424,8 @@ export default function Leads() {
         let query = supabase
           .from('leads')
           .select('id', { count: 'exact', head: true })
+          // Exclude deals from lead count (only count leads where is_deal is false or null)
+          .or('is_deal.is.null,is_deal.eq.false')
 
         // Check if we're viewing a specific agent's leads
         if (agentId && profile.role === 'organization') {
@@ -1575,105 +1577,86 @@ export default function Leads() {
             )}
 
             {/* Stats Cards - Show for all roles including administrators */}
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                 {/* Total Leads */}
                 <div 
                   onClick={() => setStatusFilter('all')}
-                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
+                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
                     statusFilter === 'all' 
                       ? 'border-2 border-primary bg-primary-50' 
                       : 'border hover:border-primary'
                   }`}
                 >
                   <div className="flex items-center">
-                    <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center mr-3">
+                    <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
                       <i className="fas fa-chart-bar text-primary text-lg"></i>
                     </div>
-                    <div>
-                      <p className="text-xs font-medium text-neutral-600">
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-medium text-neutral-600 truncate">
                         {profile?.role === 'organization' || profile?.role === 'administrator' ? 'Total Leads' :
                           profile?.role === 'manager' ? 'Agent Leads' :
-                            'My Leads'}
+                            'Total Leads'}
                       </p>
                       <p className="text-xl font-bold text-neutral-900">{totalLeadsCount}</p>
                     </div>
                   </div>
                 </div>
 
-                {/* Total Deals – moved directly after total leads */}
-                <div 
-                  onClick={() => setStatusFilter(statusFilter === 'deals' ? 'all' : 'deals')}
-                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
-                    statusFilter === 'deals' 
-                      ? 'border-2 border-primary bg-primary-50' 
-                      : 'border hover:border-primary'
-                  }`} >
-                  <div className="flex items-center">
-                    <div className="w-10 h-10 bg-success-light rounded-lg flex items-center justify-center mr-3">
-                      <i className="fas fa-handshake text-success text-lg"></i>
-                    </div>
-                    <div>
-                      <p className="text-xs font-medium text-neutral-600">Total Deals</p>
-                      <p className="text-xl font-bold text-neutral-900">{totalDeals}</p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Not Contacted */}
-                <div 
-                  onClick={() => setStatusFilter('Not Contacted')}
-                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
-                    statusFilter === 'Not Contacted' 
-                      ? 'border-2 border-primary bg-primary-50' 
-                      : 'border hover:border-primary'
-                  }`}
-                >
-                  <div className="flex items-center">
-                    <div className="w-10 h-10 bg-neutral-50 rounded-lg flex items-center justify-center mr-3">
-                      <i className="fas fa-user-clock text-neutral-600 text-lg"></i>
-                    </div>
-                    <div>
-                      <p className="text-xs font-medium text-neutral-600">Not Contacted</p>
-                      <p className="text-xl font-bold text-neutral-900">{notContactedCount}</p>
-                    </div>
-                  </div>
-                </div>
-
-                {/* Contacted */}
+                {/* Contacted Leads */}
                 <div 
                   onClick={() => setStatusFilter('Contacted')}
-                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
+                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
                     statusFilter === 'Contacted' 
                       ? 'border-2 border-primary bg-primary-50' 
                       : 'border hover:border-primary'
                   }`}
                 >
                   <div className="flex items-center">
-                    <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center mr-3">
+                    <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
                       <i className="fas fa-phone text-primary text-lg"></i>
                     </div>
-                    <div>
-                      <p className="text-xs font-medium text-neutral-600">Contacted</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-medium text-neutral-600 truncate">Contacted Leads</p>
                       <p className="text-xl font-bold text-neutral-900">{contactedCount}</p>
                     </div>
                   </div>
                 </div>
 
-                {/* Other */}
+                {/* Non Contacted Leads */}
+                <div 
+                  onClick={() => setStatusFilter('Not Contacted')}
+                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
+                    statusFilter === 'Not Contacted' 
+                      ? 'border-2 border-primary bg-primary-50' 
+                      : 'border hover:border-primary'
+                  }`}
+                >
+                  <div className="flex items-center">
+                    <div className="w-10 h-10 bg-neutral-50 rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
+                      <i className="fas fa-user-clock text-neutral-600 text-lg"></i>
+                    </div>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-medium text-neutral-600 truncate">Non Contacted Leads</p>
+                      <p className="text-xl font-bold text-neutral-900">{notContactedCount}</p>
+                    </div>
+                  </div>
+                </div>
+
+                {/* Other Lead */}
                 <div 
                   onClick={() => setStatusFilter('Other')}
-                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
+                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
                     statusFilter === 'Other' 
                       ? 'border-2 border-primary bg-primary-50' 
                       : 'border hover:border-primary'
                   }`}
                 >
                   <div className="flex items-center">
-                    <div className="w-10 h-10 bg-error-light rounded-lg flex items-center justify-center mr-3">
+                    <div className="w-10 h-10 bg-error-light rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
                       <i className="fas fa-ellipsis-h text-error text-lg"></i>
                     </div>
-                    <div>
-                      <p className="text-xs font-medium text-neutral-600">Other</p>
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-medium text-neutral-600 truncate">Other Lead</p>
                       <p className="text-xl font-bold text-neutral-900">
                         {otherLeadCount}
                       </p>
