@@ -277,6 +277,49 @@ export default function ManageDocuments() {
         }
     }
 
+    const handlePreview = async (document: HRMSDocument) => {
+        if (!profile) return
+        try {
+            const documentService = new DocumentService(profile)
+            const dataUrl = await documentService.getDocumentDataUrl(document.id)
+
+            // Check if it's an image or PDF
+            const isImage = document.mime_type.startsWith('image/')
+            const isPdf = document.mime_type === 'application/pdf'
+
+            if (isImage || isPdf) {
+                // Open in modal for preview
+                await Swal.fire({
+                    title: document.title,
+                    html: isImage
+                        ? `<img src="${dataUrl}" alt="${document.title}" style="max-width: 100%; max-height: 70vh; object-fit: contain;" />`
+                        : `<iframe src="${dataUrl}" style="width: 100%; height: 70vh; border: none;"></iframe>`,
+                    width: '90%',
+                    showCloseButton: true,
+                    showConfirmButton: false,
+                    customClass: {
+                        popup: 'document-preview-modal'
+                    }
+                })
+            } else {
+                // For other file types, download instead
+                const a = document.createElement('a')
+                a.href = dataUrl
+                a.target = '_blank'
+                a.download = ''
+                a.click()
+            }
+        } catch (error) {
+            console.error('Error previewing document:', error)
+            await Swal.fire({
+                title: 'Preview Failed',
+                text: error instanceof Error ? error.message : 'Failed to preview document',
+                icon: 'error',
+                confirmButtonText: 'OK'
+            })
+        }
+    }
+
     const handleDelete = async (documentId: string) => {
         if (!profile) return
 
@@ -601,13 +644,22 @@ export default function ManageDocuments() {
                                                         {(doc.file_size / 1024).toFixed(1)} KB
                                                     </td>
                                                     <td className="py-3 px-4">
-                                                        <button
-                                                            onClick={() => handleDelete(doc.id)}
-                                                            className="text-error hover:text-error/80 transition-colors"
-                                                            title="Delete document"
-                                                        >
-                                                            <i className="fas fa-trash"></i>
-                                                        </button>
+                                                        <div className="flex items-center gap-3">
+                                                            <button
+                                                                onClick={() => handlePreview(doc)}
+                                                                className="text-primary hover:text-primary/80 transition-colors"
+                                                                title="Preview document"
+                                                            >
+                                                                <i className="fas fa-eye"></i>
+                                                            </button>
+                                                            <button
+                                                                onClick={() => handleDelete(doc.id)}
+                                                                className="text-error hover:text-error/80 transition-colors"
+                                                                title="Delete document"
+                                                            >
+                                                                <i className="fas fa-trash"></i>
+                                                            </button>
+                                                        </div>
                                                     </td>
                                                 </tr>
                                             )

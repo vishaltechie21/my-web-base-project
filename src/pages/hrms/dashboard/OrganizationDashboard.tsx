@@ -127,7 +127,7 @@ export default function OrganizationDashboard() {
           value={stats.contractsExpiring}
           icon="fas fa-file-contract"
           variant="warning"
-          onClick={() => navigate('/hrms/documents')}
+          onClick={() => navigate('/hrms/ManageDocuments')}
         />
       </div>
     </div>

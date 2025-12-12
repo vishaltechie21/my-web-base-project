@@ -250,34 +250,39 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
       {/* Documents - Permission controlled with dropdown */}
       {showDocuments && (
         <div>
-          <SectionHeader
-            title="Documents"
-            icon={<i className="fas fa-file" aria-hidden></i>}
-            isOpen={documentsOpen}
-            onClick={() => setDocumentsOpen(!documentsOpen)}
-            collapsed={collapsed}
-          />
-          {!collapsed && documentsOpen && (
-            <div className="pl-6 space-y-2 mt-2">
-              {/* Manage Documents - Only for Organization and HR */}
-              {(isOrganization || isHr) && canManageDocuments && (
-                <NavItem
-                  to="/hrms/documents/manage"
-                  icon={<i className="fas fa-folder-open" aria-hidden></i>}
-                  label="Manage Documents"
-                  onClick={onNavigate}
-                  collapsed={collapsed}
-                />
-              )}
-              {/* Documents - For all roles */}
-              <NavItem
-                to="/hrms/documents"
-                icon={<i className="fas fa-file-alt" aria-hidden></i>}
-                label="Documents"
-                onClick={onNavigate}
+          {/* For employees (other role), agents, and managers, show simple Documents link */}
+          {(isOther || isAgent || isManager) ? (
+            <NavItem
+              to="/hrms/documents"
+              icon={<i className="fas fa-file" aria-hidden></i>}
+              label="Documents"
+              onClick={onNavigate}
+              collapsed={collapsed}
+            />
+          ) : (
+            <>
+              <SectionHeader
+                title="Documents"
+                icon={<i className="fas fa-file" aria-hidden></i>}
+                isOpen={documentsOpen}
+                onClick={() => setDocumentsOpen(!documentsOpen)}
                 collapsed={collapsed}
               />
-            </div>
+              {!collapsed && documentsOpen && (
+                <div className="pl-6 space-y-2 mt-2">
+                  {/* Manage Documents - Only for Organization and HR */}
+                  {(isOrganization || isHr) && canManageDocuments && (
+                    <NavItem
+                      to="/hrms/ManageDocuments"
+                      icon={<i className="fas fa-folder-open" aria-hidden></i>}
+                      label="Manage Documents"
+                      onClick={onNavigate}
+                      collapsed={collapsed}
+                    />
+                  )}
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
