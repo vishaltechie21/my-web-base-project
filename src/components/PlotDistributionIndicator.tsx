@@ -106,17 +106,6 @@ export default function PlotDistributionIndicator({
           </div>
 
           <div className="flex items-center gap-4 flex-wrap">
-            {/* Unassigned Badge */}
-            {unassignedCount > 0 && (
-              <div className="flex items-center gap-2 px-3 py-1.5 bg-info/10 border border-info/20 rounded-lg">
-                <i className="fas fa-file-alt text-info text-sm"></i>
-                <span className="text-sm font-medium text-neutral-900">
-                  <span className="text-info font-semibold">{unassignedCount}</span>
-                  {' '}unassigned
-                </span>
-              </div>
-            )}
-
             {/* Total */}
             <div className="flex items-center gap-2 px-3 py-1.5 bg-neutral-100 border border-neutral-200 rounded-lg">
               <i className="fas fa-calculator text-neutral-600 text-sm"></i>
