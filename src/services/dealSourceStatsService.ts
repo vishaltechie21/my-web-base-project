@@ -142,6 +142,20 @@ export class DealSourceStatsService {
         return query
       }
 
+      const buildHousingQuery = () => {
+        let query = supabase.from('leads').select('id', { count: 'exact', head: true })
+        query = query.eq('is_deal', true)
+        if (organizationId) {
+          query = query.eq('organization_id', organizationId)
+        }
+        if (agentId) {
+          query = query.eq('assigned_to', agentId)
+        }
+        // Match housing.com, Housing, and any housing-related sources
+        query = query.ilike('lead_source', '%housing%')
+        return query
+      }
+
       const countPromises = [
         buildCountQuery({ ad_platform: 'website' }), // Website
         buildGoogleQuery(), // Google - pattern matching
@@ -149,6 +163,7 @@ export class DealSourceStatsService {
         buildManualQuery(), // Manual - pattern matching
         buildImportLeadQuery(), // Import Lead - matches Excel Import, Import, etc.
         buildIVRQuery(), // IVR Incoming - pattern matching
+        buildHousingQuery(), // Housing
       ]
 
       const results = await Promise.all(countPromises)
@@ -178,6 +193,10 @@ export class DealSourceStatsService {
       // IVR Incoming count
       const ivrCount = results[5]?.count || 0
       sourceCounts['IVR Incoming'] = ivrCount
+
+      // Housing count
+      const housingCount = results[6]?.count || 0
+      sourceCounts['Housing'] = housingCount
 
       // Calculate "Other" category - deals that don't match any category
       const categorizedSum = Object.values(sourceCounts).reduce((sum, count) => sum + count, 0)
@@ -254,6 +273,9 @@ export class DealSourceStatsService {
       // Check if it's already a direct category (like "Website" from ad_platform)
       if (source === 'website') {
         category = 'Website'
+      } else if (source.includes('housing')) {
+        // Match housing.com, Housing, and any housing-related sources
+        category = 'Housing'
       } else {
         // Check if it should be grouped into Manual category
         const isManualSource =
@@ -297,7 +319,7 @@ export class DealSourceStatsService {
     })
 
     // Ensure all categories are present, even with 0 counts (including "Other" if it exists)
-    const requiredCategories = ['Website', 'Google', 'Meta', 'Manual', 'Import Lead', 'IVR Incoming']
+    const requiredCategories = ['Website', 'Google', 'Meta', 'Manual', 'Import Lead', 'IVR Incoming', 'Housing']
     const result: DealSourceStats[] = []
 
     requiredCategories.forEach(category => {

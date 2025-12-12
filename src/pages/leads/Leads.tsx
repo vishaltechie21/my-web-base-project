@@ -662,6 +662,8 @@ export default function Leads() {
             query = query.or('lead_source.ilike.%excel import%,lead_source.ilike.%import%,lead_source.ilike.%excel%,lead_source.ilike.%csv%,lead_source.ilike.%upload%')
           } else if (leadSourceFilter === 'IVR Incoming') {
             query = query.or('lead_source.ilike.%inbound%,lead_source.ilike.%ivr%')
+          } else if (leadSourceFilter === 'Housing') {
+            query = query.ilike('lead_source', '%housing%')
           }
         }
 
@@ -846,6 +848,9 @@ export default function Leads() {
           leadSourceLower.includes('inbound') ||
           leadSourceLower.includes('ivr')
         )) ||
+        (leadSourceFilter === 'Housing' && (
+          leadSourceLower.includes('housing')
+        )) ||
         (leadSourceFilter === 'Other' && (
           // Other includes all leads that don't match the above categories
           adPlatformValue !== 'website' &&
@@ -864,7 +869,8 @@ export default function Leads() {
           !leadSourceLower.includes('excel') &&
           !leadSourceLower.includes('csv') &&
           !leadSourceLower.includes('inbound') &&
-          !leadSourceLower.includes('ivr')
+          !leadSourceLower.includes('ivr') &&
+          !leadSourceLower.includes('housing')
         ))
 
       const basicFiltersMatch = matchesSearch && matchesStatus && matchesOrganization && matchesLeadSource
