@@ -16,11 +16,15 @@ export default function OrganizationDashboard() {
     const loadStats = async () => {
       try {
         setLoading(true)
+        setError(null)
+        console.log('Loading organization dashboard stats...')
         const data = await HrmsDashboardService.getOrganizationDashboard()
+        console.log('Dashboard stats loaded:', data)
         if (isMounted) {
           setStats(data)
         }
       } catch (err) {
+        console.error('Error loading dashboard:', err)
         const message = err instanceof Error ? err.message : 'Failed to load dashboard'
         if (isMounted) {
           setError(message)
@@ -127,7 +131,7 @@ export default function OrganizationDashboard() {
           value={stats.contractsExpiring}
           icon="fas fa-file-contract"
           variant="warning"
-          onClick={() => navigate('/hrms/documents')}
+          onClick={() => navigate('/hrms/ManageDocuments')}
         />
       </div>
     </div>
