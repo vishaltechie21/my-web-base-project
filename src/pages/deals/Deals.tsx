@@ -10,6 +10,7 @@ import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import Tooltip from '../../components/Tooltip'
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar'
 import { formatDate } from '../../utils/dateFormat'
+import DealSourceStats from '../../components/DealSourceStats'
 
 type ReopenRequestInfo = {
   eventId: string;
@@ -57,6 +58,7 @@ export default function Deals() {
   const [error, setError] = useState<string | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [stageFilter, setStageFilter] = useState('all')
+  const [dealSourceFilter, setDealSourceFilter] = useState('all')
   const [itemsPerPage, setItemsPerPage] = useState(10)
   const [currentPage, setCurrentPage] = useState(1)
   
@@ -99,6 +101,7 @@ export default function Deals() {
   useEffect(() => {
     setZohoFilters(null)
     setSearchTerm('')
+    setDealSourceFilter('all')
     setCurrentPage(1)
     setShowZohoFilters(false) // Reset filter visibility when switching views
     setIsFilterCollapsed(false) // Reset collapse state
@@ -515,7 +518,59 @@ export default function Deals() {
           ? stageToCompare === 'Closed Won' || stageToCompare === 'Closed Lost'
           : stageToCompare === stageFilter
 
-      const basicFiltersMatch = matchesSearch && matchesStage
+      // Deal source filter
+      const leadSourceLower = row.lead_source?.toLowerCase() || ''
+      const adPlatformValue = row.ad_platform || ''
+      const matchesDealSource = dealSourceFilter === 'all' ||
+        (dealSourceFilter === 'Website' && adPlatformValue === 'website') ||
+        (dealSourceFilter === 'Google' && (
+          leadSourceLower.includes('google') ||
+          leadSourceLower.includes('ads')
+        )) ||
+        (dealSourceFilter === 'Meta' && (
+          leadSourceLower.includes('facebook') ||
+          leadSourceLower.includes('meta')
+        )) ||
+        (dealSourceFilter === 'Manual' && (
+          leadSourceLower === 'manual' ||
+          leadSourceLower === 'manual entry' ||
+          leadSourceLower === 'cold call' ||
+          leadSourceLower === 'external referral' ||
+          leadSourceLower === 'web research' ||
+          leadSourceLower.includes('manual')
+        )) ||
+        (dealSourceFilter === 'Import Lead' && (
+          leadSourceLower.includes('import') ||
+          leadSourceLower.includes('upload') ||
+          leadSourceLower.includes('excel') ||
+          leadSourceLower.includes('csv')
+        )) ||
+        (dealSourceFilter === 'IVR Incoming' && (
+          leadSourceLower.includes('inbound') ||
+          leadSourceLower.includes('ivr')
+        )) ||
+        (dealSourceFilter === 'Other' && (
+          // Other includes all deals that don't match the above categories
+          adPlatformValue !== 'website' &&
+          !leadSourceLower.includes('google') &&
+          !leadSourceLower.includes('ads') &&
+          !leadSourceLower.includes('facebook') &&
+          !leadSourceLower.includes('meta') &&
+          leadSourceLower !== 'manual' &&
+          leadSourceLower !== 'manual entry' &&
+          leadSourceLower !== 'cold call' &&
+          leadSourceLower !== 'external referral' &&
+          leadSourceLower !== 'web research' &&
+          !leadSourceLower.includes('manual') &&
+          !leadSourceLower.includes('import') &&
+          !leadSourceLower.includes('upload') &&
+          !leadSourceLower.includes('excel') &&
+          !leadSourceLower.includes('csv') &&
+          !leadSourceLower.includes('inbound') &&
+          !leadSourceLower.includes('ivr')
+        ))
+
+      const basicFiltersMatch = matchesSearch && matchesStage && matchesDealSource
 
       if (!basicFiltersMatch) {
         return false
@@ -587,7 +642,7 @@ export default function Deals() {
 
       return basicFiltersMatch
     })
-  }, [rows, debouncedSearchTerm, stageFilter, zohoFilters, viewType])
+  }, [rows, debouncedSearchTerm, stageFilter, dealSourceFilter, zohoFilters, viewType])
 
   // Count active Zoho filters
   const activeZohoFiltersCount = zohoFilters && zohoFilters.fieldFilters
@@ -743,6 +798,15 @@ export default function Deals() {
     }
 
     navigate(-1)
+  }
+
+  const handleCardClick = (source: string) => {
+    // Toggle filter: if clicking the same source, clear it; otherwise set it
+    if (dealSourceFilter === source) {
+      setDealSourceFilter('all')
+    } else {
+      setDealSourceFilter(source)
+    }
   }
 
   const getStageColor = (stage: string | null) => {
@@ -975,6 +1039,25 @@ export default function Deals() {
                   </div>
                 </div>
               </div>
+            </div>
+          )}
+
+          {/* Deal Source Statistics - Only show for main deals view */}
+          {viewType === 'all' && (
+            <div className="mb-8">
+              <DealSourceStats
+                organizationId={
+                  profile?.role === 'organization' 
+                    ? profile?.id 
+                    : profile?.role === 'manager' || profile?.role === 'agent'
+                      ? profile?.organization_id || undefined
+                      : undefined
+                }
+                agentId={profile?.role === 'agent' ? profile?.id : undefined}
+                userRole={profile?.role}
+                onCardClick={handleCardClick}
+                activeFilter={dealSourceFilter === 'all' ? undefined : dealSourceFilter}
+              />
             </div>
           )}
 

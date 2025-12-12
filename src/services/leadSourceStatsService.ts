@@ -33,7 +33,10 @@ export class LeadSourceStatsService {
       // Create separate queries for each count
       const buildCountQuery = (filters: { ad_platform?: string; lead_source?: string | string[]; lead_source_pattern?: string }) => {
         let query = supabase.from('leads').select('id', { count: 'exact', head: true })
-        
+
+        // Exclude leads that have been converted to deals
+        query = query.or('is_deal.is.null,is_deal.eq.false')
+
         if (organizationId) {
           query = query.eq('organization_id', organizationId)
         }
@@ -55,7 +58,7 @@ export class LeadSourceStatsService {
           // Use ilike for pattern matching (case-insensitive)
           query = query.ilike('lead_source', filters.lead_source_pattern)
         }
-        
+
         return query
       }
 
@@ -68,7 +71,10 @@ export class LeadSourceStatsService {
       // Import Lead: match "Excel Import" and variations using OR condition
       const buildImportLeadQuery = () => {
         let query = supabase.from('leads').select('id', { count: 'exact', head: true })
-        
+
+        // Exclude leads that have been converted to deals
+        query = query.or('is_deal.is.null,is_deal.eq.false')
+
         if (organizationId) {
           query = query.eq('organization_id', organizationId)
         }
@@ -77,7 +83,7 @@ export class LeadSourceStatsService {
         }
         // Match Excel Import, Import, Excel, CSV, Upload variations
         query = query.or('lead_source.ilike.%excel import%,lead_source.ilike.%import%,lead_source.ilike.%excel%,lead_source.ilike.%csv%,lead_source.ilike.%upload%')
-        
+
         return query
       }
 
