@@ -155,6 +155,8 @@ export default function UnitReleaseRequests() {
     const unitName = request.plot?.plot_number ?? request.plot_id
     const agentName = request.requested_by_user?.name ?? 'Agent'
     const leadName = request.lead?.full_name ?? request.lead_id
+    const projectName = request.plot?.projects?.name ?? null
+    const blockName = request.plot?.blocks?.name ?? null
 
     return (
       <div
@@ -164,7 +166,15 @@ export default function UnitReleaseRequests() {
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-lg font-semibold text-neutral-900">{unitName}</h3>
-            <p className="text-sm text-neutral-500">Lead: {leadName}</p>
+            <div className="flex flex-col gap-1 mt-1">
+              {projectName && (
+                <p className="text-sm font-medium text-neutral-700">Project: {projectName}</p>
+              )}
+              {blockName && (
+                <p className="text-sm text-neutral-600">Block/Section: {blockName}</p>
+              )}
+              <p className="text-sm text-neutral-500">Lead: {leadName}</p>
+            </div>
           </div>
           <span className="text-xs text-neutral-500">
             {new Date(request.requested_at).toLocaleString()}
@@ -286,10 +296,18 @@ export default function UnitReleaseRequests() {
                   <p className="font-semibold text-neutral-900">
                     {decision.plot?.plot_number ?? decision.plot_id}
                   </p>
-                  <p className="text-sm text-neutral-500">
-                    {decision.status === 'approved' ? 'Approved' : 'Rejected'} •{' '}
-                    {decision.requested_by_user?.name ?? 'Agent'}
-                  </p>
+                  <div className="flex flex-col gap-0.5 mt-1">
+                    {decision.plot?.projects?.name && (
+                      <p className="text-xs text-neutral-600">Project: {decision.plot.projects.name}</p>
+                    )}
+                    {decision.plot?.blocks?.name && (
+                      <p className="text-xs text-neutral-600">Block/Section: {decision.plot.blocks.name}</p>
+                    )}
+                    <p className="text-sm text-neutral-500">
+                      {decision.status === 'approved' ? 'Approved' : 'Rejected'} •{' '}
+                      {decision.requested_by_user?.name ?? 'Agent'}
+                    </p>
+                  </div>
                 </div>
                 <p className="text-xs text-neutral-500">
                   {decision.decided_at ? new Date(decision.decided_at).toLocaleString() : 'Awaiting'}
