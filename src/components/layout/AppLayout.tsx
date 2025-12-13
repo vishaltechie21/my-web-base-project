@@ -517,7 +517,6 @@ export default function AppLayout() {
                       <span className="hidden sm:inline">CRM</span>
                     </button>
                     <button
-<<<<<<< HEAD
                       onClick={async () => {
                         if (profile?.role === 'administrator') {
                           // Show organization selection modal if no organization is selected
@@ -534,10 +533,6 @@ export default function AppLayout() {
                       disabled={guardState.disabled}
                       aria-disabled={guardState.disabled}
                       className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${
-=======
-                      onClick={() => { void attemptNavigation('/hrms') }}
-                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer ${
->>>>>>> 445389c57741d2823c9bc99da73ca653da58c393
                         activeModule === 'hrms'
                           ? 'bg-primary text-white'
                           : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
