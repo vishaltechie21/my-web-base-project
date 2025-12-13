@@ -24,8 +24,17 @@ const requestSelect = `
     plot_number,
     status,
     project_id,
+    block_id,
     hold_by,
-    hold_valid_till
+    hold_valid_till,
+    projects (
+      id,
+      name
+    ),
+    blocks (
+      id,
+      name
+    )
   ),
   lead:leads!unit_release_requests_lead_id_fkey (
     id,
@@ -291,6 +300,148 @@ class UnitReleaseRequestService {
         request as Partial<UnitReleaseRequestWithRelations>
       )
     )
+  }
+
+  /**
+   * Cancel all pending release requests for a lead (e.g., when deal is closed)
+   */
+  async cancelPendingRequestsForLead(
+    leadId: string,
+    reason: string,
+    cancelledBy: CrmUserProfile
+  ): Promise<void> {
+    // Fetch all pending requests for this lead
+    const { data: pendingRequests, error: fetchError } = await supabase
+      .from('unit_release_requests')
+      .select(requestSelect)
+      .eq('lead_id', leadId)
+      .eq('status', 'requested')
+
+    if (fetchError) {
+      throw new Error('Failed to fetch pending release requests')
+    }
+
+    if (!pendingRequests || pendingRequests.length === 0) {
+      return // No pending requests to cancel
+    }
+
+    const now = new Date().toISOString()
+
+    // Cancel all pending requests
+    const { error: updateError } = await supabase
+      .from('unit_release_requests')
+      .update({
+        status: 'cancelled',
+        decided_by: cancelledBy.id,
+        decided_at: now,
+        decision_notes: reason,
+        updated_at: now
+      })
+      .eq('lead_id', leadId)
+      .eq('status', 'requested')
+
+    if (updateError) {
+      throw new Error('Failed to cancel pending release requests')
+    }
+
+    // Release units and create timeline events for each cancelled request
+    for (const request of pendingRequests) {
+      const mappedRequest = this.mapRequest(
+        request as UnitReleaseRequestRow,
+        request as Partial<UnitReleaseRequestWithRelations>
+      )
+
+      const unitName = mappedRequest.plot?.plot_number ?? mappedRequest.plot_id
+      
+      // Fetch unit data and project information
+      let projectId: string | null = null
+      let projectName: string | null = null
+      let unitStatus: string | null = null
+      if (mappedRequest.plot_id) {
+        const { data: unitData } = await supabase
+          .from('plots')
+          .select('project_id, status, hold_by, hold_valid_till')
+          .eq('id', mappedRequest.plot_id)
+          .single()
+
+        if (unitData) {
+          unitStatus = unitData.status
+          if (unitData.project_id) {
+            projectId = unitData.project_id
+            const { data: projectData } = await supabase
+              .from('projects')
+              .select('name')
+              .eq('id', projectId)
+              .single()
+            projectName = projectData?.name || null
+          }
+
+          // Release the unit if it's still on hold (safety net in case DealClosedLostModal release failed)
+          if (unitData.status === 'hold' || unitData.status === 'strong_hold') {
+            try {
+              await ProjectService.updatePlot(
+                mappedRequest.plot_id,
+                {
+                  status: 'available',
+                  hold_by: null,
+                  hold_valid_till: null
+                },
+                cancelledBy
+              )
+            } catch (releaseError) {
+              console.error(`Error releasing unit ${mappedRequest.plot_id} during cancellation:`, releaseError)
+              // Continue with timeline event creation even if release fails
+            }
+          }
+        }
+      }
+
+      const projectInfo = projectName ? ` (${projectName})` : ''
+
+      // Create timeline event for cancelled request
+      await timelineService.createTimelineEvent({
+        lead_id: leadId,
+        event_type: 'status_change',
+        event_subtype: 'status_updated',
+        title: 'Unit Release Request Cancelled',
+        description: `Unit release request for ${unitName}${projectInfo} was cancelled because the deal was closed. The unit has been released and is now available. Reason: ${reason}`,
+        metadata: {
+          unit_release_request_id: mappedRequest.id,
+          plot_id: mappedRequest.plot_id,
+          plot_number: unitName,
+          project_id: projectId,
+          project_name: projectName,
+          status: 'cancelled',
+          cancelled_by: cancelledBy.name,
+          cancellation_reason: reason,
+          unit_released: true
+        },
+        priority: 'normal',
+        is_private: false
+      })
+
+      // Create unit timeline event
+      await unitTimelineService.createUnitTimelineEvent({
+        plot_id: mappedRequest.plot_id,
+        event_type: 'release_rejected', // Using rejected as closest match
+        title: 'Release Request Cancelled',
+        description: `Release request was cancelled because the deal was closed. The unit has been released and is now available. Reason: ${reason}`,
+        metadata: {
+          unit_release_request_id: mappedRequest.id,
+          lead_id: leadId,
+          cancelled_by: cancelledBy.name,
+          cancellation_reason: reason,
+          project_id: projectId,
+          project_name: projectName,
+          unit_released: true
+        }
+      })
+    }
+
+    // Dispatch custom event to notify timeline components to refresh
+    window.dispatchEvent(new CustomEvent('timelineEventCreated', {
+      detail: { leadId }
+    }))
   }
 
   async decideReleaseRequest(

@@ -1,4 +1,4 @@
-import { initializeApp } from "firebase/app";
+import { initializeApp, type FirebaseOptions } from "firebase/app";
 import {
   getMessaging,
   getToken,
@@ -8,14 +8,14 @@ import {
 } from "firebase/messaging";
 import { supabase } from "../../supabase/lib/supabase";
 
-const firebaseConfig = {
-  apiKey: "AIzaSyBTWyQvUi2c8eeKDQR9JUez3Sd6UnWihos",
-  authDomain: "rushclick-f5035.firebaseapp.com",
-  projectId: "rushclick-f5035",
-  storageBucket: "rushclick-f5035.firebasestorage.app",
-  messagingSenderId: "749183492921",
-  appId: "1:749183492921:web:b7b042eb1b8db32ee17ee8",
-  measurementId: "G-RED0FD4VTX",
+const firebaseConfig: FirebaseOptions = {
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || `${import.meta.env.VITE_FIREBASE_PROJECT_ID}.appspot.com`,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
 };
 
 const app = initializeApp(firebaseConfig);
@@ -93,8 +93,7 @@ export async function requestNotificationPermission(userId: string) {
       console.log("🔧 Requesting FCM token...");
 
       const token = await getToken(messaging, {
-        vapidKey:
-          "BASEmZeqi9uSxpF6g_LXLOL5Bid_twgSlnUR0h7wZdLrqUMK-Rlv6zmxaClzmzn7KGl6Z1UkrvY493g7ULgg0PA",
+        vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY || import.meta.env.VITE_VAPID_KEY,
       });
 
       console.log(
@@ -106,7 +105,7 @@ export async function requestNotificationPermission(userId: string) {
         console.log("🔧 Saving token to database...");
         const result = await saveTokenToDatabase(userId, token);
         if (result.success) {
-          console.log("✅ FCM token saved successfully");
+          console.log("✅ FCM token saved successfully 👉 " + token);
           return token;
         }
         console.error("❌ Failed to save FCM token:", result.error);

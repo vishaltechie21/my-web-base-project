@@ -106,11 +106,33 @@ export class LeadSourceStatsService {
         return query
       }
 
+      const buildManualCountQuery = () => {
+        let query = supabase.from('leads').select('id', { count: 'exact', head: true })
+
+        if (organizationId) {
+          query = query.eq('organization_id', organizationId)
+        }
+        if (agentId) {
+          query = query.eq('assigned_to', agentId)
+        }
+
+        query = query.or([
+          'lead_source.ilike.%manual%',
+          'lead_source.eq.Manual Entry',
+          'lead_source.eq.Manual',
+          'lead_source.eq.Cold Call',
+          'lead_source.eq.External Referral',
+          'lead_source.eq.Web Research'
+        ].join(','))
+
+        return query
+      }
+
       const countPromises = [
         buildCountQuery({ ad_platform: 'website' }), // Website
         buildCountQuery({ lead_source: 'Google' }), // Google
         buildCountQuery({ lead_source: 'Meta' }), // Meta
-        buildCountQuery({ lead_source: ['Manual Entry', 'Manual'] }), // Manual
+        buildManualCountQuery(), // Manual (all manual create-form sources)
         buildImportLeadQuery(), // Import Lead - matches Excel Import, Import, etc.
         buildCountQuery({ lead_source: ['Inbound Call', 'IVR Incoming'] }), // IVR Incoming
         buildHousingQuery(), // Housing - matches housing.com, Housing, etc.

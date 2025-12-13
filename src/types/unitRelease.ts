@@ -8,8 +8,17 @@ export interface UnitReleaseRequestWithRelations extends UnitReleaseRequestRow {
     plot_number: string
     status: Database['public']['Enums']['plot_status']
     project_id: string | null
+    block_id: string | null
     hold_by: string | null
     hold_valid_till: string | null
+    projects?: {
+      id: string
+      name: string
+    } | null
+    blocks?: {
+      id: string
+      name: string
+    } | null
   } | null
   lead?: {
     id: string

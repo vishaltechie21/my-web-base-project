@@ -31,7 +31,7 @@ if (envPath) {
   // In Docker/production, env vars are already set via environment
   // dotenv.config() will use process.env values if file doesn't exist
   dotenv.config();
-} 
+}
 
 import express from 'express';
 import cors from 'cors';
@@ -64,6 +64,8 @@ import performanceRoutes from './src/routes/performance.js';
 import onboardingRoutes from './src/routes/onboarding.js';
 import offboardingRoutes from './src/routes/offboarding.js';
 import { QuotationExpiryService } from './src/services/quotationExpiryService.js';
+import housingRoutes from './src/routes/housing.js';
+
 
 const app = express();
 const server = http.createServer(app);
@@ -89,12 +91,12 @@ const JSON_BODY_LIMIT = '600kb';
 
 app.use(cors());
 app.use(express.json({ limit: JSON_BODY_LIMIT }));
-app.use(express.urlencoded({ extended: true, limit: JSON_BODY_LIMIT })); 
+app.use(express.urlencoded({ extended: true, limit: JSON_BODY_LIMIT }));
 
 
 // General health check endpoint
 app.get('/health', (req, res) => {
-  res.json({ 
+  res.json({
     status: 'healthy',
     service: 'Maxpine CRM Backend',
     timestamp: new Date().toISOString(),
@@ -109,8 +111,8 @@ app.get("/", (req, res) => {
 
 // Health check endpoint for keep-alive service
 app.get("/api/google-ads/health", (req, res) => {
-  res.status(200).json({ 
-    status: 'healthy', 
+  res.status(200).json({
+    status: 'healthy',
     timestamp: new Date().toISOString(),
     uptime: process.uptime(),
     memory: process.memoryUsage(),
@@ -157,6 +159,7 @@ app.use('/api/hrms/dashboard', hrmsDashboardRoutes);
 app.use('/api/performance', performanceRoutes);
 app.use('/api/onboarding', onboardingRoutes);
 app.use('/api/offboarding', offboardingRoutes);
+app.use('/api/housing', housingRoutes);
 app.use('/', tataTeleRoutes);
 app.use('/', payrollRoutes);
 app.use('/', biometricRoutes);
@@ -165,7 +168,7 @@ app.use('/', biometricRoutes);
 app.post('/api/meta/set-organization', async (req, res) => {
   try {
     const { organization_id } = req.body;
-    
+
     if (!organization_id) {
       return res.status(400).json({
         success: false,
@@ -174,7 +177,7 @@ app.post('/api/meta/set-organization', async (req, res) => {
     }
 
     await facebookLeads.setOrganization(organization_id);
-    
+
     return res.json({
       success: true,
       message: `Meta configuration loaded for organization ${organization_id}`,
@@ -200,9 +203,9 @@ app.get('/api/leads/start', (req, res) => {
     });
     return;
   }
-  
+
   facebookLeads.startCountdown();
-  
+
   res.json({
     success: true,
     message: 'Leads fetching countdown started (5 seconds)',
@@ -229,7 +232,7 @@ app.get('/api/leads/status', (req, res) => {
 app.get('/api/leads/fetch-now', async (req, res) => {
   try {
     const results = await facebookLeads.fetchAllLeads();
-    
+
     res.json({
       success: true,
       message: 'Leads fetched immediately',
@@ -237,7 +240,7 @@ app.get('/api/leads/fetch-now', async (req, res) => {
     });
   } catch (error) {
     console.error('Error fetching leads:', error);
-    
+
     res.status(500).json({
       success: false,
       message: 'Error fetching leads',
@@ -251,21 +254,21 @@ app.get('/api/webhooks/meta/config-guide', (req, res) => {
   const baseUrl = req.headers.host || 'your-domain.com';
   const protocol = req.headers['x-forwarded-proto'] || 'https';
   const webhookUrl = `${protocol}://${baseUrl}/webhook/facebook-leadgen`;
-  
+
   // Webhooks are always enabled (polling removed - webhooks are the only delivery method)
   res.json({
     success: true,
     message: 'Meta Webhook Configuration Guide',
     current_mode: 'Real-time webhooks',
     webhook_status: 'ENABLED ⚡',
-    
+
     webhook_configuration: {
       webhook_url: webhookUrl,
       webhook_method: 'POST',
       events_to_subscribe: ['leadgen'],
       verify_token: process.env.FACEBOOK_VERIFY_TOKEN || 'your-verify-token',
     },
-    
+
     setup_instructions: {
       step_1: {
         title: 'Enable Webhooks in Your App',
@@ -288,14 +291,14 @@ app.get('/api/webhooks/meta/config-guide', (req, res) => {
         action: 'Submit a test lead in your form and see instant delivery!'
       }
     },
-    
+
     benefits: {
       real_time: 'Leads delivered in 0.1-2 seconds instead of 0-180 seconds',
       api_efficient: 'Only API calls when leads arrive - no polling needed',
       cost_effective: 'Reduces server load and API calls by 99.9%',
       production_ready: 'Industry standard for real-time lead capture'
     },
-    
+
     endpoints: {
       general_webhook: '/webhook/facebook-leadgen',
       org_specific_webhook: '/webhook/facebook-leadgen/:organizationToken',
@@ -315,7 +318,7 @@ app.post('/api/webhooks/meta/toggle', (req, res) => {
       webhook_status: 'ENABLED ⚡',
       note: 'Polling has been removed - webhooks are the only delivery method'
     });
-    
+
   } catch (error) {
     return res.status(500).json({
       success: false,
@@ -328,9 +331,9 @@ app.post('/api/webhooks/meta/toggle', (req, res) => {
 app.post('/api/leads/duplicate-policy', (req, res) => {
   try {
     const { policy, organizationId } = req.body;
-    
+
     const validPolicies = ['reject', 'allow', 'update'];
-    
+
     if (!policy || !validPolicies.includes(policy)) {
       return res.status(400).json({
         success: false,
@@ -339,10 +342,10 @@ app.post('/api/leads/duplicate-policy', (req, res) => {
         valid_policies: validPolicies
       });
     }
-    
+
     // Note: In a real implementation, you'd save this to database
     // For now, we'll just return the configuration
-    
+
     return res.json({
       success: true,
       message: `Duplicate prevention policy set to: ${policy}`,
@@ -355,7 +358,7 @@ app.post('/api/leads/duplicate-policy', (req, res) => {
       },
       current_implementation: 'Currently hardcoded to "reject" in facebookLeadsService.ts'
     });
-    
+
   } catch (error) {
     return res.status(500).json({
       success: false,
@@ -368,12 +371,12 @@ app.post('/api/leads/duplicate-policy', (req, res) => {
 app.get('/api/leads/duplicate-stats/:organizationId', async (req, res) => {
   try {
     const { organizationId } = req.params;
-    
+
     // Import DuplicateLeadService
     const { DuplicateLeadService } = await import('./src/services/duplicateLeadService.js');
-    
+
     const stats = await DuplicateLeadService.getDuplicateStats(organizationId);
-    
+
     res.json({
       success: true,
       message: 'Duplicate prevention statistics',
@@ -386,7 +389,7 @@ app.get('/api/leads/duplicate-stats/:organizationId', async (req, res) => {
         detection_methods: ['email', 'phone', 'mobile']
       }
     });
-    
+
   } catch (error) {
     console.error('❌ Error getting duplicate stats:', error);
     res.status(500).json({
@@ -400,7 +403,7 @@ app.get('/api/leads/duplicate-stats/:organizationId', async (req, res) => {
 app.post('/api/leads/test-duplicate', async (req, res) => {
   try {
     const { email, phone, organizationId } = req.body;
-    
+
     if (!email && !phone) {
       return res.status(400).json({
         success: false,
@@ -408,20 +411,20 @@ app.post('/api/leads/test-duplicate', async (req, res) => {
         message: 'Provide at least email or phone for duplicate checking'
       });
     }
-    
+
     // Import DuplicateLeadService
     const { DuplicateLeadService } = await import('./src/services/duplicateLeadService.js');
-    
+
     const testData = {
       email: email || null,
       phone: phone || null,
       mobile: phone || null,
       organization_id: organizationId
     };
-    
+
     const duplicateCheck = await DuplicateLeadService.checkForDuplicates(testData);
     const shouldCreate = await DuplicateLeadService.shouldCreateLead(testData, 'reject');
-    
+
     return res.json({
       success: true,
       message: 'Duplicate detection test completed',
@@ -432,11 +435,11 @@ app.post('/api/leads/test-duplicate', async (req, res) => {
       },
       duplicate_check_result: duplicateCheck,
       should_create_lead: shouldCreate,
-      conclusion: shouldCreate.shouldCreate ? 
-        '✅ Lead would be CREATED (no duplicates found)' : 
+      conclusion: shouldCreate.shouldCreate ?
+        '✅ Lead would be CREATED (no duplicates found)' :
         '🚫 Lead would be REJECTED (duplicate detected)'
     });
-    
+
   } catch (error) {
     console.error('❌ Error testing duplicate detection:', error);
     return res.status(500).json({
@@ -449,11 +452,11 @@ app.post('/api/leads/test-duplicate', async (req, res) => {
 // Debug API: Show Meta Config Retrieval Process
 app.get('/api/debug/meta-config/:organizationId', async (req, res) => {
   const { organizationId } = req.params;
-  
+
   try {
     const { MetaConfigService } = await import('./src/services/metaConfigService.js');
     const config = await MetaConfigService.getConfigByOrganization(organizationId);
-    
+
     if (!config) {
       return res.json({
         success: false,
@@ -462,7 +465,7 @@ app.get('/api/debug/meta-config/:organizationId', async (req, res) => {
         result: null
       });
     }
-    
+
     return res.json({
       success: true,
       message: 'Meta configuration retrieved from database',
@@ -480,10 +483,10 @@ app.get('/api/debug/meta-config/:organizationId', async (req, res) => {
         updated_at: config.updated_at
       }
     });
-    
+
   } catch (error) {
     console.error('Error retrieving Meta configuration:', error);
-    
+
     return res.status(500).json({
       success: false,
       error: error instanceof Error ? error.message : 'Unknown error',
@@ -499,13 +502,14 @@ server.listen(SERVER_CONFIG.PORT, () => {
   console.log(`Maxpine CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
   console.log(`Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
   console.log(`Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
-  
+
   // Set Socket.IO instance for quotation expiry service
   QuotationExpiryService.setSocketIO(io);
-  
+
+
   // Start quotation expiry scheduled check
   QuotationExpiryService.startScheduledCheck();
-  
+
   // Start keep-alive service only if explicitly enabled (for Render.com free tier)
   // For Digital Ocean VPS, this is not needed
   if (process.env.NODE_ENV === 'production' && process.env.ENABLE_KEEP_ALIVE === 'true') {
@@ -524,7 +528,7 @@ facebookLeads.setSocketIO(io);
   try {
     const { MetaConfigService } = await import('./src/services/metaConfigService.js');
     const configs = await MetaConfigService.getAllConfigs();
-    
+
     if (configs.length > 0) {
       const config = configs[0];
       if (config) {
@@ -546,14 +550,14 @@ facebookLeads.setSocketIO(io);
 // Socket.IO connection handling
 io.on('connection', async (socket: Socket) => {
   console.log(`Client connected: ${socket.id} (Total: ${io.engine.clientsCount})`);
-  
+
   // Try to load Meta configuration from database (only if not already loaded)
   // Skip loading on every connection to avoid repeated errors
   if (!facebookLeads.getStatus().organizationId) {
     try {
       const { MetaConfigService } = await import('./src/services/metaConfigService.js');
       const configs = await MetaConfigService.getAllConfigs();
-      
+
       if (configs && configs.length > 0 && configs[0]) {
         const config = configs[0];
         await facebookLeads.setOrganization(config.organization_id);
@@ -565,7 +569,7 @@ io.on('connection', async (socket: Socket) => {
       }
     }
   }
-  
+
   // Send initial connection confirmation
   socket.emit('connected', {
     message: 'Connected to Maxpine CRM Socket.IO server',
@@ -576,15 +580,15 @@ io.on('connection', async (socket: Socket) => {
       features: ['meta-forms', 'real-time-updates', 'webhooks', 'meta-leads']
     }
   });
-  
+
   // Send initial status to newly connected client
   socket.emit('leads-status', facebookLeads.getStatus());
-  
+
   // Handle client requests for status updates
   socket.on('get-leads-status', () => {
     socket.emit('leads-status', facebookLeads.getStatus());
   });
-  
+
   // Handle leads control commands
   socket.on('start-leads', () => {
     if (!facebookLeads.isRunning) {
@@ -594,12 +598,12 @@ io.on('connection', async (socket: Socket) => {
       socket.emit('leads-error', 'Leads fetching is already running!');
     }
   });
-  
+
   socket.on('stop-leads', () => {
     facebookLeads.stopCountdown();
     socket.emit('leads-stopped', facebookLeads.getStatus());
   });
-  
+
   socket.on('fetch-leads-now', async () => {
     try {
       const results = await facebookLeads.fetchAllLeads();
@@ -608,7 +612,7 @@ io.on('connection', async (socket: Socket) => {
       socket.emit('leads-error', error instanceof Error ? error.message : 'Unknown error');
     }
   });
-  
+
   // Handle organization setup
   socket.on('set-organization', async (data: any) => {
     try {
@@ -626,8 +630,8 @@ io.on('connection', async (socket: Socket) => {
         leadsStatus: facebookLeads.getStatus()
       });
     } catch (error) {
-      socket.emit('organization-error', { 
-        error: error instanceof Error ? error.message : 'Unknown error' 
+      socket.emit('organization-error', {
+        error: error instanceof Error ? error.message : 'Unknown error'
       });
     }
   });
@@ -640,10 +644,10 @@ io.on('connection', async (socket: Socket) => {
         socket.emit('meta-forms-error', { error: 'organization_id is required' });
         return;
       }
-      
+
       const { MetaFormsService } = await import('./src/services/metaFormsService.js');
       const forms = await MetaFormsService.getFormsWithConfig(organization_id);
-      
+
       socket.emit('meta-forms-data', {
         organization_id,
         forms,
@@ -651,12 +655,12 @@ io.on('connection', async (socket: Socket) => {
         timestamp: new Date().toISOString()
       });
     } catch (error) {
-      socket.emit('meta-forms-error', { 
-        error: error instanceof Error ? error.message : 'Unknown error' 
+      socket.emit('meta-forms-error', {
+        error: error instanceof Error ? error.message : 'Unknown error'
       });
     }
   });
-  
+
   socket.on('disconnect', (reason: any) => {
     console.log(`Client disconnected: ${socket.id} (Reason: ${reason}, Remaining: ${io.engine.clientsCount})`);
   });
@@ -693,7 +697,7 @@ process.on('uncaughtException', (err) => {
   console.error('Uncaught Exception:', err.message);
   errorCount++;
   KeepAliveService.stop();
-  
+
   setTimeout(() => {
     try {
       KeepAliveService.start();

@@ -7,6 +7,7 @@ import { metaAdsAPI } from '../../lib/meta-ads-api';
 import { linkedinAdsAPI } from '../../lib/linkedin-ads-api';
 import { xAdsAPI } from '../../lib/x-ads-api';
 import { SiGoogleads } from 'react-icons/si';
+import Swal from 'sweetalert2';
 import RuleSelectionModal from '../../components/integrations/RuleSelectionModal';
 import PlatformConfigModal from '../../components/integrations/PlatformConfigModal';
 import { sendAdPlatformSyncNotification } from '../../utils/notifications';
@@ -22,10 +23,24 @@ interface AdAccount {
   created_at: string;
 }
 
+interface HousingConfig {
+  id: string;
+  organization_id: string;
+  platform_name: string;
+  platform_url: string;
+  encryption_key: string;
+  profile_id: string;
+  rule_id: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 export default function AdPlatforms() {
   const { data: user, loading: profileLoading } = useProfile();
   const navigate = useNavigate();
   const [adAccounts, setAdAccounts] = useState<AdAccount[]>([]);
+  const [housingConfigs, setHousingConfigs] = useState<HousingConfig[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isLinking, setIsLinking] = useState(false);
@@ -38,11 +53,13 @@ export default function AdPlatforms() {
   } | null>(null);
   const [showHousingModal, setShowHousingModal] = useState(false);
   const [show99acresModal, setShow99acresModal] = useState(false);
+  const [editingHousingConfig, setEditingHousingConfig] = useState<HousingConfig | null>(null);
 
-  // Load ad accounts
+  // Load ad accounts and housing configs
   useEffect(() => {
     if (user?.id) {
       loadAdAccounts();
+      loadHousingConfigs();
     }
   }, [user?.id]);
 
@@ -60,6 +77,66 @@ export default function AdPlatforms() {
       setError(err instanceof Error ? err.message : 'Failed to load ad accounts');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const loadHousingConfigs = async () => {
+    try {
+      const organizationId = user?.role === 'organization' ? user.id : user?.organization_id;
+      if (!organizationId) return;
+
+      const { data, error } = await supabase
+        .from('housing_configs')
+        .select('*')
+        .eq('organization_id', organizationId)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      setHousingConfigs(data || []);
+    } catch (err) {
+      console.error('Failed to load housing configs:', err);
+    }
+  };
+
+  const handleDeleteHousingConfig = async (config: HousingConfig) => {
+    const result = await Swal.fire({
+      title: 'Delete Configuration?',
+      text: `Are you sure you want to delete the ${config.platform_name} configuration? This action cannot be undone.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#dc2626',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: 'Yes, delete it',
+      cancelButtonText: 'Cancel',
+    });
+
+    if (result.isConfirmed) {
+      try {
+        const { error } = await supabase
+          .from('housing_configs')
+          .delete()
+          .eq('id', config.id);
+
+        if (error) throw error;
+
+        await Swal.fire({
+          title: 'Deleted!',
+          text: `${config.platform_name} configuration has been deleted.`,
+          icon: 'success',
+          confirmButtonColor: '#2d65bc',
+        });
+
+        // Reload configs
+        loadHousingConfigs();
+      } catch (err) {
+        console.error('Error deleting housing config:', err);
+        await Swal.fire({
+          title: 'Error',
+          text: err instanceof Error ? err.message : 'Failed to delete configuration',
+          icon: 'error',
+          confirmButtonColor: '#2d65bc',
+        });
+      }
     }
   };
 
@@ -228,7 +305,7 @@ export default function AdPlatforms() {
       {/* Available Ad Platforms */}
       <div className="mb-8">
         <h2 className="text-2xl font-semibold text-neutral-900 mb-6">Available Ad Platforms</h2>
-        
+
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {/* Google Ads */}
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
@@ -455,10 +532,10 @@ export default function AdPlatforms() {
       </div>
 
       {/* Connected Accounts */}
-      {adAccounts.length > 0 && (
+      {(adAccounts.length > 0 || housingConfigs.length > 0) && (
         <div className="mb-8">
           <h2 className="text-2xl font-semibold text-neutral-900 mb-6">Connected Accounts</h2>
-          
+
           <div className="bg-white border border-neutral-200 rounded-lg shadow-sm">
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-neutral-200">
@@ -468,7 +545,7 @@ export default function AdPlatforms() {
                       Platform
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                      Account Name
+                      Account Name / Profile
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
                       Status
@@ -476,9 +553,13 @@ export default function AdPlatforms() {
                     <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
                       Last Sync
                     </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                      Actions
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-neutral-200">
+                  {/* Ad Accounts */}
                   {adAccounts.map((account) => (
                     <tr key={account.id}>
                       <td className="px-6 py-4 whitespace-nowrap">
@@ -500,19 +581,76 @@ export default function AdPlatforms() {
                         <div className="text-sm text-neutral-500">{account.account_id}</div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          account.is_active 
-                            ? 'bg-success/10 text-success' 
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${account.is_active
+                            ? 'bg-success/10 text-success'
                             : 'bg-neutral-100 text-neutral-800'
-                        }`}>
+                          }`}>
                           {account.is_active ? 'Active' : 'Inactive'}
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
-                        {account.last_sync_at 
+                        {account.last_sync_at
                           ? new Date(account.last_sync_at).toLocaleDateString()
                           : 'Never'
                         }
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm">
+                        <button className="text-primary hover:text-primary-dark">
+                          <i className="fas fa-cog"></i>
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+
+                  {/* Housing.com Configs */}
+                  {housingConfigs.map((config) => (
+                    <tr key={config.id}>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex items-center">
+                          <i className="fas fa-home text-lg mr-2 text-primary"></i>
+                          <span className="text-sm font-medium text-neutral-900">
+                            {config.platform_name}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm text-neutral-900">Profile ID: {config.profile_id}</div>
+                        <div className="text-sm text-neutral-500">{config.platform_url}</div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${config.is_active
+                            ? 'bg-success/10 text-success'
+                            : 'bg-neutral-100 text-neutral-800'
+                          }`}>
+                          {config.is_active ? 'Active' : 'Inactive'}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
+                        {config.updated_at
+                          ? new Date(config.updated_at).toLocaleDateString()
+                          : 'Never'
+                        }
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm">
+                        <div className="flex items-center gap-3">
+                          <button
+                            onClick={() => {
+                              setEditingHousingConfig(config);
+                              setShowHousingModal(true);
+                            }}
+                            className="text-primary hover:text-primary-dark"
+                            title="Edit Configuration"
+                          >
+                            <i className="fas fa-edit"></i>
+                          </button>
+                          <button
+                            onClick={() => handleDeleteHousingConfig(config)}
+                            className="text-error hover:text-error-dark"
+                            title="Delete Configuration"
+                          >
+                            <i className="fas fa-trash"></i>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -541,13 +679,25 @@ export default function AdPlatforms() {
       {showHousingModal && (
         <PlatformConfigModal
           isOpen={showHousingModal}
-          onClose={() => setShowHousingModal(false)}
+          onClose={() => {
+            setShowHousingModal(false);
+            setEditingHousingConfig(null);
+          }}
           onSave={() => {
-            // Reload data if needed
+            // Reload data after save
+            loadHousingConfigs();
             loadAdAccounts();
           }}
           organizationToken={user?.organization_token || user?.organization_token_inherited || ''}
           platformName="Housing.com"
+          platform={editingHousingConfig ? {
+            id: editingHousingConfig.id,
+            platform_name: editingHousingConfig.platform_name,
+            platform_url: editingHousingConfig.platform_url,
+            rule_id: editingHousingConfig.rule_id,
+            encryption_key: editingHousingConfig.encryption_key,
+            profile_id: editingHousingConfig.profile_id,
+          } : null}
         />
       )}
 

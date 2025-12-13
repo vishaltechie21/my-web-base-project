@@ -41,6 +41,14 @@ interface CallStats {
   callsByAgent: { [key: string]: number };
 }
 
+// Minimal shape used for statistics aggregation
+type CallLogStatsRow = {
+  call_status: string | null;
+  call_duration: number | null;
+  created_at: string;
+  users?: { name?: string } | null;
+};
+
 export default function CallManagement({ organizationToken }: CallManagementProps) {
   const { data: user, loading: profileLoading } = useProfile();
   const { isAuthenticated, loading: authLoading } = useAuth();
@@ -391,169 +399,175 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     try {
       console.log('📊 Loading statistics data (all-time calls)...');
 
-      // Build query for ALL-TIME statistics (no date filter)
-      let statsQuery = supabase
-        .from('call_logs')
-        .select(`
-          call_status,
-          call_duration,
-          created_at,
-          users!call_logs_agent_id_fkey(name)
-        `, { count: 'exact' })
-        .eq('organization_id', user?.organization_id || user?.id);
+      // Pre-compute manager agent filters so we can reuse across multiple count queries
+      let managerAgentIds: string[] = [];
+      let managerPhoneVariants: string[] = [];
 
-      // Apply role-based filtering (same as loadCallDataFromDatabase)
-      if (user?.role === 'agent') {
-        const variants = buildPhoneVariants(user.phone);
-
-        if (variants.length > 0) {
-          const orParts: string[] = [];
-          variants.forEach((v) => {
-            orParts.push(`caller_number.ilike.%${v}%`);
-            orParts.push(`called_number.ilike.%${v}%`);
-          });
-          orParts.push(`agent_id.eq.${user.id}`);
-          statsQuery = statsQuery.or(orParts.join(','));
-        } else {
-          // If no phone, only show calls where agent_id matches
-          statsQuery = statsQuery.eq('agent_id', user.id);
-        }
-      } else if (user?.role === 'manager') {
-        // Manager: Show calls from agents under this manager
+      if (user?.role === 'manager') {
         const { data: teamAgents } = await supabase
           .from('users')
           .select('id, phone')
           .eq('parent_id', user.id)
           .eq('role', 'agent');
-        
+
         if (teamAgents && teamAgents.length > 0) {
-          const agentIds = teamAgents.map(a => a.id as string);
+          managerAgentIds = teamAgents.map(a => a.id as string);
+          teamAgents.forEach(agent => {
+            const variants = buildPhoneVariants((agent as { phone?: string | null }).phone);
+            managerPhoneVariants.push(...variants);
+          });
+        }
+      }
+
+      // Helper to build a stats query with all the role/field filters (no date filter)
+      const buildStatsQuery = (selectFields: string, head: boolean = false) => {
+        let query = supabase
+          .from('call_logs')
+          .select(selectFields, { count: 'exact', head })
+          .eq('organization_id', user?.organization_id || user?.id);
+
+        // Apply role-based filtering (same as loadCallDataFromDatabase)
+        if (user?.role === 'agent') {
+          const variants = buildPhoneVariants(user.phone);
+
+          if (variants.length > 0) {
+            const orParts: string[] = [];
+            variants.forEach((v) => {
+              orParts.push(`caller_number.ilike.%${v}%`);
+              orParts.push(`called_number.ilike.%${v}%`);
+            });
+            orParts.push(`agent_id.eq.${user.id}`);
+            query = query.or(orParts.join(','));
+          } else {
+            // If no phone, only show calls where agent_id matches
+            query = query.eq('agent_id', user.id);
+          }
+        } else if (user?.role === 'manager') {
           const orParts: string[] = [];
 
           // Match by agent_id for any team agent
-          agentIds.forEach(agentId => {
+          managerAgentIds.forEach(agentId => {
             orParts.push(`agent_id.eq.${agentId}`);
           });
 
           // Also match by each agent's phone variants in caller/called numbers
-          teamAgents.forEach(agent => {
-            const variants = buildPhoneVariants((agent as { phone?: string | null }).phone);
-            variants.forEach(v => {
-              orParts.push(`caller_number.ilike.%${v}%`);
-              orParts.push(`called_number.ilike.%${v}%`);
-            });
+          managerPhoneVariants.forEach(v => {
+            orParts.push(`caller_number.ilike.%${v}%`);
+            orParts.push(`called_number.ilike.%${v}%`);
           });
 
           if (orParts.length > 0) {
-            statsQuery = statsQuery.or(orParts.join(','));
+            query = query.or(orParts.join(','));
+          } else {
+            // No agents under this manager, return empty result
+            query = query.eq('id', 'no-matching-calls-manager-no-agents');
           }
-        } else {
-          // No agents under this manager, return empty result
-          statsQuery = statsQuery.eq('id', 'no-matching-calls-manager-no-agents');
         }
-      }
-      // Organization role: See all calls (no additional filter needed)
+        // Organization role: See all calls (no additional filter needed)
 
-      // Apply other filters (call type, agent, lead, search) but NOT date filter
-      if (filters.callType !== 'all') {
-        statsQuery = statsQuery.eq('call_type', filters.callType);
-      }
+        // Apply other filters (call type, agent, lead, search) but NOT date filter
+        if (filters.callType !== 'all') {
+          query = query.eq('call_type', filters.callType);
+        }
 
-      // Don't apply call status filter to stats - we want to calculate completed/missed from filtered data
-      // Note: We're NOT applying date filters here - showing all-time data
-      if (filters.agentId) {
-        statsQuery = statsQuery.eq('agent_id', filters.agentId);
-      }
-      if (filters.leadId) {
-        statsQuery = statsQuery.eq('lead_id', filters.leadId);
-      }
-      if (filters.searchTerm) {
-        statsQuery = statsQuery.or(`caller_number.ilike.%${filters.searchTerm}%,called_number.ilike.%${filters.searchTerm}%`);
-      }
+        // Don't apply call status filter to stats - we want to calculate completed/missed from filtered data
+        // Note: We're NOT applying date filters here - showing all-time data
+        if (filters.agentId) {
+          query = query.eq('agent_id', filters.agentId);
+        }
+        if (filters.leadId) {
+          query = query.eq('lead_id', filters.leadId);
+        }
+        if (filters.searchTerm) {
+          query = query.or(`caller_number.ilike.%${filters.searchTerm}%,called_number.ilike.%${filters.searchTerm}%`);
+        }
 
-      // Apply Zoho filters (but NOT date range filter - we want all-time stats)
-      if (zohoFilters && zohoFilters.fieldFilters) {
-        zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
-          if (!filter.active) return;
+        // Apply Zoho filters (but NOT date range filter - we want all-time stats)
+        if (zohoFilters && zohoFilters.fieldFilters) {
+          zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
+            if (!filter.active) return;
 
-          // Call type filter (multiselect) - handle both include and exclude
-          if (filter.id === 'call_type' && Array.isArray(filter.value) && filter.value.length > 0) {
-            if (filter.operator === 'exclude') {
-              // Get all call types except the excluded ones
-              const allCallTypes = ['inbound', 'outbound']
-              const excludedTypes = filter.value
-              const includedTypes = allCallTypes.filter(t => !excludedTypes.includes(t))
-              if (includedTypes.length > 0) {
-                statsQuery = statsQuery.in('call_type', includedTypes)
+            // Call type filter (multiselect) - handle both include and exclude
+            if (filter.id === 'call_type' && Array.isArray(filter.value) && filter.value.length > 0) {
+              if (filter.operator === 'exclude') {
+                // Get all call types except the excluded ones
+                const allCallTypes = ['inbound', 'outbound']
+                const excludedTypes = filter.value
+                const includedTypes = allCallTypes.filter(t => !excludedTypes.includes(t))
+                if (includedTypes.length > 0) {
+                  query = query.in('call_type', includedTypes)
+                } else {
+                  // If all types are excluded, return no results
+                  query = query.eq('id', 'no-matching-calls-exclude-all')
+                }
               } else {
-                // If all types are excluded, return no results
-                statsQuery = statsQuery.eq('id', 'no-matching-calls-exclude-all')
+                query = query.in('call_type', filter.value)
               }
-            } else {
-              statsQuery = statsQuery.in('call_type', filter.value)
             }
-          }
 
-          // Caller number filter (text) - handle both include and exclude
-          else if (filter.id === 'caller_number' && typeof filter.value === 'string' && filter.value) {
-            if (filter.operator === 'exclude') {
-              statsQuery = statsQuery.not('caller_number', 'ilike', `%${filter.value}%`);
-            } else {
-              statsQuery = statsQuery.ilike('caller_number', `%${filter.value}%`);
+            // Caller number filter (text) - handle both include and exclude
+            else if (filter.id === 'caller_number' && typeof filter.value === 'string' && filter.value) {
+              if (filter.operator === 'exclude') {
+                query = query.not('caller_number', 'ilike', `%${filter.value}%`);
+              } else {
+                query = query.ilike('caller_number', `%${filter.value}%`);
+              }
             }
-          }
 
-          // Called number filter (text) - handle both include and exclude
-          else if (filter.id === 'called_number' && typeof filter.value === 'string' && filter.value) {
-            if (filter.operator === 'exclude') {
-              statsQuery = statsQuery.not('called_number', 'ilike', `%${filter.value}%`);
-            } else {
-              statsQuery = statsQuery.ilike('called_number', `%${filter.value}%`);
+            // Called number filter (text) - handle both include and exclude
+            else if (filter.id === 'called_number' && typeof filter.value === 'string' && filter.value) {
+              if (filter.operator === 'exclude') {
+                query = query.not('called_number', 'ilike', `%${filter.value}%`);
+              } else {
+                query = query.ilike('called_number', `%${filter.value}%`);
+              }
             }
-          }
 
-          // NOTE: We're NOT applying date_range filter here - we want all-time statistics
-        });
-      }
+            // NOTE: We're NOT applying date_range filter here - we want all-time statistics
+          });
+        }
 
-      const { data: allCalls, error, count: allTimeTotalCalls } = await statsQuery;
+        return query;
+      };
+
+      // Get accurate counts using head-only queries (avoids 1000 row limit)
+      const totalCountResult = await buildStatsQuery('id', true);
+      const completedCountResult = await buildStatsQuery('id', true).in('call_status', ['completed', 'answered']);
+      const missedCountResult = await buildStatsQuery('id', true).eq('call_status', 'missed');
+      const otherCountResult = await buildStatsQuery('id', true).not('call_status', 'in', '("completed","answered","missed")');
+
+      const totalCalls = totalCountResult.count || 0;
+      const completedCalls = completedCountResult.count || 0;
+      const missedCalls = missedCountResult.count || 0;
+      const otherCalls = otherCountResult.count || 0;
+
+      // Fetch sample data (with fields) for charts/tables - limit high to reduce truncation
+      const { data: allCalls, error } = await buildStatsQuery(`
+        call_status,
+        call_duration,
+        created_at,
+        users!call_logs_agent_id_fkey(name)
+      `).limit(5000);
 
       if (error) {
         console.error('❌ Statistics query error:', error);
         return;
       }
 
-      console.log('📊 All-time statistics data loaded:', allCalls?.length || 0, 'calls');
+      const calls = (allCalls || []) as unknown as CallLogStatsRow[];
 
-      // Use all-time total calls count for the "Total Calls" card
-      // This shows all calls ever received (with role-based filtering, but no date filter)
-      const totalCalls = allTimeTotalCalls || 0;
-
-      // Calculate completed/answered, missed and "other" calls
-      let completedCalls = 0;
-      let missedCalls = 0;
-      let otherCalls = 0;
-      allCalls?.forEach(call => {
-        if (call.call_status === 'completed' || call.call_status === 'answered') {
-          completedCalls++;
-        } else if (call.call_status === 'missed') {
-          missedCalls++;
-        } else {
-          // Anything that is not completed/answered/missed goes into "other"
-          otherCalls++;
-        }
-      });
+      console.log('📊 All-time statistics data loaded:', calls.length, 'calls');
 
       // Calculate calls by day
       const callsByDay: { [key: string]: number } = {};
-      allCalls?.forEach(call => {
+      calls.forEach(call => {
         const date = new Date(call.created_at).toISOString().split('T')[0];
         callsByDay[date] = (callsByDay[date] || 0) + 1;
       });
 
       // Calculate calls by agent
       const callsByAgent: { [key: string]: number } = {};
-      allCalls?.forEach(call => {
+      calls.forEach(call => {
         const users = call.users as { name?: string } | null;
         const agentName = users?.name || 'Unknown';
         callsByAgent[agentName] = (callsByAgent[agentName] || 0) + 1;

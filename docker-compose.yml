@@ -37,7 +37,8 @@ services:
       - webhook
     volumes:
       # Mount SSL certificates directory
-      - /etc/nginx/ssl-certs:/etc/nginx/ssl:ro
+      - /root/ssl-certs/fullchain.pem:/etc/nginx/ssl/fullchain.pem:ro
+      - /root/ssl-certs/privkey.pem:/etc/nginx/ssl/privkey.pem:ro
     networks:
       - maxpine-network
 

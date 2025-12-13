@@ -3,6 +3,7 @@ import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
 import { ProjectService } from '../services/projectService'
+import { unitReleaseRequestService } from '../services/unitReleaseRequestService'
 import { NumberInput } from './NumberInput'
 import { useFeatures } from './layout/FeatureProvider'
 import { useProfile } from '../hooks/useProfile'
@@ -13,7 +14,9 @@ const bringSwalToFront = () => {
   const container = document.querySelector('.swal2-container') as HTMLElement | null
   if (container) {
     container.style.zIndex = '10001'
+    // demo 
   }
+
   const backdrop = document.querySelector('.swal2-backdrop-show') as HTMLElement | null
   if (backdrop) {
     backdrop.style.zIndex = '10000'
@@ -260,7 +263,7 @@ export default function DealClosedLostModal({
                   console.error('Error fetching project name:', e)
                 }
               }
-              
+
               // Fetch block/section name if available
               let blockName: string | null = null
               if (plotRecord.block_id) {
@@ -277,7 +280,7 @@ export default function DealClosedLostModal({
                   console.error('Error fetching block name:', e)
                 }
               }
-              
+
               // Format: Unit A-1 (Project Name, Section Name) or Unit A-1 (Project Name)
               let unitDesc = plotRecord.plot_number
               if (blockName) {
@@ -396,6 +399,20 @@ export default function DealClosedLostModal({
         }
       } catch (expireError) {
         console.error('Error expiring pending reopen requests:', expireError)
+      }
+
+      // Cancel any pending unit release requests for this lead
+      if (profile) {
+        try {
+          await unitReleaseRequestService.cancelPendingRequestsForLead(
+            leadId,
+            `Deal closed as lost. Reason: ${finalReason}`,
+            profile
+          )
+        } catch (cancelError) {
+          console.error('Error cancelling pending release requests:', cancelError)
+          // Don't throw - allow the deal update to succeed even if cancellation fails
+        }
       }
 
       // Close modal first, then show success message
@@ -576,11 +593,11 @@ export default function DealClosedLostModal({
           >
             Cancel
           </button>
-            <button
-              onClick={handleSave}
-              disabled={isSaving || !budget || !lossReason || (showCustomReason && !customReason.trim()) || !hasValuesChanged}
-              className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
-            >
+          <button
+            onClick={handleSave}
+            disabled={isSaving || !budget || !lossReason || (showCustomReason && !customReason.trim()) || !hasValuesChanged}
+            className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
+          >
             {isSaving ? (
               <>
                 <i className="fas fa-spinner fa-spin mr-2"></i>
