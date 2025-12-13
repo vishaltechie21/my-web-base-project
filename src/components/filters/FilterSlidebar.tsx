@@ -590,7 +590,7 @@ export default function ZohoStyleFilterPanel({
           type: 'multiselect',
           operator: 'include',
           value: [],
-          options: ['Website', 'Google', 'Meta', 'Chat', 'Import Lead', 'IVR Incoming'],
+          options: ['Website', 'Google', 'Meta', 'Chat', 'Import Lead', 'IVR Incoming', 'Housing.com'],
           active: false
         },
         {
@@ -1133,6 +1133,15 @@ export default function ZohoStyleFilterPanel({
           value: [],
           options: ['biometric', 'manual', 'mobile_app'],
           active: false
+        },
+        {
+          id: 'date_range',
+          field: 'date',
+          label: 'Date Range',
+          type: 'daterange',
+          operator: 'include',
+          value: { from: '', to: '' },
+          active: false
         }
       ]
       return filters
@@ -1156,6 +1165,15 @@ export default function ZohoStyleFilterPanel({
           operator: 'include',
           value: [],
           options: ['offer_letter', 'id_proof', 'address_proof', 'experience_certificate', 'salary_slip', 'policy', 'other'],
+          active: false
+        },
+        {
+          id: 'date_range',
+          field: 'created_at',
+          label: 'Date Range',
+          type: 'daterange',
+          operator: 'include',
+          value: { from: '', to: '' },
           active: false
         }
       ]
@@ -1190,6 +1208,15 @@ export default function ZohoStyleFilterPanel({
           operator: 'include',
           value: [],
           options: ['active', 'inactive', 'suspended'],
+          active: false
+        },
+        {
+          id: 'date_range',
+          field: 'created_at',
+          label: 'Date Range',
+          type: 'daterange',
+          operator: 'include',
+          value: { from: '', to: '' },
           active: false
         }
       ]
@@ -1251,18 +1278,6 @@ export default function ZohoStyleFilterPanel({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agents, entityType])
-
-  // Update fieldFilters when agents are loaded for employees
-  useEffect(() => {
-    if (normalizedEntityType === 'employees' && agents.length > 0) {
-      // Always update fieldFilters for employees when agents change
-      // This ensures employee options are populated
-      const newFilters = getFieldFilters()
-      const mergedFilters = mergeSavedFilters(newFilters)
-      setFieldFilters(mergedFilters)
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [agents, normalizedEntityType])
 
   // Update filters when inventory-specific data loads
   useEffect(() => {
@@ -1534,7 +1549,10 @@ export default function ZohoStyleFilterPanel({
 
     onClearFilters()
 
-    // Keep the sidebar open when clearing filters so users can apply new ones
+    // Close the sidebar when resetting filters
+    if (onClose) {
+      onClose()
+    }
   }
 
   // Click outside detection to close sidebar

@@ -13,7 +13,9 @@ const bringSwalToFront = () => {
   const container = document.querySelector('.swal2-container') as HTMLElement | null
   if (container) {
     container.style.zIndex = '10001'
+    // demo 
   }
+
   const backdrop = document.querySelector('.swal2-backdrop-show') as HTMLElement | null
   if (backdrop) {
     backdrop.style.zIndex = '10000'
@@ -260,7 +262,7 @@ export default function DealClosedLostModal({
                   console.error('Error fetching project name:', e)
                 }
               }
-              
+
               // Fetch block/section name if available
               let blockName: string | null = null
               if (plotRecord.block_id) {
@@ -277,7 +279,7 @@ export default function DealClosedLostModal({
                   console.error('Error fetching block name:', e)
                 }
               }
-              
+
               // Format: Unit A-1 (Project Name, Section Name) or Unit A-1 (Project Name)
               let unitDesc = plotRecord.plot_number
               if (blockName) {
@@ -576,11 +578,11 @@ export default function DealClosedLostModal({
           >
             Cancel
           </button>
-            <button
-              onClick={handleSave}
-              disabled={isSaving || !budget || !lossReason || (showCustomReason && !customReason.trim()) || !hasValuesChanged}
-              className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
-            >
+          <button
+            onClick={handleSave}
+            disabled={isSaving || !budget || !lossReason || (showCustomReason && !customReason.trim()) || !hasValuesChanged}
+            className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
+          >
             {isSaving ? (
               <>
                 <i className="fas fa-spinner fa-spin mr-2"></i>

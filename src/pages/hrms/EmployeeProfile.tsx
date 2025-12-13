@@ -146,22 +146,20 @@ export default function EmployeeProfile() {
           <nav className="-mb-px flex space-x-8">
             <button
               onClick={() => setActiveTab('overview')}
-              className={`py-2 px-1 border-b-2 font-medium text-sm ${
-                activeTab === 'overview'
-                  ? 'border-primary text-primary cursor-pointer'
-                  : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
-              }`}
+              className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'overview'
+                ? 'border-primary text-primary cursor-pointer'
+                : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
+                }`}
             >
               <i className="fas fa-user mr-2"></i>
               Overview
             </button>
             <button
               onClick={() => setActiveTab('timeline')}
-              className={`py-2 px-1 border-b-2 font-medium text-sm ${
-                activeTab === 'timeline'
-                  ? 'border-primary text-primary cursor-pointer'
-                  : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
-              }`}
+              className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'timeline'
+                ? 'border-primary text-primary cursor-pointer'
+                : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
+                }`}
             >
               <i className="fas fa-history mr-2"></i>
               Timeline
@@ -232,8 +230,8 @@ export default function EmployeeProfile() {
 
               const { error } = await supabase
                 .from('users')
-                .update({ 
-                  status: statusValue, 
+                .update({
+                  status: statusValue,
                   employment_status: employmentStatusValue,
                   updated_at: new Date().toISOString()
                 })
@@ -249,9 +247,9 @@ export default function EmployeeProfile() {
               setEmployeeData((prev) =>
                 prev
                   ? {
-                      ...prev,
-                      employment_status: employmentStatusValue as 'active' | 'on_leave' | 'terminated' | 'resigned'
-                    }
+                    ...prev,
+                    employment_status: employmentStatusValue as 'active' | 'on_leave' | 'terminated' | 'resigned'
+                  }
                   : prev
               )
 
@@ -376,9 +374,9 @@ function EmployeeFeatureManagementModal({
 
   // Only show HRMS and CRM-related features for "other" role
   const availableFeatures = employee.role === 'other'
-    ? (Object.keys(FEATURE_DESCRIPTIONS) as CRMFeature[]).filter(f => 
-        f === 'hrms' || f === 'leads' || f === 'deals' || f === 'tasks' || f === 'calling'
-      )
+    ? (Object.keys(FEATURE_DESCRIPTIONS) as CRMFeature[]).filter(f =>
+      f === 'hrms' || f === 'leads' || f === 'deals' || f === 'tasks' || f === 'calling'
+    )
     : (Object.keys(FEATURE_DESCRIPTIONS) as CRMFeature[])
 
   return (
@@ -417,7 +415,7 @@ function EmployeeFeatureManagementModal({
         <div className="p-6 overflow-y-auto flex-1 min-h-0">
           <div className="mb-4">
             <p className="text-sm text-neutral-600">
-              {employee.role === 'other' 
+              {employee.role === 'other'
                 ? 'Grant access to features for this employee. HRMS is always included by default.'
                 : 'Select features to grant access to this employee.'}
             </p>
