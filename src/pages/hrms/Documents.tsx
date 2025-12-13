@@ -370,7 +370,7 @@ export default function Documents() {
           html: isImage
             ? `<img src="${dataUrl}" alt="${document.title}" style="max-width: 100%; max-height: 70vh; object-fit: contain;" />`
             : `<iframe src="${dataUrl}" style="width: 100%; height: 70vh; border: none;"></iframe>`,
-          width: '90%',
+          width: 'auto',
           showCloseButton: true,
           showConfirmButton: false,
           customClass: {
@@ -450,7 +450,7 @@ export default function Documents() {
   }
 
   return (
-    <div >
+    <div className="">
       {/* Filter Sidebar */}
       {showFilters && (
         <div
