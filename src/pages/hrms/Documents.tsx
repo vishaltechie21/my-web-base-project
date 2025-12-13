@@ -450,7 +450,7 @@ export default function Documents() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div >
       {/* Filter Sidebar */}
       {showFilters && (
         <div

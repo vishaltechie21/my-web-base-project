@@ -25,7 +25,8 @@ export interface LeadData {
 
 export class DuplicateLeadService {
   /**
-   * Check for duplicate leads based on email and mobile number within the same organization
+   * Check for duplicate leads based on phone/mobile number within the same organization
+   * NOTE: Email duplicate checking is disabled - only phone-based duplicates are checked
    * Includes 90-day cooldown period to prevent spam
    */
   static async checkForDuplicates(leadData: LeadData): Promise<DuplicateCheckResult> {
@@ -33,30 +34,29 @@ export class DuplicateLeadService {
       const { email, phone, mobile, organization_id } = leadData;
       
       // Clean and validate the contact information
-      const cleanEmail = email ? LeadValidator.sanitizeString(email.toLowerCase()) : null;
+      // NOTE: Email duplicate checking is disabled - only phone-based duplicates are checked
       const cleanPhone = phone ? LeadValidator.cleanPhone(phone) : null;
       const cleanMobile = mobile ? LeadValidator.cleanPhone(mobile) : null;
       
-      // If no valid contact information, can't check for duplicates
-      if (!cleanEmail && !cleanPhone && !cleanMobile) {
+      // If no valid phone information, can't check for duplicates
+      if (!cleanPhone && !cleanMobile) {
         return {
           isDuplicate: false,
           duplicateType: 'none',
-          message: 'No valid contact information provided for duplicate checking'
+          message: 'No valid phone information provided for duplicate checking'
         };
       }
       
       // Use Supabase client methods instead of RPC
-      console.log('🔍 Checking for duplicates with Supabase client methods');
+      console.log('🔍 Checking for duplicates with Supabase client methods (phone only)');
       
       // Calculate 90 days ago timestamp
       const ninetyDaysAgo = new Date();
       ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
       const ninetyDaysAgoISO = ninetyDaysAgo.toISOString();
 
-      // Check for duplicates using separate queries for better accuracy
-      console.log(`🔍 Checking for duplicates:`, {
-        email: cleanEmail || 'N/A',
+      // Check for duplicates using phone numbers only
+      console.log(`🔍 Checking for phone duplicates:`, {
         phone: cleanPhone || 'N/A', 
         mobile: cleanMobile || 'N/A',
         organization: organization_id
@@ -65,62 +65,46 @@ export class DuplicateLeadService {
       let existingLeads: any[] = [];
       let error: any = null;
 
-      // Check for email duplicates
-      if (cleanEmail) {
-        console.log('📧 Checking email duplicates...');
-        const emailQuery = supabase
+      // Check for phone duplicates only (email checking removed)
+      if (cleanPhone || cleanMobile) {
+        console.log('📱 Checking phone duplicates with normalized comparison...');
+        
+        // Fetch leads with phone/mobile numbers and normalize for comparison
+        // This handles cases where numbers are stored in different formats (0, +91, 91 prefix)
+        const phoneQuery = supabase
           .from('leads')
           .select('id, full_name, email, phone, mobile, created_at, lead_source')
           .gte('created_at', ninetyDaysAgoISO)
-          .ilike('email', cleanEmail)
+          .or('phone.not.is.null,mobile.not.is.null')
           .order('created_at', { ascending: false })
-          .limit(5);
+          .limit(100); // Get more leads to check for normalized matches
 
         if (organization_id) {
-          emailQuery.eq('organization_id', organization_id);
+          phoneQuery.eq('organization_id', organization_id);
         }
 
-        const { data: emailDuplicates, error: emailError } = await emailQuery;
-        if (emailError) {
-          error = emailError;
-        } else if (emailDuplicates && emailDuplicates.length > 0) {
-          existingLeads = [...existingLeads, ...emailDuplicates];
-        }
-      }
-
-      // Check for phone duplicates (if no email duplicates found yet)
-      if (existingLeads.length === 0 && (cleanPhone || cleanMobile)) {
-        console.log('📱 Checking phone duplicates...');
+        const { data: phoneLeads, error: phoneError } = await phoneQuery;
         
-        // Build phone query conditions
-        const phoneConditions = [];
-        if (cleanPhone) {
-          phoneConditions.push(`phone.eq.${cleanPhone}`);
-        }
-        if (cleanMobile) {
-          phoneConditions.push(`mobile.eq.${cleanMobile}`);
-          // Also check if mobile is stored in phone field
-          phoneConditions.push(`phone.eq.${cleanMobile}`);
-        }
-        
-        if (phoneConditions.length > 0) {
-          const phoneQuery = supabase
-            .from('leads')
-            .select('id, full_name, email, phone, mobile, created_at, lead_source')
-            .gte('created_at', ninetyDaysAgoISO)
-            .or(phoneConditions.join(','))
-            .order('created_at', { ascending: false })
-            .limit(5);
-
-          if (organization_id) {
-            phoneQuery.eq('organization_id', organization_id);
+        if (phoneError) {
+          error = phoneError;
+        } else if (phoneLeads && phoneLeads.length > 0) {
+          // Normalize and compare phone numbers
+          const matchingLeads: any[] = [];
+          for (const lead of phoneLeads) {
+            const leadPhoneNormalized = LeadValidator.cleanPhone(lead.phone);
+            const leadMobileNormalized = LeadValidator.cleanPhone(lead.mobile);
+            
+            // Compare normalized phone numbers
+            if ((cleanPhone && leadPhoneNormalized && leadPhoneNormalized === cleanPhone) ||
+                (cleanMobile && leadMobileNormalized && leadMobileNormalized === cleanMobile) ||
+                (cleanPhone && leadMobileNormalized && leadMobileNormalized === cleanPhone) ||
+                (cleanMobile && leadPhoneNormalized && leadPhoneNormalized === cleanMobile)) {
+              matchingLeads.push(lead);
+            }
           }
-
-          const { data: phoneDuplicates, error: phoneError } = await phoneQuery;
-          if (phoneError) {
-            error = phoneError;
-          } else if (phoneDuplicates && phoneDuplicates.length > 0) {
-            existingLeads = [...existingLeads, ...phoneDuplicates];
+          
+          if (matchingLeads.length > 0) {
+            existingLeads = [...existingLeads, ...matchingLeads];
           }
         }
       }
@@ -137,23 +121,8 @@ export class DuplicateLeadService {
       if (existingLeads && existingLeads.length > 0) {
         const existingLead = existingLeads[0];
         
-        // Determine the type of duplicate
-        let duplicateType: 'email' | 'mobile' | 'both' = 'email';
-        if (cleanEmail && (cleanPhone || cleanMobile)) {
-          // Check if both email and phone match
-          const emailMatches = existingLead?.email && 
-            LeadValidator.sanitizeString(existingLead.email.toLowerCase()) === cleanEmail;
-          const phoneMatches = (cleanPhone && existingLead?.phone === cleanPhone) ||
-            (cleanMobile && existingLead?.mobile === cleanMobile);
-          
-          if (emailMatches && phoneMatches) {
-            duplicateType = 'both';
-          } else if (phoneMatches) {
-            duplicateType = 'mobile';
-          }
-        } else if (cleanPhone || cleanMobile) {
-          duplicateType = 'mobile';
-        }
+        // Determine the type of duplicate (phone/mobile only, no email checking)
+        const duplicateType: 'email' | 'mobile' | 'both' = 'mobile';
         
         return {
           isDuplicate: true,
@@ -167,7 +136,7 @@ export class DuplicateLeadService {
             created_at: existingLead.created_at,
             lead_source: existingLead.lead_source
           } : null,
-          message: `Duplicate lead found: ${duplicateType === 'both' ? 'email and mobile' : duplicateType} already exists within the last 90 days`
+          message: `Duplicate lead found: phone number already exists within the last 90 days`
         };
       }
       

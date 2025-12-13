@@ -10,7 +10,7 @@ import { supabase } from '../../../supabase/lib/supabase'
 import { FEATURE_DESCRIPTIONS } from '../../utils/features'
 import { clearOrganizationFeaturesCache } from '../../utils/features'
 import Swal from 'sweetalert2'
-import type { EmployeeProfile, AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument } from '../../types/hrms'
+import type { EmployeeProfile, AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument, EmploymentStatus } from '../../types/hrms'
 import type { CrmUserProfile, CRMFeature } from '../../types/user'
 import EmployeeProfileHeader from './EmployeeProfileHeader'
 import EmployeeProfileOverview from './EmployeeProfileOverview'
@@ -147,8 +147,8 @@ export default function EmployeeProfile() {
             <button
               onClick={() => setActiveTab('overview')}
               className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'overview'
-                  ? 'border-primary text-primary cursor-pointer'
-                  : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
+                ? 'border-primary text-primary cursor-pointer'
+                : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
                 }`}
             >
               <i className="fas fa-user mr-2"></i>
@@ -157,8 +157,8 @@ export default function EmployeeProfile() {
             <button
               onClick={() => setActiveTab('timeline')}
               className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'timeline'
-                  ? 'border-primary text-primary cursor-pointer'
-                  : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
+                ? 'border-primary text-primary cursor-pointer'
+                : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
                 }`}
             >
               <i className="fas fa-history mr-2"></i>
@@ -209,8 +209,10 @@ export default function EmployeeProfile() {
               // Map status values correctly:
               // - status field uses crm_user_status enum: 'active', 'inactive', 'suspended'
               // - employment_status field uses employment_status enum: 'active', 'on_leave', 'terminated', 'resigned'
-              let statusValue: string = newStatus
-              let employmentStatusValue: string = newStatus
+
+              let statusValue: 'active' | 'inactive' | 'suspended' = 'active'
+              let employmentStatusValue: 'active' | 'on_leave' | 'terminated' | 'resigned' = 'active'
+
 
               if (newStatus === 'terminated') {
                 // For terminated, set status to 'inactive' and employment_status to 'terminated'
@@ -222,8 +224,8 @@ export default function EmployeeProfile() {
                 employmentStatusValue = 'active'
               } else {
                 // For active/inactive, use the same value for both
-                statusValue = newStatus
-                employmentStatusValue = newStatus === 'inactive' ? 'resigned' : 'active'
+                statusValue = (newStatus === 'inactive' ? 'inactive' : 'active') as 'active' | 'inactive' | 'suspended'
+                employmentStatusValue = (newStatus === 'inactive' ? 'resigned' : 'active') as EmploymentStatus
               }
 
               const { error } = await supabase
@@ -241,12 +243,12 @@ export default function EmployeeProfile() {
               }
 
               // Update local state with the correct values
-              setEmployee((prev) => (prev ? { ...prev, status: statusValue as any } : prev))
+              setEmployee((prev) => (prev ? { ...prev, status: statusValue as 'active' | 'inactive' | 'suspended' } : prev))
               setEmployeeData((prev) =>
                 prev
                   ? {
                     ...prev,
-                    employment_status: employmentStatusValue as any
+                    employment_status: employmentStatusValue as 'active' | 'on_leave' | 'terminated' | 'resigned'
                   }
                   : prev
               )

@@ -42,7 +42,9 @@ export default function LeadProfileOverview({
     leadUnits,
     unitReleaseRequests,
     unitHoldLoading,
-    onRequestUnitRelease
+    onRequestUnitRelease,
+    setPendingStatusChange,
+    setShowStatusChangeModal
 }: LeadProfileOverviewProps) {
     const [firstNameError, setFirstNameError] = useState<string | null>(null)
     const [lastNameError, setLastNameError] = useState<string | null>(null)
@@ -193,6 +195,13 @@ export default function LeadProfileOverview({
                                                     phoneNumber={lead.phone}
                                                     leadName={lead.full_name || lead.first_name || 'Lead'}
                                                     assignedAgentId={lead.assigned_to}
+                                                    currentStatus={lead.status}
+                                                    onStatusChangeInitiated={setPendingStatusChange && setShowStatusChangeModal ? (oldStatus: string, newStatus: string) => {
+                                                        setPendingStatusChange({ oldStatus, newStatus });
+                                                        setTimeout(() => {
+                                                            setShowStatusChangeModal(true);
+                                                        }, 100);
+                                                    } : undefined}
                                                 />
                                             </div>
                                         )}
@@ -868,6 +877,8 @@ type LeadProfileOverviewProps = {
     unitReleaseRequests: UnitReleaseRequestWithRelations[]
     unitHoldLoading: boolean
     onRequestUnitRelease: (unit: LeadUnitSummary) => void
+    setPendingStatusChange?: React.Dispatch<React.SetStateAction<{ oldStatus: string; newStatus: string } | null>>
+    setShowStatusChangeModal?: React.Dispatch<React.SetStateAction<boolean>>
 }
 
 type LeadRow = Database['public']['Tables']['leads']['Row']

@@ -560,7 +560,11 @@ export class TataTeleService {
       // For inbound calls, check if lead exists and create one if not
       let leadId: string | null = null;
       if (callType === 'inbound') {
-        const callerNumber = payload.caller_id_number || payload.customer_number_with_prefix || null;
+        // Handle customer_number_with_prefix (handle both variations including typo with space)
+        const customerNumberWithPrefix = payload.customer_number_with_prefix || 
+                                         (payload as any)['customer_no_with_prefix '] || 
+                                         null;
+        const callerNumber = payload.caller_id_number || customerNumberWithPrefix || null;
         
         if (callerNumber) {
           // Clean phone number for checking
@@ -570,13 +574,30 @@ export class TataTeleService {
             console.log(`🔍 [Inbound Call] Checking for existing lead with phone: ${cleanedPhone}`);
             
             // Check for existing lead by phone number
-            const { data: existingLeads, error: leadCheckError } = await supabase
+            // We need to check all possible phone number formats in the database
+            // Since phone numbers might be stored in different formats, we'll fetch and normalize
+            const { data: existingLeadsData, error: leadCheckError } = await supabase
               .from('leads')
               .select('id, full_name, phone, mobile')
               .eq('organization_id', organizationId)
-              .or(`phone.eq.${cleanedPhone},mobile.eq.${cleanedPhone}`)
-              .limit(1)
-              .single();
+              .or(`phone.not.is.null,mobile.not.is.null`)
+              .limit(100); // Get more leads to check for normalized matches
+            
+            let existingLeads: any = null;
+            
+            if (!leadCheckError && existingLeadsData && existingLeadsData.length > 0) {
+              // Normalize and compare phone numbers
+              for (const lead of existingLeadsData) {
+                const leadPhoneNormalized = LeadValidator.cleanPhone(lead.phone);
+                const leadMobileNormalized = LeadValidator.cleanPhone(lead.mobile);
+                
+                if ((leadPhoneNormalized && leadPhoneNormalized === cleanedPhone) ||
+                    (leadMobileNormalized && leadMobileNormalized === cleanedPhone)) {
+                  existingLeads = lead;
+                  break;
+                }
+              }
+            }
 
             if (leadCheckError && leadCheckError.code !== 'PGRST116') {
               console.error('❌ Error checking for existing lead:', leadCheckError);
@@ -664,6 +685,11 @@ export class TataTeleService {
         }
       }
 
+      // Handle customer_number_with_prefix (handle both variations including typo with space)
+      const customerNumberWithPrefix = payload.customer_number_with_prefix || 
+                                       (payload as any)['customer_no_with_prefix '] || 
+                                       null;
+
       const callLogData = {
         organization_id: organizationId,
         smartflo_call_id: payload.uuid,
@@ -680,7 +706,41 @@ export class TataTeleService {
         // Store Tata Tele agent information
         tata_agent_id: payload.answered_agent || payload.missed_agent,
         tata_agent_name: payload.answered_agent_name,
-        tata_agent_number: payload.answered_agent_number
+        tata_agent_number: payload.answered_agent_number,
+        // Store complete webhook metadata as JSONB for all fields
+        webhook_metadata: {
+          uuid: payload.uuid,
+          call_to_number: payload.call_to_number,
+          caller_id_number: payload.caller_id_number,
+          start_stamp: payload.start_stamp,
+          answer_stamp: payload.answer_stamp,
+          end_stamp: payload.end_stamp,
+          hangup_cause: payload.hangup_cause,
+          billsec: payload.billsec,
+          digits_dialed: payload.digits_dialed,
+          direction: payload.direction,
+          duration: payload.duration,
+          answered_agent: payload.answered_agent,
+          answered_agent_name: payload.answered_agent_name,
+          answered_agent_number: payload.answered_agent_number,
+          missed_agent: payload.missed_agent,
+          call_flow: payload.call_flow,
+          broadcast_lead_fields: payload.broadcast_lead_fields,
+          recording_url: payload.recording_url,
+          call_status: payload.call_status,
+          call_id: payload.call_id,
+          outbound_sec: payload.outbound_sec,
+          agent_ring_time: payload.agent_ring_time,
+          agent_transfer_ring_time: payload.agent_transfer_ring_time,
+          billing_circle: payload.billing_circle,
+          call_connected: payload.call_connected,
+          aws_call_recording_identifier: payload.aws_call_recording_identifier,
+          customer_number_with_prefix: customerNumberWithPrefix,
+          campaign_name: payload.campaign_name,
+          campaign_id: payload.campaign_id,
+          customer_ring_time: payload.customer_ring_time,
+          reason_key: payload.reason_key
+        }
       };
 
       if (existingCall) {

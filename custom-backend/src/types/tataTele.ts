@@ -70,7 +70,8 @@ export interface TataTeleWebhookPayload {
   billing_circle: string;
   call_connected: boolean;
   aws_call_recording_identifier: string | null;
-  customer_number_with_prefix: string;
+  customer_number_with_prefix?: string; // Handle both variations
+  'customer_no_with_prefix '?: string; // Handle typo with space in webhook config
   campaign_name: string | null;
   campaign_id: string | null;
   customer_ring_time: number;

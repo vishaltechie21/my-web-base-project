@@ -158,9 +158,9 @@ async function checkDuplicateLead(
   }
 
   const normalizedPhone = normalizePhone(phone)
-  const normalizedEmail = normalizeEmail(email)
+  // NOTE: Email duplicate checking is disabled - only phone-based duplicates are checked
 
-  if (!normalizedPhone && !normalizedEmail) {
+  if (!normalizedPhone) {
     return {
       isDuplicate: false,
       duplicateType: 'none',
@@ -178,18 +178,7 @@ async function checkDuplicateLead(
       assigned_user:users!leads_assigned_to_fkey(name, email)
     `)
     .eq('organization_id', organizationId)
-
-  const phoneEmailConditions: string[] = []
-  if (normalizedPhone) {
-    phoneEmailConditions.push('phone.not.is.null')
-  }
-  if (normalizedEmail) {
-    phoneEmailConditions.push('email.not.is.null')
-  }
-  
-  if (phoneEmailConditions.length > 0) {
-    query = query.or(phoneEmailConditions.join(','))
-  }
+    .not('phone', 'is', null) // Only check phone numbers
 
   if (excludeLeadId) {
     query = query.neq('id', excludeLeadId)
@@ -218,7 +207,7 @@ async function checkDuplicateLead(
 
   for (const lead of leadsData) {
     let phoneMatch = false
-    let emailMatch = false
+    // NOTE: Email matching removed - only phone-based duplicates are checked
 
     if (normalizedPhone && lead.phone) {
       const leadPhoneNormalized = normalizePhone(lead.phone)
@@ -227,15 +216,8 @@ async function checkDuplicateLead(
       }
     }
 
-    if (normalizedEmail && lead.email) {
-      const leadEmailNormalized = normalizeEmail(lead.email)
-      if (leadEmailNormalized && leadEmailNormalized === normalizedEmail) {
-        emailMatch = true
-      }
-    }
-
-    if (phoneMatch || emailMatch) {
-      const duplicateType = phoneMatch && emailMatch ? 'both' : (phoneMatch ? 'phone' : 'email')
+    if (phoneMatch) {
+      const duplicateType: 'phone' | 'email' | 'both' = 'phone'
       
       let assignedUser = null
       if (lead.assigned_user) {
@@ -648,51 +630,12 @@ const LeadForm: React.FC = () => {
 
   /**
    * Checks for duplicate email when user leaves the email field
+   * NOTE: Email duplicate checking is disabled - this function now does nothing
    */
   const handleEmailBlur = async (): Promise<void> => {
-    const emailValue = form.email?.trim();
-    
-    // Only check if email has a value
-    if (!emailValue) {
-      setEmailDuplicate(null);
-      return;
-    }
-
-    // Early return if user context is missing
-    if (!me?.id) {
-      return;
-    }
-
-    // For administrators, organization_id can be null
-    // For other roles, organization_id is required
-    if (me.role !== 'administrator' && !me.organization_id) {
-      return;
-    }
-
-    const organizationId = me.role === 'organization' ? me.id : me.organization_id;
-    if (!organizationId) {
-      return;
-    }
-
-    setCheckingEmailDuplicate(true);
-    try {
-      const emailResult = await checkDuplicateLead(
-        null,
-        emailValue,
-        organizationId
-      );
-      
-      if (emailResult.isDuplicate && emailResult.duplicateLead) {
-        setEmailDuplicate(emailResult.duplicateLead);
-      } else {
-        setEmailDuplicate(null);
-      }
-    } catch (error) {
-      console.error('Error checking email duplicate:', error);
-      // Don't set error state on blur check failure
-    } finally {
-      setCheckingEmailDuplicate(false);
-    }
+    // Email duplicate checking is disabled - only phone-based duplicates are checked
+    setEmailDuplicate(null);
+    return;
   };
   
 

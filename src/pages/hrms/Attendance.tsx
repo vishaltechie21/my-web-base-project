@@ -682,7 +682,7 @@ export default function Attendance() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div>
       {/* Filter Sidebar */}
       {showFilters && (
         <div

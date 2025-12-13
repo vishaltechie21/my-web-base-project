@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { HrmsDashboardService, type OrganizationDashboardStats } from '../../../services/hrmsDashboardService'
 import { StatCard } from './components/StatCard'
@@ -11,6 +11,15 @@ export default function OrganizationDashboard() {
   const [stats, setStats] = useState<OrganizationDashboardStats | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  // Memoize navigation handlers to prevent unnecessary re-renders
+  const handleNavigateEmployees = useCallback(() => {
+    navigate('/hrms/employees')
+  }, [navigate])
+
+  const handleNavigateDocuments = useCallback(() => {
+    navigate('/hrms/ManageDocuments')
+  }, [navigate])
 
   useEffect(() => {
     let isMounted = true
@@ -77,7 +86,7 @@ export default function OrganizationDashboard() {
           value={stats.totalEmployees}
           icon="fas fa-users"
           variant="primary"
-          onClick={() => navigate('/hrms/employees')}
+          onClick={handleNavigateEmployees}
         />
         <StatCard
           title="Present Today"
@@ -133,7 +142,7 @@ export default function OrganizationDashboard() {
           value={stats.contractsExpiring}
           icon="fas fa-file-contract"
           variant="warning"
-          onClick={() => navigate('/hrms/ManageDocuments')}
+          onClick={handleNavigateDocuments}
         />
       </div>
     </div>
