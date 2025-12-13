@@ -147,8 +147,8 @@ export default function EmployeeProfile() {
             <button
               onClick={() => setActiveTab('overview')}
               className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'overview'
-                  ? 'border-primary text-primary cursor-pointer'
-                  : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
+                ? 'border-primary text-primary cursor-pointer'
+                : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
                 }`}
             >
               <i className="fas fa-user mr-2"></i>
@@ -157,8 +157,8 @@ export default function EmployeeProfile() {
             <button
               onClick={() => setActiveTab('timeline')}
               className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'timeline'
-                  ? 'border-primary text-primary cursor-pointer'
-                  : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
+                ? 'border-primary text-primary cursor-pointer'
+                : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
                 }`}
             >
               <i className="fas fa-history mr-2"></i>

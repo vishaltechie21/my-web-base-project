@@ -69,6 +69,8 @@ export default function LeadSourceStats({
         return 'fas fa-file-arrow-down'
       case 'ivr incoming':
         return 'fas fa-phone-volume'
+      case 'housing':
+        return 'fas fa-tag'
       case 'other':
         return 'fas fa-ellipsis-h'
       default:
@@ -90,6 +92,8 @@ export default function LeadSourceStats({
         return 'bg-gradient-to-r from-orange-500 to-red-500 text-white'
       case 'ivr incoming':
         return 'bg-gradient-to-r from-indigo-500 to-blue-600 text-white'
+      case 'housing':
+        return 'bg-gradient-to-r from-cyan-400 to-blue-500 text-white'
       case 'other':
         return 'bg-gradient-to-r from-gray-500 to-gray-600 text-white'
       default:
@@ -109,8 +113,8 @@ export default function LeadSourceStats({
 
   if (loading) {
     return (
-      <div className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 ${className}`}>
-        {[...Array(6)].map((_, index) => (
+      <div className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7 gap-4 ${className}`}>
+        {[...Array(7)].map((_, index) => (
           <div key={index} className="bg-theme-secondary rounded-lg p-6 animate-pulse">
             <div className="flex items-center justify-between mb-4">
               <div className="w-12 h-12 bg-neutral-200 rounded-lg"></div>
@@ -160,7 +164,7 @@ export default function LeadSourceStats({
         <h2 className="text-2xl font-bold text-neutral-800">Lead Source Statistics</h2>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7 gap-4">
         {stats.map((stat) => (
           <div
             key={stat.source}

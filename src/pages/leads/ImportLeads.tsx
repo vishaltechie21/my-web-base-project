@@ -67,9 +67,9 @@ async function checkDuplicateLead(
   }
 
   const normalizedPhone = normalizePhone(phone)
-  const normalizedEmail = normalizeEmail(email)
+  // NOTE: Email duplicate checking is disabled - only phone-based duplicates are checked
 
-  if (!normalizedPhone && !normalizedEmail) {
+  if (!normalizedPhone) {
     return {
       isDuplicate: false,
       duplicateType: 'none',
@@ -87,18 +87,7 @@ async function checkDuplicateLead(
       assigned_user:users!leads_assigned_to_fkey(name, email)
     `)
     .eq('organization_id', organizationId)
-
-  const phoneEmailConditions: string[] = []
-  if (normalizedPhone) {
-    phoneEmailConditions.push('phone.not.is.null')
-  }
-  if (normalizedEmail) {
-    phoneEmailConditions.push('email.not.is.null')
-  }
-  
-  if (phoneEmailConditions.length > 0) {
-    query = query.or(phoneEmailConditions.join(','))
-  }
+    .not('phone', 'is', null) // Only check phone numbers
 
   if (excludeLeadId) {
     query = query.neq('id', excludeLeadId)
@@ -127,7 +116,7 @@ async function checkDuplicateLead(
 
   for (const lead of leadsData) {
     let phoneMatch = false
-    let emailMatch = false
+    // NOTE: Email matching removed - only phone-based duplicates are checked
 
     if (normalizedPhone && lead.phone) {
       const leadPhoneNormalized = normalizePhone(lead.phone)
@@ -136,15 +125,8 @@ async function checkDuplicateLead(
       }
     }
 
-    if (normalizedEmail && lead.email) {
-      const leadEmailNormalized = normalizeEmail(lead.email)
-      if (leadEmailNormalized && leadEmailNormalized === normalizedEmail) {
-        emailMatch = true
-      }
-    }
-
-    if (phoneMatch || emailMatch) {
-      const duplicateType = phoneMatch && emailMatch ? 'both' : (phoneMatch ? 'phone' : 'email')
+    if (phoneMatch) {
+      const duplicateType: 'phone' | 'email' | 'both' = 'phone'
       
       let assignedUser = null
       if (lead.assigned_user) {
