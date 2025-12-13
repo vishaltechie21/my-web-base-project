@@ -278,22 +278,7 @@ export default function AppLayout() {
                 onClick={() => { void handleSidebarLogoClick() }}
                 title="Go to HRMS Dashboard"
               >
-                {organization && organization.profile_image && !organizationImageError ? (
-                  <img
-                    src={organization.profile_image}
-                    alt={organization.name}
-                    className="w-12 h-12 object-contain rounded-xl"
-                    onError={() => setOrganizationImageError(true)}
-                  />
-                ) : organization ? (
-                  <div className="w-12 h-12 rounded-xl flex items-center justify-center">
-                    <Avatar name={organization.name} imageSrc={organization.profile_image} size="md" className="rounded-xl" />
-                  </div>
-                ) : (
-                  <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center">
-                    <i className="fas fa-user-tie text-white text-xl"></i>
-                  </div>
-                )}
+                <img src="/logo.png" alt="Maxpine CRM" className="w-12 h-12 object-contain" />
                 {isSidebarExpanded && <span className="text-primary font-bold">{sidebarBrand}</span>}
               </div>
             </div>
