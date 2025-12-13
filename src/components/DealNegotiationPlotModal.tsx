@@ -11,6 +11,17 @@ import { formatDate } from '../utils/dateFormat'
 import type { Project, ProjectWithPlots } from '../types/project'
 import type { CrmUserProfile } from '../types/user'
 
+const bringSwalToFront = () => {
+  const container = document.querySelector('.swal2-container') as HTMLElement | null
+  if (container) {
+    container.style.zIndex = '10001'
+  }
+  const backdrop = document.querySelector('.swal2-backdrop-show') as HTMLElement | null
+  if (backdrop) {
+    backdrop.style.zIndex = '10000'
+  }
+}
+
 interface DealNegotiationPlotModalProps {
   isOpen: boolean
   onClose: () => void
@@ -738,19 +749,25 @@ export default function DealNegotiationPlotModal({
       }
 
       if (soldUnits.length > 0) {
+        setSaving(false)
+        onClose()
         await Swal.fire({
           title: 'Unit Already Sold',
           html: `The following units are already sold and cannot be selected:<br>${soldUnits.join(', ')}`,
-          icon: 'error'
+          icon: 'error',
+          didOpen: bringSwalToFront
         })
         return
       }
 
       if (heldByOthers.length > 0) {
+        setSaving(false)
+        onClose()
         await Swal.fire({
           title: 'Units Already Held',
           html: `These units are held by someone else:<br>${heldByOthers.join('<br>')}<br><br>Please deselect them or coordinate with the holder.`,
-          icon: 'warning'
+          icon: 'warning',
+          didOpen: bringSwalToFront
         })
         return
       }
@@ -761,12 +778,14 @@ export default function DealNegotiationPlotModal({
         const affectedUnits = Array.from(pendingRequests.values())
           .map(req => `${req.plot_number} (${req.reason})`)
           .join('<br>')
+        setSaving(false)
+        onClose()
         await Swal.fire({
           title: 'Cannot Change Status',
           html: `The following units have pending release requests and cannot be updated:<br>${affectedUnits}<br><br>Please wait for the release request to be processed.`,
-          icon: 'warning'
+          icon: 'warning',
+          didOpen: bringSwalToFront
         })
-        setSaving(false)
         return
       }
 
@@ -1038,20 +1057,18 @@ export default function DealNegotiationPlotModal({
           icon: 'success',
           timer: 2500,
           showConfirmButton: false,
-          didOpen: () => {
-            const container = document.querySelector('.swal2-container') as HTMLElement | null
-            if (container) {
-              container.style.zIndex = '10001'
-            }
-          }
+          didOpen: bringSwalToFront
         })
       }, 150)
     } catch (error) {
       console.error('Error updating negotiation data:', error)
+      setSaving(false)
+      onClose()
       await Swal.fire({
         title: 'Error',
         text: error instanceof Error ? error.message : 'Failed to move deal to Negotiation. Please try again.',
-        icon: 'error'
+        icon: 'error',
+        didOpen: bringSwalToFront
       })
     } finally {
       setSaving(false)

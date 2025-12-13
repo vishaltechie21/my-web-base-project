@@ -409,7 +409,39 @@ export class ProjectService {
         throw new Error('Project not found or access denied')
       }
 
-      // Delete plots linked to project
+      // Get all plot IDs for this project
+      const { data: projectPlots } = await supabase
+        .from('plots')
+        .select('id')
+        .eq('project_id', projectId)
+
+      if (projectPlots && projectPlots.length > 0) {
+        const plotIds = projectPlots.map(p => p.id)
+
+        // First, delete quotation_items that reference these plots
+        const { error: quotationItemsError } = await supabase
+          .from('quotation_items')
+          .delete()
+          .in('plot_id', plotIds)
+
+        if (quotationItemsError) {
+          console.error('Error deleting quotation items:', quotationItemsError)
+          throw new Error(`Failed to delete quotation items: ${quotationItemsError.message}`)
+        }
+
+        // Also delete sale_items that reference these plots
+        const { error: saleItemsError } = await supabase
+          .from('sale_items')
+          .delete()
+          .in('plot_id', plotIds)
+
+        if (saleItemsError) {
+          console.error('Error deleting sale items:', saleItemsError)
+          throw new Error(`Failed to delete sale items: ${saleItemsError.message}`)
+        }
+      }
+
+      // Now delete plots linked to project
       const { error: plotsError } = await supabase
         .from('plots')
         .delete()

@@ -5,14 +5,32 @@ import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { ProjectService } from '../../services/projectService'
 import { ProjectAgentService } from '../../services/projectAgentService'
-import { RuleManagementService } from '../../services/ruleManagementService'
 import type { UpdateProjectData, ProjectWithPlots, Block, UpdateBlockData, CreateBlockData } from '../../types/project'
-import type { Agent } from '../../types/assignment'
 import { NumberInput } from '../../components/NumberInput'
 import PlotHandlingModal from '../../components/PlotHandlingModal'
 import PlotReassignmentWizard, { type PlotReassignment } from '../../components/PlotReassignmentWizard'
 import PlotDistributionIndicator from '../../components/PlotDistributionIndicator'
 import Swal from 'sweetalert2'
+import {
+  sanitizeProjectName,
+  sanitizeDescription,
+  sanitizeProjectAddress,
+  sanitizeBlockName,
+  sanitizeUnitSeries,
+  validateProjectName,
+  validateDescription,
+  validateProjectAddress,
+  validateBlockName,
+  MAX_PROJECT_NAME_LENGTH,
+  MAX_DESCRIPTION_LENGTH,
+  MAX_BLOCK_NAME_LENGTH,
+  MAX_ADDRESS_LENGTH,
+  MAX_PLOTS,
+  MAX_UNIT_SERIES_LENGTH
+} from '../../utils/projectValidation'
+import { calculateGridDimensions } from '../../utils/gridCalculations'
+import { getBackNavigationUrl } from '../../utils/navigation'
+import { useProjectAgents } from '../../hooks/useProjectAgents'
 
 export default function EditProject() {
   const navigate = useNavigate()
@@ -72,205 +90,36 @@ export default function EditProject() {
   // State for plot reassignment wizard
   const [showReassignmentWizard, setShowReassignmentWizard] = useState(false)
 
-  // State for agent assignments
-  const [availableAgents, setAvailableAgents] = useState<Agent[]>([])
-  const [assignedAgentIds, setAssignedAgentIds] = useState<string[]>([])
-  const [initialAssignedAgentIds, setInitialAssignedAgentIds] = useState<string[]>([])
-  const [loadingAgents, setLoadingAgents] = useState(false)
-  const [protectedAgentIds, setProtectedAgentIds] = useState<Set<string>>(new Set())
-  const [lockedAgentIds, setLockedAgentIds] = useState<Set<string>>(new Set()) // Agents that were saved with THIS project and are permanently locked
-
-  // Calculate grid dimensions for projects without blocks (same logic as ProjectDetail)
-  const calculateGridDimensions = (numPlots: number): { rows: number; cols: number } => {
-    if (numPlots <= 0) return { rows: 0, cols: 0 }
-    const rows = Math.ceil(Math.sqrt(numPlots))
-    const cols = Math.ceil(numPlots / rows)
-    return { rows, cols }
-  }
-
   const hasBlocks = blocks.length > 0
 
+  // Use extracted hook for agent management
+  const {
+    availableAgents,
+    assignedAgentIds,
+    setAssignedAgentIds,
+    initialAssignedAgentIds,
+    loadingAgents,
+    protectedAgentIds,
+    lockedAgentIds,
+    lockAgents
+  } = useProjectAgents(id, profile)
+
   // Helper function to get back navigation URL with organization parameter preserved
-  const getBackNavigationUrl = useCallback(() => {
-    // Check if organization param exists in current URL
-    const organizationParam = searchParams.get('organization')
-    
-    // If we're an administrator and have organization param, preserve it
-    if (profile?.role === 'administrator') {
-      if (organizationParam) {
-        return `/projects?organization=${organizationParam}`
-      }
-      // Fallback: use project's organization_id if available
-      if (project?.organization_id) {
-        return `/projects?organization=${project.organization_id}`
-      }
-    }
-    
-    // For non-administrators, just go back to projects
-    return '/projects'
+  const backNavigationUrl = useMemo(() => {
+    return getBackNavigationUrl(searchParams, profile, project)
   }, [searchParams, profile, project])
-
-  const loadAgents = useCallback(async () => {
-    if (!profile?.organization_id || !id) return
-
-    try {
-      setLoadingAgents(true)
-      // Load available agents
-      const agents = await RuleManagementService.getAvailableAgents(profile.organization_id)
-      setAvailableAgents(agents)
-
-      // Load assigned agents for this project
-      const projectAgents = await ProjectAgentService.getProjectAgents(id)
-      const assignedIds = projectAgents
-        .filter(pa => pa.is_active)
-        .map(pa => pa.agent_id)
-      setAssignedAgentIds(assignedIds)
-      setInitialAssignedAgentIds(assignedIds) // Store initial state for change detection
-
-      // Lock all agents that were previously saved with this project
-      setLockedAgentIds(new Set(assignedIds))
-
-      // Check which agents are protected (assigned via rules or other projects)
-      const protectedSet = new Set<string>()
-      for (const agent of agents) {
-        const protectionStatus = await ProjectAgentService.isAgentProtected(agent.id)
-        if (protectionStatus.isProtected) {
-          protectedSet.add(agent.id)
-        }
-      }
-      setProtectedAgentIds(protectedSet)
-    } catch (error) {
-      console.error('Error loading agents:', error)
-    } finally {
-      setLoadingAgents(false)
-    }
-  }, [profile?.organization_id, id])
 
   useEffect(() => {
     if (profile && profile.role !== 'organization') {
-      navigate(getBackNavigationUrl())
+      navigate(backNavigationUrl)
     }
-  }, [profile, navigate, getBackNavigationUrl])
+  }, [profile, navigate, backNavigationUrl])
 
   useEffect(() => {
     if (id && profile && !profileLoading) {
-      fetchProject()
+      void fetchProject()
     }
   }, [id, profile, profileLoading])
-
-  useEffect(() => {
-    if (id && profile && !profileLoading) {
-      loadAgents()
-    }
-  }, [id, profile, profileLoading, loadAgents])
-
-  // Sanitization functions
-  const MAX_PROJECT_NAME_LENGTH = 50
-  const MAX_DESCRIPTION_LENGTH = 100
-  const MAX_BLOCK_NAME_LENGTH = 50
-  const MAX_ADDRESS_LENGTH = 200
-  const MAX_PLOTS = 9999
-  const MAX_UNIT_SERIES_LENGTH = 10
-
-  /**
-   * Sanitize project name - must contain at least one alphabet, max 50 characters
-   */
-  const sanitizeProjectName = (value: string): string => {
-    // Allow alphanumeric and common project name characters (spaces, hyphens, etc.)
-    const sanitized = value.replace(/[^A-Za-z0-9\s\-_]/g, '')
-    return sanitized.slice(0, MAX_PROJECT_NAME_LENGTH)
-  }
-
-  /**
-   * Sanitize description - max 100 characters
-   */
-  const sanitizeDescription = (value: string): string => {
-    return value.slice(0, MAX_DESCRIPTION_LENGTH)
-  }
-
-  /**
-   * Sanitize project address - alphanumeric with address characters
-   */
-  const sanitizeProjectAddress = (value: string): string => {
-    // Allow alphanumeric and common address characters
-    return value.replace(/[^A-Za-z0-9\s,./#-]/g, '')
-  }
-
-  /**
-   * Sanitize block name - must contain at least one alphabet, max 50 characters
-   */
-  const sanitizeBlockName = (value: string): string => {
-    // Allow alphanumeric and common block name characters
-    const sanitized = value.replace(/[^A-Za-z0-9\s\-_]/g, '')
-    return sanitized.slice(0, MAX_BLOCK_NAME_LENGTH)
-  }
-
-  /**
-   * Sanitize unit series - alphanumeric with separators, max length enforced
-   */
-  const sanitizeUnitSeries = (value: string): string => {
-    // Allow alphanumeric characters and common separators (hyphen, underscore, space)
-    // Remove only special characters that might cause issues
-    return value.replace(/[^a-zA-Z0-9\s\-_]/g, '').slice(0, MAX_UNIT_SERIES_LENGTH)
-  }
-
-  /**
-   * Validate project name - must contain at least one alphabet
-   */
-  const validateProjectName = (value: string): string | null => {
-    const trimmed = value.trim()
-    if (!trimmed) {
-      return 'Project name is required'
-    }
-    if (!/[A-Za-z]/.test(trimmed)) {
-      return 'Project name must contain at least one letter'
-    }
-    if (trimmed.length > MAX_PROJECT_NAME_LENGTH) {
-      return `Project name must be at most ${MAX_PROJECT_NAME_LENGTH} characters`
-    }
-    return null
-  }
-
-  /**
-   * Validate description - max 100 characters
-   */
-  const validateDescription = (value: string): string | null => {
-    if (value.length > MAX_DESCRIPTION_LENGTH) {
-      return `Description must be at most ${MAX_DESCRIPTION_LENGTH} characters`
-    }
-    return null
-  }
-
-  /**
-   * Validate project address - must contain at least one alphabet
-   */
-  const validateProjectAddress = (value: string): string | null => {
-    const trimmed = value.trim()
-    if (!trimmed) {
-      return 'Project address is required'
-    }
-    if (!/[A-Za-z]/.test(trimmed)) {
-      return 'Project address must contain at least one letter (alphabetic character). Numbers only are not allowed.'
-    }
-    return null
-  }
-
-  /**
-   * Validate block name - must contain at least one alphabet
-   */
-  const validateBlockName = (value: string): string | null => {
-    const trimmed = value.trim()
-    if (!trimmed) {
-      return 'Section name is required'
-    }
-    if (!/[A-Za-z]/.test(trimmed)) {
-      return 'Section name must contain at least one letter'
-    }
-    if (trimmed.length > MAX_BLOCK_NAME_LENGTH) {
-      return `Section name must be at most ${MAX_BLOCK_NAME_LENGTH} characters`
-    }
-    return null
-  }
 
   /**
    * Auto-calculate grid dimensions for blocks when number_of_plots changes
@@ -833,7 +682,7 @@ export default function EditProject() {
         icon: 'error',
         confirmButtonText: 'OK'
       })
-      navigate(getBackNavigationUrl())
+      navigate(backNavigationUrl)
     } finally {
       setLoading(false)
     }
@@ -1158,10 +1007,7 @@ export default function EditProject() {
           await ProjectAgentService.assignAgentsToProject(id, assignedAgentIds, profile)
           
           // Lock all saved agents after successful save
-          setLockedAgentIds(new Set(assignedAgentIds))
-          
-          // Update initial state to reflect saved state
-          setInitialAssignedAgentIds([...assignedAgentIds])
+          lockAgents(assignedAgentIds)
         } catch (error) {
           console.error('Error saving agent assignments:', error)
           // Don't throw - project was updated successfully, agent assignment can be retried
