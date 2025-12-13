@@ -92,7 +92,6 @@ import LeaveApply from './pages/hrms/leaves/LeaveApply'
 import LeaveBalance from './pages/hrms/leaves/LeaveBalance'
 import { useProfile } from './hooks/useProfile'
 import { RoleBasedRedirect } from './components/layout/RoleBasedRedirect'
-
 export default function App() {
   return (
     <ErrorBoundary>
