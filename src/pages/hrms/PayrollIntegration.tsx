@@ -90,14 +90,11 @@ export default function PayrollIntegration() {
       title: 'Unsaved Changes',
       text: 'You have unsaved changes. What would you like to do?',
       icon: 'warning',
-      showCancelButton: true,
       showDenyButton: true,
       confirmButtonText: 'Save Changes',
       denyButtonText: 'Discard',
-      cancelButtonText: 'Cancel',
       confirmButtonColor: '#3085d6',
-      denyButtonColor: '#6c757d',
-      cancelButtonColor: '#6c757d'
+      denyButtonColor: '#6c757d'
     })
 
     if (result.isConfirmed) {
@@ -108,7 +105,6 @@ export default function PayrollIntegration() {
       setConfigForm(initialFormData)
       setShowConfigForm(false)
     }
-    // If cancelled, do nothing (stay in modal)
   }
 
   const handleSaveConfig = async () => {

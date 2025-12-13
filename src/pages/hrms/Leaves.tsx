@@ -1820,13 +1820,11 @@ function HolidayFormModal({
       title: 'Unsaved Changes',
       text: 'You have unsaved changes. What would you like to do?',
       icon: 'warning',
-      showCancelButton: true,
       showDenyButton: true,
       denyButtonText: 'Discard',
       confirmButtonText: 'Save Changes',
       confirmButtonColor: '#3085d6',
-      denyButtonColor: '#6c757d',
-      cancelButtonColor: '#6c757d'
+      denyButtonColor: '#6c757d'
     })
 
     if (result.isConfirmed) {
@@ -1857,7 +1855,6 @@ function HolidayFormModal({
       // Discard changes
       onClose()
     }
-    // If cancelled, do nothing (stay in modal)
   }
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -2194,13 +2191,11 @@ function LeaveTypesTab({
       title: 'Unsaved Changes',
       text: 'You have unsaved changes. What would you like to do?',
       icon: 'warning',
-      showCancelButton: true,
       showDenyButton: true,
       denyButtonText: 'Discard',
       confirmButtonText: 'Save Changes',
       confirmButtonColor: '#3085d6',
-      denyButtonColor: '#6c757d',
-      cancelButtonColor: '#6c757d'
+      denyButtonColor: '#6c757d'
     })
 
     if (result.isConfirmed) {
@@ -2225,7 +2220,6 @@ function LeaveTypesTab({
       setMaxDaysError(null)
       setNameError(null)
     }
-    // If cancelled, do nothing (stay in modal)
   }
 
   const handleEdit = (leaveType: LeaveType) => {
