@@ -87,13 +87,14 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
             })
 
             if (result.success) {
-                await Swal.fire({
-                    title: 'Call Initiated',
-                    text: `Call initiated successfully! Call ID: ${result.callId}`,
-                    icon: 'success',
-                    timer: 2000,
-                    showConfirmButton: false
-                })
+                // Capture current status before any async operations
+                const currentStatus = lead.status || 'Not Contacted'
+                const newStatus = 'Attempted to Contact'
+                
+                console.log('[Call Init] Current status:', currentStatus, 'Target status:', newStatus)
+                
+                // Close call modal first
+                setShowCallModal(false)
 
                 await createCallTimelineEvent(
                     lead.id,
@@ -103,7 +104,30 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                     0
                 )
 
-                setShowCallModal(false)
+                // Set pending status change first (before showing Swal)
+                setPendingStatusChange({
+                    oldStatus: currentStatus,
+                    newStatus: newStatus
+                })
+                
+                console.log('[Call Init] Setting status change modal. Current:', currentStatus, 'New:', newStatus)
+                console.log('[Call Init] pendingStatusChange set')
+
+                // Show brief success message and then open status change modal after it closes
+                await Swal.fire({
+                    title: 'Call Initiated',
+                    text: `Call initiated successfully! Call ID: ${result.callId}`,
+                    icon: 'success',
+                    timer: 1500,
+                    showConfirmButton: false,
+                    didClose: () => {
+                        // Open status change modal after Swal is fully closed
+                        setTimeout(() => {
+                            setShowStatusChangeModal(true)
+                            console.log('[Call Init] showStatusChangeModal set to true after Swal closed')
+                        }, 100)
+                    }
+                })
             } else {
                 alert(result.message || 'Failed to initiate call')
             }
@@ -111,7 +135,7 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
             console.error('Error initiating call:', error)
             alert('Failed to initiate call')
         }
-    }, [lead.id, lead.mobile, lead.phone, profile?.organization_token, setShowCallModal])
+    }, [lead.id, lead.mobile, lead.phone, lead.status, profile?.organization_token, setShowCallModal, setPendingStatusChange, setShowStatusChangeModal])
 
     const handleReopenFetch = useCallback(async () => {
         if (!lead.id) {

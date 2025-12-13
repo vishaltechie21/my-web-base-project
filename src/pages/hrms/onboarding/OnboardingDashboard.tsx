@@ -1,7 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useProfile } from '../../../hooks/useProfile'
 import { OnboardingManagementService } from '../../../services/onboardingManagementService'
+import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../../components/filters/FilterSlidebar'
+import ActiveFiltersIndicator from '../../../components/filters/ActiveFiltersIndicator'
 import type { OnboardingDashboardStats, OnboardingListItem, OnboardingStatus } from '../../../types/hrms'
 import type { CrmUserProfile } from '../../../types/user'
 import Loader from '../../../components/Loader'
@@ -19,7 +21,12 @@ export default function OnboardingDashboard() {
   })
   const [onboardings, setOnboardings] = useState<OnboardingListItem[]>([])
   const [filterStatus, setFilterStatus] = useState<OnboardingStatus | 'all'>('all')
-  const [searchTerm, setSearchTerm] = useState('')
+  
+  // Filter state
+  const [showFilters, setShowFilters] = useState(false)
+  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
+  const [isFilterHovered, setIsFilterHovered] = useState(false)
+  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
 
   // Role check
   if (profile && !['organization', 'hr', 'manager'].includes(profile.role)) {
@@ -59,16 +66,63 @@ export default function OnboardingDashboard() {
     loadData()
   }, [profile, filterStatus])
 
-  const filteredOnboardings = onboardings.filter((onboarding) => {
-    if (!searchTerm.trim()) return true
-    const term = searchTerm.toLowerCase()
-    return (
-      onboarding.employee_name?.toLowerCase().includes(term) ||
-      onboarding.employee_email?.toLowerCase().includes(term) ||
-      onboarding.department?.toLowerCase().includes(term) ||
-      onboarding.designation?.toLowerCase().includes(term)
-    )
-  })
+  const handleApplyFilters = (filters: ZohoFilterData) => {
+    setZohoFilters(filters)
+    setShowFilters(false)
+  }
+
+  const handleClearFilters = () => {
+    setZohoFilters(null)
+  }
+
+  const activeFilterCount = useMemo(() => {
+    if (!zohoFilters?.fieldFilters) return 0
+    return zohoFilters.fieldFilters.filter(f => {
+      if (f.type === 'multiselect') {
+        return f.active && Array.isArray(f.value) && f.value.length > 0
+      }
+      if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+        return f.active && (f.value.from || f.value.to)
+      }
+      return f.active && f.value
+    }).length
+  }, [zohoFilters])
+
+  const filteredOnboardings = useMemo(() => {
+    let filtered = [...onboardings]
+
+    // Apply Zoho filters
+    if (zohoFilters && zohoFilters.fieldFilters) {
+      zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
+        if (!filter.active) return
+
+        if (filter.type === 'multiselect' && Array.isArray(filter.value) && filter.value.length > 0) {
+          const filterValues = filter.value as string[]
+          if (filter.field === 'status') {
+            const match = filter.operator === 'include'
+              ? filtered.filter(o => filterValues.includes(o.status))
+              : filtered.filter(o => !filterValues.includes(o.status))
+            filtered = match
+          }
+        } else if (filter.type === 'daterange' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
+          const fromDate = filter.value.from ? new Date(filter.value.from) : null
+          const toDate = filter.value.to ? new Date(filter.value.to) : null
+
+          if (fromDate || toDate) {
+            filtered = filtered.filter(o => {
+              const onboardingDate = o.date_of_joining ? new Date(o.date_of_joining) : null
+              if (!onboardingDate) return false
+              if (fromDate && onboardingDate < fromDate) return false
+              if (toDate && onboardingDate > toDate) return false
+              return true
+            })
+          }
+        }
+      })
+    }
+
+    return filtered
+  }, [onboardings, zohoFilters])
 
   const getStatusColor = (status: OnboardingStatus) => {
     switch (status) {
@@ -89,141 +143,186 @@ export default function OnboardingDashboard() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl p-6">
-      {/* Header */}
-      <div className="mb-8 flex items-center justify-between">
-        <div className="flex items-center">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-user-plus text-white text-xl"></i>
-          </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Onboarding Dashboard</h1>
-            <p className="text-neutral-600 text-lg">Manage employee onboarding process</p>
-          </div>
+    <div className="flex h-screen overflow-hidden">
+      {/* Filter Sidebar */}
+      {showFilters && (
+        <div
+          className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
+          onMouseEnter={() => setIsFilterHovered(true)}
+          onMouseLeave={() => setIsFilterHovered(false)}
+        >
+          <FilterSlidebar
+            entityType="employees"
+            userRole={profile?.role || 'agent'}
+            userId={profile?.id || ''}
+            organizationId={profile?.role === 'administrator' ? undefined : profile?.organization_id || undefined}
+            onApplyFilters={handleApplyFilters}
+            onClearFilters={handleClearFilters}
+            activeFilterCount={activeFilterCount}
+            isCollapsed={isFilterCollapsed && !isFilterHovered}
+            onClose={() => setShowFilters(false)}
+          />
         </div>
-        {(['organization', 'hr'].includes(profile?.role || '')) && (
-          <button
-            onClick={() => navigate('/hrms/onboarding/create')}
-            className="bg-primary text-white px-6 py-3 rounded-lg hover:bg-primary-dark transition-colors flex items-center"
-          >
-            <i className="fas fa-plus mr-2"></i>
-            Create New Onboarding
-          </button>
-        )}
-      </div>
+      )}
 
-      {/* Stats Cards */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-5 mb-8">
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+      {/* Main Content */}
+      <div className="flex-1 overflow-hidden">
+        <div className="mx-auto w-full max-w-7xl p-6">
+          {/* Header */}
+          <div className="mb-8 flex items-center justify-between">
+            <div className="flex items-center">
+              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                <i className="fas fa-user-plus text-white text-xl"></i>
+              </div>
+              <div>
+                <h1 className="text-4xl font-bold text-neutral-800 mb-2">Onboarding Dashboard</h1>
+                <p className="text-neutral-600 text-lg">Manage employee onboarding process</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              {/* Filter Toggle Button */}
+              <button
+                data-filter-toggle="true"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  if (activeFilterCount > 0) {
+                    setShowFilters(true)
+                  } else {
+                    setShowFilters(!showFilters)
+                  }
+                }}
+                className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
+              >
+                <i className="fas fa-filter mr-2 text-primary"></i>
+                {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
+                {activeFilterCount > 0 && (
+                  <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
+              {(['organization', 'hr'].includes(profile?.role || '')) && (
+                <button
+                  onClick={() => navigate('/hrms/onboarding/create')}
+                  className="bg-primary text-white px-6 py-3 rounded-lg hover:bg-primary-dark transition-colors flex items-center"
+                >
+                  <i className="fas fa-plus mr-2"></i>
+                  Create New Onboarding
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Active Filters Indicator */}
+          {activeFilterCount > 0 && (
+            <ActiveFiltersIndicator
+              filterCount={activeFilterCount}
+              onClear={handleClearFilters}
+              onToggleFilters={() => setShowFilters(!showFilters)}
+              filtersVisible={showFilters}
+            />
+          )}
+
+          {/* Stats Cards */}
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-5 mb-8">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                setFilterStatus('all')
+              }}
+              className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'all'
+                  ? 'border-primary scale-105 shadow-xl'
+                  : 'border-transparent hover:border-primary/30 hover:shadow-xl'
+                }`}
+            >
           <div className="flex items-center justify-between mb-2">
             <h3 className="text-sm font-medium text-neutral-600">Total Onboardings</h3>
             <i className="fas fa-users text-primary text-xl"></i>
           </div>
-          <p className="text-3xl font-bold text-neutral-900">{stats.total}</p>
-        </div>
+              <p className="text-3xl font-bold text-neutral-900">{stats.total}</p>
+            </button>
 
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                setFilterStatus('pending')
+              }}
+              className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'pending'
+                  ? 'border-neutral-500 scale-105 shadow-xl'
+                  : 'border-transparent hover:border-neutral-300 hover:shadow-xl'
+                }`}
+            >
           <div className="flex items-center justify-between mb-2">
             <h3 className="text-sm font-medium text-neutral-600">Pending</h3>
             <i className="fas fa-clock text-neutral-500 text-xl"></i>
           </div>
-          <p className="text-3xl font-bold text-neutral-600">{stats.pending}</p>
-        </div>
+              <p className="text-3xl font-bold text-neutral-600">{stats.pending}</p>
+            </button>
 
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                setFilterStatus('in_progress')
+              }}
+              className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'in_progress'
+                  ? 'border-warning scale-105 shadow-xl'
+                  : 'border-transparent hover:border-warning/30 hover:shadow-xl'
+                }`}
+            >
           <div className="flex items-center justify-between mb-2">
             <h3 className="text-sm font-medium text-neutral-600">In Progress</h3>
             <i className="fas fa-spinner text-warning text-xl"></i>
           </div>
-          <p className="text-3xl font-bold text-warning">{stats.in_progress}</p>
-        </div>
+              <p className="text-3xl font-bold text-warning">{stats.in_progress}</p>
+            </button>
 
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                setFilterStatus('completed')
+              }}
+              className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'completed'
+                  ? 'border-success scale-105 shadow-xl'
+                  : 'border-transparent hover:border-success/30 hover:shadow-xl'
+                }`}
+            >
           <div className="flex items-center justify-between mb-2">
             <h3 className="text-sm font-medium text-neutral-600">Completed</h3>
             <i className="fas fa-check-circle text-success text-xl"></i>
           </div>
-          <p className="text-3xl font-bold text-success">{stats.completed}</p>
-        </div>
+              <p className="text-3xl font-bold text-success">{stats.completed}</p>
+            </button>
 
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                setFilterStatus('rejected')
+              }}
+              className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'rejected'
+                  ? 'border-error scale-105 shadow-xl'
+                  : 'border-transparent hover:border-error/30 hover:shadow-xl'
+                }`}
+            >
           <div className="flex items-center justify-between mb-2">
             <h3 className="text-sm font-medium text-neutral-600">Rejected</h3>
             <i className="fas fa-times-circle text-error text-xl"></i>
           </div>
-          <p className="text-3xl font-bold text-error">{stats.rejected}</p>
-        </div>
-      </div>
-
-      {/* Filters and Search */}
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
-        <div className="flex flex-col sm:flex-row gap-4">
-          <div className="flex-1">
-            <input
-              type="text"
-              placeholder="Search by name, email, department, or designation..."
-              value={searchTerm}
-              onChange={(e) => setSearchTerm(e.target.value)}
-              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-            />
-          </div>
-          <div className="flex gap-2">
-            <button
-              onClick={() => setFilterStatus('all')}
-              className={`px-4 py-2 rounded-lg transition-colors ${
-                filterStatus === 'all'
-                  ? 'bg-primary text-white'
-                  : 'bg-neutral-200 text-neutral-700 hover:bg-neutral-300'
-              }`}
-            >
-              All
-            </button>
-            <button
-              onClick={() => setFilterStatus('pending')}
-              className={`px-4 py-2 rounded-lg transition-colors ${
-                filterStatus === 'pending'
-                  ? 'bg-primary text-white'
-                  : 'bg-neutral-200 text-neutral-700 hover:bg-neutral-300'
-              }`}
-            >
-              Pending
-            </button>
-            <button
-              onClick={() => setFilterStatus('in_progress')}
-              className={`px-4 py-2 rounded-lg transition-colors ${
-                filterStatus === 'in_progress'
-                  ? 'bg-primary text-white'
-                  : 'bg-neutral-200 text-neutral-700 hover:bg-neutral-300'
-              }`}
-            >
-              In Progress
-            </button>
-            <button
-              onClick={() => setFilterStatus('completed')}
-              className={`px-4 py-2 rounded-lg transition-colors ${
-                filterStatus === 'completed'
-                  ? 'bg-primary text-white'
-                  : 'bg-neutral-200 text-neutral-700 hover:bg-neutral-300'
-              }`}
-            >
-              Completed
-            </button>
-            <button
-              onClick={() => setFilterStatus('rejected')}
-              className={`px-4 py-2 rounded-lg transition-colors ${
-                filterStatus === 'rejected'
-                  ? 'bg-primary text-white'
-                  : 'bg-neutral-200 text-neutral-700 hover:bg-neutral-300'
-              }`}
-            >
-              Rejected
+              <p className="text-3xl font-bold text-error">{stats.rejected}</p>
             </button>
           </div>
-        </div>
-      </div>
 
-      {/* Onboarding List */}
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+          {/* Onboarding List */}
+          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
         <h2 className="text-lg font-semibold text-neutral-900 mb-4">Onboarding List</h2>
         {filteredOnboardings.length === 0 ? (
           <div className="text-center py-12">
@@ -264,10 +363,10 @@ export default function OnboardingDashboard() {
                       <td className="py-3 px-4 text-neutral-700">
                         {onboarding.date_of_joining
                           ? new Date(onboarding.date_of_joining).toLocaleDateString('en-GB', {
-                              day: '2-digit',
-                              month: '2-digit',
-                              year: 'numeric'
-                            })
+                            day: '2-digit',
+                            month: '2-digit',
+                            year: 'numeric'
+                          })
                           : 'N/A'}
                       </td>
                       <td className="py-3 px-4">
@@ -300,7 +399,9 @@ export default function OnboardingDashboard() {
               </tbody>
             </table>
           </div>
-        )}
+          )}
+          </div>
+        </div>
       </div>
     </div>
   )

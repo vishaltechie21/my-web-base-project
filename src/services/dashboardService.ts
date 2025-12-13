@@ -188,26 +188,42 @@ export class DashboardService {
     const lastMonthStart = new Date(lastMonth.getFullYear(), lastMonth.getMonth(), 1)
     const lastMonthEnd = new Date(lastMonth.getFullYear(), lastMonth.getMonth() + 1, 0)
 
+    // Get last month date range for trend calculation
+    const lastMonthStartISO = lastMonthStart.toISOString()
+    const lastMonthEndISO = new Date(lastMonthEnd.getTime() + 24 * 60 * 60 * 1000 - 1).toISOString() // End of last day
+
     // Use count queries to get real totals (not limited to 1000)
-    const [totalLeadsResult, totalOrgsResult, totalManagersResult, totalAgentsResult] = await Promise.all([
-      supabase.from('leads').select('id', { count: 'exact', head: true }),
+    // For administrator: count all leads excluding deals, and all deals
+    const [totalLeadsResult, totalDealsResult, totalOrgsResult, totalManagersResult, totalAgentsResult] = await Promise.all([
+      // Count leads excluding deals (is_deal is null or false)
+      supabase.from('leads').select('id', { count: 'exact', head: true })
+        .or('is_deal.is.null,is_deal.eq.false'),
+      // Count all deals (is_deal = true)
+      supabase.from('leads').select('id', { count: 'exact', head: true })
+        .eq('is_deal', true),
       supabase.from('users').select('id', { count: 'exact', head: true }).eq('role', 'organization'),
       supabase.from('users').select('id', { count: 'exact', head: true }).eq('role', 'manager'),
       supabase.from('users').select('id', { count: 'exact', head: true }).eq('role', 'agent')
     ])
 
     const totalLeads = totalLeadsResult.count || 0
+    const totalDeals = totalDealsResult.count || 0
     const totalOrgs = totalOrgsResult.count || 0
     const totalManagers = totalManagersResult.count || 0
     const totalAgents = totalAgentsResult.count || 0
 
     // Get last month counts using count queries with date filters
-    const lastMonthStartISO = lastMonthStart.toISOString()
-    const lastMonthEndISO = new Date(lastMonthEnd.getTime() + 24 * 60 * 60 * 1000 - 1).toISOString() // End of last day
-
-    const [lastMonthLeadsResult, lastMonthOrgsResult, lastMonthManagersResult, lastMonthAgentsResult] = await Promise.all([
+    const [lastMonthLeadsResult, lastMonthDealsResult, lastMonthOrgsResult, lastMonthManagersResult, lastMonthAgentsResult] = await Promise.all([
+      // Count last month leads excluding deals
       supabase.from('leads')
         .select('id', { count: 'exact', head: true })
+        .or('is_deal.is.null,is_deal.eq.false')
+        .gte('created_at', lastMonthStartISO)
+        .lte('created_at', lastMonthEndISO),
+      // Count last month deals
+      supabase.from('leads')
+        .select('id', { count: 'exact', head: true })
+        .eq('is_deal', true)
         .gte('created_at', lastMonthStartISO)
         .lte('created_at', lastMonthEndISO),
       supabase.from('users')
@@ -228,23 +244,26 @@ export class DashboardService {
     ])
 
     const lastMonthLeads = lastMonthLeadsResult.count || 0
+    const lastMonthDeals = lastMonthDealsResult.count || 0
     const lastMonthOrgs = lastMonthOrgsResult.count || 0
     const lastMonthManagers = lastMonthManagersResult.count || 0
     const lastMonthAgents = lastMonthAgentsResult.count || 0
 
     // Log errors if any
     if (totalLeadsResult.error) console.error('Error fetching total leads count:', totalLeadsResult.error)
+    if (totalDealsResult.error) console.error('Error fetching total deals count:', totalDealsResult.error)
     if (totalOrgsResult.error) console.error('Error fetching total organizations count:', totalOrgsResult.error)
     if (totalManagersResult.error) console.error('Error fetching total managers count:', totalManagersResult.error)
     if (totalAgentsResult.error) console.error('Error fetching total agents count:', totalAgentsResult.error)
     if (lastMonthLeadsResult.error) console.error('Error fetching last month leads count:', lastMonthLeadsResult.error)
+    if (lastMonthDealsResult.error) console.error('Error fetching last month deals count:', lastMonthDealsResult.error)
     if (lastMonthOrgsResult.error) console.error('Error fetching last month organizations count:', lastMonthOrgsResult.error)
     if (lastMonthManagersResult.error) console.error('Error fetching last month managers count:', lastMonthManagersResult.error)
     if (lastMonthAgentsResult.error) console.error('Error fetching last month agents count:', lastMonthAgentsResult.error)
 
     return {
-      leads: this.calculateTrend(totalLeads, lastMonthLeads), // Total Leads across all organizations
-      deals: this.calculateTrend(totalOrgs, lastMonthOrgs), // Total Organizations
+      leads: this.calculateTrend(totalLeads, lastMonthLeads), // Total Leads (excluding deals) across all organizations
+      deals: this.calculateTrend(totalDeals, lastMonthDeals), // Total Deals across all organizations
       revenue: this.calculateTrend(totalManagers, lastMonthManagers), // Total Managers
       activities: this.calculateTrend(totalAgents, lastMonthAgents) // Total Agents
     }

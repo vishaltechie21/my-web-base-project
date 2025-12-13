@@ -49,7 +49,7 @@ export default function Attendance() {
     status: 'present' as AttendanceStatus,
     remarks: ''
   })
-  
+
   // Filter state
   const [showFilters, setShowFilters] = useState(false)
   const [isFilterCollapsed] = useState(false)
@@ -57,7 +57,10 @@ export default function Attendance() {
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [currentTime, setCurrentTime] = useState(new Date())
-  
+
+  // Status filter state for stat cards
+  const [selectedStatusFilter, setSelectedStatusFilter] = useState<string>('all')
+
   // Debounce search term
   const debouncedSearchTerm = useDebounce(searchTerm, 300)
 
@@ -84,10 +87,10 @@ export default function Attendance() {
   const canCheckOut = useMemo(() => {
     if (!todayAttendance) return false
     if (todayAttendance.check_out_time) return false // Already checked out
-    
+
     const checkInTime = new Date(todayAttendance.check_in_time)
     const hoursSinceCheckIn = (currentTime.getTime() - checkInTime.getTime()) / (1000 * 60 * 60)
-    
+
     return hoursSinceCheckIn >= 4
   }, [todayAttendance, currentTime])
 
@@ -95,16 +98,16 @@ export default function Attendance() {
   const timeUntilCheckoutAllowed = useMemo(() => {
     if (!todayAttendance || canCheckOut) return null
     if (todayAttendance.check_out_time) return null
-    
+
     const checkInTime = new Date(todayAttendance.check_in_time)
     const hoursSinceCheckIn = (currentTime.getTime() - checkInTime.getTime()) / (1000 * 60 * 60)
     const hoursRemaining = Math.max(0, 4 - hoursSinceCheckIn)
-    
+
     if (hoursRemaining <= 0) return null
-    
+
     const hours = Math.floor(hoursRemaining)
     const minutes = Math.floor((hoursRemaining - hours) * 60)
-    
+
     return { hours, minutes }
   }, [todayAttendance, canCheckOut, currentTime])
 
@@ -170,25 +173,25 @@ export default function Attendance() {
             const records = await attendanceService.getAttendanceRecords(profile.id, startDate, endDate)
             records.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
             setAttendanceRecords(records)
-            
+
             // Also check if today's record is in the loaded records and update todayAttendance if needed
             const todayRecordFromHistory = records.find(r => {
               const recordDate = new Date(r.date)
               recordDate.setHours(0, 0, 0, 0)
               return recordDate.getTime() === today.getTime()
             })
-            
+
             if (todayRecordFromHistory && todayRecords.length === 0) {
               setTodayAttendance(todayRecordFromHistory)
               const todayAttendanceMap = new Map<string, AttendanceRecord>()
               todayAttendanceMap.set(profile.id, todayRecordFromHistory)
               setEmployeeTodayAttendance(todayAttendanceMap)
             }
-            
+
             // Set stats for single employee based on loaded todayAttendance
             // Use the record we already loaded above, or check the records we just loaded
             const currentTodayRecord = todayRecords.length > 0 ? todayRecords[0] : todayRecordFromHistory
-            
+
             if (currentTodayRecord) {
               setTodayPresent(currentTodayRecord.status === 'present' ? 1 : 0)
               setTodayAbsent(currentTodayRecord.status === 'present' ? 0 : 1)
@@ -338,13 +341,13 @@ export default function Attendance() {
     if (isEmployee && !todayAttendance && attendanceRecords.length > 0 && profile) {
       const today = new Date()
       today.setHours(0, 0, 0, 0)
-      
+
       const todayRecord = attendanceRecords.find(r => {
         const recordDate = new Date(r.date)
         recordDate.setHours(0, 0, 0, 0)
         return recordDate.getTime() === today.getTime() && r.user_id === profile.id
       })
-      
+
       if (todayRecord) {
         setTodayAttendance(todayRecord)
         const todayAttendanceMap = new Map<string, AttendanceRecord>()
@@ -368,11 +371,24 @@ export default function Attendance() {
         const todayRecord = employeeTodayAttendance.get(emp.id)
         const status = todayRecord?.status?.toLowerCase() || ''
         const source = todayRecord?.attendance_source?.toLowerCase() || ''
-        
+
         return employeeName.includes(searchLower) ||
-               employeeEmail.includes(searchLower) ||
-               status.includes(searchLower) ||
-               source.includes(searchLower)
+          employeeEmail.includes(searchLower) ||
+          status.includes(searchLower) ||
+          source.includes(searchLower)
+      })
+    }
+
+    // Apply status filter from stat cards
+    if (selectedStatusFilter !== 'all') {
+      filtered = filtered.filter(emp => {
+        const todayRecord = employeeTodayAttendance.get(emp.id)
+        if (selectedStatusFilter === 'present') {
+          return todayRecord?.status === 'present'
+        } else if (selectedStatusFilter === 'absent') {
+          return !todayRecord || todayRecord.status === 'absent'
+        }
+        return true
       })
     }
 
@@ -391,32 +407,32 @@ export default function Attendance() {
           } else if (filter.field === 'status') {
             const match = filter.operator === 'include'
               ? filtered.filter(emp => {
-                  const todayRecord = employeeTodayAttendance.get(emp.id)
-                  const status = todayRecord?.status || 'absent'
-                  // Handle both 'absent' and 'no_attendance' as the same for filtering
-                  if (status === 'absent' && filterValues.includes('no_attendance')) return true
-                  if (!todayRecord && filterValues.includes('no_attendance')) return true
-                  return filterValues.includes(status)
-                })
+                const todayRecord = employeeTodayAttendance.get(emp.id)
+                const status = todayRecord?.status || 'absent'
+                // Handle both 'absent' and 'no_attendance' as the same for filtering
+                if (status === 'absent' && filterValues.includes('no_attendance')) return true
+                if (!todayRecord && filterValues.includes('no_attendance')) return true
+                return filterValues.includes(status)
+              })
               : filtered.filter(emp => {
-                  const todayRecord = employeeTodayAttendance.get(emp.id)
-                  const status = todayRecord?.status || 'absent'
-                  // Handle both 'absent' and 'no_attendance' as the same for filtering
-                  if (status === 'absent' && filterValues.includes('no_attendance')) return false
-                  if (!todayRecord && filterValues.includes('no_attendance')) return false
-                  return !filterValues.includes(status)
-                })
+                const todayRecord = employeeTodayAttendance.get(emp.id)
+                const status = todayRecord?.status || 'absent'
+                // Handle both 'absent' and 'no_attendance' as the same for filtering
+                if (status === 'absent' && filterValues.includes('no_attendance')) return false
+                if (!todayRecord && filterValues.includes('no_attendance')) return false
+                return !filterValues.includes(status)
+              })
             filtered = match
           } else if (filter.field === 'attendance_source') {
             const match = filter.operator === 'include'
               ? filtered.filter(emp => {
-                  const todayRecord = employeeTodayAttendance.get(emp.id)
-                  return todayRecord && filterValues.includes(todayRecord.attendance_source)
-                })
+                const todayRecord = employeeTodayAttendance.get(emp.id)
+                return todayRecord && filterValues.includes(todayRecord.attendance_source)
+              })
               : filtered.filter(emp => {
-                  const todayRecord = employeeTodayAttendance.get(emp.id)
-                  return !todayRecord || !filterValues.includes(todayRecord.attendance_source)
-                })
+                const todayRecord = employeeTodayAttendance.get(emp.id)
+                return !todayRecord || !filterValues.includes(todayRecord.attendance_source)
+              })
             filtered = match
           }
         } else if (filter.type === 'daterange' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
@@ -424,7 +440,7 @@ export default function Attendance() {
           const toDate = filter.value.to ? new Date(filter.value.to) : null
           const today = new Date()
           today.setHours(0, 0, 0, 0)
-          
+
           if (fromDate || toDate) {
             filtered = filtered.filter((_emp) => {
               // For date range, we check if employee has attendance in that range
@@ -439,7 +455,7 @@ export default function Attendance() {
     }
 
     return filtered
-  }, [employees, zohoFilters, debouncedSearchTerm, employeeTodayAttendance])
+  }, [employees, zohoFilters, debouncedSearchTerm, employeeTodayAttendance, selectedStatusFilter])
 
   const handleApplyFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters)
@@ -471,7 +487,7 @@ export default function Attendance() {
     try {
       const attendanceService = new AttendanceService(profile)
       const now = new Date()
-      
+
       const newRecord = await attendanceService.markAttendance(profile.id, now, 'manual', {
         remarks: 'Manual check-in'
       })
@@ -481,7 +497,7 @@ export default function Attendance() {
       const todayAttendanceMap = new Map<string, AttendanceRecord>()
       todayAttendanceMap.set(profile.id, newRecord)
       setEmployeeTodayAttendance(todayAttendanceMap)
-      
+
       // Add to attendance records
       setAttendanceRecords(prev => {
         const updated = [newRecord, ...prev]
@@ -523,7 +539,7 @@ export default function Attendance() {
     try {
       const attendanceService = new AttendanceService(profile)
       const now = new Date()
-      
+
       await attendanceService.markCheckOut(profile.id, todayAttendance.id, now, {
         remarks: 'Manual check-out'
       })
@@ -535,7 +551,7 @@ export default function Attendance() {
         const todayAttendanceMap = new Map<string, AttendanceRecord>()
         todayAttendanceMap.set(profile.id, updatedRecord)
         setEmployeeTodayAttendance(todayAttendanceMap)
-        
+
         // Update in attendance records
         setAttendanceRecords(prev => {
           const updated = prev.map(r => r.id === todayAttendance.id ? updatedRecord : r)
@@ -568,7 +584,7 @@ export default function Attendance() {
 
   // Manual attendance marking (for HR)
   const handleManualAttendance = async () => {
-  if (!profile || !canManageAttendance || !manualForm.employee_id) return
+    if (!profile || !canManageAttendance || !manualForm.employee_id) return
 
     try {
       const attendanceService = new AttendanceService(profile)
@@ -592,7 +608,7 @@ export default function Attendance() {
           manualForm.status,
           manualForm.remarks || undefined
         )
-        
+
         // Update check-in time if different
         if (existingRecords[0].check_in_time !== checkInDateTime.toISOString()) {
           const { supabase } = await import('../../../supabase/lib/supabase')
@@ -604,9 +620,9 @@ export default function Attendance() {
       } else {
         // Create new attendance record
         const createdRecord = await attendanceService.markAttendance(
-          manualForm.employee_id, 
-          checkInDateTime, 
-          'manual', 
+          manualForm.employee_id,
+          checkInDateTime,
+          'manual',
           {
             remarks: manualForm.remarks || undefined
           }
@@ -638,7 +654,7 @@ export default function Attendance() {
         status: 'present',
         remarks: ''
       })
-      
+
       // Reload data to show updated attendance
       window.location.reload()
     } catch (error) {
@@ -666,10 +682,10 @@ export default function Attendance() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div>
       {/* Filter Sidebar */}
       {showFilters && (
-        <div 
+        <div
           className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
           onMouseEnter={() => setIsFilterHovered(true)}
           onMouseLeave={() => setIsFilterHovered(false)}
@@ -864,18 +880,24 @@ export default function Attendance() {
                 value={totalEmployees}
                 icon="fas fa-users"
                 color="primary"
+                onClick={() => setSelectedStatusFilter('all')}
+                isActive={selectedStatusFilter === 'all'}
               />
               <StatCard
                 title="Today Present"
                 value={todayPresent}
                 icon="fas fa-check-circle"
                 color="success"
+                onClick={() => setSelectedStatusFilter('present')}
+                isActive={selectedStatusFilter === 'present'}
               />
               <StatCard
                 title="Today Absent"
                 value={todayAbsent}
                 icon="fas fa-times-circle"
                 color="error"
+                onClick={() => setSelectedStatusFilter('absent')}
+                isActive={selectedStatusFilter === 'absent'}
               />
             </div>
           )}
@@ -912,9 +934,9 @@ export default function Attendance() {
                   </p>
                 </div>
               ) : (
-                <div 
+                <div
                   className="overflow-x-auto -mx-6 px-6"
-                  style={{ 
+                  style={{
                     WebkitOverflowScrolling: 'touch',
                     scrollbarWidth: 'thin'
                   }}
@@ -922,18 +944,18 @@ export default function Attendance() {
                     const target = e.currentTarget
                     const startX = e.touches[0].clientX
                     const scrollLeft = target.scrollLeft
-                    
+
                     const onTouchMove = (moveEvent: TouchEvent) => {
                       const x = moveEvent.touches[0].clientX
                       const walk = (startX - x) * 2
                       target.scrollLeft = scrollLeft + walk
                     }
-                    
+
                     const onTouchEnd = () => {
                       document.removeEventListener('touchmove', onTouchMove)
                       document.removeEventListener('touchend', onTouchEnd)
                     }
-                    
+
                     document.addEventListener('touchmove', onTouchMove, { passive: false })
                     document.addEventListener('touchend', onTouchEnd)
                   }}
@@ -953,20 +975,19 @@ export default function Attendance() {
                       {attendanceRecords.map((record, index) => {
                         const recordDate = new Date(record.date)
                         const isToday = recordDate.toDateString() === new Date().toDateString()
-                        
+
                         return (
-                          <tr 
-                            key={record.id} 
-                            className={`border-b border-neutral-200 hover:bg-neutral-50 transition-colors ${
-                              index % 2 === 0 ? 'bg-white' : 'bg-neutral-50/50'
-                            } ${isToday ? 'bg-primary/5' : ''}`}
+                          <tr
+                            key={record.id}
+                            className={`border-b border-neutral-200 hover:bg-neutral-50 transition-colors ${index % 2 === 0 ? 'bg-white' : 'bg-neutral-50/50'
+                              } ${isToday ? 'bg-primary/5' : ''}`}
                           >
                             <td className="py-4 px-5 whitespace-nowrap">
                               <div>
                                 <div className="font-medium text-neutral-900 text-sm">
-                                  {recordDate.toLocaleDateString('en-US', { 
-                                    weekday: 'short', 
-                                    month: 'short', 
+                                  {recordDate.toLocaleDateString('en-US', {
+                                    weekday: 'short',
+                                    month: 'short',
                                     day: 'numeric',
                                     year: 'numeric'
                                   })}
@@ -978,20 +999,20 @@ export default function Attendance() {
                             </td>
                             <td className="py-4 px-5 whitespace-nowrap">
                               <span className="font-semibold text-neutral-900 text-sm">
-                                {new Date(record.check_in_time).toLocaleTimeString('en-US', { 
-                                  hour: '2-digit', 
+                                {new Date(record.check_in_time).toLocaleTimeString('en-US', {
+                                  hour: '2-digit',
                                   minute: '2-digit',
-                                  hour12: true 
+                                  hour12: true
                                 })}
                               </span>
                             </td>
                             <td className="py-4 px-5 whitespace-nowrap">
                               {record.check_out_time ? (
                                 <span className="font-semibold text-neutral-900 text-sm">
-                                  {new Date(record.check_out_time).toLocaleTimeString('en-US', { 
-                                    hour: '2-digit', 
+                                  {new Date(record.check_out_time).toLocaleTimeString('en-US', {
+                                    hour: '2-digit',
                                     minute: '2-digit',
-                                    hour12: true 
+                                    hour12: true
                                   })}
                                 </span>
                               ) : canManageAttendance ? (
@@ -1010,22 +1031,20 @@ export default function Attendance() {
                               )}
                             </td>
                             <td className="py-4 px-5 whitespace-nowrap">
-                              <span className={`px-3 py-1.5 rounded-md text-xs font-semibold inline-block ${
-                                record.status === 'present' ? 'bg-success/10 text-success' :
+                              <span className={`px-3 py-1.5 rounded-md text-xs font-semibold inline-block ${record.status === 'present' ? 'bg-success/10 text-success' :
                                 record.status === 'absent' ? 'bg-error/10 text-error' :
-                                record.status === 'on_leave' ? 'bg-warning/10 text-warning' :
-                                'bg-info/10 text-info'
-                              }`}>
+                                  record.status === 'on_leave' ? 'bg-warning/10 text-warning' :
+                                    'bg-info/10 text-info'
+                                }`}>
                                 {record.status.replace('_', ' ')}
                               </span>
                             </td>
                             <td className="py-4 px-5 whitespace-nowrap">
                               <div className="flex items-center">
-                                <i className={`fas ${
-                                  record.attendance_source === 'biometric' ? 'fa-fingerprint' :
+                                <i className={`fas ${record.attendance_source === 'biometric' ? 'fa-fingerprint' :
                                   record.attendance_source === 'mobile_app' ? 'fa-mobile-alt' :
-                                  'fa-edit'
-                                } text-neutral-500 mr-2 text-sm`}></i>
+                                    'fa-edit'
+                                  } text-neutral-500 mr-2 text-sm`}></i>
                                 <span className="text-xs text-neutral-600 capitalize">
                                   {record.attendance_source.replace('_', ' ')}
                                 </span>
@@ -1051,9 +1070,9 @@ export default function Attendance() {
                 )}
               </div>
             ) : (
-              <div 
+              <div
                 className="overflow-x-auto -mx-6 px-6"
-                style={{ 
+                style={{
                   WebkitOverflowScrolling: 'touch',
                   scrollbarWidth: 'thin'
                 }}
@@ -1061,18 +1080,18 @@ export default function Attendance() {
                   const target = e.currentTarget
                   const startX = e.touches[0].clientX
                   const scrollLeft = target.scrollLeft
-                  
+
                   const onTouchMove = (moveEvent: TouchEvent) => {
                     const x = moveEvent.touches[0].clientX
                     const walk = (startX - x) * 2
                     target.scrollLeft = scrollLeft + walk
                   }
-                  
+
                   const onTouchEnd = () => {
                     document.removeEventListener('touchmove', onTouchMove)
                     document.removeEventListener('touchend', onTouchEnd)
                   }
-                  
+
                   document.addEventListener('touchmove', onTouchMove, { passive: false })
                   document.addEventListener('touchend', onTouchEnd)
                 }}
@@ -1097,19 +1116,18 @@ export default function Attendance() {
                       const todayRecord = employeeTodayAttendance.get(employee.id)
                       const today = new Date()
                       today.setHours(0, 0, 0, 0)
-                      
+
                       return (
-                        <tr 
-                          key={employee.id} 
-                          className={`border-b border-neutral-200 hover:bg-neutral-50 transition-colors ${
-                            index % 2 === 0 ? 'bg-white' : 'bg-neutral-50/50'
-                          }`}
+                        <tr
+                          key={employee.id}
+                          className={`border-b border-neutral-200 hover:bg-neutral-50 transition-colors ${index % 2 === 0 ? 'bg-white' : 'bg-neutral-50/50'
+                            }`}
                         >
                           <td className="py-4 px-5">
                             <div className="flex items-center min-w-[180px]">
                               {employee?.profile_image ? (
-                                <img 
-                                  src={employee.profile_image} 
+                                <img
+                                  src={employee.profile_image}
                                   alt={employee.name}
                                   className="w-10 h-10 rounded-full mr-3 object-cover flex-shrink-0"
                                   onError={(e) => {
@@ -1133,9 +1151,9 @@ export default function Attendance() {
                           <td className="py-4 px-5 whitespace-nowrap">
                             <div>
                               <div className="font-medium text-neutral-900 text-sm">
-                                {today.toLocaleDateString('en-US', { 
-                                  weekday: 'short', 
-                                  month: 'short', 
+                                {today.toLocaleDateString('en-US', {
+                                  weekday: 'short',
+                                  month: 'short',
                                   day: 'numeric',
                                   year: 'numeric'
                                 })}
@@ -1146,10 +1164,10 @@ export default function Attendance() {
                           <td className="py-4 px-5 whitespace-nowrap">
                             {todayRecord?.check_in_time ? (
                               <span className="font-semibold text-neutral-900 text-sm">
-                                {new Date(todayRecord.check_in_time).toLocaleTimeString('en-US', { 
-                                  hour: '2-digit', 
+                                {new Date(todayRecord.check_in_time).toLocaleTimeString('en-US', {
+                                  hour: '2-digit',
                                   minute: '2-digit',
-                                  hour12: true 
+                                  hour12: true
                                 })}
                               </span>
                             ) : (
@@ -1159,10 +1177,10 @@ export default function Attendance() {
                           <td className="py-4 px-5 whitespace-nowrap">
                             {todayRecord?.check_out_time ? (
                               <span className="font-semibold text-neutral-900 text-sm">
-                                {new Date(todayRecord.check_out_time).toLocaleTimeString('en-US', { 
-                                  hour: '2-digit', 
+                                {new Date(todayRecord.check_out_time).toLocaleTimeString('en-US', {
+                                  hour: '2-digit',
                                   minute: '2-digit',
-                                  hour12: true 
+                                  hour12: true
                                 })}
                               </span>
                             ) : (
@@ -1180,12 +1198,11 @@ export default function Attendance() {
                           </td>
                           <td className="py-4 px-5 whitespace-nowrap">
                             {todayRecord ? (
-                              <span className={`px-3 py-1.5 rounded-md text-xs font-semibold inline-block ${
-                                todayRecord.status === 'present' ? 'bg-success/10 text-success' :
+                              <span className={`px-3 py-1.5 rounded-md text-xs font-semibold inline-block ${todayRecord.status === 'present' ? 'bg-success/10 text-success' :
                                 todayRecord.status === 'absent' ? 'bg-error/10 text-error' :
-                                todayRecord.status === 'on_leave' ? 'bg-warning/10 text-warning' :
-                                'bg-info/10 text-info'
-                              }`}>
+                                  todayRecord.status === 'on_leave' ? 'bg-warning/10 text-warning' :
+                                    'bg-info/10 text-info'
+                                }`}>
                                 {todayRecord.status.replace('_', ' ')}
                               </span>
                             ) : (
@@ -1197,11 +1214,10 @@ export default function Attendance() {
                           <td className="py-4 px-5 whitespace-nowrap">
                             {todayRecord ? (
                               <div className="flex items-center">
-                                <i className={`fas ${
-                                  todayRecord.attendance_source === 'biometric' ? 'fa-fingerprint' :
+                                <i className={`fas ${todayRecord.attendance_source === 'biometric' ? 'fa-fingerprint' :
                                   todayRecord.attendance_source === 'mobile_app' ? 'fa-mobile-alt' :
-                                  'fa-edit'
-                                } text-neutral-500 mr-2 text-sm`}></i>
+                                    'fa-edit'
+                                  } text-neutral-500 mr-2 text-sm`}></i>
                                 <span className="text-xs text-neutral-600 capitalize">
                                   {todayRecord.attendance_source.replace('_', ' ')}
                                 </span>
@@ -1401,14 +1417,42 @@ export default function Attendance() {
   )
 }
 
-function StatCard({ title, value, icon, color = 'primary' }: { title: string; value: number; icon: string; color?: 'primary' | 'success' | 'error' }) {
+function StatCard({
+  title,
+  value,
+  icon,
+  color = 'primary',
+  onClick,
+  isActive = false
+}: {
+  title: string
+  value: number
+  icon: string
+  color?: 'primary' | 'success' | 'error'
+  onClick?: () => void
+  isActive?: boolean
+}) {
   const colorClasses = {
     primary: 'bg-primary',
     success: 'bg-success',
     error: 'bg-error'
   }
+
+  const borderColorClasses = {
+    primary: 'border-primary',
+    success: 'border-success',
+    error: 'border-error'
+  }
+
   return (
-    <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+    <div
+      onClick={onClick}
+      className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 transition-all duration-200 ${onClick ? 'cursor-pointer hover:shadow-xl' : ''
+        } ${isActive
+          ? `${borderColorClasses[color]} scale-105`
+          : 'border-transparent hover:border-neutral-300'
+        }`}
+    >
       <div className="flex items-center justify-between mb-4">
         <div className={`${colorClasses[color]} w-12 h-12 rounded-lg flex items-center justify-center`}>
           <i className={`${icon} text-white text-xl`}></i>

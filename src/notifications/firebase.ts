@@ -9,15 +9,6 @@ import {
 import { supabase } from "../../supabase/lib/supabase";
 
 const firebaseConfig = {
-  // apiKey: "AIzaSyBTWyQvUi2c8eeKDQR9JUez3Sd6UnWihos",
-  // authDomain: "rushclick-f5035.firebaseapp.com",
-  // projectId: "rushclick-f5035",
-  // storageBucket: "rushclick-f5035.firebasestorage.app",
-  // messagingSenderId: "749183492921",
-  // appId: "1:749183492921:web:b7b042eb1b8db32ee17ee8",
-  // measurementId: "G-RED0FD4VTX",
-
-
   apiKey: "AIzaSyAYhshylyjWGi-ouCEOw3jwNTeERS5sIdw",
   authDomain: "maxpine-crm.firebaseapp.com",
   projectId: "maxpine-crm",

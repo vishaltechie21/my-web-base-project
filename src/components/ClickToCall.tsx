@@ -10,9 +10,11 @@ interface ClickToCallProps {
   leadName?: string;
   assignedAgentId?: string | null;
   className?: string;
+  currentStatus?: string | null;
+  onStatusChangeInitiated?: (oldStatus: string, newStatus: string) => void;
 }
 
-export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, assignedAgentId, className = '' }: ClickToCallProps) {
+export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, assignedAgentId, className = '', currentStatus, onStatusChangeInitiated }: ClickToCallProps) {
   const { data: user } = useProfile();
   const [isCalling, setIsCalling] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
@@ -98,6 +100,21 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
           );
         } catch (timelineError) {
           console.error('⚠️ Failed to create timeline event (call still initiated):', timelineError);
+        }
+
+        // Trigger status change to "Attempted to Contact" if callback is provided
+        if (onStatusChangeInitiated) {
+          const oldStatus = currentStatus || 'Not Contacted';
+          const newStatus = 'Attempted to Contact';
+          
+          // Only trigger if status is not already "Attempted to Contact"
+          if (oldStatus !== newStatus) {
+            console.log('[ClickToCall] Triggering status change modal. Old:', oldStatus, 'New:', newStatus);
+            // Use setTimeout to ensure call success message is shown first
+            setTimeout(() => {
+              onStatusChangeInitiated(oldStatus, newStatus);
+            }, 500);
+          }
         }
 
         // Clear success message after 5 seconds
