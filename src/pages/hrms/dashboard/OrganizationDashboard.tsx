@@ -3,9 +3,11 @@ import { useNavigate } from 'react-router-dom'
 import { HrmsDashboardService, type OrganizationDashboardStats } from '../../../services/hrmsDashboardService'
 import { StatCard } from './components/StatCard'
 import Loader from '../../../components/Loader'
+import { useHRMSOrganization } from '../../../hooks/useHRMSOrganization'
 
 export default function OrganizationDashboard() {
   const navigate = useNavigate()
+  const { organizationId } = useHRMSOrganization()
   const [stats, setStats] = useState<OrganizationDashboardStats | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -17,8 +19,8 @@ export default function OrganizationDashboard() {
       try {
         setLoading(true)
         setError(null)
-        console.log('Loading organization dashboard stats...')
-        const data = await HrmsDashboardService.getOrganizationDashboard()
+        console.log('Loading organization dashboard stats...', { organizationId })
+        const data = await HrmsDashboardService.getOrganizationDashboard(organizationId || undefined)
         console.log('Dashboard stats loaded:', data)
         if (isMounted) {
           setStats(data)
@@ -41,7 +43,7 @@ export default function OrganizationDashboard() {
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [organizationId])
 
   if (loading) {
     return <Loader />

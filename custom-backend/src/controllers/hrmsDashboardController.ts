@@ -25,7 +25,13 @@ export class HrmsDashboardController {
         return;
       }
 
-      const data = await HrmsDashboardService.getOrganizationDashboard(userId);
+      // For administrators, check if X-Organization-Id header is present (selected organization)
+      // For organization users, use their own ID
+      const organizationId = userRole === 'administrator' 
+        ? (req.headers['x-organization-id'] as string | undefined) || userId
+        : userId;
+
+      const data = await HrmsDashboardService.getOrganizationDashboard(organizationId);
       res.json({ success: true, data });
     } catch (error) {
       res.status(500).json({

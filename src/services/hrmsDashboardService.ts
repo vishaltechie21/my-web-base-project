@@ -79,32 +79,37 @@ export interface AgentDashboardData {
 const BASE_URL = `${API_BASE_URL}/api/hrms/dashboard`
 
 export class HrmsDashboardService {
-  private static buildHeaders(): HeadersInit {
+  private static buildHeaders(organizationId?: string | null): HeadersInit {
     const savedSession = localStorage.getItem('user_session')
+    const headers: HeadersInit = {
+      'Content-Type': 'application/json'
+    }
+
     if (savedSession) {
       try {
         const parsed = JSON.parse(savedSession) as { user_id?: string; role?: string }
-        return {
-          'Content-Type': 'application/json',
-          'X-User-Id': parsed.user_id ?? '',
-          'X-User-Role': parsed.role ?? ''
-        }
+        headers['X-User-Id'] = parsed.user_id ?? ''
+        headers['X-User-Role'] = parsed.role ?? ''
       } catch (error) {
         console.error('Failed to parse user session', error)
       }
+    } else {
+      headers['X-User-Id'] = ''
+      headers['X-User-Role'] = ''
     }
 
-    return {
-      'Content-Type': 'application/json',
-      'X-User-Id': '',
-      'X-User-Role': ''
+    // Add organization ID header if provided (for administrators viewing specific organization)
+    if (organizationId) {
+      headers['X-Organization-Id'] = organizationId
     }
+
+    return headers
   }
 
-  private static async request<T>(path: string): Promise<T> {
+  private static async request<T>(path: string, organizationId?: string | null): Promise<T> {
     const response = await fetch(`${BASE_URL}${path}`, {
       method: 'GET',
-      headers: this.buildHeaders()
+      headers: this.buildHeaders(organizationId)
     })
 
     const body = (await response.json()) as ApiResponse<T>
@@ -117,8 +122,8 @@ export class HrmsDashboardService {
     return body.data
   }
 
-  static async getOrganizationDashboard(): Promise<OrganizationDashboardStats> {
-    const data = await this.request<{ stats: OrganizationDashboardStats }>('/org')
+  static async getOrganizationDashboard(organizationId?: string | null): Promise<OrganizationDashboardStats> {
+    const data = await this.request<{ stats: OrganizationDashboardStats }>('/org', organizationId)
     return data.stats
   }
 
