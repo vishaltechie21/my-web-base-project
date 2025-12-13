@@ -59,10 +59,10 @@ export default function EmployeeDocuments() {
       setLoading(true)
       try {
         const documentService = new DocumentService(profile)
-        
+
         // Determine which documents to load based on role
         let userIds: string[] = []
-        
+
         if (profile.role === 'manager') {
           // Manager can see their team's documents and their own
           const { data: teamData, error: teamError } = await supabase
@@ -86,7 +86,10 @@ export default function EmployeeDocuments() {
         // Load documents
         if (userIds.length > 0) {
           try {
-            const docs = await documentService.getDocuments(userIds)
+            // For agents/other roles, pass single userId (not array) to match permission check
+            const docs = profile.role === 'agent' || profile.role === 'other'
+              ? await documentService.getDocuments(profile.id)
+              : await documentService.getDocuments(userIds)
             setDocuments(docs)
           } catch (error) {
             console.error('Error loading documents:', error)
@@ -251,7 +254,7 @@ export default function EmployeeDocuments() {
           html: isImage
             ? `<img src="${dataUrl}" alt="${document.title}" style="max-width: 100%; max-height: 70vh; object-fit: contain;" />`
             : `<iframe src="${dataUrl}" style="width: 100%; height: 70vh; border: none;"></iframe>`,
-          width: '90%',
+          width: '80%',
           showCloseButton: true,
           showConfirmButton: false,
           customClass: {
@@ -429,8 +432,8 @@ export default function EmployeeDocuments() {
                 setSelectedDocTypeFilter('all')
               }}
               className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${selectedDocTypeFilter === 'all'
-                  ? 'border-primary shadow-xl scale-105'
-                  : 'border-transparent hover:border-primary/30 hover:shadow-xl'
+                ? 'border-primary shadow-xl scale-105'
+                : 'border-transparent hover:border-primary/30 hover:shadow-xl'
                 }`}
             >
               <div className="flex items-center justify-between">
@@ -453,8 +456,8 @@ export default function EmployeeDocuments() {
                 setSelectedDocTypeFilter('offer_letter')
               }}
               className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${selectedDocTypeFilter === 'offer_letter'
-                  ? 'border-blue-500 shadow-xl scale-105'
-                  : 'border-transparent hover:border-blue-300 hover:shadow-xl'
+                ? 'border-blue-500 shadow-xl scale-105'
+                : 'border-transparent hover:border-blue-300 hover:shadow-xl'
                 }`}
             >
               <div className="flex items-center justify-between">
@@ -477,8 +480,8 @@ export default function EmployeeDocuments() {
                 setSelectedDocTypeFilter('id_proof')
               }}
               className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${selectedDocTypeFilter === 'id_proof'
-                  ? 'border-green-500 shadow-xl scale-105'
-                  : 'border-transparent hover:border-green-300 hover:shadow-xl'
+                ? 'border-green-500 shadow-xl scale-105'
+                : 'border-transparent hover:border-green-300 hover:shadow-xl'
                 }`}
             >
               <div className="flex items-center justify-between">
@@ -501,8 +504,8 @@ export default function EmployeeDocuments() {
                 setSelectedDocTypeFilter('policy')
               }}
               className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${selectedDocTypeFilter === 'policy'
-                  ? 'border-purple-500 shadow-xl scale-105'
-                  : 'border-transparent hover:border-purple-300 hover:shadow-xl'
+                ? 'border-purple-500 shadow-xl scale-105'
+                : 'border-transparent hover:border-purple-300 hover:shadow-xl'
                 }`}
             >
               <div className="flex items-center justify-between">
@@ -525,8 +528,8 @@ export default function EmployeeDocuments() {
                 setSelectedDocTypeFilter('other')
               }}
               className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${selectedDocTypeFilter === 'other'
-                  ? 'border-orange-500 shadow-xl scale-105'
-                  : 'border-transparent hover:border-orange-300 hover:shadow-xl'
+                ? 'border-orange-500 shadow-xl scale-105'
+                : 'border-transparent hover:border-orange-300 hover:shadow-xl'
                 }`}
             >
               <div className="flex items-center justify-between">
