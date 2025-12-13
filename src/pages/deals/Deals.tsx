@@ -577,9 +577,6 @@ export default function Deals() {
           leadSourceLower.includes('inbound') ||
           leadSourceLower.includes('ivr')
         )) ||
-        (dealSourceFilter === 'Housing' && (
-          leadSourceLower.includes('housing')
-        )) ||
         (dealSourceFilter === 'Other' && (
           // Other includes all deals that don't match the above categories
           adPlatformValue !== 'website' &&
@@ -598,8 +595,7 @@ export default function Deals() {
           !leadSourceLower.includes('excel') &&
           !leadSourceLower.includes('csv') &&
           !leadSourceLower.includes('inbound') &&
-          !leadSourceLower.includes('ivr') &&
-          !leadSourceLower.includes('housing')
+          !leadSourceLower.includes('ivr')
         ))
 
       const basicFiltersMatch = matchesSearch && matchesStage && matchesDealSource
