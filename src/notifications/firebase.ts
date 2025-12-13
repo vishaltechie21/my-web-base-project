@@ -1,4 +1,4 @@
-import { initializeApp } from "firebase/app";
+import { initializeApp, type FirebaseOptions } from "firebase/app";
 import {
   getMessaging,
   getToken,
@@ -8,15 +8,14 @@ import {
 } from "firebase/messaging";
 import { supabase } from "../../supabase/lib/supabase";
 
-const firebaseConfig = {
-  apiKey: "AIzaSyAYhshylyjWGi-ouCEOw3jwNTeERS5sIdw",
-  authDomain: "maxpine-crm.firebaseapp.com",
-  projectId: "maxpine-crm",
-  storageBucket: "maxpine-crm.firebasestorage.app",
-  messagingSenderId: "205775163588",
-  appId: "1:205775163588:web:1b6280676354b361763991",
-  measurementId: "G-FXS4JN02TR"
-
+const firebaseConfig: FirebaseOptions = {
+  apiKey: import.meta.env.VITE_FIREBASE_API_KEY,
+  authDomain: import.meta.env.VITE_FIREBASE_AUTH_DOMAIN,
+  projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID,
+  storageBucket: import.meta.env.VITE_FIREBASE_STORAGE_BUCKET || `${import.meta.env.VITE_FIREBASE_PROJECT_ID}.appspot.com`,
+  messagingSenderId: import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID,
+  appId: import.meta.env.VITE_FIREBASE_APP_ID,
+  measurementId: import.meta.env.VITE_FIREBASE_MEASUREMENT_ID,
 };
 
 const app = initializeApp(firebaseConfig);
@@ -94,8 +93,7 @@ export async function requestNotificationPermission(userId: string) {
       console.log("🔧 Requesting FCM token...");
 
       const token = await getToken(messaging, {
-        vapidKey:
-          "BPQms0ggO2JTwgTt18GiyutY1wG8WFqx8DY36MqAJvz6s7UndwlpnpTOUZ4xqqskFx3SPFMQp86-fmsrmaTIxIE",
+        vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY || import.meta.env.VITE_VAPID_KEY,
       });
 
       console.log(
