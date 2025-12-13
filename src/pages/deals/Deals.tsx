@@ -620,11 +620,17 @@ export default function Deals() {
           
           // Multi-select filters (e.g., deal_stage, lead_source)
           else if (filter.type === 'multiselect' && Array.isArray(filter.value) && filter.value.length > 0) {
-            // Special handling for deal_stage
+            // Special handling for deal_stage - null deal_stage should be treated as "Qualified"
             if (filter.field === 'deal_stage') {
-              filterMatch = filter.value.includes(String(fieldValue))
+              const stageValue = fieldValue === null || fieldValue === undefined ? 'Qualified' : String(fieldValue)
+              filterMatch = filter.value.includes(stageValue)
             } else {
-              filterMatch = filter.value.includes(String(fieldValue))
+              // Handle null/undefined values for other multiselect fields
+              if (fieldValue === null || fieldValue === undefined) {
+                filterMatch = false
+              } else {
+                filterMatch = filter.value.includes(String(fieldValue))
+              }
             }
           }
           
@@ -791,7 +797,26 @@ export default function Deals() {
   }
 
   const handleClearAllFilters = () => {
-    handleClearZohoFilters()
+    // Clear all filter states
+    setZohoFilters(null)
+    setSearchTerm('')
+    setStageFilter('all')
+    setDealSourceFilter('all')
+    setCurrentPage(1)
+    
+    // Clear Zoho filters from localStorage
+    try {
+      const entityTypeKey = viewType === 'won'
+        ? 'deals-won'
+        : viewType === 'lost'
+        ? 'deals-lost'
+        : viewType === 'reopen'
+        ? 'deals-reopen'
+        : 'deals'
+      localStorage.removeItem(`filters-${entityTypeKey}`)
+    } catch (error) {
+      console.error('Failed to clear saved filters from localStorage:', error)
+    }
   }
 
   const handleExportFilteredResults = async (format: 'csv' | 'excel' | 'json') => {
@@ -1292,7 +1317,11 @@ export default function Deals() {
             {/* Items per page selector */}
             <div className="px-6 py-3 border-b border-neutral-200 bg-neutral-50 flex justify-between items-center">
               <span className="text-sm font-medium text-neutral-600">
-                Showing {startIndex + 1}-{Math.min(endIndex, totalItems)} of {totalItems} items
+                {totalItems === 0 ? (
+                  'Showing 0 of 0 items'
+                ) : (
+                  `Showing ${startIndex + 1}-${Math.min(endIndex, totalItems)} of ${totalItems} items`
+                )}
               </span>
               <div className="flex items-center space-x-2 bg-primary/5 px-4 py-2 rounded-lg">
                 <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
