@@ -44,7 +44,7 @@ export default function Documents() {
     expiry_date: ''
   })
   const [titleError, setTitleError] = useState<string | null>(null)
-  
+
   // Filter state
   const [showFilters, setShowFilters] = useState(false)
   const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
@@ -54,7 +54,10 @@ export default function Documents() {
   const [currentIndex, setCurrentIndex] = useState(0)
   const [touchStart, setTouchStart] = useState<number | null>(null)
   const [touchEnd, setTouchEnd] = useState<number | null>(null)
-  
+
+  // Document type filter state for stat cards
+  const [selectedDocTypeFilter, setSelectedDocTypeFilter] = useState<string>('all')
+
   // Debounce search term
   const debouncedSearchTerm = useDebounce(searchTerm, 300)
 
@@ -86,7 +89,7 @@ export default function Documents() {
             .eq('parent_id', profile.id)
             .eq('role', 'agent')
             .order('name')
-          
+
           if (!teamError && teamData) {
             loadedEmployees = teamData as CrmUserProfile[]
           }
@@ -153,6 +156,17 @@ export default function Documents() {
     loadData()
   }, [profile, selectedEmployee])
 
+  // Calculate document counts
+  const documentCounts = useMemo(() => {
+    return {
+      total: documents.length,
+      offer_letter: documents.filter(doc => doc.document_type === 'offer_letter').length,
+      id_proof: documents.filter(doc => doc.document_type === 'id_proof').length,
+      policy: documents.filter(doc => doc.document_type === 'policy').length,
+      other: documents.filter(doc => ['address_proof', 'experience_certificate', 'salary_slip', 'other'].includes(doc.document_type)).length,
+    }
+  }, [documents])
+
   // Apply filters and search to documents
   const filteredDocuments = useMemo(() => {
     let filtered = [...documents]
@@ -166,12 +180,17 @@ export default function Documents() {
         const title = doc.title?.toLowerCase() || ''
         const docType = doc.document_type?.toLowerCase() || ''
         const fileName = doc.file_name?.toLowerCase() || ''
-        
+
         return employeeName.includes(searchLower) ||
-               title.includes(searchLower) ||
-               docType.includes(searchLower) ||
-               fileName.includes(searchLower)
+          title.includes(searchLower) ||
+          docType.includes(searchLower) ||
+          fileName.includes(searchLower)
       })
+    }
+
+    // Apply document type filter from stat cards
+    if (selectedDocTypeFilter !== 'all') {
+      filtered = filtered.filter(doc => doc.document_type === selectedDocTypeFilter)
     }
 
     // Apply Zoho filters
@@ -195,7 +214,7 @@ export default function Documents() {
         } else if (filter.type === 'daterange' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
           const fromDate = filter.value.from ? new Date(filter.value.from) : null
           const toDate = filter.value.to ? new Date(filter.value.to) : null
-          
+
           if (fromDate || toDate) {
             filtered = filtered.filter(d => {
               const docDate = new Date(d.created_at)
@@ -209,27 +228,27 @@ export default function Documents() {
     }
 
     return filtered
-  }, [documents, zohoFilters, debouncedSearchTerm, employees])
+  }, [documents, zohoFilters, debouncedSearchTerm, employees, selectedDocTypeFilter])
 
   // Minimum swipe distance (in pixels)
   const minSwipeDistance = 50
-  
+
   const onTouchStart = (e: React.TouchEvent) => {
     setTouchEnd(null)
     setTouchStart(e.targetTouches[0].clientX)
   }
-  
+
   const onTouchMove = (e: React.TouchEvent) => {
     setTouchEnd(e.targetTouches[0].clientX)
   }
-  
+
   const onTouchEnd = () => {
     if (!touchStart || !touchEnd) return
-    
+
     const distance = touchStart - touchEnd
     const isLeftSwipe = distance > minSwipeDistance
     const isRightSwipe = distance < -minSwipeDistance
-    
+
     if (isLeftSwipe && currentIndex < filteredDocuments.length - 1) {
       setCurrentIndex(currentIndex + 1)
     }
@@ -237,7 +256,7 @@ export default function Documents() {
       setCurrentIndex(currentIndex - 1)
     }
   }
-  
+
   // Reset index when filtered documents change
   useEffect(() => {
     setCurrentIndex(0)
@@ -270,7 +289,7 @@ export default function Documents() {
     try {
       const documentService = new DocumentService(profile)
       const targetUserId = uploadForm.employee_id || profile.id
-      
+
       await documentService.uploadDocument(
         targetUserId,
         uploadForm.file,
@@ -281,14 +300,14 @@ export default function Documents() {
           expiry_date: uploadForm.expiry_date || undefined
         }
       )
-      
+
       await Swal.fire({
         title: 'Success!',
         text: 'Document uploaded successfully',
         icon: 'success',
         confirmButtonText: 'OK'
       })
-      
+
       setShowUploadForm(false)
       setUploadForm({
         employee_id: '',
@@ -316,7 +335,7 @@ export default function Documents() {
     try {
       const documentService = new DocumentService(profile)
       const url = await documentService.getDocumentDataUrl(documentId)
-      
+
       // Open in new tab or download
       const a = document.createElement('a')
       a.href = url
@@ -339,16 +358,16 @@ export default function Documents() {
     try {
       const documentService = new DocumentService(profile)
       const dataUrl = await documentService.getDocumentDataUrl(document.id)
-      
+
       // Check if it's an image or PDF
       const isImage = document.mime_type.startsWith('image/')
       const isPdf = document.mime_type === 'application/pdf'
-      
+
       if (isImage || isPdf) {
         // Open in modal for preview
         await Swal.fire({
           title: document.title,
-          html: isImage 
+          html: isImage
             ? `<img src="${dataUrl}" alt="${document.title}" style="max-width: 100%; max-height: 70vh; object-fit: contain;" />`
             : `<iframe src="${dataUrl}" style="width: 100%; height: 70vh; border: none;"></iframe>`,
           width: '90%',
@@ -383,7 +402,7 @@ export default function Documents() {
 
   const handleDelete = async (documentId: string) => {
     if (!profile) return
-    
+
     const result = await Swal.fire({
       title: 'Delete Document?',
       text: 'This action cannot be undone',
@@ -399,14 +418,14 @@ export default function Documents() {
     try {
       const documentService = new DocumentService(profile)
       await documentService.deleteDocument(documentId)
-      
+
       await Swal.fire({
         title: 'Deleted!',
         text: 'Document has been deleted',
         icon: 'success',
         confirmButtonText: 'OK'
       })
-      
+
       // Reload data
       window.location.reload()
     } catch (error) {
@@ -422,7 +441,7 @@ export default function Documents() {
 
   // Determine if user can upload
   const canUpload = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'agent'
-  
+
   // Determine if user can delete
   const canDelete = profile?.role === 'administrator' || profile?.role === 'organization'
 
@@ -434,7 +453,7 @@ export default function Documents() {
     <div className="">
       {/* Filter Sidebar */}
       {showFilters && (
-        <div 
+        <div
           className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
           onMouseEnter={() => setIsFilterHovered(true)}
           onMouseLeave={() => setIsFilterHovered(false)}
@@ -529,6 +548,104 @@ export default function Documents() {
             />
           )}
 
+          {/* Stat Cards */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
+            {/* Total Documents Card */}
+            <div
+              onClick={() => setSelectedDocTypeFilter('all')}
+              className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedDocTypeFilter === 'all'
+                  ? 'border-primary shadow-xl scale-105'
+                  : 'border-transparent hover:border-primary/30 hover:shadow-xl'
+                }`}
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-black mb-1">Total Documents</p>
+                  <p className="text-3xl font-bold text-black cursor-pointer">{documentCounts.total}</p>
+                </div>
+                <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
+                  <i className="fas fa-file text-black text-xl"></i>
+                </div>
+              </div>
+            </div>
+
+            {/* Offer Letters Card */}
+            <div
+              onClick={() => setSelectedDocTypeFilter('offer_letter')}
+              className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedDocTypeFilter === 'offer_letter'
+                  ? 'border-blue-500 shadow-xl scale-105'
+                  : 'border-transparent hover:border-blue-300 hover:shadow-xl'
+                }`}
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-black mb-1">Offer Letters</p>
+                  <p className="text-3xl font-bold text-black cursor-pointer">{documentCounts.offer_letter}</p>
+                </div>
+                <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center">
+                  <i className="fas fa-file-contract text-black text-xl"></i>
+                </div>
+              </div>
+            </div>
+
+            {/* ID Proofs Card */}
+            <div
+              onClick={() => setSelectedDocTypeFilter('id_proof')}
+              className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedDocTypeFilter === 'id_proof'
+                  ? 'border-green-500 shadow-xl scale-105'
+                  : 'border-transparent hover:border-green-300 hover:shadow-xl'
+                }`}
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-black mb-1">ID Proofs</p>
+                  <p className="text-3xl font-bold text-black cursor-pointer">{documentCounts.id_proof}</p>
+                </div>
+                <div className="w-12 h-12 bg-green-100 rounded-xl flex items-center justify-center">
+                  <i className="fas fa-id-card text-black text-xl"></i>
+                </div>
+              </div>
+            </div>
+
+            {/* Policies Card */}
+            <div
+              onClick={() => setSelectedDocTypeFilter('policy')}
+              className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedDocTypeFilter === 'policy'
+                  ? 'border-purple-500 shadow-xl scale-105'
+                  : 'border-transparent hover:border-purple-300 hover:shadow-xl'
+                }`}
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-black mb-1">Policies</p>
+                  <p className="text-3xl font-bold text-black cursor-pointer">{documentCounts.policy}</p>
+                </div>
+                <div className="w-12 h-12 bg-purple-100 rounded-xl flex items-center justify-center">
+                  <i className="fas fa-file-alt text-black text-xl"></i>
+                </div>
+              </div>
+            </div>
+
+            {/* Others Card */}
+            <div
+              onClick={() => setSelectedDocTypeFilter('other')}
+              className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedDocTypeFilter === 'other'
+                  ? 'border-orange-500 shadow-xl scale-105'
+                  : 'border-transparent hover:border-orange-300 hover:shadow-xl'
+                }`}
+            >
+              <div className="flex items-center justify-between">
+                <div>
+                  <p className="text-sm font-medium text-black mb-1">Others</p>
+                  <p className="text-3xl font-bold text-black cursor-pointer">{documentCounts.other}</p>
+                </div>
+                <div className="w-12 h-12 bg-orange-100 rounded-xl flex items-center justify-center">
+                  <i className="fas fa-folder text-black text-xl"></i>
+                </div>
+              </div>
+            </div>
+          </div>
+
           {/* Employee Filter - Only for Admin/Organization/Manager */}
           {employees.length > 0 && (profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
@@ -576,130 +693,127 @@ export default function Documents() {
                 )}
               </div>
             ) : (
-              <div 
+              <div
                 className="relative overflow-hidden"
                 onTouchStart={onTouchStart}
                 onTouchMove={onTouchMove}
                 onTouchEnd={onTouchEnd}
               >
-                <div 
+                <div
                   className="flex transition-transform duration-300 ease-in-out"
                   style={{ transform: `translateX(-${currentIndex * 100}%)` }}
                 >
                   {filteredDocuments.map((doc, index) => {
-                  // Get employee name from joined data or employees list
-                  const employeeName = (doc as any).user?.name || 
-                                     employees.find(e => e.id === doc.user_id)?.name || 
-                                     (doc.user_id === profile?.id ? profile?.name : 'Unknown')
-                  const uploadedByName = (doc as any).uploaded_by_user?.name || 'Unknown'
-                  const isExpiringSoon = doc.expiry_date && new Date(doc.expiry_date) <= new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) && new Date(doc.expiry_date) > new Date()
-                  const isExpired = doc.expiry_date && new Date(doc.expiry_date) < new Date()
-                  
-                  return (
-                    <div 
-                      key={doc.id} 
-                      className="w-full flex-shrink-0 px-2"
-                    >
-                      <div className="border border-neutral-200 rounded-lg p-6 hover:shadow-md transition-shadow bg-white max-w-2xl mx-auto">
-                      <div className="flex items-start justify-between mb-2">
-                        <div className="flex items-center flex-1">
-                          {/* Show image preview if available, otherwise show icon */}
-                          {getDocumentPreviewUrl(doc) && doc.mime_type.startsWith('image/') ? (
-                            <div className="w-16 h-16 rounded-lg overflow-hidden mr-3 flex-shrink-0 border border-neutral-200">
-                              <img 
-                                src={getDocumentPreviewUrl(doc)!} 
-                                alt={doc.title}
-                                className="w-full h-full object-cover cursor-pointer hover:opacity-80 transition-opacity"
-                                onClick={() => handlePreview(doc)}
-                              />
+                    // Get employee name from joined data or employees list
+                    const employeeName = (doc as any).user?.name ||
+                      employees.find(e => e.id === doc.user_id)?.name ||
+                      (doc.user_id === profile?.id ? profile?.name : 'Unknown')
+                    const uploadedByName = (doc as any).uploaded_by_user?.name || 'Unknown'
+                    const isExpiringSoon = doc.expiry_date && new Date(doc.expiry_date) <= new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) && new Date(doc.expiry_date) > new Date()
+                    const isExpired = doc.expiry_date && new Date(doc.expiry_date) < new Date()
+
+                    return (
+                      <div
+                        key={doc.id}
+                        className="w-full flex-shrink-0 px-2"
+                      >
+                        <div className="border border-neutral-200 rounded-lg p-6 hover:shadow-md transition-shadow bg-white max-w-2xl mx-auto">
+                          <div className="flex items-start justify-between mb-2">
+                            <div className="flex items-center flex-1">
+                              {/* Show image preview if available, otherwise show icon */}
+                              {getDocumentPreviewUrl(doc) && doc.mime_type.startsWith('image/') ? (
+                                <div className="w-16 h-16 rounded-lg overflow-hidden mr-3 flex-shrink-0 border border-neutral-200">
+                                  <img
+                                    src={getDocumentPreviewUrl(doc)!}
+                                    alt={doc.title}
+                                    className="w-full h-full object-cover cursor-pointer hover:opacity-80 transition-opacity"
+                                    onClick={() => handlePreview(doc)}
+                                  />
+                                </div>
+                              ) : (
+                                <div className={`w-12 h-12 rounded-lg flex items-center justify-center mr-3 ${doc.is_confidential ? 'bg-error/10' : 'bg-primary/10'
+                                  }`}>
+                                  <i className={`fas fa-file text-2xl ${doc.is_confidential ? 'text-error' : 'text-primary'
+                                    }`}></i>
+                                </div>
+                              )}
+                              <div className="flex-1 min-w-0">
+                                <h3 className="font-semibold text-neutral-900 truncate" title={doc.title}>{doc.title}</h3>
+                                <p className="text-sm text-neutral-600 capitalize">{doc.document_type.replace(/_/g, ' ')}</p>
+                                {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
+                                  <p className="text-xs text-neutral-500 mt-1">
+                                    <i className="fas fa-user mr-1"></i>
+                                    {employeeName}
+                                  </p>
+                                )}
+                              </div>
                             </div>
-                          ) : (
-                            <div className={`w-12 h-12 rounded-lg flex items-center justify-center mr-3 ${
-                              doc.is_confidential ? 'bg-error/10' : 'bg-primary/10'
-                            }`}>
-                              <i className={`fas fa-file text-2xl ${
-                                doc.is_confidential ? 'text-error' : 'text-primary'
-                              }`}></i>
+                            <div className="flex flex-col items-end gap-1">
+                              {doc.is_confidential && (
+                                <i className="fas fa-lock text-error text-sm" title="Confidential"></i>
+                              )}
                             </div>
-                          )}
-                          <div className="flex-1 min-w-0">
-                            <h3 className="font-semibold text-neutral-900 truncate" title={doc.title}>{doc.title}</h3>
-                            <p className="text-sm text-neutral-600 capitalize">{doc.document_type.replace(/_/g, ' ')}</p>
-                            {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
-                              <p className="text-xs text-neutral-500 mt-1">
-                                <i className="fas fa-user mr-1"></i>
-                                {employeeName}
+                          </div>
+
+                          <div className="mt-3 pt-3 border-t border-neutral-200">
+                            <div className="flex items-center justify-between text-xs text-neutral-500 mb-2">
+                              <span>{new Date(doc.created_at).toLocaleDateString()}</span>
+                              <span>{(doc.file_size / 1024).toFixed(1)} KB</span>
+                            </div>
+                            {(profile?.role === 'administrator' || profile?.role === 'organization') && (
+                              <p className="text-xs text-neutral-500 mb-2">
+                                Uploaded by: {uploadedByName}
                               </p>
                             )}
+                            {isExpired && (
+                              <div className="mb-2 px-2 py-1 bg-error/10 text-error rounded text-xs">
+                                <i className="fas fa-exclamation-circle mr-1"></i>
+                                Expired: {new Date(doc.expiry_date!).toLocaleDateString()}
+                              </div>
+                            )}
+                            {isExpiringSoon && !isExpired && (
+                              <div className="mb-2 px-2 py-1 bg-warning/10 text-warning rounded text-xs">
+                                <i className="fas fa-exclamation-triangle mr-1"></i>
+                                Expires: {new Date(doc.expiry_date!).toLocaleDateString()}
+                              </div>
+                            )}
+                            <div className="flex items-center gap-2">
+                              {(getDocumentPreviewUrl(doc) && (doc.mime_type.startsWith('image/') || doc.mime_type === 'application/pdf')) ? (
+                                <button
+                                  onClick={() => handlePreview(doc)}
+                                  className="flex-1 px-3 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm"
+                                >
+                                  <i className="fas fa-eye mr-1"></i>
+                                  Preview
+                                </button>
+                              ) : null}
+                              <button
+                                onClick={() => handleDownload(doc.id)}
+                                className={`px-3 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm ${(getDocumentPreviewUrl(doc) && (doc.mime_type.startsWith('image/') || doc.mime_type === 'application/pdf'))
+                                  ? ''
+                                  : 'flex-1'
+                                  }`}
+                              >
+                                <i className="fas fa-download mr-1"></i>
+                                Download
+                              </button>
+                              {canDelete && (
+                                <button
+                                  onClick={() => handleDelete(doc.id)}
+                                  className="px-3 py-2 bg-error text-white rounded-lg hover:bg-error/90 transition-colors text-sm"
+                                  title="Delete document"
+                                >
+                                  <i className="fas fa-trash"></i>
+                                </button>
+                              )}
+                            </div>
                           </div>
                         </div>
-                        <div className="flex flex-col items-end gap-1">
-                          {doc.is_confidential && (
-                            <i className="fas fa-lock text-error text-sm" title="Confidential"></i>
-                          )}
-                        </div>
                       </div>
-                      
-                      <div className="mt-3 pt-3 border-t border-neutral-200">
-                        <div className="flex items-center justify-between text-xs text-neutral-500 mb-2">
-                          <span>{new Date(doc.created_at).toLocaleDateString()}</span>
-                          <span>{(doc.file_size / 1024).toFixed(1)} KB</span>
-                        </div>
-                        {(profile?.role === 'administrator' || profile?.role === 'organization') && (
-                          <p className="text-xs text-neutral-500 mb-2">
-                            Uploaded by: {uploadedByName}
-                          </p>
-                        )}
-                        {isExpired && (
-                          <div className="mb-2 px-2 py-1 bg-error/10 text-error rounded text-xs">
-                            <i className="fas fa-exclamation-circle mr-1"></i>
-                            Expired: {new Date(doc.expiry_date!).toLocaleDateString()}
-                          </div>
-                        )}
-                        {isExpiringSoon && !isExpired && (
-                          <div className="mb-2 px-2 py-1 bg-warning/10 text-warning rounded text-xs">
-                            <i className="fas fa-exclamation-triangle mr-1"></i>
-                            Expires: {new Date(doc.expiry_date!).toLocaleDateString()}
-                          </div>
-                        )}
-                        <div className="flex items-center gap-2">
-                          {(getDocumentPreviewUrl(doc) && (doc.mime_type.startsWith('image/') || doc.mime_type === 'application/pdf')) ? (
-                            <button
-                              onClick={() => handlePreview(doc)}
-                              className="flex-1 px-3 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm"
-                            >
-                              <i className="fas fa-eye mr-1"></i>
-                              Preview
-                            </button>
-                          ) : null}
-                          <button
-                            onClick={() => handleDownload(doc.id)}
-                            className={`px-3 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm ${
-                              (getDocumentPreviewUrl(doc) && (doc.mime_type.startsWith('image/') || doc.mime_type === 'application/pdf')) 
-                                ? '' 
-                                : 'flex-1'
-                            }`}
-                          >
-                            <i className="fas fa-download mr-1"></i>
-                            Download
-                          </button>
-                          {canDelete && (
-                            <button
-                              onClick={() => handleDelete(doc.id)}
-                              className="px-3 py-2 bg-error text-white rounded-lg hover:bg-error/90 transition-colors text-sm"
-                              title="Delete document"
-                            >
-                              <i className="fas fa-trash"></i>
-                            </button>
-                          )}
-                        </div>
-                      </div>
-                      </div>
-                    </div>
-                  )
-                })}
+                    )
+                  })}
                 </div>
-                
+
                 {/* Navigation Buttons */}
                 {filteredDocuments.length > 1 && (
                   <div className="flex items-center justify-center gap-4 mt-6">
@@ -711,21 +825,20 @@ export default function Documents() {
                       <i className="fas fa-chevron-left mr-2"></i>
                       Previous
                     </button>
-                    
+
                     {/* Pagination Dots */}
                     <div className="flex items-center gap-2">
                       {filteredDocuments.map((_, index) => (
                         <button
                           key={index}
                           onClick={() => setCurrentIndex(index)}
-                          className={`w-2 h-2 rounded-full transition-all ${
-                            index === currentIndex ? 'bg-primary w-8' : 'bg-neutral-300'
-                          }`}
+                          className={`w-2 h-2 rounded-full transition-all ${index === currentIndex ? 'bg-primary w-8' : 'bg-neutral-300'
+                            }`}
                           aria-label={`Go to document ${index + 1}`}
                         />
                       ))}
                     </div>
-                    
+
                     <button
                       onClick={() => setCurrentIndex(Math.min(filteredDocuments.length - 1, currentIndex + 1))}
                       disabled={currentIndex === filteredDocuments.length - 1}
@@ -764,7 +877,7 @@ export default function Documents() {
                   </select>
                 </div>
               )}
-              
+
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">Document Type <span className="text-error">*</span></label>
                 <select
@@ -783,7 +896,7 @@ export default function Documents() {
                   <option value="other">Other</option>
                 </select>
               </div>
-              
+
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">Title <span className="text-error">*</span></label>
                 <input
@@ -806,7 +919,7 @@ export default function Documents() {
                   <p className="mt-1 text-xs text-error">{titleError}</p>
                 )}
               </div>
-              
+
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">File <span className="text-error">*</span></label>
                 <input
@@ -818,8 +931,8 @@ export default function Documents() {
                     const lengthMsg = sanitizedTitle ? validateInputLength(sanitizedTitle, 'title') : null
                     const invalidMsg = derivedTitle ? validateTitleInput(derivedTitle) : null
                     setTitleError(lengthMsg || invalidMsg)
-                    setUploadForm({ 
-                      ...uploadForm, 
+                    setUploadForm({
+                      ...uploadForm,
                       file,
                       title: sanitizedTitle || ''
                     })
@@ -846,7 +959,7 @@ export default function Documents() {
                     />
                     <label className="ml-2 text-sm text-neutral-700">Mark as confidential</label>
                   </div>
-                  
+
                   <div>
                     <label className="block text-sm font-medium text-neutral-700 mb-2">Expiry Date (Optional)</label>
                     <input
@@ -859,7 +972,7 @@ export default function Documents() {
                   </div>
                 </>
               )}
-              
+
               <div className="flex justify-end space-x-3 pt-4 border-t border-neutral-200">
                 <button
                   onClick={() => {

@@ -992,7 +992,7 @@ export default function Deals() {
                             }`}></i>
                           </div>
                           <div>
-                            <div className="text-sm font-semibold text-neutral-900">
+                            <div className="text-sm font-semibold text-neutral-900 w-xs truncate">
                               {row.full_name || `${row.first_name} ${row.last_name}` || 'Unknown'}
                             </div>
                           </div>

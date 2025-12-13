@@ -10,7 +10,7 @@ import { supabase } from '../../../supabase/lib/supabase'
 import { FEATURE_DESCRIPTIONS } from '../../utils/features'
 import { clearOrganizationFeaturesCache } from '../../utils/features'
 import Swal from 'sweetalert2'
-import type { EmployeeProfile, AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument } from '../../types/hrms'
+import type { EmployeeProfile, AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument, EmploymentStatus } from '../../types/hrms'
 import type { CrmUserProfile, CRMFeature } from '../../types/user'
 import EmployeeProfileHeader from './EmployeeProfileHeader'
 import EmployeeProfileOverview from './EmployeeProfileOverview'
@@ -194,6 +194,7 @@ export default function EmployeeProfile() {
               inputOptions: {
                 active: 'Active',
                 inactive: 'Inactive',
+                suspended: 'Suspended',
                 terminated: 'Terminated'
               },
               inputValue: employee.status || 'active',
@@ -207,21 +208,47 @@ export default function EmployeeProfile() {
             }
 
             try {
+              // Map status values correctly:
+              // - status field uses crm_user_status enum: 'active', 'inactive', 'suspended'
+              // - employment_status field uses employment_status enum: 'active', 'on_leave', 'terminated', 'resigned'
+              let statusValue: 'active' | 'inactive' | 'suspended'
+              let employmentStatusValue: EmploymentStatus
+
+              if (newStatus === 'terminated') {
+                // For terminated, set status to 'inactive' and employment_status to 'terminated'
+                statusValue = 'inactive'
+                employmentStatusValue = 'terminated'
+              } else if (newStatus === 'suspended') {
+                // For suspended, set status to 'suspended' and employment_status to 'active' (still employed)
+                statusValue = 'suspended'
+                employmentStatusValue = 'active'
+              } else {
+                // For active/inactive, use the same value for both
+                statusValue = (newStatus === 'inactive' ? 'inactive' : 'active') as 'active' | 'inactive' | 'suspended'
+                employmentStatusValue = (newStatus === 'inactive' ? 'resigned' : 'active') as EmploymentStatus
+              }
+
               const { error } = await supabase
                 .from('users')
-                .update({ status: newStatus, employment_status: newStatus })
+                .update({ 
+                  status: statusValue, 
+                  employment_status: employmentStatusValue,
+                  updated_at: new Date().toISOString()
+                })
                 .eq('id', employee.id)
 
               if (error) {
+                console.error('Error updating employee status:', error)
                 throw error
               }
 
-              setEmployee((prev) => (prev ? { ...prev, status: newStatus } : prev))
+              // Update local state with the correct values
+              setEmployee((prev) => (prev ? { ...prev, status: statusValue } : prev))
               setEmployeeData((prev) =>
                 prev
                   ? {
                       ...prev,
-                      employment_status: newStatus
+                      employment_status: employmentStatusValue
                     }
                   : prev
               )
