@@ -450,7 +450,7 @@ export default function Documents() {
   }
 
   return (
-    <div className="">
+    <div >
       {/* Filter Sidebar */}
       {showFilters && (
         <div

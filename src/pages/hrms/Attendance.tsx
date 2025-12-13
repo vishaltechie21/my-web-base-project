@@ -682,7 +682,7 @@ export default function Attendance() {
   }
 
   return (
-    <div className="">
+    <div>
       {/* Filter Sidebar */}
       {showFilters && (
         <div
