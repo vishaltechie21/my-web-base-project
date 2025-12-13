@@ -127,21 +127,67 @@ export class HousingSyncService {
         ruleId: string | null;
     }>> {
         try {
-            const { data, error } = await supabase
-                .from('housing_configs')
-                .select('encryption_key, profile_id, platform_url, organization_id, rule_id, is_active, updated_at')
-                .eq('platform_name', 'Housing.com')
-                .eq('is_active', true)
-                .order('updated_at', { ascending: false });
+            // Use raw SQL query to bypass PostgREST schema cache
+            const { data, error } = await supabase.rpc('exec_sql', {
+                query: `
+                    SELECT 
+                        encryption_key, 
+                        profile_id, 
+                        platform_url, 
+                        organization_id, 
+                        rule_id, 
+                        is_active, 
+                        updated_at
+                    FROM public.housing_configs
+                    WHERE platform_name = 'Housing.com'
+                    AND is_active = true
+                    ORDER BY updated_at DESC
+                `
+            });
 
             if (error) {
-                console.error('❌ Error loading housing configs from DB:', error.message);
+                // If RPC method doesn't exist, fall back to direct query
+                console.log('ℹ️ RPC method not available, using direct query...');
+                const { data: directData, error: directError } = await supabase
+                    .from('housing_configs')
+                    .select('encryption_key, profile_id, platform_url, organization_id, rule_id, is_active, updated_at')
+                    .eq('platform_name', 'Housing.com')
+                    .eq('is_active', true)
+                    .order('updated_at', { ascending: false });
+
+                if (directError) {
+                    console.error('❌ Error loading housing configs from DB:', directError.message);
+                    return [];
+                }
+
+                console.log('🔍 Sync Service: Querying housing_configs...');
+                if (directData && directData.length > 0) {
+                    console.log('🔍 Sync Service: Found raw configs:', JSON.stringify(directData, null, 2));
+                    const configs = directData.map(record => {
+                        const platformUrl = record.platform_url || HOUSING_CONFIG_DEFAULTS.API_URL;
+                        if (!record.platform_url) {
+                            console.warn(`⚠️ Organization ${record.organization_id}: platform_url not set in database, using default API URL`);
+                        }
+                        return {
+                            encryptionKey: record.encryption_key || '',
+                            profileId: record.profile_id || '',
+                            platformUrl: platformUrl,
+                            organizationId: record.organization_id,
+                            ruleId: record.rule_id || null,
+                        };
+                    }).filter(config => config.platformUrl);
+
+                    console.log(`✅ Loaded ${configs.length} active Housing.com configuration(s) from database`);
+                    return configs;
+                }
+
                 return [];
             }
 
+            console.log('🔍 Sync Service: Querying housing_configs...');
             if (data && data.length > 0) {
-                const configs = data.map(record => {
-                    // Use platform_url from database, fallback to default only if not set
+                console.log('🔍 Sync Service: Found raw configs:', JSON.stringify(data, null, 2));
+                const configs = data.map((record: any) => {
                     const platformUrl = record.platform_url || HOUSING_CONFIG_DEFAULTS.API_URL;
                     if (!record.platform_url) {
                         console.warn(`⚠️ Organization ${record.organization_id}: platform_url not set in database, using default API URL`);
@@ -153,7 +199,7 @@ export class HousingSyncService {
                         organizationId: record.organization_id,
                         ruleId: record.rule_id || null,
                     };
-                }).filter(config => config.encryptionKey && config.profileId && config.platformUrl); // Only return valid configs
+                }).filter((config: { platformUrl: string }) => config.platformUrl);
 
                 console.log(`✅ Loaded ${configs.length} active Housing.com configuration(s) from database`);
                 return configs;

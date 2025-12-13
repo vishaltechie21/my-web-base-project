@@ -63,6 +63,8 @@ export default function PlatformConfigModal({
   const { data: profile } = useProfile();
   const [platformNameValue, setPlatformNameValue] = useState<string>(platformName);
   const [platformUrl, setPlatformUrl] = useState('');
+  const [encryptionKey, setEncryptionKey] = useState('');
+  const [profileId, setProfileId] = useState('');
   const [selectedRuleId, setSelectedRuleId] = useState<string>('');
   const [rules, setRules] = useState<AssignmentRule[]>([]);
   const [loading, setLoading] = useState(false);
@@ -81,10 +83,14 @@ export default function PlatformConfigModal({
         setPlatformNameValue(platform.platform_name);
         setPlatformUrl(platform.platform_url);
         setSelectedRuleId(platform.rule_id || '');
+        setEncryptionKey(platform.encryption_key || '');
+        setProfileId(platform.profile_id || '');
       } else {
         setPlatformNameValue(platformName);
-        setPlatformUrl('');
+        setPlatformUrl(platformName === 'Housing.com' ? 'https://pahal.housing.com/api/v0/get-builder-leads' : '');
         setSelectedRuleId('');
+        setEncryptionKey('');
+        setProfileId('');
       }
       setError(null);
       setFormFieldsResult(null);
@@ -395,6 +401,8 @@ export default function PlatformConfigModal({
         platform_url: platformUrl.trim(),
         rule_id: selectedRuleId || null,
         organization_id: organizationId,
+        encryption_key: encryptionKey.trim(),
+        profile_id: profileId.trim(),
         updated_at: new Date().toISOString(),
       };
 
@@ -420,11 +428,12 @@ export default function PlatformConfigModal({
 
       if (platform) {
         // Update existing configuration
-        // Only update editable fields, preserve encryption_key and profile_id
         const updateData = {
           platform_name: configData.platform_name,
           platform_url: configData.platform_url,
           rule_id: configData.rule_id,
+          encryption_key: configData.encryption_key,
+          profile_id: configData.profile_id,
           updated_at: configData.updated_at,
         };
 
@@ -451,8 +460,6 @@ export default function PlatformConfigModal({
           .from('housing_configs')
           .insert({
             ...configData,
-            encryption_key: '',
-            profile_id: '',
             is_active: true,
             created_at: new Date().toISOString(),
           });
@@ -610,6 +617,57 @@ export default function PlatformConfigModal({
             <p className="mt-1 text-sm text-neutral-500">
               Enter the full URL or path where leads originate from
             </p>
+
+            {/* Housing.com Specific Credentials */}
+            {platformName === 'Housing.com' && (
+              <div className="bg-primary-50 p-4 rounded-lg mt-4 mb-2 border border-primary-100">
+                <h3 className="text-sm font-semibold text-primary-dark mb-4 border-b border-primary-200 pb-2">
+                  API Credentials
+                </h3>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Profile ID */}
+                  <div>
+                    <label htmlFor="profile-id" className="block text-sm font-medium text-neutral-700 mb-2">
+                      Profile ID <span className="text-error">*</span>
+                    </label>
+                    <input
+                      id="profile-id"
+                      type="text"
+                      value={profileId}
+                      onChange={(e) => setProfileId(e.target.value)}
+                      className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                      placeholder="e.g., your-profile-id"
+                      required={platformName === 'Housing.com'}
+                      disabled={loading}
+                    />
+                  </div>
+
+                  {/* Encryption Key */}
+                  <div>
+                    <label htmlFor="encryption-key" className="block text-sm font-medium text-neutral-700 mb-2">
+                      Encryption Key <span className="text-error">*</span>
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="encryption-key"
+                        type="password"
+                        value={encryptionKey}
+                        onChange={(e) => setEncryptionKey(e.target.value)}
+                        className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                        placeholder="e.g., your-encryption-key"
+                        required={platformName === 'Housing.com'}
+                        disabled={loading}
+                      />
+                    </div>
+                  </div>
+                </div>
+                <p className="mt-3 text-xs text-neutral-600">
+                  <i className="fas fa-info-circle mr-1"></i>
+                  These credentials are provided by Housing.com and are required to fetch leads via their API.
+                </p>
+              </div>
+            )}
 
             {/* Form Fields Results */}
             {formFieldsError && (
