@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { ProjectService } from '../../services/projectService'
 import { ProjectAgentService } from '../../services/projectAgentService'
@@ -24,6 +24,7 @@ interface ProjectWithAgents extends Project {
 
 export default function Projects() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { data: profile, loading: profileLoading } = useProfile()
   const [projects, setProjects] = useState<ProjectWithAgents[]>([])
   const [loading, setLoading] = useState(true)
@@ -138,8 +139,22 @@ export default function Projects() {
     if (profile?.role === 'administrator' && searchParams.get('organization')) {
       navigate('/organizations')
     } else {
-      // For others, use browser back
-      navigate(-1)
+      // Check if we came from ProjectDetail page via location state
+      // This prevents navigation loops when going back from ProjectDetail
+      const state = location.state as { fromProjectDetail?: boolean } | null
+      
+      if (state?.fromProjectDetail) {
+        // If we came from ProjectDetail, navigate to dashboard instead of going back
+        // This prevents the loop: ProjectDetail -> Projects -> ProjectDetail -> ...
+        const rolePrefix = profile?.role === 'agent' ? '/agent' : 
+                           profile?.role === 'manager' ? '/manager' :
+                           profile?.role === 'organization' ? '/organization' :
+                           profile?.role === 'administrator' ? '/superadmin' : '/dashboard'
+        navigate(`${rolePrefix}/dashboard`)
+      } else {
+        // For normal navigation, use browser back
+        navigate(-1)
+      }
     }
   }
 

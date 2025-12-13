@@ -211,8 +211,10 @@ export default function EmployeeProfile() {
               // Map status values correctly:
               // - status field uses crm_user_status enum: 'active', 'inactive', 'suspended'
               // - employment_status field uses employment_status enum: 'active', 'on_leave', 'terminated', 'resigned'
-              let statusValue: 'active' | 'inactive' | 'suspended'
-              let employmentStatusValue: EmploymentStatus
+
+              let statusValue: 'active' | 'inactive' | 'suspended' = 'active'
+              let employmentStatusValue: 'active' | 'on_leave' | 'terminated' | 'resigned' = 'active'
+
 
               if (newStatus === 'terminated') {
                 // For terminated, set status to 'inactive' and employment_status to 'terminated'
@@ -243,12 +245,12 @@ export default function EmployeeProfile() {
               }
 
               // Update local state with the correct values
-              setEmployee((prev) => (prev ? { ...prev, status: statusValue } : prev))
+              setEmployee((prev) => (prev ? { ...prev, status: statusValue as 'active' | 'inactive' | 'suspended' } : prev))
               setEmployeeData((prev) =>
                 prev
                   ? {
                       ...prev,
-                      employment_status: employmentStatusValue
+                      employment_status: employmentStatusValue as 'active' | 'on_leave' | 'terminated' | 'resigned'
                     }
                   : prev
               )
