@@ -146,22 +146,20 @@ export default function EmployeeProfile() {
           <nav className="-mb-px flex space-x-8">
             <button
               onClick={() => setActiveTab('overview')}
-              className={`py-2 px-1 border-b-2 font-medium text-sm ${
-                activeTab === 'overview'
+              className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'overview'
                   ? 'border-primary text-primary cursor-pointer'
                   : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
-              }`}
+                }`}
             >
               <i className="fas fa-user mr-2"></i>
               Overview
             </button>
             <button
               onClick={() => setActiveTab('timeline')}
-              className={`py-2 px-1 border-b-2 font-medium text-sm ${
-                activeTab === 'timeline'
+              className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'timeline'
                   ? 'border-primary text-primary cursor-pointer'
                   : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
-              }`}
+                }`}
             >
               <i className="fas fa-history mr-2"></i>
               Timeline
@@ -194,6 +192,7 @@ export default function EmployeeProfile() {
               inputOptions: {
                 active: 'Active',
                 inactive: 'Inactive',
+                suspended: 'Suspended',
                 terminated: 'Terminated'
               },
               inputValue: employee.status || 'active',
@@ -207,22 +206,48 @@ export default function EmployeeProfile() {
             }
 
             try {
+              // Map status values correctly:
+              // - status field uses crm_user_status enum: 'active', 'inactive', 'suspended'
+              // - employment_status field uses employment_status enum: 'active', 'on_leave', 'terminated', 'resigned'
+              let statusValue: string = newStatus
+              let employmentStatusValue: string = newStatus
+
+              if (newStatus === 'terminated') {
+                // For terminated, set status to 'inactive' and employment_status to 'terminated'
+                statusValue = 'inactive'
+                employmentStatusValue = 'terminated'
+              } else if (newStatus === 'suspended') {
+                // For suspended, set status to 'suspended' and employment_status to 'active' (still employed)
+                statusValue = 'suspended'
+                employmentStatusValue = 'active'
+              } else {
+                // For active/inactive, use the same value for both
+                statusValue = newStatus
+                employmentStatusValue = newStatus === 'inactive' ? 'resigned' : 'active'
+              }
+
               const { error } = await supabase
                 .from('users')
-                .update({ status: newStatus, employment_status: newStatus })
+                .update({
+                  status: statusValue,
+                  employment_status: employmentStatusValue,
+                  updated_at: new Date().toISOString()
+                })
                 .eq('id', employee.id)
 
               if (error) {
+                console.error('Error updating employee status:', error)
                 throw error
               }
 
-              setEmployee((prev) => (prev ? { ...prev, status: newStatus } : prev))
+              // Update local state with the correct values
+              setEmployee((prev) => (prev ? { ...prev, status: statusValue as any } : prev))
               setEmployeeData((prev) =>
                 prev
                   ? {
-                      ...prev,
-                      employment_status: newStatus
-                    }
+                    ...prev,
+                    employment_status: employmentStatusValue as any
+                  }
                   : prev
               )
 
@@ -347,9 +372,9 @@ function EmployeeFeatureManagementModal({
 
   // Only show HRMS and CRM-related features for "other" role
   const availableFeatures = employee.role === 'other'
-    ? (Object.keys(FEATURE_DESCRIPTIONS) as CRMFeature[]).filter(f => 
-        f === 'hrms' || f === 'leads' || f === 'deals' || f === 'tasks' || f === 'calling'
-      )
+    ? (Object.keys(FEATURE_DESCRIPTIONS) as CRMFeature[]).filter(f =>
+      f === 'hrms' || f === 'leads' || f === 'deals' || f === 'tasks' || f === 'calling'
+    )
     : (Object.keys(FEATURE_DESCRIPTIONS) as CRMFeature[])
 
   return (
@@ -388,7 +413,7 @@ function EmployeeFeatureManagementModal({
         <div className="p-6 overflow-y-auto flex-1 min-h-0">
           <div className="mb-4">
             <p className="text-sm text-neutral-600">
-              {employee.role === 'other' 
+              {employee.role === 'other'
                 ? 'Grant access to features for this employee. HRMS is always included by default.'
                 : 'Select features to grant access to this employee.'}
             </p>

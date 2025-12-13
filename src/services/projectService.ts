@@ -686,6 +686,11 @@ export class ProjectService {
           throw new Error('Number of plots must be at least 1')
         }
 
+        // Prevent decreasing number of units for existing blocks
+        if (data.number_of_plots < block.number_of_plots) {
+          throw new Error(`Cannot decrease number of units below ${block.number_of_plots}. Once a block is created, the unit count cannot be reduced.`)
+        }
+
         // Get all blocks for this project
         const { data: allBlocks } = await supabase
           .from('blocks')
@@ -778,6 +783,16 @@ export class ProjectService {
 
       // If block_id is provided, validate it belongs to the project and check grid bounds
       if (data.block_id) {
+        // First check if project has any blocks
+        const { count: blockCount } = await supabase
+          .from('blocks')
+          .select('*', { count: 'exact', head: true })
+          .eq('project_id', projectId)
+
+        if (blockCount === 0) {
+          throw new Error('This project has no blocks. Units cannot be assigned to blocks.')
+        }
+
         const { data: block } = await supabase
           .from('blocks')
           .select('id, grid_rows, grid_cols, number_of_plots')
@@ -1420,6 +1435,16 @@ export class ProjectService {
 
       // If assigning to a block, validate block and grid position
       if (blockId) {
+        // First check if project has any blocks
+        const { count: blockCount } = await supabase
+          .from('blocks')
+          .select('*', { count: 'exact', head: true })
+          .eq('project_id', plot.project_id)
+
+        if (blockCount === 0) {
+          throw new Error('This project has no blocks. Units cannot be assigned to blocks.')
+        }
+
         const { data: block } = await supabase
           .from('blocks')
           .select('id, grid_rows, grid_cols, number_of_plots, project_id')
@@ -1543,6 +1568,64 @@ export class ProjectService {
       return results
     } catch (error) {
       console.error('Error in bulkReassignPlotsToBlocks:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Automatically assign unassigned units to a newly created block
+   */
+  static async autoAssignUnitsToBlock(
+    blockId: string,
+    blockData: { number_of_plots: number; grid_rows: number; grid_cols: number },
+    projectId: string,
+    user: CrmUserProfile
+  ): Promise<number> {
+    try {
+      const organizationId = this.getOrganizationId(user)
+      if (!organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      // Get all unassigned plots for this project (block_id = null)
+      const { data: unassignedPlots, error: fetchError } = await supabase
+        .from('plots')
+        .select('id, grid_row, grid_col')
+        .eq('project_id', projectId)
+        .is('block_id', null)
+        .order('plot_number', { ascending: true })
+        .limit(blockData.number_of_plots)
+
+      if (fetchError) {
+        throw new Error(`Failed to fetch unassigned plots: ${fetchError.message}`)
+      }
+
+      if (!unassignedPlots || unassignedPlots.length === 0) {
+        // No unassigned plots to assign
+        return 0
+      }
+
+      // Calculate grid positions within the block
+      const plotsToAssign = unassignedPlots.slice(0, blockData.number_of_plots)
+      const reassignments = plotsToAssign.map((plot, index) => {
+        const row = Math.floor(index / blockData.grid_cols)
+        const col = index % blockData.grid_cols
+        return {
+          plotId: plot.id,
+          blockId,
+          newGridRow: row,
+          newGridCol: col
+        }
+      })
+
+      // Assign plots to the block
+      if (reassignments.length > 0) {
+        await this.bulkReassignPlotsToBlocks(reassignments, user)
+      }
+
+      return reassignments.length
+    } catch (error) {
+      console.error('Error in autoAssignUnitsToBlock:', error)
       throw error
     }
   }

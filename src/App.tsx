@@ -44,6 +44,8 @@ import CallingPlatforms from './pages/integrations/CallingPlatforms'
 import AdPlatforms from './pages/integrations/AdPlatforms'
 import WebsiteIntegrations from './pages/integrations/WebsiteIntegrations'
 import WebhookIntegrations from './pages/integrations/WebhookIntegrations'
+import WhatsAppTemplates from './pages/integrations/WhatsAppTemplates'
+import WhatsAppConversations from './pages/integrations/WhatsAppConversations'
 import CallManagementPage from './pages/calls/CallManagement'
 import CallDetails from './pages/calls/CallDetails'
 import MissedCalls from './pages/calls/MissedCalls'
@@ -62,7 +64,8 @@ import EmployeeProfile from './pages/hrms/EmployeeProfile'
 import Attendance from './pages/hrms/Attendance'
 import Leaves from './pages/hrms/Leaves'
 import Performance from './pages/hrms/Performance'
-import Documents from './pages/hrms/Documents'
+import Documents from './pages/hrms/EmployeeDocuments'
+import ManageDocuments from './pages/hrms/ManageDocuments'
 import Tasks from './pages/hrms/Tasks'
 import Onboarding from './pages/hrms/Onboarding'
 import CreateOnboarding from './pages/hrms/onboarding/CreateOnboarding'
@@ -297,6 +300,20 @@ export default function App() {
                         </FeatureGuard>
                       </RoleGuard>
                     } />
+                    <Route path="/integrations/whatsapp/templates" element={
+                      <RoleGuard allowedRoles={['organization']}>
+                        <FeatureGuard feature="integrations">
+                          <WhatsAppTemplates />
+                        </FeatureGuard>
+                      </RoleGuard>
+                    } />
+                    <Route path="/integrations/whatsapp/conversations" element={
+                      <RoleGuard allowedRoles={['organization']}>
+                        <FeatureGuard feature="integrations">
+                          <WhatsAppConversations />
+                        </FeatureGuard>
+                      </RoleGuard>
+                    } />
                     <Route path="/calls" element={
                       <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
                         <FeatureGuard feature="calling">
@@ -482,8 +499,15 @@ export default function App() {
                     } />
                     <Route path="/hrms/documents" element={
                       <FeatureGuard feature="hrms">
-                        <RoleGuard allowedRoles={['administrator', 'organization', 'hr', "manager", "agent", "other"]}>
+                        <RoleGuard allowedRoles={['manager', 'agent', 'other']}>
                           <Documents />
+                        </RoleGuard>
+                      </FeatureGuard>
+                    } />
+                    <Route path="/hrms/ManageDocuments" element={
+                      <FeatureGuard feature="hrms">
+                        <RoleGuard allowedRoles={['administrator', 'organization', 'hr', "manager", "agent"]}>
+                          <ManageDocuments />
                         </RoleGuard>
                       </FeatureGuard>
                     } />
@@ -974,6 +998,20 @@ export default function App() {
                       <RoleGuard allowedRoles={['organization']}>
                         <FeatureGuard feature="integrations">
                           <WebhookIntegrations />
+                        </FeatureGuard>
+                      </RoleGuard>
+                    } />
+                    <Route path="/organization/integrations/whatsapp/templates" element={
+                      <RoleGuard allowedRoles={['organization']}>
+                        <FeatureGuard feature="integrations">
+                          <WhatsAppTemplates />
+                        </FeatureGuard>
+                      </RoleGuard>
+                    } />
+                    <Route path="/organization/integrations/whatsapp/conversations" element={
+                      <RoleGuard allowedRoles={['organization']}>
+                        <FeatureGuard feature="integrations">
+                          <WhatsAppConversations />
                         </FeatureGuard>
                       </RoleGuard>
                     } />

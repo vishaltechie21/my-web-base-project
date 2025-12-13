@@ -46,11 +46,13 @@ export default function ManagerDashboard() {
       if (!profile?.id) return []
       
       // Get team members using reporting_manager_id (agents who report to this manager)
+      // Only show active employees to match dashboard counts
       const { data, error } = await supabase
         .from('users')
         .select('*')
         .eq('reporting_manager_id', profile.id)
         .eq('role', 'agent')
+        .eq('status', 'active')
         .order('name', { ascending: true })
 
       if (error) {

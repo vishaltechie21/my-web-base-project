@@ -10,7 +10,7 @@ import { OrganizationLeadStatusService } from '../../services/organizationLeadSt
 import { NumberInput } from '../../components/NumberInput'
 import { FaUserShield } from 'react-icons/fa'
 import PasswordInput from '../../components/PasswordInput'
-import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, MAX_PHONE_LENGTH } from '../../utils/inputSanitizers'
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, validateEmailFormat, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, MAX_PHONE_LENGTH } from '../../utils/inputSanitizers'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import { useProfile } from '../../hooks/useProfile'
 import { useFormContext } from '../../components/layout/FormContext'
@@ -101,6 +101,7 @@ export default function AddOrganization() {
   const [managerEmailErrors, setManagerEmailErrors] = useState<Record<string, string | null>>({})
   const [managerPasswordErrors, setManagerPasswordErrors] = useState<Record<string, string | null>>({})
   const [managerPhoneErrors, setManagerPhoneErrors] = useState<Record<string, string | null>>({})
+  const [agentPhoneErrors, setAgentPhoneErrors] = useState<Record<string, string | null>>({})
   const [organizationEmailValidationError, setOrganizationEmailValidationError] = useState<string | null>(null)
   const [organizationPasswordError, setOrganizationPasswordError] = useState<string | null>(null)
 
@@ -1918,6 +1919,36 @@ function PlannedUsersEditor({
   onImageError?: (message: string) => void
   onImageSuccess?: () => void
 }) {
+  const [agentPhoneErrors, setAgentPhoneErrors] = useState<Record<string, string | null>>({})
+
+  // Validation function for agent phone input (same as manager)
+  const validateAgentPhoneInput = (raw: string): string | null => {
+    const agentPhone = raw.trim()
+    if (!agentPhone) {
+      return null // Phone is optional during input
+    }
+    const digitsOnly = agentPhone.replace(/\D/g, '')
+
+    if (agentPhone.startsWith('+91') && digitsOnly.startsWith('91')) {
+      const afterPrefix = digitsOnly.slice(2)
+      if (afterPrefix.length > MAX_PHONE_LENGTH) {
+        return `Maximum ${MAX_PHONE_LENGTH} digits allowed for mobile number.`
+      }
+      if (afterPrefix.length !== MAX_PHONE_LENGTH) {
+        return 'Enter a valid mobile number (10 digits after +91).'
+      }
+      return null
+    }
+
+    if (digitsOnly.length > MAX_PHONE_LENGTH) {
+      return `Maximum ${MAX_PHONE_LENGTH} digits allowed for mobile number.`
+    }
+    if (digitsOnly.length !== MAX_PHONE_LENGTH) {
+      return 'Enter a valid 10-digit mobile number.'
+    }
+    return null
+  }
+
   useEffect(() => {
     const rows = existing ?? []
     const filled = rows.filter((r) => (r.name?.trim() || r.email?.trim()))
@@ -2015,30 +2046,28 @@ function PlannedUsersEditor({
       ) : (
         <div className="space-y-3">
           {existing.map((u, i) => {
+            // Name validation - use proper validation function
             const trimmedName = (u.name ?? '').trim()
-            const nameError =
-              trimmedName.length > 0 && trimmedName.length <= 1
-                ? 'Name must be at least 2 characters.'
-                : null
+            const nameError = trimmedName.length > 0 ? validateNameInput(u.name) : null
 
             const trimmedEmail = (u.email ?? '').trim()
-            const emailError =
-              trimmedEmail.length > 0 && !trimmedEmail.includes('@')
-                ? 'Enter a valid email address.'
-                : null
+            let emailError: string | null = null
+            if (trimmedEmail.length > 0) {
+              // Check length first
+              const lengthError = validateInputLength(u.email, 'email')
+              if (lengthError) {
+                emailError = lengthError
+              } else {
+                // Then check format
+                const formatError = validateEmailFormat(u.email)
+                if (formatError) {
+                  emailError = formatError
+                }
+              }
+            }
 
-            const rawPhone = (u.phone ?? '').trim()
-            const phoneDigits = rawPhone.replace(/\D/g, '')
-            const phoneError =
-              rawPhone.length === 0
-                ? null
-                : rawPhone.startsWith('+91')
-                  ? phoneDigits.length !== 12
-                    ? 'Enter a valid mobile number (10 digits after +91).'
-                    : null
-                  : phoneDigits.length !== 10
-                    ? 'Enter a valid 10-digit mobile number.'
-                    : null
+            // Phone validation - use state-based errors (same as manager)
+            const phoneError = agentPhoneErrors[u.id] ?? null
 
             const rawPassword = (u.password ?? '').trim()
             const passwordError = rawPassword.length > 0 ? validatePasswordLength(rawPassword) : null
@@ -2068,7 +2097,12 @@ function PlannedUsersEditor({
                       type="text"
                       placeholder="Full name"
                       value={u.name}
-                      onChange={(e) => updateRow(u.id, { name: e.target.value })}
+                      onChange={(e) => {
+                        const originalValue = e.target.value
+                        const sanitized = sanitizeAlphabeticInput(originalValue)
+                        updateRow(u.id, { name: sanitized })
+                      }}
+                      maxLength={MAX_NAME_LENGTH}
                       autoComplete='off'
                       className={`w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 transition-colors duration-200 ${
                         nameError
@@ -2089,7 +2123,11 @@ function PlannedUsersEditor({
                       placeholder="Enter your email"
                       value={u.email}
                       autoComplete='off'
-                      onChange={(e) => updateRow(u.id, { email: e.target.value.toLowerCase() })}
+                      onChange={(e) => {
+                        const value = e.target.value.toLowerCase()
+                        updateRow(u.id, { email: value })
+                      }}
+                      maxLength={MAX_EMAIL_LENGTH}
                       className={`w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 transition-colors duration-200 ${
                         emailError
                           ? 'border-error focus:ring-error focus:border-error'
@@ -2106,10 +2144,37 @@ function PlannedUsersEditor({
                     <label className="block text-xs font-semibold text-neutral-600">Mobile Number</label>
                     <input
                       type="tel"
+                      inputMode="numeric"
                       placeholder="Mobile number"
                       value={u.phone ?? ''}
                       autoComplete="tel"
-                      onChange={(e) => updateRow(u.id, { phone: e.target.value })}
+                      aria-invalid={Boolean(phoneError)}
+                      onChange={(e) => {
+                        const raw = e.target.value
+                        const trimmed = raw.trim()
+                        const hasCountryPrefix = trimmed.startsWith('+91')
+                        const digitsOnly = raw.replace(/\D/g, '')
+
+                        let limited = ''
+                        let exceeded = false
+
+                        if (hasCountryPrefix && digitsOnly.startsWith('91')) {
+                          const after = digitsOnly.slice(2)
+                          exceeded = after.length > MAX_PHONE_LENGTH
+                          limited = '+91' + after.slice(0, MAX_PHONE_LENGTH)
+                        } else {
+                          exceeded = digitsOnly.length > MAX_PHONE_LENGTH
+                          limited = digitsOnly.slice(0, MAX_PHONE_LENGTH)
+                        }
+
+                        updateRow(u.id, { phone: limited })
+
+                        // Validate and set error (same as manager phone input)
+                        const error = exceeded
+                          ? `Maximum ${MAX_PHONE_LENGTH} digits allowed for mobile number.`
+                          : validateAgentPhoneInput(limited)
+                        setAgentPhoneErrors(prev => ({ ...prev, [u.id]: error }))
+                      }}
                       className={`w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 transition-colors duration-200 ${
                         phoneError
                           ? 'border-error focus:ring-error focus:border-error'

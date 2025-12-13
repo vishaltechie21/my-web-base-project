@@ -11,7 +11,7 @@ function getAutoLabel(pathname: string): string {
   const path = pathname.toLowerCase()
   if (path.startsWith('/hrms/attendance')) return 'Loading attendance...'
   if (path.startsWith('/hrms/leaves')) return 'Loading leaves...'
-  if (path.startsWith('/hrms/documents')) return 'Loading documents...'
+  if (path.startsWith('/hrms/managedocuments') || path.startsWith('/hrms/documents')) return 'Loading documents...'
   if (path.startsWith('/hrms/performance')) return 'Loading performance...'
   if (path.startsWith('/hrms/tasks')) return 'Loading tasks...'
   if (path.startsWith('/hrms/onboarding')) return 'Loading onboarding...'

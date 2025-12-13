@@ -1,7 +1,7 @@
 import type { OrganizationPermission, CrmUserProfile } from '../types/user'
 import { supabase } from '../../supabase/lib/supabase'
 
-// Re-export OrganizationPermission for convenience
+// Re-export OrganizationPermission for use in other modules
 export type { OrganizationPermission }
 
 // Permission descriptions for UI

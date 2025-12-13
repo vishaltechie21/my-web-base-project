@@ -1477,13 +1477,63 @@ export default function DealQuotationModal({
               continue
             }
 
-            // Check if unit is held by someone else
-            if (
-              (unitData.status === 'hold' || unitData.status === 'strong_hold') &&
-              unitData.hold_by &&
-              unitData.hold_by.trim() !== userName.trim()
-            ) {
-              unitValidationErrors.push(`Unit ${unitData.plot_number}: Already held by ${unitData.hold_by}`)
+            // Check if unit belongs to current lead - allow reselection
+            const belongsToCurrentLead = leadPlotIds.has(unitId)
+
+            // Check if unit is on hold or strong_hold
+            if (unitData.status === 'hold' || unitData.status === 'strong_hold') {
+              // Allow if already linked to current lead (for reselection)
+              if (belongsToCurrentLead) {
+                validUnits.push(unitId)
+                continue
+              }
+
+              // Unit is on hold/strong_hold and not part of current deal
+              // Check if it's already linked to another deal
+              const { data: linkedLeads, error: linkedLeadsError } = await supabase
+                .from('leads')
+                .select('id, full_name, deal_stage')
+                .neq('id', leadId)
+                .or(`plot_id.eq.${unitId},primary_plot_id.eq.${unitId}`)
+
+              // Also check if unit is in plot_ids array for any other lead
+              // Only check if first query didn't find the unit in plot_id or primary_plot_id
+              if (!linkedLeadsError && linkedLeads && linkedLeads.length === 0) {
+                // Query for leads where unit might be in plot_ids array
+                // Note: Supabase doesn't support direct array containment queries, so we fetch and check in memory
+                const { data: leadsWithPlotIds, error: plotIdsError } = await supabase
+                  .from('leads')
+                  .select('id, full_name, deal_stage, plot_ids')
+                  .neq('id', leadId)
+                  .limit(1000) // Reasonable limit to prevent excessive data fetching
+
+                if (!plotIdsError && leadsWithPlotIds) {
+                  for (const lead of leadsWithPlotIds) {
+                    if (lead.plot_ids && Array.isArray(lead.plot_ids) && lead.plot_ids.includes(unitId)) {
+                      linkedLeads.push(lead)
+                      break
+                    }
+                  }
+                }
+              }
+
+              if (!linkedLeadsError && linkedLeads && linkedLeads.length > 0) {
+                // Unit is already linked to another deal
+                const linkedLead = linkedLeads[0]
+                const leadName = linkedLead.full_name || 'Another deal'
+                const dealStage = linkedLead.deal_stage || 'Unknown stage'
+                unitValidationErrors.push(
+                  `Unit ${unitData.plot_number}: Already on ${unitData.status === 'strong_hold' ? 'strong hold' : 'hold'} and linked to deal "${leadName}" (${dealStage})`
+                )
+                continue
+              }
+
+              // Unit is on hold/strong_hold but not linked to any deal
+              // Still prevent selection - unit must be available before it can be held for another deal
+              const holderInfo = unitData.hold_by ? ` (held by ${unitData.hold_by})` : ''
+              unitValidationErrors.push(
+                `Unit ${unitData.plot_number}: Already on ${unitData.status === 'strong_hold' ? 'strong hold' : 'hold'}${holderInfo}. Unit must be available before it can be held for another deal.`
+              )
               continue
             }
 

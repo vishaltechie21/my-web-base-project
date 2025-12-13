@@ -77,6 +77,8 @@ export default function EditProject() {
   const [assignedAgentIds, setAssignedAgentIds] = useState<string[]>([])
   const [initialAssignedAgentIds, setInitialAssignedAgentIds] = useState<string[]>([])
   const [loadingAgents, setLoadingAgents] = useState(false)
+  const [protectedAgentIds, setProtectedAgentIds] = useState<Set<string>>(new Set())
+  const [lockedAgentIds, setLockedAgentIds] = useState<Set<string>>(new Set()) // Agents that were saved with THIS project and are permanently locked
 
   // Calculate grid dimensions for projects without blocks (same logic as ProjectDetail)
   const calculateGridDimensions = (numPlots: number): { rows: number; cols: number } => {
@@ -124,6 +126,19 @@ export default function EditProject() {
         .map(pa => pa.agent_id)
       setAssignedAgentIds(assignedIds)
       setInitialAssignedAgentIds(assignedIds) // Store initial state for change detection
+
+      // Lock all agents that were previously saved with this project
+      setLockedAgentIds(new Set(assignedIds))
+
+      // Check which agents are protected (assigned via rules or other projects)
+      const protectedSet = new Set<string>()
+      for (const agent of agents) {
+        const protectionStatus = await ProjectAgentService.isAgentProtected(agent.id)
+        if (protectionStatus.isProtected) {
+          protectedSet.add(agent.id)
+        }
+      }
+      setProtectedAgentIds(protectedSet)
     } catch (error) {
       console.error('Error loading agents:', error)
     } finally {
@@ -451,16 +466,7 @@ export default function EditProject() {
    * Handle adding a new block to the newBlocks array
    */
   const handleAddBlock = () => {
-    // Check if this is the first block and project has existing plots
-    const isFirstBlock = blocks.length === 0 && newBlocks.length === 0
-    const hasExistingPlots = existingPlotsCount > 0
-    
-    if (isFirstBlock && hasExistingPlots && !plotHandlingOption) {
-      // Show plot handling modal instead of adding block
-      setShowPlotHandlingModal(true)
-      return
-    }
-    
+    // Remove plot handling modal - blocks are created directly and units auto-assigned
     if (!validateBlockForm()) {
       return
     }
@@ -480,6 +486,29 @@ export default function EditProject() {
     resetBlockForm()
     setBlockSectionError(null)
     setShowBlockForm(true)
+  }
+
+  const handleAddBlockAndClose = () => {
+    // Remove plot handling modal - blocks are created directly and units auto-assigned
+    if (!validateBlockForm()) {
+      return
+    }
+    if (!hasFormChanges) {
+      setHasFormChanges(true)
+    }
+
+    const newBlock: CreateBlockData = {
+      name: blockForm.name.trim(),
+      number_of_plots: blockForm.number_of_plots,
+      grid_rows: blockForm.grid_rows,
+      grid_cols: blockForm.grid_cols,
+      plot_number_series_start: blockForm.plot_number_series_start?.trim() || undefined
+    }
+
+    setNewBlocks(prev => [...prev, newBlock])
+    resetBlockForm()
+    setBlockSectionError(null)
+    setShowBlockForm(false)
   }
 
   /**
@@ -635,6 +664,59 @@ export default function EditProject() {
   const unassignedPlots = useMemo(() => {
     return project?.plots?.filter(p => p.block_id === null) || []
   }, [project?.plots])
+
+  /**
+   * Validate block totals in real-time
+   */
+  useEffect(() => {
+    const hasBlocks = blocks.length > 0
+    const hasNewBlocks = newBlocks.length > 0
+    
+    if (hasBlocks || hasNewBlocks) {
+      let totalBlockPlots = 0
+
+      // Calculate total from existing blocks (with edits)
+      blocks.forEach(block => {
+        const edits = blockEdits[block.id] || {}
+        const blockPlots = edits.number_of_plots !== undefined ? edits.number_of_plots : block.number_of_plots
+        totalBlockPlots += blockPlots
+      })
+
+      // Add new blocks
+      newBlocks.forEach(block => {
+        totalBlockPlots += block.number_of_plots
+      })
+
+      // Validate total plots sum
+      const projectTotalPlots = formData.number_of_plots !== undefined ? formData.number_of_plots : (project?.number_of_plots || 0)
+      if (totalBlockPlots !== projectTotalPlots && projectTotalPlots > 0) {
+        setBlockSectionError(`Total units across all sections (${totalBlockPlots}) must equal the project total units (${projectTotalPlots})`)
+      } else {
+        setBlockSectionError(null)
+      }
+    } else {
+      setBlockSectionError(null)
+    }
+  }, [blocks, blockEdits, newBlocks, formData.number_of_plots, project?.number_of_plots])
+
+  /**
+   * Check if there are any validation errors or warnings
+   */
+  const hasValidationErrors = useMemo(() => {
+    // Check project field errors
+    const hasProjectErrors = Object.keys(errors).length > 0
+
+    // Check block field errors
+    const hasBlockErrors = Object.keys(blockErrors).length > 0
+
+    // Check block section errors/warnings
+    const hasBlockSectionError = blockSectionError !== null
+
+    // Check block form errors (for new blocks being added)
+    const hasBlockFormErrors = Object.keys(blockFormErrors).length > 0
+
+    return hasProjectErrors || hasBlockErrors || hasBlockSectionError || hasBlockFormErrors
+  }, [errors, blockErrors, blockSectionError, blockFormErrors])
 
   /**
    * Check if there are any actual changes to save
@@ -880,6 +962,9 @@ export default function EditProject() {
         if (edits.number_of_plots !== undefined) {
           if (edits.number_of_plots < 1) {
             newBlockErrors[`${block.id}_plots`] = 'Number of units must be at least 1'
+          } else if (edits.number_of_plots < block.number_of_plots) {
+            // Prevent decreasing number of units for existing blocks
+            newBlockErrors[`${block.id}_plots`] = `Cannot decrease number of units below ${block.number_of_plots}. Once a block is created, the unit count cannot be reduced.`
           }
         }
 
@@ -1027,23 +1112,56 @@ export default function EditProject() {
 
       // Create new blocks if any
       if (newBlocks.length > 0) {
-        const createPromises = newBlocks.map(async (blockData) => {
+        const createdBlocks: Block[] = []
+        
+        for (const blockData of newBlocks) {
           try {
-            return await ProjectService.createBlock(id, blockData, profile)
+            const createdBlock = await ProjectService.createBlock(id, blockData, profile)
+            createdBlocks.push(createdBlock)
+            
+            // Auto-assign units from "Other" to this block
+            if (project && project.plots && project.plots.some(p => p.block_id === null)) {
+              try {
+                const assignedCount = await ProjectService.autoAssignUnitsToBlock(
+                  createdBlock.id,
+                  {
+                    number_of_plots: blockData.number_of_plots,
+                    grid_rows: blockData.grid_rows,
+                    grid_cols: blockData.grid_cols
+                  },
+                  id!,
+                  profile
+                )
+                
+                if (assignedCount > 0) {
+                  console.log(`Automatically assigned ${assignedCount} units to block "${createdBlock.name}"`)
+                }
+              } catch (assignError) {
+                // Log but don't fail block creation if auto-assignment fails
+                console.error(`Failed to auto-assign units to block "${createdBlock.name}":`, assignError)
+              }
+            }
           } catch (error) {
             const errorMessage = error instanceof Error ? error.message : 'Failed to create block'
             console.error('Error creating block:', error)
             throw new Error(`Failed to create block "${blockData.name}": ${errorMessage}`)
           }
-        })
-
-        await Promise.all(createPromises)
+        }
+        
+        // Refresh project data to get updated blocks and plot assignments
+        await fetchProject()
       }
 
       // Save agent assignments
       if (id) {
         try {
           await ProjectAgentService.assignAgentsToProject(id, assignedAgentIds, profile)
+          
+          // Lock all saved agents after successful save
+          setLockedAgentIds(new Set(assignedAgentIds))
+          
+          // Update initial state to reflect saved state
+          setInitialAssignedAgentIds([...assignedAgentIds])
         } catch (error) {
           console.error('Error saving agent assignments:', error)
           // Don't throw - project was updated successfully, agent assignment can be retried
@@ -1056,18 +1174,6 @@ export default function EditProject() {
         }
       }
 
-      // Refresh project data to get updated blocks
-      const hadNoBlocksBefore = blocks.length === 0
-      // Preserve plotHandlingOption and newBlocks count before fetchProject() resets them
-      const wasReassignIntent = plotHandlingOption === 'reassign'
-      const createdNewBlocks = newBlocks.length > 0
-      if (createdNewBlocks) {
-        await fetchProject()
-      }
-
-      // Check if user originally wanted to reassign plots and we just created the first blocks
-      const shouldTriggerReassignment = wasReassignIntent && createdNewBlocks && hadNoBlocksBefore
-
       setFormSubmitted(true)
       setHasFormChanges(false)
 
@@ -1078,22 +1184,13 @@ export default function EditProject() {
         confirmButtonText: 'OK'
       })
 
-      // If user wanted to reassign and we just created the first blocks, open reassignment wizard
-      if (shouldTriggerReassignment) {
-        // Wait a bit for the success message to be acknowledged, then open wizard
-        setTimeout(() => {
-          setShowReassignmentWizard(true)
-          setPlotHandlingOption(null) // Reset after triggering wizard
-        }, 500)
+      // Handle pending navigation if any
+      if (pendingNavigationRef.current) {
+        const { to } = pendingNavigationRef.current
+        pendingNavigationRef.current = null
+        navigate(to)
       } else {
-        // Handle pending navigation if any
-        if (pendingNavigationRef.current) {
-          const { to } = pendingNavigationRef.current
-          pendingNavigationRef.current = null
-          navigate(to)
-        } else {
-          navigate(`/projects/${id}`)
-        }
+        navigate(`/projects/${id}`)
       }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to update project'
@@ -1169,6 +1266,25 @@ export default function EditProject() {
             delete newErrors[colsKey]
             return newErrors
           })
+        }
+
+        // Check if decreasing number of units for existing blocks (show error but allow editing)
+        const numPlots = typeof nextValue === 'number' ? nextValue : parseInt(String(nextValue), 10)
+        if (!Number.isNaN(numPlots) && numPlots > 0 && numPlots < block.number_of_plots) {
+          // Show error but allow the field to be edited
+          setBlockErrors(prev => ({
+            ...prev,
+            [errorKey]: `Cannot decrease number of units below ${block.number_of_plots}. Once a block is created, the unit count cannot be reduced.`
+          }))
+        } else if (!Number.isNaN(numPlots) && numPlots >= block.number_of_plots) {
+          // Clear error if value is valid
+          if (blockErrors[errorKey]) {
+            setBlockErrors(prev => {
+              const newErrors = { ...prev }
+              delete newErrors[errorKey]
+              return newErrors
+            })
+          }
         }
       }
     }
@@ -1377,6 +1493,7 @@ export default function EditProject() {
               <PlotDistributionIndicator
                 plots={project.plots}
                 blocks={blocks}
+                totalUnits={project.number_of_plots}
                 showWarning={true}
               />
             </div>
@@ -1600,11 +1717,7 @@ export default function EditProject() {
                       const isFirstBlock = blocks.length === 0 && newBlocks.length === 0
                       const hasExistingPlots = existingPlotsCount > 0
                       
-                      if (isFirstBlock && hasExistingPlots) {
-                        // Show plot handling modal instead of block form
-                        setShowPlotHandlingModal(true)
-                        return
-                      }
+                      // Removed plot handling modal - blocks are created directly with auto-assignment
                       
                       // Otherwise, toggle block form normally
                       if (showBlockForm) {
@@ -1683,14 +1796,27 @@ export default function EditProject() {
                           Number of Units<span className="text-error"> *</span>
                         </label>
                         <NumberInput
-                          value={blockForm.number_of_plots || ''}
+                          value={blockForm.number_of_plots > 0 ? blockForm.number_of_plots : ''}
                           min={0}
                           onChange={(e) => {
                             let inputValue = e.target.value
                             // Limit to 4 characters first
                             if (inputValue.length > 4) {
-                              inputValue = inputValue.slice(0, 4)
+                              return
                             }
+                            
+                            // Allow empty string
+                            if (inputValue === '') {
+                              setBlockForm(prev => ({ ...prev, number_of_plots: 0 }))
+                              // Clear errors when field is cleared
+                              setBlockFormErrors(prev => {
+                                const newErrors = { ...prev }
+                                delete newErrors.number_of_plots
+                                return newErrors
+                              })
+                              return
+                            }
+                            
                             const val = Number(inputValue)
                             if (!isNaN(val) && val >= 0) {
                               if (val <= MAX_PLOTS) {
@@ -1713,17 +1839,24 @@ export default function EditProject() {
                           placeholder="e.g., 10"
                           disabled={!formData.number_of_plots || formData.number_of_plots < 1}
                           onBlur={(e) => {
-                            const val = parseInt(e.target.value, 10)
-                            if (!isNaN(val) && val < 1) {
+                            const inputValue = e.target.value.trim()
+                            if (inputValue === '') {
+                              // If empty on blur, set to 0 and show error
+                              setBlockForm(prev => ({ ...prev, number_of_plots: 0 }))
                               setBlockFormErrors(prev => ({ ...prev, number_of_plots: 'Number of units must be at least 1' }))
-                            } else if (!isNaN(val) && (val.toString().length >= 4 || val === MAX_PLOTS)) {
-                              setBlockFormErrors(prev => ({ ...prev, number_of_plots: `You have reached the maximum limit (${MAX_PLOTS})` }))
                             } else {
-                              setBlockFormErrors(prev => {
-                                const newErrors = { ...prev }
-                                delete newErrors.number_of_plots
-                                return newErrors
-                              })
+                              const val = parseInt(inputValue, 10)
+                              if (!isNaN(val) && val < 1) {
+                                setBlockFormErrors(prev => ({ ...prev, number_of_plots: 'Number of units must be at least 1' }))
+                              } else if (!isNaN(val) && (val.toString().length >= 4 || val === MAX_PLOTS)) {
+                                setBlockFormErrors(prev => ({ ...prev, number_of_plots: `You have reached the maximum limit (${MAX_PLOTS})` }))
+                              } else {
+                                setBlockFormErrors(prev => {
+                                  const newErrors = { ...prev }
+                                  delete newErrors.number_of_plots
+                                  return newErrors
+                                })
+                              }
                             }
                           }}
                         />
@@ -1766,10 +1899,15 @@ export default function EditProject() {
                           })()}
                         </div>
                         <NumberInput
-                          value={blockForm.grid_rows || ''}
+                          value={blockForm.grid_rows > 0 ? blockForm.grid_rows : ''}
                           min={0}
                           onChange={(e) => {
-                            const val = e.target.value === '' ? 0 : parseInt(e.target.value, 10)
+                            // Allow empty string
+                            if (e.target.value === '') {
+                              handleBlockFieldChange('grid_rows', 0)
+                              return
+                            }
+                            const val = parseInt(e.target.value, 10)
                             if (!isNaN(val) && val >= 0) {
                               handleBlockFieldChange('grid_rows', val)
                             }
@@ -1800,10 +1938,15 @@ export default function EditProject() {
                           Grid Columns<span className="text-error"> *</span>
                         </label>
                         <NumberInput
-                          value={blockForm.grid_cols || ''}
+                          value={blockForm.grid_cols > 0 ? blockForm.grid_cols : ''}
                           min={0}
                           onChange={(e) => {
-                            const val = e.target.value === '' ? 0 : parseInt(e.target.value, 10)
+                            // Allow empty string
+                            if (e.target.value === '') {
+                              handleBlockFieldChange('grid_cols', 0)
+                              return
+                            }
+                            const val = parseInt(e.target.value, 10)
                             if (!isNaN(val) && val >= 0) {
                               handleBlockFieldChange('grid_cols', val)
                             }
@@ -1820,12 +1963,21 @@ export default function EditProject() {
                       <div className="md:col-span-2 flex flex-wrap gap-3">
                         <button
                           type="button"
-                          onClick={handleAddBlock}
+                          onClick={handleAddBlockAndClose}
                           className="px-5 py-2 bg-success text-white rounded-lg hover:bg-success-dark focus:outline-none focus:ring-2 focus:ring-success focus:ring-offset-2 transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                           disabled={!formData.number_of_plots || formData.number_of_plots < 1}
                         >
+                          <i className="fas fa-save mr-2"></i>
+                          Save & Close
+                        </button>
+                        <button
+                          type="button"
+                          onClick={handleAddBlock}
+                          className="px-5 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          disabled={!formData.number_of_plots || formData.number_of_plots < 1}
+                        >
                           <i className="fas fa-plus mr-2"></i>
-                          Add Section
+                          Save & Add Another
                         </button>
                         <button
                           type="button"
@@ -1905,15 +2057,33 @@ export default function EditProject() {
                                 Number of Units<span className="text-error"> *</span>
                               </label>
                               <NumberInput
-                                value={blockPlots}
+                                value={blockPlots > 0 ? blockPlots : ''}
                                 onChange={(e) => {
                                   // Strict limit check: max 4 digits
                                   if (e.target.value.length > 4) {
                                     return
                                   }
-                                  const value = e.target.value === '' ? 0 : parseInt(e.target.value, 10)
+                                  
+                                  // Allow empty string
+                                  if (e.target.value === '') {
+                                    updateBlockField(block, 'number_of_plots', 0)
+                                    return
+                                  }
+                                  
+                                  const value = parseInt(e.target.value, 10)
                                   if (!isNaN(value) && value >= 0) {
                                     updateBlockField(block, 'number_of_plots', value)
+                                  }
+                                }}
+                                onBlur={(e) => {
+                                  const inputValue = e.target.value.trim()
+                                  if (inputValue === '') {
+                                    // If empty on blur, validate and show error if needed
+                                    const edits = blockEdits[block.id] || {}
+                                    const currentValue = edits.number_of_plots !== undefined ? edits.number_of_plots : block.number_of_plots
+                                    if (currentValue < 1) {
+                                      // Error will be shown by validation
+                                    }
                                   }
                                 }}
                                 min={1}
@@ -1935,13 +2105,20 @@ export default function EditProject() {
                                 Grid Rows<span className="text-error"> *</span>
                               </label>
                               <NumberInput
-                                value={blockRows}
+                                value={blockRows > 0 ? blockRows : ''}
                                 onChange={(e) => {
                                   // Strict limit check: max 4 digits
                                   if (e.target.value.length > 4) {
                                     return
                                   }
-                                  const value = e.target.value === '' ? 0 : parseInt(e.target.value, 10)
+                                  
+                                  // Allow empty string
+                                  if (e.target.value === '') {
+                                    updateBlockField(block, 'grid_rows', 0)
+                                    return
+                                  }
+                                  
+                                  const value = parseInt(e.target.value, 10)
                                   if (!isNaN(value) && value >= 0) {
                                     updateBlockField(block, 'grid_rows', value)
                                   }
@@ -1965,13 +2142,20 @@ export default function EditProject() {
                                 Grid Columns<span className="text-error"> *</span>
                               </label>
                               <NumberInput
-                                value={blockCols}
+                                value={blockCols > 0 ? blockCols : ''}
                                 onChange={(e) => {
                                   // Strict limit check: max 4 digits
                                   if (e.target.value.length > 4) {
                                     return
                                   }
-                                  const value = e.target.value === '' ? 0 : parseInt(e.target.value, 10)
+                                  
+                                  // Allow empty string
+                                  if (e.target.value === '') {
+                                    updateBlockField(block, 'grid_cols', 0)
+                                    return
+                                  }
+                                  
+                                  const value = parseInt(e.target.value, 10)
                                   if (!isNaN(value) && value >= 0) {
                                     updateBlockField(block, 'grid_cols', value)
                                   }
@@ -2167,21 +2351,39 @@ export default function EditProject() {
                             <input
                               type="checkbox"
                               checked={assignedAgentIds.includes(agent.id)}
-                              onChange={(e) => {
+                              disabled={lockedAgentIds.has(agent.id) && assignedAgentIds.includes(agent.id)}
+                              onChange={async (e) => {
                                 if (e.target.checked) {
                                   setAssignedAgentIds(prev => [...prev, agent.id])
                                   setHasFormChanges(true)
                                 } else {
+                                  // Prevent deselection if agent is locked (was saved with this project)
+                                  if (lockedAgentIds.has(agent.id)) {
+                                    await Swal.fire({
+                                      title: 'Cannot Remove Agent',
+                                      text: 'This agent was saved with this project and cannot be removed. Agents are permanently locked after saving.',
+                                      icon: 'warning',
+                                      confirmButtonText: 'OK'
+                                    })
+                                    return
+                                  }
+                                  
+                                  // Allow free deselection before saving (no protection check here)
                                   setAssignedAgentIds(prev => prev.filter(id => id !== agent.id))
                                   setHasFormChanges(true)
                                 }
                               }}
-                              className="h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded flex-shrink-0"
+                              className="h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
                             />
                             <div className="flex-1 min-w-0">
                               <div className="text-sm font-medium text-neutral-900 truncate">
                                 <i className="fas fa-user mr-2 text-info"></i>
                                 {agent.name}
+                                {lockedAgentIds.has(agent.id) && (
+                                  <span className="ml-2 text-xs text-primary" title="This agent was saved with this project and is permanently locked">
+                                    <i className="fas fa-lock"></i>
+                                  </span>
+                                )}
                               </div>
                               <div className="text-xs text-neutral-500 truncate">{agent.email}</div>
                             </div>
@@ -2224,9 +2426,15 @@ export default function EditProject() {
                 </button>
                 <button
                   type="submit"
-                  disabled={submitting || !hasActualChanges}
+                  disabled={submitting || !hasActualChanges || hasValidationErrors}
                   className="px-6 py-2.5 bg-primary text-white rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                  title={!hasActualChanges ? 'No changes to save' : undefined}
+                  title={
+                    !hasActualChanges
+                      ? 'No changes to save'
+                      : hasValidationErrors
+                        ? 'Please fix validation errors before saving'
+                        : undefined
+                  }
                 >
                   {submitting ? (
                     <>
