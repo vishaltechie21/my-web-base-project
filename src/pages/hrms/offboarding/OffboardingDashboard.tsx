@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useProfile } from '../../../hooks/useProfile'
+import { useHRMSOrganization } from '../../../hooks/useHRMSOrganization'
 import { OffboardingService } from '../../../services/offboardingService'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../../components/filters/ActiveFiltersIndicator'
@@ -25,6 +26,7 @@ const STATUS_LABELS: Array<{ value: OnboardingStatus | 'all'; label: string }> =
 
 export default function OffboardingDashboard() {
   const { data: profile } = useProfile()
+  const { organizationId } = useHRMSOrganization()
   const navigate = useNavigate()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -37,8 +39,8 @@ export default function OffboardingDashboard() {
   const [isFilterHovered, setIsFilterHovered] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
 
-  const allowedRoles: Array<string | undefined> = ['organization', 'hr', 'manager']
-  const canCreate = profile ? ['organization', 'hr'].includes(profile.role) : false
+  const allowedRoles: Array<string | undefined> = ['administrator', 'organization', 'hr', 'manager']
+  const canCreate = profile ? ['administrator', 'organization', 'hr'].includes(profile.role) : false
 
   useEffect(() => {
     if (!profile || !allowedRoles.includes(profile.role)) {
