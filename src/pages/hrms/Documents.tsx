@@ -757,10 +757,12 @@ export default function Documents() {
                     onChange={(e) => setUploadForm({ ...uploadForm, employee_id: e.target.value })}
                     className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                   >
-                    <option value="">Select employee</option>
-                    {employees.map((emp) => (
-                      <option key={emp.id} value={emp.id}>{emp.name}</option>
-                    ))}
+                    <option value="">{profile?.role === 'manager' ? 'Self (My Documents)' : 'Select employee'}</option>
+                    {employees
+                      .filter(emp => profile?.role === 'manager' ? emp.id !== profile.id : true)
+                      .map((emp) => (
+                        <option key={emp.id} value={emp.id}>{emp.name}</option>
+                      ))}
                   </select>
                 </div>
               )}
