@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { PayrollService } from '../../services/payrollService'
 import type { PayrollConfig, PayrollSyncLog, PayrollSyncType } from '../../types/hrms'
+import Swal from 'sweetalert2'
 
 export default function PayrollIntegration() {
   const { data: profile } = useProfile()
@@ -10,6 +11,14 @@ export default function PayrollIntegration() {
   const [syncLogs, setSyncLogs] = useState<PayrollSyncLog[]>([])
   const [showConfigForm, setShowConfigForm] = useState(false)
   const [configForm, setConfigForm] = useState({
+    payroll_provider: '',
+    api_endpoint: '',
+    api_key: '',
+    api_secret: '',
+    sync_frequency: 'monthly' as 'daily' | 'weekly' | 'monthly',
+    sync_enabled: false
+  })
+  const [initialFormData, setInitialFormData] = useState({
     payroll_provider: '',
     api_endpoint: '',
     api_key: '',
@@ -33,14 +42,16 @@ export default function PayrollIntegration() {
           const configData = await payrollService.getPayrollConfig(organizationId)
           setConfig(configData)
           if (configData) {
-            setConfigForm({
+            const formData = {
               payroll_provider: configData.payroll_provider,
               api_endpoint: configData.api_endpoint,
               api_key: configData.api_key,
               api_secret: configData.api_secret,
               sync_frequency: configData.sync_frequency,
               sync_enabled: configData.sync_enabled
-            })
+            }
+            setConfigForm(formData)
+            setInitialFormData(formData)
           }
 
           const logs = await payrollService.getPayrollSyncLogs(organizationId, { limit: 20 })
@@ -56,6 +67,50 @@ export default function PayrollIntegration() {
     loadData()
   }, [profile])
 
+  // Check if there are unsaved changes
+  const hasUnsavedChanges = useMemo(() => {
+    return (
+      configForm.payroll_provider !== initialFormData.payroll_provider ||
+      configForm.api_endpoint !== initialFormData.api_endpoint ||
+      configForm.api_key !== initialFormData.api_key ||
+      configForm.api_secret !== initialFormData.api_secret ||
+      configForm.sync_frequency !== initialFormData.sync_frequency ||
+      configForm.sync_enabled !== initialFormData.sync_enabled
+    )
+  }, [configForm, initialFormData])
+
+  // Handle close with unsaved changes check
+  const handleClose = async () => {
+    if (!hasUnsavedChanges) {
+      setShowConfigForm(false)
+      return
+    }
+
+    const result = await Swal.fire({
+      title: 'Unsaved Changes',
+      text: 'You have unsaved changes. What would you like to do?',
+      icon: 'warning',
+      showCancelButton: true,
+      showDenyButton: true,
+      confirmButtonText: 'Save Changes',
+      denyButtonText: 'Discard',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: '#3085d6',
+      denyButtonColor: '#6c757d',
+      cancelButtonColor: '#6c757d'
+    })
+
+    if (result.isConfirmed) {
+      // Save changes
+      await handleSaveConfig()
+    } else if (result.isDenied) {
+      // Discard changes - reset to initial values
+      setConfigForm(initialFormData)
+      setShowConfigForm(false)
+    }
+    // If cancelled, do nothing (stay in modal)
+  }
+
   const handleSaveConfig = async () => {
     if (!profile) return
     try {
@@ -64,6 +119,7 @@ export default function PayrollIntegration() {
       if (!organizationId) return
 
       await payrollService.configurePayroll(organizationId, configForm)
+      setInitialFormData(configForm)
       setShowConfigForm(false)
       // Reload data
       window.location.reload()
@@ -136,7 +192,23 @@ export default function PayrollIntegration() {
           </div>
         </div>
         <button
-          onClick={() => setShowConfigForm(true)}
+          onClick={() => {
+            if (config) {
+              setInitialFormData(configForm)
+            } else {
+              const resetData = {
+                payroll_provider: '',
+                api_endpoint: '',
+                api_key: '',
+                api_secret: '',
+                sync_frequency: 'monthly' as 'daily' | 'weekly' | 'monthly',
+                sync_enabled: false
+              }
+              setConfigForm(resetData)
+              setInitialFormData(resetData)
+            }
+            setShowConfigForm(true)
+          }}
           className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors"
         >
           <i className="fas fa-cog mr-2"></i>
@@ -236,7 +308,7 @@ export default function PayrollIntegration() {
       {showConfigForm && (
         <div 
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
-          onClick={() => setShowConfigForm(false)}
+          onClick={handleClose}
         >
           <div 
             className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto"
@@ -245,7 +317,7 @@ export default function PayrollIntegration() {
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-2xl font-bold text-neutral-900">Payroll Configuration</h2>
               <button
-                onClick={() => setShowConfigForm(false)}
+                onClick={handleClose}
                 className="text-neutral-500 hover:text-neutral-700 cursor-pointer"
               >
                 <i className="fas fa-times text-xl"></i>
@@ -317,7 +389,7 @@ export default function PayrollIntegration() {
               </div>
               <div className="flex justify-end space-x-3">
                 <button
-                  onClick={() => setShowConfigForm(false)}
+                  onClick={handleClose}
                   className="px-4 py-2 border border-neutral-300 rounded-lg hover:bg-neutral-50"
                 >
                   Cancel

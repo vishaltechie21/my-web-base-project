@@ -1769,25 +1769,96 @@ function HolidayFormModal({
     is_recurring: holiday?.is_recurring || false
   })
   const [saving, setSaving] = useState(false)
+  const [initialFormData, setInitialFormData] = useState({
+    name: holiday?.name || '',
+    date: holiday?.date || new Date().toISOString().split('T')[0],
+    description: holiday?.description || '',
+    is_recurring: holiday?.is_recurring || false
+  })
 
   // Update form data when holiday prop changes (for editing)
   useEffect(() => {
     if (holiday) {
-      setFormData({
+      const initial = {
         name: holiday.name,
         date: holiday.date,
         description: holiday.description || '',
         is_recurring: holiday.is_recurring
-      })
+      }
+      setFormData(initial)
+      setInitialFormData(initial)
     } else {
-      setFormData({
+      const initial = {
         name: '',
         date: new Date().toISOString().split('T')[0],
         description: '',
         is_recurring: false
-      })
+      }
+      setFormData(initial)
+      setInitialFormData(initial)
     }
   }, [holiday])
+
+  // Check if there are unsaved changes
+  const hasUnsavedChanges = useMemo(() => {
+    return (
+      formData.name.trim() !== initialFormData.name.trim() ||
+      formData.date !== initialFormData.date ||
+      (formData.description || '').trim() !== (initialFormData.description || '').trim() ||
+      formData.is_recurring !== initialFormData.is_recurring
+    )
+  }, [formData, initialFormData])
+
+  // Handle close with unsaved changes check
+  const handleClose = async () => {
+    if (!hasUnsavedChanges) {
+      onClose()
+      return
+    }
+
+    const result = await Swal.fire({
+      title: 'Unsaved Changes',
+      text: 'You have unsaved changes. What would you like to do?',
+      icon: 'warning',
+      showCancelButton: true,
+      showDenyButton: true,
+      denyButtonText: 'Discard',
+      confirmButtonText: 'Save Changes',
+      confirmButtonColor: '#3085d6',
+      denyButtonColor: '#6c757d',
+      cancelButtonColor: '#6c757d'
+    })
+
+    if (result.isConfirmed) {
+      // Save changes
+      if (!formData.name.trim() || !formData.date) {
+        await Swal.fire({
+          title: 'Validation Error',
+          text: 'Please fill in all required fields before saving',
+          icon: 'error'
+        })
+        return
+      }
+      setSaving(true)
+      try {
+        await onSave({
+          name: formData.name.trim(),
+          date: formData.date,
+          description: formData.description.trim() || undefined,
+          is_recurring: formData.is_recurring
+        })
+        onClose()
+      } catch (error) {
+        // Error already handled in parent
+      } finally {
+        setSaving(false)
+      }
+    } else if (result.isDenied) {
+      // Discard changes
+      onClose()
+    }
+    // If cancelled, do nothing (stay in modal)
+  }
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1818,7 +1889,7 @@ function HolidayFormModal({
   return (
     <div 
       className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
-      onClick={onClose}
+      onClick={handleClose}
     >
       <div 
         className="bg-white rounded-lg p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto"
@@ -1829,7 +1900,7 @@ function HolidayFormModal({
             {holiday ? 'Edit Holiday' : 'Add Holiday'}
           </h2>
           <button
-            onClick={onClose}
+            onClick={handleClose}
             className="text-neutral-500 hover:text-neutral-700 cursor-pointer"
           >
             <i className="fas fa-times text-xl"></i>
@@ -1895,7 +1966,7 @@ function HolidayFormModal({
           <div className="flex justify-end gap-3 pt-4 border-t border-neutral-200">
             <button
               type="button"
-              onClick={onClose}
+              onClick={handleClose}
               className="px-4 py-2 border border-neutral-300 rounded-lg hover:bg-neutral-50 transition-colors cursor-pointer"
             >
               Cancel
@@ -1934,11 +2005,40 @@ function LeaveTypesTab({
     carry_forward_allowed: false,
     requires_approval: true
   })
+  const [initialFormData, setInitialFormData] = useState({
+    name: '',
+    max_days_per_year: '' as number | '',
+    carry_forward_allowed: false,
+    requires_approval: true
+  })
   const [maxDaysError, setMaxDaysError] = useState<string | null>(null)
   const [nameError, setNameError] = useState<string | null>(null)
   const MAX_DAYS_LIMIT = 365
   const MAX_NAME_LENGTH = 50
   const isOrgAdmin = profile?.role === 'organization' || profile?.role === 'administrator'
+
+  // Check if there are unsaved changes
+  const hasUnsavedChanges = useMemo(() => {
+    if (editingType) {
+      // For editing: compare with original leave type
+      return (
+        formData.name.trim() !== editingType.name.trim() ||
+        (typeof formData.max_days_per_year === 'number'
+          ? formData.max_days_per_year
+          : 0) !== (editingType.max_days_per_year ?? 0) ||
+        formData.carry_forward_allowed !== editingType.carry_forward_allowed ||
+        formData.requires_approval !== editingType.requires_approval
+      )
+    } else {
+      // For new: check if any field has been filled
+      return (
+        formData.name.trim() !== '' ||
+        formData.max_days_per_year !== '' ||
+        formData.carry_forward_allowed !== false ||
+        formData.requires_approval !== true
+      )
+    }
+  }, [formData, editingType])
 
   const hasFormChanges = editingType
     ? formData.name.trim() !== editingType.name.trim() ||
@@ -2040,14 +2140,16 @@ function LeaveTypesTab({
           icon: 'success',
           confirmButtonText: 'OK'
         })
-        setShowCreateForm(false)
-        setEditingType(null)
-        setFormData({
+        const resetData = {
           name: '',
-          max_days_per_year: '',
+          max_days_per_year: '' as number | '',
           carry_forward_allowed: false,
           requires_approval: true
-        })
+        }
+        setShowCreateForm(false)
+        setEditingType(null)
+        setFormData(resetData)
+        setInitialFormData(resetData)
         setMaxDaysError(null)
         setNameError(null)
         onReload()
@@ -2070,14 +2172,72 @@ function LeaveTypesTab({
     }
   }
 
+  // Handle close with unsaved changes check
+  const handleClose = async () => {
+    if (!hasUnsavedChanges) {
+      const resetData = {
+        name: '',
+        max_days_per_year: '' as number | '',
+        carry_forward_allowed: false,
+        requires_approval: true
+      }
+      setShowCreateForm(false)
+      setEditingType(null)
+      setFormData(resetData)
+      setInitialFormData(resetData)
+      setMaxDaysError(null)
+      setNameError(null)
+      return
+    }
+
+    const result = await Swal.fire({
+      title: 'Unsaved Changes',
+      text: 'You have unsaved changes. What would you like to do?',
+      icon: 'warning',
+      showCancelButton: true,
+      showDenyButton: true,
+      denyButtonText: 'Discard',
+      confirmButtonText: 'Save Changes',
+      confirmButtonColor: '#3085d6',
+      denyButtonColor: '#6c757d',
+      cancelButtonColor: '#6c757d'
+    })
+
+    if (result.isConfirmed) {
+      // Save changes by submitting the form
+      const formElement = document.querySelector('form') as HTMLFormElement | null
+      if (formElement) {
+        formElement.requestSubmit()
+      }
+      // Note: The form submission will handle closing the modal on success
+    } else if (result.isDenied) {
+      // Discard changes
+      const resetData = {
+        name: '',
+        max_days_per_year: '' as number | '',
+        carry_forward_allowed: false,
+        requires_approval: true
+      }
+      setShowCreateForm(false)
+      setEditingType(null)
+      setFormData(resetData)
+      setInitialFormData(resetData)
+      setMaxDaysError(null)
+      setNameError(null)
+    }
+    // If cancelled, do nothing (stay in modal)
+  }
+
   const handleEdit = (leaveType: LeaveType) => {
     setEditingType(leaveType)
-    setFormData({
+    const initial = {
       name: leaveType.name,
       max_days_per_year: leaveType.max_days_per_year as number,
       carry_forward_allowed: leaveType.carry_forward_allowed,
       requires_approval: leaveType.requires_approval
-    })
+    }
+    setFormData(initial)
+    setInitialFormData(initial)
     setShowCreateForm(true)
   }
 
@@ -2173,12 +2333,14 @@ function LeaveTypesTab({
           <button
             onClick={() => {
               setEditingType(null)
-              setFormData({
+              const initial = {
                 name: '',
-                max_days_per_year: '',
+                max_days_per_year: '' as number | '',
                 carry_forward_allowed: false,
                 requires_approval: true
-              })
+              }
+              setFormData(initial)
+              setInitialFormData(initial)
               setMaxDaysError(null)
               setNameError(null)
               setShowCreateForm(true)
@@ -2282,18 +2444,7 @@ function LeaveTypesTab({
       {showCreateForm && isOrgAdmin && (
         <div 
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
-          onClick={() => {
-            setShowCreateForm(false)
-            setEditingType(null)
-            setFormData({
-              name: '',
-              max_days_per_year: '',
-              carry_forward_allowed: false,
-              requires_approval: true
-            })
-            setMaxDaysError(null)
-            setNameError(null)
-          }}
+          onClick={handleClose}
         >
           <div 
             className="bg-white rounded-lg p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto"
@@ -2304,18 +2455,7 @@ function LeaveTypesTab({
                 {editingType ? 'Edit Leave Type' : 'Create Leave Type'}
               </h2>
               <button
-                onClick={() => {
-                  setShowCreateForm(false)
-                  setEditingType(null)
-                  setFormData({
-                    name: '',
-                    max_days_per_year: '',
-                    carry_forward_allowed: false,
-                    requires_approval: true
-                  })
-                  setMaxDaysError(null)
-                  setNameError(null)
-                }}
+                onClick={handleClose}
                 className="text-neutral-500 hover:text-neutral-700 cursor-pointer"
               >
                 <i className="fas fa-times text-xl"></i>
@@ -2463,18 +2603,7 @@ function LeaveTypesTab({
               <div className="flex justify-end gap-3 pt-4">
                 <button
                   type="button"
-                  onClick={() => {
-                    setShowCreateForm(false)
-                    setEditingType(null)
-                    setFormData({
-                      name: '',
-                      max_days_per_year: '',
-                      carry_forward_allowed: false,
-                      requires_approval: true
-                    })
-                    setMaxDaysError(null)
-                    setNameError(null)
-                  }}
+                  onClick={handleClose}
                   className="px-4 py-2 border border-neutral-300 rounded-lg hover:bg-neutral-50 transition-colors cursor-pointer"
                 >
                   Cancel
