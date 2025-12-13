@@ -371,7 +371,24 @@ export default function Dashboard() {
               ? 'sm:grid-cols-2 lg:grid-cols-4'
               : 'sm:grid-cols-1 lg:grid-cols-2'
         }`}>
-        {getMetricsCards(user?.role, metrics, navigate, recentTasks, recentLeads, managerTeamMembers, managerConversionRate, pipelineAnalyticsData, teamMembers, activeCard, setActiveCard, agentCount, profile, nonContactedLeadsCount, contactedLeadsCount, otherLeadsCount)}
+        {getMetricsCards({
+          userRole: user?.role,
+          metrics,
+          navigate,
+          recentTasks,
+          recentLeads,
+          managerTeamMembers,
+          managerConversionRate,
+          pipelineAnalyticsData,
+          teamMembers,
+          activeCard,
+          setActiveCard,
+          agentCount,
+          profile,
+          nonContactedLeadsCount,
+          contactedLeadsCount,
+          otherLeadsCount
+        })}
       </div>
 
       {/* Main Content Grid */}
@@ -1157,16 +1174,41 @@ function TeamLeadsList({ leads, navigate }: { leads: Array<{ id: string; full_na
   )
 }
 
-function getMetricsCards(userRole: string | null | undefined, metrics: DashboardMetrics, navigate: (path: string) => void, recentTasks?: DashboardTask[], recentLeads?: LeadRow[], managerTeamMembers?: TeamMemberWithPerformance[],
-  managerConversionRate?: number,
-  pipelineAnalyticsData?: PipelineAnalyticsData[],
-  teamMembers?: UserRow[],
-  activeCard?: string | null,
-  setActiveCard?: (card: string | null) => void,
-  agentCount?: number,
-  profile?: CrmUserProfile | null,
-  nonContactedLeadsCount?: number,
-  contactedLeadsCount?: number) {
+function getMetricsCards({
+  userRole,
+  metrics,
+  navigate,
+  recentTasks,
+  recentLeads,
+  managerTeamMembers,
+  managerConversionRate,
+  pipelineAnalyticsData,
+  teamMembers,
+  activeCard,
+  setActiveCard,
+  agentCount,
+  profile,
+  nonContactedLeadsCount,
+  contactedLeadsCount,
+  otherLeadsCount
+}: {
+  userRole: string | null | undefined;
+  metrics: DashboardMetrics;
+  navigate: (path: string) => void;
+  recentTasks?: DashboardTask[];
+  recentLeads?: LeadRow[];
+  managerTeamMembers?: TeamMemberWithPerformance[];
+  managerConversionRate?: number;
+  pipelineAnalyticsData?: PipelineAnalyticsData[];
+  teamMembers?: UserRow[];
+  activeCard?: string | null;
+  setActiveCard?: (card: string | null) => void;
+  agentCount?: number;
+  profile?: CrmUserProfile | null;
+  nonContactedLeadsCount?: number;
+  contactedLeadsCount?: number;
+  otherLeadsCount?: number;
+}) {
   
   // Helper to navigate with role-based routes
   const navigateTo = (path: string) => {
