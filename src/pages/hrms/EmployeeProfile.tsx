@@ -211,8 +211,8 @@ export default function EmployeeProfile() {
               // Map status values correctly:
               // - status field uses crm_user_status enum: 'active', 'inactive', 'suspended'
               // - employment_status field uses employment_status enum: 'active', 'on_leave', 'terminated', 'resigned'
-              let statusValue: string = newStatus
-              let employmentStatusValue: string = newStatus
+              let statusValue: 'active' | 'inactive' | 'suspended' = 'active'
+              let employmentStatusValue: 'active' | 'on_leave' | 'terminated' | 'resigned' = 'active'
 
               if (newStatus === 'terminated') {
                 // For terminated, set status to 'inactive' and employment_status to 'terminated'
@@ -222,10 +222,14 @@ export default function EmployeeProfile() {
                 // For suspended, set status to 'suspended' and employment_status to 'active' (still employed)
                 statusValue = 'suspended'
                 employmentStatusValue = 'active'
-              } else {
-                // For active/inactive, use the same value for both
-                statusValue = newStatus
-                employmentStatusValue = newStatus === 'inactive' ? 'resigned' : 'active'
+              } else if (newStatus === 'active') {
+                // For active, use 'active' for both
+                statusValue = 'active'
+                employmentStatusValue = 'active'
+              } else if (newStatus === 'inactive') {
+                // For inactive, set status to 'inactive' and employment_status to 'resigned'
+                statusValue = 'inactive'
+                employmentStatusValue = 'resigned'
               }
 
               const { error } = await supabase
@@ -243,12 +247,12 @@ export default function EmployeeProfile() {
               }
 
               // Update local state with the correct values
-              setEmployee((prev) => (prev ? { ...prev, status: statusValue } : prev))
+              setEmployee((prev) => (prev ? { ...prev, status: statusValue as 'active' | 'inactive' | 'suspended' } : prev))
               setEmployeeData((prev) =>
                 prev
                   ? {
                       ...prev,
-                      employment_status: employmentStatusValue
+                      employment_status: employmentStatusValue as 'active' | 'on_leave' | 'terminated' | 'resigned'
                     }
                   : prev
               )

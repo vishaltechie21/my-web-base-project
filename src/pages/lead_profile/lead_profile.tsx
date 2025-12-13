@@ -2690,6 +2690,8 @@ export default function LeadProfile() {
                     unitReleaseRequests={releaseRequests}
                     unitHoldLoading={unitHoldLoading}
                     onRequestUnitRelease={handleOpenReleaseModal}
+                    setPendingStatusChange={setPendingStatusChange}
+                    setShowStatusChangeModal={setShowStatusChangeModal}
                 />
             ) : (
                 /* Timeline Tab */
