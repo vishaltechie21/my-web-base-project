@@ -19,8 +19,9 @@ export class HrmsDashboardController {
     try {
       const { userRole, userId } = getRequestContext(req);
 
-      if (userRole !== 'organization' || !userId) {
-        res.status(403).json({ success: false, error: 'Only organization accounts can access this dashboard' });
+      // Allow both organization and administrator roles
+      if ((userRole !== 'organization' && userRole !== 'administrator') || !userId) {
+        res.status(403).json({ success: false, error: 'Only organization and administrator accounts can access this dashboard' });
         return;
       }
 
