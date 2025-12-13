@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useProfile } from '../../../hooks/useProfile'
+import { useHRMSOrganization } from '../../../hooks/useHRMSOrganization'
 import { EmployeeService } from '../../../services/employeeService'
 import { OnboardingService } from '../../../services/onboardingService'
 import { OffboardingService, type CreateOffboardingRequest } from '../../../services/offboardingService'
@@ -18,6 +19,7 @@ type SelectableEmployee = CrmUserProfile & {
 
 export default function CreateOffboarding() {
   const { data: profile } = useProfile()
+  const { organizationId } = useHRMSOrganization()
   const navigate = useNavigate()
   const [employees, setEmployees] = useState<SelectableEmployee[]>([])
   const [checklists, setChecklists] = useState<OffboardingChecklist[]>([])
@@ -34,7 +36,7 @@ export default function CreateOffboarding() {
     assignedHrId: ''
   })
 
-  const canAccess = profile ? ['organization', 'hr'].includes(profile.role) : false
+  const canAccess = profile ? ['administrator', 'organization', 'hr'].includes(profile.role) : false
 
   useEffect(() => {
     if (!profile || !canAccess) {
@@ -45,21 +47,37 @@ export default function CreateOffboarding() {
       setLoading(true)
       setError(null)
       try {
+        // For administrators, use selected organizationId; for others, use profile's organization_id
+        const effectiveOrgId = profile.role === 'administrator' 
+          ? (organizationId || null)
+          : (profile.organization_id || profile.id)
+
+        if (!effectiveOrgId && profile.role === 'administrator') {
+          setError('Please select an organization first')
+          setLoading(false)
+          return
+        }
+
+        if (!effectiveOrgId) {
+          setError('Organization ID is required')
+          setLoading(false)
+          return
+        }
+
         const employeeService = new EmployeeService(profile)
         const onboardingService = new OnboardingService(profile)
-        const organizationId = profile.organization_id || profile.id
 
-        let employeeList = await employeeService.getEmployeesByOrganization(organizationId)
+        let employeeList = await employeeService.getEmployeesByOrganization(effectiveOrgId)
         employeeList = employeeList.filter((emp) => emp.status === 'active')
         if (profile.role === 'hr') {
           employeeList = employeeList.filter((emp) => emp.hr_manager_id === profile.id)
         }
         setEmployees(employeeList)
 
-        const checklistTemplates = await onboardingService.getOffboardingChecklists(organizationId)
+        const checklistTemplates = await onboardingService.getOffboardingChecklists(effectiveOrgId)
         setChecklists(checklistTemplates)
 
-        if (profile.role === 'organization') {
+        if (profile.role === 'organization' || profile.role === 'administrator') {
           const hrList = await HrManagementService.getHrUsers()
           setHrManagers(hrList)
         } else {
@@ -70,7 +88,7 @@ export default function CreateOffboarding() {
               email: profile.email ?? '',
               role: 'hr',
               status: 'active',
-              organization_id: organizationId,
+              organization_id: effectiveOrgId,
               created_at: new Date().toISOString(),
               updated_at: new Date().toISOString()
             }
@@ -90,30 +108,12 @@ export default function CreateOffboarding() {
     }
 
     loadFormData()
-  }, [profile, canAccess])
+  }, [profile, canAccess, organizationId])
 
   const selectedEmployee = useMemo(
     () => employees.find((emp) => emp.id === formData.userId),
     [employees, formData.userId]
   )
-
-  if (!profile || !canAccess) {
-    return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="text-center py-12">
-          <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
-            <i className="fas fa-ban text-error text-2xl"></i>
-          </div>
-          <h2 className="text-2xl font-bold text-neutral-900 mb-2">Access Denied</h2>
-          <p className="text-neutral-600">Only Organization and HR roles can create offboarding.</p>
-        </div>
-      </div>
-    )
-  }
-
-  if (loading) {
-    return <Loader />
-  }
 
   const showNoEmployees = employees.length === 0
   const showNoChecklists = checklists.length === 0
@@ -130,7 +130,7 @@ export default function CreateOffboarding() {
   const { attemptNavigation } = useNavigationGuard('Please save or cancel the offboarding before navigating away.')
 
   useUnsavedChangesPrompt({
-    active: hasFormData && !submitting,
+    active: hasFormData && !submitting && canAccess,
     message: 'You have unsaved changes. What would you like to do?',
     confirmText: 'Save Changes',
     denyText: 'Discard Changes',
@@ -160,6 +160,25 @@ export default function CreateOffboarding() {
     },
     beforeUnload: true
   })
+
+  // Early returns AFTER all hooks
+  if (!profile || !canAccess) {
+    return (
+      <div className="mx-auto w-full max-w-7xl p-6">
+        <div className="text-center py-12">
+          <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
+            <i className="fas fa-ban text-error text-2xl"></i>
+          </div>
+          <h2 className="text-2xl font-bold text-neutral-900 mb-2">Access Denied</h2>
+          <p className="text-neutral-600">Only Administrator, Organization, and HR roles can create offboarding.</p>
+        </div>
+      </div>
+    )
+  }
+
+  if (loading) {
+    return <Loader />
+  }
 
   const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault()

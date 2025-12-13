@@ -737,3 +737,9 @@ input[type="number"] {
   scrollbar-width: none;
   scrollbar-color: rgb(203, 213, 225) transparent;
 }
+
+/* Document Preview Modal - Remove fixed width */
+.document-preview-modal {
+  width: auto !important;
+  max-width: 95vw;
+}

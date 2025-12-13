@@ -555,14 +555,14 @@ export default function App() {
                         } />
                         <Route path="/hrms/offboarding" element={
                           <FeatureGuard feature="hrms">
-                            <RoleGuard allowedRoles={['organization', 'hr', 'manager']}>
+                            <RoleGuard allowedRoles={['administrator', 'organization', 'hr', 'manager']}>
                               <Offboarding />
                             </RoleGuard>
                           </FeatureGuard>
                         } />
                         <Route path="/hrms/offboarding/create" element={
                           <FeatureGuard feature="hrms">
-                            <RoleGuard allowedRoles={['organization', 'hr']}>
+                            <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
                               <CreateOffboarding />
                             </RoleGuard>
                           </FeatureGuard>

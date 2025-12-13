@@ -305,9 +305,12 @@ export class HrmsTaskService {
 
     // Apply role-based filtering
     if (this.user.role === 'administrator') {
+      // Administrators can see all tasks (like organization role)
+      // If organizationId filter is provided, filter by it; otherwise show all
       if (filters?.organizationId) {
         query = query.eq('organization_id', filters.organizationId)
       }
+      // If no organizationId filter, show all tasks (no additional filter needed)
     } else if (this.user.role === 'organization') {
       const organizationId = this.user.organization_id || this.user.id
       query = query.eq('organization_id', organizationId)

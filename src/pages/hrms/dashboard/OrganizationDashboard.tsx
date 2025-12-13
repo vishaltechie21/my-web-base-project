@@ -1,14 +1,28 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { HrmsDashboardService, type OrganizationDashboardStats } from '../../../services/hrmsDashboardService'
 import { StatCard } from './components/StatCard'
 import Loader from '../../../components/Loader'
+import { useHRMSOrganization } from '../../../hooks/useHRMSOrganization'
+import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
+import EmployeePerformanceWidget from '../../../components/hrms/EmployeePerformanceWidget'
+import AttendanceSummaryWidget from '../../../components/hrms/AttendanceSummaryWidget'
 
 export default function OrganizationDashboard() {
   const navigate = useNavigate()
+  const { organizationId } = useHRMSOrganization()
   const [stats, setStats] = useState<OrganizationDashboardStats | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+
+  // Memoize navigation handlers to prevent unnecessary re-renders
+  const handleNavigateEmployees = useCallback(() => {
+    navigate('/hrms/employees')
+  }, [navigate])
+
+  const handleNavigateDocuments = useCallback(() => {
+    navigate('/hrms/ManageDocuments')
+  }, [navigate])
 
   useEffect(() => {
     let isMounted = true
@@ -17,8 +31,8 @@ export default function OrganizationDashboard() {
       try {
         setLoading(true)
         setError(null)
-        console.log('Loading organization dashboard stats...')
-        const data = await HrmsDashboardService.getOrganizationDashboard()
+        console.log('Loading organization dashboard stats...', { organizationId })
+        const data = await HrmsDashboardService.getOrganizationDashboard(organizationId || undefined)
         console.log('Dashboard stats loaded:', data)
         if (isMounted) {
           setStats(data)
@@ -41,7 +55,7 @@ export default function OrganizationDashboard() {
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [organizationId])
 
   if (loading) {
     return <Loader />
@@ -75,7 +89,7 @@ export default function OrganizationDashboard() {
           value={stats.totalEmployees}
           icon="fas fa-users"
           variant="primary"
-          onClick={() => navigate('/hrms/employees')}
+          onClick={handleNavigateEmployees}
         />
         <StatCard
           title="Present Today"
@@ -131,8 +145,18 @@ export default function OrganizationDashboard() {
           value={stats.contractsExpiring}
           icon="fas fa-file-contract"
           variant="warning"
-          onClick={() => navigate('/hrms/ManageDocuments')}
+          onClick={handleNavigateDocuments}
         />
+      </div>
+
+      {/* Widgets Section */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
+        <UpcomingBirthdaysWidget days={30} organizationId={organizationId} />
+        <EmployeePerformanceWidget organizationId={organizationId} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
+        <AttendanceSummaryWidget organizationId={organizationId} />
       </div>
     </div>
   )
