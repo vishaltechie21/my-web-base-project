@@ -4,6 +4,9 @@ import { HrmsDashboardService, type OrganizationDashboardStats } from '../../../
 import { StatCard } from './components/StatCard'
 import Loader from '../../../components/Loader'
 import { useHRMSOrganization } from '../../../hooks/useHRMSOrganization'
+import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
+import EmployeePerformanceWidget from '../../../components/hrms/EmployeePerformanceWidget'
+import AttendanceSummaryWidget from '../../../components/hrms/AttendanceSummaryWidget'
 
 export default function OrganizationDashboard() {
   const navigate = useNavigate()
@@ -144,6 +147,16 @@ export default function OrganizationDashboard() {
           variant="warning"
           onClick={handleNavigateDocuments}
         />
+      </div>
+
+      {/* Widgets Section */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
+        <UpcomingBirthdaysWidget days={30} organizationId={organizationId} />
+        <EmployeePerformanceWidget organizationId={organizationId} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
+        <AttendanceSummaryWidget organizationId={organizationId} />
       </div>
     </div>
   )

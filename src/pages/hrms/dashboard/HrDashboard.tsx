@@ -3,19 +3,41 @@ import { useNavigate } from 'react-router-dom'
 import { HrmsDashboardService, type HrDashboardStats } from '../../../services/hrmsDashboardService'
 import { StatCard } from './components/StatCard'
 import Loader from '../../../components/Loader'
+import { useProfile } from '../../../hooks/useProfile'
+import { supabase } from '../../../../supabase/lib/supabase'
+import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
+import EmployeePerformanceWidget from '../../../components/hrms/EmployeePerformanceWidget'
+import AttendanceSummaryWidget from '../../../components/hrms/AttendanceSummaryWidget'
 
 export default function HrDashboard() {
   const navigate = useNavigate()
+  const { data: profile } = useProfile()
   const [stats, setStats] = useState<HrDashboardStats | null>(null)
+  const [assignedEmployeeIds, setAssignedEmployeeIds] = useState<string[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     let isMounted = true
 
-    const loadStats = async () => {
+    const loadData = async () => {
       try {
         setLoading(true)
+        
+        // Load assigned employee IDs for HR
+        if (profile?.id && profile.role === 'hr') {
+          const { data: employees, error: empError } = await supabase
+            .from('users')
+            .select('id')
+            .eq('hr_manager_id', profile.id)
+            .in('role', ['manager', 'agent', 'other'])
+            .eq('status', 'active')
+
+          if (!empError && employees) {
+            setAssignedEmployeeIds(employees.map((e) => e.id))
+          }
+        }
+
         const data = await HrmsDashboardService.getHrDashboard()
         if (isMounted) {
           setStats(data)
@@ -32,12 +54,12 @@ export default function HrDashboard() {
       }
     }
 
-    loadStats()
+    loadData()
 
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [profile])
 
   if (loading) {
     return <Loader />
@@ -115,6 +137,16 @@ export default function HrDashboard() {
           variant="info"
           onClick={() => navigate('/hrms/employees')}
         />
+      </div>
+
+      {/* Widgets Section */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
+        <UpcomingBirthdaysWidget days={30} userIds={assignedEmployeeIds} />
+        <EmployeePerformanceWidget userIds={assignedEmployeeIds} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
+        <AttendanceSummaryWidget userIds={assignedEmployeeIds} />
       </div>
     </div>
   )
