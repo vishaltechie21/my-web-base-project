@@ -351,53 +351,105 @@ export default function MissedCalls() {
     }).length
     : 0;
 
-  // Get active filter names for display
-  const activeFilterNames = useMemo(() => {
-    const filterNames: string[] = [];
+  // Get detailed active filter information for display
+  interface FilterDetail {
+    name: string;
+    subFilters?: string[];
+    operator?: 'include' | 'exclude';
+  }
+
+  const activeFilterDetails = useMemo(() => {
+    const filterDetails: FilterDetail[] = [];
     
     // Add search term if active
     if (filters.searchTerm && filters.searchTerm.trim()) {
-      filterNames.push('Search');
+      filterDetails.push({
+        name: 'Search',
+        subFilters: [filters.searchTerm.trim()],
+      });
     }
     
     // Add call type filter if not 'all'
     if (filters.callType !== 'all') {
-      filterNames.push('Call Type');
+      filterDetails.push({
+        name: 'Call Type',
+        subFilters: [filters.callType],
+      });
     }
     
     // Add agent filter if active
     if (filters.agentId) {
-      filterNames.push('Agent');
+      filterDetails.push({
+        name: 'Agent',
+        subFilters: [filters.agentId],
+      });
     }
     
     // Add lead filter if active
     if (filters.leadId) {
-      filterNames.push('Lead');
+      filterDetails.push({
+        name: 'Lead',
+        subFilters: [filters.leadId],
+      });
     }
     
-    // Add Zoho filter names
+    // Add Zoho filter details with sub-filters
     if (zohoFilters && zohoFilters.fieldFilters) {
       zohoFilters.fieldFilters.forEach((f: FieldFilter) => {
         let isActive = false;
+        let subFilters: string[] = [];
         
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0;
+          if (isActive) {
+            subFilters = f.value as string[];
+          }
         } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
           isActive = Boolean(f.value.from || f.value.to);
+          if (isActive) {
+            const dateParts: string[] = [];
+            if (f.value.from) {
+              dateParts.push(`From: ${f.value.from}`);
+            }
+            if (f.value.to) {
+              dateParts.push(`To: ${f.value.to}`);
+            }
+            subFilters = dateParts;
+          }
         } else if (f.type === 'number') {
           isActive = typeof f.value === 'number' && f.value > 0;
+          if (isActive && f.value !== null) {
+            subFilters = [f.value.toString()];
+          }
+        } else if (f.type === 'date') {
+          isActive = Boolean(f.value);
+          if (isActive && typeof f.value === 'string') {
+            subFilters = [f.value];
+          }
         } else {
           isActive = Boolean(f.value);
+          if (isActive && typeof f.value === 'string') {
+            subFilters = [f.value];
+          }
         }
         
         if (isActive) {
-          filterNames.push(f.label);
+          filterDetails.push({
+            name: f.label,
+            subFilters: subFilters.length > 0 ? subFilters : undefined,
+            operator: f.operator,
+          });
         }
       });
     }
     
-    return filterNames;
+    return filterDetails;
   }, [filters.searchTerm, filters.callType, filters.agentId, filters.leadId, zohoFilters]);
+
+  // Get active filter names for backward compatibility
+  const activeFilterNames = useMemo(() => {
+    return activeFilterDetails.map(f => f.name);
+  }, [activeFilterDetails]);
 
   // Pagination functions
   const goToFirstPage = () => setCurrentPage(1);
@@ -523,20 +575,58 @@ export default function MissedCalls() {
             {(activeZohoFiltersCount > 0 || filters.searchTerm || filters.callType !== 'all' || filters.agentId || filters.leadId) && (
               <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <div className="flex items-center">
-                    <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
-                      <i className="fas fa-filter text-white text-sm"></i>
+                  <div className="flex-1">
+                    <div className="flex items-center mb-2">
+                      <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
+                        <i className="fas fa-filter text-white text-sm"></i>
+                      </div>
+                      <div className="flex-1">
+                        <span className="text-primary font-semibold text-sm block">
+                          Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
+                        </span>
+                        <span className="text-primary font-medium text-sm">
+                          Showing {totalCallsCount} missed calls
+                        </span>
+                      </div>
                     </div>
-                    <div>
-                      <span className="text-primary font-semibold text-sm block">
-                        Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
-                      </span>
-                      <span className="text-primary font-medium text-sm">
-                        Showing {totalCallsCount} missed calls
-                      </span>
-                    </div>
+                    
+                    {/* Detailed Filter Information */}
+                    {activeFilterDetails.length > 0 && (
+                      <div className="ml-11 mt-2 space-y-2">
+                        {activeFilterDetails.map((filter, index) => (
+                          <div key={index} className="bg-white/60 rounded-md p-2 border border-primary/20">
+                            <div className="flex items-start gap-2">
+                              <span className="text-primary font-semibold text-xs flex-shrink-0">
+                                {filter.name}
+                                {filter.operator && (
+                                  <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${
+                                    filter.operator === 'include' 
+                                      ? 'bg-success/20 text-success-dark' 
+                                      : 'bg-error/20 text-error-dark'
+                                  }`}>
+                                    {filter.operator === 'include' ? 'Include' : 'Exclude'}
+                                  </span>
+                                )}
+                              </span>
+                              {filter.subFilters && filter.subFilters.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5 flex-1">
+                                  {filter.subFilters.map((subFilter, subIndex) => (
+                                    <span 
+                                      key={subIndex}
+                                      className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
+                                    >
+                                      {subFilter}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  <div className="flex items-center space-x-2">
+                  <div className="flex items-center space-x-2 sm:ml-4">
                     <button
                       onClick={() => handleExportFilteredResults('csv')}
                       className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"

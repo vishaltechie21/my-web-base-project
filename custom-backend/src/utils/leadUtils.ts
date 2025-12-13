@@ -15,9 +15,45 @@ export class LeadValidator {
     return cleaned.length >= 10 && cleaned.length <= 15;
   }
 
+  /**
+   * Clean and normalize phone number for duplicate checking
+   * Handles Indian phone number formats:
+   * - +919876543210 -> 9876543210
+   * - 919876543210 -> 9876543210
+   * - 09876543210 -> 9876543210
+   * - 9876543210 -> 9876543210
+   */
   static cleanPhone(phone: string | null | undefined): string | null {
     if (!phone) return null;
-    return phone.replace(/\D/g, '');
+    
+    // Remove all non-digit characters
+    let cleaned = phone.replace(/\D/g, '');
+    
+    if (!cleaned || cleaned.length === 0) return null;
+    
+    // Handle Indian phone numbers (country code 91)
+    // If number starts with 91 and has 12 digits, remove country code
+    if (cleaned.startsWith('91') && cleaned.length === 12) {
+      cleaned = cleaned.substring(2);
+    }
+    
+    // Remove leading 0 if present (for numbers like 09876543210)
+    if (cleaned.startsWith('0') && cleaned.length > 10) {
+      cleaned = cleaned.substring(1);
+    }
+    
+    // For Indian numbers, ensure we have exactly 10 digits
+    // If we have more than 10 digits, take the last 10
+    if (cleaned.length > 10) {
+      cleaned = cleaned.substring(cleaned.length - 10);
+    }
+    
+    // Return null if number is too short (less than 10 digits)
+    if (cleaned.length < 10) {
+      return null;
+    }
+    
+    return cleaned;
   }
 
   static validateRequired(field: string | null | undefined): boolean {

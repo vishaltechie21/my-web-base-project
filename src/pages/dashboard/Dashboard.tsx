@@ -34,7 +34,7 @@ export default function Dashboard() {
   const { data: dashboardData, loading, error, user } = useDashboardData()
   const { data: profile } = useProfile()
   const navigate = useNavigate()
-  
+
   // Helper to navigate with role-based routes
   const navigateTo = (path: string) => {
     navigate(getRoleBasedRoute(path, profile?.role))
@@ -70,6 +70,10 @@ export default function Dashboard() {
 
   // State for non-contacted leads count
   const [nonContactedLeadsCount, setNonContactedLeadsCount] = useState<number>(0)
+  // State for contacted leads count
+  const [contactedLeadsCount, setContactedLeadsCount] = useState<number>(0)
+  // State for other leads count (status other than Contacted and Not Contacted)
+  const [otherLeadsCount, setOtherLeadsCount] = useState<number>(0)
 
 
   // Load manager-specific data
@@ -139,7 +143,7 @@ export default function Dashboard() {
   useEffect(() => {
     if (user?.role === 'manager') {
       loadManagerData()
-      
+
       // Also query agent count directly for faster display
       const fetchAgentCount = async () => {
         try {
@@ -148,7 +152,7 @@ export default function Dashboard() {
             .select('id', { count: 'exact', head: true })
             .eq('parent_id', user.id)
             .eq('role', 'agent')
-          
+
           if (!error && count !== null) {
             setAgentCount(count)
           }
@@ -156,51 +160,93 @@ export default function Dashboard() {
           console.error('Error fetching agent count:', error)
         }
       }
-      
+
       fetchAgentCount()
     } else {
       setAgentCount(0)
     }
   }, [user, loadManagerData])
 
-  // Fetch non-contacted leads count for agent role
+  // Fetch lead counts for agent role (non-contacted, contacted, and other)
   useEffect(() => {
     let isMounted = true
 
-    const fetchNonContactedLeadsCount = async () => {
+    const fetchLeadCounts = async () => {
       if (!profile || profile.role !== 'agent') {
         setNonContactedLeadsCount(0)
+        setContactedLeadsCount(0)
+        setOtherLeadsCount(0)
         return
       }
 
       try {
-        // Build query for non-contacted leads
-        let query = supabase
+        // Fetch non-contacted leads count (exclude deals)
+        const { count: nonContactedCount, error: nonContactedError } = await supabase
           .from('leads')
           .select('id', { count: 'exact', head: true })
           .or('is_deal.is.null,is_deal.eq.false')
           .eq('assigned_to', profile.id)
           .eq('status', 'Not Contacted')
 
-        const { count, error } = await query
+        // Fetch contacted leads count (exclude deals)
+        const { count: contactedCount, error: contactedError } = await supabase
+          .from('leads')
+          .select('id', { count: 'exact', head: true })
+          .or('is_deal.is.null,is_deal.eq.false')
+          .eq('assigned_to', profile.id)
+          .eq('status', 'Contacted')
+
+        // Fetch other leads count (status other than Contacted and Not Contacted, exclude deals)
+        // Logic: is_deal is null or false, AND status is NOT "Contacted", AND status is NOT "Not Contacted"
+        // Since Supabase doesn't easily support "NOT IN", fetch all leads and filter in memory
+        const { data: allLeadsData, error: allLeadsError } = await supabase
+          .from('leads')
+          .select('id, status, is_deal')
+          .or('is_deal.is.null,is_deal.eq.false')
+          .eq('assigned_to', profile.id)
+
+        let otherCount = 0
+        if (!allLeadsError && allLeadsData) {
+          // Filter in memory: exclude "Contacted" and "Not Contacted" statuses
+          otherCount = allLeadsData.filter(lead => 
+            lead.status !== 'Contacted' && lead.status !== 'Not Contacted'
+          ).length
+        }
+        const otherError = allLeadsError
 
         if (!isMounted) return
 
-        if (error) {
-          console.error('Error fetching non-contacted leads count:', error)
+        if (nonContactedError) {
+          console.error('Error fetching non-contacted leads count:', nonContactedError)
           setNonContactedLeadsCount(0)
         } else {
-          setNonContactedLeadsCount(count || 0)
+          setNonContactedLeadsCount(nonContactedCount || 0)
+        }
+
+        if (contactedError) {
+          console.error('Error fetching contacted leads count:', contactedError)
+          setContactedLeadsCount(0)
+        } else {
+          setContactedLeadsCount(contactedCount || 0)
+        }
+
+        if (otherError) {
+          console.error('Error fetching other leads count:', otherError)
+          setOtherLeadsCount(0)
+        } else {
+          setOtherLeadsCount(otherCount || 0)
         }
       } catch (error) {
-        console.error('Error fetching non-contacted leads count:', error)
+        console.error('Error fetching lead counts:', error)
         if (isMounted) {
           setNonContactedLeadsCount(0)
+          setContactedLeadsCount(0)
+          setOtherLeadsCount(0)
         }
       }
     }
 
-    fetchNonContactedLeadsCount()
+    fetchLeadCounts()
 
     return () => {
       isMounted = false
@@ -288,7 +334,7 @@ export default function Dashboard() {
     )
   }
 
-  const { metrics, pipelineStages, recentTasks, recentLeads, teamMembers} = dashboardData
+  const { metrics, pipelineStages, recentTasks, recentLeads, teamMembers } = dashboardData
 
   return (
     <div className="mx-auto w-full max-w-7xl">
@@ -302,6 +348,13 @@ export default function Dashboard() {
             <h1 className="text-4xl font-bold text-neutral-800 mb-2">Dashboard</h1>
             <p className="text-neutral-600 text-lg">
               Welcome back, <span className="font-medium">{user?.name}</span> - {formatRoleLabel(user?.role || null)}
+              {metrics && (
+                <span className="ml-4 text-neutral-500">
+                  | Total  Leads: <span className="font-semibold text-neutral-700">{(metrics.leads.total + metrics.deals.total).toLocaleString()}</span>
+                  {' '}| Leads Converted in Deal: <span className="font-semibold text-neutral-700">{metrics.deals.total.toLocaleString()}</span>
+                  {' '}| Remaining Lead: <span className="font-semibold text-neutral-700">{metrics.leads.total.toLocaleString()}</span>
+                </span>
+              )}
             </p>
           </div>
         </div>
@@ -318,7 +371,24 @@ export default function Dashboard() {
               ? 'sm:grid-cols-2 lg:grid-cols-4'
               : 'sm:grid-cols-1 lg:grid-cols-2'
         }`}>
-        {getMetricsCards(user?.role, metrics, navigate, recentTasks, recentLeads, managerTeamMembers, managerConversionRate, pipelineAnalyticsData, teamMembers, activeCard, setActiveCard, agentCount, profile, nonContactedLeadsCount)}
+        {getMetricsCards({
+          userRole: user?.role,
+          metrics,
+          navigate,
+          recentTasks,
+          recentLeads,
+          managerTeamMembers,
+          managerConversionRate,
+          pipelineAnalyticsData,
+          teamMembers,
+          activeCard,
+          setActiveCard,
+          agentCount,
+          profile,
+          nonContactedLeadsCount,
+          contactedLeadsCount,
+          otherLeadsCount
+        })}
       </div>
 
       {/* Main Content Grid */}
@@ -433,19 +503,19 @@ function StatCard({ title, value, icon, onClick, isActive }: {
   return (
     <div
       className={`bg-background-secondary p-6 rounded-lg shadow-lg border transition-all duration-200 ${isActive
-          ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-          : onClick
-            ? 'cursor-pointer hover:shadow-xl hover:border-primary-200'
-            : ''
+        ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+        : onClick
+          ? 'cursor-pointer hover:shadow-xl hover:border-primary-200'
+          : ''
         }`}
       onClick={onClick}
     >
       <div className="flex items-center">
         <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
           {isImageIcon ? (
-            <img 
-              src={icon.startsWith('/') ? icon : `/${icon}`} 
-              alt={title} 
+            <img
+              src={icon.startsWith('/') ? icon : `/${icon}`}
+              alt={title}
               className="w-6 h-6 object-contain"
             />
           ) : (
@@ -687,11 +757,11 @@ function TeamMembersList({ members, navigate }: {
   // Group members by role and build hierarchy
   const managers = members.filter(m => m.role === 'manager')
   const agents = members.filter(m => m.role === 'agent')
-  
+
   // State for collapsed managers - start with all managers collapsed by default
   const [collapsedManagers, setCollapsedManagers] = useState<Set<string>>(new Set())
   const [initialized, setInitialized] = useState(false)
-  
+
   // Initialize collapsed state with all manager IDs on mount
   useEffect(() => {
     if (!initialized && managers.length > 0) {
@@ -886,17 +956,17 @@ function TeamMembersList({ members, navigate }: {
   )
 }
 
-function RecentLeadsList({ leads, navigate, showMoreButton = false, profile }: { 
-  leads: Array<{ 
-    id: string; 
-    full_name: string | null; 
-    email: string | null; 
-    status: string | null; 
+function RecentLeadsList({ leads, navigate, showMoreButton = false, profile }: {
+  leads: Array<{
+    id: string;
+    full_name: string | null;
+    email: string | null;
+    status: string | null;
     created_at: string;
     lead_source?: string | null;
     subsource?: string | null;
     assigned_user?: { id: string; name: string; email: string } | null;
-  }>, 
+  }>,
   navigate?: (path: string) => void;
   showMoreButton?: boolean;
   profile?: CrmUserProfile | null;
@@ -1104,21 +1174,47 @@ function TeamLeadsList({ leads, navigate }: { leads: Array<{ id: string; full_na
   )
 }
 
-function getMetricsCards(userRole: string | null | undefined, metrics: DashboardMetrics, navigate: (path: string) => void, recentTasks?: DashboardTask[], recentLeads?: LeadRow[], managerTeamMembers?: TeamMemberWithPerformance[],
-  managerConversionRate?: number,
-  pipelineAnalyticsData?: PipelineAnalyticsData[],
-  teamMembers?: UserRow[],
-  activeCard?: string | null,
-  setActiveCard?: (card: string | null) => void,
-  agentCount?: number,
-  profile?: CrmUserProfile | null,
-  nonContactedLeadsCount?: number) {
+function getMetricsCards({
+  userRole,
+  metrics,
+  navigate,
+  recentTasks,
+  recentLeads,
+  managerTeamMembers,
+  managerConversionRate,
+  pipelineAnalyticsData,
+  teamMembers,
+  activeCard,
+  setActiveCard,
+  agentCount,
+  profile,
+  nonContactedLeadsCount,
+  contactedLeadsCount,
+  otherLeadsCount
+}: {
+  userRole: string | null | undefined;
+  metrics: DashboardMetrics;
+  navigate: (path: string) => void;
+  recentTasks?: DashboardTask[];
+  recentLeads?: LeadRow[];
+  managerTeamMembers?: TeamMemberWithPerformance[];
+  managerConversionRate?: number;
+  pipelineAnalyticsData?: PipelineAnalyticsData[];
+  teamMembers?: UserRow[];
+  activeCard?: string | null;
+  setActiveCard?: (card: string | null) => void;
+  agentCount?: number;
+  profile?: CrmUserProfile | null;
+  nonContactedLeadsCount?: number;
+  contactedLeadsCount?: number;
+  otherLeadsCount?: number;
+}) {
   
   // Helper to navigate with role-based routes
   const navigateTo = (path: string) => {
     navigate(getRoleBasedRoute(path, profile?.role))
   }
-  
+
   switch (userRole) {
     case 'administrator':
       return (
@@ -1231,7 +1327,7 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             icon="/total-agents.svg"
             onClick={() => {
               setActiveCard?.('agents')
-              navigateTo('/manager/my-team')
+              navigate('/organization/team')
             }}
             isActive={activeCard === 'agents'}
           />
@@ -1253,18 +1349,8 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
             isActive={activeCard === 'all-leads'}
           />
           <StatCard
-            title="Deals"
-            value={metrics.deals.total.toLocaleString()}
-            icon="fas fa-handshake"
-            onClick={() => {
-              setActiveCard?.('deals')
-              navigateTo('/deals')
-            }}
-            isActive={activeCard === 'deals'}
-          />
-          <StatCard
             title="Contacted Leads"
-            value={(recentLeads?.filter(lead => lead.status === 'Contacted').length || 0).toLocaleString()}
+            value={(contactedLeadsCount || 0).toLocaleString()}
             icon="fas fa-phone"
             onClick={() => {
               setActiveCard?.('contacted-leads')
@@ -1281,6 +1367,16 @@ function getMetricsCards(userRole: string | null | undefined, metrics: Dashboard
               navigateTo('/leads?status=Not Contacted')
             }}
             isActive={activeCard === 'uncontacted-leads'}
+          />
+          <StatCard
+            title="All Deals"
+            value={metrics.deals.total.toLocaleString()}
+            icon="fas fa-handshake"
+            onClick={() => {
+              setActiveCard?.('deals')
+              navigateTo('/deals')
+            }}
+            isActive={activeCard === 'deals'}
           />
         </>
       )
@@ -1342,17 +1438,17 @@ function getRoleSpecificSections(
                   <p className="text-sm text-neutral-600 mt-1">Latest 10 leads from your organization</p>
                 </div>
                 <div>
-                  <RecentLeadsList 
-                    leads={recentLeads.map(lead => ({ 
-                      id: lead.id, 
-                      full_name: lead.full_name, 
-                      email: lead.email, 
-                      status: lead.status, 
+                  <RecentLeadsList
+                    leads={recentLeads.map(lead => ({
+                      id: lead.id,
+                      full_name: lead.full_name,
+                      email: lead.email,
+                      status: lead.status,
                       created_at: lead.created_at,
                       lead_source: lead.lead_source,
                       subsource: lead.subsource,
                       assigned_user: (lead as any).assigned_user || null
-                    }))} 
+                    }))}
                     navigate={navigate}
                     showMoreButton={true}
                     profile={profile}

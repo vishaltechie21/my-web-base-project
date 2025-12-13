@@ -24,6 +24,8 @@ interface PlatformConfigModalProps {
     platform_name: string;
     platform_url: string;
     rule_id: string | null;
+    encryption_key: string;
+    profile_id: string;
   } | null;
 }
 
@@ -61,6 +63,8 @@ export default function PlatformConfigModal({
   const { data: profile } = useProfile();
   const [platformNameValue, setPlatformNameValue] = useState<string>(platformName);
   const [platformUrl, setPlatformUrl] = useState('');
+  const [encryptionKey, setEncryptionKey] = useState('');
+  const [profileId, setProfileId] = useState('');
   const [selectedRuleId, setSelectedRuleId] = useState<string>('');
   const [rules, setRules] = useState<AssignmentRule[]>([]);
   const [loading, setLoading] = useState(false);
@@ -79,10 +83,14 @@ export default function PlatformConfigModal({
         setPlatformNameValue(platform.platform_name);
         setPlatformUrl(platform.platform_url);
         setSelectedRuleId(platform.rule_id || '');
+        setEncryptionKey(platform.encryption_key || '');
+        setProfileId(platform.profile_id || '');
       } else {
         setPlatformNameValue(platformName);
-        setPlatformUrl('');
+        setPlatformUrl(platformName === 'Housing.com' ? 'https://pahal.housing.com/api/v0/get-builder-leads' : '');
         setSelectedRuleId('');
+        setEncryptionKey('');
+        setProfileId('');
       }
       setError(null);
       setFormFieldsResult(null);
@@ -93,7 +101,7 @@ export default function PlatformConfigModal({
   const loadRules = async () => {
     // Get organization ID from profile
     const organizationId = profile?.role === 'organization' ? profile.id : profile?.organization_id;
-    
+
     if (!organizationId) {
       setRulesLoading(false);
       return;
@@ -378,38 +386,110 @@ export default function PlatformConfigModal({
       return;
     }
 
+    // Get organization ID
+    const organizationId = profile?.role === 'organization' ? profile.id : profile?.organization_id;
+    if (!organizationId) {
+      setError('Organization ID not found. Please refresh the page and try again.');
+      return;
+    }
+
     setLoading(true);
 
     try {
-      // TODO: Implement actual save functionality when backend is ready
-      // For now, just close the modal and show info message
-      onSave();
-      onClose();
+      const configData: any = {
+        platform_name: platformNameValue.trim(),
+        platform_url: platformUrl.trim(),
+        rule_id: selectedRuleId || null,
+        organization_id: organizationId,
+        encryption_key: encryptionKey.trim(),
+        profile_id: profileId.trim(),
+        updated_at: new Date().toISOString(),
+      };
 
-      // Show popup after modal closes
-      setTimeout(async () => {
+      // Trigger retroactive assignment for Housing.com if rule is selected
+      // We do this concurrently with the DB update/UI feedback
+      if (platformNameValue === 'Housing.com' && selectedRuleId && organizationId) {
+        fetch(`${API_BASE_URL}/api/housing/apply-rule`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            organizationId,
+            ruleId: selectedRuleId
+          })
+        })
+          .then(res => res.json())
+          .then(data => {
+            console.log('Retroactive assignment triggered:', data);
+          })
+          .catch(err => {
+            console.error('Error triggering retroactive assignment:', err);
+          });
+      }
+
+      if (platform) {
+        // Update existing configuration
+        const updateData = {
+          platform_name: configData.platform_name,
+          platform_url: configData.platform_url,
+          rule_id: configData.rule_id,
+          encryption_key: configData.encryption_key,
+          profile_id: configData.profile_id,
+          updated_at: configData.updated_at,
+        };
+
+        const { error: updateError } = await supabase
+          .from('housing_configs')
+          .update(updateData)
+          .eq('id', platform.id);
+
+        if (updateError) throw updateError;
+
         await Swal.fire({
-          title: 'Configuration Saved',
-          text: 'Please contact your integration team to complete the setup process.',
-          icon: 'info',
+          title: 'Configuration Updated!',
+          text: `${platformName} configuration has been updated successfully.`,
+          icon: 'success',
           confirmButtonText: 'OK',
           confirmButtonColor: '#2d65bc',
-          didOpen: () => {
-            // Ensure SweetAlert appears above everything
-            const container = document.querySelector('.swal2-container') as HTMLElement;
-            if (container) {
-              container.style.zIndex = '10001';
-            }
-            // Also set backdrop z-index higher
-            const backdrop = document.querySelector('.swal2-backdrop-show') as HTMLElement;
-            if (backdrop) {
-              backdrop.style.zIndex = '10000';
-            }
-          }
         });
-      }, 300);
+      } else {
+        // Create new configuration
+        // For new configs, encryption_key and profile_id are required
+        // These should be provided separately or via a different flow
+        // For now, we'll create with empty values and user can update later
+        const { error: insertError } = await supabase
+          .from('housing_configs')
+          .insert({
+            ...configData,
+            is_active: true,
+            created_at: new Date().toISOString(),
+          });
+
+        if (insertError) throw insertError;
+
+        await Swal.fire({
+          title: 'Configuration Created!',
+          text: `${platformName} configuration has been created. Please add Encryption Key and Profile ID to complete the setup.`,
+          icon: 'success',
+          confirmButtonText: 'OK',
+          confirmButtonColor: '#2d65bc',
+        });
+      }
+
+      // Call onSave callback to refresh data
+      onSave();
+      onClose();
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to save platform configuration');
+      console.error('Error saving platform configuration:', err);
+      const errorMessage = err instanceof Error ? err.message : 'Failed to save platform configuration';
+      setError(errorMessage);
+
+      await Swal.fire({
+        title: 'Error',
+        text: errorMessage,
+        icon: 'error',
+        confirmButtonText: 'OK',
+        confirmButtonColor: '#2d65bc',
+      });
     } finally {
       setLoading(false);
     }
@@ -438,7 +518,7 @@ export default function PlatformConfigModal({
   const platformIcon = platformName === 'Housing.com' ? 'fas fa-home' : 'fas fa-building';
 
   return (
-    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[9999] p-4">
+    <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[1050] p-4">
       {/* Backdrop */}
       <div
         className="absolute inset-0"
@@ -513,28 +593,81 @@ export default function PlatformConfigModal({
                 required
                 disabled={loading}
               />
-              <button
-                type="button"
-                onClick={handleCheckFields}
-                disabled={loading || checkingFields || !platformUrl.trim()}
-                className="px-4 py-2 bg-info text-white rounded-lg hover:bg-info-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
-              >
-                {checkingFields ? (
-                  <>
-                    <i className="fas fa-spinner fa-spin mr-2"></i>
-                    Checking...
-                  </>
-                ) : (
-                  <>
-                    <i className="fas fa-search mr-2"></i>
-                    Check Fields
-                  </>
-                )}
-              </button>
+              {platformName !== 'Housing.com' && (
+                <button
+                  type="button"
+                  onClick={handleCheckFields}
+                  disabled={loading || checkingFields || !platformUrl.trim()}
+                  className="px-4 py-2 bg-info text-white rounded-lg hover:bg-info-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                >
+                  {checkingFields ? (
+                    <>
+                      <i className="fas fa-spinner fa-spin mr-2"></i>
+                      Checking...
+                    </>
+                  ) : (
+                    <>
+                      <i className="fas fa-search mr-2"></i>
+                      Check Fields
+                    </>
+                  )}
+                </button>
+              )}
             </div>
             <p className="mt-1 text-sm text-neutral-500">
               Enter the full URL or path where leads originate from
             </p>
+
+            {/* Housing.com Specific Credentials */}
+            {platformName === 'Housing.com' && (
+              <div className="bg-primary-50 p-4 rounded-lg mt-4 mb-2 border border-primary-100">
+                <h3 className="text-sm font-semibold text-primary-dark mb-4 border-b border-primary-200 pb-2">
+                  API Credentials
+                </h3>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                  {/* Profile ID */}
+                  <div>
+                    <label htmlFor="profile-id" className="block text-sm font-medium text-neutral-700 mb-2">
+                      Profile ID <span className="text-error">*</span>
+                    </label>
+                    <input
+                      id="profile-id"
+                      type="text"
+                      value={profileId}
+                      onChange={(e) => setProfileId(e.target.value)}
+                      className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                      placeholder="e.g., your-profile-id"
+                      required={platformName === 'Housing.com'}
+                      disabled={loading}
+                    />
+                  </div>
+
+                  {/* Encryption Key */}
+                  <div>
+                    <label htmlFor="encryption-key" className="block text-sm font-medium text-neutral-700 mb-2">
+                      Encryption Key <span className="text-error">*</span>
+                    </label>
+                    <div className="relative">
+                      <input
+                        id="encryption-key"
+                        type="password"
+                        value={encryptionKey}
+                        onChange={(e) => setEncryptionKey(e.target.value)}
+                        className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                        placeholder="e.g., your-encryption-key"
+                        required={platformName === 'Housing.com'}
+                        disabled={loading}
+                      />
+                    </div>
+                  </div>
+                </div>
+                <p className="mt-3 text-xs text-neutral-600">
+                  <i className="fas fa-info-circle mr-1"></i>
+                  These credentials are provided by Housing.com and are required to fetch leads via their API.
+                </p>
+              </div>
+            )}
 
             {/* Form Fields Results */}
             {formFieldsError && (
@@ -627,6 +760,43 @@ export default function PlatformConfigModal({
             </p>
           </div>
 
+          {/* Duplicate Prevention Info - Only for Housing.com */}
+          {platformName === 'Housing.com' && (
+            <div className="mb-6 p-4 bg-success/10 border border-success/20 rounded-lg">
+              <div className="flex items-start">
+                <i className="fas fa-shield-alt text-success text-lg mr-3 mt-0.5"></i>
+                <div className="flex-1">
+                  <h3 className="text-sm font-semibold text-neutral-900 mb-2">
+                    Duplicate Prevention Enabled
+                  </h3>
+                  <p className="text-xs text-neutral-700 mb-3">
+                    The system automatically prevents duplicate leads from Housing.com using multiple detection methods:
+                  </p>
+                  <ul className="text-xs text-neutral-700 space-y-1.5 mb-3 ml-4">
+                    <li className="flex items-start">
+                      <i className="fas fa-check-circle text-success mr-2 mt-0.5 text-xs"></i>
+                      <span><strong>Housing.com Lead ID:</strong> Primary duplicate detection method</span>
+                    </li>
+                    <li className="flex items-start">
+                      <i className="fas fa-check-circle text-success mr-2 mt-0.5 text-xs"></i>
+                      <span><strong>Phone Number:</strong> Checks for same phone within same organization (last 90 days)</span>
+                    </li>
+                    <li className="flex items-start">
+                      <i className="fas fa-check-circle text-success mr-2 mt-0.5 text-xs"></i>
+                      <span><strong>Email Address:</strong> Checks for same email within same organization (last 90 days)</span>
+                    </li>
+                  </ul>
+                  <div className="mt-3 pt-3 border-t border-success/20">
+                    <p className="text-xs text-neutral-600">
+                      <i className="fas fa-info-circle mr-1.5 text-info"></i>
+                      <strong>Note:</strong> Leads are fetched from 48-96 hours ago (older than 48 hours). Duplicate checks are scoped to your organization to avoid false positives.
+                    </p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
           {/* Actions */}
           <div className="flex space-x-3 pt-4 border-t border-neutral-200">
             <button
@@ -660,4 +830,3 @@ export default function PlatformConfigModal({
     </div>
   );
 }
-

@@ -110,6 +110,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
   const [hrAdminOpen, setHrAdminOpen] = useState(false)
   const [hrWorkforceOpen, setHrWorkforceOpen] = useState(false)
   const [boardingOpen, setBoardingOpen] = useState(false)
+  const [documentsOpen, setDocumentsOpen] = useState(false)
 
   const isAdministrator = profile?.role === 'administrator'
   const isOrganization = profile?.role === 'organization'
@@ -151,12 +152,12 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
       {/* HRMS Dashboard - Always visible */}
       <div>
         <div className={`space-y-2 ${collapsed ? 'items-center' : ''}`}>
-          <NavItem 
-            to="/hrms" 
-            icon={<i className="fas fa-chart-pie" aria-hidden></i>} 
-            label="Dashboard" 
-            onClick={onNavigate} 
-            collapsed={collapsed} 
+          <NavItem
+            to="/hrms"
+            icon={<i className="fas fa-chart-pie" aria-hidden></i>}
+            label="Dashboard"
+            onClick={onNavigate}
+            collapsed={collapsed}
             end={true}
           />
         </div>
@@ -165,11 +166,11 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
       {/* Employees - Permission controlled */}
       {showEmployees && (
         <div>
-          <NavItem 
-            to="/hrms/employees" 
-            icon={<i className="fas fa-users" aria-hidden></i>} 
-            label="Employees" 
-            onClick={onNavigate} 
+          <NavItem
+            to="/hrms/employees"
+            icon={<i className="fas fa-users" aria-hidden></i>}
+            label="Employees"
+            onClick={onNavigate}
             collapsed={collapsed}
           />
         </div>
@@ -209,11 +210,11 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
               )}
             </>
           ) : (
-            <NavItem 
-              to="/hrms/attendance" 
-              icon={<i className="fas fa-calendar-check" aria-hidden></i>} 
-              label="Attendance" 
-              onClick={onNavigate} 
+            <NavItem
+              to="/hrms/attendance"
+              icon={<i className="fas fa-calendar-check" aria-hidden></i>}
+              label="Attendance"
+              onClick={onNavigate}
               collapsed={collapsed}
             />
           )}
@@ -223,11 +224,11 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
       {/* Leaves - Permission controlled */}
       {showLeaves && (
         <div>
-          <NavItem 
-            to={isHr ? '/hr/leaves' : '/hrms/leaves'} 
-            icon={<i className="fas fa-calendar-times" aria-hidden></i>} 
-            label="Leaves" 
-            onClick={onNavigate} 
+          <NavItem
+            to={isHr ? '/hr/leaves' : '/hrms/leaves'}
+            icon={<i className="fas fa-calendar-times" aria-hidden></i>}
+            label="Leaves"
+            onClick={onNavigate}
             collapsed={collapsed}
           />
         </div>
@@ -236,37 +237,64 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
       {/* Performance - Permission controlled */}
       {showPerformance && (
         <div>
-          <NavItem 
-            to="/hrms/performance" 
-            icon={<i className="fas fa-chart-line" aria-hidden></i>} 
-            label="Performance" 
-            onClick={onNavigate} 
+          <NavItem
+            to="/hrms/performance"
+            icon={<i className="fas fa-chart-line" aria-hidden></i>}
+            label="Performance"
+            onClick={onNavigate}
             collapsed={collapsed}
           />
         </div>
       )}
 
-      {/* Documents - Permission controlled */}
+      {/* Documents - Permission controlled with dropdown */}
       {showDocuments && (
         <div>
-          <NavItem 
-            to="/hrms/documents" 
-            icon={<i className="fas fa-file" aria-hidden></i>} 
-            label="Documents" 
-            onClick={onNavigate} 
-            collapsed={collapsed}
-          />
+          {/* For employees (other role), agents, and managers, show simple Documents link */}
+          {(isOther || isAgent || isManager) ? (
+            <NavItem
+              to="/hrms/documents"
+              icon={<i className="fas fa-file" aria-hidden></i>}
+              label="Documents"
+              onClick={onNavigate}
+              collapsed={collapsed}
+            />
+          ) : (
+            <>
+              <SectionHeader
+                title="Documents"
+                icon={<i className="fas fa-file" aria-hidden></i>}
+                isOpen={documentsOpen}
+                onClick={() => setDocumentsOpen(!documentsOpen)}
+                collapsed={collapsed}
+              />
+              {!collapsed && documentsOpen && (
+                <div className="pl-6 space-y-2 mt-2">
+                  {/* Manage Documents - Only for Organization and HR */}
+                  {(isOrganization || isHr) && canManageDocuments && (
+                    <NavItem
+                      to="/hrms/ManageDocuments"
+                      icon={<i className="fas fa-folder-open" aria-hidden></i>}
+                      label="Manage Documents"
+                      onClick={onNavigate}
+                      collapsed={collapsed}
+                    />
+                  )}
+                </div>
+              )}
+            </>
+          )}
         </div>
       )}
 
       {/* Tasks - Permission controlled */}
       {showTasks && (
         <div>
-          <NavItem 
-            to="/hrms/tasks" 
-            icon={<i className="fas fa-tasks" aria-hidden></i>} 
-            label="Tasks" 
-            onClick={onNavigate} 
+          <NavItem
+            to="/hrms/tasks"
+            icon={<i className="fas fa-tasks" aria-hidden></i>}
+            label="Tasks"
+            onClick={onNavigate}
             collapsed={collapsed}
           />
         </div>
@@ -347,20 +375,20 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
           {!collapsed && integrationsOpen && (
             <div className="mt-2 space-y-2 pl-6">
               {showBiometricIntegration && (
-                <NavItem 
-                  to="/hrms/biometric" 
-                  icon={<i className="fas fa-fingerprint" aria-hidden></i>} 
-                  label="Bio Integration" 
-                  onClick={onNavigate} 
+                <NavItem
+                  to="/hrms/biometric"
+                  icon={<i className="fas fa-fingerprint" aria-hidden></i>}
+                  label="Bio Integration"
+                  onClick={onNavigate}
                   collapsed={collapsed}
                 />
               )}
               {showPayrollIntegration && (
-                <NavItem 
-                  to="/hrms/payroll" 
-                  icon={<i className="fas fa-dollar-sign" aria-hidden></i>} 
-                  label="Payroll Integration" 
-                  onClick={onNavigate} 
+                <NavItem
+                  to="/hrms/payroll"
+                  icon={<i className="fas fa-dollar-sign" aria-hidden></i>}
+                  label="Payroll Integration"
+                  onClick={onNavigate}
                   collapsed={collapsed}
                 />
               )}
