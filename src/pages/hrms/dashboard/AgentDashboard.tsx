@@ -280,13 +280,13 @@ export default function AgentDashboard() {
               <div 
                 key={doc.id} 
                 className="bg-white p-4 rounded-lg border flex items-center justify-between cursor-pointer hover:shadow-md transition-shadow"
-                onClick={() => navigate('/hrms/documents')}
+                onClick={() => navigate('/hrms/ManageDocuments')}
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault()
-                    navigate('/hrms/documents')
+                    navigate('/hrms/ManageDocuments')
                   }
                 }}
               >

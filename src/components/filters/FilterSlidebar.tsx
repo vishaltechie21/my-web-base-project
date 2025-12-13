@@ -92,12 +92,12 @@ export default function ZohoStyleFilterPanel({
 
   // Normalize entity type for filter logic (variant types use same filters as their base types)
   const normalizedEntityType = entityType === 'deals-won' || entityType === 'deals-lost' || entityType === 'deals-reopen'
-    ? 'deals' 
-    : entityType === 'activities-closed' 
-    ? 'activities' 
-    : entityType === 'calls-all' || entityType === 'calls-missed' || entityType === 'calls-completed'
-    ? 'calls'
-    : entityType
+    ? 'deals'
+    : entityType === 'activities-closed'
+      ? 'activities'
+      : entityType === 'calls-all' || entityType === 'calls-missed' || entityType === 'calls-completed'
+        ? 'calls'
+        : entityType
 
   // Function to merge saved filters with new filter structure
   const mergeSavedFilters = (newFilters: FieldFilter[]): FieldFilter[] => {
@@ -126,8 +126,8 @@ export default function ZohoStyleFilterPanel({
               ? newFilter.operator
               : (savedFilter.operator || newFilter.operator),
             // Update options if they're different (for dynamic options like agents, organizations)
-            options: newFilter.options && newFilter.options.length > 0 
-              ? newFilter.options 
+            options: newFilter.options && newFilter.options.length > 0
+              ? newFilter.options
               : savedFilter.options || newFilter.options
           }
         }
@@ -521,12 +521,12 @@ export default function ZohoStyleFilterPanel({
         const soldToSet = new Set<string>()
         const holdBySet = new Set<string>()
 
-        ;(data || []).forEach(item => {
-          if (item.plot_size) sizeSet.add(item.plot_size)
-          if (item.sold_by) soldBySet.add(item.sold_by)
-          if (item.sold_to) soldToSet.add(item.sold_to)
-          if (item.hold_by) holdBySet.add(item.hold_by)
-        })
+          ; (data || []).forEach(item => {
+            if (item.plot_size) sizeSet.add(item.plot_size)
+            if (item.sold_by) soldBySet.add(item.sold_by)
+            if (item.sold_to) soldToSet.add(item.sold_to)
+            if (item.hold_by) holdBySet.add(item.hold_by)
+          })
 
         const sortStrings = (values: Set<string>) => Array.from(values).sort((a, b) => a.localeCompare(b))
 
@@ -1041,14 +1041,14 @@ export default function ZohoStyleFilterPanel({
     } else if (normalizedEntityType === 'inventory') {
       const filters: FieldFilter[] = [
         {
-        id: 'plot_status',
-        field: 'status',
-        label: 'Unit Status',
-        type: 'multiselect',
-        operator: 'include',
-        value: [],
-        options: ['Available', 'Hold', 'Strong Hold', 'Sold'],
-        active: false
+          id: 'plot_status',
+          field: 'status',
+          label: 'Unit Status',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['Available', 'Hold', 'Strong Hold', 'Sold'],
+          active: false
         },
         {
           id: 'plot_size',
@@ -1133,15 +1133,6 @@ export default function ZohoStyleFilterPanel({
           value: [],
           options: ['biometric', 'manual', 'mobile_app'],
           active: false
-        },
-        {
-          id: 'date_range',
-          field: 'date',
-          label: 'Date Range',
-          type: 'daterange',
-          operator: 'include',
-          value: { from: '', to: '' },
-          active: false
         }
       ]
       return filters
@@ -1165,15 +1156,6 @@ export default function ZohoStyleFilterPanel({
           operator: 'include',
           value: [],
           options: ['offer_letter', 'id_proof', 'address_proof', 'experience_certificate', 'salary_slip', 'policy', 'other'],
-          active: false
-        },
-        {
-          id: 'date_range',
-          field: 'created_at',
-          label: 'Date Range',
-          type: 'daterange',
-          operator: 'include',
-          value: { from: '', to: '' },
           active: false
         }
       ]
@@ -1208,15 +1190,6 @@ export default function ZohoStyleFilterPanel({
           operator: 'include',
           value: [],
           options: ['active', 'inactive', 'suspended'],
-          active: false
-        },
-        {
-          id: 'date_range',
-          field: 'created_at',
-          label: 'Date Range',
-          type: 'daterange',
-          operator: 'include',
-          value: { from: '', to: '' },
           active: false
         }
       ]
@@ -1278,6 +1251,18 @@ export default function ZohoStyleFilterPanel({
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agents, entityType])
+
+  // Update fieldFilters when agents are loaded for employees
+  useEffect(() => {
+    if (normalizedEntityType === 'employees' && agents.length > 0) {
+      // Always update fieldFilters for employees when agents change
+      // This ensures employee options are populated
+      const newFilters = getFieldFilters()
+      const mergedFilters = mergeSavedFilters(newFilters)
+      setFieldFilters(mergedFilters)
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [agents, normalizedEntityType])
 
   // Update filters when inventory-specific data loads
   useEffect(() => {
@@ -1548,11 +1533,8 @@ export default function ZohoStyleFilterPanel({
     }
 
     onClearFilters()
-    
-    // Close the sidebar when resetting filters
-    if (onClose) {
-      onClose()
-    }
+
+    // Keep the sidebar open when clearing filters so users can apply new ones
   }
 
   // Click outside detection to close sidebar
@@ -1561,7 +1543,7 @@ export default function ZohoStyleFilterPanel({
 
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as HTMLElement
-      
+
       // Check if click is on the filter toggle button or its children
       let element = target
       while (element) {
@@ -1570,12 +1552,12 @@ export default function ZohoStyleFilterPanel({
         }
         element = element.parentElement as HTMLElement
       }
-      
+
       // Check if click is inside the sidebar component
       if (sidebarRef.current && sidebarRef.current.contains(target as Node)) {
         return
       }
-      
+
       // Check if click is inside the wrapper div (parent of sidebar)
       // The wrapper div is a sibling of the main content, so we need to check parent elements
       element = target
@@ -1589,7 +1571,7 @@ export default function ZohoStyleFilterPanel({
         }
         element = element.parentElement as HTMLElement
       }
-      
+
       // Click is outside both the sidebar and its wrapper, so close it
       onClose()
     }
@@ -1693,9 +1675,8 @@ export default function ZohoStyleFilterPanel({
                 <div className="inline-flex rounded-lg border border-neutral-200 overflow-hidden">
                   <button
                     type="button"
-                    className={`px-4 py-2 text-xs font-semibold transition-colors duration-200 ${
-                      blockScopeMode === 'all' ? 'bg-primary text-white' : 'text-neutral-600 hover:bg-neutral-100'
-                    }`}
+                    className={`px-4 py-2 text-xs font-semibold transition-colors duration-200 ${blockScopeMode === 'all' ? 'bg-primary text-white' : 'text-neutral-600 hover:bg-neutral-100'
+                      }`}
                     onClick={() => handleBlockScopeChange('all')}
                   >
                     <i className="fas fa-layer-group mr-2"></i>
@@ -1703,9 +1684,8 @@ export default function ZohoStyleFilterPanel({
                   </button>
                   <button
                     type="button"
-                    className={`px-4 py-2 text-xs font-semibold transition-colors duration-200 ${
-                      blockScopeMode === 'specific' ? 'bg-primary text-white' : 'text-neutral-600 hover:bg-neutral-100'
-                    }`}
+                    className={`px-4 py-2 text-xs font-semibold transition-colors duration-200 ${blockScopeMode === 'specific' ? 'bg-primary text-white' : 'text-neutral-600 hover:bg-neutral-100'
+                      }`}
                     onClick={() => handleBlockScopeChange('specific')}
                   >
                     <i className="fas fa-th-large mr-2"></i>

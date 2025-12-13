@@ -194,6 +194,7 @@ export default function EmployeeProfile() {
               inputOptions: {
                 active: 'Active',
                 inactive: 'Inactive',
+                suspended: 'Suspended',
                 terminated: 'Terminated'
               },
               inputValue: employee.status || 'active',
@@ -207,21 +208,51 @@ export default function EmployeeProfile() {
             }
 
             try {
+              // Map status values correctly:
+              // - status field uses crm_user_status enum: 'active', 'inactive', 'suspended'
+              // - employment_status field uses employment_status enum: 'active', 'on_leave', 'terminated', 'resigned'
+              let statusValue: 'active' | 'inactive' | 'suspended' = 'active'
+              let employmentStatusValue: 'active' | 'on_leave' | 'terminated' | 'resigned' = 'active'
+
+              if (newStatus === 'terminated') {
+                // For terminated, set status to 'inactive' and employment_status to 'terminated'
+                statusValue = 'inactive'
+                employmentStatusValue = 'terminated'
+              } else if (newStatus === 'suspended') {
+                // For suspended, set status to 'suspended' and employment_status to 'active' (still employed)
+                statusValue = 'suspended'
+                employmentStatusValue = 'active'
+              } else if (newStatus === 'active') {
+                // For active, use 'active' for both
+                statusValue = 'active'
+                employmentStatusValue = 'active'
+              } else if (newStatus === 'inactive') {
+                // For inactive, set status to 'inactive' and employment_status to 'resigned'
+                statusValue = 'inactive'
+                employmentStatusValue = 'resigned'
+              }
+
               const { error } = await supabase
                 .from('users')
-                .update({ status: newStatus, employment_status: newStatus })
+                .update({ 
+                  status: statusValue, 
+                  employment_status: employmentStatusValue,
+                  updated_at: new Date().toISOString()
+                })
                 .eq('id', employee.id)
 
               if (error) {
+                console.error('Error updating employee status:', error)
                 throw error
               }
 
-              setEmployee((prev) => (prev ? { ...prev, status: newStatus } : prev))
+              // Update local state with the correct values
+              setEmployee((prev) => (prev ? { ...prev, status: statusValue as 'active' | 'inactive' | 'suspended' } : prev))
               setEmployeeData((prev) =>
                 prev
                   ? {
                       ...prev,
-                      employment_status: newStatus
+                      employment_status: employmentStatusValue as 'active' | 'on_leave' | 'terminated' | 'resigned'
                     }
                   : prev
               )
