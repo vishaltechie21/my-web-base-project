@@ -12,6 +12,7 @@ import type { FilterGroup } from '../../types/filter'
 import { useDebounce } from '../../hooks/useDebounce'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar'
+import { API_BASE_URL } from '../../api'
 
 type LeadRow = Database['public']['Tables']['leads']['Row'] & {
   organization?: { name: string; email: string } | null;
@@ -70,6 +71,7 @@ export default function Leads() {
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
   const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
   const [isFilterHovered, setIsFilterHovered] = useState(false)
+  const [isRefreshingHousing, setIsRefreshingHousing] = useState(false)
 
   // Performance optimization
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
@@ -353,87 +355,161 @@ export default function Leads() {
   // Fetch total deals count
   useEffect(() => {
     let isMounted = true
-    ;(async () => {
-      if (!canViewLeads || !profile) {
-        setTotalDeals(0)
-        return
-      }
+      ; (async () => {
+        if (!canViewLeads || !profile) {
+          setTotalDeals(0)
+          return
+        }
 
-      try {
-        let query = supabase
-          .from('leads')
-          .select('id', { count: 'exact', head: true })
-          .eq('is_deal', true)
+        try {
+          let query = supabase
+            .from('leads')
+            .select('id', { count: 'exact', head: true })
+            .eq('is_deal', true)
 
-        // Check if we're viewing a specific agent's leads
-        if (agentId && profile.role === 'organization') {
-          query = query.eq('assigned_to', agentId)
-        } else {
-          // Apply role-based filtering for deal visibility
-          if (profile.role === 'organization') {
-            query = query.eq('organization_id', profile.id)
-          } else if (profile.role === 'manager') {
-            // Managers can only see deals assigned to their agents
-            const { data: managerAgents, error: agentsError } = await supabase
-              .from('users')
-              .select('id')
-              .eq('parent_id', profile.id)
-              .eq('role', 'agent')
+          // Check if we're viewing a specific agent's leads
+          if (agentId && profile.role === 'organization') {
+            query = query.eq('assigned_to', agentId)
+          } else {
+            // Apply role-based filtering for deal visibility
+            if (profile.role === 'organization') {
+              query = query.eq('organization_id', profile.id)
+            } else if (profile.role === 'manager') {
+              // Managers can only see deals assigned to their agents
+              const { data: managerAgents, error: agentsError } = await supabase
+                .from('users')
+                .select('id')
+                .eq('parent_id', profile.id)
+                .eq('role', 'agent')
 
-            if (agentsError) throw agentsError
+              if (agentsError) throw agentsError
 
-            const agentIds = managerAgents?.map(agent => agent.id) || []
-            const allowedAssignees = [profile.id, ...agentIds]
-            query = query.in('assigned_to', allowedAssignees)
-          } else if (profile.role === 'agent') {
-            // Agents can only see deals assigned to them
-            query = query.eq('assigned_to', profile.id)
+              const agentIds = managerAgents?.map(agent => agent.id) || []
+              const allowedAssignees = [profile.id, ...agentIds]
+              query = query.in('assigned_to', allowedAssignees)
+            } else if (profile.role === 'agent') {
+              // Agents can only see deals assigned to them
+              query = query.eq('assigned_to', profile.id)
+            }
+            // Administrators can see all deals (no additional filter)
           }
-          // Administrators can see all deals (no additional filter)
-        }
 
-        const { count, error } = await query
+          const { count, error } = await query
 
-        if (!isMounted) return
-        if (error) {
+          if (!isMounted) return
+          if (error) {
+            console.error('Error fetching deals count:', error)
+            setTotalDeals(0)
+          } else {
+            setTotalDeals(count || 0)
+          }
+        } catch (error) {
           console.error('Error fetching deals count:', error)
-          setTotalDeals(0)
-        } else {
-          setTotalDeals(count || 0)
+          if (isMounted) {
+            setTotalDeals(0)
+          }
         }
-      } catch (error) {
-        console.error('Error fetching deals count:', error)
-        if (isMounted) {
-          setTotalDeals(0)
-        }
-      }
-    })()
+      })()
     return () => { isMounted = false }
   }, [canViewLeads, profile?.id, profile?.organization_id, profile?.role, agentId])
 
   // Fetch total leads count (including deals)
   useEffect(() => {
     let isMounted = true
-    ;(async () => {
-      if (!canViewLeads || !profile) {
-        setTotalLeadsCount(0)
-        return
-      }
+      ; (async () => {
+        if (!canViewLeads || !profile) {
+          setTotalLeadsCount(0)
+          return
+        }
 
-      try {
-        let query = supabase
-          .from('leads')
-          .select('id', { count: 'exact', head: true })
+        try {
+          let query = supabase
+            .from('leads')
+            .select('id', { count: 'exact', head: true })
 
-        // Check if we're viewing a specific agent's leads
-        if (agentId && profile.role === 'organization') {
-          query = query.eq('assigned_to', agentId)
-        } else {
-          // Apply role-based filtering for lead visibility
-          if (profile.role === 'organization') {
-            query = query.eq('organization_id', profile.id)
-          } else if (profile.role === 'manager') {
-            // Managers can only see leads assigned to their agents
+          // Check if we're viewing a specific agent's leads
+          if (agentId && profile.role === 'organization') {
+            query = query.eq('assigned_to', agentId)
+          } else {
+            // Apply role-based filtering for lead visibility
+            if (profile.role === 'organization') {
+              query = query.eq('organization_id', profile.id)
+            } else if (profile.role === 'manager') {
+              // Managers can only see leads assigned to their agents
+              const { data: managerAgents, error: agentsError } = await supabase
+                .from('users')
+                .select('id')
+                .eq('parent_id', profile.id)
+                .eq('role', 'agent')
+
+              if (agentsError) throw agentsError
+
+              const agentIds = managerAgents?.map(agent => agent.id) || []
+              const allowedAssignees = [profile.id, ...agentIds]
+              query = query.in('assigned_to', allowedAssignees)
+            } else if (profile.role === 'agent') {
+              // Agents can only see leads assigned to them
+              query = query.eq('assigned_to', profile.id)
+            }
+            // Administrators can see all leads (no additional filter)
+          }
+
+          const { count, error } = await query
+
+          if (!isMounted) return
+          if (error) {
+            console.error('Error fetching total leads count:', error)
+            setTotalLeadsCount(0)
+          } else {
+            setTotalLeadsCount(count || 0)
+          }
+        } catch (error) {
+          console.error('Error fetching total leads count:', error)
+          if (isMounted) {
+            setTotalLeadsCount(0)
+          }
+        }
+      })()
+    return () => { isMounted = false }
+  }, [canViewLeads, profile?.id, profile?.organization_id, profile?.role, agentId])
+
+  // Fetch status counts using count queries (not limited to 1000)
+  useEffect(() => {
+    let isMounted = true
+      ; (async () => {
+        if (!canViewLeads || !profile) {
+          setNotContactedCount(0)
+          setContactedCount(0)
+          setOtherLeadCount(0)
+          return
+        }
+
+        try {
+          // Build base query for non-deal leads
+          const buildCountQuery = () => {
+            let query = supabase
+              .from('leads')
+              .select('id', { count: 'exact', head: true })
+              .or('is_deal.is.null,is_deal.eq.false')
+
+            // Apply role-based filtering
+            if (agentId && profile.role === 'organization') {
+              query = query.eq('assigned_to', agentId)
+            } else {
+              if (profile.role === 'organization') {
+                query = query.eq('organization_id', profile.id)
+              } else if (profile.role === 'manager') {
+                // Will be handled separately for manager role
+              } else if (profile.role === 'agent') {
+                query = query.eq('assigned_to', profile.id)
+              }
+            }
+            return query
+          }
+
+          // For manager role, get agent IDs first
+          let managerAgentIds: string[] = []
+          if (profile.role === 'manager') {
             const { data: managerAgents, error: agentsError } = await supabase
               .from('users')
               .select('id')
@@ -441,54 +517,90 @@ export default function Leads() {
               .eq('role', 'agent')
 
             if (agentsError) throw agentsError
-
-            const agentIds = managerAgents?.map(agent => agent.id) || []
-            const allowedAssignees = [profile.id, ...agentIds]
-            query = query.in('assigned_to', allowedAssignees)
-          } else if (profile.role === 'agent') {
-            // Agents can only see leads assigned to them
-            query = query.eq('assigned_to', profile.id)
+            managerAgentIds = managerAgents?.map(agent => agent.id) || []
           }
-          // Administrators can see all leads (no additional filter)
-        }
 
-        const { count, error } = await query
+          // Build queries for each status
+          const buildStatusQuery = (statusFilter: string | null) => {
+            let query = buildCountQuery()
 
-        if (!isMounted) return
-        if (error) {
-          console.error('Error fetching total leads count:', error)
-          setTotalLeadsCount(0)
-        } else {
-          setTotalLeadsCount(count || 0)
+            if (profile.role === 'manager') {
+              const allowedAssignees = [profile.id, ...managerAgentIds]
+              query = query.in('assigned_to', allowedAssignees)
+            }
+
+            if (statusFilter === 'Not Contacted') {
+              query = query.eq('status', 'Not Contacted')
+            } else if (statusFilter === 'Contacted') {
+              query = query.eq('status', 'Contacted')
+            } else {
+              // Other statuses: exclude 'Not Contacted' and 'Contacted'
+              query = query.or('status.is.null,status.neq.Not Contacted')
+                .or('status.is.null,status.neq.Contacted')
+            }
+
+            return query
+          }
+
+          // Fetch counts for each status in parallel
+          const [notContactedResult, contactedResult, otherResult] = await Promise.all([
+            buildStatusQuery('Not Contacted'),
+            buildStatusQuery('Contacted'),
+            buildStatusQuery('Other')
+          ])
+
+          if (!isMounted) return
+
+          if (notContactedResult.error) {
+            console.error('Error fetching not contacted count:', notContactedResult.error)
+          } else {
+            setNotContactedCount(notContactedResult.count || 0)
+          }
+
+          if (contactedResult.error) {
+            console.error('Error fetching contacted count:', contactedResult.error)
+          } else {
+            setContactedCount(contactedResult.count || 0)
+          }
+
+          if (otherResult.error) {
+            console.error('Error fetching other count:', otherResult.error)
+          } else {
+            setOtherLeadCount(otherResult.count || 0)
+          }
+        } catch (error) {
+          console.error('Error fetching status counts:', error)
+          if (isMounted) {
+            setNotContactedCount(0)
+            setContactedCount(0)
+            setOtherLeadCount(0)
+          }
         }
-      } catch (error) {
-        console.error('Error fetching total leads count:', error)
-        if (isMounted) {
-          setTotalLeadsCount(0)
-        }
-      }
-    })()
+      })()
     return () => { isMounted = false }
   }, [canViewLeads, profile?.id, profile?.organization_id, profile?.role, agentId])
 
-  // Fetch status counts using count queries (not limited to 1000)
+  // Fetch filtered count using count query when filters are active (not limited to 1000)
   useEffect(() => {
     let isMounted = true
-    ;(async () => {
-      if (!canViewLeads || !profile) {
-        setNotContactedCount(0)
-        setContactedCount(0)
-        setOtherLeadCount(0)
-        return
-      }
+      ; (async () => {
+        if (!canViewLeads || !profile) {
+          setFilteredCount(0)
+          return
+        }
 
-      try {
-        // Build base query for non-deal leads
-        const buildCountQuery = () => {
+        // Only fetch filtered count if filters are active
+        const hasActiveFilters = debouncedSearchTerm || (statusFilter !== 'all' && statusFilter !== '') || organizationFilter !== 'all' || leadSourceFilter !== 'all' || (advancedFilters.conditions.length > 0)
+
+        if (!hasActiveFilters) {
+          setFilteredCount(0) // Will use totalLeadsCount instead
+          return
+        }
+
+        try {
           let query = supabase
             .from('leads')
             .select('id', { count: 'exact', head: true })
-            .or('is_deal.is.null,is_deal.eq.false')
 
           // Apply role-based filtering
           if (agentId && profile.role === 'organization') {
@@ -497,191 +609,83 @@ export default function Leads() {
             if (profile.role === 'organization') {
               query = query.eq('organization_id', profile.id)
             } else if (profile.role === 'manager') {
-              // Will be handled separately for manager role
+              const { data: managerAgents, error: agentsError } = await supabase
+                .from('users')
+                .select('id')
+                .eq('parent_id', profile.id)
+                .eq('role', 'agent')
+
+              if (agentsError) throw agentsError
+
+              const agentIds = managerAgents?.map(agent => agent.id) || []
+              const allowedAssignees = [profile.id, ...agentIds]
+              query = query.in('assigned_to', allowedAssignees)
             } else if (profile.role === 'agent') {
               query = query.eq('assigned_to', profile.id)
             }
           }
-          return query
-        }
 
-        // For manager role, get agent IDs first
-        let managerAgentIds: string[] = []
-        if (profile.role === 'manager') {
-          const { data: managerAgents, error: agentsError } = await supabase
-            .from('users')
-            .select('id')
-            .eq('parent_id', profile.id)
-            .eq('role', 'agent')
-
-          if (agentsError) throw agentsError
-          managerAgentIds = managerAgents?.map(agent => agent.id) || []
-        }
-
-        // Build queries for each status
-        const buildStatusQuery = (statusFilter: string | null) => {
-          let query = buildCountQuery()
-          
-          if (profile.role === 'manager') {
-            const allowedAssignees = [profile.id, ...managerAgentIds]
-            query = query.in('assigned_to', allowedAssignees)
-          }
-          
-          if (statusFilter === 'Not Contacted') {
-            query = query.eq('status', 'Not Contacted')
-          } else if (statusFilter === 'Contacted') {
-            query = query.eq('status', 'Contacted')
+          // Apply status filter
+          if (statusFilter === 'deals') {
+            query = query.eq('is_deal', true)
+          } else if (statusFilter !== 'all' && statusFilter !== '') {
+            if (statusFilter === 'Other') {
+              query = query.or('is_deal.is.null,is_deal.eq.false')
+                .or('status.is.null,status.neq.Not Contacted')
+                .or('status.is.null,status.neq.Contacted')
+            } else {
+              query = query.eq('status', statusFilter)
+                .or('is_deal.is.null,is_deal.eq.false')
+            }
           } else {
-            // Other statuses: exclude 'Not Contacted' and 'Contacted'
-            query = query.or('status.is.null,status.neq.Not Contacted')
-              .or('status.is.null,status.neq.Contacted')
-          }
-          
-          return query
-        }
-
-        // Fetch counts for each status in parallel
-        const [notContactedResult, contactedResult, otherResult] = await Promise.all([
-          buildStatusQuery('Not Contacted'),
-          buildStatusQuery('Contacted'),
-          buildStatusQuery('Other')
-        ])
-
-        if (!isMounted) return
-
-        if (notContactedResult.error) {
-          console.error('Error fetching not contacted count:', notContactedResult.error)
-        } else {
-          setNotContactedCount(notContactedResult.count || 0)
-        }
-
-        if (contactedResult.error) {
-          console.error('Error fetching contacted count:', contactedResult.error)
-        } else {
-          setContactedCount(contactedResult.count || 0)
-        }
-
-        if (otherResult.error) {
-          console.error('Error fetching other count:', otherResult.error)
-        } else {
-          setOtherLeadCount(otherResult.count || 0)
-        }
-      } catch (error) {
-        console.error('Error fetching status counts:', error)
-        if (isMounted) {
-          setNotContactedCount(0)
-          setContactedCount(0)
-          setOtherLeadCount(0)
-        }
-      }
-    })()
-    return () => { isMounted = false }
-  }, [canViewLeads, profile?.id, profile?.organization_id, profile?.role, agentId])
-
-  // Fetch filtered count using count query when filters are active (not limited to 1000)
-  useEffect(() => {
-    let isMounted = true
-    ;(async () => {
-      if (!canViewLeads || !profile) {
-        setFilteredCount(0)
-        return
-      }
-
-      // Only fetch filtered count if filters are active
-      const hasActiveFilters = debouncedSearchTerm || (statusFilter !== 'all' && statusFilter !== '') || organizationFilter !== 'all' || leadSourceFilter !== 'all' || (advancedFilters.conditions.length > 0)
-      
-      if (!hasActiveFilters) {
-        setFilteredCount(0) // Will use totalLeadsCount instead
-        return
-      }
-
-      try {
-        let query = supabase
-          .from('leads')
-          .select('id', { count: 'exact', head: true })
-
-        // Apply role-based filtering
-        if (agentId && profile.role === 'organization') {
-          query = query.eq('assigned_to', agentId)
-        } else {
-          if (profile.role === 'organization') {
-            query = query.eq('organization_id', profile.id)
-          } else if (profile.role === 'manager') {
-            const { data: managerAgents, error: agentsError } = await supabase
-              .from('users')
-              .select('id')
-              .eq('parent_id', profile.id)
-              .eq('role', 'agent')
-
-            if (agentsError) throw agentsError
-
-            const agentIds = managerAgents?.map(agent => agent.id) || []
-            const allowedAssignees = [profile.id, ...agentIds]
-            query = query.in('assigned_to', allowedAssignees)
-          } else if (profile.role === 'agent') {
-            query = query.eq('assigned_to', profile.id)
-          }
-        }
-
-        // Apply status filter
-        if (statusFilter === 'deals') {
-          query = query.eq('is_deal', true)
-        } else if (statusFilter !== 'all' && statusFilter !== '') {
-          if (statusFilter === 'Other') {
             query = query.or('is_deal.is.null,is_deal.eq.false')
-              .or('status.is.null,status.neq.Not Contacted')
-              .or('status.is.null,status.neq.Contacted')
+          }
+
+          // Apply organization filter
+          if (organizationFilter !== 'all') {
+            query = query.eq('organization_id', organizationFilter)
+          }
+
+          // Apply lead source filter
+          if (leadSourceFilter !== 'all') {
+            if (leadSourceFilter === 'Website') {
+              query = query.eq('ad_platform', 'website')
+            } else if (leadSourceFilter === 'Google') {
+              query = query.or('lead_source.ilike.%google%,lead_source.ilike.%ads%')
+            } else if (leadSourceFilter === 'Meta') {
+              query = query.or('lead_source.ilike.%facebook%,lead_source.ilike.%meta%')
+            } else if (leadSourceFilter === 'Chat') {
+              query = query.or('lead_source.ilike.%manual%,lead_source.eq.Manual Entry,lead_source.eq.Cold Call,lead_source.eq.External Referral,lead_source.eq.Web Research')
+            } else if (leadSourceFilter === 'Manual') {
+              query = query.or('lead_source.ilike.%manual%,lead_source.eq.Cold Call,lead_source.eq.External Referral,lead_source.eq.Web Research')
+            } else if (leadSourceFilter === 'Import Lead') {
+              query = query.or('lead_source.ilike.%excel import%,lead_source.ilike.%import%,lead_source.ilike.%excel%,lead_source.ilike.%csv%,lead_source.ilike.%upload%')
+            } else if (leadSourceFilter === 'IVR Incoming') {
+              query = query.or('lead_source.ilike.%inbound%,lead_source.ilike.%ivr%')
+            } else if (leadSourceFilter === 'Housing.com') {
+              query = query.or('lead_source.ilike.%housing.com%,lead_source.ilike.%housing%')
+            }
+          }
+
+          // Note: Search term and advanced filters are client-side only, so we can't count them server-side
+          // We'll use the count query result and let client-side filtering handle the rest for display
+
+          const { count, error } = await query
+
+          if (!isMounted) return
+          if (error) {
+            console.error('Error fetching filtered count:', error)
+            setFilteredCount(0)
           } else {
-            query = query.eq('status', statusFilter)
-              .or('is_deal.is.null,is_deal.eq.false')
+            setFilteredCount(count || 0)
           }
-        } else {
-          query = query.or('is_deal.is.null,is_deal.eq.false')
-        }
-
-        // Apply organization filter
-        if (organizationFilter !== 'all') {
-          query = query.eq('organization_id', organizationFilter)
-        }
-
-        // Apply lead source filter
-        if (leadSourceFilter !== 'all') {
-          if (leadSourceFilter === 'Website') {
-            query = query.eq('ad_platform', 'website')
-          } else if (leadSourceFilter === 'Google') {
-            query = query.or('lead_source.ilike.%google%,lead_source.ilike.%ads%')
-          } else if (leadSourceFilter === 'Meta') {
-            query = query.or('lead_source.ilike.%facebook%,lead_source.ilike.%meta%')
-          } else if (leadSourceFilter === 'Chat') {
-            query = query.or('lead_source.ilike.%manual%,lead_source.eq.Manual Entry,lead_source.eq.Cold Call,lead_source.eq.External Referral,lead_source.eq.Web Research')
-          } else if (leadSourceFilter === 'Manual') {
-            query = query.or('lead_source.ilike.%manual%,lead_source.eq.Cold Call,lead_source.eq.External Referral,lead_source.eq.Web Research')
-          } else if (leadSourceFilter === 'Import Lead') {
-            query = query.or('lead_source.ilike.%excel import%,lead_source.ilike.%import%,lead_source.ilike.%excel%,lead_source.ilike.%csv%,lead_source.ilike.%upload%')
-          } else if (leadSourceFilter === 'IVR Incoming') {
-            query = query.or('lead_source.ilike.%inbound%,lead_source.ilike.%ivr%')
-          }
-        }
-
-        // Note: Search term and advanced filters are client-side only, so we can't count them server-side
-        // We'll use the count query result and let client-side filtering handle the rest for display
-
-        const { count, error } = await query
-
-        if (!isMounted) return
-        if (error) {
+        } catch (error) {
           console.error('Error fetching filtered count:', error)
-          setFilteredCount(0)
-        } else {
-          setFilteredCount(count || 0)
+          if (isMounted) {
+            setFilteredCount(0)
+          }
         }
-      } catch (error) {
-        console.error('Error fetching filtered count:', error)
-        if (isMounted) {
-          setFilteredCount(0)
-        }
-      }
-    })()
+      })()
     return () => { isMounted = false }
   }, [canViewLeads, profile?.id, profile?.organization_id, profile?.role, agentId, debouncedSearchTerm, statusFilter, organizationFilter, leadSourceFilter])
 
@@ -797,13 +801,13 @@ export default function Leads() {
         row.phone?.toLowerCase().includes(debouncedSearchTerm.toLowerCase()) ||
         row.description?.toLowerCase().includes(debouncedSearchTerm.toLowerCase())
 
-        const matchesStatus = (statusFilter === 'all' || statusFilter === '')
-          ? (row.is_deal === null || row.is_deal === false) // When showing 'all' or empty, exclude deals (only show leads)
-          : statusFilter === 'deals'
-            ? row.is_deal === true // When showing 'deals', only show deals
-            : statusFilter === 'Other'
-              ? (row.is_deal === null || row.is_deal === false) && row.status !== 'Not Contacted' && row.status !== 'Contacted'
-              : (row.status === statusFilter && (row.is_deal === null || row.is_deal === false)) // For other status filters, only match leads (not deals)
+      const matchesStatus = (statusFilter === 'all' || statusFilter === '')
+        ? (row.is_deal === null || row.is_deal === false) // When showing 'all' or empty, exclude deals (only show leads)
+        : statusFilter === 'deals'
+          ? row.is_deal === true // When showing 'deals', only show deals
+          : statusFilter === 'Other'
+            ? (row.is_deal === null || row.is_deal === false) && row.status !== 'Not Contacted' && row.status !== 'Contacted'
+            : (row.status === statusFilter && (row.is_deal === null || row.is_deal === false)) // For other status filters, only match leads (not deals)
 
 
       const matchesOrganization = organizationFilter === 'all' || row.organization_id === organizationFilter
@@ -844,6 +848,10 @@ export default function Leads() {
           leadSourceLower.includes('inbound') ||
           leadSourceLower.includes('ivr')
         )) ||
+        (leadSourceFilter === 'Housing.com' && (
+          leadSourceLower.includes('housing.com') ||
+          leadSourceLower.includes('housing')
+        )) ||
         (leadSourceFilter === 'Other' && (
           // Other includes all leads that don't match the above categories
           adPlatformValue !== 'website' &&
@@ -862,7 +870,9 @@ export default function Leads() {
           !leadSourceLower.includes('excel') &&
           !leadSourceLower.includes('csv') &&
           !leadSourceLower.includes('inbound') &&
-          !leadSourceLower.includes('ivr')
+          !leadSourceLower.includes('ivr') &&
+          !leadSourceLower.includes('housing.com') &&
+          !leadSourceLower.includes('housing')
         ))
 
       const basicFiltersMatch = matchesSearch && matchesStatus && matchesOrganization && matchesLeadSource
@@ -880,7 +890,7 @@ export default function Leads() {
           if (filter.type === 'text' && typeof filter.value === 'string' && filter.value) {
             filterMatch = Boolean(fieldValue?.toString().toLowerCase().includes(filter.value.toLowerCase()))
           }
-          
+
           // Multi-select filters (e.g., lead source, status)
           else if (filter.type === 'multiselect' && Array.isArray(filter.value) && filter.value.length > 0) {
             // Special handling for lead_source field
@@ -903,8 +913,10 @@ export default function Leads() {
                     fieldValueLower.includes('manual')
                 } else if (sourceValue === 'Import Lead') {
                   return (fieldValue as string)?.toLowerCase().includes('import') || (fieldValue as string)?.toLowerCase().includes('upload')
-                  } else if (sourceValue === 'IVR Incoming') {
-                    return (fieldValue as string)?.toLowerCase().includes('inbound') || (fieldValue as string)?.toLowerCase().includes('ivr')
+                } else if (sourceValue === 'IVR Incoming') {
+                  return (fieldValue as string)?.toLowerCase().includes('inbound') || (fieldValue as string)?.toLowerCase().includes('ivr')
+                } else if (sourceValue === 'Housing.com') {
+                  return (fieldValue as string)?.toLowerCase().includes('housing.com') || (fieldValue as string)?.toLowerCase().includes('housing')
                 }
                 return fieldValue === sourceValue
               })
@@ -919,23 +931,23 @@ export default function Leads() {
               filterMatch = filter.value.includes(fieldValue as string)
             }
           }
-          
+
           // Date filters
           else if (filter.type === 'date' && typeof filter.value === 'string' && filter.value) {
             const rowDate = new Date(String(fieldValue)).toISOString().split('T')[0]
             filterMatch = rowDate === filter.value
           }
-          
+
           // Date range filters
           else if (filter.type === 'daterange' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
             const rowDate = new Date(String(fieldValue))
             filterMatch = true
-            
+
             if (typeof filter.value.from === 'string' && filter.value.from) {
               const fromDate = new Date(filter.value.from)
               filterMatch = filterMatch && rowDate >= fromDate
             }
-            
+
             if (typeof filter.value.to === 'string' && filter.value.to) {
               const toDate = new Date(filter.value.to)
               // Set to end of day for the "to" date
@@ -943,7 +955,7 @@ export default function Leads() {
               filterMatch = filterMatch && rowDate <= toDate
             }
           }
-          
+
           // Number filters
           else if (filter.type === 'number' && typeof filter.value === 'number') {
             filterMatch = Number(fieldValue) >= filter.value
@@ -1086,6 +1098,60 @@ export default function Leads() {
     setLeadSourceFilter('all')
   }
 
+  const handleRefreshHousingLeads = async () => {
+    setIsRefreshingHousing(true)
+    try {
+      const organizationId = profile?.role === 'organization' ? profile.id : profile?.organization_id
+
+      const response = await fetch(`${API_BASE_URL}/api/housing/sync`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          organizationId: organizationId || undefined,
+        }),
+      })
+
+      const result = await response.json()
+
+      if (result.success) {
+        await Swal.fire({
+          title: 'Refresh Done!',
+          html: `
+            <div class="text-left">
+              <p class="mb-2">Leads refreshed successfully!</p>
+              <ul class="list-disc list-inside space-y-1 text-sm">
+                <li>Leads fetched: ${result.stats.fetched || 0}</li>
+                <li>Leads inserted: ${result.stats.inserted || 0}</li>
+                <li>Duplicates filtered: ${result.stats.filtered || 0}</li>
+              </ul>
+            </div>
+          `,
+          icon: 'success',
+          confirmButtonText: 'OK',
+          confirmButtonColor: '#2d65bc',
+        })
+
+        // Reload leads after sync
+        window.location.reload()
+      } else {
+        throw new Error(result.error || 'Failed to sync Housing.com leads')
+      }
+    } catch (error) {
+      console.error('Error refreshing Housing.com leads:', error)
+      await Swal.fire({
+        title: 'Error',
+        text: error instanceof Error ? error.message : 'Failed to refresh Housing.com leads. Please try again.',
+        icon: 'error',
+        confirmButtonText: 'OK',
+        confirmButtonColor: '#2d65bc',
+      })
+    } finally {
+      setIsRefreshingHousing(false)
+    }
+  }
+
   const handleAssignLead = (lead: LeadRow) => {
     // Prevent assignment of junk or unqualified leads
     if (lead.status === 'Junk Lead' || lead.status === 'Unqualified') {
@@ -1153,7 +1219,7 @@ export default function Leads() {
       // Get user details for notification and state update
       // First try to find in assignableUsers to avoid extra query
       let userData = assignableUsers.find(u => u.id === userId)
-      
+
       // If not found in assignableUsers, fetch from database
       if (!userData) {
         const { data: fetchedUserData, error: userError } = await supabase
@@ -1166,7 +1232,7 @@ export default function Leads() {
           console.error('Error fetching user data:', userError)
           throw userError
         }
-        
+
         userData = fetchedUserData
       }
 
@@ -1212,14 +1278,14 @@ export default function Leads() {
       setRows(prevRows =>
         prevRows.map(row =>
           row.id === assigningLead.id
-            ? { 
-                ...row, 
-                assigned_to: userId,
-                assigned_user: userData ? {
-                  name: userData.name,
-                  email: userData.email || ''
-                } : null
-              }
+            ? {
+              ...row,
+              assigned_to: userId,
+              assigned_user: userData ? {
+                name: userData.name,
+                email: userData.email || ''
+              } : null
+            }
             : row
         )
       )
@@ -1368,17 +1434,17 @@ export default function Leads() {
   // Count active Zoho filters
   const activeZohoFiltersCount = zohoFilters && zohoFilters.fieldFilters
     ? zohoFilters.fieldFilters.filter((f: FieldFilter) => {
-        if (f.type === 'multiselect') {
-          return Array.isArray(f.value) && f.value.length > 0
-        }
-        if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
-          return f.value.from || f.value.to
-        }
-        if (f.type === 'number') {
-          return typeof f.value === 'number' && f.value > 0
-        }
-        return f.value
-      }).length
+      if (f.type === 'multiselect') {
+        return Array.isArray(f.value) && f.value.length > 0
+      }
+      if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+        return f.value.from || f.value.to
+      }
+      if (f.type === 'number') {
+        return typeof f.value === 'number' && f.value > 0
+      }
+      return f.value
+    }).length
     : 0
 
   // Check if filter bar should be shown (includes status selection even if 'all')
@@ -1387,22 +1453,22 @@ export default function Leads() {
   // Get active filter names for display
   const activeFilterNames = useMemo(() => {
     const filterNames: string[] = []
-    
+
     // Add search term if active
     if (searchTerm && searchTerm.trim()) {
       filterNames.push('Search')
     }
-    
+
     // Add lead source filter if active
     if (leadSourceFilter !== 'all') {
       filterNames.push('Lead Source')
     }
-    
+
     // Add Zoho filter names
     if (zohoFilters && zohoFilters.fieldFilters) {
       zohoFilters.fieldFilters.forEach((f: FieldFilter) => {
         let isActive = false
-        
+
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0
         } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
@@ -1412,13 +1478,13 @@ export default function Leads() {
         } else {
           isActive = Boolean(f.value)
         }
-        
+
         if (isActive) {
           filterNames.push(f.label)
         }
       })
     }
-    
+
     return filterNames
   }, [searchTerm, leadSourceFilter, zohoFilters])
 
@@ -1426,7 +1492,7 @@ export default function Leads() {
     <div className="flex h-screen ">
       {/* Filter Sidebar */}
       {showZohoFilters && (
-        <div 
+        <div
           className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
           onMouseEnter={() => setIsFilterHovered(true)}
           onMouseLeave={() => setIsFilterHovered(false)}
@@ -1447,143 +1513,164 @@ export default function Leads() {
 
       {/* Main Content */}
       <div className="flex-1 ">
-      {/* Permission Check */}
-      {profileLoading ? (
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="text-center">
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-              <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-            </div>
-            <h3 className="text-lg font-semibold text-neutral-900 mb-2">Loading...</h3>
-            <p className="text-neutral-600">Checking permissions...</p>
-          </div>
-        </div>
-      ) : !canViewLeads ? (
-        <div className="flex items-center justify-center min-h-[400px]">
-          <div className="text-center max-w-md">
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-error-light rounded-full mb-4">
-              <i className="fas fa-lock text-error text-2xl"></i>
-            </div>
-            <h3 className="text-xl font-semibold text-neutral-900 mb-2">Access Denied</h3>
-            <p className="text-neutral-600 mb-4">
-              You don't have permission to view leads. Only administrators, organizations, managers, and agents can access this section.
-            </p>
-            <div className="bg-warning-light border border-warning-light rounded-lg p-4">
-              <div className="flex items-center">
-                <i className="fas fa-info-circle text-warning mr-2"></i>
-                <p className="text-sm text-warning-dark">
-                  Your current role: <span className="font-semibold">{profile?.role || 'Unknown'}</span>
-                </p>
+        {/* Permission Check */}
+        {profileLoading ? (
+          <div className="flex items-center justify-center min-h-[400px]">
+            <div className="text-center">
+              <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
+                <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
               </div>
+              <h3 className="text-lg font-semibold text-neutral-900 mb-2">Loading...</h3>
+              <p className="text-neutral-600">Checking permissions...</p>
             </div>
-            <button
-              onClick={() => navigate(-1)}
-              className="mt-4 bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
-            >
-              <i className="fas fa-arrow-left mr-2"></i>
-              Go Back
-            </button>
           </div>
-        </div>
-      ) : (
-        <div className="mx-auto w-full max-w-7xl">
-          {/* Header */}
-          <div className="mb-8">
-            <div className="flex items-center justify-between mb-4">
-              <div className="flex items-center">
-                {viewMode === 'agent' && (
-                  <button
-                    onClick={() => navigate('/my-organization')}
-                    className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
-                  >
-                    <i className="fas fa-arrow-left text-xl"></i>
-                  </button>
-                )}
-                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                  <i className="fas fa-users text-white text-xl"></i>
-                </div>
-                <div>
-                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">
-                    {viewMode === 'agent' ? `${selectedAgent?.name}'s Leads` :
-                      profile?.role === 'organization' ? 'Leads Management' :
-                        profile?.role === 'manager' ? 'Agent Leads Overview' :
-                          profile?.role === 'agent' ? 'My Assigned Leads' :
-                            'Leads Management'}
-                  </h1>
-                  <p className="text-neutral-600 text-lg">
-                    {viewMode === 'agent' ? `Viewing all leads assigned to ${selectedAgent?.name}` :
-                      profile?.role === 'organization' ? 'View and manage all your organization\'s leads' :
-                        profile?.role === 'manager' ? 'Monitor leads assigned to your agents' :
-                          profile?.role === 'agent' ? 'View and work on your assigned leads' :
-                            'View and manage all leads'}
+        ) : !canViewLeads ? (
+          <div className="flex items-center justify-center min-h-[400px]">
+            <div className="text-center max-w-md">
+              <div className="inline-flex items-center justify-center w-16 h-16 bg-error-light rounded-full mb-4">
+                <i className="fas fa-lock text-error text-2xl"></i>
+              </div>
+              <h3 className="text-xl font-semibold text-neutral-900 mb-2">Access Denied</h3>
+              <p className="text-neutral-600 mb-4">
+                You don't have permission to view leads. Only administrators, organizations, managers, and agents can access this section.
+              </p>
+              <div className="bg-warning-light border border-warning-light rounded-lg p-4">
+                <div className="flex items-center">
+                  <i className="fas fa-info-circle text-warning mr-2"></i>
+                  <p className="text-sm text-warning-dark">
+                    Your current role: <span className="font-semibold">{profile?.role || 'Unknown'}</span>
                   </p>
                 </div>
               </div>
-
-              {/* Action buttons */}
-              <div className="flex items-center gap-3">
-                {/* Search Bar */}
-                <div className="relative">
-                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-                  <input
-                    type="text"
-                    placeholder="Search leads by name, email, phone, or description..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
-                  />
-                </div>
-
-                {/* Filter Toggle Button */}
-                <button
-                  data-filter-toggle="true"
-                  onClick={(e) => {
-                    e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
-                    if (activeZohoFiltersCount > 0) {
-                      setShowZohoFilters(true);
-                    } else {
-                      setShowZohoFilters(!showZohoFilters);
-                    }
-                  }}
-                  className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
-                >
-                  <i className="fas fa-filter mr-2 text-primary"></i>
-                  {activeZohoFiltersCount > 0 ? 'Show Filters' : (showZohoFilters ? 'Hide Filters' : 'Show Filters')}
-                  {activeZohoFiltersCount > 0 && (
-                    <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
-                      {activeZohoFiltersCount}
-                    </span>
-                  )}
-                </button>
-              </div>
+              <button
+                onClick={() => navigate(-1)}
+                className="mt-4 bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
+              >
+                <i className="fas fa-arrow-left mr-2"></i>
+                Go Back
+              </button>
             </div>
+          </div>
+        ) : (
+          <div className="mx-auto w-full max-w-7xl">
+            {/* Header */}
+            <div className="mb-8">
+              <div className="flex items-center justify-between mb-4">
+                <div className="flex items-center">
+                  {viewMode === 'agent' && (
+                    <button
+                      onClick={() => navigate('/my-organization')}
+                      className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
+                    >
+                      <i className="fas fa-arrow-left text-xl"></i>
+                    </button>
+                  )}
+                  <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                    <i className="fas fa-users text-white text-xl"></i>
+                  </div>
+                  <div>
+                    <h1 className="text-4xl font-bold text-neutral-800 mb-2">
+                      {viewMode === 'agent' ? `${selectedAgent?.name}'s Leads` :
+                        profile?.role === 'organization' ? 'Leads Management' :
+                          profile?.role === 'manager' ? 'Agent Leads Overview' :
+                            profile?.role === 'agent' ? 'My Assigned Leads' :
+                              'Leads Management'}
+                    </h1>
+                    <p className="text-neutral-600 text-lg">
+                      {viewMode === 'agent' ? `Viewing all leads assigned to ${selectedAgent?.name}` :
+                        profile?.role === 'organization' ? 'View and manage all your organization\'s leads' :
+                          profile?.role === 'manager' ? 'Monitor leads assigned to your agents' :
+                            profile?.role === 'agent' ? 'View and work on your assigned leads' :
+                              'View and manage all leads'}
+                    </p>
+                  </div>
+                </div>
 
-            {/* Agent Info Card */}
-            {viewMode === 'agent' && selectedAgent && (
-              <div className="inline-flex items-center bg-white rounded-lg shadow-lg border p-3 mb-6">
-                <div className="w-8 h-8 bg-success-light rounded-full flex items-center justify-center mr-3">
-                  <i className="fas fa-user text-success text-sm"></i>
+                {/* Action buttons */}
+                <div className="flex items-center gap-3">
+                  {/* Refresh Housing.com Leads Button */}
+                  {(profile?.role === 'organization' || profile?.role === 'administrator') && (
+                    <button
+                      onClick={handleRefreshHousingLeads}
+                      disabled={isRefreshingHousing}
+                      className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-success text-white hover:bg-success-dark disabled:opacity-50 disabled:cursor-not-allowed"
+                      title="Refresh Housing.com Leads"
+                    >
+                      {isRefreshingHousing ? (
+                        <>
+                          <i className="fas fa-spinner fa-spin mr-2"></i>
+                          Syncing...
+                        </>
+                      ) : (
+                        <>
+                          <i className="fas fa-sync-alt mr-2"></i>
+                          Refresh
+                        </>
+                      )}
+                    </button>
+                  )}
+
+                  {/* Search Bar */}
+                  <div className="relative">
+                    <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                    <input
+                      type="text"
+                      placeholder="Search leads by name, email, phone, or description..."
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
+                    />
+                  </div>
+
+                  {/* Filter Toggle Button */}
+                  <button
+                    data-filter-toggle="true"
+                    onClick={(e) => {
+                      e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
+                      if (activeZohoFiltersCount > 0) {
+                        setShowZohoFilters(true);
+                      } else {
+                        setShowZohoFilters(!showZohoFilters);
+                      }
+                    }}
+                    className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
+                  >
+                    <i className="fas fa-filter mr-2 text-primary"></i>
+                    {activeZohoFiltersCount > 0 ? 'Show Filters' : (showZohoFilters ? 'Hide Filters' : 'Show Filters')}
+                    {activeZohoFiltersCount > 0 && (
+                      <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
+                        {activeZohoFiltersCount}
+                      </span>
+                    )}
+                  </button>
                 </div>
-                <div className="mr-4">
-                  <h3 className="text-sm font-semibold text-neutral-800">{selectedAgent.name}</h3>
-                  <p className="text-xs text-neutral-600">{selectedAgent.email}</p>
-                </div>
-                <span className="px-2 py-1 text-xs font-medium bg-success-light text-success rounded-full">
-                  Agent
-                </span>
               </div>
-            )}
 
-            {/* Stats Cards - Show for all roles including administrators */}
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
+              {/* Agent Info Card */}
+              {viewMode === 'agent' && selectedAgent && (
+                <div className="inline-flex items-center bg-white rounded-lg shadow-lg border p-3 mb-6">
+                  <div className="w-8 h-8 bg-success-light rounded-full flex items-center justify-center mr-3">
+                    <i className="fas fa-user text-success text-sm"></i>
+                  </div>
+                  <div className="mr-4">
+                    <h3 className="text-sm font-semibold text-neutral-800">{selectedAgent.name}</h3>
+                    <p className="text-xs text-neutral-600">{selectedAgent.email}</p>
+                  </div>
+                  <span className="px-2 py-1 text-xs font-medium bg-success-light text-success rounded-full">
+                    Agent
+                  </span>
+                </div>
+              )}
+
+              {/* Stats Cards - Show for all roles including administrators */}
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-5 gap-4 mb-6">
                 {/* Total Leads */}
-                <div 
+                <div
                   onClick={() => setStatusFilter('all')}
-                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
-                    statusFilter === 'all' 
-                      ? 'border-2 border-primary bg-primary-50' 
-                      : 'border hover:border-primary'
-                  }`}
+                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${statusFilter === 'all'
+                    ? 'border-2 border-primary bg-primary-50'
+                    : 'border hover:border-primary'
+                    }`}
                 >
                   <div className="flex items-center">
                     <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center mr-3">
@@ -1601,13 +1688,12 @@ export default function Leads() {
                 </div>
 
                 {/* Total Deals – moved directly after total leads */}
-                <div 
+                <div
                   onClick={() => setStatusFilter(statusFilter === 'deals' ? 'all' : 'deals')}
-                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
-                    statusFilter === 'deals' 
-                      ? 'border-2 border-primary bg-primary-50' 
-                      : 'border hover:border-primary'
-                  }`} >
+                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${statusFilter === 'deals'
+                    ? 'border-2 border-primary bg-primary-50'
+                    : 'border hover:border-primary'
+                    }`} >
                   <div className="flex items-center">
                     <div className="w-10 h-10 bg-success-light rounded-lg flex items-center justify-center mr-3">
                       <i className="fas fa-handshake text-success text-lg"></i>
@@ -1620,13 +1706,12 @@ export default function Leads() {
                 </div>
 
                 {/* Not Contacted */}
-                <div 
+                <div
                   onClick={() => setStatusFilter('Not Contacted')}
-                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
-                    statusFilter === 'Not Contacted' 
-                      ? 'border-2 border-primary bg-primary-50' 
-                      : 'border hover:border-primary'
-                  }`}
+                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${statusFilter === 'Not Contacted'
+                    ? 'border-2 border-primary bg-primary-50'
+                    : 'border hover:border-primary'
+                    }`}
                 >
                   <div className="flex items-center">
                     <div className="w-10 h-10 bg-neutral-50 rounded-lg flex items-center justify-center mr-3">
@@ -1640,13 +1725,12 @@ export default function Leads() {
                 </div>
 
                 {/* Contacted */}
-                <div 
+                <div
                   onClick={() => setStatusFilter('Contacted')}
-                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
-                    statusFilter === 'Contacted' 
-                      ? 'border-2 border-primary bg-primary-50' 
-                      : 'border hover:border-primary'
-                  }`}
+                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${statusFilter === 'Contacted'
+                    ? 'border-2 border-primary bg-primary-50'
+                    : 'border hover:border-primary'
+                    }`}
                 >
                   <div className="flex items-center">
                     <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center mr-3">
@@ -1660,13 +1744,12 @@ export default function Leads() {
                 </div>
 
                 {/* Other */}
-                <div 
+                <div
                   onClick={() => setStatusFilter('Other')}
-                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${
-                    statusFilter === 'Other' 
-                      ? 'border-2 border-primary bg-primary-50' 
-                      : 'border hover:border-primary'
-                  }`}
+                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 ${statusFilter === 'Other'
+                    ? 'border-2 border-primary bg-primary-50'
+                    : 'border hover:border-primary'
+                    }`}
                 >
                   <div className="flex items-center">
                     <div className="w-10 h-10 bg-error-light rounded-lg flex items-center justify-center mr-3">
@@ -1682,30 +1765,30 @@ export default function Leads() {
                 </div>
               </div>
 
-            {/* Bulk Action Bar */}
-            {selectedLeads.size > 0 && (
-              <div className="bg-primary-light border border-primary-light rounded-lg p-4 mb-6">
-                <div className="flex items-center justify-between">
-                  <div className="flex items-center space-x-4">
-                    <span className="text-primary-dark font-semibold">
-                      {selectedLeads.size} lead{selectedLeads.size !== 1 ? 's' : ''} selected
-                    </span>
-                    <button
-                      onClick={() => setSelectedLeads(new Set())}
-                      className="text-primary-dark hover:text-primary text-sm underline"
-                    >
-                      Clear Selection
-                    </button>
-                  </div>
-                  <div className="flex items-center space-x-3">
+              {/* Bulk Action Bar */}
+              {selectedLeads.size > 0 && (
+                <div className="bg-primary-light border border-primary-light rounded-lg p-4 mb-6">
+                  <div className="flex items-center justify-between">
+                    <div className="flex items-center space-x-4">
+                      <span className="text-primary-dark font-semibold">
+                        {selectedLeads.size} lead{selectedLeads.size !== 1 ? 's' : ''} selected
+                      </span>
+                      <button
+                        onClick={() => setSelectedLeads(new Set())}
+                        className="text-primary-dark hover:text-primary text-sm underline"
+                      >
+                        Clear Selection
+                      </button>
+                    </div>
+                    <div className="flex items-center space-x-3">
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
+              )}
 
 
-            {/* Advanced Filters Panel - Commented Out */}
-            {/* {showAdvancedFilters && (
+              {/* Advanced Filters Panel - Commented Out */}
+              {/* {showAdvancedFilters && (
           <AdvancedFilterPanel
             userRole={profile?.role || 'agent'}
             userId={profile?.id || ''}
@@ -1718,429 +1801,429 @@ export default function Leads() {
           />
         )} */}
 
-            {/* Lead Source Statistics */}
-            <div className="mb-8">
-              <LeadSourceStats
-                organizationId={profile?.organization_id || undefined}
-              agentId={viewMode === 'agent' ? selectedAgent?.id : undefined}
-                userRole={profile?.role}
-                onCardClick={handleCardClick}
-                activeFilter={leadSourceFilter === 'all' ? undefined : leadSourceFilter}
-              />
+              {/* Lead Source Statistics */}
+              <div className="mb-8">
+                <LeadSourceStats
+                  organizationId={profile?.organization_id || undefined}
+                  agentId={viewMode === 'agent' ? selectedAgent?.id : undefined}
+                  userRole={profile?.role}
+                  onCardClick={handleCardClick}
+                  activeFilter={leadSourceFilter === 'all' ? undefined : leadSourceFilter}
+                />
+              </div>
+
+              {/* Results Summary */}
+              {shouldShowFilterBar && (
+                <div className="bg-primary-100 border-l-8 border-primary shadow-lg rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300 ring-2 ring-primary/20 hover:ring-primary/40 transition-all duration-300">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div className="flex items-center">
+                      <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3 shadow-md animate-pulse">
+                        <i className="fas fa-filter text-white text-base"></i>
+                      </div>
+                      <div>
+                        <span className="text-primary font-bold text-base block mb-1">
+                          Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
+                        </span>
+                        <span className="text-primary font-semibold text-sm">
+                          {leadSourceFilter !== 'all' ? (
+                            <>
+                              Showing {filteredCount > 0 ? filteredCount : filteredRows.length} leads from <span className="font-bold">{leadSourceFilter}</span> source
+                              {filteredCount > 0 && filteredCount !== totalLeadsCount && (
+                                <> (filtered from {totalLeadsCount} total leads)</>
+                              )}
+                            </>
+                          ) : (
+                            <>Showing {filteredCount > 0 ? filteredCount : filteredRows.length} of {totalLeadsCount} leads</>
+                          )}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="flex items-center space-x-2">
+                      <button
+                        onClick={() => handleExportFilteredResults('csv')}
+                        className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
+                      >
+                        <i className="fas fa-download mr-1"></i>
+                        Export Results
+                      </button>
+                      <button
+                        onClick={handleClearAdvancedFilters}
+                        className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
+                      >
+                        <i className="fas fa-times mr-1"></i>
+                        Clear Filters
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
 
-            {/* Results Summary */}
-            {shouldShowFilterBar && (
-              <div className="bg-primary-100 border-l-8 border-primary shadow-lg rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300 ring-2 ring-primary/20 hover:ring-primary/40 transition-all duration-300">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <div className="flex items-center">
-                    <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3 shadow-md animate-pulse">
-                      <i className="fas fa-filter text-white text-base"></i>
-                    </div>
-                    <div>
-                      <span className="text-primary font-bold text-base block mb-1">
-                        Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
-                      </span>
-                      <span className="text-primary font-semibold text-sm">
-                        {leadSourceFilter !== 'all' ? (
-                          <>
-                            Showing {filteredCount > 0 ? filteredCount : filteredRows.length} leads from <span className="font-bold">{leadSourceFilter}</span> source
-                            {filteredCount > 0 && filteredCount !== totalLeadsCount && (
-                              <> (filtered from {totalLeadsCount} total leads)</>
-                            )}
-                          </>
-                        ) : (
-                          <>Showing {filteredCount > 0 ? filteredCount : filteredRows.length} of {totalLeadsCount} leads</>
-                        )}
-                      </span>
-                    </div>
-                  </div>
-                  <div className="flex items-center space-x-2">
-                    <button
-                      onClick={() => handleExportFilteredResults('csv')}
-                      className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
-                    >
-                      <i className="fas fa-download mr-1"></i>
-                      Export Results
-                    </button>
-                    <button
-                      onClick={handleClearAdvancedFilters}
-                      className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
-                    >
-                      <i className="fas fa-times mr-1"></i>
-                      Clear Filters
-                    </button>
+            {/* Table Container with Loading Overlay */}
+            <div className="relative">
+              {/* Loading Overlay */}
+              {isPaginating && (
+                <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-10 flex items-center justify-center rounded-lg">
+                  <div className="flex items-center gap-3 text-primary">
+                    <div className="animate-spin rounded-full h-6 w-6 border-2 border-primary border-t-transparent"></div>
+                    <span className="text-sm font-medium">Loading...</span>
                   </div>
                 </div>
-              </div>
-            )}
-          </div>
+              )}
 
-          {/* Table Container with Loading Overlay */}
-          <div className="relative">
-            {/* Loading Overlay */}
-            {isPaginating && (
-              <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-10 flex items-center justify-center rounded-lg">
-                <div className="flex items-center gap-3 text-primary">
-                  <div className="animate-spin rounded-full h-6 w-6 border-2 border-primary border-t-transparent"></div>
-                  <span className="text-sm font-medium">Loading...</span>
-                </div>
-              </div>
-            )}
-
-            {/* Table */}
-            <div className="bg-background-secondary rounded-lg shadow-lg border overflow-hidden table-wrapper">
-              {loading ? (
-                <div className="p-12 text-center">
-                  <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-                    <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-                  </div>
-                  <p className="text-neutral-600 text-lg">Loading leads...</p>
-                </div>
-              ) : error ? (
-                <div className="p-6 bg-error-light border border-error-light rounded-lg m-6">
-                  <div className="flex items-center">
-                    <i className="fas fa-exclamation-triangle text-error mr-3"></i>
-                    <div>
-                      <h3 className="text-error-dark font-semibold">Error Loading Leads</h3>
-                      <p className="text-error">{error}</p>
+              {/* Table */}
+              <div className="bg-background-secondary rounded-lg shadow-lg border overflow-hidden table-wrapper">
+                {loading ? (
+                  <div className="p-12 text-center">
+                    <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
+                      <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
                     </div>
+                    <p className="text-neutral-600 text-lg">Loading leads...</p>
                   </div>
-                </div>
-              ) : totalItems === 0 ? (
-                <div className="p-12 text-center">
-                  <div className="inline-flex items-center justify-center w-16 h-16 bg-neutral-100 rounded-full mb-4">
-                    <i className="fas fa-users text-neutral-400 text-2xl"></i>
-                  </div>
-                  <h3 className="text-lg font-semibold text-neutral-900 mb-2">No leads found</h3>
-                  <p className="text-neutral-600 mb-4">
-                    {searchTerm || (statusFilter !== 'all' && statusFilter !== '')
-                      ? 'Try adjusting your search or filter criteria.'
-                      : 'Get started by importing leads from your advertising platforms.'
-                    }
-                  </p>
-                  {!searchTerm && (statusFilter === 'all' || statusFilter === '') && profile?.role === 'organization' && (
-                    <button
-                      onClick={() => navigate('/leads/import')}
-                      className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
-                    >
-                      <i className="fas fa-file-import mr-2"></i>
-                      Import Leads
-                    </button>
-                  )}
-                </div>
-              ) : (
-                <>
-                  {/* Recent Leads Header */}
-                  <div className="px-6 py-4 border-b border-neutral-200">
-                    <div className="flex justify-between items-center">
+                ) : error ? (
+                  <div className="p-6 bg-error-light border border-error-light rounded-lg m-6">
+                    <div className="flex items-center">
+                      <i className="fas fa-exclamation-triangle text-error mr-3"></i>
                       <div>
-                        <h2 className="text-lg font-semibold text-neutral-900">Recent Leads</h2>
-                        <p className="text-sm text-neutral-500 mt-1">
-                          View {startIndex + 1}-{Math.min(endIndex, totalItems)} of total {totalItems} items
-                        </p>
-                      </div>
-                      <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
-                        <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
-                          <i className="fas fa-list-ul text-primary"></i>
-                          Show:
-                        </label>
-                        <select
-                          value={itemsPerPage}
-                          onChange={(e) => {
-                            setItemsPerPage(Number(e.target.value))
-                            handlePageChange(1)
-                          }}
-                          disabled={isPaginating}
-                          className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          <option value={10}>10 items</option>
-                          <option value={20}>20 items</option>
-                          <option value={50}>50 items</option>
-                          <option value={100}>100 items</option>
-                        </select>
+                        <h3 className="text-error-dark font-semibold">Error Loading Leads</h3>
+                        <p className="text-error">{error}</p>
                       </div>
                     </div>
                   </div>
-                  
-                  {/* Table Container */}
-                  <div className="overflow-x-auto relative">
-                    <table className="min-w-[1400px] w-full divide-y divide-neutral-200">
-                      <thead className="bg-neutral-50">
-                        <tr>
-                          <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px]">
-                            <i className="fas fa-user mr-2"></i>
-                            Name
-                          </th>
-                          <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px]">
-                            <i className="fas fa-envelope mr-2"></i>
-                            Email
-                          </th>
-                          <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                            <i className="fas fa-phone mr-2"></i>
-                            Phone
-                          </th>
-                          <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                            <i className="fas fa-bullhorn mr-2"></i>
-                            Source
-                          </th>
-                          <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[160px]">
-                            <i className="fas fa-tag mr-2"></i>
-                            Subsources
-                          </th>
-                          <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                            <i className="fas fa-info-circle mr-2"></i>
-                            Status
-                          </th>
-                          <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px]">
-                            <i className="fas fa-align-left mr-2"></i>
-                            Description
-                          </th>
-                          <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                            <i className="fas fa-calendar mr-2"></i>
-                            Created
-                          </th>
-
-                          {profile?.role === 'administrator' && (
-                            <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[180px]">
-                              <i className="fas fa-building mr-2"></i>
-                              Organization
-                            </th>
-                          )}
-                          <th className="px-3 py-4 text-center text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px] ">
-                            {profile?.role === 'organization' ? (
-                              <>
-                                <i className="fas fa-cog mr-2"></i>
-                                Actions
-                              </>
-                            ) : (
-                              <>
-                                <i className="fas fa-user-check mr-2"></i>
-                                Assigned To
-                              </>
-                            )}
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="bg-white divide-y divide-neutral-200">
-                        {paginatedRows.map((row) => (
-                          <tr
-                            key={row.id}
-                            className="hover:bg-neutral-50 transition-all duration-200 cursor-pointer min-h-[60px]"
-                            onClick={() => handleRowClick(row.id)}
+                ) : totalItems === 0 ? (
+                  <div className="p-12 text-center">
+                    <div className="inline-flex items-center justify-center w-16 h-16 bg-neutral-100 rounded-full mb-4">
+                      <i className="fas fa-users text-neutral-400 text-2xl"></i>
+                    </div>
+                    <h3 className="text-lg font-semibold text-neutral-900 mb-2">No leads found</h3>
+                    <p className="text-neutral-600 mb-4">
+                      {searchTerm || (statusFilter !== 'all' && statusFilter !== '')
+                        ? 'Try adjusting your search or filter criteria.'
+                        : 'Get started by importing leads from your advertising platforms.'
+                      }
+                    </p>
+                    {!searchTerm && (statusFilter === 'all' || statusFilter === '') && profile?.role === 'organization' && (
+                      <button
+                        onClick={() => navigate('/leads/import')}
+                        className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
+                      >
+                        <i className="fas fa-file-import mr-2"></i>
+                        Import Leads
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    {/* Recent Leads Header */}
+                    <div className="px-6 py-4 border-b border-neutral-200">
+                      <div className="flex justify-between items-center">
+                        <div>
+                          <h2 className="text-lg font-semibold text-neutral-900">Recent Leads</h2>
+                          <p className="text-sm text-neutral-500 mt-1">
+                            View {startIndex + 1}-{Math.min(endIndex, totalItems)} of total {totalItems} items
+                          </p>
+                        </div>
+                        <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
+                          <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
+                            <i className="fas fa-list-ul text-primary"></i>
+                            Show:
+                          </label>
+                          <select
+                            value={itemsPerPage}
+                            onChange={(e) => {
+                              setItemsPerPage(Number(e.target.value))
+                              handlePageChange(1)
+                            }}
+                            disabled={isPaginating}
+                            className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
                           >
-                            <td className="px-3 py-4 whitespace-nowrap">
-                              <div className="flex items-center">
-                                <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center mr-3">
-                                  <i className="fas fa-user text-primary"></i>
-                                </div>
-                                <div className="min-w-0 flex-1">
-                                  <div
-                                    className="text-sm font-semibold text-neutral-900 "
-                                    title={row.full_name || (row.salutation ? `${row.salutation} ` : '') + (row.first_name ? `${row.first_name} ` : '') + (row.last_name ?? '-')}
-                                  >
-                                    {truncateText(row.full_name || (row.salutation ? `${row.salutation} ` : '') + (row.first_name ? `${row.first_name} ` : '') + (row.last_name ?? '-'))}
+                            <option value={10}>10 items</option>
+                            <option value={20}>20 items</option>
+                            <option value={50}>50 items</option>
+                            <option value={100}>100 items</option>
+                          </select>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Table Container */}
+                    <div className="overflow-x-auto relative">
+                      <table className="min-w-[1400px] w-full divide-y divide-neutral-200">
+                        <thead className="bg-neutral-50">
+                          <tr>
+                            <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px]">
+                              <i className="fas fa-user mr-2"></i>
+                              Name
+                            </th>
+                            <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px]">
+                              <i className="fas fa-envelope mr-2"></i>
+                              Email
+                            </th>
+                            <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                              <i className="fas fa-phone mr-2"></i>
+                              Phone
+                            </th>
+                            <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                              <i className="fas fa-bullhorn mr-2"></i>
+                              Source
+                            </th>
+                            <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[160px]">
+                              <i className="fas fa-tag mr-2"></i>
+                              Subsources
+                            </th>
+                            <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                              <i className="fas fa-info-circle mr-2"></i>
+                              Status
+                            </th>
+                            <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px]">
+                              <i className="fas fa-align-left mr-2"></i>
+                              Description
+                            </th>
+                            <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                              <i className="fas fa-calendar mr-2"></i>
+                              Created
+                            </th>
+
+                            {profile?.role === 'administrator' && (
+                              <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[180px]">
+                                <i className="fas fa-building mr-2"></i>
+                                Organization
+                              </th>
+                            )}
+                            <th className="px-3 py-4 text-center text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px] ">
+                              {profile?.role === 'organization' ? (
+                                <>
+                                  <i className="fas fa-cog mr-2"></i>
+                                  Actions
+                                </>
+                              ) : (
+                                <>
+                                  <i className="fas fa-user-check mr-2"></i>
+                                  Assigned To
+                                </>
+                              )}
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody className="bg-white divide-y divide-neutral-200">
+                          {paginatedRows.map((row) => (
+                            <tr
+                              key={row.id}
+                              className="hover:bg-neutral-50 transition-all duration-200 cursor-pointer min-h-[60px]"
+                              onClick={() => handleRowClick(row.id)}
+                            >
+                              <td className="px-3 py-4 whitespace-nowrap">
+                                <div className="flex items-center">
+                                  <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center mr-3">
+                                    <i className="fas fa-user text-primary"></i>
+                                  </div>
+                                  <div className="min-w-0 flex-1">
+                                    <div
+                                      className="text-sm font-semibold text-neutral-900 "
+                                      title={row.full_name || (row.salutation ? `${row.salutation} ` : '') + (row.first_name ? `${row.first_name} ` : '') + (row.last_name ?? '-')}
+                                    >
+                                      {truncateText(row.full_name || (row.salutation ? `${row.salutation} ` : '') + (row.first_name ? `${row.first_name} ` : '') + (row.last_name ?? '-'))}
+                                    </div>
                                   </div>
                                 </div>
-                              </div>
-                            </td>
-                            <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">
-                              <span className="" title={row.email ?? '-'}>
-                                {row.email ? truncateText(row.email) : '-'}
-                              </span>
-                            </td>
-                            <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">{row.phone ?? '-'}</td>
-                            <td className="px-3 py-4 whitespace-nowrap">
-                              <span
-                                className="bg-primary/10 text-primary px-2 py-1 rounded-full text-xs font-semibold truncate  inline-block"
-                                title={row.lead_source ?? '-'}
-                                style={{ maxWidth: '120px' }}
-                              >
-                                {row.lead_source ?? '-'}
-                              </span>
-                            </td>
-                            <td className="px-3 py-4 whitespace-nowrap">
-                            <span
-                              className="inline-flex items-center gap-1 bg-info-light text-info-dark px-2 py-1 rounded-full text-xs font-semibold truncate "
-                              title={row.subsource ?? '-'}
-                              style={{ maxWidth: '180px' }}
-                            >
-                              <i className="fas fa-tag text-[10px]"></i>
-                              <span className="truncate">{row.subsource ?? '-'}</span>
-                            </span>
-                            </td>
-                            <td className="px-3 py-4 whitespace-nowrap">
-                              <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStatusColor(row.status)}`}>
-                                <i className={`fas ${getStatusIcon(row.status)} mr-1.5`}></i>
-                                {row.status ?? 'Not Contacted'}
-                              </span>
-                            </td>
-                            <td className="px-3 py-4 text-sm text-neutral-900 min-w-[200px] max-w-[300px]">
-                              <div className="whitespace-normal break-words">
-                                {row.description ?? '-'}
-                              </div>
-                            </td>
-                            <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500">
-                              <div className="flex items-center">
-                                <i className="fas fa-clock mr-2 text-primary"></i>
-                                {(() => {
+                              </td>
+                              <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">
+                                <span className="" title={row.email ?? '-'}>
+                                  {row.email ? truncateText(row.email) : '-'}
+                                </span>
+                              </td>
+                              <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">{row.phone ?? '-'}</td>
+                              <td className="px-3 py-4 whitespace-nowrap">
+                                <span
+                                  className="bg-primary/10 text-primary px-2 py-1 rounded-full text-xs font-semibold truncate  inline-block"
+                                  title={row.lead_source ?? '-'}
+                                  style={{ maxWidth: '120px' }}
+                                >
+                                  {row.lead_source ?? '-'}
+                                </span>
+                              </td>
+                              <td className="px-3 py-4 whitespace-nowrap">
+                                <span
+                                  className="inline-flex items-center gap-1 bg-info-light text-info-dark px-2 py-1 rounded-full text-xs font-semibold truncate "
+                                  title={row.subsource ?? '-'}
+                                  style={{ maxWidth: '180px' }}
+                                >
+                                  <i className="fas fa-tag text-[10px]"></i>
+                                  <span className="truncate">{row.subsource ?? '-'}</span>
+                                </span>
+                              </td>
+                              <td className="px-3 py-4 whitespace-nowrap">
+                                <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStatusColor(row.status)}`}>
+                                  <i className={`fas ${getStatusIcon(row.status)} mr-1.5`}></i>
+                                  {row.status ?? 'Not Contacted'}
+                                </span>
+                              </td>
+                              <td className="px-3 py-4 text-sm text-neutral-900 min-w-[200px] max-w-[300px]">
+                                <div className="whitespace-normal break-words">
+                                  {row.description ?? '-'}
+                                </div>
+                              </td>
+                              <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500">
+                                <div className="flex items-center">
+                                  <i className="fas fa-clock mr-2 text-primary"></i>
+                                  {(() => {
                                     const date = new Date(row.created_at);
                                     const day = String(date.getDate()).padStart(2, '0');
                                     const month = String(date.getMonth() + 1).padStart(2, '0');
                                     const year = date.getFullYear();
                                     return `${day}/${month}/${year}`;
-                                })()}
-                              </div>
-                            </td>
-                            {profile?.role === 'administrator' && (
-                              <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-600 min-w-[180px]">
-                                {row.organization ? (
-                                  <div className="flex items-center">
-                                    <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center mr-2">
-                                      <i className="fas fa-building text-primary text-xs"></i>
-                                    </div>
-                                    <div>
-                                      <div className="font-medium text-neutral-900">{row.organization.name}</div>
-                                      {row.organization.email && (
-                                        <div className="text-xs text-neutral-500 truncate" style={{ maxWidth: '150px' }} title={row.organization.email}>
-                                          {row.organization.email}
-                                        </div>
-                                      )}
-                                    </div>
-                                  </div>
-                                ) : (
-                                  <span className="text-neutral-400 text-xs">-</span>
-                                )}
+                                  })()}
+                                </div>
                               </td>
-                            )}
-                            <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500 text-center min-w-[200px]">
-                              <div className="flex items-center justify-center space-x-3">
-                                {/* Only organizations and managers can assign leads */}
-                                {(profile?.role === 'organization' || profile?.role === 'manager') && (
-                                  <div className="flex flex-col items-center space-y-3">
-                                    {/* Show assignment status */}
-                                    {row.assigned_user ? (
-                                      <>
-                                        <span className="bg-success-light text-success-dark px-3 py-2 rounded-lg text-xs font-semibold flex items-center">
-                                          <i className="fas fa-user-check mr-2"></i>
-                                          Assigned to {row.assigned_user.name}
-                                        </span>
+                              {profile?.role === 'administrator' && (
+                                <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-600 min-w-[180px]">
+                                  {row.organization ? (
+                                    <div className="flex items-center">
+                                      <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center mr-2">
+                                        <i className="fas fa-building text-primary text-xs"></i>
+                                      </div>
+                                      <div>
+                                        <div className="font-medium text-neutral-900">{row.organization.name}</div>
+                                        {row.organization.email && (
+                                          <div className="text-xs text-neutral-500 truncate" style={{ maxWidth: '150px' }} title={row.organization.email}>
+                                            {row.organization.email}
+                                          </div>
+                                        )}
+                                      </div>
+                                    </div>
+                                  ) : (
+                                    <span className="text-neutral-400 text-xs">-</span>
+                                  )}
+                                </td>
+                              )}
+                              <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500 text-center min-w-[200px]">
+                                <div className="flex items-center justify-center space-x-3">
+                                  {/* Only organizations and managers can assign leads */}
+                                  {(profile?.role === 'organization' || profile?.role === 'manager') && (
+                                    <div className="flex flex-col items-center space-y-3">
+                                      {/* Show assignment status */}
+                                      {row.assigned_user ? (
+                                        <>
+                                          <span className="bg-success-light text-success-dark px-3 py-2 rounded-lg text-xs font-semibold flex items-center">
+                                            <i className="fas fa-user-check mr-2"></i>
+                                            Assigned to {row.assigned_user.name}
+                                          </span>
+                                          <button
+                                            onClick={(e) => {
+                                              e.stopPropagation()
+                                              handleAssignLead(row)
+                                            }}
+                                            className="bg-warning text-white px-3 py-2 rounded-lg text-xs font-semibold hover:bg-warning-dark transition-colors duration-200 flex items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                            title={row.status === 'Junk Lead' || row.status === 'Unqualified' ? 'Cannot reassign junk or unqualified leads' : 'Reassign Lead'}
+                                            disabled={viewMode === 'agent' || row.status === 'Junk Lead' || row.status === 'Unqualified'}
+                                          >
+                                            <i className="fas fa-user-edit mr-2"></i>
+                                            Reassign
+                                          </button>
+                                        </>
+                                      ) : (
                                         <button
                                           onClick={(e) => {
                                             e.stopPropagation()
                                             handleAssignLead(row)
                                           }}
-                                          className="bg-warning text-white px-3 py-2 rounded-lg text-xs font-semibold hover:bg-warning-dark transition-colors duration-200 flex items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                                          title={row.status === 'Junk Lead' || row.status === 'Unqualified' ? 'Cannot reassign junk or unqualified leads' : 'Reassign Lead'}
+                                          className="bg-primary text-white px-3 py-2 rounded-lg text-xs font-semibold hover:bg-primary-dark transition-colors duration-200 flex items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                          title={row.status === 'Junk Lead' || row.status === 'Unqualified' ? 'Cannot assign junk or unqualified leads' : 'Assign Lead'}
                                           disabled={viewMode === 'agent' || row.status === 'Junk Lead' || row.status === 'Unqualified'}
                                         >
-                                          <i className="fas fa-user-edit mr-2"></i>
-                                          Reassign
+                                          <i className="fas fa-user-plus mr-2"></i>
+                                          Assign
                                         </button>
-                                      </>
-                                    ) : (
-                                      <button
-                                        onClick={(e) => {
-                                          e.stopPropagation()
-                                          handleAssignLead(row)
-                                        }}
-                                        className="bg-primary text-white px-3 py-2 rounded-lg text-xs font-semibold hover:bg-primary-dark transition-colors duration-200 flex items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                                        title={row.status === 'Junk Lead' || row.status === 'Unqualified' ? 'Cannot assign junk or unqualified leads' : 'Assign Lead'}
-                                        disabled={viewMode === 'agent' || row.status === 'Junk Lead' || row.status === 'Unqualified'}
-                                      >
-                                        <i className="fas fa-user-plus mr-2"></i>
-                                        Assign
-                                      </button>
-                                    )}
-                                  </div>
-                                )}
-                                {/* Show assigned user info for other roles */}
-                                {profile?.role !== 'organization' && row.assigned_user && (
-                                  <div className="text-sm text-neutral-600">
-                                    <i className="fas fa-user-check text-success mr-1"></i>
-                                    {row.assigned_user.name}
-                                  </div>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
+                                      )}
+                                    </div>
+                                  )}
+                                  {/* Show assigned user info for other roles */}
+                                  {profile?.role !== 'organization' && row.assigned_user && (
+                                    <div className="text-sm text-neutral-600">
+                                      <i className="fas fa-user-check text-success mr-1"></i>
+                                      {row.assigned_user.name}
+                                    </div>
+                                  )}
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
 
-                  {/* Pagination Controls */}
-                  {totalItems > 0 && (
-                    <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary">
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center space-x-2">
-                          <button
-                            onClick={() => handlePageChange(1)}
-                            disabled={currentPage === 1 || isPaginating}
-                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            <i className="fas fa-angle-double-left mr-1"></i>
-                            First
-                          </button>
-                          <button
-                            onClick={() => handlePageChange(Math.max(currentPage - 1, 1))}
-                            disabled={currentPage === 1 || isPaginating}
-                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            <i className="fas fa-angle-left mr-1"></i>
-                            Previous
-                          </button>
-                        </div>
+                    {/* Pagination Controls */}
+                    {totalItems > 0 && (
+                      <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary">
+                        <div className="flex items-center justify-between">
+                          <div className="flex items-center space-x-2">
+                            <button
+                              onClick={() => handlePageChange(1)}
+                              disabled={currentPage === 1 || isPaginating}
+                              className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              <i className="fas fa-angle-double-left mr-1"></i>
+                              First
+                            </button>
+                            <button
+                              onClick={() => handlePageChange(Math.max(currentPage - 1, 1))}
+                              disabled={currentPage === 1 || isPaginating}
+                              className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              <i className="fas fa-angle-left mr-1"></i>
+                              Previous
+                            </button>
+                          </div>
 
-                        <div className="flex items-center space-x-2">
-                          <span className="text-sm text-neutral-600">
-                            Page {currentPage} of {totalPages}
-                          </span>
-                        </div>
+                          <div className="flex items-center space-x-2">
+                            <span className="text-sm text-neutral-600">
+                              Page {currentPage} of {totalPages}
+                            </span>
+                          </div>
 
-                        <div className="flex items-center space-x-2">
-                          <button
-                            onClick={() => handlePageChange(Math.min(currentPage + 1, totalPages))}
-                            disabled={currentPage === totalPages || isPaginating}
-                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            Next
-                            <i className="fas fa-angle-right ml-1"></i>
-                          </button>
-                          <button
-                            onClick={() => handlePageChange(totalPages)}
-                            disabled={currentPage === totalPages || isPaginating}
-                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            Last
-                            <i className="fas fa-angle-double-right ml-1"></i>
-                          </button>
+                          <div className="flex items-center space-x-2">
+                            <button
+                              onClick={() => handlePageChange(Math.min(currentPage + 1, totalPages))}
+                              disabled={currentPage === totalPages || isPaginating}
+                              className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              Next
+                              <i className="fas fa-angle-right ml-1"></i>
+                            </button>
+                            <button
+                              onClick={() => handlePageChange(totalPages)}
+                              disabled={currentPage === totalPages || isPaginating}
+                              className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              Last
+                              <i className="fas fa-angle-double-right ml-1"></i>
+                            </button>
+                          </div>
                         </div>
                       </div>
-                    </div>
-                  )}
-                </>
-              )}
+                    )}
+                  </>
+                )}
+              </div>
             </div>
-          </div>
 
-          {/* Assign Lead Modal */}
-          {showAssignModal && assigningLead && (
-            <AssignLeadModal
-              lead={assigningLead}
-              assignableUsers={assignableUsers}
-              loadingUsers={loadingUsers}
-              onClose={() => {
-                console.log('Modal close button clicked')
-                setShowAssignModal(false)
-                setAssigningLead(null)
-                console.log('Modal closed - showAssignModal:', false, 'assigningLead:', null)
-              }}
-              onAssign={handleAssignLeadToUser}
-            />
-          )}
-        </div>
-      )}
+            {/* Assign Lead Modal */}
+            {showAssignModal && assigningLead && (
+              <AssignLeadModal
+                lead={assigningLead}
+                assignableUsers={assignableUsers}
+                loadingUsers={loadingUsers}
+                onClose={() => {
+                  console.log('Modal close button clicked')
+                  setShowAssignModal(false)
+                  setAssigningLead(null)
+                  console.log('Modal closed - showAssignModal:', false, 'assigningLead:', null)
+                }}
+                onAssign={handleAssignLeadToUser}
+              />
+            )}
+          </div>
+        )}
       </div>
       {/* End Main Content */}
     </div>
