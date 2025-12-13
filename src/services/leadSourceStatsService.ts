@@ -33,7 +33,10 @@ export class LeadSourceStatsService {
       // Create separate queries for each count
       const buildCountQuery = (filters: { ad_platform?: string; lead_source?: string | string[]; lead_source_pattern?: string }) => {
         let query = supabase.from('leads').select('id', { count: 'exact', head: true })
-        
+
+        // Exclude leads that have been converted to deals
+        query = query.or('is_deal.is.null,is_deal.eq.false')
+
         if (organizationId) {
           query = query.eq('organization_id', organizationId)
         }
@@ -55,7 +58,7 @@ export class LeadSourceStatsService {
           // Use ilike for pattern matching (case-insensitive)
           query = query.ilike('lead_source', filters.lead_source_pattern)
         }
-        
+
         return query
       }
 
@@ -68,7 +71,10 @@ export class LeadSourceStatsService {
       // Import Lead: match "Excel Import" and variations using OR condition
       const buildImportLeadQuery = () => {
         let query = supabase.from('leads').select('id', { count: 'exact', head: true })
-        
+
+        // Exclude leads that have been converted to deals
+        query = query.or('is_deal.is.null,is_deal.eq.false')
+
         if (organizationId) {
           query = query.eq('organization_id', organizationId)
         }
@@ -77,7 +83,26 @@ export class LeadSourceStatsService {
         }
         // Match Excel Import, Import, Excel, CSV, Upload variations
         query = query.or('lead_source.ilike.%excel import%,lead_source.ilike.%import%,lead_source.ilike.%excel%,lead_source.ilike.%csv%,lead_source.ilike.%upload%')
-        
+
+        return query
+      }
+
+      // Housing: match "housing.com" and variations using pattern matching
+      const buildHousingQuery = () => {
+        let query = supabase.from('leads').select('id', { count: 'exact', head: true })
+
+        // Exclude leads that have been converted to deals
+        query = query.or('is_deal.is.null,is_deal.eq.false')
+
+        if (organizationId) {
+          query = query.eq('organization_id', organizationId)
+        }
+        if (agentId) {
+          query = query.eq('assigned_to', agentId)
+        }
+        // Match housing.com, Housing, and any housing-related sources
+        query = query.ilike('lead_source', '%housing%')
+
         return query
       }
 
@@ -88,6 +113,7 @@ export class LeadSourceStatsService {
         buildCountQuery({ lead_source: ['Manual Entry', 'Manual'] }), // Manual
         buildImportLeadQuery(), // Import Lead - matches Excel Import, Import, etc.
         buildCountQuery({ lead_source: ['Inbound Call', 'IVR Incoming'] }), // IVR Incoming
+        buildHousingQuery(), // Housing - matches housing.com, Housing, etc.
       ]
 
       const results = await Promise.all(countPromises)
@@ -128,6 +154,19 @@ export class LeadSourceStatsService {
       const ivrCount = results[5]?.count || 0
       if (ivrCount > 0) {
         sourceCounts['IVR Incoming'] = ivrCount
+      }
+
+      // Housing count
+      const housingCount = results[6]?.count || 0
+      if (housingCount > 0) {
+        sourceCounts['Housing'] = housingCount
+      }
+
+      // Calculate "Other" category - leads that don't match any category
+      const categorizedSum = Object.values(sourceCounts).reduce((sum, count) => sum + count, 0)
+      const otherCount = Math.max(0, total - categorizedSum)
+      if (otherCount > 0) {
+        sourceCounts['Other'] = otherCount
       }
 
       // Convert to array and calculate percentages
@@ -195,9 +234,15 @@ export class LeadSourceStatsService {
       const source = stat.source.toLowerCase()
       let category = ''
 
-      // Check if it's already a direct category (like "Website" from ad_platform)
-      if (source === 'website') {
+      // Handle "Other" category - pass it through as-is
+      if (source === 'other') {
+        category = 'Other'
+      } else if (source === 'website') {
+        // Check if it's already a direct category (like "Website" from ad_platform)
         category = 'Website'
+      } else if (source.includes('housing')) {
+        // Match housing.com, Housing, and any housing-related sources
+        category = 'Housing'
       } else {
         // Check if it should be grouped into Manual category
         const isManualSource =
@@ -222,12 +267,12 @@ export class LeadSourceStatsService {
         } else if (source.includes('inbound') || source.includes('ivr')) {
           category = 'IVR Incoming'
         } else {
-          // Skip sources that don't match any category
+          // Skip sources that don't match any category (they should be in "Other" already)
           return
         }
       }
 
-      // Process all sources (excluding "Other")
+      // Process all sources including "Other"
       if (categorized[category]) {
         categorized[category].count += stat.count
         categorized[category].percentage += stat.percentage
@@ -240,8 +285,9 @@ export class LeadSourceStatsService {
       }
     })
 
-    // Ensure all categories are present, even with 0 counts (excluding "Other")
-    const requiredCategories = ['Website', 'Google', 'Meta', 'Manual', 'Import Lead', 'IVR Incoming']
+    // Ensure all categories are present, even with 0 counts
+    // Include "Other" if it exists, but don't force it to show with 0 count
+    const requiredCategories = ['Website', 'Google', 'Meta', 'Manual', 'Import Lead', 'IVR Incoming', 'Housing']
     const result: LeadSourceStats[] = []
 
     requiredCategories.forEach(category => {
@@ -255,6 +301,11 @@ export class LeadSourceStatsService {
         })
       }
     })
+
+    // Add "Other" category if it exists
+    if (categorized['Other']) {
+      result.push(categorized['Other'])
+    }
 
     return result
   }
