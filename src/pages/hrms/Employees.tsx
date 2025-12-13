@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
+import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 import { EmployeeService } from '../../services/employeeService'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
@@ -26,6 +27,7 @@ function useDebounce<T>(value: T, delay: number): T {
 
 export default function Employees() {
   const { data: profile } = useProfile()
+  const { organizationId } = useHRMSOrganization()
   const navigate = useNavigate()
   const [loading, setLoading] = useState(true)
   const [employees, setEmployees] = useState<CrmUserProfile[]>([])
@@ -55,27 +57,27 @@ export default function Employees() {
       setLoading(true)
       try {
         const employeeService = new EmployeeService(profile)
-        const organizationId = profile.role === 'administrator' ? null : profile.organization_id || profile.id
+        // Use selected organization ID for administrators, otherwise use profile's organization_id
+        const effectiveOrgId = profile.role === 'administrator' 
+          ? (organizationId || null)
+          : (profile.organization_id || profile.id)
 
-        if (!organizationId && profile.role !== 'administrator') {
+        if (!effectiveOrgId && profile.role !== 'administrator') {
           setLoading(false)
           return
         }
 
-        if (organizationId) {
+        if (effectiveOrgId) {
           // For HR and Manager, they will only see assigned employees (filtered in service)
           // For Organization and Administrator, they see all employees
-          const data = await employeeService.getEmployeesByOrganization(organizationId, {
+          const data = await employeeService.getEmployeesByOrganization(effectiveOrgId, {
             // Show all employee-type roles in the HRMS Employees list
             roles: ['manager', 'agent', 'hr', 'other']
           })
           setEmployees(data)
         } else if (profile?.role === 'administrator') {
-          // Administrator can see all employees across organizations
-          const data = await employeeService.getEmployeesByOrganization('', {
-            roles: ['manager', 'agent', 'hr', 'other']
-          })
-          setEmployees(data)
+          // If administrator hasn't selected an organization, show empty list
+          setEmployees([])
         }
       } catch (error) {
         console.error('Error loading employees:', error)
@@ -85,7 +87,7 @@ export default function Employees() {
     }
 
     loadEmployees()
-  }, [profile])
+  }, [profile, organizationId])
 
   // Apply filters and search to employees
   const filteredEmployees = useMemo(() => {
@@ -231,7 +233,7 @@ export default function Employees() {
             entityType="employees"
             userRole={profile?.role || 'agent'}
             userId={profile?.id || ''}
-            organizationId={profile?.role === 'administrator' ? undefined : profile?.organization_id || undefined}
+            organizationId={profile?.role === 'administrator' ? (organizationId || undefined) : (profile?.organization_id || undefined)}
             onApplyFilters={handleApplyFilters}
             onClearFilters={handleClearFilters}
             activeFilterCount={activeFilterCount}

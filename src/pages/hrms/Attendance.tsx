@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useProfile } from '../../hooks/useProfile'
+import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 import { AttendanceService } from '../../services/attendanceService'
 import { EmployeeService } from '../../services/employeeService'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
@@ -28,6 +29,7 @@ function useDebounce<T>(value: T, delay: number): T {
 
 export default function Attendance() {
   const { data: profile } = useProfile()
+  const { organizationId } = useHRMSOrganization()
   const { hasPermission } = usePermissions()
   const [loading, setLoading] = useState(true)
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([])
@@ -322,9 +324,68 @@ export default function Attendance() {
             setEmployeeTodayAttendance(todayAttendanceMap)
           }
         } else if (profile.role === 'administrator') {
-          // For administrators, show limited data or allow organization selection
-          setEmployees([])
-          setTotalEmployees(0)
+          // For administrators, use selected organization (from useHRMSOrganization hook)
+          if (organizationId) {
+            const emps = await employeeService.getEmployeesByOrganization(organizationId)
+            setEmployees(emps)
+            setTotalEmployees(emps.length)
+
+            // Count today's present and absent employees and store today's attendance for each employee
+            let presentCount = 0
+            let absentCount = 0
+            const todayAttendanceMap = new Map<string, AttendanceRecord>()
+
+            for (const emp of emps) {
+              try {
+                const records = await attendanceService.getAttendanceRecords(emp.id, today, today)
+                if (records.length > 0) {
+                  const record = records[0]
+                  todayAttendanceMap.set(emp.id, record)
+                  if (record.status === 'present') {
+                    presentCount++
+                  } else if (record.status === 'absent') {
+                    absentCount++
+                  }
+                } else {
+                  absentCount++
+                }
+              } catch (error) {
+                console.error(`Error loading attendance for employee ${emp.id}:`, error)
+                absentCount++
+              }
+            }
+
+            setTodayPresent(presentCount)
+            setTodayAbsent(absentCount)
+            setEmployeeTodayAttendance(todayAttendanceMap)
+
+            // Load all attendance records for the table (last 3 months)
+            const startDate = new Date()
+            startDate.setMonth(startDate.getMonth() - 3)
+            startDate.setDate(1)
+            startDate.setHours(0, 0, 0, 0)
+            const endDate = new Date()
+            endDate.setHours(23, 59, 59, 999)
+
+            const allRecords: AttendanceRecord[] = []
+            for (const emp of emps) {
+              try {
+                const records = await attendanceService.getAttendanceRecords(emp.id, startDate, endDate)
+                if (records && records.length > 0) {
+                  allRecords.push(...records)
+                }
+              } catch (error) {
+                console.error(`Error loading attendance for employee ${emp.id}:`, error)
+              }
+            }
+
+            allRecords.sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime())
+            setAttendanceRecords(allRecords)
+          } else {
+            // No organization selected
+            setEmployees([])
+            setTotalEmployees(0)
+          }
         }
       } catch (error) {
         console.error('Error loading attendance:', error)
@@ -334,7 +395,7 @@ export default function Attendance() {
     }
 
     loadData()
-  }, [profile])
+  }, [profile, organizationId])
 
   // Sync todayAttendance from attendanceRecords if not set (for employees/managers)
   useEffect(() => {

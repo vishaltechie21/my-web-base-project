@@ -129,6 +129,29 @@ export default function Tasks() {
               }))
             ]
             setEmployees(mappedTeamMembers)
+          } else if (profile.role === 'administrator') {
+            // Administrators can see all employees from all organizations
+            const { data: allEmployees, error: empError } = await supabase
+              .from('users')
+              .select('id, name, email, role, organization_id, hr_manager_id')
+              .in('role', ['agent', 'manager', 'other'])
+              .eq('status', 'active')
+              .order('name', { ascending: true })
+
+            if (empError) {
+              console.error('Error loading employees for administrator:', empError)
+            } else {
+              const mappedEmployees: TaskAssignableUser[] = (allEmployees || [])
+                .map((emp) => ({
+                  id: emp.id,
+                  name: emp.name,
+                  email: emp.email,
+                  role: emp.role,
+                  hr_manager_id: emp.hr_manager_id,
+                  organization_id: emp.organization_id
+                }))
+              setEmployees(mappedEmployees)
+            }
           } else if (organizationId) {
             const loadedEmployees = await employeeService.getEmployeesByOrganization(organizationId)
             const mappedEmployees: TaskAssignableUser[] = loadedEmployees

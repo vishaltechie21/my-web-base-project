@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useProfile } from '../../hooks/useProfile'
+import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 import { DocumentService } from '../../services/documentService'
 import { EmployeeService } from '../../services/employeeService'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
@@ -30,6 +31,7 @@ function useDebounce<T>(value: T, delay: number): T {
 
 export default function ManageDocuments() {
     const { data: profile } = useProfile()
+    const { organizationId } = useHRMSOrganization()
     const [loading, setLoading] = useState(true)
     const [documents, setDocuments] = useState<HRMSDocument[]>([])
     const [selectedEmployee, setSelectedEmployee] = useState<string | null>(null)
@@ -58,37 +60,33 @@ export default function ManageDocuments() {
     // Debounce search term
     const debouncedSearchTerm = useDebounce(searchTerm, 300)
 
-    // Role check - Only organization and HR can access this page
-    if (profile && !['organization', 'hr'].includes(profile.role)) {
-        return (
-            <div className="mx-auto w-full max-w-7xl p-6">
-                <div className="text-center py-12">
-                    <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
-                        <i className="fas fa-ban text-error text-2xl"></i>
-                    </div>
-                    <h2 className="text-2xl font-bold text-neutral-900 mb-2">Access Denied</h2>
-                    <p className="text-neutral-600">You do not have permission to manage documents.</p>
-                </div>
-            </div>
-        )
-    }
+    // Role check - Only administrator, organization, and HR can access this page
+    const hasAccess = profile && (profile.role === 'administrator' || profile.role === 'organization' || profile.role === 'hr')
 
     useEffect(() => {
-        if (!profile) return
+        if (!profile || !hasAccess) return
 
         const loadData = async () => {
             setLoading(true)
             try {
                 const documentService = new DocumentService(profile)
                 const employeeService = new EmployeeService(profile)
-                const organizationId = profile.role === 'administrator' ? null : profile.organization_id || profile.id
+                // Use effective organization ID (for administrators, this comes from useHRMSOrganization hook)
+                const effectiveOrgId = profile.role === 'administrator' 
+                    ? (organizationId || null)
+                    : (profile.organization_id || profile.id)
 
                 // Load employees based on role
                 let loadedEmployees: CrmUserProfile[] = []
-                if (profile.role === 'organization') {
+                if (profile.role === 'administrator') {
+                    // Administrator can see employees of selected organization
+                    if (effectiveOrgId) {
+                        loadedEmployees = await employeeService.getEmployeesByOrganization(effectiveOrgId)
+                    }
+                } else if (profile.role === 'organization') {
                     // Organization can see all their employees
-                    if (organizationId) {
-                        loadedEmployees = await employeeService.getEmployeesByOrganization(organizationId)
+                    if (effectiveOrgId) {
+                        loadedEmployees = await employeeService.getEmployeesByOrganization(effectiveOrgId)
                     }
                 } else if (profile.role === 'hr') {
                     // HR can see employees assigned to them
@@ -133,7 +131,7 @@ export default function ManageDocuments() {
         }
 
         loadData()
-    }, [profile, selectedEmployee])
+    }, [profile, selectedEmployee, hasAccess, organizationId])
 
     // Calculate document counts
     const documentCounts = useMemo(() => {
@@ -359,6 +357,21 @@ export default function ManageDocuments() {
         }
     }
 
+    // Show access denied if user doesn't have permission
+    if (profile && !hasAccess) {
+        return (
+            <div className="mx-auto w-full max-w-7xl p-6">
+                <div className="text-center py-12">
+                    <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
+                        <i className="fas fa-ban text-error text-2xl"></i>
+                    </div>
+                    <h2 className="text-2xl font-bold text-neutral-900 mb-2">Access Denied</h2>
+                    <p className="text-neutral-600">You do not have permission to manage documents.</p>
+                </div>
+            </div>
+        )
+    }
+
     if (loading) {
         return <Loader />
     }
@@ -376,7 +389,7 @@ export default function ManageDocuments() {
                         entityType="documents"
                         userRole={profile?.role || 'agent'}
                         userId={profile?.id || ''}
-                        organizationId={profile?.role === 'administrator' ? undefined : profile?.organization_id || undefined}
+                        organizationId={profile?.role === 'administrator' ? (organizationId || undefined) : (profile?.organization_id || undefined)}
                         onApplyFilters={handleApplyFilters}
                         onClearFilters={handleClearFilters}
                         activeFilterCount={activeFilterCount}

@@ -13,6 +13,7 @@ import { useFeatures } from './FeatureProvider'
 import { useFormContext } from './FormContext'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../../types/user'
+import Swal from 'sweetalert2'
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
@@ -25,6 +26,7 @@ export default function AppLayout() {
   const [profileImageOverride, setProfileImageOverride] = useState<string | null | undefined>(undefined)
   const [organization, setOrganization] = useState<CrmUserProfile | null>(null)
   const [organizationImageError, setOrganizationImageError] = useState(false)
+  const [selectedOrgForHRMS, setSelectedOrgForHRMS] = useState<CrmUserProfile | null>(null)
   const { data: profile } = useProfile()
   const { guardState, attemptNavigation } = useNavigationGuard()
   const { activeModule, switchToModule } = useModule()
@@ -145,6 +147,31 @@ export default function AppLayout() {
     }
   }, [profile])
 
+  // Load selected organization from localStorage for administrators
+  useEffect(() => {
+    if (profile?.role === 'administrator') {
+      const savedOrgId = localStorage.getItem('hrms_selected_organization_id')
+      if (savedOrgId) {
+        const fetchOrg = async () => {
+          const { data: orgData, error } = await supabase
+            .from('users')
+            .select('*')
+            .eq('id', savedOrgId)
+            .eq('role', 'organization')
+            .single()
+          
+          if (!error && orgData) {
+            setSelectedOrgForHRMS(orgData as unknown as CrmUserProfile)
+            setOrganization(orgData as unknown as CrmUserProfile)
+          } else {
+            localStorage.removeItem('hrms_selected_organization_id')
+          }
+        }
+        fetchOrg()
+      }
+    }
+  }, [profile])
+
   // Fetch organization for HRMS sidebar logo
   useEffect(() => {
     const fetchOrganization = async () => {
@@ -154,6 +181,16 @@ export default function AppLayout() {
       }
 
       try {
+        // For administrator, use selected organization if available
+        if (profile.role === 'administrator') {
+          if (selectedOrgForHRMS) {
+            setOrganization(selectedOrgForHRMS)
+            return
+          }
+          setOrganization(null)
+          return
+        }
+
         // If user is an organization, use their own profile
         if (profile.role === 'organization') {
           setOrganization(profile)
@@ -184,7 +221,7 @@ export default function AppLayout() {
     }
 
     fetchOrganization()
-  }, [profile])
+  }, [profile, selectedOrgForHRMS])
 
   // Reset image error when organization changes
   useEffect(() => {
@@ -238,6 +275,91 @@ export default function AppLayout() {
     if (ok) {
       // Force a full hard refresh so the entire application state is reset
       window.location.href = targetPath
+    }
+  }
+
+  const handleSelectOrganizationForHRMS = async () => {
+    if (!profile || profile.role !== 'administrator') return
+
+    try {
+      // Fetch all organizations
+      const { data: organizations, error } = await supabase
+        .from('users')
+        .select('id, name, email')
+        .eq('role', 'organization')
+        .eq('parent_id', profile.id)
+        .order('name')
+
+      if (error) throw error
+
+      if (!organizations || organizations.length === 0) {
+        await Swal.fire({
+          title: 'No Organizations',
+          text: 'No organizations found. Please create an organization first.',
+          icon: 'info',
+          confirmButtonText: 'OK'
+        })
+        return
+      }
+
+      // Create options object for Swal select
+      const inputOptions: Record<string, string> = {}
+      organizations.forEach(org => {
+        inputOptions[org.id] = `${org.name}${org.email ? ` (${org.email})` : ''}`
+      })
+
+      const { value: selectedOrgId, isDismissed } = await Swal.fire({
+        title: selectedOrgForHRMS ? 'Change Organization' : 'Select Organization',
+        text: selectedOrgForHRMS 
+          ? `Currently viewing: ${selectedOrgForHRMS.name}. Choose a different organization to view HRMS.`
+          : 'Choose an organization to view HRMS',
+        input: 'select',
+        inputOptions,
+        inputValue: selectedOrgForHRMS?.id || '',
+        inputPlaceholder: 'Select an organization',
+        showCancelButton: true,
+        confirmButtonText: selectedOrgForHRMS ? 'Change' : 'Select',
+        cancelButtonText: 'Cancel',
+        inputValidator: (value) => {
+          if (!value) {
+            return 'You need to select an organization'
+          }
+          return null
+        }
+      })
+
+      if (isDismissed || !selectedOrgId) {
+        return
+      }
+
+      // Fetch full organization data
+      const { data: orgData, error: orgError } = await supabase
+        .from('users')
+        .select('*')
+        .eq('id', selectedOrgId)
+        .eq('role', 'organization')
+        .single()
+
+      if (orgError || !orgData) {
+        throw new Error('Failed to load organization data')
+      }
+
+      // Save selected organization
+      const selectedOrg = orgData as unknown as CrmUserProfile
+      setSelectedOrgForHRMS(selectedOrg)
+      setOrganization(selectedOrg)
+      localStorage.setItem('hrms_selected_organization_id', selectedOrg.id)
+
+      // Navigate to HRMS
+      await attemptNavigation('/hrms')
+    } catch (error) {
+      console.error('Error selecting organization:', error)
+      await Swal.fire({
+        title: 'Error',
+        text: error instanceof Error ? error.message : 'Failed to load organizations',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
     }
   }
 
@@ -346,7 +468,10 @@ export default function AppLayout() {
 
         {/* Main Content */}
         <main className="flex-1 flex flex-col min-h-0 overflow-hidden">
-          <div className={`flex h-16 shrink-0 items-center justify-between border-b border-neutral-200 bg-white/95 backdrop-blur-lg px-3 lg:px-6 shadow-sm relative z-50 w-full ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}>
+          <div 
+            className="flex h-16 shrink-0 items-center justify-between border-b border-neutral-200 bg-white/95 px-3 lg:px-6 shadow-sm relative z-50 w-full"
+            style={{ opacity: 1, filter: 'none', backdropFilter: 'none', WebkitBackdropFilter: 'none' }}
+          >
             <div className="flex items-center gap-3">
               <button
                 aria-label="Open sidebar"
@@ -369,9 +494,7 @@ export default function AppLayout() {
                   <div className="flex items-center gap-2 border-r border-neutral-200 pr-3 mr-2">
                     <button
                       onClick={() => { void attemptNavigation('/dashboard') }}
-                      disabled={guardState.disabled}
-                      aria-disabled={guardState.disabled}
-                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${
+                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer ${
                         activeModule === 'crm'
                           ? 'bg-primary text-white'
                           : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
@@ -381,20 +504,60 @@ export default function AppLayout() {
                       <i className="fas fa-briefcase mr-1.5"></i>
                       <span className="hidden sm:inline">CRM</span>
                     </button>
-                    <button
-                      onClick={() => { void attemptNavigation('/hrms') }}
-                      disabled={guardState.disabled}
-                      aria-disabled={guardState.disabled}
-                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${
-                        activeModule === 'hrms'
-                          ? 'bg-primary text-white'
-                          : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
-                      }`}
-                      title="Switch to HRMS"
-                    >
-                      <i className="fas fa-user-tie mr-1.5"></i>
-                      <span className="hidden sm:inline">HRMS</span>
-                    </button>
+                    {profile?.role === 'administrator' && selectedOrgForHRMS ? (
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={() => { void attemptNavigation('/hrms') }}
+                          disabled={guardState.disabled}
+                          aria-disabled={guardState.disabled}
+                          className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${
+                            activeModule === 'hrms'
+                              ? 'bg-primary text-white'
+                              : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                          }`}
+                          title={`HRMS - ${selectedOrgForHRMS.name}`}
+                        >
+                          <i className="fas fa-user-tie mr-1.5"></i>
+                          <span className="hidden sm:inline">HRMS</span>
+                          <span className="ml-1 text-xs opacity-75 hidden md:inline truncate max-w-[100px]">({selectedOrgForHRMS.name})</span>
+                        </button>
+                        <button
+                          onClick={async () => await handleSelectOrganizationForHRMS()}
+                          disabled={guardState.disabled}
+                          aria-disabled={guardState.disabled}
+                          className={`px-2 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${
+                            activeModule === 'hrms'
+                              ? 'bg-primary/20 text-primary hover:bg-primary/30'
+                              : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                          }`}
+                          title="Change Organization"
+                        >
+                          <i className="fas fa-exchange-alt"></i>
+                        </button>
+                      </div>
+                    ) : (
+                      <button
+                        onClick={async () => {
+                          if (profile?.role === 'administrator') {
+                            // Show organization selection modal if no organization is selected
+                            await handleSelectOrganizationForHRMS()
+                          } else {
+                            void attemptNavigation('/hrms')
+                          }
+                        }}
+                        disabled={guardState.disabled}
+                        aria-disabled={guardState.disabled}
+                        className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${
+                          activeModule === 'hrms'
+                            ? 'bg-primary text-white'
+                            : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+                        }`}
+                        title="Switch to HRMS"
+                      >
+                        <i className="fas fa-user-tie mr-1.5"></i>
+                        <span className="hidden sm:inline">HRMS</span>
+                      </button>
+                    )}
                   </div>
                 )
               )}

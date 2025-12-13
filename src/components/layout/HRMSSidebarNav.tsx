@@ -270,8 +270,8 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
               />
               {!collapsed && documentsOpen && (
                 <div className="pl-6 space-y-2 mt-2">
-                  {/* Manage Documents - Only for Organization and HR */}
-                  {(isOrganization || isHr) && canManageDocuments && (
+                  {/* Manage Documents - For Administrator, Organization, and HR */}
+                  {(isAdministrator || isOrganization || isHr) && canManageDocuments && (
                     <NavItem
                       to="/hrms/ManageDocuments"
                       icon={<i className="fas fa-folder-open" aria-hidden></i>}
