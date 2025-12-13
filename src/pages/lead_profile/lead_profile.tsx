@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useCallback } from 'react'
+import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
 import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
@@ -15,6 +15,7 @@ import type { ReopenRequest } from '../../components/ReopenDealModal'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import type { NavigateOptions, To } from 'react-router-dom'
+import { useFormContext } from '../../components/layout/FormContext'
 import LeadProfileHeader from './LeadProfileHeader'
 import LeadOwnerCard from './LeadOwnerCard'
 import LeadProfileDealStages from './LeadProfileDealStages'
@@ -205,6 +206,7 @@ export default function LeadProfile() {
     const navigate = useNavigate()
     const { data: profile } = useProfile()
     const { hasFeature } = useFeatures()
+    const { setIsFormActive, setFormType, setHasUserInteracted } = useFormContext()
     const [lead, setLead] = useState<LeadRow | null>(null)
     const [assignedUser, setAssignedUser] = useState<Database['public']['Tables']['users']['Row'] | null>(null)
     const [loading, setLoading] = useState(true)
@@ -236,6 +238,49 @@ export default function LeadProfile() {
     const areTopActionsTemporarilyDisabled = isInlineFieldEditing || isGlobalEditing || isTimelineNoteEditing
 
     const hasInventoryFeature = hasFeature('inventory_management')
+
+    // Track editing fields count - use size directly which changes when Set is modified
+    const editingFieldsCount = editingFields.size
+    // Create a string key from Set contents for dependency tracking
+    const editingFieldsKey = Array.from(editingFields).sort().join(',')
+
+    // Disable navbar during editing by syncing editing state with FormContext
+    // This matches the same pattern used for sidebar disable in AppLayout
+    useEffect(() => {
+        const isAnyEditing = isEditing || editingFieldsCount > 0 || isTimelineNoteEditing
+        
+        if (isAnyEditing) {
+            // Set form active for edit mode
+            setFormType('edit')
+            setIsFormActive(true)
+        } else {
+            // Clear form context when no editing is active
+            // This ensures navbar is always enabled when not editing
+            setIsFormActive(false)
+            setFormType(null)
+            setHasUserInteracted(false)
+        }
+    }, [isEditing, editingFieldsCount, editingFieldsKey, isTimelineNoteEditing, setIsFormActive, setFormType, setHasUserInteracted])
+    
+    // Additional safety: ensure FormContext is cleared when component is not editing
+    // This prevents blur from persisting after multiple edit/cancel cycles
+    useEffect(() => {
+        if (!isEditing && editingFieldsCount === 0 && !isTimelineNoteEditing) {
+            // Double-check that FormContext is cleared
+            setIsFormActive(false)
+            setFormType(null)
+            setHasUserInteracted(false)
+        }
+    }, [isEditing, editingFieldsCount, isTimelineNoteEditing, setIsFormActive, setFormType, setHasUserInteracted])
+
+    // Cleanup: reset form context when component unmounts or lead changes
+    useEffect(() => {
+        return () => {
+            setIsFormActive(false)
+            setFormType(null)
+            setHasUserInteracted(false)
+        }
+    }, [id, setIsFormActive, setFormType, setHasUserInteracted])
 
     const showEditingInProgressWarning = () => {
         const message = isTimelineNoteEditing
@@ -818,6 +863,7 @@ export default function LeadProfile() {
     }
 
     const handleCancelEdit = () => {
+        // Reset all editing states first
         setIsEditing(false)
         setFormData(lead || {})
         setOriginalFormData({})
@@ -825,6 +871,11 @@ export default function LeadProfile() {
         // Also cancel any individual field edits when global edit is cancelled
         setEditingFields(new Set())
         setIndividualFieldValues({})
+        
+        // Clear form context immediately - useEffect will also handle this
+        setIsFormActive(false)
+        setFormType(null)
+        setHasUserInteracted(false)
     }
 
 
@@ -1948,6 +1999,10 @@ export default function LeadProfile() {
             // Clear form errors on successful save
             setFormErrors({})
             setIsEditing(false)
+            // Clear form context to enable navbar immediately
+            setIsFormActive(false)
+            setFormType(null)
+            setHasUserInteracted(false)
 
             // Create timeline event for the update (exclude phone from changes as it's non-editable)
             const newDataWithoutPhone = { ...formData, phone: lead.phone }
@@ -2462,9 +2517,7 @@ export default function LeadProfile() {
         // If individually editing this field, show edit form instead of card
         if (editingFields.has(fieldName)) {
             // For date fields, convert to YYYY-MM-DD format for input
-            const inputValue = fieldName === 'date_of_birth' && individualFieldValues[fieldName]
-                ? individualFieldValues[fieldName]
-                : individualFieldValues[fieldName] || ''
+            const inputValue: string = (individualFieldValues[fieldName] ?? '')
 
             return (
                 <div className={`${colors.bg} rounded-lg p-4 border ${colors.border} relative`} data-field-edit-container={fieldName}>
