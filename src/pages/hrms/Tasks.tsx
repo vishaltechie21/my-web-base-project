@@ -792,7 +792,7 @@ export default function Tasks() {
                             <div className="flex items-center">
                               <div className="flex-1 min-w-0">
                                 <div
-                                  className="font-medium text-neutral-900 truncate cursor-help"
+                                  className="font-medium text-neutral-900 truncate "
                                   title={task.title}
                                   style={{
                                     maxWidth: '300px',
@@ -805,7 +805,7 @@ export default function Tasks() {
                                 </div>
                                 {task.description && (
                                   <div
-                                    className="text-sm text-neutral-500 truncate mt-1 cursor-help"
+                                    className="text-sm text-neutral-500 truncate mt-1 "
                                     title={task.description}
                                     style={{
                                       maxWidth: '300px',

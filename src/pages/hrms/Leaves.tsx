@@ -24,13 +24,17 @@ export default function Leaves() {
   const [leaveRequests, setLeaveRequests] = useState<LeaveRequest[]>([])
   const [leaveTypes, setLeaveTypes] = useState<LeaveType[]>([])
   const [leaveBalances, setLeaveBalances] = useState<LeaveBalance[]>([])
+  const initialRequestForm = useMemo(
+    () => ({
+      leave_type_id: '',
+      start_date: '',
+      end_date: '',
+      reason: ''
+    }),
+    []
+  )
   const [showRequestForm, setShowRequestForm] = useState(false)
-  const [requestForm, setRequestForm] = useState({
-    leave_type_id: '',
-    start_date: '',
-    end_date: '',
-    reason: ''
-  })
+  const [requestForm, setRequestForm] = useState(initialRequestForm)
 
   const [refreshKey, setRefreshKey] = useState(0)
 
@@ -223,6 +227,19 @@ export default function Leaves() {
     loadData()
   }, [currentYear, profile, filteredTeamMemberId, refreshKey])
 
+  const resetRequestForm = () => {
+    setRequestForm(initialRequestForm)
+  }
+
+  const isRequestFormDirty = useMemo(() => {
+    return (
+      requestForm.leave_type_id !== initialRequestForm.leave_type_id ||
+      requestForm.start_date !== initialRequestForm.start_date ||
+      requestForm.end_date !== initialRequestForm.end_date ||
+      requestForm.reason.trim() !== initialRequestForm.reason.trim()
+    )
+  }, [requestForm, initialRequestForm])
+
   const handleRequestLeave = async () => {
     if (!profile) return
 
@@ -284,9 +301,34 @@ export default function Leaves() {
         showConfirmButton: false
       })
       setRefreshKey(prev => prev + 1)
+      resetRequestForm()
     } catch (error) {
       console.error('Error requesting leave:', error)
       alert(error instanceof Error ? error.message : 'Failed to request leave')
+    }
+  }
+
+  const handleCloseRequestForm = async () => {
+    if (!isRequestFormDirty) {
+      setShowRequestForm(false)
+      resetRequestForm()
+      return
+    }
+
+    const result = await Swal.fire({
+      title: 'Unsaved changes',
+      text: 'You have unsaved changes. Do you want to save before closing?',
+      icon: 'warning',
+      showDenyButton: true,
+      confirmButtonText: 'Save changes',
+      denyButtonText: 'Discard',
+    })
+
+    if (result.isConfirmed) {
+      await handleRequestLeave()
+    } else if (result.isDenied) {
+      resetRequestForm()
+      setShowRequestForm(false)
     }
   }
 
@@ -606,7 +648,7 @@ export default function Leaves() {
       {showRequestForm && (
         <div 
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
-          onClick={() => setShowRequestForm(false)}
+          onClick={() => void handleCloseRequestForm()}
         >
           <div 
             className="bg-white rounded-lg p-6 max-w-md w-full mx-4"
@@ -615,7 +657,7 @@ export default function Leaves() {
             <div className="flex items-center justify-between mb-4">
               <h2 className="text-2xl font-bold text-neutral-900">Request Leave</h2>
               <button
-                onClick={() => setShowRequestForm(false)}
+                onClick={() => void handleCloseRequestForm()}
                 className="text-neutral-500 hover:text-neutral-700 cursor-pointer"
               >
                 <i className="fas fa-times text-xl"></i>
