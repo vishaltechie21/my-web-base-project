@@ -162,7 +162,7 @@ export class DealSourceStatsService {
         buildMetaQuery(), // Meta - pattern matching
         buildManualQuery(), // Manual - pattern matching
         buildImportLeadQuery(), // Import Lead - matches Excel Import, Import, etc.
-        buildIVRQuery(), // IVR Incoming - pattern matching
+        buildIVRQuery(), // Tata Tale - pattern matching
         buildHousingQuery(), // Housing
       ]
 
@@ -182,24 +182,26 @@ export class DealSourceStatsService {
       const metaCount = results[2]?.count || 0
       sourceCounts['Meta'] = metaCount
 
-      // Manual count
+      // Manual count - will be added to Other
       const manualCount = results[3]?.count || 0
-      sourceCounts['Manual'] = manualCount
 
-      // Import Lead count
+      // Import Lead count - will be added to Other
       const importCount = results[4]?.count || 0
-      sourceCounts['Import Lead'] = importCount
 
-      // IVR Incoming count
+      // Tata Tale count
       const ivrCount = results[5]?.count || 0
-      sourceCounts['IVR Incoming'] = ivrCount
+      sourceCounts['Tata Tale'] = ivrCount
 
       // Housing count
       const housingCount = results[6]?.count || 0
       sourceCounts['Housing'] = housingCount
 
-      // Calculate "Other" category - deals that don't match any category
+      // Calculate "Other" category - includes Manual, Import Lead, and deals that don't match any category
+      // categorizedSum includes Website, Google, Meta, Tata Tale, Housing
       const categorizedSum = Object.values(sourceCounts).reduce((sum, count) => sum + count, 0)
+      // Other = total - categorizedSum (this already includes Manual, Import Lead, and unmatched sources)
+      // Since total only includes deals and categorizedSum only includes the main categories,
+      // the difference is all "Other" deals (Manual + Import Lead + unmatched)
       const otherCount = Math.max(0, total - categorizedSum)
       if (otherCount > 0) {
         sourceCounts['Other'] = otherCount
@@ -235,7 +237,7 @@ export class DealSourceStatsService {
     console.log('• Meta: lead_source contains "facebook" or "meta"')
     console.log('• Manual: lead_source contains "manual", "cold call", "external referral", or "web research"')
     console.log('• Import Lead: lead_source contains "import", "upload", "excel", or "csv"')
-    console.log('• IVR Incoming: lead_source contains "inbound" or "ivr"')
+    console.log('• Tata Tale: lead_source contains "inbound" or "ivr"')
     console.log('• Other: All sources that don\'t match the above categories')
     console.log('')
     console.log('📝 Common deal sources that fall into "Other":')
@@ -287,7 +289,7 @@ export class DealSourceStatsService {
           source.includes('manual')
 
         if (isManualSource) {
-          category = 'Manual'
+          category = 'Other' // Manual goes to Other
           // Track the individual source counts for Manual subcategories
           manualSources[stat.source] = (manualSources[stat.source] || 0) + stat.count
         } else if (source.includes('facebook') || source.includes('meta')) {
@@ -296,9 +298,9 @@ export class DealSourceStatsService {
           category = 'Google'
         } else if (source.includes('import') || source.includes('upload') ||
           source.includes('excel') || source.includes('csv')) {
-          category = 'Import Lead'
+          category = 'Other' // Import Lead goes to Other
         } else if (source.includes('inbound') || source.includes('ivr')) {
-          category = 'IVR Incoming'
+          category = 'Tata Tale'
         } else {
           // Sources that don't match any category go to "Other"
           category = 'Other'
@@ -319,7 +321,7 @@ export class DealSourceStatsService {
     })
 
     // Ensure all categories are present, even with 0 counts (including "Other" if it exists)
-    const requiredCategories = ['Website', 'Google', 'Meta', 'Manual', 'Import Lead', 'IVR Incoming', 'Housing']
+    const requiredCategories = ['Website', 'Google', 'Meta', 'Tata Tale', 'Housing']
     const result: DealSourceStats[] = []
 
     requiredCategories.forEach(category => {
@@ -334,9 +336,16 @@ export class DealSourceStatsService {
       }
     })
 
-    // Add "Other" category if it exists
+    // Add "Other" category if it exists (includes Manual and Import Lead)
     if (categorized['Other']) {
       result.push(categorized['Other'])
+    } else {
+      // Always show Other card, even if count is 0
+      result.push({
+        source: 'Other',
+        count: 0,
+        percentage: 0
+      })
     }
 
     return result
