@@ -177,7 +177,7 @@ export default function AdPlatforms() {
         setError(null);
 
         try {
-          if (!import.meta.env.VITE_META_ADS_APP_ID) {
+          if (!import.meta.env.VITE_META_ADS_CLIENT_ID) {
             throw new Error('Meta Ads API is not configured. Please contact your administrator.');
           }
 
@@ -582,8 +582,8 @@ export default function AdPlatforms() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${account.is_active
-                            ? 'bg-success/10 text-success'
-                            : 'bg-neutral-100 text-neutral-800'
+                          ? 'bg-success/10 text-success'
+                          : 'bg-neutral-100 text-neutral-800'
                           }`}>
                           {account.is_active ? 'Active' : 'Inactive'}
                         </span>
@@ -619,8 +619,8 @@ export default function AdPlatforms() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${config.is_active
-                            ? 'bg-success/10 text-success'
-                            : 'bg-neutral-100 text-neutral-800'
+                          ? 'bg-success/10 text-success'
+                          : 'bg-neutral-100 text-neutral-800'
                           }`}>
                           {config.is_active ? 'Active' : 'Inactive'}
                         </span>
