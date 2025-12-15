@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
@@ -26,12 +26,15 @@ function useDebounce<T>(value: T, delay: number): T {
 }
 
 export default function Employees() {
-  const { data: profile } = useProfile()
-  const { organizationId } = useHRMSOrganization()
+  const { data: profile, loading: profileLoading } = useProfile()
+  const { organizationId, loading: organizationLoading } = useHRMSOrganization()
   const navigate = useNavigate()
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
   const [employees, setEmployees] = useState<CrmUserProfile[]>([])
   const [searchTerm, setSearchTerm] = useState('')
+  const hasInitiallyLoadedRef = useRef(false)
+  const loadedForProfileOrgRef = useRef<string>('')
+  const isLoadingRef = useRef(false)
 
   // Filter state
   const [showFilters, setShowFilters] = useState(false)
@@ -51,19 +54,73 @@ export default function Employees() {
   const debouncedSearchTerm = useDebounce(searchTerm, 300)
 
   useEffect(() => {
-    if (!profile) return
+    // For administrators, wait for organization hook to finish loading
+    // For others, we only need profile
+    const needsOrganizationLoading = profile?.role === 'administrator'
+    
+    // Early return if still loading required data
+    if (profileLoading || (needsOrganizationLoading && organizationLoading)) {
+      return
+    }
+
+    // Profile is required
+    if (!profile) {
+      setLoading(false)
+      hasInitiallyLoadedRef.current = true
+      loadedForProfileOrgRef.current = ''
+      isLoadingRef.current = false
+      return
+    }
+
+    // Compute effective organization ID inside the effect to avoid dependency issues
+    // This ensures we only compute when all data is ready
+    let effectiveOrgId: string | null
+    
+    if (profile.role === 'administrator') {
+      // For admins, use organizationId (may be null if not selected)
+      // Only proceed if organizationId is actually ready (not undefined)
+      if (organizationId === undefined) {
+        // Still waiting for organizationId to load, skip this run
+        return
+      }
+      effectiveOrgId = organizationId || null
+    } else {
+      // For non-admins, use profile's organization_id (stable value)
+      effectiveOrgId = profile.organization_id || profile.id
+    }
+
+    // Create the load key at this point when all data is ready
+    const currentLoadKey = `${profile.id}-${effectiveOrgId || 'none'}`
+
+    // Skip if we've already loaded for this exact profile/org combination
+    if (loadedForProfileOrgRef.current === currentLoadKey && hasInitiallyLoadedRef.current) {
+      setLoading(false)
+      isLoadingRef.current = false
+      return
+    }
+
+    // Prevent multiple simultaneous loads
+    if (isLoadingRef.current) {
+      return
+    }
 
     const loadEmployees = async () => {
-      setLoading(true)
+      // Mark as loading to prevent concurrent loads
+      isLoadingRef.current = true
+      
+      // Only show loading state if this is the initial load
+      if (!hasInitiallyLoadedRef.current) {
+        setLoading(true)
+      }
+      
       try {
         const employeeService = new EmployeeService(profile)
-        // Use selected organization ID for administrators, otherwise use profile's organization_id
-        const effectiveOrgId = profile.role === 'administrator' 
-          ? (organizationId || null)
-          : (profile.organization_id || profile.id)
 
         if (!effectiveOrgId && profile.role !== 'administrator') {
-          setLoading(false)
+          setEmployees([])
+          loadedForProfileOrgRef.current = currentLoadKey
+          hasInitiallyLoadedRef.current = true
+          isLoadingRef.current = false
           return
         }
 
@@ -75,19 +132,28 @@ export default function Employees() {
             roles: ['manager', 'agent', 'hr', 'other']
           })
           setEmployees(data)
+          loadedForProfileOrgRef.current = currentLoadKey
+          hasInitiallyLoadedRef.current = true
         } else if (profile?.role === 'administrator') {
           // If administrator hasn't selected an organization, show empty list
           setEmployees([])
+          loadedForProfileOrgRef.current = currentLoadKey
+          hasInitiallyLoadedRef.current = true
         }
       } catch (error) {
         console.error('Error loading employees:', error)
+        setEmployees([])
+        loadedForProfileOrgRef.current = currentLoadKey
+        hasInitiallyLoadedRef.current = true
       } finally {
         setLoading(false)
+        isLoadingRef.current = false
       }
     }
 
     loadEmployees()
-  }, [profile, organizationId])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.id, organizationId])
 
   // Apply filters and search to employees
   const filteredEmployees = useMemo(() => {
@@ -216,7 +282,10 @@ export default function Employees() {
     }).length
   }, [zohoFilters])
 
-  if (loading) {
+  // Show loader only during initial load (hooks loading or first data fetch)
+  const shouldShowLoader = profileLoading || organizationLoading || (loading && !hasInitiallyLoadedRef.current)
+  
+  if (shouldShowLoader) {
     return <Loader />
   }
 
