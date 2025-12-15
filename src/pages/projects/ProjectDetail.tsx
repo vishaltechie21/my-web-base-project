@@ -66,9 +66,6 @@ export default function ProjectDetail() {
   useEffect(() => {
     if (hasBlocks && !selectedBlockId && project && project.blocks.length > 0) {
       setSelectedBlockId(project.blocks[0].id)
-    } else if (!hasBlocks && project && project.plots && project.plots.some(p => p.block_id === null)) {
-      // If no blocks but has "Other" units, select "Other"
-      setSelectedBlockId('other')
     } else if (!hasBlocks) {
       setSelectedBlockId(null)
     }
@@ -122,8 +119,8 @@ export default function ProjectDetail() {
     }
     
     // Handle "Other" block (virtual block for units with block_id = null)
-    // Check this FIRST, before checking hasBlocks, so it works even when hasBlocks = false
-    if (effectiveBlockId === 'other') {
+    // Only create "Other" block when blocks exist
+    if (effectiveBlockId === 'other' && hasBlocks) {
       // Calculate total slots for "Other" = project total - sum of all block slots
       const totalBlockSlots = project.blocks?.reduce((sum, block) => sum + (block.number_of_plots || 0), 0) || 0
       const otherTotalSlots = project.number_of_plots - totalBlockSlots
@@ -159,7 +156,7 @@ export default function ProjectDetail() {
   // Collect plots for current context (block vs legacy)
   const blockScopedPlots = useMemo(() => {
     if (!project) return []
-    if (hasBlocks || project.plots.some(p => p.block_id === null)) {
+    if (hasBlocks) {
       if (inventoryViewMode === 'list') {
         return project.plots
       }
@@ -846,14 +843,15 @@ export default function ProjectDetail() {
             </div>
           )}
 
-          {/* Block Tabs - Show if project has blocks OR has units in "Other" */}
-          {(hasBlocks || (project?.plots && project.plots.some(p => p.block_id === null))) && inventoryViewMode === 'grid' && (
+          {/* Block Tabs - Show only when project has blocks */}
+          {hasBlocks && inventoryViewMode === 'grid' && (
             <BlockTabs
               blocks={project.blocks || []}
               selectedBlockId={selectedBlockId}
               onSelectBlock={setSelectedBlockId}
               isDisabled={isBlockInteractionDisabled}
               plots={project.plots || []}
+              hasBlocks={hasBlocks}
             />
           )}
 

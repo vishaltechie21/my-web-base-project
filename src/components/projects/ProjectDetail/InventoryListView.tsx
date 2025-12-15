@@ -146,7 +146,8 @@ const InventoryListView = memo(function InventoryListView({
       return buildCells(block.id, block.name, block, color, blockPlots)
     })
 
-    if (unassignedPlots.length > 0) {
+    // Only show "Other" section when blocks exist
+    if (unassignedPlots.length > 0 && normalizedBlocks.length > 0) {
       const otherColor = { ...BLOCK_COLOR_FALLBACK, name: blockNameMap['other'] || 'Other' }
       sections.push(
         buildCells(
