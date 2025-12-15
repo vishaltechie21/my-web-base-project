@@ -1945,7 +1945,7 @@ export default function ZohoStyleFilterPanel({
       </div>
 
       {/* Footer Actions */}
-      <div className="p-4 border-t border-neutral-200 bg-background-secondary space-y-2">
+      <div className="p-4 border-t border-neutral-200 bg-background-secondary">
         {activeFiltersCount > 0 && (
           <div className="bg-info/10 border border-info/20 rounded-lg p-2 mb-2">
             <div className="flex items-center justify-between text-xs">
@@ -1974,7 +1974,7 @@ export default function ZohoStyleFilterPanel({
 
         <button
           onClick={handleClearAllFilters}
-          className="w-full bg-neutral-100 text-neutral-700 py-2 rounded-lg font-medium hover:bg-neutral-200 transition-colors duration-200 flex items-center justify-center text-sm"
+          className="w-full bg-neutral-100 text-neutral-700 py-2 rounded-lg font-medium hover:bg-neutral-200 transition-colors duration-200 flex items-center justify-center text-sm mt-1"
         >
           <i className="fas fa-redo mr-2"></i>
           Reset All Filters
