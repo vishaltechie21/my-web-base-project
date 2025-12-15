@@ -138,7 +138,7 @@ export default function OrganizationDashboard() {
           value={stats.birthdaysThisMonth}
           icon="fas fa-birthday-cake"
           variant="info"
-          onClick={() => navigate('/hrms/employees')}
+          onClick={() => navigate('/hrms/employees?highlight=birthdays')}
         />
         <StatCard
           title="Contracts Expiring"

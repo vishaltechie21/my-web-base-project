@@ -7,6 +7,13 @@ import type {
   AttendanceSource
 } from '../types/hrms'
 
+const formatLocalDate = (date: Date): string => {
+  const year = date.getFullYear()
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${year}-${month}-${day}`
+}
+
 export class AttendanceService {
   constructor(private user: CrmUserProfile) {}
 
@@ -24,12 +31,15 @@ export class AttendanceService {
         throw new Error('You do not have permission to view this attendance data')
       }
 
+      const startDateStr = formatLocalDate(startDate)
+      const endDateStr = formatLocalDate(endDate)
+
       const { data, error } = await supabase
         .from('attendance')
         .select('*')
         .eq('user_id', userId)
-        .gte('date', startDate.toISOString().split('T')[0])
-        .lte('date', endDate.toISOString().split('T')[0])
+        .gte('date', startDateStr)
+        .lte('date', endDateStr)
         .order('date', { ascending: false })
 
       if (error) {
@@ -63,7 +73,7 @@ export class AttendanceService {
         throw new Error('You can only mark your own attendance')
       }
 
-      const date = checkInTime.toISOString().split('T')[0]
+      const date = formatLocalDate(checkInTime)
 
       // Check if attendance already exists for this date
       const { data: existing } = await supabase
