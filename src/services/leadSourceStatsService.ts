@@ -168,9 +168,26 @@ export class LeadSourceStatsService {
         return buildNonWebsiteQuery(query)
       }
 
-      // Build Tata Tale query excluding Website leads
+      // Build Tata Tale query excluding Website leads - uses pattern matching like the filter
       const buildTataTaleQuery = () => {
-        return buildCountQuery({ lead_source: ['Inbound Call', 'IVR Incoming'], excludeAdPlatform: 'website' })
+        let query = supabase.from('leads').select('id', { count: 'exact', head: true })
+
+        // Exclude leads that have been converted to deals
+        query = query.or('is_deal.is.null,is_deal.eq.false')
+
+        if (organizationId) {
+          query = query.eq('organization_id', organizationId)
+        }
+        if (agentId) {
+          query = query.eq('assigned_to', agentId)
+        }
+
+        // Match leads where lead_source contains 'inbound' or 'ivr' (case-insensitive)
+        // This matches the filter logic: query.or('lead_source.ilike.%inbound%,lead_source.ilike.%ivr%')
+        query = query.or('lead_source.ilike.%inbound%,lead_source.ilike.%ivr%')
+
+        // Exclude Website leads to avoid double counting
+        return buildNonWebsiteQuery(query)
       }
 
       // Build Housing query excluding Website leads
