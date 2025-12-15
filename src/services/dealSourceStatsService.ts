@@ -197,8 +197,12 @@ export class DealSourceStatsService {
       sourceCounts['Housing'] = housingCount
 
       // Calculate "Other" category - includes Manual, Import Lead, and deals that don't match any category
+      // categorizedSum includes Website, Google, Meta, Tata Tale, Housing
       const categorizedSum = Object.values(sourceCounts).reduce((sum, count) => sum + count, 0)
-      const otherCount = Math.max(0, total - categorizedSum) + manualCount + importCount
+      // Other = total - categorizedSum (this already includes Manual, Import Lead, and unmatched sources)
+      // Since total only includes deals and categorizedSum only includes the main categories,
+      // the difference is all "Other" deals (Manual + Import Lead + unmatched)
+      const otherCount = Math.max(0, total - categorizedSum)
       if (otherCount > 0) {
         sourceCounts['Other'] = otherCount
       }

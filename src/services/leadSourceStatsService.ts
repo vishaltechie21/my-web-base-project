@@ -109,6 +109,9 @@ export class LeadSourceStatsService {
       const buildManualCountQuery = () => {
         let query = supabase.from('leads').select('id', { count: 'exact', head: true })
 
+        // Exclude leads that have been converted to deals
+        query = query.or('is_deal.is.null,is_deal.eq.false')
+
         if (organizationId) {
           query = query.eq('organization_id', organizationId)
         }
@@ -179,8 +182,12 @@ export class LeadSourceStatsService {
       }
 
       // Calculate "Other" category - includes Manual, Import Lead, and leads that don't match any category
+      // categorizedSum includes Website, Google, Meta, Tata Tale, Housing
       const categorizedSum = Object.values(sourceCounts).reduce((sum, count) => sum + count, 0)
-      const otherCount = Math.max(0, total - categorizedSum) + manualCount + importCount
+      // Other = total - categorizedSum (this already includes Manual, Import Lead, and unmatched sources)
+      // Since total excludes deals and categorizedSum only includes the main categories,
+      // the difference is all "Other" leads (Manual + Import Lead + unmatched)
+      const otherCount = Math.max(0, total - categorizedSum)
       if (otherCount > 0) {
         sourceCounts['Other'] = otherCount
       }
