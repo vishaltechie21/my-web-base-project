@@ -12,6 +12,7 @@ import type { HrmsTask, CreateHrmsTaskData, HrmsTaskStatus, HrmsTaskPriority } f
 import { validateInputLength, MAX_GENERAL_TEXT_LENGTH } from '../../utils/inputSanitizers'
 import { formatDate } from '../../utils/dateFormat'
 import Loader from '../../components/Loader'
+import { format, parseISO } from 'date-fns'
 
 type TaskAssignableUser = {
   id: string
@@ -845,7 +846,7 @@ export default function Tasks() {
                           </td>
                           <td className="py-3 px-4">
                             <div className="text-sm text-neutral-700">
-                              {formatDate(task.due_date)}
+                              {format(parseISO(task.due_date), 'dd/MM/yyyy')}
                             </div>
                             {isOverdue && (
                               <div className="text-xs text-error mt-1">
@@ -1083,9 +1084,28 @@ export default function Tasks() {
 
       {/* Task Detail Modal */}
       {showTaskModal && selectedTask && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto overflow-x-hidden">
-            <h2 className="text-2xl font-bold text-neutral-900 mb-4 break-words">
+        <div
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
+          onClick={() => {
+            setShowTaskModal(false)
+            setSelectedTask(null)
+          }}
+        >
+          <div
+            className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto overflow-x-hidden relative"
+            onClick={e => e.stopPropagation()}
+          >
+            <button
+              onClick={() => {
+                setShowTaskModal(false)
+                setSelectedTask(null)
+              }}
+              className="absolute top-4 right-4 text-neutral-500 hover:text-neutral-700"
+              aria-label="Close task details"
+            >
+              <i className="fas fa-times text-lg"></i>
+            </button>
+            <h2 className="text-2xl font-bold text-neutral-900 mb-4 break-words pr-8">
               {selectedTask.title}
             </h2>
             <div className="space-y-4">
@@ -1114,13 +1134,13 @@ export default function Tasks() {
               <div className="grid grid-cols-2 gap-4">
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-1">Status</label>
-                  <span className={`px-2 py-1 rounded text-sm capitalize ${getStatusColor(selectedTask.status)}`}>
+                  <span className={` py-1 rounded text-sm capitalize ${getStatusColor(selectedTask.status)}`}>
                     {selectedTask.status.replace('_', ' ')}
                   </span>
                 </div>
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-1">Priority</label>
-                  <span className={`px-2 py-1 rounded text-sm capitalize ${getPriorityColor(selectedTask.priority)}`}>
+                  <span className={` py-1 rounded text-sm capitalize ${getPriorityColor(selectedTask.priority)}`}>
                     {selectedTask.priority}
                   </span>
                 </div>

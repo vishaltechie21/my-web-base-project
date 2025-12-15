@@ -9,6 +9,7 @@ import type { HRMSDocument, DocumentType } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
 import { validateInputLength, sanitizeTitleInput, validateTitleInput, MAX_TITLE_LENGTH } from '../../utils/inputSanitizers'
+import { format, parseISO } from 'date-fns'
 
 // Import useDebounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -624,19 +625,19 @@ export default function EmployeeDocuments() {
 
                           <div className="mt-3 pt-3 border-t border-neutral-200">
                             <div className="flex items-center justify-between text-xs text-neutral-500 mb-2">
-                              <span>{new Date(doc.created_at).toLocaleDateString()}</span>
+                              <span>{format(parseISO(doc.created_at), 'dd/MM/yyyy')}</span>
                               <span>{(doc.file_size / 1024).toFixed(1)} KB</span>
                             </div>
                             {isExpired && (
                               <div className="mb-2 px-2 py-1 bg-error/10 text-error rounded text-xs">
                                 <i className="fas fa-exclamation-circle mr-1"></i>
-                                Expired: {new Date(doc.expiry_date!).toLocaleDateString()}
+                                Expired: {format(parseISO(doc.expiry_date!), 'dd/MM/yyyy')}
                               </div>
                             )}
                             {isExpiringSoon && !isExpired && (
                               <div className="mb-2 px-2 py-1 bg-warning/10 text-warning rounded text-xs">
                                 <i className="fas fa-exclamation-triangle mr-1"></i>
-                                Expires: {new Date(doc.expiry_date!).toLocaleDateString()}
+                                Expires: {format(parseISO(doc.expiry_date!), 'dd/MM/yyyy')}
                               </div>
                             )}
                             <div className="flex items-center gap-2">

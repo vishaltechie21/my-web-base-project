@@ -753,7 +753,7 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove, profile }
                 <div>
                   <h3 className="font-semibold text-neutral-900">{request.leave_type?.name || 'Leave'}</h3>
                   <p className="text-sm text-neutral-600">
-                    {request.user?.name} • {new Date(request.start_date).toLocaleDateString()} - {new Date(request.end_date).toLocaleDateString()}
+                    {request.user?.name} • {format(parseISO(request.start_date), 'dd/MM/yyyy')} - {format(parseISO(request.end_date), 'dd/MM/yyyy')}
                   </p>
                   <p className="text-neutral-700 mt-2 break-words">{request.reason}</p>
                 </div>
