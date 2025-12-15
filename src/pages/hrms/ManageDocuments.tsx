@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 import { DocumentService } from '../../services/documentService'
@@ -30,9 +30,12 @@ function useDebounce<T>(value: T, delay: number): T {
 }
 
 export default function ManageDocuments() {
-    const { data: profile } = useProfile()
-    const { organizationId } = useHRMSOrganization()
-    const [loading, setLoading] = useState(true)
+    const { data: profile, loading: profileLoading } = useProfile()
+    const { organizationId, loading: organizationLoading } = useHRMSOrganization()
+    const [loading, setLoading] = useState(false)
+    const hasInitiallyLoadedRef = useRef(false)
+    const loadedForProfileOrgRef = useRef<string>('')
+    const isLoadingRef = useRef(false)
     const [documents, setDocuments] = useState<HRMSDocument[]>([])
     const [selectedEmployee, setSelectedEmployee] = useState<string | null>(null)
     const [employees, setEmployees] = useState<CrmUserProfile[]>([])
@@ -64,17 +67,59 @@ export default function ManageDocuments() {
     const hasAccess = profile && (profile.role === 'administrator' || profile.role === 'organization' || profile.role === 'hr')
 
     useEffect(() => {
-        if (!profile || !hasAccess) return
+        // For administrators, wait for organization hook to finish loading
+        const needsOrganizationLoading = profile?.role === 'administrator'
+
+        // Early return if still loading required data
+        if (profileLoading || (needsOrganizationLoading && organizationLoading)) {
+            return
+        }
+
+        // Profile is required and must have access
+        if (!profile || !hasAccess) {
+            setLoading(false)
+            hasInitiallyLoadedRef.current = true
+            loadedForProfileOrgRef.current = ''
+            isLoadingRef.current = false
+            return
+        }
+
+        // Compute effective organization ID when data is ready
+        let effectiveOrgId: string | null
+        if (profile.role === 'administrator') {
+            if (organizationId === undefined) {
+                // Still waiting for organizationId to resolve
+                setLoading(false)
+                return
+            }
+            effectiveOrgId = organizationId || null
+        } else {
+            effectiveOrgId = profile.organization_id || profile.id
+        }
+
+        const currentLoadKey = `${profile.id}-${effectiveOrgId || 'none'}-${selectedEmployee || 'all'}`
+
+        // Skip if already loaded this combination
+        if (loadedForProfileOrgRef.current === currentLoadKey && hasInitiallyLoadedRef.current) {
+            setLoading(false)
+            isLoadingRef.current = false
+            return
+        }
+
+        // Prevent concurrent loads
+        if (isLoadingRef.current) {
+            setLoading(false)
+            return
+        }
 
         const loadData = async () => {
-            setLoading(true)
+            isLoadingRef.current = true
+            if (!hasInitiallyLoadedRef.current) {
+                setLoading(true)
+            }
             try {
                 const documentService = new DocumentService(profile)
                 const employeeService = new EmployeeService(profile)
-                // Use effective organization ID (for administrators, this comes from useHRMSOrganization hook)
-                const effectiveOrgId = profile.role === 'administrator' 
-                    ? (organizationId || null)
-                    : (profile.organization_id || profile.id)
 
                 // Load employees based on role
                 let loadedEmployees: CrmUserProfile[] = []
@@ -123,15 +168,22 @@ export default function ManageDocuments() {
                 } else {
                     setDocuments([])
                 }
+
+                loadedForProfileOrgRef.current = currentLoadKey
+                hasInitiallyLoadedRef.current = true
             } catch (error) {
                 console.error('Error loading documents:', error)
+                loadedForProfileOrgRef.current = currentLoadKey
+                hasInitiallyLoadedRef.current = true
             } finally {
                 setLoading(false)
+                isLoadingRef.current = false
             }
         }
 
         loadData()
-    }, [profile, selectedEmployee, hasAccess, organizationId])
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [profile?.id, organizationId, selectedEmployee])
 
     // Calculate document counts
     const documentCounts = useMemo(() => {
@@ -372,7 +424,12 @@ export default function ManageDocuments() {
         )
     }
 
-    if (loading) {
+    // Show loader during hooks loading OR during initial data fetch
+    // Don't show if we've already loaded data (even if empty arrays)
+    const isHooksLoading = profileLoading || (profile?.role === 'administrator' && organizationLoading)
+    const shouldShowLoader = isHooksLoading || (loading && !hasInitiallyLoadedRef.current)
+
+    if (shouldShowLoader) {
         return <Loader />
     }
 
@@ -398,6 +455,8 @@ export default function ManageDocuments() {
                     />
                 </div>
             )}
+
+
 
             {/* Main Content */}
             <div className="flex-1 overflow-y-auto">

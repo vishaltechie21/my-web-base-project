@@ -1,8 +1,9 @@
-import { useEffect, useState, useCallback } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { HrmsDashboardService, type OrganizationDashboardStats } from '../../../services/hrmsDashboardService'
 import { StatCard } from './components/StatCard'
 import Loader from '../../../components/Loader'
+import { useProfile } from '../../../hooks/useProfile'
 import { useHRMSOrganization } from '../../../hooks/useHRMSOrganization'
 import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
 import EmployeePerformanceWidget from '../../../components/hrms/EmployeePerformanceWidget'
@@ -10,10 +11,12 @@ import AttendanceSummaryWidget from '../../../components/hrms/AttendanceSummaryW
 
 export default function OrganizationDashboard() {
   const navigate = useNavigate()
-  const { organizationId } = useHRMSOrganization()
+  const { data: profile, loading: profileLoading } = useProfile()
+  const { organizationId, loading: organizationLoading } = useHRMSOrganization()
   const [stats, setStats] = useState<OrganizationDashboardStats | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const loadedOrgIdRef = useRef<string | null | undefined>(undefined)
 
   // Memoize navigation handlers to prevent unnecessary re-renders
   const handleNavigateEmployees = useCallback(() => {
@@ -25,23 +28,43 @@ export default function OrganizationDashboard() {
   }, [navigate])
 
   useEffect(() => {
+    // Wait for hooks to finish loading
+    if (profileLoading || organizationLoading) {
+      return
+    }
+
+    // For administrators, organizationId might be undefined initially
+    // Wait until it's resolved (even if null)
+    if (profile?.role === 'administrator' && organizationId === undefined) {
+      return
+    }
+
+    // If we've already loaded for this organizationId, skip
+    if (loadedOrgIdRef.current === organizationId && stats !== null) {
+      return
+    }
+
     let isMounted = true
 
     const loadStats = async () => {
-      try {
+      // Mark as loading only if this is the initial load
+      if (loadedOrgIdRef.current === undefined) {
         setLoading(true)
-        setError(null)
-        console.log('Loading organization dashboard stats...', { organizationId })
+      }
+      setError(null)
+      
+      try {
         const data = await HrmsDashboardService.getOrganizationDashboard(organizationId || undefined)
-        console.log('Dashboard stats loaded:', data)
         if (isMounted) {
           setStats(data)
+          loadedOrgIdRef.current = organizationId
         }
       } catch (err) {
         console.error('Error loading dashboard:', err)
         const message = err instanceof Error ? err.message : 'Failed to load dashboard'
         if (isMounted) {
           setError(message)
+          loadedOrgIdRef.current = organizationId
         }
       } finally {
         if (isMounted) {
@@ -55,9 +78,15 @@ export default function OrganizationDashboard() {
     return () => {
       isMounted = false
     }
-  }, [organizationId])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [organizationId, profileLoading, organizationLoading])
 
-  if (loading) {
+  // Show loader during hooks loading OR during initial data fetch
+  // Don't show if we've already loaded (even if stats is null due to error)
+  const isHooksLoading = profileLoading || organizationLoading
+  const shouldShowLoader = isHooksLoading || (loading && loadedOrgIdRef.current === undefined)
+
+  if (shouldShowLoader) {
     return <Loader />
   }
 
