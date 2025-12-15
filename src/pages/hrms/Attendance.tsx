@@ -416,7 +416,6 @@ export default function Attendance() {
         setEmployeeTodayAttendance(todayAttendanceMap)
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attendanceRecords, isEmployee, profile])
 
   // Apply filters and search to employees based on their attendance

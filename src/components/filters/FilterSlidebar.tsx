@@ -1234,7 +1234,6 @@ export default function ZohoStyleFilterPanel({
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [organizations, userRole, normalizedEntityType])
 
   // Update fieldFilters when agents or managers are loaded for organization users
@@ -1244,7 +1243,6 @@ export default function ZohoStyleFilterPanel({
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agents, managers, userRole, normalizedEntityType])
 
   // Update fieldFilters when agents are loaded for manager users
@@ -1254,7 +1252,6 @@ export default function ZohoStyleFilterPanel({
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agents, userRole, normalizedEntityType])
 
   // Update fieldFilters when subsources or formNames are loaded
@@ -1264,7 +1261,6 @@ export default function ZohoStyleFilterPanel({
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subsources, formNames, normalizedEntityType])
 
   // Update fieldFilters when agents are loaded for calls
@@ -1276,7 +1272,6 @@ export default function ZohoStyleFilterPanel({
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agents, entityType])
 
   // Update filters when inventory-specific data loads
@@ -1297,7 +1292,6 @@ export default function ZohoStyleFilterPanel({
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectBlocks, plotSizes, normalizedEntityType])
 
   // Filter search results

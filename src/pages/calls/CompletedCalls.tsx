@@ -124,7 +124,6 @@ export default function CompletedCalls() {
     if (user?.organization_token && isAuthenticated && !loading) {
       loadCompletedCalls();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters, callLimit, currentPage, user?.organization_token, isAuthenticated, zohoFilters]);
 
   const loadAgents = async () => {
