@@ -81,8 +81,12 @@ export default function OrganizationDashboard() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [organizationId, profileLoading, organizationLoading])
 
-  // Show loader only during initial load
-  if ((loading || profileLoading || organizationLoading) && !stats) {
+  // Show loader during hooks loading OR during initial data fetch
+  // Don't show if we've already loaded (even if stats is null due to error)
+  const isHooksLoading = profileLoading || organizationLoading
+  const shouldShowLoader = isHooksLoading || (loading && loadedOrgIdRef.current === undefined)
+
+  if (shouldShowLoader) {
     return <Loader />
   }
 

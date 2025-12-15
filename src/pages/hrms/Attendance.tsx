@@ -803,9 +803,11 @@ export default function Attendance() {
     }
   }
 
-  // Show loader only during the actual initial data fetch
-  // Only show if we haven't loaded yet AND we're actively loading
-  const shouldShowLoader = !hasInitiallyLoadedRef.current && loading
+  // Show loader during hooks loading OR during initial data fetch
+  // Don't show if we've already loaded data
+  const needsOrganizationLoading = profile?.role === 'administrator'
+  const isHooksLoading = profileLoading || (needsOrganizationLoading && organizationLoading)
+  const shouldShowLoader = isHooksLoading || (loading && !hasInitiallyLoadedRef.current)
 
   if (shouldShowLoader) {
     return <Loader />

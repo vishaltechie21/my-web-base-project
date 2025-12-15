@@ -72,7 +72,6 @@ export default function ManageDocuments() {
 
         // Early return if still loading required data
         if (profileLoading || (needsOrganizationLoading && organizationLoading)) {
-            setLoading(false)
             return
         }
 
@@ -184,7 +183,7 @@ export default function ManageDocuments() {
 
         loadData()
         // eslint-disable-next-line react-hooks/exhaustive-deps
-    }, [profile?.id, organizationId, selectedEmployee, hasAccess])
+    }, [profile?.id, organizationId, selectedEmployee])
 
     // Calculate document counts
     const documentCounts = useMemo(() => {
@@ -425,8 +424,10 @@ export default function ManageDocuments() {
         )
     }
 
-    // Show loader only during the actual initial data fetch
-    const shouldShowLoader = !hasInitiallyLoadedRef.current && loading
+    // Show loader during hooks loading OR during initial data fetch
+    // Don't show if we've already loaded data (even if empty arrays)
+    const isHooksLoading = profileLoading || (profile?.role === 'administrator' && organizationLoading)
+    const shouldShowLoader = isHooksLoading || (loading && !hasInitiallyLoadedRef.current)
 
     if (shouldShowLoader) {
         return <Loader />
