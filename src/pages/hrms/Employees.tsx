@@ -1,5 +1,6 @@
+
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 import { EmployeeService } from '../../services/employeeService'
@@ -29,7 +30,10 @@ export default function Employees() {
   const { data: profile, loading: profileLoading } = useProfile()
   const { organizationId, loading: organizationLoading } = useHRMSOrganization()
   const navigate = useNavigate()
+
   const [loading, setLoading] = useState(false)
+  const location = useLocation()
+  
   const [employees, setEmployees] = useState<CrmUserProfile[]>([])
   const [searchTerm, setSearchTerm] = useState('')
   const hasInitiallyLoadedRef = useRef(false)
@@ -50,6 +54,25 @@ export default function Employees() {
 
   // Role filter state for stat cards
   const [selectedRoleFilter, setSelectedRoleFilter] = useState<string>('all')
+
+  // Highlight birthdays via dashboard shortcut
+  const highlightBirthdays = useMemo(
+    () => new URLSearchParams(location.search).get('highlight') === 'birthdays',
+    [location.search]
+  )
+  const birthdayMonth = useMemo(() => new Date().getMonth(), [])
+  const birthdayIds = useMemo(() => {
+    if (!highlightBirthdays) return new Set<string>()
+    const ids = employees
+      .filter((emp) => {
+        const dobStr = (emp as { date_of_birth?: string | null }).date_of_birth
+        if (!dobStr) return false
+        const dob = new Date(dobStr)
+        return dob.getMonth() === birthdayMonth
+      })
+      .map((emp) => emp.id)
+    return new Set(ids)
+  }, [employees, highlightBirthdays, birthdayMonth])
 
   // Debounce search term
   const debouncedSearchTerm = useDebounce(searchTerm, 300)
@@ -229,6 +252,27 @@ export default function Employees() {
 
     return filtered
   }, [employees, zohoFilters, debouncedSearchTerm, selectedRoleFilter])
+
+  // When highlighting birthdays, jump to the page that contains the first birthday employee
+  useEffect(() => {
+    if (!highlightBirthdays || birthdayIds.size === 0) return
+
+    const firstIndex = filteredEmployees.findIndex((emp) => birthdayIds.has(emp.id))
+    if (firstIndex === -1) return
+
+    const targetPage = Math.floor(firstIndex / itemsPerPage) + 1
+    if (targetPage !== currentPage) {
+      setCurrentPage(targetPage)
+    } else {
+      const targetId = filteredEmployees[firstIndex]?.id
+      if (targetId) {
+        const el = document.getElementById(`employee-row-${targetId}`)
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        }
+      }
+    }
+  }, [highlightBirthdays, birthdayIds, filteredEmployees, itemsPerPage, currentPage])
 
   // Calculate role counts - only count active employees (status='active' or status is null/undefined)
   const roleCounts = useMemo(() => {
@@ -593,81 +637,91 @@ export default function Employees() {
                         </td>
                       </tr>
                     ) : (
-                      paginatedEmployees.map((employee) => (
-                        <tr
-                          key={employee.id}
-                          className="hover:bg-neutral-50 transition-all duration-200 cursor-pointer min-h-[60px]"
-                          onClick={() => navigate(`/hrms/employees/${employee.id}`)}
-                        >
-                          <td className="px-3 py-4 whitespace-nowrap">
-                            <div className="flex items-center">
-                              {employee.profile_image ? (
-                                <img
-                                  src={employee.profile_image}
-                                  alt={employee.name}
-                                  className="w-10 h-10 rounded-full mr-3"
-                                />
-                              ) : (
-                                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center mr-3">
-                                  <i className="fas fa-user text-primary"></i>
-                                </div>
-                              )}
-                              <div className="min-w-0 flex-1">
-                                <div className="text-sm font-semibold text-neutral-900">
-                                  {employee.name}
+                      paginatedEmployees.map((employee) => {
+                        const isBirthday = highlightBirthdays && birthdayIds.has(employee.id)
+                        return (
+                          <tr
+                            key={employee.id}
+                            id={`employee-row-${employee.id}`}
+                            className={`hover:bg-neutral-50 transition-all duration-200 cursor-pointer min-h-[60px] ${isBirthday ? 'bg-primary/5 border border-primary/40 ring-1 ring-primary/30' : ''}`}
+                            onClick={() => navigate(`/hrms/employees/${employee.id}`)}
+                          >
+                            <td className="px-3 py-4 whitespace-nowrap">
+                              <div className="flex items-center">
+                                {employee.profile_image ? (
+                                  <img
+                                    src={employee.profile_image}
+                                    alt={employee.name}
+                                    className="w-10 h-10 rounded-full mr-3"
+                                  />
+                                ) : (
+                                  <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center mr-3">
+                                    <i className="fas fa-user text-primary"></i>
+                                  </div>
+                                )}
+                                <div className="min-w-0 flex-1">
+                                  <div className="text-sm font-semibold text-neutral-900">
+                                    {employee.name}
+                                  </div>
+                                  {isBirthday && (
+                                    <span className="inline-flex items-center gap-1 mt-1 px-2 py-1 bg-warning/10 text-warning rounded-full text-xs font-semibold">
+                                      <i className="fas fa-birthday-cake"></i>
+                                      Birthday
+                                    </span>
+                                  )}
                                 </div>
                               </div>
-                            </div>
-                          </td>
-                          <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">
-                            {employee.email}
-                          </td>
-                          <td className="px-3 py-4 whitespace-nowrap">
-                            <div className="flex flex-col gap-1">
-                              <span className="px-2 py-1 bg-primary/10 text-primary rounded-full text-xs font-semibold capitalize inline-block w-fit">
-                                {employee.role}
-                              </span>
-                              {employee.role === 'other' && employee.profile_type && (
-                                <span className="px-2 py-1 bg-neutral-100 text-neutral-700 rounded-full text-xs w-fit">
-                                  {employee.profile_type}
+                            </td>
+                            <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">
+                              {employee.email}
+                            </td>
+                            <td className="px-3 py-4 whitespace-nowrap">
+                              <div className="flex flex-col gap-1">
+                                <span className="px-2 py-1 bg-primary/10 text-primary rounded-full text-xs font-semibold capitalize inline-block w-fit">
+                                  {employee.role}
                                 </span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="px-3 py-4 whitespace-nowrap">
-                            <span
-                              className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${employee.status === 'active'
-                                ? 'bg-success-light text-success-dark border-success/30'
-                                : employee.status === 'inactive'
-                                  ? 'bg-neutral-200 text-neutral-600 border-neutral-300'
-                                  : 'bg-error-light text-error-dark border-error/30'
-                                }`}
-                            >
-                              <i className={`fas ${employee.status === 'active'
-                                ? 'fa-check-circle'
-                                : employee.status === 'inactive'
-                                  ? 'fa-pause-circle'
-                                  : 'fa-times-circle'
-                                } mr-1.5`}></i>
-                              {employee.status}
-                            </span>
-                          </td>
-                          <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500">
-                            <div className="flex items-center justify-center">
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  navigate(`/hrms/employees/${employee.id}`)
-                                }}
-                                className="px-3 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 text-xs font-semibold flex items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                {employee.role === 'other' && employee.profile_type && (
+                                  <span className="px-2 py-1 bg-neutral-100 text-neutral-700 rounded-full text-xs w-fit">
+                                    {employee.profile_type}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-3 py-4 whitespace-nowrap">
+                              <span
+                                className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${employee.status === 'active'
+                                  ? 'bg-success-light text-success-dark border-success/30'
+                                  : employee.status === 'inactive'
+                                    ? 'bg-neutral-200 text-neutral-600 border-neutral-300'
+                                    : 'bg-error-light text-error-dark border-error/30'
+                                  }`}
                               >
-                                <i className="fas fa-eye mr-2"></i>
-                                View
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
+                                <i className={`fas ${employee.status === 'active'
+                                  ? 'fa-check-circle'
+                                  : employee.status === 'inactive'
+                                    ? 'fa-pause-circle'
+                                    : 'fa-times-circle'
+                                  } mr-1.5`}></i>
+                                {employee.status}
+                              </span>
+                            </td>
+                            <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500">
+                              <div className="flex items-center justify-center">
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    navigate(`/hrms/employees/${employee.id}`)
+                                  }}
+                                  className="px-3 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 text-xs font-semibold flex items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                >
+                                  <i className="fas fa-eye mr-2"></i>
+                                  View
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        )
+                      })
                     )}
                   </tbody>
                 </table>
