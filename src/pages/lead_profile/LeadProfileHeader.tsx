@@ -1,13 +1,15 @@
-import React from 'react'
+import React, { useState } from 'react'
 import Swal from 'sweetalert2'
 import Tooltip from '../../components/Tooltip'
 import { timelineService } from '../../services/timelineService'
-import { createWhatsAppTimelineEvent, createEmailTimelineEvent } from '../../utils/timelineUtils'
+import { createWhatsAppTimelineEvent, createEmailTimelineEvent, createCallTimelineEvent } from '../../utils/timelineUtils'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
 import { getStatusColor, getStatusIcon } from './leadProfileFormatting'
 import type { Database } from '../../../supabase/types/database.types'
 import type { CrmUserProfile } from '../../types/user'
 import type { ReopenRequest } from '../../components/ReopenDealModal'
+import { useProfile } from '../../hooks/useProfile'
+import { tataTeleAPI } from '../../lib/tata-tele-api'
 
 /**
  * Lead profile header that encapsulates navigation, primary actions, and status management.
@@ -32,6 +34,17 @@ export default function LeadProfileHeader({
     onInitiateStatusChange,
     onToggleStatusChangeModal
 }: LeadProfileHeaderProps) {
+    const { data: user } = useProfile()
+    const [isCalling, setIsCalling] = useState(false)
+
+    const showCallErrorAlert = (message: string) => {
+        void Swal.fire({
+            title: 'Call Unavailable',
+            text: message,
+            icon: 'error',
+            confirmButtonText: 'OK'
+        })
+    }
     const handleBackClick = () => {
         if (shouldBlockTopAction()) {
             return
@@ -39,16 +52,78 @@ export default function LeadProfileHeader({
         onBack()
     }
 
-    const handleCallClick = () => {
+    const handleCallClick = async () => {
         if (shouldBlockTopAction()) {
             return
         }
+
         const phoneNumber = lead.phone || lead.mobile
         if (!phoneNumber) {
-            alert('No phone number available for this lead')
+            showCallErrorAlert('No phone number available for this lead')
             return
         }
-        onToggleCallModal(true)
+
+        if (!user || user.role !== 'agent') {
+            showCallErrorAlert('Only agents can initiate calls')
+            return
+        }
+
+        const orgToken = user.organization_token || user.organization_token_inherited
+        if (!orgToken) {
+            showCallErrorAlert('Organization token not found')
+            return
+        }
+
+        const assignedAgentId = assignedUser?.id || null
+        if (!assignedAgentId) {
+            showCallErrorAlert('No agent assigned to this lead. Please assign an agent first.')
+            return
+        }
+
+        try {
+            setIsCalling(true)
+
+            const availableAgents = await tataTeleAPI.getAvailableAgents(orgToken)
+            const assignedAgent = availableAgents.find((a) => a.agent_id === assignedAgentId)
+
+            if (!assignedAgent) {
+                showCallErrorAlert('The assigned agent is not available. Please try again later or assign a different agent.')
+                return
+            }
+
+            const result = await tataTeleAPI.initiateCall({
+                organizationToken: orgToken,
+                leadId: lead.id,
+                phoneNumber,
+                agentId: assignedAgent.agent_id
+            })
+
+            if (result.success) {
+                await createCallTimelineEvent(
+                    lead.id,
+                    phoneNumber,
+                    'outbound',
+                    undefined,
+                    0
+                )
+
+                await Swal.fire({
+                    title: 'Call Initiated',
+                    text: result.callId
+                        ? `Call started successfully. Call ID: ${result.callId}`
+                        : 'Call started successfully.',
+                    icon: 'success',
+                    confirmButtonText: 'OK'
+                })
+            } else {
+                showCallErrorAlert(result.message || 'Failed to initiate call')
+            }
+        } catch (error) {
+            console.error('Error initiating call from header:', error)
+            showCallErrorAlert('Failed to initiate call')
+        } finally {
+            setIsCalling(false)
+        }
     }
 
     const handleWhatsappClick = async () => {
@@ -354,12 +429,16 @@ export default function LeadProfileHeader({
                         <button
                             data-top-action-button="call"
                             onClick={handleCallClick}
-                            disabled={areTopActionsTemporarilyDisabled}
-                            aria-disabled={areTopActionsTemporarilyDisabled}
-                            className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-primary-dark cursor-pointer'}`}
+                            disabled={areTopActionsTemporarilyDisabled || isCalling}
+                            aria-disabled={areTopActionsTemporarilyDisabled || isCalling}
+                            className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${
+                                areTopActionsTemporarilyDisabled || isCalling
+                                    ? 'opacity-60 cursor-not-allowed'
+                                    : 'hover:bg-primary-dark cursor-pointer'
+                            }`}
                         >
                             <i className="fas fa-phone"></i>
-                            Call
+                            {isCalling ? 'Calling...' : 'Call'}
                         </button>
                     )}
 

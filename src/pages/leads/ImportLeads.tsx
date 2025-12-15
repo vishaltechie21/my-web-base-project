@@ -296,15 +296,18 @@ function validateLead(lead: LeadsInsert, rawRow?: ExcelRow): ValidationErrors {
   if (!phoneValue) {
     errors.phone = 'Phone number is required'
   } else {
-    // Mobile validation (phone field): require exactly 12 digits for +91 (country code + 10 digit number)
+    // Mobile validation (phone field):
+    // - If starting with +91: must have exactly 10 digits after the country code (total 12 digits)
+    // - Otherwise: must be exactly 10 digits
     const phoneDigits = phoneValue.replace(/\D/g, '') // Remove non-digits
-    // If phone starts with +91, ensure it has exactly 12 digits total (91 country code + 10 digit number)
+
     if (phoneValue.startsWith('+91')) {
-      if (phoneDigits.length !== 12) {
+      const digitsAfterPrefix = phoneDigits.length - 2 // subtract country code 91
+      if (digitsAfterPrefix !== 10) {
         errors.phone = 'Mobile number must be exactly 10 digits after +91 (e.g., +919876543210)'
       }
-    } else if (phoneDigits.length < 10 || phoneDigits.length > 13) {
-      errors.phone = 'Mobile number must be between 10 and 13 digits'
+    } else if (phoneDigits.length !== 10) {
+      errors.phone = 'Mobile number must be exactly 10 digits'
     }
   }
 
@@ -489,6 +492,49 @@ type RowValidationInfo = {
   errors: ValidationErrors
 }
 
+function addInFileMobileDuplicateErrors(
+  leads: LeadsInsert[],
+  validationMap: Map<number, RowValidationInfo>
+): { updatedMap: Map<number, RowValidationInfo>; addedCount: number } {
+  const phoneToIndices = new Map<string, number[]>()
+
+  // Build map of normalized phones to row indices
+  for (let i = 0; i < leads.length; i++) {
+    const lead = leads[i]
+    const normalized = normalizePhone(lead.phone)
+    if (!normalized) continue
+
+    const indices = phoneToIndices.get(normalized) ?? []
+    indices.push(i)
+    phoneToIndices.set(normalized, indices)
+  }
+
+  let addedCount = 0
+  const updatedMap = new Map(validationMap)
+
+  // For any number appearing more than once, mark all its rows with a phone error
+  phoneToIndices.forEach(indices => {
+    if (indices.length <= 1) return
+
+    indices.forEach(index => {
+      const existing = updatedMap.get(index)
+      const errors = existing?.errors ?? {}
+
+      if (!errors.phone) {
+        errors.phone = 'Duplicate mobile number in import file'
+        addedCount += 1
+      }
+
+      updatedMap.set(index, {
+        rowIndex: existing?.rowIndex ?? index,
+        errors
+      })
+    })
+  })
+
+  return { updatedMap, addedCount }
+}
+
 export default function ImportLeads() {
   const { data: profile } = useProfile()
   const navigate = useNavigate()
@@ -592,8 +638,8 @@ export default function ImportLeads() {
             const rowWithIndex = { ...row, __index: index }
             return mapExcelRowToDb(rowWithIndex, organizationId)
           })
-          
-          const validationMap = new Map<number, RowValidationInfo>()
+
+          let validationMap = new Map<number, RowValidationInfo>()
           for (let i = 0; i < mapped.length; i++) {
             const errors = validateLead(mapped[i], json[i])
             if (Object.keys(errors).length > 0) {
@@ -603,7 +649,9 @@ export default function ImportLeads() {
               })
             }
           }
-          setValidationErrors(validationMap)
+
+          const { updatedMap } = addInFileMobileDuplicateErrors(mapped, validationMap)
+          setValidationErrors(updatedMap)
         }
       } catch (error) {
         console.error('Error parsing file:', error)
@@ -637,8 +685,8 @@ export default function ImportLeads() {
             const rowWithIndex = { ...row, __index: index }
             return mapExcelRowToDb(rowWithIndex, organizationId)
           })
-          
-          const validationMap = new Map<number, RowValidationInfo>()
+
+          let validationMap = new Map<number, RowValidationInfo>()
           for (let i = 0; i < mapped.length; i++) {
             const errors = validateLead(mapped[i], json[i])
             if (Object.keys(errors).length > 0) {
@@ -648,7 +696,9 @@ export default function ImportLeads() {
               })
             }
           }
-          setValidationErrors(validationMap)
+
+          const { updatedMap } = addInFileMobileDuplicateErrors(mapped, validationMap)
+          setValidationErrors(updatedMap)
         }
       } catch (error) {
         console.error('Error parsing file:', error)
@@ -1426,7 +1476,7 @@ export default function ImportLeads() {
       }
 
       // Validate all leads
-      const validationMap = new Map<number, RowValidationInfo>()
+      let validationMap = new Map<number, RowValidationInfo>()
       let validationErrorCount = 0
       
       for (let i = 0; i < mapped.length; i++) {
@@ -1442,6 +1492,11 @@ export default function ImportLeads() {
           validationErrorCount++
         }
       }
+
+      // Add in-file duplicate mobile number errors
+      const duplicateInFileResult = addInFileMobileDuplicateErrors(mapped, validationMap)
+      validationMap = duplicateInFileResult.updatedMap
+      validationErrorCount += duplicateInFileResult.addedCount
 
       // If validation errors found, show them and ask user if they want to proceed
       if (validationErrorCount > 0) {
