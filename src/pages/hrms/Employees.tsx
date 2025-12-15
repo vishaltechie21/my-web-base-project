@@ -35,6 +35,7 @@ export default function Employees() {
   const hasInitiallyLoadedRef = useRef(false)
   const loadedForProfileOrgRef = useRef<string>('')
   const isLoadingRef = useRef(false)
+  const effectRunCountRef = useRef(0) // Track how many times effect has run
 
   // Filter state
   const [showFilters, setShowFilters] = useState(false)
@@ -54,12 +55,16 @@ export default function Employees() {
   const debouncedSearchTerm = useDebounce(searchTerm, 300)
 
   useEffect(() => {
+    effectRunCountRef.current += 1
+    
     // For administrators, wait for organization hook to finish loading
     // For others, we only need profile
     const needsOrganizationLoading = profile?.role === 'administrator'
     
     // Early return if still loading required data
     if (profileLoading || (needsOrganizationLoading && organizationLoading)) {
+      // Don't show loader while hooks are loading - they handle their own loading
+      setLoading(false)
       return
     }
 
@@ -81,6 +86,7 @@ export default function Employees() {
       // Only proceed if organizationId is actually ready (not undefined)
       if (organizationId === undefined) {
         // Still waiting for organizationId to load, skip this run
+        setLoading(false)
         return
       }
       effectiveOrgId = organizationId || null
@@ -92,7 +98,8 @@ export default function Employees() {
     // Create the load key at this point when all data is ready
     const currentLoadKey = `${profile.id}-${effectiveOrgId || 'none'}`
 
-    // Skip if we've already loaded for this exact profile/org combination
+    // CRITICAL: Skip if we've already loaded for this exact profile/org combination
+    // This prevents all duplicate loads including StrictMode double renders
     if (loadedForProfileOrgRef.current === currentLoadKey && hasInitiallyLoadedRef.current) {
       setLoading(false)
       isLoadingRef.current = false
@@ -101,6 +108,7 @@ export default function Employees() {
 
     // Prevent multiple simultaneous loads
     if (isLoadingRef.current) {
+      setLoading(false)
       return
     }
 
@@ -282,8 +290,9 @@ export default function Employees() {
     }).length
   }, [zohoFilters])
 
-  // Show loader only during initial load (hooks loading or first data fetch)
-  const shouldShowLoader = profileLoading || organizationLoading || (loading && !hasInitiallyLoadedRef.current)
+  // Show loader only during the actual initial data fetch
+  // Only show if we haven't loaded yet AND we're actively loading
+  const shouldShowLoader = !hasInitiallyLoadedRef.current && loading
   
   if (shouldShowLoader) {
     return <Loader />
