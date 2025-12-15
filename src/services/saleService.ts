@@ -9,6 +9,7 @@ import type {
 } from '../types/sale'
 import { ProjectService } from './projectService'
 import type { CrmUserProfile } from '../types/user'
+import { unitReleaseRequestService } from './unitReleaseRequestService'
 
 export class SaleService {
   /**
@@ -50,9 +51,25 @@ export class SaleService {
    * Create a new sale with items and update plots
    */
   static async createSale(input: CreateSaleInput, profile: CrmUserProfile): Promise<SaleWithItems> {
+    let saleData: Sale | null = null
+    
     try {
       // Validate input
       this.validateSaleInput(input)
+
+      // Check for pending release requests BEFORE creating the sale
+      // This prevents creating a sale for units that have pending release requests
+      const plotIds = input.items.map(item => item.plot_id)
+      const pendingRequests = await unitReleaseRequestService.checkPendingReleaseRequests(plotIds)
+      
+      if (pendingRequests.size > 0) {
+        const affectedUnits = Array.from(pendingRequests.values())
+          .map(req => `${req.plot_number} (${req.reason})`)
+          .join(', ')
+        throw new Error(
+          `Cannot create sale: The following units have pending release requests and cannot be sold: ${affectedUnits}. Please wait for the release request to be processed.`
+        )
+      }
 
       // Calculate total amount
       const totalAmount = this.calculateTotalAmount(input.items)
@@ -61,7 +78,7 @@ export class SaleService {
       const saleDate = input.sale_date || new Date().toISOString().split('T')[0]
 
       // Create sale record
-      const { data: saleData, error: saleError } = await supabase
+      const { data: saleDataResult, error: saleError } = await supabase
         .from('sales')
         .insert({
           lead_id: input.lead_id,
@@ -82,13 +99,14 @@ export class SaleService {
         throw new Error(`Failed to create sale: ${saleError.message}`)
       }
 
-      if (!saleData) {
+      if (!saleDataResult) {
         throw new Error('Failed to create sale')
       }
 
+      saleData = saleDataResult as Sale
+
       // Create sale items and update plots
       const items: SaleItem[] = []
-      const plotUpdateErrors: string[] = []
 
       for (let i = 0; i < input.items.length; i++) {
         const item = input.items[i]
@@ -117,6 +135,7 @@ export class SaleService {
           items.push(itemData as SaleItem)
 
           // Update plot: mark as sold and update price
+          // If this fails (e.g., due to pending release request), rollback the sale
           try {
             await ProjectService.updatePlot(
               item.plot_id,
@@ -132,16 +151,16 @@ export class SaleService {
             )
           } catch (plotError) {
             console.error(`Error updating plot ${item.plot_id}:`, plotError)
-            // Don't fail the entire sale if one plot update fails
-            // Just log it and continue
-            plotUpdateErrors.push(`Failed to update plot ${item.plot_id}`)
+            // Rollback: delete sale and all sale items
+            if (saleData) {
+              await supabase.from('sale_items').delete().eq('sale_id', saleData.id)
+              await supabase.from('sales').delete().eq('id', saleData.id)
+            }
+            
+            const errorMessage = plotError instanceof Error ? plotError.message : `Failed to update plot ${item.plot_id}`
+            throw new Error(`Cannot complete sale: ${errorMessage}`)
           }
         }
-      }
-
-      // If there were plot update errors, log them but don't fail the sale
-      if (plotUpdateErrors.length > 0) {
-        console.warn('Some plots could not be updated:', plotUpdateErrors)
       }
 
       // Update lead's deal_value to match sale total
@@ -160,11 +179,20 @@ export class SaleService {
       }
 
       return {
-        ...(saleData as Sale),
+        ...saleData,
         items
       }
     } catch (error) {
       console.error('Error in createSale:', error)
+      // Ensure cleanup if sale was created but something failed
+      if (saleData) {
+        try {
+          await supabase.from('sale_items').delete().eq('sale_id', saleData.id)
+          await supabase.from('sales').delete().eq('id', saleData.id)
+        } catch (cleanupError) {
+          console.error('Error during sale cleanup:', cleanupError)
+        }
+      }
       throw error
     }
   }

@@ -6,18 +6,20 @@ type BlockTabsProps = {
   onSelectBlock: (blockId: string) => void
   isDisabled: boolean
   plots: Plot[]
+  hasBlocks: boolean
 }
 
 /**
  * BlockTabs Component - Block selection tabs for grid view
- * Shows all blocks and "Other" tab for unassigned units
+ * Shows all blocks and "Other" tab for unassigned units (only when blocks exist)
  */
 export default function BlockTabs({
   blocks,
   selectedBlockId,
   onSelectBlock,
   isDisabled,
-  plots
+  plots,
+  hasBlocks
 }: BlockTabsProps) {
   const hasUnassignedPlots = plots.some(p => p.block_id === null)
 
@@ -45,8 +47,8 @@ export default function BlockTabs({
             </button>
           ))}
           
-          {/* "Other" block tab - show if there are units with block_id = null */}
-          {hasUnassignedPlots && (
+          {/* "Other" block tab - only show when blocks exist AND there are unassigned units */}
+          {hasBlocks && hasUnassignedPlots && (
             <button
               key="other"
               type="button"

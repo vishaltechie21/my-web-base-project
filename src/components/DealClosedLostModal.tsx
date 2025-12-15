@@ -3,6 +3,7 @@ import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
 import { ProjectService } from '../services/projectService'
+import { unitReleaseRequestService } from '../services/unitReleaseRequestService'
 import { NumberInput } from './NumberInput'
 import { useFeatures } from './layout/FeatureProvider'
 import { useProfile } from '../hooks/useProfile'
@@ -398,6 +399,20 @@ export default function DealClosedLostModal({
         }
       } catch (expireError) {
         console.error('Error expiring pending reopen requests:', expireError)
+      }
+
+      // Cancel any pending unit release requests for this lead
+      if (profile) {
+        try {
+          await unitReleaseRequestService.cancelPendingRequestsForLead(
+            leadId,
+            `Deal closed as lost. Reason: ${finalReason}`,
+            profile
+          )
+        } catch (cancelError) {
+          console.error('Error cancelling pending release requests:', cancelError)
+          // Don't throw - allow the deal update to succeed even if cancellation fails
+        }
       }
 
       // Close modal first, then show success message
