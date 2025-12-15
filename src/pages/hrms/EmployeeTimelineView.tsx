@@ -115,7 +115,8 @@ export default function EmployeeTimelineView({
     }
   }, [employeeId])
 
-  const mapEventType = (eventType: string): 'created' | 'joined' | 'attendance' | 'leave' | 'kpi' | 'appraisal' | 'document' | 'task_assigned' | 'task_completed' => {
+  const mapEventType = (event: EmployeeTimelineEventRow): 'created' | 'joined' | 'attendance' | 'leave' | 'kpi' | 'appraisal' | 'document' | 'task_assigned' | 'task_completed' => {
+    const eventType = event.event_type
     if (eventType.startsWith('attendance_')) return 'attendance'
     if (eventType.startsWith('leave_')) return 'leave'
     if (eventType.startsWith('kpi_')) return 'kpi'
@@ -125,6 +126,11 @@ export default function EmployeeTimelineView({
     if (eventType === 'employee_joined') return 'joined'
     if (eventType === 'task_assigned') return 'task_assigned'
     if (eventType === 'task_completed') return 'task_completed'
+    if (eventType === 'status_change' && event.event_subtype === 'task_completed') return 'task_completed'
+    if (eventType === 'assignment') {
+      if (event.title.toLowerCase().includes('completed')) return 'task_completed'
+      return 'task_assigned'
+    }
     return 'created'
   }
 
@@ -200,7 +206,7 @@ export default function EmployeeTimelineView({
                 key={event.id}
                 event={{
                   id: event.id,
-                  type: mapEventType(event.event_type),
+                  type: mapEventType(event),
                   title: event.title,
                   description: event.description || '',
                   date: event.event_date || event.created_at || new Date().toISOString(),
