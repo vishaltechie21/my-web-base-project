@@ -517,7 +517,7 @@ export default function PlatformConfigModal({
 
   if (!isOpen) return null;
 
-  const platformIcon = platformName === 'Housing.com' ? 'fas fa-home' : 'fas fa-building';
+  const platformIcon = platformName === 'Housing.com' ? 'housing-logo' : platformName === '99acres' ? '99acres-logo' : 'fas fa-building';
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[1050] p-4">
@@ -533,7 +533,13 @@ export default function PlatformConfigModal({
         <div className="bg-primary text-white p-6 rounded-t-lg">
           <div className="flex items-center justify-between">
             <div className="flex items-center">
-              <i className={`${platformIcon} text-2xl mr-3`}></i>
+              {platformIcon === 'housing-logo' ? (
+                <img src="/housing-logo.png" alt="Housing.com" className="w-8 h-8 mr-3 object-contain" />
+              ) : platformIcon === '99acres-logo' ? (
+                <img src="/99acres-logo.png" alt="99acres" className="w-8 h-8 mr-3 object-contain" />
+              ) : (
+                <i className={`${platformIcon} text-2xl mr-3`}></i>
+              )}
               <h2 className="text-2xl font-bold">
                 {platform ? `Edit ${platformName} Configuration` : `Configure ${platformName}`}
               </h2>
