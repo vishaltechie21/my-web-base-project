@@ -11,6 +11,7 @@ import Swal from 'sweetalert2';
 import RuleSelectionModal from '../../components/integrations/RuleSelectionModal';
 import PlatformConfigModal from '../../components/integrations/PlatformConfigModal';
 import { sendAdPlatformSyncNotification } from '../../utils/notifications';
+import { API_BASE_URL } from '../../api';
 
 interface AdAccount {
   id: string;
@@ -95,6 +96,114 @@ export default function AdPlatforms() {
       setHousingConfigs(data || []);
     } catch (err) {
       console.error('Failed to load housing configs:', err);
+    }
+  };
+
+  const handleDeleteAccount = async (account: AdAccount) => {
+    const result = await Swal.fire({
+      title: 'Delete Account?',
+      text: `Are you sure you want to delete ${account.account_name}? This action cannot be undone and will stop syncing leads from this account.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#dc2626',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: 'Yes, delete it',
+      cancelButtonText: 'Cancel',
+    });
+
+    if (result.isConfirmed) {
+      try {
+        const { error } = await supabase
+          .from('ad_accounts')
+          .delete()
+          .eq('id', account.id);
+
+        if (error) throw error;
+
+        await Swal.fire({
+          title: 'Deleted!',
+          text: `${account.account_name} has been deleted.`,
+          icon: 'success',
+          confirmButtonColor: '#2d65bc',
+        });
+
+        loadAdAccounts();
+      } catch (err) {
+        console.error('Error deleting account:', err);
+        await Swal.fire({
+          title: 'Error',
+          text: err instanceof Error ? err.message : 'Failed to delete account',
+          icon: 'error',
+          confirmButtonColor: '#2d65bc',
+        });
+      }
+    }
+  };
+
+  const handleSyncAccount = async (account: AdAccount) => {
+    try {
+      // Show loading
+      Swal.fire({
+        title: 'Syncing...',
+        text: 'Fetching leads from Google Ads account',
+        allowOutsideClick: false,
+        didOpen: () => {
+          Swal.showLoading();
+        },
+      });
+
+      // Get access token from database
+      const { data: accountData, error: fetchError } = await supabase
+        .from('ad_accounts')
+        .select('access_token, refresh_token')
+        .eq('id', account.id)
+        .single();
+
+      if (fetchError || !accountData?.access_token) {
+        throw new Error('Access token not found. Please reconnect the account.');
+      }
+
+      // Call backend to sync leads
+      const response = await fetch(`${API_BASE_URL}/api/google-ads/fetch-leads`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          accessToken: accountData.access_token,
+          customerId: account.account_id,
+        }),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Failed to sync account');
+      }
+
+      const result = await response.json();
+
+      // Update last sync time
+      await supabase
+        .from('ad_accounts')
+        .update({ last_sync_at: new Date().toISOString() })
+        .eq('id', account.id);
+
+      await Swal.fire({
+        title: 'Sync Complete!',
+        text: `Successfully synced ${result.count || 0} leads from ${account.account_name}`,
+        icon: 'success',
+        confirmButtonColor: '#2d65bc',
+      });
+
+      loadAdAccounts();
+    } catch (err) {
+      console.error('Error syncing account:', err);
+      await Swal.fire({
+        title: 'Sync Failed',
+        text: err instanceof Error ? err.message : 'Failed to sync account',
+        icon: 'error',
+        confirmButtonColor: '#2d65bc',
+      });
     }
   };
 
@@ -595,9 +704,24 @@ export default function AdPlatforms() {
                         }
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm">
-                        <button className="text-primary hover:text-primary-dark">
-                          <i className="fas fa-cog"></i>
-                        </button>
+                        <div className="flex items-center gap-2">
+                          {account.platform === 'google_ads' && account.account_id !== 'pending' && (
+                            <button
+                              onClick={() => handleSyncAccount(account)}
+                              className="text-primary hover:text-primary-dark"
+                              title="Sync Account"
+                            >
+                              <i className="fas fa-sync-alt"></i>
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleDeleteAccount(account)}
+                            className="text-error hover:text-error-dark"
+                            title="Delete Account"
+                          >
+                            <i className="fas fa-trash"></i>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
