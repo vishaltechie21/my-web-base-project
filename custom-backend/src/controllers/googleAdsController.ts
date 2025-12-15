@@ -7,7 +7,7 @@ export class GoogleAdsController {
   // Fetch Google Ads accounts
   static async fetchAccounts(req: Request, res: Response): Promise<void> {
     try {
-      const { accessToken, userId } = req.body;
+      const { accessToken, userId, selectedCustomerId } = req.body;
 
       if (!accessToken || !userId) {
         res.status(400).json({ error: 'Access token and user ID are required' });
@@ -25,41 +25,189 @@ export class GoogleAdsController {
         return;
       }
 
-      // Use the first account (or let user choose in the future)
-      const selectedAccount = accounts[0]!;
-      console.log('📊 Backend: Selected account:', selectedAccount);
+      console.log(`📊 Backend: Found ${accounts.length} account(s)`);
 
-      // Update the pending account in database
-      const { error: updateError } = await supabase
-        .from('ad_accounts')
-        .update({
-          account_id: selectedAccount.customerId,
-          account_name: selectedAccount.descriptiveName,
-          platform_data: {
-            customer_id: selectedAccount.customerId,
-            currency: selectedAccount.currencyCode,
-            timezone: selectedAccount.timeZone,
-            manager: selectedAccount.manager,
-            status: 'active',
-            accounts_fetched: true
+      // If only one account, auto-select it
+      // If multiple accounts, return all for user selection
+      if (accounts.length === 1) {
+        const selectedAccount = accounts[0]!;
+        console.log('📊 Backend: Auto-selecting single account:', selectedAccount);
+
+        // Check if account already exists
+        const { data: existingAccount } = await supabase
+          .from('ad_accounts')
+          .select('id')
+          .eq('user_id', userId)
+          .eq('platform', 'google_ads')
+          .eq('account_id', selectedAccount.customerId)
+          .single();
+
+        if (existingAccount) {
+          // Account already exists, update it
+          console.log('📊 Backend: Account already exists, updating existing record');
+          const { error: updateError } = await supabase
+            .from('ad_accounts')
+            .update({
+              account_name: selectedAccount.descriptiveName,
+              platform_data: {
+                customer_id: selectedAccount.customerId,
+                currency: selectedAccount.currencyCode,
+                timezone: selectedAccount.timeZone,
+                manager: selectedAccount.manager,
+                status: 'active',
+                accounts_fetched: true
+              },
+              is_active: true
+            })
+            .eq('id', existingAccount.id);
+
+          if (updateError) {
+            console.error('❌ Backend: Database update error:', updateError);
+            res.status(500).json({ error: 'Failed to update account in database' });
+            return;
           }
-        })
-        .eq('user_id', userId)
-        .eq('platform', 'google_ads')
-        .eq('account_id', 'pending');
 
-      if (updateError) {
-        console.error('❌ Backend: Database update error:', updateError);
-        res.status(500).json({ error: 'Failed to update account in database' });
-        return;
+          // Delete the pending account if it exists
+          await supabase
+            .from('ad_accounts')
+            .delete()
+            .eq('user_id', userId)
+            .eq('platform', 'google_ads')
+            .eq('account_id', 'pending');
+        } else {
+          // Update the pending account in database
+          const { error: updateError } = await supabase
+            .from('ad_accounts')
+            .update({
+              account_id: selectedAccount.customerId,
+              account_name: selectedAccount.descriptiveName,
+              platform_data: {
+                customer_id: selectedAccount.customerId,
+                currency: selectedAccount.currencyCode,
+                timezone: selectedAccount.timeZone,
+                manager: selectedAccount.manager,
+                status: 'active',
+                accounts_fetched: true
+              },
+              is_active: true
+            })
+            .eq('user_id', userId)
+            .eq('platform', 'google_ads')
+            .eq('account_id', 'pending');
+
+          if (updateError) {
+            console.error('❌ Backend: Database update error:', updateError);
+            res.status(500).json({ error: 'Failed to update account in database' });
+            return;
+          }
+        }
+
+        console.log('✅ Backend: Successfully updated account in database');
+        res.json({ 
+          success: true, 
+          account: selectedAccount,
+          accounts: accounts, // Include all accounts for consistency
+          message: 'Account details fetched and updated successfully'
+        });
+      } else {
+        // Multiple accounts found
+        if (selectedCustomerId) {
+          // User has selected an account
+          const selectedAccount = accounts.find(acc => acc.customerId === selectedCustomerId);
+          
+          if (!selectedAccount) {
+            res.status(400).json({ error: `Selected account ${selectedCustomerId} not found in available accounts` });
+            return;
+          }
+
+          console.log('📊 Backend: User selected account:', selectedAccount);
+
+          // Check if account already exists
+          const { data: existingAccount } = await supabase
+            .from('ad_accounts')
+            .select('id')
+            .eq('user_id', userId)
+            .eq('platform', 'google_ads')
+            .eq('account_id', selectedAccount.customerId)
+            .single();
+
+          if (existingAccount) {
+            // Account already exists, update it
+            console.log('📊 Backend: Account already exists, updating existing record');
+            const { error: updateError } = await supabase
+              .from('ad_accounts')
+              .update({
+                account_name: selectedAccount.descriptiveName,
+                platform_data: {
+                  customer_id: selectedAccount.customerId,
+                  currency: selectedAccount.currencyCode,
+                  timezone: selectedAccount.timeZone,
+                  manager: selectedAccount.manager,
+                  status: 'active',
+                  accounts_fetched: true
+                },
+                is_active: true
+              })
+              .eq('id', existingAccount.id);
+
+            if (updateError) {
+              console.error('❌ Backend: Database update error:', updateError);
+              res.status(500).json({ error: 'Failed to update account in database' });
+              return;
+            }
+
+            // Delete the pending account if it exists
+            await supabase
+              .from('ad_accounts')
+              .delete()
+              .eq('user_id', userId)
+              .eq('platform', 'google_ads')
+              .eq('account_id', 'pending');
+          } else {
+            // Update the pending account in database
+            const { error: updateError } = await supabase
+              .from('ad_accounts')
+              .update({
+                account_id: selectedAccount.customerId,
+                account_name: selectedAccount.descriptiveName,
+                platform_data: {
+                  customer_id: selectedAccount.customerId,
+                  currency: selectedAccount.currencyCode,
+                  timezone: selectedAccount.timeZone,
+                  manager: selectedAccount.manager,
+                  status: 'active',
+                  accounts_fetched: true
+                },
+                is_active: true
+              })
+              .eq('user_id', userId)
+              .eq('platform', 'google_ads')
+              .eq('account_id', 'pending');
+
+            if (updateError) {
+              console.error('❌ Backend: Database update error:', updateError);
+              res.status(500).json({ error: 'Failed to update account in database' });
+              return;
+            }
+          }
+
+          console.log('✅ Backend: Successfully updated selected account in database');
+          res.json({ 
+            success: true, 
+            account: selectedAccount,
+            message: 'Selected account connected successfully'
+          });
+        } else {
+          // Return all accounts for user selection
+          console.log('📊 Backend: Multiple accounts found, returning all for user selection');
+          res.json({ 
+            success: true, 
+            accounts: accounts,
+            requiresSelection: true,
+            message: `Found ${accounts.length} Google Ads accounts. Please select one to connect.`
+          });
+        }
       }
-
-      console.log('✅ Backend: Successfully updated account in database');
-      res.json({ 
-        success: true, 
-        account: selectedAccount,
-        message: 'Account details fetched and updated successfully'
-      });
 
     } catch (error) {
       console.error('❌ Backend: Error in fetch-accounts endpoint:', error);
