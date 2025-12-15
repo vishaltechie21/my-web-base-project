@@ -183,7 +183,6 @@ export default function Employees() {
     }
 
     loadEmployees()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id, organizationId])
 
   // Apply filters and search to employees
