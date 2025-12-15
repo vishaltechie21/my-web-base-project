@@ -44,17 +44,22 @@ export class DocumentService {
       if (this.user.role === 'agent' && this.user.id !== userId) {
         throw new Error('You can only upload documents for yourself')
       } else if (this.user.role === 'manager') {
-        // Manager can only upload for their team members
-        const { data: teamMember } = await supabase
-          .from('users')
-          .select('id')
-          .eq('id', userId)
-          .eq('parent_id', this.user.id)
-          .eq('role', 'agent')
-          .single()
-        
-        if (!teamMember) {
-          throw new Error('You can only upload documents for your team members')
+        // Manager can upload for themselves or their team members
+        if (this.user.id === userId) {
+          // Manager uploading for themselves - allow it
+        } else {
+          // Manager uploading for someone else - check if it's a team member
+          const { data: teamMember } = await supabase
+            .from('users')
+            .select('id')
+            .eq('id', userId)
+            .eq('parent_id', this.user.id)
+            .eq('role', 'agent')
+            .single()
+          
+          if (!teamMember) {
+            throw new Error('You can only upload documents for your team members')
+          }
         }
       }
 

@@ -263,7 +263,7 @@ export class DashboardService {
 
     return {
       leads: this.calculateTrend(totalLeads, lastMonthLeads), // Total Leads (excluding deals) across all organizations
-      deals: this.calculateTrend(totalDeals, lastMonthDeals), // Total Deals across all organizations
+      deals: this.calculateTrend(totalOrgs, lastMonthOrgs), // Total Organizations (Mapped to deals property for Admin Dashboard)
       revenue: this.calculateTrend(totalManagers, lastMonthManagers), // Total Managers
       activities: this.calculateTrend(totalAgents, lastMonthAgents) // Total Agents
     }

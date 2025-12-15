@@ -6,6 +6,9 @@ import { useProfile } from '../../../hooks/useProfile'
 import { supabase } from '../../../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../../../types/user'
 import Loader from '../../../components/Loader'
+import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
+import EmployeePerformanceWidget from '../../../components/hrms/EmployeePerformanceWidget'
+import AttendanceSummaryWidget from '../../../components/hrms/AttendanceSummaryWidget'
 
 export default function ManagerDashboard() {
   const navigate = useNavigate()
@@ -139,6 +142,16 @@ export default function ManagerDashboard() {
           variant="info"
           onClick={() => navigate('/hrms/tasks')}
         />
+      </div>
+
+      {/* Widgets Section */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
+        <UpcomingBirthdaysWidget days={30} userIds={teamMembers.map((m) => m.id)} />
+        <EmployeePerformanceWidget userIds={teamMembers.map((m) => m.id)} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
+        <AttendanceSummaryWidget userIds={teamMembers.map((m) => m.id)} />
       </div>
 
       {/* Team Members Section */}

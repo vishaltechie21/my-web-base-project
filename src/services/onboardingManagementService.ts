@@ -673,9 +673,16 @@ export class OnboardingManagementService {
   /**
    * Get onboarding dashboard statistics
    */
-  async getDashboardStats(): Promise<OnboardingDashboardStats> {
+  async getDashboardStats(organizationId?: string): Promise<OnboardingDashboardStats> {
     try {
-      const organizationId = this.user.organization_id || this.user.id
+      // For administrators, use provided organizationId; for others, use user's organization_id
+      const effectiveOrgId = this.user.role === 'administrator' 
+        ? (organizationId || null)
+        : (this.user.organization_id || this.user.id)
+
+      if (!effectiveOrgId && this.user.role !== 'administrator') {
+        return { total: 0, pending: 0, in_progress: 0, completed: 0, rejected: 0 }
+      }
 
       // Build query based on role
       let query = supabase
@@ -699,12 +706,30 @@ export class OnboardingManagementService {
           // No team members, return empty stats
           return { total: 0, pending: 0, in_progress: 0, completed: 0, rejected: 0 }
         }
+      } else if (this.user.role === 'administrator') {
+        // Administrator sees all onboardings for selected organization
+        if (effectiveOrgId) {
+          const { data: orgUsers } = await supabase
+            .from('users')
+            .select('id')
+            .eq('organization_id', effectiveOrgId)
+          
+          const orgUserIds = orgUsers?.map(u => u.id) || []
+          if (orgUserIds.length > 0) {
+            query = query.in('user_id', orgUserIds)
+          } else {
+            return { total: 0, pending: 0, in_progress: 0, completed: 0, rejected: 0 }
+          }
+        } else {
+          // No organization selected, return empty stats
+          return { total: 0, pending: 0, in_progress: 0, completed: 0, rejected: 0 }
+        }
       } else {
         // Organization sees all
         const { data: orgUsers } = await supabase
           .from('users')
           .select('id')
-          .eq('organization_id', organizationId)
+          .eq('organization_id', effectiveOrgId)
         
         const orgUserIds = orgUsers?.map(u => u.id) || []
         if (orgUserIds.length > 0) {
@@ -738,12 +763,22 @@ export class OnboardingManagementService {
   /**
    * Get onboarding list with filters
    */
-  async getOnboardingList(filters?: {
-    status?: OnboardingStatus
-    assigned_hr_id?: string
-  }): Promise<OnboardingListItem[]> {
+  async getOnboardingList(
+    filters?: {
+      status?: OnboardingStatus
+      assigned_hr_id?: string
+    },
+    organizationId?: string
+  ): Promise<OnboardingListItem[]> {
     try {
-      const organizationId = this.user.organization_id || this.user.id
+      // For administrators, use provided organizationId; for others, use user's organization_id
+      const effectiveOrgId = this.user.role === 'administrator' 
+        ? (organizationId || null)
+        : (this.user.organization_id || this.user.id)
+
+      if (!effectiveOrgId && this.user.role !== 'administrator') {
+        return []
+      }
 
       // Build query
       let query = supabase
@@ -787,12 +822,30 @@ export class OnboardingManagementService {
       } else if (this.user.role === 'agent') {
         // Agent sees only their own
         query = query.eq('user_id', this.user.id)
+      } else if (this.user.role === 'administrator') {
+        // Administrator sees all onboardings for selected organization
+        if (effectiveOrgId) {
+          const { data: orgUsers } = await supabase
+            .from('users')
+            .select('id')
+            .eq('organization_id', effectiveOrgId)
+          
+          const orgUserIds = orgUsers?.map(u => u.id) || []
+          if (orgUserIds.length > 0) {
+            query = query.in('user_id', orgUserIds)
+          } else {
+            return []
+          }
+        } else {
+          // No organization selected, return empty list
+          return []
+        }
       } else {
         // Organization sees all in their org
         const { data: orgUsers } = await supabase
           .from('users')
           .select('id')
-          .eq('organization_id', organizationId)
+          .eq('organization_id', effectiveOrgId)
         
         const orgUserIds = orgUsers?.map(u => u.id) || []
         if (orgUserIds.length > 0) {

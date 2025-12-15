@@ -881,32 +881,88 @@ export default function Leads() {
 
       // Apply Zoho-style filters if active
       if (zohoFilters && zohoFilters.fieldFilters?.length > 0) {
-        let zohoMatch = true
+        // Helper to check if a filter is active (has a value)
+        const isFilterActive = (f: FieldFilter): boolean => {
+          if (f.type === 'multiselect') {
+            return Array.isArray(f.value) && f.value.length > 0
+          }
+          if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+            return Boolean(f.value.from || f.value.to)
+          }
+          if (f.type === 'number') {
+            return typeof f.value === 'number' && f.value > 0
+          }
+          return Boolean(f.value)
+        }
 
-        // Apply field filters with include/exclude logic
-        zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
+        // Separate include and exclude filters, only including active ones
+        const includeFilters = zohoFilters.fieldFilters.filter((f: FieldFilter) => 
+          (f.operator === 'include' || !f.operator) && isFilterActive(f)
+        )
+        const excludeFilters = zohoFilters.fieldFilters.filter((f: FieldFilter) => 
+          f.operator === 'exclude' && isFilterActive(f)
+        )
+
+        // Helper function to normalize phone numbers for comparison
+        const normalizePhone = (phone: string | null | undefined): string => {
+          if (!phone) return ''
+          // Remove all non-digit characters for comparison
+          return phone.replace(/\D/g, '')
+        }
+
+        // Helper function to check if a single filter matches
+        const checkFilterMatch = (filter: FieldFilter): boolean => {
           const fieldValue = (row as Record<string, unknown>)[filter.field]
           let filterMatch = false
 
           // Text filters
-          if (filter.type === 'text' && typeof filter.value === 'string' && filter.value) {
-            filterMatch = Boolean(fieldValue?.toString().toLowerCase().includes(filter.value.toLowerCase()))
+          if (filter.type === 'text' && typeof filter.value === 'string' && filter.value.trim()) {
+            // Handle null/undefined/empty field values
+            if (!fieldValue || fieldValue === null || fieldValue === undefined) {
+              return false
+            }
+
+            // Special handling for phone fields - normalize both values for comparison
+            if (filter.field === 'phone' || filter.field === 'mobile') {
+              const normalizedFieldValue = normalizePhone(fieldValue as string)
+              const normalizedFilterValue = normalizePhone(filter.value.trim())
+              // Both values must be non-empty after normalization
+              if (!normalizedFieldValue || !normalizedFilterValue) {
+                return false
+              }
+              filterMatch = normalizedFieldValue.includes(normalizedFilterValue)
+            } else {
+              // For other text fields, use case-insensitive contains matching
+              const fieldStr = String(fieldValue).trim()
+              const filterStr = filter.value.trim()
+              if (!fieldStr || !filterStr) {
+                return false
+              }
+              filterMatch = fieldStr.toLowerCase().includes(filterStr.toLowerCase())
+            }
           }
 
           // Multi-select filters (e.g., lead source, status)
           else if (filter.type === 'multiselect' && Array.isArray(filter.value) && filter.value.length > 0) {
+            // Handle null/undefined field values
+            if (!fieldValue || fieldValue === null || fieldValue === undefined) {
+              return false
+            }
+
             // Special handling for lead_source field
             if (filter.field === 'lead_source') {
               filterMatch = filter.value.some((sourceValue: string) => {
                 if (sourceValue === 'Website') {
                   return row.ad_platform === 'website'
                 } else if (sourceValue === 'Google') {
-                  return (fieldValue as string)?.toLowerCase().includes('google') || (fieldValue as string)?.toLowerCase().includes('ads')
+                  const fieldStr = String(fieldValue).toLowerCase()
+                  return fieldStr.includes('google') || fieldStr.includes('ads')
                 } else if (sourceValue === 'Meta') {
-                  return (fieldValue as string)?.toLowerCase().includes('facebook') || (fieldValue as string)?.toLowerCase().includes('meta')
+                  const fieldStr = String(fieldValue).toLowerCase()
+                  return fieldStr.includes('facebook') || fieldStr.includes('meta')
                 } else if (sourceValue === 'Chat') {
                   // Chat filter maps to Manual Entry and Manual leads
-                  const fieldValueLower = (fieldValue as string)?.toLowerCase() || ''
+                  const fieldValueLower = String(fieldValue).toLowerCase()
                   return fieldValueLower === 'manual' ||
                     fieldValueLower === 'manual entry' ||
                     fieldValueLower === 'cold call' ||
@@ -914,64 +970,131 @@ export default function Leads() {
                     fieldValueLower === 'web research' ||
                     fieldValueLower.includes('manual')
                 } else if (sourceValue === 'Import Lead') {
-                  return (fieldValue as string)?.toLowerCase().includes('import') || (fieldValue as string)?.toLowerCase().includes('upload')
+                  const fieldStr = String(fieldValue).toLowerCase()
+                  return fieldStr.includes('import') || fieldStr.includes('upload')
                 } else if (sourceValue === 'IVR Incoming') {
-                  return (fieldValue as string)?.toLowerCase().includes('inbound') || (fieldValue as string)?.toLowerCase().includes('ivr')
+                  const fieldStr = String(fieldValue).toLowerCase()
+                  return fieldStr.includes('inbound') || fieldStr.includes('ivr')
                 } else if (sourceValue === 'Housing.com') {
-                  return (fieldValue as string)?.toLowerCase().includes('housing.com') || (fieldValue as string)?.toLowerCase().includes('housing')
+                  const fieldStr = String(fieldValue).toLowerCase()
+                  return fieldStr.includes('housing.com') || fieldStr.includes('housing')
                 }
-                return fieldValue === sourceValue
+                return String(fieldValue) === sourceValue
               })
             } else if (filter.field === 'organization_id') {
               // Special handling for organization_id filter (supports multiple organization IDs)
-              filterMatch = filter.value.includes(fieldValue as string)
+              filterMatch = filter.value.includes(String(fieldValue))
             } else if (filter.field === 'assigned_to') {
               // Special handling for assigned_to filter (supports multiple agent IDs)
-              filterMatch = filter.value.includes(fieldValue as string)
+              filterMatch = filter.value.includes(String(fieldValue))
             } else {
               // For other multiselect fields, check if value is in the selected options
-              filterMatch = filter.value.includes(fieldValue as string)
+              filterMatch = filter.value.includes(String(fieldValue))
             }
           }
 
           // Date filters
-          else if (filter.type === 'date' && typeof filter.value === 'string' && filter.value) {
-            const rowDate = new Date(String(fieldValue)).toISOString().split('T')[0]
-            filterMatch = rowDate === filter.value
+          else if (filter.type === 'date' && typeof filter.value === 'string' && filter.value.trim()) {
+            if (!fieldValue || fieldValue === null || fieldValue === undefined) {
+              return false
+            }
+            try {
+              const rowDate = new Date(String(fieldValue)).toISOString().split('T')[0]
+              filterMatch = rowDate === filter.value.trim()
+            } catch {
+              return false
+            }
           }
 
           // Date range filters
           else if (filter.type === 'daterange' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
-            const rowDate = new Date(String(fieldValue))
-            filterMatch = true
-
-            if (typeof filter.value.from === 'string' && filter.value.from) {
-              const fromDate = new Date(filter.value.from)
-              filterMatch = filterMatch && rowDate >= fromDate
+            if (!fieldValue || fieldValue === null || fieldValue === undefined) {
+              return false
             }
+            try {
+              const rowDate = new Date(String(fieldValue))
+              filterMatch = true
 
-            if (typeof filter.value.to === 'string' && filter.value.to) {
-              const toDate = new Date(filter.value.to)
-              // Set to end of day for the "to" date
-              toDate.setHours(23, 59, 59, 999)
-              filterMatch = filterMatch && rowDate <= toDate
+              if (typeof filter.value.from === 'string' && filter.value.from.trim()) {
+                const fromDate = new Date(filter.value.from.trim())
+                if (isNaN(fromDate.getTime())) {
+                  return false
+                }
+                filterMatch = filterMatch && rowDate >= fromDate
+              }
+
+              if (typeof filter.value.to === 'string' && filter.value.to.trim()) {
+                const toDate = new Date(filter.value.to.trim())
+                if (isNaN(toDate.getTime())) {
+                  return false
+                }
+                // Set to end of day for the "to" date
+                toDate.setHours(23, 59, 59, 999)
+                filterMatch = filterMatch && rowDate <= toDate
+              }
+            } catch {
+              return false
             }
           }
 
           // Number filters
-          else if (filter.type === 'number' && typeof filter.value === 'number') {
-            filterMatch = Number(fieldValue) >= filter.value
+          else if (filter.type === 'number' && typeof filter.value === 'number' && !isNaN(filter.value)) {
+            if (!fieldValue || fieldValue === null || fieldValue === undefined) {
+              return false
+            }
+            const numValue = Number(fieldValue)
+            if (isNaN(numValue)) {
+              return false
+            }
+            filterMatch = numValue >= filter.value
           }
 
-          // Apply include/exclude logic
-          if (filter.operator === 'exclude') {
-            zohoMatch = zohoMatch && !filterMatch
-          } else {
-            zohoMatch = zohoMatch && filterMatch
+          return filterMatch
+        }
+
+        // Group filters by field to handle same-field filters with OR logic
+        const filtersByField = new Map<string, FieldFilter[]>()
+        includeFilters.forEach((filter: FieldFilter) => {
+          if (!filtersByField.has(filter.field)) {
+            filtersByField.set(filter.field, [])
           }
+          filtersByField.get(filter.field)!.push(filter)
         })
 
-        if (!zohoMatch) return false
+        // Apply include filters: AND logic between different fields, OR logic for same field
+        let includeMatch = true
+        if (includeFilters.length > 0) {
+          // For each field, at least one filter must match (OR within same field)
+          // All fields must have at least one match (AND between different fields)
+          includeMatch = Array.from(filtersByField.values()).every((fieldFilters: FieldFilter[]) => {
+            // Within the same field, use OR logic (any filter can match)
+            return fieldFilters.some((filter: FieldFilter) => checkFilterMatch(filter))
+          })
+        }
+
+        // Apply exclude filters with AND logic (lead must NOT match ANY exclude filter)
+        // Group exclude filters by field as well
+        const excludeFiltersByField = new Map<string, FieldFilter[]>()
+        excludeFilters.forEach((filter: FieldFilter) => {
+          if (!excludeFiltersByField.has(filter.field)) {
+            excludeFiltersByField.set(filter.field, [])
+          }
+          excludeFiltersByField.get(filter.field)!.push(filter)
+        })
+
+        let excludeMatch = true
+        if (excludeFilters.length > 0) {
+          // For exclude: lead must NOT match any exclude filter in any field
+          // Within same field: if any exclude matches, exclude the lead (OR logic for excludes)
+          // Between fields: if any field has a match, exclude the lead (OR logic)
+          excludeMatch = !Array.from(excludeFiltersByField.values()).some((fieldFilters: FieldFilter[]) => {
+            // If any exclude filter in this field matches, exclude the lead
+            return fieldFilters.some((filter: FieldFilter) => checkFilterMatch(filter))
+          })
+        }
+
+        // Lead must match all include filter fields (AND) AND not match any exclude filters
+        if (!includeMatch || !excludeMatch) return false
       }
 
       // Apply advanced filters if any are active
@@ -1017,9 +1140,20 @@ export default function Leads() {
 
   // Pagination calculations
   // Use real count from database when no filters are applied, otherwise use filtered count
-  const hasActiveFilters = searchTerm || (statusFilter !== 'all' && statusFilter !== '') || organizationFilter !== 'all' || leadSourceFilter !== 'all' || (advancedFilters.conditions.length > 0)
+  const hasActiveFilters = searchTerm || (statusFilter !== 'all' && statusFilter !== '') || organizationFilter !== 'all' || leadSourceFilter !== 'all' || (advancedFilters.conditions.length > 0) || (zohoFilters && zohoFilters.fieldFilters && zohoFilters.fieldFilters.some((f: FieldFilter) => {
+    if (f.type === 'multiselect') {
+      return Array.isArray(f.value) && f.value.length > 0
+    }
+    if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+      return Boolean(f.value.from || f.value.to)
+    }
+    if (f.type === 'number') {
+      return typeof f.value === 'number' && f.value > 0
+    }
+    return Boolean(f.value)
+  }))
   const totalItems = hasActiveFilters ? filteredRows.length : totalLeadsCount
-  const totalPages = Math.ceil(totalItems / itemsPerPage)
+  const totalPages = Math.ceil(totalItems / itemsPerPage) || 1
   const startIndex = (currentPage - 1) * itemsPerPage
   const endIndex = startIndex + itemsPerPage
   const paginatedRows = filteredRows.slice(startIndex, endIndex)
@@ -1027,7 +1161,7 @@ export default function Leads() {
   // Reset to first page when filters change
   useEffect(() => {
     setCurrentPage(1)
-  }, [debouncedSearchTerm, statusFilter, organizationFilter, leadSourceFilter, advancedFilters])
+  }, [debouncedSearchTerm, statusFilter, organizationFilter, leadSourceFilter, advancedFilters, zohoFilters])
 
   // Smooth pagination handler
   const handlePageChange = (newPage: number) => {
@@ -1988,7 +2122,11 @@ export default function Leads() {
                         <div>
                           <h2 className="text-lg font-semibold text-neutral-900">Recent Leads</h2>
                           <p className="text-sm text-neutral-500 mt-1">
-                            View {startIndex + 1}-{Math.min(endIndex, totalItems)} of total {totalItems} items
+                            {totalItems === 0 ? (
+                              'View 0 of total 0 items'
+                            ) : (
+                              `View ${startIndex + 1}-${Math.min(endIndex, totalItems)} of total ${totalItems} items`
+                            )}
                           </p>
                         </div>
                         <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">

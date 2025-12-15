@@ -19,12 +19,19 @@ export class HrmsDashboardController {
     try {
       const { userRole, userId } = getRequestContext(req);
 
-      if (userRole !== 'organization' || !userId) {
-        res.status(403).json({ success: false, error: 'Only organization accounts can access this dashboard' });
+      // Allow both organization and administrator roles
+      if ((userRole !== 'organization' && userRole !== 'administrator') || !userId) {
+        res.status(403).json({ success: false, error: 'Only organization and administrator accounts can access this dashboard' });
         return;
       }
 
-      const data = await HrmsDashboardService.getOrganizationDashboard(userId);
+      // For administrators, check if X-Organization-Id header is present (selected organization)
+      // For organization users, use their own ID
+      const organizationId = userRole === 'administrator' 
+        ? (req.headers['x-organization-id'] as string | undefined) || userId
+        : userId;
+
+      const data = await HrmsDashboardService.getOrganizationDashboard(organizationId);
       res.json({ success: true, data });
     } catch (error) {
       res.status(500).json({

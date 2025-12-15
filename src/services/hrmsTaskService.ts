@@ -2,6 +2,7 @@ import { supabase } from '../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../types/user'
 import type { HrmsTask, CreateHrmsTaskData, UpdateHrmsTaskData, HrmsTaskStatus } from '../types/hrms'
 import EmployeeTimelineService from './employeeTimelineService'
+import { createEmployeeTimelineEvent } from '../utils/employeeTimelineUtils'
 
 export class HrmsTaskService {
   constructor(private user: CrmUserProfile) { }
@@ -38,19 +39,14 @@ export class HrmsTaskService {
     metadata: any = {},
     priority: 'low' | 'normal' | 'high' | 'urgent' = 'normal'
   ) {
-    try {
-      const timelineService = new EmployeeTimelineService(this.user)
-      await timelineService.createTimelineEvent({
-        employee_id: employeeId,
-        event_type: eventType,
-        title,
-        description,
-        metadata,
-        priority
-      })
-    } catch (e) {
-      console.error(`Failed to create timeline event (${eventType}):`, e)
-    }
+    await createEmployeeTimelineEvent(this.user, {
+      employee_id: employeeId,
+      event_type: 'assignment',
+      title,
+      description,
+      metadata: { ...metadata, original_type: eventType },
+      priority
+    })
   }
 
   /**
@@ -305,9 +301,12 @@ export class HrmsTaskService {
 
     // Apply role-based filtering
     if (this.user.role === 'administrator') {
+      // Administrators can see all tasks (like organization role)
+      // If organizationId filter is provided, filter by it; otherwise show all
       if (filters?.organizationId) {
         query = query.eq('organization_id', filters.organizationId)
       }
+      // If no organizationId filter, show all tasks (no additional filter needed)
     } else if (this.user.role === 'organization') {
       const organizationId = this.user.organization_id || this.user.id
       query = query.eq('organization_id', organizationId)
