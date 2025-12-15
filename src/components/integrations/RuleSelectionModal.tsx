@@ -137,8 +137,16 @@ export default function RuleSelectionModal({
         <div className="bg-gradient-to-r from-primary to-primary-light px-6 py-4">
           <div className="flex items-center justify-between">
             <div className="flex items-center space-x-3">
-              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white bg-opacity-20">
-                <i className={`${platformIcon} text-white text-xl`}></i>
+              <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-white bg-opacity-20 overflow-hidden">
+                {platformIcon === 'google-ads-logo' ? (
+                  <img src="/google-ads-logo.png" alt="Google Ads" className="w-full h-full object-contain p-1" />
+                ) : platformIcon === 'meta-ads-logo' ? (
+                  <img src="/meta-ads-logo.png" alt="Meta Ads" className="w-full h-full object-contain p-1" />
+                ) : platformIcon === 'housing-logo' ? (
+                  <img src="/housing-logo.png" alt="Housing.com" className="w-full h-full object-contain" />
+                ) : (
+                  <i className={`${platformIcon} text-white text-xl`}></i>
+                )}
               </div>
               <div className="flex-1 min-w-0">
                 <h2 className="text-xl font-bold text-white">
