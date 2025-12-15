@@ -573,29 +573,31 @@ export default function Deals() {
           leadSourceLower.includes('excel') ||
           leadSourceLower.includes('csv')
         )) ||
-        (dealSourceFilter === 'IVR Incoming' && (
+        (dealSourceFilter === 'Tata Tale' && (
           leadSourceLower.includes('inbound') ||
           leadSourceLower.includes('ivr')
         )) ||
         (dealSourceFilter === 'Other' && (
-          // Other includes all deals that don't match the above categories
-          adPlatformValue !== 'website' &&
+          // Other includes Manual, Import Lead, and all deals that don't match the above categories
+          (adPlatformValue !== 'website' &&
           !leadSourceLower.includes('google') &&
           !leadSourceLower.includes('ads') &&
           !leadSourceLower.includes('facebook') &&
           !leadSourceLower.includes('meta') &&
-          leadSourceLower !== 'manual' &&
-          leadSourceLower !== 'manual entry' &&
-          leadSourceLower !== 'cold call' &&
-          leadSourceLower !== 'external referral' &&
-          leadSourceLower !== 'web research' &&
-          !leadSourceLower.includes('manual') &&
-          !leadSourceLower.includes('import') &&
-          !leadSourceLower.includes('upload') &&
-          !leadSourceLower.includes('excel') &&
-          !leadSourceLower.includes('csv') &&
           !leadSourceLower.includes('inbound') &&
-          !leadSourceLower.includes('ivr')
+          !leadSourceLower.includes('ivr')) ||
+          // Include Manual sources
+          (leadSourceLower === 'manual' ||
+          leadSourceLower === 'manual entry' ||
+          leadSourceLower === 'cold call' ||
+          leadSourceLower === 'external referral' ||
+          leadSourceLower === 'web research' ||
+          leadSourceLower.includes('manual')) ||
+          // Include Import Lead sources
+          (leadSourceLower.includes('import') ||
+          leadSourceLower.includes('upload') ||
+          leadSourceLower.includes('excel') ||
+          leadSourceLower.includes('csv'))
         ))
 
       const basicFiltersMatch = matchesSearch && matchesStage && matchesDealSource

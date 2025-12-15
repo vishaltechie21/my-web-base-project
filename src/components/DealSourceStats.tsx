@@ -62,13 +62,9 @@ export default function DealSourceStats({
         return 'meta-ads-logo' // Special marker for Meta Ads logo
       case 'google':
         return 'google-ads-logo' // Special marker for Google Ads logo
-      case 'manual':
-        return 'fas fa-hand-pointer'
       case 'website':
         return 'fas fa-globe'
-      case 'import lead':
-        return 'fas fa-file-arrow-down'
-      case 'ivr incoming':
+      case 'tata tale':
         return 'tata-ivr-logo' // Special marker for TATA Tele Business Services logo
       case 'housing':
         return 'housing-logo' // Special marker for housing logo
@@ -85,13 +81,9 @@ export default function DealSourceStats({
         return 'bg-transparent'
       case 'google':
         return 'bg-transparent'
-      case 'manual':
-        return 'bg-gradient-to-r from-green-400 to-blue-500 text-white'
       case 'website':
         return 'bg-gradient-to-r from-purple-500 to-pink-500 text-white'
-      case 'import lead':
-        return 'bg-gradient-to-r from-orange-500 to-red-500 text-white'
-      case 'ivr incoming':
+      case 'tata tale':
         return 'bg-transparent'
       case 'housing':
         return 'bg-transparent'
@@ -114,8 +106,8 @@ export default function DealSourceStats({
 
   if (loading) {
     return (
-      <div className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7 gap-4 ${className}`}>
-        {[...Array(7)].map((_, index) => (
+      <div className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 ${className}`}>
+        {[...Array(6)].map((_, index) => (
           <div key={index} className="bg-theme-secondary rounded-lg p-6 animate-pulse">
             <div className="flex items-center justify-between mb-4">
               <div className="w-12 h-12 bg-neutral-200 rounded-lg"></div>
@@ -165,7 +157,7 @@ export default function DealSourceStats({
         <h2 className="text-2xl font-bold text-neutral-800">Deal Source Statistics</h2>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
         {stats.map((stat) => (
           <div
             key={stat.source}
@@ -176,7 +168,7 @@ export default function DealSourceStats({
               }`}
           >
             <div className="flex items-center justify-between mb-4">
-              <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${getSourceColor(stat.source)}`}>
+              <div className={`${getSourceIcon(stat.source) === 'tata-ivr-logo' ? 'w-16 h-16' : 'w-12 h-12'} rounded-lg flex items-center justify-center ${getSourceColor(stat.source)}`}>
                 {getSourceIcon(stat.source) === 'housing-logo' ? (
                   <img 
                     src="/housing-logo.png" 
@@ -199,7 +191,7 @@ export default function DealSourceStats({
                   <img 
                     src="/tata-teleservices-vector-logo_logoshape.com_.png" 
                     alt="TATA Tele Business Services" 
-                    className="w-full h-full object-contain rounded-lg p-1"
+                    className="w-full h-full object-contain rounded-lg"
                   />
                 ) : (
                   <i className={`${getSourceIcon(stat.source)} text-lg`}></i>
