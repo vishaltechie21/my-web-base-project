@@ -161,8 +161,10 @@ export default function BiometricIntegration() {
       text: 'You have unsaved changes. What would you like to do?',
       icon: 'warning',
       showDenyButton: true,
+      showCancelButton: true,
       confirmButtonText: 'Save Changes',
-      denyButtonText: 'Discard'
+      denyButtonText: 'Discard',
+      cancelButtonText: 'Cancel'
     })
 
     if (result.isConfirmed) {
