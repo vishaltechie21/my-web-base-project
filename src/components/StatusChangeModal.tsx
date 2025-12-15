@@ -68,26 +68,48 @@ export default function StatusChangeModal({
 }: StatusChangeModalProps) {
   const [description, setDescription] = useState('')
   const [isSaving, setIsSaving] = useState(false)
-  const [characterCount, setCharacterCount] = useState(0)
 
   useEffect(() => {
     if (isOpen) {
       setDescription('')
-      setCharacterCount(0)
     }
   }, [isOpen])
 
   const handleDescriptionChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const value = e.target.value
     setDescription(value)
-    setCharacterCount(value.length)
+  }
+
+  // Validate description: must have trimmed length >= MIN_DESCRIPTION_LENGTH and contain actual text
+  const validateDescription = (value: string): { isValid: boolean; error?: string } => {
+    const trimmed = value.trim()
+    
+    // Check if trimmed length is sufficient
+    if (trimmed.length < MIN_DESCRIPTION_LENGTH) {
+      return {
+        isValid: false,
+        error: `Please provide at least ${MIN_DESCRIPTION_LENGTH} characters for the status change description.`
+      }
+    }
+
+    // Check if contains actual alphabetic characters (not just spaces, numbers, or special chars)
+    if (!/[A-Za-z]/.test(trimmed)) {
+      return {
+        isValid: false,
+        error: 'Description must contain at least one letter. Spaces, numbers, and special characters alone are not sufficient.'
+      }
+    }
+
+    return { isValid: true }
   }
 
   const handleSave = async () => {
-    if (description.trim().length < MIN_DESCRIPTION_LENGTH) {
+    const validation = validateDescription(description)
+    
+    if (!validation.isValid) {
       await Swal.fire({
-        title: 'Description Too Short!',
-        text: `Please provide at least ${MIN_DESCRIPTION_LENGTH} characters for the status change description.`,
+        title: 'Invalid Description!',
+        text: validation.error,
         icon: 'warning',
         didOpen: () => {
           const container = document.querySelector('.swal2-container') as HTMLElement
@@ -179,7 +201,6 @@ export default function StatusChangeModal({
 
   const handleCancel = () => {
     setDescription('')
-    setCharacterCount(0)
     onClose()
   }
 
@@ -202,8 +223,12 @@ export default function StatusChangeModal({
 
   if (!isOpen) return null
 
-  const isDescriptionValid = description.trim().length >= MIN_DESCRIPTION_LENGTH
-  const remainingChars = Math.max(0, MIN_DESCRIPTION_LENGTH - characterCount)
+  // Calculate trimmed length and validation status
+  const trimmedDescription = description.trim()
+  const trimmedLength = trimmedDescription.length
+  const hasActualText = /[A-Za-z]/.test(trimmedDescription)
+  const isDescriptionValid = trimmedLength >= MIN_DESCRIPTION_LENGTH && hasActualText
+  const remainingChars = Math.max(0, MIN_DESCRIPTION_LENGTH - trimmedLength)
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
@@ -276,13 +301,13 @@ export default function StatusChangeModal({
                 onChange={handleDescriptionChange}
                 placeholder="Provide a detailed explanation for this status change. Describe what happened, why the status changed, and any relevant context..."
                 rows={6}
-                className={`w-full px-4 py-3 pr-12 border-2 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary resize-none text-sm text-neutral-900 placeholder-neutral-400 transition-all duration-200 ${characterCount < MIN_DESCRIPTION_LENGTH
+                className={`w-full px-4 py-3 pr-12 border-2 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary resize-none text-sm text-neutral-900 placeholder-neutral-400 transition-all duration-200 ${!isDescriptionValid
                     ? 'border-neutral-300'
                     : 'border-success-light'
                   }`}
               />
               <div className="absolute right-3 top-3">
-                {characterCount >= MIN_DESCRIPTION_LENGTH ? (
+                {isDescriptionValid ? (
                   <i className="fas fa-check-circle text-success text-lg"></i>
                 ) : (
                   <i className="fas fa-exclamation-circle text-error text-lg"></i>
@@ -293,11 +318,14 @@ export default function StatusChangeModal({
             {/* Character Counter and Validation */}
             <div className="mt-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                {characterCount < MIN_DESCRIPTION_LENGTH ? (
+                {!isDescriptionValid ? (
                   <>
                     <i className="fas fa-info-circle text-error text-xs"></i>
                     <span className="text-xs font-medium text-error">
-                      {remainingChars} more {remainingChars === 1 ? 'character' : 'characters'} required
+                      {!hasActualText && trimmedLength >= MIN_DESCRIPTION_LENGTH
+                        ? 'Description must contain actual text, not just spaces or special characters'
+                        : `${remainingChars} more ${remainingChars === 1 ? 'character' : 'characters'} required`
+                      }
                     </span>
                   </>
                 ) : (
@@ -307,20 +335,20 @@ export default function StatusChangeModal({
                   </>
                 )}
               </div>
-              <div className={`text-xs font-semibold px-2 py-1 rounded ${characterCount >= MIN_DESCRIPTION_LENGTH
+              <div className={`text-xs font-semibold px-2 py-1 rounded ${isDescriptionValid
                   ? 'bg-success-light text-success-dark'
                   : 'bg-error-light text-error-dark'
                 }`}>
-                {characterCount} / {MIN_DESCRIPTION_LENGTH}
+                {trimmedLength} / {MIN_DESCRIPTION_LENGTH}
               </div>
             </div>
 
             {/* Progress Bar */}
             <div className="mt-2 h-1.5 bg-neutral-200 rounded-full overflow-hidden">
               <div
-                className={`h-full transition-all duration-300 ${characterCount >= MIN_DESCRIPTION_LENGTH ? 'bg-success' : 'bg-error'
+                className={`h-full transition-all duration-300 ${isDescriptionValid ? 'bg-success' : 'bg-error'
                   }`}
-                style={{ width: `${Math.min(100, (characterCount / MIN_DESCRIPTION_LENGTH) * 100)}%` }}
+                style={{ width: `${Math.min(100, (trimmedLength / MIN_DESCRIPTION_LENGTH) * 100)}%` }}
               ></div>
             </div>
           </div>

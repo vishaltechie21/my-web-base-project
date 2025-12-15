@@ -12,6 +12,7 @@ import type { HrmsTask, CreateHrmsTaskData, HrmsTaskStatus, HrmsTaskPriority } f
 import { validateInputLength, MAX_GENERAL_TEXT_LENGTH } from '../../utils/inputSanitizers'
 import { formatDate } from '../../utils/dateFormat'
 import Loader from '../../components/Loader'
+import { format, parseISO } from 'date-fns'
 
 type TaskAssignableUser = {
   id: string
@@ -791,7 +792,7 @@ export default function Tasks() {
                             <div className="flex items-center">
                               <div className="flex-1 min-w-0">
                                 <div
-                                  className="font-medium text-neutral-900 truncate cursor-help"
+                                  className="font-medium text-neutral-900 truncate "
                                   title={task.title}
                                   style={{
                                     maxWidth: '300px',
@@ -804,7 +805,7 @@ export default function Tasks() {
                                 </div>
                                 {task.description && (
                                   <div
-                                    className="text-sm text-neutral-500 truncate mt-1 cursor-help"
+                                    className="text-sm text-neutral-500 truncate mt-1 "
                                     title={task.description}
                                     style={{
                                       maxWidth: '300px',
@@ -845,7 +846,7 @@ export default function Tasks() {
                           </td>
                           <td className="py-3 px-4">
                             <div className="text-sm text-neutral-700">
-                              {formatDate(task.due_date)}
+                              {format(parseISO(task.due_date), 'dd/MM/yyyy')}
                             </div>
                             {isOverdue && (
                               <div className="text-xs text-error mt-1">
@@ -1083,14 +1084,44 @@ export default function Tasks() {
 
       {/* Task Detail Modal */}
       {showTaskModal && selectedTask && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto overflow-x-hidden">
-            <h2 className="text-2xl font-bold text-neutral-900 mb-4 break-words">
-              {selectedTask.title}
-            </h2>
+        <div
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
+          onClick={() => {
+            setShowTaskModal(false)
+            setSelectedTask(null)
+          }}
+        >
+          <div
+            className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto overflow-x-hidden relative"
+            onClick={e => e.stopPropagation()}
+          >
+            <button
+              onClick={() => {
+                setShowTaskModal(false)
+                setSelectedTask(null)
+              }}
+              className="absolute top-4 right-4 text-neutral-500 hover:text-neutral-700"
+              aria-label="Close task details"
+            >
+              <i className="fas fa-times text-lg"></i>
+            </button>
+            <div className="flex items-start gap-3 mb-4 pr-8">
+              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center shadow-lg">
+                <i className="fas fa-tasks text-white text-xl"></i>
+              </div>
+              <div className="flex-1 min-w-0">
+                <h2 className="text-2xl font-bold text-neutral-900 break-words">
+                  {selectedTask.title}
+                </h2>
+                <p className="text-neutral-600 text-sm mt-1">Task details overview</p>
+              </div>
+            </div>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-1">Description</label>
+                <label className="block text-sm font-medium text-neutral-700 mb-1 flex items-center gap-2">
+                  <i className="fas fa-align-left text-neutral-500"></i>
+                  Description
+                </label>
                 <p className="text-neutral-600 break-words">
                   {selectedTask.description || 'No description'}
                 </p>
@@ -1098,13 +1129,19 @@ export default function Tasks() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-1">Assigned To</label>
+                  <label className="block text-sm font-medium text-neutral-700 mb-1 flex items-center gap-2">
+                    <i className="fas fa-user-check text-neutral-500"></i>
+                    Assigned To
+                  </label>
                   <p className="text-neutral-600">
                     {selectedTask.assigned_to_user?.name || 'Unknown'} ({selectedTask.assigned_to_user?.role || 'Unknown'})
                   </p>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-1">Assigned By</label>
+                  <label className="block text-sm font-medium text-neutral-700 mb-1 flex items-center gap-2">
+                    <i className="fas fa-user-tie text-neutral-500"></i>
+                    Assigned By
+                  </label>
                   <p className="text-neutral-600">
                     {selectedTask.assigned_by_user?.name || 'Unknown'} ({selectedTask.assigned_by_user?.role || 'Unknown'})
                   </p>
@@ -1113,21 +1150,30 @@ export default function Tasks() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-1">Status</label>
-                  <span className={`px-2 py-1 rounded text-sm capitalize ${getStatusColor(selectedTask.status)}`}>
+                  <label className="block text-sm font-medium text-neutral-700 mb-1 flex items-center gap-2">
+                    <i className="fas fa-info-circle text-neutral-500"></i>
+                    Status
+                  </label>
+                  <span className={` py-1 rounded text-sm capitalize ${getStatusColor(selectedTask.status)}`}>
                     {selectedTask.status.replace('_', ' ')}
                   </span>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-1">Priority</label>
-                  <span className={`px-2 py-1 rounded text-sm capitalize ${getPriorityColor(selectedTask.priority)}`}>
+                  <label className="block text-sm font-medium text-neutral-700 mb-1 flex items-center gap-2">
+                    <i className="fas fa-flag text-neutral-500"></i>
+                    Priority
+                  </label>
+                  <span className={` py-1 rounded text-sm capitalize ${getPriorityColor(selectedTask.priority)}`}>
                     {selectedTask.priority}
                   </span>
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-1">Due Date</label>
+                <label className="block text-sm font-medium text-neutral-700 mb-1 flex items-center gap-2">
+                  <i className="fas fa-calendar-alt text-neutral-500"></i>
+                  Due Date
+                </label>
                 <p className="text-neutral-600">{formatDateTime(selectedTask.due_date)}</p>
               </div>
 

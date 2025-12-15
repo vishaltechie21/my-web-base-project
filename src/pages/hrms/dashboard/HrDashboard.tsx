@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { HrmsDashboardService, type HrDashboardStats } from '../../../services/hrmsDashboardService'
 import { StatCard } from './components/StatCard'
@@ -11,19 +11,38 @@ import AttendanceSummaryWidget from '../../../components/hrms/AttendanceSummaryW
 
 export default function HrDashboard() {
   const navigate = useNavigate()
-  const { data: profile } = useProfile()
+  const { data: profile, loading: profileLoading } = useProfile()
   const [stats, setStats] = useState<HrDashboardStats | null>(null)
   const [assignedEmployeeIds, setAssignedEmployeeIds] = useState<string[]>([])
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const loadedProfileIdRef = useRef<string | undefined>(undefined)
 
   useEffect(() => {
+    // Wait for profile to finish loading
+    if (profileLoading) {
+      return
+    }
+
+    // If no profile or not HR, don't load
+    if (!profile || profile.role !== 'hr') {
+      return
+    }
+
+    // If we've already loaded for this profile ID, skip
+    if (loadedProfileIdRef.current === profile.id && stats !== null) {
+      return
+    }
+
     let isMounted = true
 
     const loadData = async () => {
-      try {
+      // Mark as loading only if this is the initial load
+      if (loadedProfileIdRef.current === undefined) {
         setLoading(true)
-        
+      }
+      
+      try {
         // Load assigned employee IDs for HR
         if (profile?.id && profile.role === 'hr') {
           const { data: employees, error: empError } = await supabase
@@ -41,11 +60,13 @@ export default function HrDashboard() {
         const data = await HrmsDashboardService.getHrDashboard()
         if (isMounted) {
           setStats(data)
+          loadedProfileIdRef.current = profile.id
         }
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Failed to load HR dashboard'
         if (isMounted) {
           setError(message)
+          loadedProfileIdRef.current = profile.id
         }
       } finally {
         if (isMounted) {
@@ -59,9 +80,11 @@ export default function HrDashboard() {
     return () => {
       isMounted = false
     }
-  }, [profile])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.id, profileLoading])
 
-  if (loading) {
+  // Show loader only during initial load
+  if ((loading || profileLoading) && !stats) {
     return <Loader />
   }
 
@@ -135,7 +158,7 @@ export default function HrDashboard() {
           value={stats.birthdaysThisMonth}
           icon="fas fa-birthday-cake"
           variant="info"
-          onClick={() => navigate('/hrms/employees')}
+          onClick={() => navigate('/hrms/employees?highlight=birthdays')}
         />
       </div>
 

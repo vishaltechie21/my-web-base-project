@@ -3,7 +3,7 @@ import { formatRoleLabel } from '../../utils/permissions'
 import type { CrmUserProfile } from '../../types/user'
 import type { DashboardMetrics, SystemAnalyticsData, PipelineAnalyticsData, DashboardTask, PipelineStage } from '../../services/dashboardService'
 import type { Database } from '../../../supabase/types/database.types'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, type NavigateFunction } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
@@ -967,14 +967,16 @@ function RecentLeadsList({ leads, navigate, showMoreButton = false, profile }: {
     subsource?: string | null;
     assigned_user?: { id: string; name: string; email: string } | null;
   }>,
-  navigate?: (path: string) => void;
+  navigate?: ReturnType<typeof useNavigate>;
   showMoreButton?: boolean;
   profile?: CrmUserProfile | null;
 }) {
-  const handleLeadClick = (leadId: string) => {
-    if (navigate) {
-      const basePath = getRoleBasedRoute('/leads', profile?.role)
-      navigate(`${basePath}/profile/${leadId}`)
+  const handleLeadClick = (e: React.MouseEvent<HTMLTableRowElement>, leadId: string) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (navigate && leadId) {
+      // Lead profile route is global, not role-prefixed
+      navigate(`/leads/profile/${leadId}`)
     }
   }
 
@@ -1005,7 +1007,7 @@ function RecentLeadsList({ leads, navigate, showMoreButton = false, profile }: {
                   <tr
                     key={lead.id}
                     className={`${index % 2 === 0 ? 'bg-background-secondary' : 'bg-neutral-50'} ${navigate ? 'cursor-pointer hover:bg-primary-50 transition-colors duration-200' : ''}`}
-                    onClick={() => handleLeadClick(lead.id)}
+                    onClick={(e) => handleLeadClick(e, lead.id)}
                   >
                     <td className="px-6 py-4 whitespace-nowrap">
                       <div className="flex items-center">
@@ -1090,9 +1092,12 @@ function RecentLeadsList({ leads, navigate, showMoreButton = false, profile }: {
   )
 }
 
-function TeamLeadsList({ leads, navigate }: { leads: Array<{ id: string; full_name: string | null; company: string | null; email: string | null; status: string | null; created_at: string; assigned_user?: { id: string; name: string; email: string } | null }>, navigate?: (path: string) => void }) {
-  const handleLeadClick = (leadId: string) => {
-    if (navigate) {
+function TeamLeadsList({ leads, navigate }: { leads: Array<{ id: string; full_name: string | null; company: string | null; email: string | null; status: string | null; created_at: string; assigned_user?: { id: string; name: string; email: string } | null }>, navigate?: NavigateFunction | ((path: string) => void) }) {
+  const handleLeadClick = (e: React.MouseEvent<HTMLTableRowElement>, leadId: string) => {
+    e.preventDefault()
+    e.stopPropagation()
+    if (navigate && leadId) {
+      // Lead profile route is global, not role-prefixed
       navigate(`/leads/profile/${leadId}`)
     }
   }
@@ -1115,7 +1120,7 @@ function TeamLeadsList({ leads, navigate }: { leads: Array<{ id: string; full_na
               <tr
                 key={lead.id}
                 className={`${index % 2 === 0 ? 'bg-background-secondary' : 'bg-neutral-50'} ${navigate ? 'cursor-pointer hover:bg-primary-50 transition-colors duration-200' : ''}`}
-                onClick={() => handleLeadClick(lead.id)}
+                onClick={(e) => handleLeadClick(e, lead.id)}
               >
                 <td className="px-6 py-4 whitespace-nowrap">
                   <div className="flex items-center">
@@ -1449,7 +1454,7 @@ function getRoleSpecificSections(
                       subsource: lead.subsource,
                       assigned_user: (lead as any).assigned_user || null
                     }))}
-                    navigate={navigate}
+                    navigate={navigate as NavigateFunction}
                     showMoreButton={true}
                     profile={profile}
                   />
@@ -1536,7 +1541,7 @@ function getRoleSpecificSections(
                   </h2>
                 </div>
                 <div className="p-6">
-                  <RecentLeadsList leads={recentLeads} navigate={navigate} />
+                  <RecentLeadsList leads={recentLeads} navigate={navigate as NavigateFunction} profile={profile} />
                 </div>
               </div>
             </div>

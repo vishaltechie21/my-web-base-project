@@ -1,5 +1,6 @@
-import { useState, useEffect, useMemo } from 'react'
-import { useNavigate } from 'react-router-dom'
+
+import { useState, useEffect, useMemo, useRef } from 'react'
+import { useNavigate, useLocation } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 import { EmployeeService } from '../../services/employeeService'
@@ -26,12 +27,19 @@ function useDebounce<T>(value: T, delay: number): T {
 }
 
 export default function Employees() {
-  const { data: profile } = useProfile()
-  const { organizationId } = useHRMSOrganization()
+  const { data: profile, loading: profileLoading } = useProfile()
+  const { organizationId, loading: organizationLoading } = useHRMSOrganization()
   const navigate = useNavigate()
-  const [loading, setLoading] = useState(true)
+
+  const [loading, setLoading] = useState(false)
+  const location = useLocation()
+  
   const [employees, setEmployees] = useState<CrmUserProfile[]>([])
   const [searchTerm, setSearchTerm] = useState('')
+  const hasInitiallyLoadedRef = useRef(false)
+  const loadedForProfileOrgRef = useRef<string>('')
+  const isLoadingRef = useRef(false)
+  const effectRunCountRef = useRef(0) // Track how many times effect has run
 
   // Filter state
   const [showFilters, setShowFilters] = useState(false)
@@ -47,23 +55,103 @@ export default function Employees() {
   // Role filter state for stat cards
   const [selectedRoleFilter, setSelectedRoleFilter] = useState<string>('all')
 
+  // Highlight birthdays via dashboard shortcut
+  const highlightBirthdays = useMemo(
+    () => new URLSearchParams(location.search).get('highlight') === 'birthdays',
+    [location.search]
+  )
+  const birthdayMonth = useMemo(() => new Date().getMonth(), [])
+  const birthdayIds = useMemo(() => {
+    if (!highlightBirthdays) return new Set<string>()
+    const ids = employees
+      .filter((emp) => {
+        const dobStr = (emp as { date_of_birth?: string | null }).date_of_birth
+        if (!dobStr) return false
+        const dob = new Date(dobStr)
+        return dob.getMonth() === birthdayMonth
+      })
+      .map((emp) => emp.id)
+    return new Set(ids)
+  }, [employees, highlightBirthdays, birthdayMonth])
+
   // Debounce search term
   const debouncedSearchTerm = useDebounce(searchTerm, 300)
 
   useEffect(() => {
-    if (!profile) return
+    effectRunCountRef.current += 1
+    
+    // For administrators, wait for organization hook to finish loading
+    // For others, we only need profile
+    const needsOrganizationLoading = profile?.role === 'administrator'
+    
+    // Early return if still loading required data
+    if (profileLoading || (needsOrganizationLoading && organizationLoading)) {
+      // Don't show loader while hooks are loading - they handle their own loading
+      setLoading(false)
+      return
+    }
+
+    // Profile is required
+    if (!profile) {
+      setLoading(false)
+      hasInitiallyLoadedRef.current = true
+      loadedForProfileOrgRef.current = ''
+      isLoadingRef.current = false
+      return
+    }
+
+    // Compute effective organization ID inside the effect to avoid dependency issues
+    // This ensures we only compute when all data is ready
+    let effectiveOrgId: string | null
+    
+    if (profile.role === 'administrator') {
+      // For admins, use organizationId (may be null if not selected)
+      // Only proceed if organizationId is actually ready (not undefined)
+      if (organizationId === undefined) {
+        // Still waiting for organizationId to load, skip this run
+        setLoading(false)
+        return
+      }
+      effectiveOrgId = organizationId || null
+    } else {
+      // For non-admins, use profile's organization_id (stable value)
+      effectiveOrgId = profile.organization_id || profile.id
+    }
+
+    // Create the load key at this point when all data is ready
+    const currentLoadKey = `${profile.id}-${effectiveOrgId || 'none'}`
+
+    // CRITICAL: Skip if we've already loaded for this exact profile/org combination
+    // This prevents all duplicate loads including StrictMode double renders
+    if (loadedForProfileOrgRef.current === currentLoadKey && hasInitiallyLoadedRef.current) {
+      setLoading(false)
+      isLoadingRef.current = false
+      return
+    }
+
+    // Prevent multiple simultaneous loads
+    if (isLoadingRef.current) {
+      setLoading(false)
+      return
+    }
 
     const loadEmployees = async () => {
-      setLoading(true)
+      // Mark as loading to prevent concurrent loads
+      isLoadingRef.current = true
+      
+      // Only show loading state if this is the initial load
+      if (!hasInitiallyLoadedRef.current) {
+        setLoading(true)
+      }
+      
       try {
         const employeeService = new EmployeeService(profile)
-        // Use selected organization ID for administrators, otherwise use profile's organization_id
-        const effectiveOrgId = profile.role === 'administrator' 
-          ? (organizationId || null)
-          : (profile.organization_id || profile.id)
 
         if (!effectiveOrgId && profile.role !== 'administrator') {
-          setLoading(false)
+          setEmployees([])
+          loadedForProfileOrgRef.current = currentLoadKey
+          hasInitiallyLoadedRef.current = true
+          isLoadingRef.current = false
           return
         }
 
@@ -75,19 +163,28 @@ export default function Employees() {
             roles: ['manager', 'agent', 'hr', 'other']
           })
           setEmployees(data)
+          loadedForProfileOrgRef.current = currentLoadKey
+          hasInitiallyLoadedRef.current = true
         } else if (profile?.role === 'administrator') {
           // If administrator hasn't selected an organization, show empty list
           setEmployees([])
+          loadedForProfileOrgRef.current = currentLoadKey
+          hasInitiallyLoadedRef.current = true
         }
       } catch (error) {
         console.error('Error loading employees:', error)
+        setEmployees([])
+        loadedForProfileOrgRef.current = currentLoadKey
+        hasInitiallyLoadedRef.current = true
       } finally {
         setLoading(false)
+        isLoadingRef.current = false
       }
     }
 
     loadEmployees()
-  }, [profile, organizationId])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.id, organizationId])
 
   // Apply filters and search to employees
   const filteredEmployees = useMemo(() => {
@@ -156,6 +253,27 @@ export default function Employees() {
     return filtered
   }, [employees, zohoFilters, debouncedSearchTerm, selectedRoleFilter])
 
+  // When highlighting birthdays, jump to the page that contains the first birthday employee
+  useEffect(() => {
+    if (!highlightBirthdays || birthdayIds.size === 0) return
+
+    const firstIndex = filteredEmployees.findIndex((emp) => birthdayIds.has(emp.id))
+    if (firstIndex === -1) return
+
+    const targetPage = Math.floor(firstIndex / itemsPerPage) + 1
+    if (targetPage !== currentPage) {
+      setCurrentPage(targetPage)
+    } else {
+      const targetId = filteredEmployees[firstIndex]?.id
+      if (targetId) {
+        const el = document.getElementById(`employee-row-${targetId}`)
+        if (el) {
+          el.scrollIntoView({ behavior: 'smooth', block: 'center' })
+        }
+      }
+    }
+  }, [highlightBirthdays, birthdayIds, filteredEmployees, itemsPerPage, currentPage])
+
   // Calculate role counts - only count active employees (status='active' or status is null/undefined)
   const roleCounts = useMemo(() => {
     const activeEmployees = employees.filter(emp => !emp.status || emp.status === 'active')
@@ -216,7 +334,13 @@ export default function Employees() {
     }).length
   }, [zohoFilters])
 
-  if (loading) {
+  // Show loader during hooks loading OR during initial data fetch
+  // Don't show if we've already loaded data
+  const needsOrganizationLoading = profile?.role === 'administrator'
+  const isHooksLoading = profileLoading || (needsOrganizationLoading && organizationLoading)
+  const shouldShowLoader = isHooksLoading || (loading && !hasInitiallyLoadedRef.current)
+
+  if (shouldShowLoader) {
     return <Loader />
   }
 
@@ -515,81 +639,91 @@ export default function Employees() {
                         </td>
                       </tr>
                     ) : (
-                      paginatedEmployees.map((employee) => (
-                        <tr
-                          key={employee.id}
-                          className="hover:bg-neutral-50 transition-all duration-200 cursor-pointer min-h-[60px]"
-                          onClick={() => navigate(`/hrms/employees/${employee.id}`)}
-                        >
-                          <td className="px-3 py-4 whitespace-nowrap">
-                            <div className="flex items-center">
-                              {employee.profile_image ? (
-                                <img
-                                  src={employee.profile_image}
-                                  alt={employee.name}
-                                  className="w-10 h-10 rounded-full mr-3"
-                                />
-                              ) : (
-                                <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center mr-3">
-                                  <i className="fas fa-user text-primary"></i>
-                                </div>
-                              )}
-                              <div className="min-w-0 flex-1">
-                                <div className="text-sm font-semibold text-neutral-900">
-                                  {employee.name}
+                      paginatedEmployees.map((employee) => {
+                        const isBirthday = highlightBirthdays && birthdayIds.has(employee.id)
+                        return (
+                          <tr
+                            key={employee.id}
+                            id={`employee-row-${employee.id}`}
+                            className={`hover:bg-neutral-50 transition-all duration-200 cursor-pointer min-h-[60px] ${isBirthday ? 'bg-primary/5 border border-primary/40 ring-1 ring-primary/30' : ''}`}
+                            onClick={() => navigate(`/hrms/employees/${employee.id}`)}
+                          >
+                            <td className="px-3 py-4 whitespace-nowrap">
+                              <div className="flex items-center">
+                                {employee.profile_image ? (
+                                  <img
+                                    src={employee.profile_image}
+                                    alt={employee.name}
+                                    className="w-10 h-10 rounded-full mr-3"
+                                  />
+                                ) : (
+                                  <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center mr-3">
+                                    <i className="fas fa-user text-primary"></i>
+                                  </div>
+                                )}
+                                <div className="min-w-0 flex-1">
+                                  <div className="text-sm font-semibold text-neutral-900">
+                                    {employee.name}
+                                  </div>
+                                  {isBirthday && (
+                                    <span className="inline-flex items-center gap-1 mt-1 px-2 py-1 bg-warning/10 text-warning rounded-full text-xs font-semibold">
+                                      <i className="fas fa-birthday-cake"></i>
+                                      Birthday
+                                    </span>
+                                  )}
                                 </div>
                               </div>
-                            </div>
-                          </td>
-                          <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">
-                            {employee.email}
-                          </td>
-                          <td className="px-3 py-4 whitespace-nowrap">
-                            <div className="flex flex-col gap-1">
-                              <span className="px-2 py-1 bg-primary/10 text-primary rounded-full text-xs font-semibold capitalize inline-block w-fit">
-                                {employee.role}
-                              </span>
-                              {employee.role === 'other' && employee.profile_type && (
-                                <span className="px-2 py-1 bg-neutral-100 text-neutral-700 rounded-full text-xs w-fit">
-                                  {employee.profile_type}
+                            </td>
+                            <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-900">
+                              {employee.email}
+                            </td>
+                            <td className="px-3 py-4 whitespace-nowrap">
+                              <div className="flex flex-col gap-1">
+                                <span className="px-2 py-1 bg-primary/10 text-primary rounded-full text-xs font-semibold capitalize inline-block w-fit">
+                                  {employee.role}
                                 </span>
-                              )}
-                            </div>
-                          </td>
-                          <td className="px-3 py-4 whitespace-nowrap">
-                            <span
-                              className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${employee.status === 'active'
-                                ? 'bg-success-light text-success-dark border-success/30'
-                                : employee.status === 'inactive'
-                                  ? 'bg-neutral-200 text-neutral-600 border-neutral-300'
-                                  : 'bg-error-light text-error-dark border-error/30'
-                                }`}
-                            >
-                              <i className={`fas ${employee.status === 'active'
-                                ? 'fa-check-circle'
-                                : employee.status === 'inactive'
-                                  ? 'fa-pause-circle'
-                                  : 'fa-times-circle'
-                                } mr-1.5`}></i>
-                              {employee.status}
-                            </span>
-                          </td>
-                          <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500">
-                            <div className="flex items-center justify-center">
-                              <button
-                                onClick={(e) => {
-                                  e.stopPropagation()
-                                  navigate(`/hrms/employees/${employee.id}`)
-                                }}
-                                className="px-3 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 text-xs font-semibold flex items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                {employee.role === 'other' && employee.profile_type && (
+                                  <span className="px-2 py-1 bg-neutral-100 text-neutral-700 rounded-full text-xs w-fit">
+                                    {employee.profile_type}
+                                  </span>
+                                )}
+                              </div>
+                            </td>
+                            <td className="px-3 py-4 whitespace-nowrap">
+                              <span
+                                className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${employee.status === 'active'
+                                  ? 'bg-success-light text-success-dark border-success/30'
+                                  : employee.status === 'inactive'
+                                    ? 'bg-neutral-200 text-neutral-600 border-neutral-300'
+                                    : 'bg-error-light text-error-dark border-error/30'
+                                  }`}
                               >
-                                <i className="fas fa-eye mr-2"></i>
-                                View
-                              </button>
-                            </div>
-                          </td>
-                        </tr>
-                      ))
+                                <i className={`fas ${employee.status === 'active'
+                                  ? 'fa-check-circle'
+                                  : employee.status === 'inactive'
+                                    ? 'fa-pause-circle'
+                                    : 'fa-times-circle'
+                                  } mr-1.5`}></i>
+                                {employee.status}
+                              </span>
+                            </td>
+                            <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500">
+                              <div className="flex items-center justify-center">
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation()
+                                    navigate(`/hrms/employees/${employee.id}`)
+                                  }}
+                                  className="px-3 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 text-xs font-semibold flex items-center cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                                >
+                                  <i className="fas fa-eye mr-2"></i>
+                                  View
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        )
+                      })
                     )}
                   </tbody>
                 </table>

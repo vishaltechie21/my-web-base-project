@@ -461,7 +461,11 @@ export default function CreateSampleFilePage() {
                 </li>
                 <li className="flex items-start">
                   <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
-                  <span><strong className="text-neutral-900">Mobile/Phone:</strong> Required field. Must be between 10-13 digits. If starting with +91, must have exactly 12 digits total (e.g., +919876543210).</span>
+                  <span>
+                    <strong className="text-neutral-900">Mobile/Phone:</strong>
+                    {' '}
+                    Required field. If starting with +91, it must have exactly 10 digits after +91 (e.g., +919876543210). Otherwise, the mobile number must be exactly 10 digits.
+                  </span>
                 </li>
                 <li className="flex items-start">
                   <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>

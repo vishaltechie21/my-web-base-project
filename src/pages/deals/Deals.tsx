@@ -934,11 +934,11 @@ export default function Deals() {
   }, [viewType])
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex w-full min-h-0 overflow-x-hidden">
       {/* Filter Sidebar */}
       {showZohoFilters && (
         <div 
-          className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
+          className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
           onMouseEnter={() => setIsFilterHovered(true)}
           onMouseLeave={() => setIsFilterHovered(false)}
         >
@@ -957,7 +957,7 @@ export default function Deals() {
       )}
 
       {/* Main Content */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 min-w-0 overflow-y-auto">
         <div className="mx-auto w-full max-w-7xl">
           {/* Header */}
           <div className="mb-8">
@@ -1315,7 +1315,7 @@ export default function Deals() {
         ) : (
           <div>
             {/* Items per page selector */}
-            <div className="px-6 py-3 border-b border-neutral-200 bg-neutral-50 flex justify-between items-center">
+            <div className="px-6 py-3 bg-neutral-50 flex justify-between items-center">
               <span className="text-sm font-medium text-neutral-600">
                 {totalItems === 0 ? (
                   'Showing 0 of 0 items'
@@ -1538,7 +1538,7 @@ export default function Deals() {
 
                   {/* Pagination Controls */}
                   {totalItems > 0 && (
-                    <div className="px-6 py-4 border-t border-neutral-200 bg-white">
+                    <div className="px-6 py-4 bg-white">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center space-x-2">
                           <button
