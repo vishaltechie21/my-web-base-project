@@ -168,19 +168,38 @@ export class HousingSyncService {
                         if (!record.platform_url) {
                             console.warn(`⚠️ Organization ${record.organization_id}: platform_url not set in database, using default API URL`);
                         }
-                        return {
+                        const config = {
                             encryptionKey: record.encryption_key || '',
                             profileId: record.profile_id || '',
                             platformUrl: platformUrl,
                             organizationId: record.organization_id,
                             ruleId: record.rule_id || null,
                         };
-                    }).filter(config => config.platformUrl);
+                        console.log(`📋 Config for org ${record.organization_id}:`, {
+                            hasEncryptionKey: !!config.encryptionKey,
+                            hasProfileId: !!config.profileId,
+                            hasPlatformUrl: !!config.platformUrl,
+                            encryptionKeyLength: config.encryptionKey?.length || 0,
+                            profileIdLength: config.profileId?.length || 0,
+                        });
+                        return config;
+                    }).filter(config => {
+                        const isValid = config.platformUrl && config.encryptionKey && config.profileId;
+                        if (!isValid) {
+                            console.warn(`⚠️ Filtering out invalid config for org ${config.organizationId}:`, {
+                                hasPlatformUrl: !!config.platformUrl,
+                                hasEncryptionKey: !!config.encryptionKey,
+                                hasProfileId: !!config.profileId,
+                            });
+                        }
+                        return isValid;
+                    });
 
-                    console.log(`✅ Loaded ${configs.length} active Housing.com configuration(s) from database`);
+                    console.log(`✅ Loaded ${configs.length} valid Housing.com configuration(s) from database (${directData.length} total found)`);
                     return configs;
                 }
 
+                console.log('ℹ️ No housing configs found in database');
                 return [];
             }
 
@@ -192,19 +211,38 @@ export class HousingSyncService {
                     if (!record.platform_url) {
                         console.warn(`⚠️ Organization ${record.organization_id}: platform_url not set in database, using default API URL`);
                     }
-                    return {
+                    const config = {
                         encryptionKey: record.encryption_key || '',
                         profileId: record.profile_id || '',
                         platformUrl: platformUrl,
                         organizationId: record.organization_id,
                         ruleId: record.rule_id || null,
                     };
-                }).filter((config: { platformUrl: string }) => config.platformUrl);
+                    console.log(`📋 Config for org ${record.organization_id}:`, {
+                        hasEncryptionKey: !!config.encryptionKey,
+                        hasProfileId: !!config.profileId,
+                        hasPlatformUrl: !!config.platformUrl,
+                        encryptionKeyLength: config.encryptionKey?.length || 0,
+                        profileIdLength: config.profileId?.length || 0,
+                    });
+                    return config;
+                }).filter((config: { platformUrl: string; encryptionKey: string; profileId: string; organizationId: string }) => {
+                    const isValid = config.platformUrl && config.encryptionKey && config.profileId;
+                    if (!isValid) {
+                        console.warn(`⚠️ Filtering out invalid config for org ${config.organizationId}:`, {
+                            hasPlatformUrl: !!config.platformUrl,
+                            hasEncryptionKey: !!config.encryptionKey,
+                            hasProfileId: !!config.profileId,
+                        });
+                    }
+                    return isValid;
+                });
 
-                console.log(`✅ Loaded ${configs.length} active Housing.com configuration(s) from database`);
+                console.log(`✅ Loaded ${configs.length} valid Housing.com configuration(s) from database (${data.length} total found)`);
                 return configs;
             }
 
+            console.log('ℹ️ No housing configs found in database');
             return [];
         } catch (err: any) {
             console.error('❌ Unexpected error loading housing configs:', err.message || err);
@@ -651,10 +689,11 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
             // API LIMITATION: Maximum date difference is EXACTLY 2 days (48 hours)
             // Error: "Date difference should not be more than 2 days"
             // IMPORTANT: Use exactly 48 hours (172800 seconds), not more
-            // Fetch leads from 48-96 hours ago (leads older than 48 hours)
+            // Fetch leads from LAST 48 hours (Recent leads)
+            // API LIMITATION: Maximum date difference is EXACTLY 2 days (48 hours)
             const lookbackSeconds = 48 * 3600; // Exactly 48 hours = 172800 seconds
-            const endDate = currentTime - lookbackSeconds; // 48 hours ago (end of range)
-            const startDate = endDate - lookbackSeconds; // 96 hours ago (start of range, 48 hours before end)
+            const endDate = currentTime; // Now (end of range)
+            const startDate = currentTime - lookbackSeconds; // 48 hours ago (start of range)
 
             // Validate date range is exactly 48 hours or less
             const dateDiffSeconds = endDate - startDate;
