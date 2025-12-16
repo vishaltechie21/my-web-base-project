@@ -616,19 +616,17 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
                     agentName = agentData?.name || null;
                 }
 
-                // Create timeline event with assignment information if assigned
-                const timelineEvent = {
+                // Create two timeline events: one for creation, one for assignment (if applicable)
+                const creationEvent = {
                     lead_id: data.id,
                     event_type: 'assignment' as const,
-                    event_subtype: agentId ? ('lead_assigned' as const) : undefined,
-                    title: agentId ? 'Lead Created & Assigned' : 'Lead Created from Housing.com',
-                    description: agentId
-                        ? `New lead "${leadName}" was created from Housing.com${data.company ? ` for ${data.company}` : ''} and assigned to "${agentName || 'agent'}"`
-                        : `New lead "${leadName}" was created from Housing.com${data.company ? ` for ${data.company}` : ''}`,
+                    event_subtype: 'lead_assigned' as const,
+                    title: 'Lead Created from Housing.com',
+                    description: `New lead "${leadName}" was created from Housing.com${data.company ? ` for ${data.company}` : ''}`,
                     metadata: {
                         source: 'housing.com',
-                        assigned_to: agentId,
-                        assigned_to_name: agentName,
+                        assigned_to: agentId || null,
+                        assigned_to_name: agentName || null,
                         project: data.company,
                         city: data.city,
                         location: data.location,
@@ -646,14 +644,40 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
                     organization_id: organizationId,
                 };
 
+                const inserts: any[] = [creationEvent];
+
+                if (agentId) {
+                    const assignmentEvent = {
+                        lead_id: data.id,
+                        event_type: 'assignment' as const,
+                        event_subtype: 'lead_assigned' as const,
+                        title: 'Lead Assigned',
+                        description: `Lead assigned to "${agentName || 'agent'}"`,
+                        metadata: {
+                            source: 'housing.com',
+                            assigned_to: agentId,
+                            assigned_to_name: agentName,
+                            auto_created: true,
+                            rule_assignment: true,
+                        },
+                        outcome: 'successful',
+                        priority: 'normal' as const,
+                        is_private: false,
+                        event_date: data.created_at || new Date().toISOString(),
+                        agent_id: agentId,
+                        organization_id: organizationId,
+                    };
+                    inserts.push(assignmentEvent);
+                }
+
                 const { error: timelineError } = await supabase
                     .from('timeline_events')
-                    .insert(timelineEvent);
+                    .insert(inserts);
 
                 if (timelineError) {
-                    console.log(` ⚠️ Timeline event creation failed:`, timelineError.message);
+                    console.log(` ⚠️ Timeline events creation failed:`, timelineError.message);
                 } else {
-                    console.log(`   📝 Timeline event created${agentId ? ' (with assignment)' : ''}`);
+                    console.log(`   📝 Timeline events created: ${inserts.length}`);
                 }
             } catch (timelineError) {
                 console.log(`   ⚠️  Timeline event error:`, timelineError);
