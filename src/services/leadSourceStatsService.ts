@@ -184,7 +184,7 @@ export class LeadSourceStatsService {
         }
 
         // Match leads where lead_source contains 'inbound' or 'ivr' (case-insensitive)
-        // This matches the filter logic: query.or('lead_source.ilike.%inbound%,lead_source.ilike.%ivr%')
+        // This matches "Inbound Call" leads from Tata Tele webhooks
         query = query.or('lead_source.ilike.%inbound%,lead_source.ilike.%ivr%')
 
         // Exclude Website leads to avoid double counting

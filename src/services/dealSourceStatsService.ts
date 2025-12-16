@@ -153,6 +153,8 @@ export class DealSourceStatsService {
         if (agentId) {
           query = query.eq('assigned_to', agentId)
         }
+        // Match leads where lead_source contains 'inbound' or 'ivr' (case-insensitive)
+        // This matches "Inbound Call" leads from Tata Tele webhooks
         query = query.or('lead_source.ilike.%inbound%,lead_source.ilike.%ivr%')
         return buildNonWebsiteQuery(query)
       }
