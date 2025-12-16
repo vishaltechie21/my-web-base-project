@@ -600,44 +600,60 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
 
             console.log(`   ✅ SUCCESS - Lead inserted: ${data.id}`);
 
-            // Create timeline event for lead creation
+            // Create timeline event for lead creation and assignment
             try {
-                // Use assigned_to as agent_id, or organization_id as fallback
-                const agentId = data.assigned_to || organizationId;
+                const agentId = data.assigned_to || null;
+                const leadName = data.full_name || `${data.first_name || ''} ${data.last_name || ''}`.trim() || 'Unknown Lead';
 
-                if (agentId && organizationId) {
-                    const timelineEvent = {
-                        lead_id: data.id,
-                        event_type: 'status_change',
-                        event_subtype: 'status_updated',
-                        title: 'Lead Created from Housing.com',
-                        description: `New lead received from Housing.com for ${data.company || 'project'}`,
-                        metadata: {
-                            source: 'housing.com',
-                            project: data.company,
-                            city: data.city,
-                            location: data.location,
-                            auto_created: true,
-                        },
-                        outcome: 'successful',
-                        priority: 'normal',
-                        is_private: false,
-                        event_date: data.created_at,
-                        agent_id: agentId,
-                        organization_id: organizationId,
-                    };
+                // Fetch agent name if lead is assigned
+                let agentName = null;
+                if (agentId) {
+                    const { data: agentData } = await supabase
+                        .from('users')
+                        .select('name')
+                        .eq('id', agentId)
+                        .single();
+                    agentName = agentData?.name || null;
+                }
 
-                    const { error: timelineError } = await supabase
-                        .from('timeline_events')
-                        .insert(timelineEvent);
+                // Create timeline event with assignment information if assigned
+                const timelineEvent = {
+                    lead_id: data.id,
+                    event_type: 'assignment' as const,
+                    event_subtype: agentId ? ('lead_assigned' as const) : undefined,
+                    title: agentId ? 'Lead Created & Assigned' : 'Lead Created from Housing.com',
+                    description: agentId
+                        ? `New lead "${leadName}" was created from Housing.com${data.company ? ` for ${data.company}` : ''} and assigned to "${agentName || 'agent'}"`
+                        : `New lead "${leadName}" was created from Housing.com${data.company ? ` for ${data.company}` : ''}`,
+                    metadata: {
+                        source: 'housing.com',
+                        assigned_to: agentId,
+                        assigned_to_name: agentName,
+                        project: data.company,
+                        city: data.city,
+                        location: data.location,
+                        auto_created: true,
+                        lead_source: data.lead_source || 'Housing.com',
+                        company: data.company || null,
+                        email: data.email || null,
+                        phone: data.phone || null,
+                    },
+                    outcome: 'successful',
+                    priority: 'normal' as const,
+                    is_private: false,
+                    event_date: data.created_at || new Date().toISOString(),
+                    agent_id: agentId || organizationId,
+                    organization_id: organizationId,
+                };
 
-                    if (timelineError) {
-                        console.log(` ⚠️ Timeline event creation failed:`, timelineError.message);
-                    } else {
-                        console.log(`   📝 Timeline event created`);
-                    }
+                const { error: timelineError } = await supabase
+                    .from('timeline_events')
+                    .insert(timelineEvent);
+
+                if (timelineError) {
+                    console.log(` ⚠️ Timeline event creation failed:`, timelineError.message);
                 } else {
-                    console.log(`   ⚠️  Skipping timeline event (missing agent_id or organization_id)`);
+                    console.log(`   📝 Timeline event created${agentId ? ' (with assignment)' : ''}`);
                 }
             } catch (timelineError) {
                 console.log(`   ⚠️  Timeline event error:`, timelineError);
