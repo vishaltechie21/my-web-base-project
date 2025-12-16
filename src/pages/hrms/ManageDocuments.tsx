@@ -182,7 +182,6 @@ export default function ManageDocuments() {
         }
 
         loadData()
-        // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [profile?.id, organizationId, selectedEmployee])
 
     // Calculate document counts

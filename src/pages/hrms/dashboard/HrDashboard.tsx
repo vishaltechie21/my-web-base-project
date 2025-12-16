@@ -80,7 +80,6 @@ export default function HrDashboard() {
     return () => {
       isMounted = false
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id, profileLoading])
 
   // Show loader only during initial load

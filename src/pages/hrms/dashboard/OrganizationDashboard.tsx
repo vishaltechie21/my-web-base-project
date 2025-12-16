@@ -78,7 +78,6 @@ export default function OrganizationDashboard() {
     return () => {
       isMounted = false
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [organizationId, profileLoading, organizationLoading])
 
   // Show loader during hooks loading OR during initial data fetch
