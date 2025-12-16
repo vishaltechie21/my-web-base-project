@@ -671,8 +671,10 @@ export default function Leads() {
               query = query.not('lead_source', 'ilike', '%housing%')
             } else if (leadSourceFilter === 'Tata Tale') {
               query = query.or('lead_source.ilike.%inbound%,lead_source.ilike.%ivr%')
-            } else if (leadSourceFilter === 'Housing.com') {
+            } else if (leadSourceFilter === 'Housing' || leadSourceFilter === 'Housing.com') {
               query = query.or('lead_source.ilike.%housing.com%,lead_source.ilike.%housing%')
+              // Exclude Website leads to avoid double counting (matching counting logic)
+              query = query.neq('ad_platform', 'website')
             }
           }
 
@@ -857,9 +859,11 @@ export default function Leads() {
           leadSourceLower.includes('inbound') ||
           leadSourceLower.includes('ivr')
         )) ||
-        (leadSourceFilter === 'Housing.com' && (
-          leadSourceLower.includes('housing.com') ||
-          leadSourceLower.includes('housing')
+        ((leadSourceFilter === 'Housing' || leadSourceFilter === 'Housing.com') && (
+          adPlatformValue !== 'website' && (
+            leadSourceLower.includes('housing.com') ||
+            leadSourceLower.includes('housing')
+          )
         )) ||
         (leadSourceFilter === 'Other' && (
           // Other includes Manual, Import Lead, and all leads that don't match the above categories
@@ -984,7 +988,7 @@ export default function Leads() {
                 } else if (sourceValue === 'Tata Tale') {
                   const fieldStr = String(fieldValue).toLowerCase()
                   return fieldStr.includes('inbound') || fieldStr.includes('ivr')
-                } else if (sourceValue === 'Housing.com') {
+                } else if (sourceValue === 'Housing' || sourceValue === 'Housing.com') {
                   const fieldStr = String(fieldValue).toLowerCase()
                   return fieldStr.includes('housing.com') || fieldStr.includes('housing')
                 }
