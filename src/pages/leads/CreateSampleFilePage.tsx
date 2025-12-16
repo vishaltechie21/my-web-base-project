@@ -481,7 +481,7 @@ export default function CreateSampleFilePage() {
                 </li>
                 <li className="flex items-start">
                   <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>
-                  <span><strong className="text-neutral-900">Is Deal:</strong> Optional. Must be either <strong className="text-neutral-900">True</strong> or <strong className="text-neutral-900">False</strong> (case-insensitive). No other values accepted.</span>
+                  <span><strong className="text-neutral-900">Is Deal:</strong> Optional. Must be either <strong className="text-neutral-900">TRUE</strong> or <strong className="text-neutral-900">FALSE</strong> (case-insensitive). No other values accepted.</span>
                 </li>
                 <li className="flex items-start">
                   <i className="fas fa-check-circle text-success mr-2 mt-0.5"></i>

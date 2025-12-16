@@ -92,6 +92,9 @@ export default function MyOrganization() {
   const [assignmentType, setAssignmentType] = useState<'all' | 'specific'>('all')
   const [selectedAgentsForReassign, setSelectedAgentsForReassign] = useState<string[]>([])
   const [availableAgentsForReassign, setAvailableAgentsForReassign] = useState<CrmUserProfile[]>([])
+
+  const [searchTerm, setSearchTerm] = useState('');
+
   const organizationGuardMessage = 'Please finish or close the organization management modal before leaving this page.'
 
   const hasModalOpen =
@@ -162,9 +165,21 @@ export default function MyOrganization() {
     }
   }
 
+  const filteredManagers = managers.filter(manager =>
+    manager.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    manager.email.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
+  const filteredAgents = agents.filter(agent =>
+    agent.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
+    agent.email.toLowerCase().includes(searchTerm.toLowerCase())
+  );
+
   const handleViewAgents = async (manager: CrmUserProfile) => {
     setSelectedManager(manager)
     setShowAgents(true)
+    setSearchTerm('') // ✅ ADD THIS
+
 
     try {
       // Fetch agents for this specific manager
@@ -1195,9 +1210,31 @@ export default function MyOrganization() {
           <div>
             <h1 className="text-4xl font-bold text-neutral-800 mb-2">{organization.name}</h1>
             <p className="text-neutral-600 text-lg">
-              Welcome back, <span className="font-medium">{organization.name}</span> - Organization
+              Welcome back , <span className="font-medium">{organization.name}</span> - Organization
             </p>
           </div>
+          <div className="flex items-center justify-end w-full ml-10 gap-4">
+  <h2 className="text-lg font-semibold text-neutral-800">
+    {!showAgents
+      ? `Managers (${managers.length})`
+      : selectedManager
+        ? `Agents under ${selectedManager.name} (${agents.length})`
+        : `All Agents (${agents.length})`}
+  </h2>
+
+  <input
+    type="text"
+    placeholder={
+      !showAgents ? 'Search manager...' : 'Search agent...'
+    }
+    value={searchTerm}
+    onChange={(e) => setSearchTerm(e.target.value)}
+    className="px-3 py-2 text-sm border border-neutral-300 rounded-md
+               focus:outline-none focus:ring-2 focus:ring-primary w-64"
+  />
+</div>
+
+
         </div>
       </div>
 
@@ -1208,22 +1245,27 @@ export default function MyOrganization() {
             setShowAgents(false)
             setSelectedManager(null)
             setAgents([])
+            setSearchTerm('') // ✅ ADD THIS
           }}
+
           className="cursor-pointer"
         >
           <StatCard
-            title="Managers"
+            title="Managers "
             value={managers.length.toString()}
             icon="fas fa-people-group"
           />
         </div>
         <div
+
           onClick={async () => {
             setSelectedManager(null)
             setShowAgents(true)
             setAgents(allOrganizationAgents)
+            setSearchTerm('') // ✅ ADD THIS
             await fetchAgentLeadCounts(allOrganizationAgents)
           }}
+
           className="cursor-pointer"
         >
           <StatCard
@@ -1232,6 +1274,7 @@ export default function MyOrganization() {
             icon="fas fa-users"
           />
         </div>
+
       </div>
 
       {/* Managers Section - Hide when viewing all agents */}
@@ -1261,7 +1304,7 @@ export default function MyOrganization() {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {managers.map((manager) => (
+              {filteredManagers.map((manager) => (
                 <div key={manager.id} className="bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200">
                   <div className="p-6">
                     {/* Header */}
@@ -1383,7 +1426,7 @@ export default function MyOrganization() {
             </div>
           ) : (
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-              {agents.map((agent) => (
+              {filteredAgents.map((agent) => (
                 <div
                   key={agent.id}
                   className="bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200 cursor-pointer group"

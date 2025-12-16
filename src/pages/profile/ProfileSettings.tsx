@@ -7,7 +7,8 @@ import { ExportService } from '../../services/exportService'
 import Swal from 'sweetalert2'
 import Avatar from '../../components/Avatar'
 import PasswordInput from '../../components/PasswordInput'
-import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, MAX_PHONE_LENGTH } from '../../utils/inputSanitizers'
+import { normalizePhone } from '../../utils/phoneUtils'
 
 export default function ProfileSettings() {
   const { data: profile, loading: profileLoading } = useProfile()
@@ -19,18 +20,21 @@ export default function ProfileSettings() {
   const [profileImageError, setProfileImageError] = useState<string | null>(null)
   const [nameError, setNameError] = useState<string | null>(null)
   const [emailError, setEmailError] = useState<string | null>(null)
+  const [phoneError, setPhoneError] = useState<string | null>(null)
   const [passwordError, setPasswordError] = useState<string | null>(null)
   const [confirmPasswordError, setConfirmPasswordError] = useState<string | null>(null)
   const [initialProfileData, setInitialProfileData] = useState<{
     name: string
     email: string
+    phone: string
     profileImage: string | null
   } | null>(null)
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
   // Profile form state
   const [formData, setFormData] = useState({
     name: '',
-    email: ''
+    email: '',
+    phone: ''
   })
   
   // Security form state
@@ -62,9 +66,15 @@ export default function ProfileSettings() {
       return
     }
 
+    // Convert phone to string, handling null/undefined/numbers
+    // Normalize phone to remove any non-digit characters that might be in DB
+    const rawPhone = profile.phone != null ? String(profile.phone) : ''
+    const phoneValue = normalizePhone(rawPhone) || rawPhone
+
     const nextInitial = {
       name: profile.name,
       email: profile.email,
+      phone: phoneValue,
       profileImage: profile.profile_image ?? null
     }
 
@@ -72,6 +82,7 @@ export default function ProfileSettings() {
       const isSame =
         prev?.name === nextInitial.name &&
         prev?.email === nextInitial.email &&
+        prev?.phone === nextInitial.phone &&
         prev?.profileImage === nextInitial.profileImage
 
       if (isSame) {
@@ -80,7 +91,8 @@ export default function ProfileSettings() {
 
       setFormData({
         name: nextInitial.name,
-        email: nextInitial.email
+        email: nextInitial.email,
+        phone: nextInitial.phone
       })
       setProfileImage(nextInitial.profileImage)
       return nextInitial
@@ -151,6 +163,7 @@ export default function ProfileSettings() {
     const isDirty =
       formData.name !== initialProfileData.name ||
       formData.email !== initialProfileData.email ||
+      formData.phone !== initialProfileData.phone ||
       profileImage !== initialProfileData.profileImage
 
     setHasUnsavedChanges((prev) => (prev === isDirty ? prev : isDirty))
@@ -228,7 +241,8 @@ export default function ProfileSettings() {
 
     setFormData({
       name: initialProfileData.name,
-      email: initialProfileData.email
+      email: initialProfileData.email,
+      phone: initialProfileData.phone
     })
     setProfileImage(initialProfileData.profileImage)
     setProfileImageError(null)
@@ -252,6 +266,7 @@ export default function ProfileSettings() {
         .update({
           name: formData.name,
           email: formData.email,
+          phone: formData.phone || null,
           profile_image: profileImage,
           updated_at: new Date().toISOString()
         })
@@ -267,6 +282,7 @@ export default function ProfileSettings() {
         const parsed = JSON.parse(savedSession)
         parsed.name = formData.name
         parsed.email = formData.email
+        parsed.phone = formData.phone
         parsed.profile_image = profileImage
         localStorage.setItem('user_session', JSON.stringify(parsed))
       }
@@ -277,6 +293,7 @@ export default function ProfileSettings() {
       setInitialProfileData({
         name: formData.name,
         email: formData.email,
+        phone: formData.phone,
         profileImage
       })
       setHasUnsavedChanges(false)
@@ -830,6 +847,44 @@ export default function ProfileSettings() {
                             : 'Contact your Administrator to request an email change.'}
                         </p>
                       </div>
+
+                        <div>
+                          <label htmlFor="phone" className="block text-sm font-medium text-neutral-700 mb-2">
+                            Phone Number
+                          </label>
+                          <input
+                            type="tel"
+                            id="phone"
+                            value={formData.phone}
+                            onChange={(e) => {
+                              const digitsOnly = normalizePhone(e.target.value)
+                              setFormData({ ...formData, phone: digitsOnly })
+                              const error = validateInputLength(digitsOnly, 'phone', MAX_PHONE_LENGTH)
+                              setPhoneError(error)
+                            }}
+                            maxLength={MAX_PHONE_LENGTH}
+                            className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${
+                              phoneError
+                                ? 'border-error focus:ring-error'
+                                : 'border-neutral-300'
+                            } ${
+                              isAdministrator ? 'bg-white text-neutral-900' : 'bg-neutral-50 text-neutral-500'
+                            }`}
+                            disabled={!isAdministrator}
+                            inputMode="tel"
+                            pattern="\\d*"
+                          />
+                          {phoneError && (
+                            <p className="mt-1 text-xs text-error" role="alert">
+                              {phoneError}
+                            </p>
+                          )}
+                          <p className="text-xs text-neutral-500 mt-1">
+                            {isAdministrator
+                              ? 'Digits only, max 10 characters.'
+                              : 'Contact your Administrator to update your phone number.'}
+                          </p>
+                        </div>
 
                     </div>
                   </div>

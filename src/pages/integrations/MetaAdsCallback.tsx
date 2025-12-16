@@ -144,6 +144,11 @@ export default function MetaAdsCallback() {
             access_token: longLivedTokens.access_token,
             token_expires_at: new Date(Date.now() + longLivedTokens.expires_in * 1000).toISOString(),
             rule_id: selectedRuleId, // Add rule assignment
+            // Fields required by strict DB constraint chk_meta_ads_manual_config
+            app_id: import.meta.env.VITE_META_ADS_CLIENT_ID || '',
+            app_secret: import.meta.env.VITE_META_ADS_CLIENT_SECRET || '',
+            page_id: 'oauth_managed', // Placeholder for OAuth flow
+            page_token: 'oauth_managed', // Placeholder for OAuth flow
             platform_data: {
               business_id: account.businessId,
               currency: account.currency,

@@ -468,7 +468,6 @@ export default function Attendance() {
     }
 
     loadData()
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [profile?.id, organizationId])
 
   // Sync todayAttendance from attendanceRecords if not set (for employees/managers)
