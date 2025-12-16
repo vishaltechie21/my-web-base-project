@@ -105,7 +105,8 @@ export class LeadSourceStatsService {
           query = query.eq('assigned_to', agentId)
         }
         // Match housing.com, Housing, and any housing-related sources
-        query = query.ilike('lead_source', '%housing%')
+        // Use OR to match both 'housing.com' and 'housing' patterns (matching filter logic)
+        query = query.or('lead_source.ilike.%housing.com%,lead_source.ilike.%housing%')
 
         return query
       }
@@ -183,7 +184,7 @@ export class LeadSourceStatsService {
         }
 
         // Match leads where lead_source contains 'inbound' or 'ivr' (case-insensitive)
-        // This matches the filter logic: query.or('lead_source.ilike.%inbound%,lead_source.ilike.%ivr%')
+        // This matches "Inbound Call" leads from Tata Tele webhooks
         query = query.or('lead_source.ilike.%inbound%,lead_source.ilike.%ivr%')
 
         // Exclude Website leads to avoid double counting

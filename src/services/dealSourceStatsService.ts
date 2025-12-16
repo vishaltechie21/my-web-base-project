@@ -153,6 +153,8 @@ export class DealSourceStatsService {
         if (agentId) {
           query = query.eq('assigned_to', agentId)
         }
+        // Match leads where lead_source contains 'inbound' or 'ivr' (case-insensitive)
+        // This matches "Inbound Call" leads from Tata Tele webhooks
         query = query.or('lead_source.ilike.%inbound%,lead_source.ilike.%ivr%')
         return buildNonWebsiteQuery(query)
       }
@@ -167,7 +169,8 @@ export class DealSourceStatsService {
           query = query.eq('assigned_to', agentId)
         }
         // Match housing.com, Housing, and any housing-related sources
-        query = query.ilike('lead_source', '%housing%')
+        // Use OR to match both 'housing.com' and 'housing' patterns (matching filter logic)
+        query = query.or('lead_source.ilike.%housing.com%,lead_source.ilike.%housing%')
         return buildNonWebsiteQuery(query)
       }
 
@@ -233,7 +236,7 @@ export class DealSourceStatsService {
 
       // Calculate categorized sum (Website + Google + Meta + Tata Tale + Housing)
       const categorizedSum = Object.values(sourceCounts).reduce((sum, count) => sum + count, 0)
-      
+
       // Calculate "Other" category
       // Other includes: Manual + Import Lead + any deals that don't match any category
       // Other = total - categorizedSum
