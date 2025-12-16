@@ -4,6 +4,7 @@ import { useProfile } from '../../hooks/useProfile'
 import { ProjectService } from '../../services/projectService'
 import type { ProjectWithPlots, Plot, Block } from '../../types/project'
 import PlotDetailsModal from '../../components/PlotDetailsModal'
+import UnitTimelineModal from '../../components/UnitTimelineModal'
 import ZohoStyleFilterPanel, { type ZohoFilterData } from '../../components/filters/FilterSlidebar'
 import PlotDistributionIndicator from '../../components/PlotDistributionIndicator'
 import Swal from 'sweetalert2'
@@ -43,6 +44,8 @@ export default function ProjectDetail() {
     blockId?: string | null
   } | null>(null)
   const [showPlotModal, setShowPlotModal] = useState(false)
+  const [timelinePlot, setTimelinePlot] = useState<Plot | null>(null)
+  const [showTimelineModal, setShowTimelineModal] = useState(false)
   const [selectedBlockId, setSelectedBlockId] = useState<string | null>(null)
   const [inventoryFilters, setInventoryFilters] = useState<ZohoFilterData | null>(null)
   const [showInventoryFilters, setShowInventoryFilters] = useState(false)
@@ -297,7 +300,12 @@ export default function ProjectDetail() {
     const plot =
       filteredPlots.find(p => p.grid_row === gridRow && p.grid_col === gridCol) || null
 
-    // Allow viewing sold plots (for timeline), but they will be read-only in the modal
+    // If sold, open timeline directly
+    if (plot && plot.status === 'sold') {
+      setTimelinePlot(plot)
+      setShowTimelineModal(true)
+      return
+    }
 
     // Determine blockId:
     // - If project has no blocks, always use null (same as projects without blocks)
@@ -328,13 +336,12 @@ export default function ProjectDetail() {
 
   const handlePlotRowClick = (plot: Plot) => {
     if (profile?.role === 'administrator') return
-    // Allow viewing sold plots (for timeline), but they will be read-only in the modal
-    setSelectedPlot({
-      plot,
-      gridRow: plot.grid_row ?? 0,
-      gridCol: plot.grid_col ?? 0,
-      blockId: plot.block_id ?? null
-    })
+    if (plot.status === 'sold') {
+      setTimelinePlot(plot)
+      setShowTimelineModal(true)
+      return
+    }
+    setSelectedPlot({ plot, gridRow: plot.grid_row ?? 0, gridCol: plot.grid_col ?? 0, blockId: plot.block_id ?? null })
     setShowPlotModal(true)
   }
 
@@ -1013,6 +1020,18 @@ export default function ProjectDetail() {
               ? (selectedPlot.blockId ?? selectedPlot.plot?.block_id ?? undefined)
               : (selectedPlot.blockId ?? selectedPlot.plot?.block_id ?? effectiveBlockId ?? undefined)
           }
+        />
+      )}
+      {showTimelineModal && timelinePlot && (
+        <UnitTimelineModal
+          isOpen={showTimelineModal}
+          onClose={() => {
+            setShowTimelineModal(false)
+            setTimelinePlot(null)
+          }}
+          plotId={timelinePlot.id}
+          plotNumber={timelinePlot.plot_number || undefined}
+          unitTitle={timelinePlot.plot_number || undefined}
         />
       )}
     </div>
