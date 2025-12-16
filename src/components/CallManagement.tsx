@@ -144,7 +144,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     if (orgToken && isAuthenticated) {
       loadCallData();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters, callLimit, currentPage, orgToken, isAuthenticated, zohoFilters]);
 
   const loadCallData = async () => {

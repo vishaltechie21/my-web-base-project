@@ -1,7 +1,8 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { BiometricService } from '../../services/biometricService'
 import type { BiometricDevice, BiometricSyncLog } from '../../types/hrms'
+import Swal from 'sweetalert2'
 
 export default function BiometricIntegration() {
   const { data: profile } = useProfile()
@@ -20,6 +21,7 @@ export default function BiometricIntegration() {
     sync_frequency: 'daily' as 'realtime' | 'hourly' | 'daily',
     is_active: true
   })
+  const [initialDeviceForm, setInitialDeviceForm] = useState(deviceForm)
   const [testing, setTesting] = useState(false)
   const [syncing, setSyncing] = useState(false)
 
@@ -119,6 +121,58 @@ export default function BiometricIntegration() {
     }
   }
 
+  const isDeviceFormDirty = useMemo(() => {
+    return (
+      deviceForm.device_name.trim() !== initialDeviceForm.device_name.trim() ||
+      deviceForm.device_id.trim() !== initialDeviceForm.device_id.trim() ||
+      deviceForm.device_type !== initialDeviceForm.device_type ||
+      deviceForm.api_endpoint.trim() !== initialDeviceForm.api_endpoint.trim() ||
+      deviceForm.api_key.trim() !== initialDeviceForm.api_key.trim() ||
+      deviceForm.location.trim() !== initialDeviceForm.location.trim() ||
+      deviceForm.sync_frequency !== initialDeviceForm.sync_frequency ||
+      deviceForm.is_active !== initialDeviceForm.is_active
+    )
+  }, [deviceForm, initialDeviceForm])
+
+  const resetDeviceForm = () => {
+    const reset = {
+      device_name: '',
+      device_id: '',
+      device_type: '',
+      api_endpoint: '',
+      api_key: '',
+      location: '',
+      sync_frequency: 'daily' as 'realtime' | 'hourly' | 'daily',
+      is_active: true
+    }
+    setDeviceForm(reset)
+    setInitialDeviceForm(reset)
+  }
+
+  const handleCloseDeviceForm = async () => {
+    if (!isDeviceFormDirty) {
+      setShowDeviceForm(false)
+      resetDeviceForm()
+      return
+    }
+
+    const result = await Swal.fire({
+      title: 'Unsaved Changes',
+      text: 'You have unsaved changes. What would you like to do?',
+      icon: 'warning',
+      showDenyButton: true,
+      confirmButtonText: 'Save Changes',
+      denyButtonText: 'Discard',
+    })
+
+    if (result.isConfirmed) {
+      await handleSaveDevice()
+    } else if (result.isDenied) {
+      resetDeviceForm()
+      setShowDeviceForm(false)
+    }
+  }
+
   if (loading) {
     return (
       <div className="mx-auto w-full max-w-7xl p-6">
@@ -146,7 +200,10 @@ export default function BiometricIntegration() {
           </div>
         </div>
         <button
-          onClick={() => setShowDeviceForm(true)}
+          onClick={() => {
+            resetDeviceForm()
+            setShowDeviceForm(true)
+          }}
           className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors"
         >
           <i className="fas fa-plus mr-2"></i>
@@ -261,9 +318,24 @@ export default function BiometricIntegration() {
 
       {/* Device Form Modal */}
       {showDeviceForm && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
-            <h2 className="text-2xl font-bold text-neutral-900 mb-4">Add Biometric Device</h2>
+        <div
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
+          onClick={() => void handleCloseDeviceForm()}
+        >
+          <div
+            className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-2xl font-bold text-neutral-900">Add Biometric Device</h2>
+              <button
+                onClick={() => void handleCloseDeviceForm()}
+                className="text-neutral-500 hover:text-neutral-700 cursor-pointer"
+                aria-label="Close device form"
+              >
+                <i className="fas fa-times text-xl"></i>
+              </button>
+            </div>
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">Device Name</label>

@@ -95,7 +95,6 @@ export default function MissedCalls() {
     if (user?.organization_token && isAuthenticated) {
       loadMissedCalls();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters, callLimit, currentPage, user?.organization_token, isAuthenticated, zohoFilters]);
 
   const loadMissedCalls = async () => {

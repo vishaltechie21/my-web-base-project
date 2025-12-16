@@ -6,7 +6,12 @@ import { HrManagementService } from '../../../services/hrManagementService'
 import { supabase } from '../../../../supabase/lib/supabase'
 import type { HrUser } from '../../../services/hrManagementService'
 import type { CreateOnboardingData, EmploymentType, OnboardingSource, ProfileType } from '../../../types/hrms'
-import { sanitizeAlphabeticInput, MAX_NAME_LENGTH } from '../../../utils/inputSanitizers'
+import {
+  sanitizeAlphabeticInput,
+  validateInputLength,
+  MAX_NAME_LENGTH,
+  MAX_ADDRESS_LENGTH
+} from '../../../utils/inputSanitizers'
 import Loader from '../../../components/Loader'
 import { useUnsavedChangesPrompt } from '../../../hooks/useUnsavedChangesPrompt'
 import { useNavigationGuard } from '../../../hooks/useNavigationGuard'
@@ -32,6 +37,7 @@ export default function CreateOnboarding() {
   const [hrManagers, setHrManagers] = useState<HrUser[]>([])
   const [managers, setManagers] = useState<ManagerOption[]>([])
   const [departments, setDepartments] = useState<string[]>([])
+  const addressLimitMessage = `Address cannot exceed ${MAX_ADDRESS_LENGTH} characters`
 
   // Today in YYYY-MM-DD format for date validation and min attribute
   const todayIsoDate = new Date().toISOString().split('T')[0]
@@ -615,13 +621,21 @@ export default function CreateOnboarding() {
                 // Split by newlines, sanitize each line, then rejoin
                 const lines = e.target.value.split('\n')
                 const sanitizedLines = lines.map(line => line.replace(/[^A-Za-z0-9\s,.-]/g, ''))
-                const value = sanitizedLines.join('\n')
-                setFormData({ ...formData, address: value })
+                const sanitizedValue = sanitizedLines.join('\n')
+                const limitedValue = sanitizedValue.slice(0, MAX_ADDRESS_LENGTH)
+                const limitError = validateInputLength(limitedValue, 'address', MAX_ADDRESS_LENGTH)
+                if (sanitizedValue.length > MAX_ADDRESS_LENGTH && error !== addressLimitMessage) {
+                  setError(addressLimitMessage)
+                } else if (!limitError && error === addressLimitMessage) {
+                  setError(null)
+                }
+                setFormData({ ...formData, address: limitedValue })
               }}
               rows={3}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
             />
             <p className="text-xs text-neutral-500 mt-1">Letters, numbers, spaces, commas, periods, hyphens, and slashes only</p>
+            <p className="text-xs text-error mt-1">Max {MAX_ADDRESS_LENGTH} characters</p>
           </div>
 
           <div>

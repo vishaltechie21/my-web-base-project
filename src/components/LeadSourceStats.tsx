@@ -58,19 +58,15 @@ export default function LeadSourceStats({
   const getSourceIcon = (source: string) => {
     switch (source.toLowerCase()) {
       case 'meta':
-        return 'fab fa-facebook'
+        return 'meta-ads-logo' // Special marker for Meta Ads logo
       case 'google':
-        return 'fab fa-google'
-      case 'manual':
-        return 'fas fa-hand-pointer'
+        return 'google-ads-logo' // Special marker for Google Ads logo
       case 'website':
-        return 'fas fa-globe'
-      case 'import lead':
-        return 'fas fa-file-arrow-down'
-      case 'ivr incoming':
-        return 'fas fa-phone-volume'
+        return 'website-logo' // Special marker for Website logo
+      case 'tata tale':
+        return 'tata-ivr-logo' // Special marker for TATA Tele Business Services logo
       case 'housing':
-        return 'fas fa-tag'
+        return 'housing-logo' // Special marker for housing logo
       case 'other':
         return 'fas fa-ellipsis-h'
       default:
@@ -81,19 +77,15 @@ export default function LeadSourceStats({
   const getSourceColor = (source: string) => {
     switch (source.toLowerCase()) {
       case 'meta':
-        return 'bg-gradient-facebook text-white'
+        return 'bg-transparent'
       case 'google':
-        return 'bg-gradient-to-r from-blue-500 to-red-500 text-white'
-      case 'manual':
-        return 'bg-gradient-to-r from-green-400 to-blue-500 text-white'
+        return 'bg-transparent'
       case 'website':
-        return 'bg-gradient-to-r from-purple-500 to-pink-500 text-white'
-      case 'import lead':
-        return 'bg-gradient-to-r from-orange-500 to-red-500 text-white'
-      case 'ivr incoming':
-        return 'bg-gradient-to-r from-indigo-500 to-blue-600 text-white'
+        return 'bg-transparent' // Transparent background for logo
+      case 'tata tale':
+        return 'bg-transparent'
       case 'housing':
-        return 'bg-gradient-to-r from-cyan-400 to-blue-500 text-white'
+        return 'bg-transparent'
       case 'other':
         return 'bg-gradient-to-r from-gray-500 to-gray-600 text-white'
       default:
@@ -113,8 +105,8 @@ export default function LeadSourceStats({
 
   if (loading) {
     return (
-      <div className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7 gap-4 ${className}`}>
-        {[...Array(7)].map((_, index) => (
+      <div className={`grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 ${className}`}>
+        {[...Array(6)].map((_, index) => (
           <div key={index} className="bg-theme-secondary rounded-lg p-6 animate-pulse">
             <div className="flex items-center justify-between mb-4">
               <div className="w-12 h-12 bg-neutral-200 rounded-lg"></div>
@@ -164,7 +156,7 @@ export default function LeadSourceStats({
         <h2 className="text-2xl font-bold text-neutral-800">Lead Source Statistics</h2>
       </div>
 
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-7 gap-4">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
         {stats.map((stat) => (
           <div
             key={stat.source}
@@ -175,8 +167,40 @@ export default function LeadSourceStats({
               }`}
           >
             <div className="flex items-center justify-between mb-4">
-              <div className={`w-12 h-12 rounded-lg flex items-center justify-center ${getSourceColor(stat.source)}`}>
-                <i className={`${getSourceIcon(stat.source)} text-lg`}></i>
+              <div className={`${getSourceIcon(stat.source) === 'tata-ivr-logo' ? 'w-16 h-16' : 'w-12 h-12'} rounded-lg flex items-center justify-center ${getSourceColor(stat.source)}`}>
+                {getSourceIcon(stat.source) === 'website-logo' ? (
+                  <img 
+                    src="/website.png" 
+                    alt="Website" 
+                    className="w-full h-full object-contain rounded-lg"
+                  />
+                ) : getSourceIcon(stat.source) === 'housing-logo' ? (
+                  <img 
+                    src="/housing-logo.png" 
+                    alt="Housing.com" 
+                    className="w-full h-full object-contain rounded-lg"
+                  />
+                ) : getSourceIcon(stat.source) === 'google-ads-logo' ? (
+                  <img 
+                    src="/google-ads-logo.png" 
+                    alt="Google Ads" 
+                    className="w-full h-full object-contain rounded-lg p-1"
+                  />
+                ) : getSourceIcon(stat.source) === 'meta-ads-logo' ? (
+                  <img 
+                    src="/meta-ads-logo.png" 
+                    alt="Meta Ads" 
+                    className="w-full h-full object-contain rounded-lg p-1"
+                  />
+                ) : getSourceIcon(stat.source) === 'tata-ivr-logo' ? (
+                  <img 
+                    src="/tata-teleservices-vector-logo_logoshape.com_.png" 
+                    alt="TATA Tele Business Services" 
+                    className="w-full h-full object-contain rounded-lg"
+                  />
+                ) : (
+                  <i className={`${getSourceIcon(stat.source)} text-lg`}></i>
+                )}
               </div>
               <div className="text-right">
                 <div className="text-2xl font-bold text-neutral-800">{stat.count}</div>

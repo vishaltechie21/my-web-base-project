@@ -590,7 +590,7 @@ export default function ZohoStyleFilterPanel({
           type: 'multiselect',
           operator: 'include',
           value: [],
-          options: ['Website', 'Google', 'Meta', 'Chat', 'Import Lead', 'IVR Incoming', 'Housing.com'],
+          options: ['Website', 'Google', 'Meta', 'Chat', 'Import Lead', 'Tata Tale', 'Housing.com'],
           active: false
         },
         {
@@ -1234,7 +1234,6 @@ export default function ZohoStyleFilterPanel({
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [organizations, userRole, normalizedEntityType])
 
   // Update fieldFilters when agents or managers are loaded for organization users
@@ -1244,7 +1243,6 @@ export default function ZohoStyleFilterPanel({
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agents, managers, userRole, normalizedEntityType])
 
   // Update fieldFilters when agents are loaded for manager users
@@ -1254,7 +1252,6 @@ export default function ZohoStyleFilterPanel({
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agents, userRole, normalizedEntityType])
 
   // Update fieldFilters when subsources or formNames are loaded
@@ -1264,7 +1261,6 @@ export default function ZohoStyleFilterPanel({
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subsources, formNames, normalizedEntityType])
 
   // Update fieldFilters when agents are loaded for calls
@@ -1276,7 +1272,6 @@ export default function ZohoStyleFilterPanel({
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agents, entityType])
 
   // Update filters when inventory-specific data loads
@@ -1297,7 +1292,6 @@ export default function ZohoStyleFilterPanel({
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectBlocks, plotSizes, normalizedEntityType])
 
   // Filter search results
@@ -1640,9 +1634,9 @@ export default function ZohoStyleFilterPanel({
   }
 
   return (
-    <div ref={sidebarRef} className="h-full flex flex-col bg-background-secondary shadow-sm">
+    <div ref={sidebarRef} className="flex flex-col bg-background-secondary shadow-sm max-h-screen">
       {/* Header */}
-      <div className="p-4 border-b border-neutral-200">
+      <div className="p-4 border-b border-neutral-200 flex-shrink-0">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-lg font-bold text-neutral-800 flex items-center">
             <i className="fas fa-filter text-primary mr-2"></i>
@@ -1671,7 +1665,7 @@ export default function ZohoStyleFilterPanel({
       </div>
 
       {/* Scrollable Filter Content */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="overflow-y-auto" style={{ maxHeight: 'calc(100vh - 350px)' }}>
         {filteredFieldFilters.length === 0 ? (
           <div className="px-4 py-12 text-center">
             <i className="fas fa-search text-neutral-300 text-3xl mb-3"></i>
@@ -1951,7 +1945,7 @@ export default function ZohoStyleFilterPanel({
       </div>
 
       {/* Footer Actions */}
-      <div className="p-4 border-t border-neutral-200 bg-background-secondary space-y-2">
+      <div className="p-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0">
         {activeFiltersCount > 0 && (
           <div className="bg-info/10 border border-info/20 rounded-lg p-2 mb-2">
             <div className="flex items-center justify-between text-xs">
@@ -1980,7 +1974,7 @@ export default function ZohoStyleFilterPanel({
 
         <button
           onClick={handleClearAllFilters}
-          className="w-full bg-neutral-100 text-neutral-700 py-2 rounded-lg font-medium hover:bg-neutral-200 transition-colors duration-200 flex items-center justify-center text-sm"
+          className="w-full bg-neutral-100 text-neutral-700 py-2 rounded-lg font-medium hover:bg-neutral-200 transition-colors duration-200 flex items-center justify-center text-sm mt-1"
         >
           <i className="fas fa-redo mr-2"></i>
           Reset All Filters

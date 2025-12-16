@@ -345,14 +345,14 @@ function EditHrPermissionsModal({
         <div className="bg-gradient-to-r from-primary to-primary-dark px-6 py-4 text-white flex-shrink-0">
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-xl font-bold">Update HR Permissions</h2>
-              <p className="text-gray-50 text-base font-semibold mt-1">{hr.name}</p>
+              <h2 className="text-xl font-bold text-neutral-700">Update HR Permissions</h2>
+              <p className="text-gray-50 text-base font-semibold mt-1 text-neutral-500">{hr.name}</p>
             </div>
             <button
               onClick={onClose}
               className="text-white hover:text-neutral-200 transition-colors"
             >
-              <i className="fas fa-times text-xl"></i>
+              <i className="fas fa-times text-xl text-neutral-500"></i>
             </button>
           </div>
         </div>

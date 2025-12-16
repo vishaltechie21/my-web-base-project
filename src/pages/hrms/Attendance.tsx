@@ -1,6 +1,7 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
+import Loader from '../../components/Loader'
 import { AttendanceService } from '../../services/attendanceService'
 import { EmployeeService } from '../../services/employeeService'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
@@ -28,10 +29,14 @@ function useDebounce<T>(value: T, delay: number): T {
 }
 
 export default function Attendance() {
-  const { data: profile } = useProfile()
-  const { organizationId } = useHRMSOrganization()
+  const { data: profile, loading: profileLoading } = useProfile()
+  const { organizationId, loading: organizationLoading } = useHRMSOrganization()
   const { hasPermission } = usePermissions()
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
+  const hasInitiallyLoadedRef = useRef(false)
+  const loadedForProfileOrgRef = useRef<string>('')
+  const isLoadingRef = useRef(false)
+  const effectRunCountRef = useRef(0) // Track how many times effect has run
   const [attendanceRecords, setAttendanceRecords] = useState<AttendanceRecord[]>([])
   const [employees, setEmployees] = useState<CrmUserProfile[]>([])
   const [totalEmployees, setTotalEmployees] = useState(0)
@@ -114,10 +119,71 @@ export default function Attendance() {
   }, [todayAttendance, canCheckOut, currentTime])
 
   useEffect(() => {
-    if (!profile) return
+    effectRunCountRef.current += 1
+    
+    // For administrators, wait for organization hook to finish loading
+    // For others, we only need profile
+    const needsOrganizationLoading = profile?.role === 'administrator'
+    
+    // Early return if still loading required data
+    if (profileLoading || (needsOrganizationLoading && organizationLoading)) {
+      // Don't show loader while hooks are loading - they handle their own loading
+      setLoading(false)
+      return
+    }
+
+    // Profile is required
+    if (!profile) {
+      setLoading(false)
+      hasInitiallyLoadedRef.current = true
+      loadedForProfileOrgRef.current = ''
+      isLoadingRef.current = false
+      return
+    }
+
+    // Compute effective organization ID inside the effect to avoid dependency issues
+    let effectiveOrgId: string | null
+    
+    if (profile.role === 'administrator') {
+      // For admins, use organizationId (may be null if not selected)
+      // Only proceed if organizationId is actually ready (not undefined)
+      if (organizationId === undefined) {
+        // Still waiting for organizationId to load, skip this run
+        setLoading(false)
+        return
+      }
+      effectiveOrgId = organizationId || null
+    } else {
+      // For non-admins, use profile's organization_id (stable value)
+      effectiveOrgId = profile.organization_id || profile.id
+    }
+
+    // Create the load key at this point when all data is ready
+    const currentLoadKey = `${profile.id}-${effectiveOrgId || 'none'}`
+
+    // CRITICAL: Skip if we've already loaded for this exact profile/org combination
+    // This prevents all duplicate loads including StrictMode double renders
+    if (loadedForProfileOrgRef.current === currentLoadKey && hasInitiallyLoadedRef.current) {
+      setLoading(false)
+      isLoadingRef.current = false
+      return
+    }
+
+    // Prevent multiple simultaneous loads
+    if (isLoadingRef.current) {
+      setLoading(false)
+      return
+    }
 
     const loadData = async () => {
-      setLoading(true)
+      // Mark as loading to prevent concurrent loads
+      isLoadingRef.current = true
+      
+      // Only show loading state if this is the initial load
+      if (!hasInitiallyLoadedRef.current) {
+        setLoading(true)
+      }
+      
       try {
         const attendanceService = new AttendanceService(profile)
         const employeeService = new EmployeeService(profile)
@@ -325,8 +391,8 @@ export default function Attendance() {
           }
         } else if (profile.role === 'administrator') {
           // For administrators, use selected organization (from useHRMSOrganization hook)
-          if (organizationId) {
-            const emps = await employeeService.getEmployeesByOrganization(organizationId)
+          if (effectiveOrgId) {
+            const emps = await employeeService.getEmployeesByOrganization(effectiveOrgId)
             setEmployees(emps)
             setTotalEmployees(emps.length)
 
@@ -387,15 +453,23 @@ export default function Attendance() {
             setTotalEmployees(0)
           }
         }
+
+        // Mark as loaded after successful data fetch
+        loadedForProfileOrgRef.current = currentLoadKey
+        hasInitiallyLoadedRef.current = true
       } catch (error) {
         console.error('Error loading attendance:', error)
+        loadedForProfileOrgRef.current = currentLoadKey
+        hasInitiallyLoadedRef.current = true
       } finally {
         setLoading(false)
+        isLoadingRef.current = false
       }
     }
 
     loadData()
-  }, [profile, organizationId])
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [profile?.id, organizationId])
 
   // Sync todayAttendance from attendanceRecords if not set (for employees/managers)
   useEffect(() => {
@@ -416,7 +490,6 @@ export default function Attendance() {
         setEmployeeTodayAttendance(todayAttendanceMap)
       }
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [attendanceRecords, isEmployee, profile])
 
   // Apply filters and search to employees based on their attendance
@@ -729,17 +802,14 @@ export default function Attendance() {
     }
   }
 
-  if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="p-12 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-          </div>
-          <p className="text-neutral-600 text-lg">Loading attendance...</p>
-        </div>
-      </div>
-    )
+  // Show loader during hooks loading OR during initial data fetch
+  // Don't show if we've already loaded data
+  const needsOrganizationLoading = profile?.role === 'administrator'
+  const isHooksLoading = profileLoading || (needsOrganizationLoading && organizationLoading)
+  const shouldShowLoader = isHooksLoading || (loading && !hasInitiallyLoadedRef.current)
+
+  if (shouldShowLoader) {
+    return <Loader />
   }
 
   return (

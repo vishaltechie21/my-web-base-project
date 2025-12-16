@@ -9,6 +9,7 @@ import type { HRMSDocument, DocumentType } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
 import { validateInputLength, sanitizeTitleInput, validateTitleInput, MAX_TITLE_LENGTH } from '../../utils/inputSanitizers'
+import { format, parseISO } from 'date-fns'
 
 // Import useDebounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -42,6 +43,7 @@ export default function EmployeeDocuments() {
     expiry_date: ''
   })
   const [titleError, setTitleError] = useState<string | null>(null)
+  const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
 
   // Filter state
   const [showFilters, setShowFilters] = useState(false)
@@ -314,6 +316,7 @@ export default function EmployeeDocuments() {
         file: null,
         expiry_date: ''
       })
+      setHasUnsavedChanges(false)
       // Reload data
       window.location.reload()
     } catch (error) {
@@ -324,6 +327,43 @@ export default function EmployeeDocuments() {
         icon: 'error',
         confirmButtonText: 'OK'
       })
+    }
+  }
+
+  const handleCloseUploadModal = async () => {
+    if (!hasUnsavedChanges) {
+      setShowUploadForm(false)
+      setUploadForm({
+        document_type: '' as DocumentType,
+        title: '',
+        file: null,
+        expiry_date: ''
+      })
+      setTitleError(null)
+      return
+    }
+
+    const result = await Swal.fire({
+      title: 'Unsaved changes',
+      text: 'You have unsaved changes. Do you want to discard them or save changes?',
+      icon: 'warning',
+      showDenyButton: true,
+      denyButtonText: 'Save changes',
+      confirmButtonText: 'Discard',
+    })
+
+    if (result.isConfirmed) {
+      setShowUploadForm(false)
+      setUploadForm({
+        document_type: '' as DocumentType,
+        title: '',
+        file: null,
+        expiry_date: ''
+      })
+      setTitleError(null)
+      setHasUnsavedChanges(false)
+    } else if (result.isDenied) {
+      await handleUpload()
     }
   }
 
@@ -624,19 +664,19 @@ export default function EmployeeDocuments() {
 
                           <div className="mt-3 pt-3 border-t border-neutral-200">
                             <div className="flex items-center justify-between text-xs text-neutral-500 mb-2">
-                              <span>{new Date(doc.created_at).toLocaleDateString()}</span>
+                              <span>{format(parseISO(doc.created_at), 'dd/MM/yyyy')}</span>
                               <span>{(doc.file_size / 1024).toFixed(1)} KB</span>
                             </div>
                             {isExpired && (
                               <div className="mb-2 px-2 py-1 bg-error/10 text-error rounded text-xs">
                                 <i className="fas fa-exclamation-circle mr-1"></i>
-                                Expired: {new Date(doc.expiry_date!).toLocaleDateString()}
+                                Expired: {format(parseISO(doc.expiry_date!), 'dd/MM/yyyy')}
                               </div>
                             )}
                             {isExpiringSoon && !isExpired && (
                               <div className="mb-2 px-2 py-1 bg-warning/10 text-warning rounded text-xs">
                                 <i className="fas fa-exclamation-triangle mr-1"></i>
-                                Expires: {new Date(doc.expiry_date!).toLocaleDateString()}
+                                Expires: {format(parseISO(doc.expiry_date!), 'dd/MM/yyyy')}
                               </div>
                             )}
                             <div className="flex items-center gap-2">
@@ -710,15 +750,40 @@ export default function EmployeeDocuments() {
 
       {/* Upload Form Modal */}
       {showUploadForm && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto">
-            <h2 className="text-2xl font-bold text-neutral-900 mb-4">Upload Document</h2>
+        <div
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
+          onClick={async () => {
+            await handleCloseUploadModal()
+          }}
+        >
+          <div
+            className="bg-white rounded-lg p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-2xl font-bold text-neutral-900">Upload Document</h2>
+              <button
+                type="button"
+                onClick={async () => {
+                  await handleCloseUploadModal()
+                }}
+                className="text-neutral-500 hover:text-neutral-700"
+                aria-label="Close upload form"
+              >
+                <i className="fas fa-times text-lg"></i>
+              </button>
+            </div>
             <div className="space-y-4">
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">Document Type <span className="text-error">*</span></label>
                 <select
                   value={uploadForm.document_type}
-                  onChange={(e) => setUploadForm({ ...uploadForm, document_type: e.target.value as DocumentType })}
+                  onChange={(e) => {
+                    setUploadForm({ ...uploadForm, document_type: e.target.value as DocumentType })
+                    if (!hasUnsavedChanges) {
+                      setHasUnsavedChanges(true)
+                    }
+                  }}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                   required
                 >
@@ -745,6 +810,9 @@ export default function EmployeeDocuments() {
                     const invalidMsg = validateTitleInput(original)
                     setTitleError(lengthMsg || invalidMsg)
                     setUploadForm({ ...uploadForm, title: sanitized })
+                    if (!hasUnsavedChanges) {
+                      setHasUnsavedChanges(true)
+                    }
                   }}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                   placeholder="Enter document title"
@@ -772,6 +840,9 @@ export default function EmployeeDocuments() {
                       file,
                       title: sanitizedTitle || ''
                     })
+                    if (!hasUnsavedChanges) {
+                      setHasUnsavedChanges(true)
+                    }
                   }}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                   required
@@ -788,7 +859,12 @@ export default function EmployeeDocuments() {
                 <input
                   type="date"
                   value={uploadForm.expiry_date}
-                  onChange={(e) => setUploadForm({ ...uploadForm, expiry_date: e.target.value })}
+                  onChange={(e) => {
+                    setUploadForm({ ...uploadForm, expiry_date: e.target.value })
+                    if (!hasUnsavedChanges) {
+                      setHasUnsavedChanges(true)
+                    }
+                  }}
                   min={new Date().toISOString().split('T')[0]}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                 />
@@ -796,15 +872,8 @@ export default function EmployeeDocuments() {
 
               <div className="flex justify-end space-x-3 pt-4 border-t border-neutral-200">
                 <button
-                  onClick={() => {
-                    setShowUploadForm(false)
-                    setUploadForm({
-                      document_type: '' as DocumentType,
-                      title: '',
-                      file: null,
-                      expiry_date: ''
-                    })
-                    setTitleError(null)
+                  onClick={async () => {
+                    await handleCloseUploadModal()
                   }}
                   className="px-4 py-2 border border-neutral-300 rounded-lg hover:bg-neutral-50"
                 >

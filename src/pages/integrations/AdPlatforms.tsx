@@ -6,11 +6,12 @@ import { googleAdsAPI } from '../../lib/google-ads-api';
 import { metaAdsAPI } from '../../lib/meta-ads-api';
 import { linkedinAdsAPI } from '../../lib/linkedin-ads-api';
 import { xAdsAPI } from '../../lib/x-ads-api';
-import { SiGoogleads } from 'react-icons/si';
+import React from 'react';
 import Swal from 'sweetalert2';
 import RuleSelectionModal from '../../components/integrations/RuleSelectionModal';
 import PlatformConfigModal from '../../components/integrations/PlatformConfigModal';
 import { sendAdPlatformSyncNotification } from '../../utils/notifications';
+import { API_BASE_URL } from '../../api';
 
 interface AdAccount {
   id: string;
@@ -98,6 +99,114 @@ export default function AdPlatforms() {
     }
   };
 
+  const handleDeleteAccount = async (account: AdAccount) => {
+    const result = await Swal.fire({
+      title: 'Delete Account?',
+      text: `Are you sure you want to delete ${account.account_name}? This action cannot be undone and will stop syncing leads from this account.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#dc2626',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: 'Yes, delete it',
+      cancelButtonText: 'Cancel',
+    });
+
+    if (result.isConfirmed) {
+      try {
+        const { error } = await supabase
+          .from('ad_accounts')
+          .delete()
+          .eq('id', account.id);
+
+        if (error) throw error;
+
+        await Swal.fire({
+          title: 'Deleted!',
+          text: `${account.account_name} has been deleted.`,
+          icon: 'success',
+          confirmButtonColor: '#2d65bc',
+        });
+
+        loadAdAccounts();
+      } catch (err) {
+        console.error('Error deleting account:', err);
+        await Swal.fire({
+          title: 'Error',
+          text: err instanceof Error ? err.message : 'Failed to delete account',
+          icon: 'error',
+          confirmButtonColor: '#2d65bc',
+        });
+      }
+    }
+  };
+
+  const handleSyncAccount = async (account: AdAccount) => {
+    try {
+      // Show loading
+      Swal.fire({
+        title: 'Syncing...',
+        text: 'Fetching leads from Google Ads account',
+        allowOutsideClick: false,
+        didOpen: () => {
+          Swal.showLoading();
+        },
+      });
+
+      // Get access token from database
+      const { data: accountData, error: fetchError } = await supabase
+        .from('ad_accounts')
+        .select('access_token, refresh_token')
+        .eq('id', account.id)
+        .single();
+
+      if (fetchError || !accountData?.access_token) {
+        throw new Error('Access token not found. Please reconnect the account.');
+      }
+
+      // Call backend to sync leads
+      const response = await fetch(`${API_BASE_URL}/api/google-ads/fetch-leads`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          accessToken: accountData.access_token,
+          customerId: account.account_id,
+        }),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Failed to sync account');
+      }
+
+      const result = await response.json();
+
+      // Update last sync time
+      await supabase
+        .from('ad_accounts')
+        .update({ last_sync_at: new Date().toISOString() })
+        .eq('id', account.id);
+
+      await Swal.fire({
+        title: 'Sync Complete!',
+        text: `Successfully synced ${result.count || 0} leads from ${account.account_name}`,
+        icon: 'success',
+        confirmButtonColor: '#2d65bc',
+      });
+
+      loadAdAccounts();
+    } catch (err) {
+      console.error('Error syncing account:', err);
+      await Swal.fire({
+        title: 'Sync Failed',
+        text: err instanceof Error ? err.message : 'Failed to sync account',
+        icon: 'error',
+        confirmButtonColor: '#2d65bc',
+      });
+    }
+  };
+
   const handleDeleteHousingConfig = async (config: HousingConfig) => {
     const result = await Swal.fire({
       title: 'Delete Configuration?',
@@ -144,7 +253,7 @@ export default function AdPlatforms() {
   const handleLinkGoogleAds = () => {
     setSelectedPlatform({
       name: 'Google Ads',
-      icon: 'SiGoogleads',
+      icon: 'google-ads-logo',
       handler: async () => {
         setIsLinking(true);
         setLinkingPlatform('google_ads');
@@ -170,7 +279,7 @@ export default function AdPlatforms() {
   const handleLinkMetaAds = () => {
     setSelectedPlatform({
       name: 'Meta Ads',
-      icon: 'fab fa-meta',
+      icon: 'meta-ads-logo',
       handler: async () => {
         setIsLinking(true);
         setLinkingPlatform('meta_ads');
@@ -310,8 +419,8 @@ export default function AdPlatforms() {
           {/* Google Ads */}
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
-              <div className="w-16 h-16 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                <SiGoogleads className="text-white text-2xl" />
+              <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-transparent">
+                <img src="/google-ads-logo.png" alt="Google Ads" className="w-full h-full object-contain rounded-xl p-1" />
               </div>
               <div className="flex-1">
                 <h3 className="text-xl font-semibold text-neutral-900 mb-1">Google Ads</h3>
@@ -345,8 +454,8 @@ export default function AdPlatforms() {
           {/* Meta Ads */}
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
-              <div className="w-16 h-16 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                <i className="fab fa-meta text-white text-2xl"></i>
+              <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-transparent">
+                <img src="/meta-ads-logo.png" alt="Meta Ads" className="w-full h-full object-contain rounded-xl p-1" />
               </div>
               <div className="flex-1">
                 <h3 className="text-xl font-semibold text-neutral-900 mb-1">Meta Ads</h3>
@@ -384,8 +493,8 @@ export default function AdPlatforms() {
           {/* Housing.com */}
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
-              <div className="w-16 h-16 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                <i className="fas fa-home text-white text-2xl"></i>
+              <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-transparent">
+                <img src="/housing-logo.png" alt="Housing.com" className="w-full h-full object-contain rounded-xl" />
               </div>
               <div className="flex-1">
                 <h3 className="text-xl font-semibold text-neutral-900 mb-1">Housing.com</h3>
@@ -422,8 +531,8 @@ export default function AdPlatforms() {
           {/* 99acres */}
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
-              <div className="w-16 h-16 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                <i className="fas fa-building text-white text-2xl"></i>
+              <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-transparent">
+                <img src="/99acres-logo.png" alt="99acres" className="w-full h-full object-contain rounded-xl" />
               </div>
               <div className="flex-1">
                 <h3 className="text-xl font-semibold text-neutral-900 mb-1">99acres</h3>
@@ -565,9 +674,9 @@ export default function AdPlatforms() {
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex items-center">
                           {account.platform === 'google_ads' ? (
-                            <SiGoogleads className="text-lg mr-2" />
+                            <img src="/google-ads-logo.png" alt="Google Ads" className="w-6 h-6 mr-2 object-contain" />
                           ) : account.platform === 'meta_ads' ? (
-                            <i className="fab fa-meta text-lg mr-2"></i>
+                            <img src="/meta-ads-logo.png" alt="Meta Ads" className="w-6 h-6 mr-2 object-contain" />
                           ) : (
                             <i className="fab fa-linkedin text-lg mr-2"></i>
                           )}
@@ -595,19 +704,40 @@ export default function AdPlatforms() {
                         }
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm">
-                        <button className="text-primary hover:text-primary-dark">
-                          <i className="fas fa-cog"></i>
-                        </button>
+                        <div className="flex items-center gap-2">
+                          {account.platform === 'google_ads' && account.account_id !== 'pending' && (
+                            <button
+                              onClick={() => handleSyncAccount(account)}
+                              className="text-primary hover:text-primary-dark"
+                              title="Sync Account"
+                            >
+                              <i className="fas fa-sync-alt"></i>
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleDeleteAccount(account)}
+                            className="text-error hover:text-error-dark"
+                            title="Delete Account"
+                          >
+                            <i className="fas fa-trash"></i>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
 
-                  {/* Housing.com Configs */}
+                  {/* Housing.com/99acres Configs */}
                   {housingConfigs.map((config) => (
                     <tr key={config.id}>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex items-center">
-                          <i className="fas fa-home text-lg mr-2 text-primary"></i>
+                          {config.platform_name === 'Housing.com' ? (
+                            <img src="/housing-logo.png" alt="Housing.com" className="w-6 h-6 mr-2 object-contain" />
+                          ) : config.platform_name === '99acres' ? (
+                            <img src="/99acres-logo.png" alt="99acres" className="w-6 h-6 mr-2 object-contain" />
+                          ) : (
+                            <i className="fas fa-building text-lg mr-2 text-primary"></i>
+                          )}
                           <span className="text-sm font-medium text-neutral-900">
                             {config.platform_name}
                           </span>
