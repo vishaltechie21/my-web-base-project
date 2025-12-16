@@ -169,7 +169,8 @@ export class LeadSourceStatsService {
         return buildNonWebsiteQuery(query)
       }
 
-      // Build Tata Tale query excluding Website leads - uses pattern matching like the filter
+      // Build Tata Tale query - uses pattern matching like the filter
+      // Note: This matches the filter query exactly, which doesn't exclude Website leads
       const buildTataTaleQuery = () => {
         let query = supabase.from('leads').select('id', { count: 'exact', head: true })
 
@@ -185,10 +186,10 @@ export class LeadSourceStatsService {
 
         // Match leads where lead_source contains 'inbound' or 'ivr' (case-insensitive)
         // This matches "Inbound Call" leads from Tata Tele webhooks
+        // This matches the filter query structure exactly (no Website exclusion)
         query = query.or('lead_source.ilike.%inbound%,lead_source.ilike.%ivr%')
 
-        // Exclude Website leads to avoid double counting
-        return buildNonWebsiteQuery(query)
+        return query
       }
 
       // Build Housing query excluding Website leads
@@ -249,7 +250,7 @@ export class LeadSourceStatsService {
       // Import Lead count (excluding Website leads) - will be included in Other
       const importCount = results[4]?.count || 0
 
-      // Tata Tale count (excluding Website leads)
+      // Tata Tale count (matches filter query - includes all leads with 'inbound' or 'ivr' in lead_source)
       const ivrCount = results[5]?.count || 0
       sourceCounts['Tata Tale'] = ivrCount
 
@@ -356,6 +357,9 @@ export class LeadSourceStatsService {
       } else if (source === 'website') {
         // Check if it's already a direct category (like "Website" from ad_platform)
         category = 'Website'
+      } else if (source === 'tata tale' || source.includes('tata')) {
+        // Handle Tata Tale category - check for exact match first, then pattern match
+        category = 'Tata Tale'
       } else if (source.includes('housing')) {
         // Match housing.com, Housing, and any housing-related sources
         category = 'Housing'
