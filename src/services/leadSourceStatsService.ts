@@ -105,7 +105,8 @@ export class LeadSourceStatsService {
           query = query.eq('assigned_to', agentId)
         }
         // Match housing.com, Housing, and any housing-related sources
-        query = query.ilike('lead_source', '%housing%')
+        // Use OR to match both 'housing.com' and 'housing' patterns (matching filter logic)
+        query = query.or('lead_source.ilike.%housing.com%,lead_source.ilike.%housing%')
 
         return query
       }
