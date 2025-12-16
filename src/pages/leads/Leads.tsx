@@ -673,6 +673,8 @@ export default function Leads() {
               query = query.or('lead_source.ilike.%inbound%,lead_source.ilike.%ivr%')
             } else if (leadSourceFilter === 'Housing.com') {
               query = query.or('lead_source.ilike.%housing.com%,lead_source.ilike.%housing%')
+              // Exclude Website leads to avoid double counting (matching counting logic)
+              query = query.neq('ad_platform', 'website')
             }
           }
 
@@ -858,8 +860,10 @@ export default function Leads() {
           leadSourceLower.includes('ivr')
         )) ||
         (leadSourceFilter === 'Housing.com' && (
-          leadSourceLower.includes('housing.com') ||
-          leadSourceLower.includes('housing')
+          adPlatformValue !== 'website' && (
+            leadSourceLower.includes('housing.com') ||
+            leadSourceLower.includes('housing')
+          )
         )) ||
         (leadSourceFilter === 'Other' && (
           // Other includes Manual, Import Lead, and all leads that don't match the above categories
