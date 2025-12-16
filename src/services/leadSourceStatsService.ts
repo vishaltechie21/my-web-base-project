@@ -31,7 +31,7 @@ export class LeadSourceStatsService {
 
       // Use count queries for each source to bypass 1000 limit
       // Create separate queries for each count
-      const buildCountQuery = (filters: { ad_platform?: string; lead_source?: string | string[]; lead_source_pattern?: string }) => {
+      const buildCountQuery = (filters: { ad_platform?: string; lead_source?: string | string[]; lead_source_pattern?: string; excludeAdPlatform?: string }) => {
         let query = supabase.from('leads').select('id', { count: 'exact', head: true })
 
         // Exclude leads that have been converted to deals
@@ -57,6 +57,10 @@ export class LeadSourceStatsService {
         if (filters.lead_source_pattern) {
           // Use ilike for pattern matching (case-insensitive)
           query = query.ilike('lead_source', filters.lead_source_pattern)
+        }
+        // Exclude specific ad_platform value (e.g., to avoid double counting Website leads)
+        if (filters.excludeAdPlatform) {
+          query = query.or(`ad_platform.neq.${filters.excludeAdPlatform},ad_platform.is.null`)
         }
 
         return query
@@ -101,7 +105,8 @@ export class LeadSourceStatsService {
           query = query.eq('assigned_to', agentId)
         }
         // Match housing.com, Housing, and any housing-related sources
-        query = query.ilike('lead_source', '%housing%')
+        // Use OR to match both 'housing.com' and 'housing' patterns (matching filter logic)
+        query = query.or('lead_source.ilike.%housing.com%,lead_source.ilike.%housing%')
 
         return query
       }
@@ -131,75 +136,163 @@ export class LeadSourceStatsService {
         return query
       }
 
+      // Build queries that exclude Website leads to avoid double counting
+      // Website leads are counted separately (from ad_platform = 'website' OR lead_source containing 'Website')
+      const buildNonWebsiteQuery = (baseQuery: any) => {
+        // Exclude leads that have ad_platform = 'website' OR lead_source containing 'Website'
+        // We need: (ad_platform != 'website' OR ad_platform IS NULL) AND lead_source NOT ILIKE '%website%'
+        // Use OR to include NULL ad_platform values, then exclude those with 'Website' in lead_source
+        return baseQuery
+          .or('ad_platform.neq.website,ad_platform.is.null')
+          .not('lead_source', 'ilike', '%website%')
+      }
+
+      // Build Google query excluding Website leads
+      const buildGoogleQuery = () => {
+        return buildCountQuery({ lead_source: 'Google', excludeAdPlatform: 'website' })
+      }
+
+      // Build Meta query excluding Website leads
+      const buildMetaQuery = () => {
+        return buildCountQuery({ lead_source: 'Meta', excludeAdPlatform: 'website' })
+      }
+
+      // Build Manual query excluding Website leads
+      const buildManualCountQueryExcludingWebsite = () => {
+        let query = buildManualCountQuery()
+        return buildNonWebsiteQuery(query)
+      }
+
+      // Build Import Lead query excluding Website leads
+      const buildImportLeadQueryExcludingWebsite = () => {
+        let query = buildImportLeadQuery()
+        return buildNonWebsiteQuery(query)
+      }
+
+      // Build Tata Tale query excluding Website leads - uses pattern matching like the filter
+      const buildTataTaleQuery = () => {
+        let query = supabase.from('leads').select('id', { count: 'exact', head: true })
+
+        // Exclude leads that have been converted to deals
+        query = query.or('is_deal.is.null,is_deal.eq.false')
+
+        if (organizationId) {
+          query = query.eq('organization_id', organizationId)
+        }
+        if (agentId) {
+          query = query.eq('assigned_to', agentId)
+        }
+
+        // Match leads where lead_source contains 'inbound' or 'ivr' (case-insensitive)
+        // This matches "Inbound Call" leads from Tata Tele webhooks
+        query = query.or('lead_source.ilike.%inbound%,lead_source.ilike.%ivr%')
+
+        // Exclude Website leads to avoid double counting
+        return buildNonWebsiteQuery(query)
+      }
+
+      // Build Housing query excluding Website leads
+      const buildHousingQueryExcludingWebsite = () => {
+        let query = buildHousingQuery()
+        return buildNonWebsiteQuery(query)
+      }
+
+      // Build Website query - includes both ad_platform = 'website' AND lead_source containing 'Website'
+      const buildWebsiteQuery = () => {
+        let query = supabase.from('leads').select('id', { count: 'exact', head: true })
+
+        // Exclude leads that have been converted to deals
+        query = query.or('is_deal.is.null,is_deal.eq.false')
+
+        if (organizationId) {
+          query = query.eq('organization_id', organizationId)
+        }
+        if (agentId) {
+          query = query.eq('assigned_to', agentId)
+        }
+
+        // Count leads where ad_platform = 'website' OR lead_source contains 'Website'
+        query = query.or('ad_platform.eq.website,lead_source.ilike.%website%')
+
+        return query
+      }
+
       const countPromises = [
-        buildCountQuery({ ad_platform: 'website' }), // Website
-        buildCountQuery({ lead_source: 'Google' }), // Google
-        buildCountQuery({ lead_source: 'Meta' }), // Meta
-        buildManualCountQuery(), // Manual (all manual create-form sources)
-        buildImportLeadQuery(), // Import Lead - matches Excel Import, Import, etc.
-        buildCountQuery({ lead_source: ['Inbound Call', 'IVR Incoming'] }), // Tata Tale
-        buildHousingQuery(), // Housing - matches housing.com, Housing, etc.
+        buildWebsiteQuery(), // Website (from ad_platform OR lead_source containing 'Website')
+        buildGoogleQuery(), // Google (excluding Website)
+        buildMetaQuery(), // Meta (excluding Website)
+        buildManualCountQueryExcludingWebsite(), // Manual (excluding Website)
+        buildImportLeadQueryExcludingWebsite(), // Import Lead (excluding Website)
+        buildTataTaleQuery(), // Tata Tale (excluding Website)
+        buildHousingQueryExcludingWebsite(), // Housing (excluding Website)
       ]
 
       const results = await Promise.all(countPromises)
 
       const sourceCounts: Record<string, number> = {}
 
-      // Website count
+      // Website count (from ad_platform)
       const websiteCount = results[0]?.count || 0
-      if (websiteCount > 0) {
-        sourceCounts['Website'] = websiteCount
-      }
+      sourceCounts['Website'] = websiteCount
 
-      // Google count
+      // Google count (excluding Website leads)
       const googleCount = results[1]?.count || 0
-      if (googleCount > 0) {
-        sourceCounts['Google'] = googleCount
-      }
+      sourceCounts['Google'] = googleCount
 
-      // Meta count
+      // Meta count (excluding Website leads)
       const metaCount = results[2]?.count || 0
-      if (metaCount > 0) {
-        sourceCounts['Meta'] = metaCount
-      }
+      sourceCounts['Meta'] = metaCount
 
-      // Manual count - will be added to Other
+      // Manual count (excluding Website leads) - will be included in Other
       const manualCount = results[3]?.count || 0
 
-      // Import Lead count - will be added to Other
+      // Import Lead count (excluding Website leads) - will be included in Other
       const importCount = results[4]?.count || 0
 
-      // Tata Tale count
+      // Tata Tale count (excluding Website leads)
       const ivrCount = results[5]?.count || 0
-      if (ivrCount > 0) {
-        sourceCounts['Tata Tale'] = ivrCount
-      }
+      sourceCounts['Tata Tale'] = ivrCount
 
-      // Housing count
+      // Housing count (excluding Website leads)
       const housingCount = results[6]?.count || 0
-      if (housingCount > 0) {
-        sourceCounts['Housing'] = housingCount
-      }
+      sourceCounts['Housing'] = housingCount
 
-      // Calculate "Other" category - includes Manual, Import Lead, and leads that don't match any category
-      // categorizedSum includes Website, Google, Meta, Tata Tale, Housing
+      // Calculate categorized sum (Website + Google + Meta + Tata Tale + Housing)
       const categorizedSum = Object.values(sourceCounts).reduce((sum, count) => sum + count, 0)
-      // Other = total - categorizedSum (this already includes Manual, Import Lead, and unmatched sources)
-      // Since total excludes deals and categorizedSum only includes the main categories,
-      // the difference is all "Other" leads (Manual + Import Lead + unmatched)
+
+      // Calculate "Other" category
+      // Other includes: Manual + Import Lead + any leads that don't match any category
+      // Other = total - (Website + Google + Meta + Tata Tale + Housing + Manual + Import)
+      // But Manual and Import are already excluded from Website, so:
+      // Other = total - categorizedSum - manualCount - importCount
+      // However, we want Other to include Manual and Import, so:
+      // Other = total - categorizedSum
+      // This works because Manual and Import are not in categorizedSum, so they'll be in the difference
       const otherCount = Math.max(0, total - categorizedSum)
-      if (otherCount > 0) {
-        sourceCounts['Other'] = otherCount
-      }
+      sourceCounts['Other'] = otherCount
+
+      // Ensure all required categories are present (even with 0 counts)
+      const requiredCategories = ['Website', 'Google', 'Meta', 'Tata Tale', 'Housing', 'Other']
+      requiredCategories.forEach(category => {
+        if (!(category in sourceCounts)) {
+          sourceCounts[category] = 0
+        }
+      })
 
       // Convert to array and calculate percentages
       const stats: LeadSourceStats[] = Object.entries(sourceCounts)
+        .filter(([source]) => requiredCategories.includes(source)) // Only include required categories
         .map(([source, count]) => ({
           source,
           count,
           percentage: total > 0 ? Math.round((count / total) * 100) : 0
         }))
-        .sort((a, b) => b.count - a.count) // Sort by count descending
+        .sort((a, b) => {
+          // Sort: Other always last, then by count descending
+          if (a.source === 'Other') return 1
+          if (b.source === 'Other') return -1
+          return b.count - a.count
+        })
 
       return { stats, total }
     } catch (error) {

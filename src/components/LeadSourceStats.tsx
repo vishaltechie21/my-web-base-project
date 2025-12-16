@@ -62,7 +62,7 @@ export default function LeadSourceStats({
       case 'google':
         return 'google-ads-logo' // Special marker for Google Ads logo
       case 'website':
-        return 'fas fa-globe'
+        return 'website-logo' // Special marker for Website logo
       case 'tata tale':
         return 'tata-ivr-logo' // Special marker for TATA Tele Business Services logo
       case 'housing':
@@ -81,7 +81,7 @@ export default function LeadSourceStats({
       case 'google':
         return 'bg-transparent'
       case 'website':
-        return 'bg-gradient-to-r from-purple-500 to-pink-500 text-white'
+        return 'bg-transparent' // Transparent background for logo
       case 'tata tale':
         return 'bg-transparent'
       case 'housing':
@@ -168,7 +168,13 @@ export default function LeadSourceStats({
           >
             <div className="flex items-center justify-between mb-4">
               <div className={`${getSourceIcon(stat.source) === 'tata-ivr-logo' ? 'w-16 h-16' : 'w-12 h-12'} rounded-lg flex items-center justify-center ${getSourceColor(stat.source)}`}>
-                {getSourceIcon(stat.source) === 'housing-logo' ? (
+                {getSourceIcon(stat.source) === 'website-logo' ? (
+                  <img 
+                    src="/website.png" 
+                    alt="Website" 
+                    className="w-full h-full object-contain rounded-lg"
+                  />
+                ) : getSourceIcon(stat.source) === 'housing-logo' ? (
                   <img 
                     src="/housing-logo.png" 
                     alt="Housing.com" 
