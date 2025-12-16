@@ -352,7 +352,7 @@ class UnitReleaseRequestService {
       )
 
       const unitName = mappedRequest.plot?.plot_number ?? mappedRequest.plot_id
-      
+
       // Fetch unit data and project information
       let projectId: string | null = null
       let projectName: string | null = null
@@ -538,13 +538,13 @@ class UnitReleaseRequestService {
     // Note: We need to check all three fields because they might not always be in sync
     const finalPlotId = data.plot_id === plotId ? (nextIds[0] ?? null) : data.plot_id
     const finalPrimaryPlotId = data.primary_plot_id === plotId ? (nextIds[0] ?? null) : data.primary_plot_id
-    
+
     // All units are released if plot_ids array is empty AND both plot_id and primary_plot_id are null
-    const allUnitsReleased = 
-      nextIds.length === 0 && 
-      !finalPlotId && 
+    const allUnitsReleased =
+      nextIds.length === 0 &&
+      !finalPlotId &&
       !finalPrimaryPlotId
-    
+
     const isNegotiationStage = data.deal_stage === 'Negotiation'
     const isQuotationStage = data.deal_stage === 'Quotation'
 
@@ -558,7 +558,7 @@ class UnitReleaseRequestService {
         // Revert Quotation → Site Visit (if exists) or Qualified
         // Check timeline for previous stage
         const events = await timelineService.getLeadTimelineEvents(leadId)
-        const siteVisitEvent = events.find(e => 
+        const siteVisitEvent = events.find(e =>
           e.title === 'Deal Stage Changed to Site Visit' ||
           (e.metadata && typeof e.metadata === 'object' && 'new_stage' in e.metadata && e.metadata.new_stage === 'Site Visit')
         )
@@ -578,7 +578,7 @@ class UnitReleaseRequestService {
             latestQuotation.id,
             plotId
           )
-          
+
           // Update deal_value to match quotation total
           if (updatedQuotation.items.length > 0) {
             // Still has items, use new total
@@ -595,7 +595,7 @@ class UnitReleaseRequestService {
     }
 
     const updatePayload: Database['public']['Tables']['leads']['Update'] = {
-      plot_ids: nextIds.length > 0 ? nextIds : null
+      plot_ids: nextIds.length > 0 ? nextIds : undefined
     }
 
     if (data.plot_id === plotId) {
