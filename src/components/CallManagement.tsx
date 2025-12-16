@@ -208,7 +208,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           .select('id, phone')
           .eq('parent_id', user.id)
           .eq('role', 'agent');
-        
+
         if (teamAgents && teamAgents.length > 0) {
           const agentIds = teamAgents.map(a => a.id as string);
           const orParts: string[] = [];
@@ -732,7 +732,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
   const activeFilterDetails = useMemo(() => {
     const filterDetails: FilterDetail[] = [];
-    
+
     // Add search term if active
     if (filters.searchTerm && filters.searchTerm.trim()) {
       filterDetails.push({
@@ -740,7 +740,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         subFilters: [filters.searchTerm.trim()],
       });
     }
-    
+
     // Add call type filter if not 'all'
     if (filters.callType !== 'all') {
       filterDetails.push({
@@ -748,7 +748,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         subFilters: [filters.callType],
       });
     }
-    
+
     // Add call status filter if not 'all'
     if (filters.callStatus !== 'all') {
       filterDetails.push({
@@ -756,7 +756,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         subFilters: [filters.callStatus],
       });
     }
-    
+
     // Add agent filter if active
     if (filters.agentId) {
       const agentName = availableAgents.find(a => a.agent_id === filters.agentId)?.agent_name || filters.agentId;
@@ -765,7 +765,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         subFilters: [agentName],
       });
     }
-    
+
     // Add lead filter if active
     if (filters.leadId) {
       filterDetails.push({
@@ -773,13 +773,13 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         subFilters: [filters.leadId],
       });
     }
-    
+
     // Add Zoho filter details with sub-filters
     if (zohoFilters && zohoFilters.fieldFilters) {
       zohoFilters.fieldFilters.forEach((f: FieldFilter) => {
         let isActive = false;
         let subFilters: string[] = [];
-        
+
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0;
           if (isActive) {
@@ -813,7 +813,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             subFilters = [f.value];
           }
         }
-        
+
         if (isActive) {
           filterDetails.push({
             name: f.label,
@@ -823,7 +823,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         }
       });
     }
-    
+
     return filterDetails;
   }, [filters.searchTerm, filters.callType, filters.callStatus, filters.agentId, filters.leadId, availableAgents, zohoFilters]);
 
@@ -850,55 +850,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
   };
 
-  const handleMakeCallClick = async () => {
-    try {
-      console.log('🚀 [CallManagement] handleMakeCallClick called');
-      setInitiatingCall(true);
-      setError(null);
-
-      console.log('🔍 [CallManagement] Available agents:', availableAgents);
-      console.log('🔍 [CallManagement] Organization token:', orgToken);
-
-      if (availableAgents.length === 0) {
-        console.error('❌ [CallManagement] No available agents');
-        setError('No available agents to make the call');
-        return;
-      }
-
-      // Get phone number from the form (you'll need to add state for this)
-      const phoneNumber = '9852208695'; // For now, using the pre-filled number
-
-      // Use the first available agent
-      const agent = availableAgents[0];
-      console.log('👤 [CallManagement] Selected agent:', agent);
-
-      console.log('📞 [CallManagement] Calling tataTeleAPI.initiateCall with:', {
-        organizationToken: orgToken,
-        phoneNumber,
-        agentId: agent.agent_id
-      });
-
-      const result = await tataTeleAPI.initiateCall({
-        organizationToken: orgToken!,
-        phoneNumber,
-        agentId: agent.agent_id
-      });
-
-      if (result.success) {
-        console.log('Call initiated successfully:', result);
-        // Refresh call logs
-        await loadCallData();
-      } else {
-        setError(result.message || 'Failed to initiate call');
-      }
-    } catch (err) {
-      console.error('❌ Error initiating call:', err);
-      setError('Failed to initiate call');
-    } finally {
-      setInitiatingCall(false);
-    }
-  };
-
   const handleCallDetails = (call: TataTeleCallLog) => {
     setSelectedCall(call);
     if (user?.role === 'agent') {
@@ -906,7 +857,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     } else if (user?.role === 'manager') {
       navigate(`/manager/calls/${call.id}`);
     } else {
-    navigate(`/calls/${call.id}`);
+      navigate(`/calls/${call.id}`);
     }
   };
 
@@ -923,7 +874,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     <div className="flex h-screen overflow-hidden">
       {/* Zoho-Style Filter Sidebar */}
       {showZohoFilters && (
-        <div 
+        <div
           className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-r-lg mr-5 transition-all duration-300 relative`}
           onMouseEnter={() => setIsFilterHovered(true)}
           onMouseLeave={() => setIsFilterHovered(false)}
@@ -998,25 +949,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                     </span>
                   )}
                 </button>
-                {user?.role === 'agent' && (
-                  <button
-                    onClick={handleMakeCallClick}
-                    disabled={initiatingCall || availableAgents.length === 0}
-                    className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {initiatingCall ? (
-                      <>
-                        <i className="fas fa-spinner fa-spin mr-2"></i>
-                        Initiating...
-                      </>
-                    ) : (
-                      <>
-                        <i className="fas fa-phone mr-2"></i>
-                        Make Call
-                      </>
-                    )}
-                  </button>
-                )}
               </div>
             </div>
           </div>
@@ -1113,9 +1045,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
           {/* Stats Cards */}
           <div
-            className={`grid grid-cols-1 md:grid-cols-2 ${
-              user?.role === 'agent' ? 'lg:grid-cols-4' : 'lg:grid-cols-5'
-            } gap-6 mb-8`}
+            className={`grid grid-cols-1 md:grid-cols-2 ${user?.role === 'agent' ? 'lg:grid-cols-4' : 'lg:grid-cols-5'
+              } gap-6 mb-8`}
           >
             <div
               className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'total-calls'
@@ -1162,11 +1093,10 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             </div>
 
             <div
-              className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${
-                activeCard === 'other-calls'
-                  ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-                  : 'hover:shadow-xl hover:border-primary-200'
-              }`}
+              className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'other-calls'
+                ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+                : 'hover:shadow-xl hover:border-primary-200'
+                }`}
               onClick={() => {
                 setActiveCard('other-calls');
                 // Filter list to show all non-completed/non-missed calls
@@ -1207,27 +1137,27 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             </div>
 
             {user?.role !== 'agent' && (
-            <div
-              className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'available-agents'
-                ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-                : 'hover:shadow-xl hover:border-primary-200'
-                }`}
-              onClick={() => {
-                setActiveCard('available-agents');
-                // Toggle showing available agents
-                setShowAvailableAgents(!showAvailableAgents);
-              }}
-            >
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-users text-xl text-info"></i>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">Available Agents</p>
-                  <p className="text-2xl font-bold text-neutral-900">{stats.availableAgents}</p>
+              <div
+                className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'available-agents'
+                  ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+                  : 'hover:shadow-xl hover:border-primary-200'
+                  }`}
+                onClick={() => {
+                  setActiveCard('available-agents');
+                  // Toggle showing available agents
+                  setShowAvailableAgents(!showAvailableAgents);
+                }}
+              >
+                <div className="flex items-center">
+                  <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center mr-4">
+                    <i className="fas fa-users text-xl text-info"></i>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-neutral-600">Available Agents</p>
+                    <p className="text-2xl font-bold text-neutral-900">{stats.availableAgents}</p>
+                  </div>
                 </div>
               </div>
-            </div>
             )}
 
           </div>
@@ -1258,7 +1188,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                       </span>
                     </div>
                   </div>
-                  
+
                   {/* Detailed Filter Information */}
                   {activeFilterDetails.length > 0 && (
                     <div className="ml-11 mt-2 space-y-2">
@@ -1268,11 +1198,10 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                             <span className="text-primary font-semibold text-xs flex-shrink-0">
                               {filter.name}
                               {filter.operator && (
-                                <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${
-                                  filter.operator === 'include' 
-                                    ? 'bg-success/20 text-success-dark' 
-                                    : 'bg-error/20 text-error-dark'
-                                }`}>
+                                <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${filter.operator === 'include'
+                                  ? 'bg-success/20 text-success-dark'
+                                  : 'bg-error/20 text-error-dark'
+                                  }`}>
                                   {filter.operator === 'include' ? 'Include' : 'Exclude'}
                                 </span>
                               )}
@@ -1280,7 +1209,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                             {filter.subFilters && filter.subFilters.length > 0 && (
                               <div className="flex flex-wrap gap-1.5 flex-1">
                                 {filter.subFilters.map((subFilter, subIndex) => (
-                                  <span 
+                                  <span
                                     key={subIndex}
                                     className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
                                   >
