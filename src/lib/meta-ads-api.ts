@@ -169,6 +169,23 @@ class MetaAdsAPI {
   }
 
   /**
+   * Get Pages (accounts) for the authenticated user
+   */
+  async getPages(accessToken: string): Promise<Array<{ id: string; name: string; access_token: string }>> {
+    const response = await fetch(
+      `https://graph.facebook.com/v18.0/me/accounts?fields=id,name,access_token,category&access_token=${accessToken}`
+    );
+
+    if (!response.ok) {
+      const errorData = await response.json();
+      throw new Error(`Failed to fetch pages: ${errorData.error?.message || 'Unknown error'}`);
+    }
+
+    const data = await response.json();
+    return data.data || [];
+  }
+
+  /**
    * Get campaigns for a specific account
    */
   async getCampaigns(accessToken: string, accountId: string): Promise<MetaAdsCampaign[]> {

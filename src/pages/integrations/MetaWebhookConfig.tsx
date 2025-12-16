@@ -5,6 +5,7 @@ import { RuleManagementService } from '../../services/ruleManagementService';
 import { DefaultRulesService } from '../../services/defaultRulesService';
 import { API_BASE_URL } from '../../api';
 import PasswordInput from '../../components/PasswordInput';
+import { metaAdsAPI } from '../../lib/meta-ads-api';
 
 interface MetaWebhookConfig {
   id?: string;
@@ -26,6 +27,7 @@ export default function MetaWebhookConfig() {
   const [success, setSuccess] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingConfig, setEditingConfig] = useState<MetaWebhookConfig | null>(null);
+  const [syncingLeads, setSyncingLeads] = useState(false);
 
   useEffect(() => {
     const active = showAddForm || editingConfig !== null;
@@ -57,8 +59,8 @@ export default function MetaWebhookConfig() {
   });
 
   // Form rule assignment state
-  const [forms, setForms] = useState<Array<{id: string; form_id: string; form_name: string; current_rule_id: string | null}>>([]);
-  const [rules, setRules] = useState<Array<{id: string; rule_name: string}>>([]);
+  const [forms, setForms] = useState<Array<{ id: string; form_id: string; form_name: string; current_rule_id: string | null }>>([]);
+  const [rules, setRules] = useState<Array<{ id: string; rule_name: string }>>([]);
   const [loadingForms, setLoadingForms] = useState(false);
   const [updatingRule, setUpdatingRule] = useState<string | null>(null);
   const [syncingForms, setSyncingForms] = useState(false);
@@ -94,12 +96,12 @@ export default function MetaWebhookConfig() {
     try {
       setLoadingForms(true);
       console.log('🔄 Loading forms for organization:', orgId);
-      
+
       // Ensure default rules exist before loading
       if (user?.role === 'organization') {
         await DefaultRulesService.ensureDefaultRules(orgId);
       }
-      
+
       const [formsRes, rulesList, rulesCheckRes] = await Promise.all([
         supabase
           .from('meta_forms')
@@ -120,18 +122,18 @@ export default function MetaWebhookConfig() {
         console.error('❌ Error loading forms:', formsRes.error);
         throw formsRes.error;
       }
-      
+
       console.log('📋 Forms loaded:', formsRes.data?.length || 0);
       console.log('📋 Rules from RuleManagementService:', rulesList?.length || 0);
       console.log('📋 All rules from DB:', rulesCheckRes.data?.length || 0);
-      
+
       // Use rules from direct DB query - this includes all rules regardless of agents
       // RuleManagementService only returns rules with agents, so use the direct query
       // Filter to only include active rules for the dropdown
       const allRules = (rulesCheckRes.data || rulesList || []).filter((r: any) => r.is_active !== false);
-      
+
       console.log('📋 Using rules:', allRules?.length || 0);
-      
+
       // Map assignment rules to forms using the assignment_rule column
       // Include all rules in the map (even inactive ones) so we can show existing assignments
       const allRulesForMap = rulesCheckRes.data || rulesList || [];
@@ -149,8 +151,8 @@ export default function MetaWebhookConfig() {
       setForms(formsWithRules);
       // Map rules - handle both RuleManagementService format and direct DB format
       // Only include active rules for selection
-      const mappedRules = allRules.map((r: any) => ({ 
-        id: r.id, 
+      const mappedRules = allRules.map((r: any) => ({
+        id: r.id,
         rule_name: r.rule_name || r.name || 'Unnamed Rule'
       }));
       console.log('📋 Mapped rules:', mappedRules);
@@ -166,7 +168,7 @@ export default function MetaWebhookConfig() {
   const handleUpdateFormRule = async (formId: string, ruleId: string | null) => {
     try {
       setUpdatingRule(formId);
-      
+
       // Optimistically update the UI immediately
       setForms(prevForms => prevForms.map(f => {
         if (f.id === formId) {
@@ -179,10 +181,10 @@ export default function MetaWebhookConfig() {
         }
         return f;
       }));
-      
+
       const url = `${API_BASE_URL}/api/meta-forms/forms/${formId}/assignment-rule`;
       const requestBody = { rule_id: ruleId };
-      
+
       console.log('🔄 Updating assignment rule:', {
         url,
         formId,
@@ -190,7 +192,7 @@ export default function MetaWebhookConfig() {
         requestBody,
         apiBaseUrl: API_BASE_URL
       });
-      
+
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -198,7 +200,7 @@ export default function MetaWebhookConfig() {
       });
 
       console.log('📡 Response status:', res.status, res.statusText);
-      
+
       if (!res.ok) {
         const errorText = await res.text();
         let errorData;
@@ -212,10 +214,10 @@ export default function MetaWebhookConfig() {
         await loadFormsAndRules();
         throw new Error(errorData.error || errorData.message || `Failed to update rule: ${res.status} ${res.statusText}`);
       }
-      
+
       const responseData = await res.json();
       console.log('✅ Assignment rule update success:', responseData);
-      
+
       // Reload to ensure we have the latest from API
       await loadFormsAndRules();
       setSuccess(`Assignment rule ${ruleId ? 'assigned' : 'removed'} successfully!`);
@@ -226,6 +228,11 @@ export default function MetaWebhookConfig() {
     } finally {
       setUpdatingRule(null);
     }
+  };
+
+  const handleFacebookLogin = () => {
+    localStorage.setItem('pending_platform', 'meta_leads');
+    window.location.href = metaAdsAPI.generateAuthUrl();
   };
 
   // Sync forms from Meta
@@ -240,17 +247,17 @@ export default function MetaWebhookConfig() {
       setSyncingForms(true);
       setError(null);
       setSuccess(null);
-      
+
       // Use the first config to sync forms
       const config = configs[0];
-      
+
       console.log('🔄 Syncing forms from Meta...', {
         organization_id: orgId,
         meta_config_id: config.id,
         page_id: config.page_id,
         platform: 'facebook'
       });
-      
+
       const res = await fetch(`${API_BASE_URL}/api/meta-forms/forms/fetch-from-meta`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
@@ -277,13 +284,13 @@ export default function MetaWebhookConfig() {
 
       const data = await res.json();
       console.log('✅ Sync response:', data);
-      
+
       if (data.fetched === 0) {
         setSuccess('No forms found on Meta. Make sure you have active lead forms on your Meta page.');
       } else {
         setSuccess(`Successfully synced ${data.fetched || 0} forms from Meta! ${data.saved || 0} new, ${data.updated || 0} updated.`);
       }
-      
+
       // Reload forms after a short delay to ensure database is updated
       setTimeout(async () => {
         await loadFormsAndRules();
@@ -294,6 +301,47 @@ export default function MetaWebhookConfig() {
       setError(`Failed to sync forms: ${errorMessage}`);
     } finally {
       setSyncingForms(false);
+    }
+  };
+
+  const handleSyncLeads = async () => {
+    try {
+      setSyncingLeads(true);
+      setSuccess(null);
+      setError(null);
+
+      // Use the API to trigger lead fetch
+      const response = await fetch(`${API_BASE_URL}/leads/fetch-now`);
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data = await response.json();
+
+      if (data.success) {
+        // Calculate total leads from results array
+        let totalLeads = 0;
+        let successfulForms = 0;
+
+        if (Array.isArray(data.results)) {
+          data.results.forEach((res: any) => {
+            if (res.success) {
+              successfulForms++;
+              totalLeads += (res.leads?.length || res.savedCount || 0);
+            }
+          });
+        }
+
+        setSuccess(`✅ Successfully synced leads! Processed ${successfulForms} forms and found ${totalLeads} leads.`);
+      } else {
+        setError(data.message || 'Failed to fetch leads');
+      }
+    } catch (err) {
+      console.error('Error fetching leads:', err);
+      setError('Failed to fetch leads. Ensure backend is running.');
+    } finally {
+      setSyncingLeads(false);
     }
   };
 
@@ -352,10 +400,10 @@ export default function MetaWebhookConfig() {
       await loadConfigs();
     } catch (err) {
       console.error('Error saving Meta webhook config:', err);
-      console.error('User data:', { 
-        userId: user?.id, 
-        organizationId: user?.organization_id, 
-        role: user?.role 
+      console.error('User data:', {
+        userId: user?.id,
+        organizationId: user?.organization_id,
+        role: user?.role
       });
       console.error('Config data:', configData);
       setError(`Failed to save Meta webhook configuration: ${err instanceof Error ? err.message : 'Unknown error'}`);
@@ -411,16 +459,16 @@ export default function MetaWebhookConfig() {
   const handleTestConnection = async () => {
     try {
       setError(null);
-      
+
       // Validate all fields before testing
       if (!formData.app_id || !formData.app_secret || !formData.page_id || !formData.page_token) {
         setError('Please fill in all required fields before testing connection');
         return;
       }
-      
+
       // Test Facebook API connection
       const response = await fetch(`https://graph.facebook.com/v18.0/${formData.page_id}?access_token=${formData.page_token}`);
-      
+
       if (response.ok) {
         setSuccess('✅ Connection successful! Meta Ads configuration is working.');
       } else {
@@ -469,13 +517,22 @@ export default function MetaWebhookConfig() {
               </p>
             </div>
           </div>
-          <button
-            onClick={() => setShowAddForm(true)}
-            className="bg-primary text-white px-6 py-3 rounded-lg font-semibold hover:bg-primary-dark flex items-center transition-colors duration-200"
-          >
-            <i className="fas fa-plus mr-2"></i>
-            Add Account
-          </button>
+          <div className="flex space-x-3">
+            <button
+              onClick={handleFacebookLogin}
+              className="bg-[#1877F2] text-white px-6 py-3 rounded-lg font-semibold hover:bg-[#166fe5] flex items-center transition-colors duration-200"
+            >
+              <i className="fab fa-facebook mr-2"></i>
+              Connect Facebook
+            </button>
+            <button
+              onClick={() => setShowAddForm(true)}
+              className="bg-primary text-white px-6 py-3 rounded-lg font-semibold hover:bg-primary-dark flex items-center transition-colors duration-200"
+            >
+              <i className="fas fa-plus mr-2"></i>
+              Manual Connect
+            </button>
+          </div>
         </div>
       </div>
 
@@ -686,11 +743,49 @@ export default function MetaWebhookConfig() {
       {/* Form Assignment Rules Section */}
       {configs.length > 0 && (
         <div className="mb-8">
-          <h2 className="text-2xl font-bold text-neutral-800 mb-6">Form Assignment Rules</h2>
+          <div className="flex items-center justify-between mb-6">
+            <h2 className="text-2xl font-bold text-neutral-800">Form Assignment Rules</h2>
+            <div className="flex space-x-3">
+              <button
+                onClick={handleSyncForms}
+                disabled={syncingForms}
+                className="bg-white border border-primary text-primary px-4 py-2 rounded-lg font-semibold hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed flex items-center transition-colors duration-200 text-sm"
+              >
+                {syncingForms ? (
+                  <>
+                    <i className="fas fa-spinner fa-spin mr-2"></i>
+                    Syncing...
+                  </>
+                ) : (
+                  <>
+                    <i className="fas fa-sync mr-2"></i>
+                    Sync Forms
+                  </>
+                )}
+              </button>
+              <button
+                onClick={handleSyncLeads}
+                disabled={syncingLeads}
+                className="bg-primary text-white px-4 py-2 rounded-lg font-semibold hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center transition-colors duration-200 text-sm"
+              >
+                {syncingLeads ? (
+                  <>
+                    <i className="fas fa-spinner fa-spin mr-2"></i>
+                    Syncing...
+                  </>
+                ) : (
+                  <>
+                    <i className="fas fa-download mr-2"></i>
+                    Sync Leads Now
+                  </>
+                )}
+              </button>
+            </div>
+          </div>
           <p className="text-neutral-600 mb-4">
             Set assignment rules for each Meta form. Leads from these forms will be automatically assigned to agents according to the selected rule.
           </p>
-          
+
           {loadingForms ? (
             <div className="bg-white rounded-lg shadow-lg p-6">
               <div className="animate-pulse">
@@ -756,8 +851,8 @@ export default function MetaWebhookConfig() {
                               <option>No Rules Available</option>
                             </select>
                             <span className="text-xs text-neutral-500">
-                              <a 
-                                href="/lead-management/create" 
+                              <a
+                                href="/lead-management/create"
                                 className="text-primary hover:underline"
                               >
                                 Create a rule
