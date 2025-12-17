@@ -18,20 +18,23 @@ export interface AutoTimelineEventData {
  */
 export async function createAutoTimelineEvent(data: AutoTimelineEventData): Promise<void> {
   try {
-    // Get current user profile from localStorage session
+    // Get current user profile from localStorage session or Supabase auth
+    let userId: string | null = null
     const savedSession = localStorage.getItem('user_session')
-    if (!savedSession) {
-      console.error('No user session found')
-      return
+
+    if (savedSession) {
+      try {
+        const parsed = JSON.parse(savedSession)
+        userId = parsed.user_id
+      } catch (e) {
+        console.error('Error parsing session:', e)
+      }
     }
 
-    let userId: string | null = null
-    try {
-      const parsed = JSON.parse(savedSession)
-      userId = parsed.user_id
-    } catch (e) {
-      console.error('Error parsing session:', e)
-      return
+    // Fallback to Supabase auth if needed
+    if (!userId) {
+      const { data: { user } } = await supabase.auth.getUser()
+      userId = user?.id || null
     }
 
     if (!userId) {
@@ -271,15 +274,28 @@ export async function createLeadUpdateTimelineEvent(
       return
     }
 
-    // Get current user from session
+    // Get current user from session or Supabase auth
+    let userId: string | null = null
     const savedSession = localStorage.getItem('user_session')
-    if (!savedSession) {
-      console.error('No user session found')
-      return
+
+    if (savedSession) {
+      try {
+        const parsed = JSON.parse(savedSession)
+        userId = parsed.user_id
+      } catch (e) {
+        console.error('Error parsing session:', e)
+      }
     }
 
-    const parsed = JSON.parse(savedSession)
-    const userId = parsed.user_id
+    if (!userId) {
+      const { data: { user } } = await supabase.auth.getUser()
+      userId = user?.id || null
+    }
+
+    if (!userId) {
+      console.error('No user ID found')
+      return
+    }
 
     // Get user details
     const { data: profile } = await supabase

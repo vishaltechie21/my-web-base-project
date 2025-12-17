@@ -19,6 +19,7 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
   const [callLogs, setCallLogs] = useState<TataTeleCallLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [playingRecordingId, setPlayingRecordingId] = useState<string | null>(null);
   const navigate = useNavigate();
 
   const handleNavigateToCallDetails = (callId: string) => {
@@ -40,8 +41,9 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
     }
   };
 
-  const handleRecordingLinkClick = (event: MouseEvent<HTMLAnchorElement>) => {
+  const handlePlayRecording = (event: MouseEvent<HTMLButtonElement>, callId: string) => {
     event.stopPropagation();
+    setPlayingRecordingId(playingRecordingId === callId ? null : callId);
   };
 
   const normalizePhoneNumber = useCallback((phone: string | null | undefined): string => {
@@ -232,27 +234,23 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
                 </div>
               </div>
 
-              <div className="grid grid-cols-3 gap-4 text-sm">
-                <div>
+              <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm mt-2">
+                <div className="flex items-center">
                   <span className="text-neutral-500">Duration:</span>
-                  <span className="ml-2 font-medium">{tataTeleAPI.formatCallDuration(call.call_duration)}</span>
+                  <span className="ml-1 font-medium">{tataTeleAPI.formatCallDuration(call.call_duration)}</span>
                 </div>
-                <div>
+                <div className="flex items-center">
                   <span className="text-neutral-500">Phone:</span>
-                  <span className="ml-2 font-medium">
+                  <span className="ml-1 font-medium truncate max-w-[120px]">
                     {call.call_type === 'inbound' ? call.caller_number : call.called_number}
                   </span>
-                </div>
-                <div>
-                  <span className="text-neutral-500">Direction:</span>
-                  <span className="ml-2 font-medium capitalize">{call.call_type}</span>
                 </div>
               </div>
 
               {call.call_outcome && (
-                <div className="mt-2">
+                <div className="mt-2 flex items-center">
                   <span className="text-neutral-500 text-sm">Outcome:</span>
-                  <span className={`ml-2 inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${tataTeleAPI.getCallOutcomeColor(call.call_outcome)}`}>
+                  <span className={`ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${tataTeleAPI.getCallOutcomeColor(call.call_outcome)}`}>
                     {call.call_outcome}
                   </span>
                 </div>
@@ -261,22 +259,34 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
               {call.notes && (
                 <div className="mt-2">
                   <span className="text-neutral-500 text-sm">Notes:</span>
-                  <p className="text-sm text-neutral-700 mt-1">{call.notes}</p>
+                  <p className="text-sm text-neutral-700 mt-1 line-clamp-2">{call.notes}</p>
                 </div>
               )}
 
               {call.recording_url && (
-                <div className="mt-2">
-                  <a
-                    href={call.recording_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={handleRecordingLinkClick}
-                    className="text-primary hover:text-primary-dark text-sm cursor-pointer"
+                <div className="mt-3" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    type="button"
+                    onClick={(e) => handlePlayRecording(e, call.id)}
+                    className="inline-flex items-center text-primary hover:text-primary-dark text-sm font-medium"
                   >
-                    <i className="fas fa-play mr-1"></i>
-                    Listen to Recording
-                  </a>
+                    <i className={`fas ${playingRecordingId === call.id ? 'fa-pause' : 'fa-play'} mr-1`}></i>
+                    {playingRecordingId === call.id ? 'Pause' : 'Play Recording'}
+                  </button>
+                  {playingRecordingId === call.id && (
+                    <div className="mt-2">
+                      <audio
+                        controls
+                        autoPlay
+                        className="w-full h-10"
+                        onEnded={() => setPlayingRecordingId(null)}
+                      >
+                        <source src={call.recording_url} type="audio/mpeg" />
+                        <source src={call.recording_url} type="audio/wav" />
+                        Your browser does not support the audio element.
+                      </audio>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

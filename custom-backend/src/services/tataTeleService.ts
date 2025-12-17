@@ -132,13 +132,14 @@ export class TataTeleService {
       // First, get agents with current_call_id set
       const { data: busyAgents, error: busyError } = await supabase
         .from('users')
-        .select('id, current_call_id')
+        .select('id, name, current_call_id')
         .eq('organization_id', organizationId)
         .eq('role', 'agent')
         .not('current_call_id', 'is', null);
 
       if (!busyError && busyAgents && busyAgents.length > 0) {
-        console.log(`🔍 [TataTeleService] Found ${busyAgents.length} agents with current_call_id set, checking if calls are still active...`);
+        console.log(`🔍 [TataTeleService] Found ${busyAgents.length} busy agents with current_call_id set:`);
+        busyAgents.forEach(a => console.log(`   - Agent ${a.name} (${a.id}): call_id = ${a.current_call_id}`));
 
         // Check if these calls are actually completed/ended
         for (const agent of busyAgents) {
@@ -148,31 +149,58 @@ export class TataTeleService {
             .eq('smartflo_call_id', agent.current_call_id)
             .single();
 
+          console.log(`🔍 [TataTeleService] Checking call ${agent.current_call_id} for agent ${agent.name}:`, {
+            found: !!callLog,
+            status: callLog?.call_status,
+            endTime: callLog?.call_end_time,
+            createdAt: callLog?.created_at,
+            error: logError?.message
+          });
+
           // Auto-clear conditions:
           // 1. Call log doesn't exist
           // 2. Call has ended (completed/failed/busy/no_answer/missed)
           // 3. Call has end_stamp (means webhook sent end event)
-          // 4. Call is older than 5 minutes (webhook likely failed)
+          // 4. Call is older than 2 minutes (webhook likely failed)
           const hasEnded = callLog && callLog.call_status &&
             ['completed', 'failed', 'busy', 'no_answer', 'missed'].includes(callLog.call_status);
 
           const hasEndTime = callLog && callLog.call_end_time;
 
-          const isOld = callLog && callLog.created_at &&
-            (Date.now() - new Date(callLog.created_at).getTime() > 5 * 60 * 1000);
+          const callAge = callLog && callLog.created_at
+            ? Date.now() - new Date(callLog.created_at).getTime()
+            : 0;
+          const isOld = callAge > 2 * 60 * 1000; // 2 minutes timeout (reduced for faster recovery)
 
           const shouldClear = !callLog || hasEnded || hasEndTime || isOld;
 
+          console.log(`🔍 [TataTeleService] Agent ${agent.name} clear decision:`, {
+            noCallLog: !callLog,
+            hasEnded,
+            hasEndTime,
+            isOld,
+            callAgeSeconds: Math.round(callAge / 1000),
+            shouldClear
+          });
+
           if (shouldClear) {
-            console.log(`🧹 [TataTeleService] Auto-clearing stale current_call_id for agent ${agent.id}: ${agent.current_call_id}`, {
-              hasEnded, hasEndTime, isOld, status: callLog?.call_status
-            });
-            await supabase
+            console.log(`🧹 [TataTeleService] AUTO-CLEARING stale current_call_id for agent ${agent.name} (${agent.id}): ${agent.current_call_id}`);
+            const { error: clearError } = await supabase
               .from('users')
               .update({ current_call_id: null })
               .eq('id', agent.id);
+            
+            if (clearError) {
+              console.error(`❌ [TataTeleService] Failed to clear agent ${agent.name}:`, clearError);
+            } else {
+              console.log(`✅ [TataTeleService] Successfully cleared agent ${agent.name}`);
+            }
+          } else {
+            console.log(`⏳ [TataTeleService] Agent ${agent.name} still on active call (${Math.round(callAge / 1000)}s old)`);
           }
         }
+      } else {
+        console.log(`✅ [TataTeleService] No busy agents found`);
       }
 
       // Now fetch available agents
@@ -387,17 +415,84 @@ export class TataTeleService {
         current_call_id: agentData.current_call_id
       });
 
-      if (!agentData.is_available_for_calls || agentData.current_call_id) {
-        console.error('❌ [TataTeleService] Agent not available:', {
-          is_available_for_calls: agentData.is_available_for_calls,
-          current_call_id: agentData.current_call_id
-        });
+      // Check if agent is available
+      if (!agentData.is_available_for_calls) {
+        console.error('❌ [TataTeleService] Agent is_available_for_calls is false');
         return {
           success: false,
           callId: '',
           message: 'Agent is not available for calls',
           error: 'AGENT_NOT_AVAILABLE'
         };
+      }
+
+      // If agent has a current_call_id, check if that call is actually still active
+      if (agentData.current_call_id) {
+        console.log(`🔍 [TataTeleService] Agent has current_call_id: ${agentData.current_call_id}, checking if call is still active...`);
+        
+        const { data: existingCall } = await supabase
+          .from('call_logs')
+          .select('call_status, call_end_time, created_at')
+          .eq('smartflo_call_id', agentData.current_call_id)
+          .single();
+
+        const callAge = existingCall?.created_at 
+          ? Date.now() - new Date(existingCall.created_at).getTime() 
+          : Infinity;
+
+        // Auto-clear conditions for stale calls:
+        // 1. Call log doesn't exist (orphaned call_id)
+        // 2. Call has ended status
+        // 3. Call has end_time set
+        // 4. Call is older than 90 seconds (likely webhook was missed)
+        const hasEnded = existingCall && existingCall.call_status &&
+          ['completed', 'failed', 'busy', 'no_answer', 'missed'].includes(existingCall.call_status);
+        const hasEndTime = existingCall && existingCall.call_end_time;
+        const isStale = callAge > 90 * 1000; // 90 seconds - most calls either connect or fail by then
+
+        console.log(`🔍 [TataTeleService] Call check result:`, {
+          found: !!existingCall,
+          status: existingCall?.call_status,
+          endTime: existingCall?.call_end_time,
+          ageSeconds: Math.round(callAge / 1000),
+          hasEnded,
+          hasEndTime,
+          isStale
+        });
+
+        if (!existingCall || hasEnded || hasEndTime || isStale) {
+          // Clear the stale current_call_id and allow the new call
+          console.log(`🧹 [TataTeleService] Clearing stale current_call_id for agent ${agentData.name} (was: ${agentData.current_call_id})`);
+          await supabase
+            .from('users')
+            .update({ current_call_id: null })
+            .eq('id', agentData.id);
+          
+          // Also update the call log if it exists and is still "initiated"
+          if (existingCall && existingCall.call_status === 'initiated') {
+            console.log(`🔄 [TataTeleService] Marking orphaned call as 'no_answer'`);
+            await supabase
+              .from('call_logs')
+              .update({ 
+                call_status: 'no_answer',
+                call_end_time: new Date().toISOString()
+              })
+              .eq('smartflo_call_id', agentData.current_call_id);
+          }
+        } else {
+          // Call is genuinely still in progress
+          console.error('❌ [TataTeleService] Agent is on an active call:', {
+            current_call_id: agentData.current_call_id,
+            call_status: existingCall?.call_status,
+            ageSeconds: Math.round(callAge / 1000)
+          });
+          return {
+            success: false,
+            callId: '',
+            message: 'Agent is currently on another call. Please wait for the call to complete.',
+            error: 'AGENT_ON_CALL'
+          };
+        }
       }
 
       // Generate temporary internal call ID (will be replaced if Tata Tele returns official UUID)
@@ -581,28 +676,44 @@ export class TataTeleService {
 
       // Determine call status
       let callStatus: CallLog['call_status'] = 'initiated';
-        // Normalize identifier (webhooks may send uuid or ref_id)
+      // Normalize identifier (webhooks may send uuid or ref_id)
       const callIdentifier = (payload as any).uuid ?? (payload as any).call_id ?? (payload as any).ref_id ?? null;
 
-      // ----- existing logic -----
-        // Map Tata Tele fields to our internal statuses
-      if (payload.call_status === 'answered') {
+      console.log('🔍 [Webhook] Processing call identifier:', callIdentifier);
+      console.log('🔍 [Webhook] Call type:', callType);
+      console.log('🔍 [Webhook] Raw call_status:', payload.call_status);
+      console.log('🔍 [Webhook] Raw hangup_cause:', payload.hangup_cause);
+      console.log('🔍 [Webhook] Raw call_connected:', payload.call_connected);
+
+      // Map Tata Tele fields to our internal statuses
+      // Handle various call_status values from Tata Tele
+      const callStatusLower = (payload.call_status || '').toLowerCase();
+      const hangupCauseLower = (payload.hangup_cause || '').toLowerCase();
+
+      if (callStatusLower === 'answered' || payload.call_connected === true) {
         callStatus = 'answered';
-      } else if (payload.call_status === 'completed' || payload.call_status === 'hangup') {
-        // Smartflo sends call_status="hangup" for normal hang-ups
+      } else if (callStatusLower === 'completed' || callStatusLower === 'hangup' || callStatusLower === 'normal_clearing') {
+        // Smartflo sends call_status="hangup" or "NORMAL_CLEARING" for normal hang-ups
         callStatus = 'completed';
-      } else if (payload.hangup_cause === 'NO_ANSWER') {
+      } else if (hangupCauseLower === 'no_answer' || hangupCauseLower === 'originator_cancel') {
         callStatus = 'no_answer';
-      } else if (payload.hangup_cause === 'BUSY') {
+      } else if (hangupCauseLower === 'busy' || hangupCauseLower === 'user_busy') {
         callStatus = 'busy';
-      } else if (payload.hangup_cause === 'CALL_REJECTED') {
+      } else if (hangupCauseLower === 'call_rejected' || hangupCauseLower === 'user_not_registered') {
         callStatus = 'failed';
-      } else if (payload.call_status === 'missed' || payload.hangup_cause === 'MISSED') {
+      } else if (callStatusLower === 'missed' || hangupCauseLower === 'missed') {
         callStatus = 'missed';
+      } else if (callStatusLower === 'ringing') {
+        callStatus = 'ringing';
+      }
+
+      // If call_connected is explicitly true but status not set, mark as answered
+      if (payload.call_connected === true && callStatus === 'initiated') {
+        callStatus = 'answered';
       }
 
       // If Smartflo provides end_stamp, we can safely mark as completed even if call_status is blank
-      if (!payload.call_status && payload.end_stamp) {
+      if (!payload.call_status && payload.end_stamp && callStatus === 'initiated') {
         callStatus = 'completed';
       }
 
@@ -781,6 +892,7 @@ export class TataTeleService {
         // Store complete webhook metadata as JSONB for all fields
         webhook_metadata: {
           uuid: callIdentifier,
+          ref_id: payload.ref_id,
           call_to_number: payload.call_to_number,
           caller_id_number: payload.caller_id_number,
           start_stamp: payload.start_stamp,
@@ -798,6 +910,7 @@ export class TataTeleService {
           call_flow: payload.call_flow,
           broadcast_lead_fields: payload.broadcast_lead_fields,
           recording_url: payload.recording_url,
+          recording_name: payload.recording_name,
           call_status: payload.call_status,
           call_id: payload.call_id,
           outbound_sec: payload.outbound_sec,

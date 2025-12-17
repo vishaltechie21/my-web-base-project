@@ -248,7 +248,7 @@ export default function LeadProfile() {
     // This matches the same pattern used for sidebar disable in AppLayout
     useEffect(() => {
         const isAnyEditing = isEditing || editingFieldsCount > 0 || isTimelineNoteEditing
-        
+
         if (isAnyEditing) {
             // Set form active for edit mode
             setFormType('edit')
@@ -261,7 +261,7 @@ export default function LeadProfile() {
             setHasUserInteracted(false)
         }
     }, [isEditing, editingFieldsCount, editingFieldsKey, isTimelineNoteEditing, setIsFormActive, setFormType, setHasUserInteracted])
-    
+
     // Additional safety: ensure FormContext is cleared when component is not editing
     // This prevents blur from persisting after multiple edit/cancel cycles
     useEffect(() => {
@@ -871,7 +871,7 @@ export default function LeadProfile() {
         // Also cancel any individual field edits when global edit is cancelled
         setEditingFields(new Set())
         setIndividualFieldValues({})
-        
+
         // Clear form context immediately - useEffect will also handle this
         setIsFormActive(false)
         setFormType(null)
@@ -958,7 +958,7 @@ export default function LeadProfile() {
 
             if (editingFieldWithChanges && handleCancelIndividualEditRef.current) {
                 handleCancelIndividualEditRef.current(editingFieldWithChanges)
-                
+
                 // Always navigate to leads list page when discarding (same behavior for browser back and page back button)
                 // This ensures browser back discard goes to leads list, not just one step back
                 navigate('/organization/leads?status=all', options)
@@ -968,7 +968,7 @@ export default function LeadProfile() {
 
             if (isGlobalEditing && handleCancelEditRef.current) {
                 handleCancelEditRef.current()
-                
+
                 // Always navigate to leads list page when discarding (same behavior for browser back and page back button)
                 // This ensures browser back discard goes to leads list, not just one step back
                 navigate('/organization/leads?status=all', options)
@@ -1013,7 +1013,7 @@ export default function LeadProfile() {
     })
 
     // Use navigation guard to handle browser back button when editing fields
-    
+
     useNavigationGuard('Please save or cancel your changes before navigating away.')
 
     // Intercept navigation clicks (React Router NavLink and regular links) and top action buttons
@@ -2214,8 +2214,8 @@ export default function LeadProfile() {
                                 placeholder="9876543210"
                                 title={digits}
                                 className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${formErrors[fieldName]
-                                        ? 'border-error focus:ring-error focus:border-error'
-                                        : 'border-neutral-300'
+                                    ? 'border-error focus:ring-error focus:border-error'
+                                    : 'border-neutral-300'
                                     }`}
                                 aria-invalid={!!formErrors[fieldName]}
                                 aria-describedby={formErrors[fieldName] ? `${fieldName}-error` : undefined}
@@ -2272,8 +2272,8 @@ export default function LeadProfile() {
                         }}
                         title={(formData[fieldName] as string) || ''}
                         className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${hasError
-                                ? 'border-error focus:ring-error focus:border-error'
-                                : 'border-neutral-300'
+                            ? 'border-error focus:ring-error focus:border-error'
+                            : 'border-neutral-300'
                             }`}
                         maxLength={isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)}
                         inputMode={isPostalField ? 'numeric' : undefined}
@@ -2621,6 +2621,82 @@ export default function LeadProfile() {
         )
     }
 
+    const handleDeleteLead = async () => {
+        if (!lead || !profile || profile.role !== 'administrator') return
+
+        const result = await Swal.fire({
+            title: 'Delete Lead?',
+            text: "You are about to permanently delete this lead. This action cannot be undone.",
+            icon: 'warning',
+            showCancelButton: true,
+            confirmButtonColor: '#d3322f',
+            cancelButtonColor: '#3085d6',
+            confirmButtonText: 'Yes, delete it!'
+        })
+
+        if (result.isConfirmed) {
+            try {
+                // Delete related records first to avoid foreign key constraints
+                // 1. Delete call logs
+                const { error: callLogsError } = await supabase
+                    .from('call_logs')
+                    .delete()
+                    .eq('lead_id', lead.id)
+
+                if (callLogsError) {
+                    console.error('Error deleting call logs:', callLogsError)
+                    throw new Error('Failed to delete related call logs')
+                }
+
+                // 2. Delete timeline events (and presumably cascading notes)
+                const { error: timelineError } = await supabase
+                    .from('timeline_events')
+                    .delete()
+                    .eq('lead_id', lead.id)
+
+                if (timelineError) {
+                    console.error('Error deleting timeline events:', timelineError)
+                    throw new Error('Failed to delete related timeline events')
+                }
+
+                // 3. Delete tasks
+                const { error: tasksError } = await supabase
+                    .from('tasks')
+                    .delete()
+                    .eq('lead_id', lead.id)
+
+                // Ignore task error if table doesn't have lead_id or other issue, as call_logs is the primary blocker reported
+                if (tasksError) {
+                    console.log('Note: Error deleting tasks (might not be linked or exist):', tasksError)
+                }
+
+                // 4. Finally delete the lead
+                const { error } = await supabase
+                    .from('leads')
+                    .delete()
+                    .eq('id', lead.id)
+
+                if (error) {
+                    throw error
+                }
+
+                await Swal.fire(
+                    'Deleted!',
+                    'The lead has been deleted.',
+                    'success'
+                )
+                navigate('/leads')
+            } catch (error) {
+                console.error('Error deleting lead:', error)
+                await Swal.fire(
+                    'Error!',
+                    'Failed to delete the lead.',
+                    'error'
+                )
+            }
+        }
+    }
+
     return (
         <div className="mx-auto w-full max-w-7xl">
             <LeadProfileHeader
@@ -2641,6 +2717,7 @@ export default function LeadProfile() {
                 onNavigateToWhatsapp={(phoneNumber: string) => navigate(`/lead_whatsapp/${encodeURIComponent(phoneNumber)}`)}
                 onInitiateStatusChange={(change: { oldStatus: string; newStatus: string }) => setPendingStatusChange(change)}
                 onToggleStatusChangeModal={setShowStatusChangeModal}
+                onDelete={handleDeleteLead}
             />
 
             {/* Lead Owner Information - Collapsible Design */}
