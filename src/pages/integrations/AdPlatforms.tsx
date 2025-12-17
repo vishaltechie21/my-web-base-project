@@ -54,6 +54,8 @@ export default function AdPlatforms() {
   } | null>(null);
   const [showHousingModal, setShowHousingModal] = useState(false);
   const [show99acresModal, setShow99acresModal] = useState(false);
+  const [showNoBrokerModal, setShowNoBrokerModal] = useState(false);
+  const [showMagicBricksModal, setShowMagicBricksModal] = useState(false);
   const [editingHousingConfig, setEditingHousingConfig] = useState<HousingConfig | null>(null);
 
   // Load ad accounts and housing configs
@@ -566,6 +568,82 @@ export default function AdPlatforms() {
             </button>
           </div>
 
+          {/* NoBroker */}
+          <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
+            <div className="flex items-start mb-4">
+              <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-neutral-100">
+                <i className="fas fa-building text-primary text-2xl"></i>
+              </div>
+              <div className="flex-1">
+                <h3 className="text-xl font-semibold text-neutral-900 mb-1">NoBroker</h3>
+                <p className="text-neutral-600 text-sm">
+                  Import leads from NoBroker platform
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3 mb-6">
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Property inquiry leads</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Property listing data</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Customer contact information</span>
+              </div>
+            </div>
+
+            <button
+              disabled
+              className="w-full bg-neutral-300 text-neutral-500 px-4 py-3 rounded-lg cursor-not-allowed font-medium flex items-center justify-center"
+            >
+              <i className="fas fa-clock mr-2"></i>
+              Coming Soon
+            </button>
+          </div>
+
+          {/* MagicBricks */}
+          <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
+            <div className="flex items-start mb-4">
+              <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-neutral-100">
+                <i className="fas fa-building text-primary text-2xl"></i>
+              </div>
+              <div className="flex-1">
+                <h3 className="text-xl font-semibold text-neutral-900 mb-1">MagicBricks</h3>
+                <p className="text-neutral-600 text-sm">
+                  Import leads from MagicBricks platform
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3 mb-6">
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Property inquiry leads</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Property listing data</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Customer contact information</span>
+              </div>
+            </div>
+
+            <button
+              disabled
+              className="w-full bg-neutral-300 text-neutral-500 px-4 py-3 rounded-lg cursor-not-allowed font-medium flex items-center justify-center"
+            >
+              <i className="fas fa-clock mr-2"></i>
+              Coming Soon
+            </button>
+          </div>
+
           {/* LinkedIn Ads */}
           <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-6 shadow-sm">
             <div className="flex items-start mb-4">
@@ -726,7 +804,7 @@ export default function AdPlatforms() {
                     </tr>
                   ))}
 
-                  {/* Housing.com/99acres Configs */}
+                  {/* Housing.com/99acres/NoBroker/MagicBricks Configs */}
                   {housingConfigs.map((config) => (
                     <tr key={config.id}>
                       <td className="px-6 py-4 whitespace-nowrap">
@@ -735,6 +813,10 @@ export default function AdPlatforms() {
                             <img src="/housing-logo.png" alt="Housing.com" className="w-6 h-6 mr-2 object-contain" />
                           ) : config.platform_name === '99acres' ? (
                             <img src="/99acres-logo.png" alt="99acres" className="w-6 h-6 mr-2 object-contain" />
+                          ) : config.platform_name === 'NoBroker' ? (
+                            <i className="fas fa-building text-lg mr-2 text-primary"></i>
+                          ) : config.platform_name === 'MagicBricks' ? (
+                            <i className="fas fa-building text-lg mr-2 text-primary"></i>
                           ) : (
                             <i className="fas fa-building text-lg mr-2 text-primary"></i>
                           )}
@@ -766,7 +848,17 @@ export default function AdPlatforms() {
                           <button
                             onClick={() => {
                               setEditingHousingConfig(config);
-                              setShowHousingModal(true);
+                              if (config.platform_name === 'Housing.com') {
+                                setShowHousingModal(true);
+                              } else if (config.platform_name === '99acres') {
+                                setShow99acresModal(true);
+                              } else if (config.platform_name === 'NoBroker') {
+                                setShowNoBrokerModal(true);
+                              } else if (config.platform_name === 'MagicBricks') {
+                                setShowMagicBricksModal(true);
+                              } else {
+                                setShowHousingModal(true);
+                              }
                             }}
                             className="text-primary hover:text-primary-dark"
                             title="Edit Configuration"
@@ -838,10 +930,69 @@ export default function AdPlatforms() {
           onClose={() => setShow99acresModal(false)}
           onSave={() => {
             // Reload data if needed
+            loadHousingConfigs();
             loadAdAccounts();
           }}
           organizationToken={user?.organization_token || user?.organization_token_inherited || ''}
           platformName="99acres"
+          platform={editingHousingConfig ? {
+            id: editingHousingConfig.id,
+            platform_name: editingHousingConfig.platform_name,
+            platform_url: editingHousingConfig.platform_url,
+            rule_id: editingHousingConfig.rule_id,
+            encryption_key: editingHousingConfig.encryption_key,
+            profile_id: editingHousingConfig.profile_id,
+          } : null}
+        />
+      )}
+
+      {/* NoBroker Configuration Modal */}
+      {showNoBrokerModal && (
+        <PlatformConfigModal
+          isOpen={showNoBrokerModal}
+          onClose={() => {
+            setShowNoBrokerModal(false);
+            setEditingHousingConfig(null);
+          }}
+          onSave={() => {
+            loadHousingConfigs();
+            loadAdAccounts();
+          }}
+          organizationToken={user?.organization_token || user?.organization_token_inherited || ''}
+          platformName="NoBroker"
+          platform={editingHousingConfig ? {
+            id: editingHousingConfig.id,
+            platform_name: editingHousingConfig.platform_name,
+            platform_url: editingHousingConfig.platform_url,
+            rule_id: editingHousingConfig.rule_id,
+            encryption_key: editingHousingConfig.encryption_key,
+            profile_id: editingHousingConfig.profile_id,
+          } : null}
+        />
+      )}
+
+      {/* MagicBricks Configuration Modal */}
+      {showMagicBricksModal && (
+        <PlatformConfigModal
+          isOpen={showMagicBricksModal}
+          onClose={() => {
+            setShowMagicBricksModal(false);
+            setEditingHousingConfig(null);
+          }}
+          onSave={() => {
+            loadHousingConfigs();
+            loadAdAccounts();
+          }}
+          organizationToken={user?.organization_token || user?.organization_token_inherited || ''}
+          platformName="MagicBricks"
+          platform={editingHousingConfig ? {
+            id: editingHousingConfig.id,
+            platform_name: editingHousingConfig.platform_name,
+            platform_url: editingHousingConfig.platform_url,
+            rule_id: editingHousingConfig.rule_id,
+            encryption_key: editingHousingConfig.encryption_key,
+            profile_id: editingHousingConfig.profile_id,
+          } : null}
         />
       )}
     </div>
