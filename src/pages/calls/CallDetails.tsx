@@ -493,25 +493,9 @@ export default function CallDetails() {
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
           {/* Call Details */}
           <div className="space-y-4">
+
             
-            {callDetails.webhook_metadata?.call_status && (
-              <div>
-                <label className="block text-sm font-semibold text-neutral-700 mb-1">Call Status</label>
-                <p className="text-sm text-neutral-800 capitalize">{renderWebhookValue(callDetails.webhook_metadata.call_status)}</p>
-              </div>
-            )}
-            {callDetails.webhook_metadata?.call_connected !== undefined && (
-              <div>
-                <label className="block text-sm font-semibold text-neutral-700 mb-1">Call Connected</label>
-                <p className="text-sm text-neutral-800">
-                  {callDetails.webhook_metadata.call_connected ? (
-                    <span className="text-success ">Yes</span>
-                  ) : (
-                    <span className="text-error">No</span>
-                  )}
-                </p>
-              </div>
-            )}
+            
 
             <div>
 
@@ -559,14 +543,50 @@ export default function CallDetails() {
               </label>
               <p className="text-lg text-neutral-800 capitalize">{callDetails.call_type}</p>
             </div>
+
+            {callDetails.webhook_metadata?.outbound_sec !== undefined && (
+              <div>
+                <label className="block text-sm font-semibold text-neutral-700 mb-1">
+                  <i className="fas fa-arrow-right text-primary mr-2"></i>
+                  Outbound Duration
+                </label>
+                <p className="text-lg text-neutral-800">{callDetails.webhook_metadata.outbound_sec}s</p>
+              </div>
+            )}
+
+            {callDetails.webhook_metadata?.digits_dialed && !isPlaceholder(callDetails.webhook_metadata.digits_dialed) && (
+              <div>
+                <label className="block text-sm font-semibold text-neutral-700 mb-1">
+                  <i className="fas fa-hashtag text-primary mr-2"></i>
+                  Digits Dialed
+                </label>
+                <p className="text-lg font-mono text-neutral-800">{renderWebhookValue(callDetails.webhook_metadata.digits_dialed)}</p>
+              </div>
+            )}
+
+            {callDetails.webhook_metadata?.customer_number_with_prefix && !isPlaceholder(callDetails.webhook_metadata.customer_number_with_prefix) && (
+              <div>
+                <label className="block text-sm font-semibold text-neutral-700 mb-1">
+                  <i className="fas fa-phone text-primary mr-2"></i>
+                  Customer Number
+                </label>
+                <p className="text-lg font-mono text-neutral-800">{renderWebhookValue(callDetails.webhook_metadata.customer_number_with_prefix)}</p>
+              </div>
+            )}
+
+            {callDetails.webhook_metadata?.billing_circle && !isPlaceholder(callDetails.webhook_metadata.billing_circle) && (
+              <div>
+                <label className="block text-sm font-semibold text-neutral-700 mb-1">
+                  <i className="fas fa-map-marker-alt text-primary mr-2"></i>
+                  Billing Circle
+                </label>
+                <p className="text-lg text-neutral-800">{formatBillingCircle(callDetails.webhook_metadata.billing_circle)}</p>
+              </div>
+            )}
           </div>
 
           {/* Timing Information */}
           <div className="space-y-4">
-            
-
-
-
             <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1">
                 <i className="fas fa-play text-primary mr-2"></i>
@@ -574,6 +594,16 @@ export default function CallDetails() {
               </label>
               <p className="text-lg text-neutral-800">{formatDateTime(callDetails.call_start_time)}</p>
             </div>
+
+            {callDetails.webhook_metadata?.answer_stamp && !isPlaceholder(callDetails.webhook_metadata.answer_stamp) && (
+              <div>
+                <label className="block text-sm font-semibold text-neutral-700 mb-1">
+                  <i className="fas fa-phone-volume text-primary mr-2"></i>
+                  Answer Time
+                </label>
+                <p className="text-lg text-neutral-800">{renderWebhookValue(callDetails.webhook_metadata.answer_stamp)}</p>
+              </div>
+            )}
 
             <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1">
@@ -584,6 +614,26 @@ export default function CallDetails() {
                 {callDetails.call_end_time ? formatDateTime(callDetails.call_end_time) : 'N/A'}
               </p>
             </div>
+
+            {callDetails.webhook_metadata?.agent_ring_time !== undefined && (
+              <div>
+                <label className="block text-sm font-semibold text-neutral-700 mb-1">
+                  <i className="fas fa-bell text-primary mr-2"></i>
+                  Agent Ring Time
+                </label>
+                <p className="text-lg text-neutral-800">{callDetails.webhook_metadata.agent_ring_time}s</p>
+              </div>
+            )}
+
+            {callDetails.webhook_metadata?.customer_ring_time !== undefined && !isPlaceholder(callDetails.webhook_metadata.customer_ring_time) && (
+              <div>
+                <label className="block text-sm font-semibold text-neutral-700 mb-1">
+                  <i className="fas fa-bell text-primary mr-2"></i>
+                  Customer Ring Time
+                </label>
+                <p className="text-lg text-neutral-800">{callDetails.webhook_metadata.customer_ring_time}s</p>
+              </div>
+            )}
 
             <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1">
@@ -621,7 +671,7 @@ export default function CallDetails() {
       </div>
 
       {/* Lead Information */}
-      {callDetails.leads && (
+      {(callDetails.leads || callDetails.webhook_metadata?.campaign_name || callDetails.webhook_metadata?.campaign_id || callDetails.webhook_metadata?.broadcast_lead_fields) && (
         <div className="bg-background-secondary rounded-lg shadow-lg border p-6 mb-6">
           <h2 className="text-2xl font-bold text-neutral-800 mb-6">
             <i className="fas fa-user text-primary mr-2"></i>
@@ -629,28 +679,50 @@ export default function CallDetails() {
           </h2>
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            <div>
-              <label className="block text-sm font-semibold text-neutral-700 mb-1">Full Name</label>
-              <p className="text-lg text-neutral-800">{callDetails.leads.full_name}</p>
-            </div>
-            <div>
-              <label className="block text-sm font-semibold text-neutral-700 mb-1">Phone</label>
-              <p className="text-lg font-mono text-neutral-800">{callDetails.leads.phone}</p>
-            </div>
-            <div>
-              <label className="block text-sm font-semibold text-neutral-700 mb-1">Email</label>
-              <p className="text-lg text-neutral-800">{callDetails.leads.email}</p>
-            </div>
-            <div>
-              <label className="block text-sm font-semibold text-neutral-700 mb-1">Lead ID</label>
-              <p className="text-lg font-mono text-neutral-800">{callDetails.leads.id}</p>
-            </div>
+            {callDetails.leads && (
+              <>
+                <div>
+                  <label className="block text-sm font-semibold text-neutral-700 mb-1">Full Name</label>
+                  <p className="text-lg text-neutral-800">{callDetails.leads.full_name}</p>
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-neutral-700 mb-1">Phone</label>
+                  <p className="text-lg font-mono text-neutral-800">{callDetails.leads.phone}</p>
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-neutral-700 mb-1">Email</label>
+                  <p className="text-lg text-neutral-800">{callDetails.leads.email}</p>
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-neutral-700 mb-1">Lead ID</label>
+                  <p className="text-lg font-mono text-neutral-800">{callDetails.leads.id}</p>
+                </div>
+              </>
+            )}
+            {callDetails.webhook_metadata?.campaign_name && !isPlaceholder(callDetails.webhook_metadata.campaign_name) && (
+              <div>
+                <label className="block text-sm font-semibold text-neutral-700 mb-1">Campaign Name</label>
+                <p className="text-lg text-neutral-800">{renderWebhookValue(callDetails.webhook_metadata.campaign_name)}</p>
+              </div>
+            )}
+            {callDetails.webhook_metadata?.campaign_id && !isPlaceholder(callDetails.webhook_metadata.campaign_id) && (
+              <div>
+                <label className="block text-sm font-semibold text-neutral-700 mb-1">Campaign ID</label>
+                <p className="text-lg font-mono text-neutral-800">{renderWebhookValue(callDetails.webhook_metadata.campaign_id)}</p>
+              </div>
+            )}
+            {callDetails.webhook_metadata?.broadcast_lead_fields && !isPlaceholder(callDetails.webhook_metadata.broadcast_lead_fields) && (
+              <div className="md:col-span-2">
+                <label className="block text-sm font-semibold text-neutral-700 mb-1">Broadcast Lead Fields</label>
+                <p className="text-lg text-neutral-800 break-all">{renderWebhookValue(callDetails.webhook_metadata.broadcast_lead_fields)}</p>
+              </div>
+            )}
           </div>
         </div>
       )}
 
       {/* Agent Information */}
-      {(callDetails.users || callDetails.tata_agent_name || callDetails.agent_number || callDetails.agent_id) && (
+      {(callDetails.users || callDetails.tata_agent_name || callDetails.agent_number || callDetails.agent_id || callDetails.webhook_metadata?.answered_agent || callDetails.webhook_metadata?.missed_agent) && (
         <div className="bg-background-secondary rounded-lg shadow-lg border p-6 mb-6">
           <h2 className="text-2xl font-bold text-neutral-800 mb-6">
             <i className="fas fa-user-tie text-primary mr-2"></i>
@@ -661,28 +733,43 @@ export default function CallDetails() {
             <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1">Agent Name</label>
               <p className="text-lg text-neutral-800">
-                {callDetails.users?.name || callDetails.tata_agent_name || 'Unknown'}
+                {(() => {
+                  // Try to get agent name from various sources
+                  if (callDetails.users?.name) return callDetails.users.name;
+                  if (callDetails.tata_agent_name) return callDetails.tata_agent_name;
+                  if (callDetails.webhook_metadata?.answered_agent_name && !isPlaceholder(callDetails.webhook_metadata.answered_agent_name)) {
+                    const parsed = parseJsonSafely(callDetails.webhook_metadata.answered_agent_name);
+                    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
+                      const obj = parsed as Record<string, unknown>;
+                      return obj.agent_name ? String(obj.agent_name).replace(/\+/g, ' ') : String(callDetails.webhook_metadata.answered_agent_name).replace(/\+/g, ' ');
+                    }
+                    return String(callDetails.webhook_metadata.answered_agent_name).replace(/\+/g, ' ');
+                  }
+                  return 'Unknown';
+                })()}
               </p>
             </div>
             <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1">Agent Phone</label>
-              <p className="text-sm font-mono text-neutral-800">{renderWebhookValue(callDetails.webhook_metadata?.call_to_number)}</p>
+              <p className="text-lg font-mono text-neutral-800">
+                {callDetails.users?.phone || callDetails.tata_agent_number ||
+                  (callDetails.webhook_metadata?.answered_agent_number && !isPlaceholder(callDetails.webhook_metadata.answered_agent_number)
+                    ? renderWebhookValue(callDetails.webhook_metadata.answered_agent_number)
+                    : 'N/A')}
+              </p>
             </div>
             <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1">Agent ID</label>
               <p className="text-lg font-mono text-neutral-800">
-                <div>
-                  <div>
-
-                    <p className="text-lg font-mono text-neutral-800">
-                      {getAnsweredAgentId(callDetails.webhook_metadata?.answered_agent)}
-                    </p>
-                  </div>
-
-                </div>
-
+                {callDetails.users?.id || callDetails.agent_id || getAnsweredAgentId(callDetails.webhook_metadata?.answered_agent) || 'N/A'}
               </p>
             </div>
+            {callDetails.webhook_metadata?.missed_agent && !isPlaceholder(callDetails.webhook_metadata.missed_agent) && (
+              <div>
+                <label className="block text-sm font-semibold text-neutral-700 mb-1">Missed Agent</label>
+                <p className="text-lg font-mono text-neutral-800 text-warning">{renderWebhookValue(callDetails.webhook_metadata.missed_agent)}</p>
+              </div>
+            )}
           </div>
         </div>
       )}
@@ -695,351 +782,92 @@ export default function CallDetails() {
         </h2>
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-  <div>
-    <label className="block text-sm font-semibold text-neutral-700 mb-1">
-      Outcome
-    </label>
-    <p className="text-lg text-neutral-800">
-      {callDetails.call_outcome || 'Not specified'}
-    </p>
-  </div>
+          <div>
+            <label className="block text-sm font-semibold text-neutral-700 mb-1">Outcome</label>
+            <p className="text-lg text-neutral-800">{callDetails.call_outcome || 'Not specified'}</p>
+          </div>
 
-  <div>
-    <label className="block text-sm font-semibold text-neutral-700 mb-1">
-      Call Status
-    </label>
-    <p className="text-lg capitalize text-neutral-800">
-      {callDetails.call_status}
-    </p>
-  </div>
+          <div>
+            <label className="block text-sm font-semibold text-neutral-700 mb-1">Call Status</label>
+            <p className="text-lg capitalize text-neutral-800">{callDetails.call_status}</p>
+          </div>
 
-  {callDetails.webhook_metadata?.call_connected !== undefined && (
-    <div>
-      <label className="block text-sm font-semibold text-neutral-700 mb-1">
-        Call Connected
-      </label>
-      <p className="text-lg text-neutral-800">
-        {callDetails.webhook_metadata.call_connected ? 'Yes' : 'No'}
-      </p>
-    </div>
-  )}
+          {callDetails.webhook_metadata?.hangup_cause && !isPlaceholder(callDetails.webhook_metadata.hangup_cause) && (
+            <div>
+              <label className="block text-sm font-semibold text-neutral-700 mb-1">Hangup Cause</label>
+              <p className="text-lg text-neutral-800">{renderWebhookValue(callDetails.webhook_metadata.hangup_cause)}</p>
+            </div>
+          )}
 
-  {callDetails.webhook_metadata?.billsec !== undefined && (
-    <div>
-      <label className="block text-sm font-semibold text-neutral-700 mb-1">
-        Talk Time
-      </label>
-      <p className="text-lg text-neutral-800">
-        {callDetails.webhook_metadata.billsec} sec
-      </p>
-    </div>
-  )}
+          {callDetails.webhook_metadata?.call_connected !== undefined && (
+            <div>
+              <label className="block text-sm font-semibold text-neutral-700 mb-1">Call Connected</label>
+              <p className="text-lg text-neutral-800">
+                {callDetails.webhook_metadata.call_connected ? (
+                  <span className="text-success font-semibold">Yes</span>
+                ) : (
+                  <span className="text-error font-semibold">No</span>
+                )}
+              </p>
+            </div>
+          )}
 
-  <div className="md:col-span-2">
-    <label className="block text-sm font-semibold text-neutral-700 mb-1">
-      Notes
-    </label>
-    <p className="text-lg text-neutral-800">
-      {callDetails.notes || 'No notes available'}
-    </p>
-  </div>
-</div>
+          {callDetails.webhook_metadata?.billsec !== undefined && (
+            <div>
+              <label className="block text-sm font-semibold text-neutral-700 mb-1">Talk Time (Billable)</label>
+              <p className="text-lg text-neutral-800">{callDetails.webhook_metadata.billsec} sec</p>
+            </div>
+          )}
 
+          {callDetails.webhook_metadata?.reason_key && !isPlaceholder(callDetails.webhook_metadata.reason_key) && (
+            <div>
+              <label className="block text-sm font-semibold text-neutral-700 mb-1">Reason</label>
+              <p className="text-lg text-neutral-800">{renderWebhookValue(callDetails.webhook_metadata.reason_key)}</p>
+            </div>
+          )}
+
+          <div className="md:col-span-2">
+            <label className="block text-sm font-semibold text-neutral-700 mb-1">Notes</label>
+            <p className="text-lg text-neutral-800">{callDetails.notes || 'No notes available'}</p>
+          </div>
+
+          {callDetails.webhook_metadata?.aws_call_recording_identifier && !isPlaceholder(callDetails.webhook_metadata.aws_call_recording_identifier) && (
+            <div className="md:col-span-2">
+              <label className="block text-sm font-semibold text-neutral-700 mb-1">AWS Recording Identifier</label>
+              <p className="text-lg font-mono text-neutral-800 break-all">{renderWebhookValue(callDetails.webhook_metadata.aws_call_recording_identifier)}</p>
+            </div>
+          )}
+
+          {callDetails.webhook_metadata?.call_flow && !isPlaceholder(callDetails.webhook_metadata.call_flow) && (
+            <div className="md:col-span-2">
+              <label className="block text-sm font-semibold text-neutral-700 mb-1">Call Flow</label>
+              <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200 max-h-96 overflow-y-auto">
+                {formatCallFlow(callDetails.webhook_metadata.call_flow)}
+              </div>
+            </div>
+          )}
+        </div>
       </div>
-      
 
-      {/* Webhook Metadata - Complete Call Data */}
+
+      {/* Raw Webhook JSON for Verification */}
       {callDetails.webhook_metadata && (
         <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
-          <h2 className="text-2xl font-bold text-neutral-800 mb-6 flex items-center">
-            <i className="fas fa-database text-primary mr-2"></i>
-            Complete Webhook Data
-          </h2>
-
-          <div className="space-y-4">
-            {/* Basic Call Information */}
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-              {callDetails.webhook_metadata.uuid && (
-                <div>
-                  <label className="block text-xs font-semibold text-neutral-600 mb-1">UUID </label>
-                  <p className="text-sm font-mono text-neutral-800 break-all">{renderWebhookValue(callDetails.webhook_metadata.uuid)}</p>
-                </div>
-              )}
-              {callDetails.webhook_metadata.call_id && (
-                <div>
-                  <label className="block text-xs font-semibold text-neutral-600 mb-1">Call ID</label>
-                  <p className="text-sm font-mono text-neutral-800">{renderWebhookValue(callDetails.webhook_metadata.call_id)}</p>
-                </div>
-              )}
-              {callDetails.webhook_metadata.direction && (
-                <div>
-                  <label className="block text-xs font-semibold text-neutral-600 mb-1">Direction</label>
-                  <p className="text-sm text-neutral-800 capitalize">{renderWebhookValue(callDetails.webhook_metadata.direction)}</p>
-                </div>
-              )}
-              {callDetails.webhook_metadata.call_status && (
-                <div>
-                  <label className="block text-xs font-semibold text-neutral-600 mb-1">Call Status</label>
-                  <p className="text-sm text-neutral-800 capitalize">{renderWebhookValue(callDetails.webhook_metadata.call_status)}</p>
-                </div>
-              )}
-              {callDetails.webhook_metadata.hangup_cause && (
-                <div>
-                  <label className="block text-xs font-semibold text-neutral-600 mb-1">Hangup Cause</label>
-                  <p className="text-sm text-neutral-800">{renderWebhookValue(callDetails.webhook_metadata.hangup_cause)}</p>
-                </div>
-              )}
-              {callDetails.webhook_metadata.call_connected !== undefined && (
-                <div>
-                  <label className="block text-xs font-semibold text-neutral-600 mb-1">Call Connected</label>
-                  <p className="text-sm text-neutral-800">
-                    {callDetails.webhook_metadata.call_connected ? (
-                      <span className="text-success">Yes</span>
-                    ) : (
-                      <span className="text-error">No</span>
-                    )}
-                  </p>
-                </div>
-              )}
+          <details className="group">
+            <summary className="cursor-pointer text-lg font-semibold text-neutral-700 hover:text-primary transition-colors flex items-center">
+              <i className="fas fa-code text-primary mr-2"></i>
+              View Raw Webhook JSON (Verification)
+              <i className="fas fa-chevron-down ml-2 group-open:rotate-180 transition-transform"></i>
+            </summary>
+            <div className="mt-4 bg-neutral-50 rounded-lg p-4 border border-neutral-200">
+              <pre className="text-xs font-mono text-neutral-700 overflow-x-auto">
+                {JSON.stringify(callDetails.webhook_metadata, null, 2)}
+              </pre>
             </div>
-
-            {/* Phone Numbers */}
-            <div className="border-t border-neutral-200 pt-4">
-              <h3 className="text-lg font-semibold text-neutral-800 mb-4">Phone Numbers</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {callDetails.webhook_metadata.caller_id_number && (
-                  <div>
-                    <label className="block text-xs font-semibold text-neutral-600 mb-1">Caller ID Number</label>
-                    <p className="text-sm font-mono text-neutral-800">{renderWebhookValue(callDetails.webhook_metadata.caller_id_number)}</p>
-                  </div>
-                )}
-                {callDetails.webhook_metadata.call_to_number && (
-                  <div>
-                    <label className="block text-xs font-semibold text-neutral-600 mb-1">Call To Number </label>
-                    <p className="text-sm font-mono text-neutral-800">{renderWebhookValue(callDetails.webhook_metadata.call_to_number)}</p>
-                  </div>
-                )}
-                {callDetails.webhook_metadata.customer_number_with_prefix && (
-                  <div>
-                    <label className="block text-xs font-semibold text-neutral-600 mb-1">Customer Number (with prefix)</label>
-                    <p className="text-sm font-mono text-neutral-800">{renderWebhookValue(callDetails.webhook_metadata.customer_number_with_prefix)}</p>
-                  </div>
-                )}
-                {callDetails.webhook_metadata.digits_dialed && (
-                  <div>
-                    <label className="block text-xs font-semibold text-neutral-600 mb-1">Digits Dialed</label>
-                    <p className="text-sm font-mono text-neutral-800">{renderWebhookValue(callDetails.webhook_metadata.digits_dialed)}</p>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Timestamps */}
-            <div className="border-t border-neutral-200 pt-4">
-              <h3 className="text-lg font-semibold text-neutral-800 mb-4">Timestamps</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                {callDetails.webhook_metadata.start_stamp && (
-                  <div>
-                    <label className="block text-xs font-semibold text-neutral-600 mb-1">Start Stamp</label>
-                    <p className="text-sm text-neutral-800">{renderWebhookValue(callDetails.webhook_metadata.start_stamp)}</p>
-                  </div>
-                )}
-                {callDetails.webhook_metadata.answer_stamp && (
-                  <div>
-                    <label className="block text-xs font-semibold text-neutral-600 mb-1">Answer Stamp</label>
-                    <p className="text-sm text-neutral-800">{renderWebhookValue(callDetails.webhook_metadata.answer_stamp)}</p>
-                  </div>
-                )}
-                {callDetails.webhook_metadata.end_stamp && (
-                  <div>
-                    <label className="block text-xs font-semibold text-neutral-600 mb-1">End Stamp</label>
-                    <p className="text-sm text-neutral-800">{renderWebhookValue(callDetails.webhook_metadata.end_stamp)}</p>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Duration & Billing */}
-            <div className="border-t border-neutral-200 pt-4">
-              <h3 className="text-lg font-semibold text-neutral-800 mb-4">Duration & Billing</h3>
-              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                {callDetails.webhook_metadata.duration !== undefined && (
-                  <div>
-                    <label className="block text-xs font-semibold text-neutral-600 mb-1">Duration (seconds)</label>
-                    <p className="text-sm text-neutral-800">{callDetails.webhook_metadata.duration}s</p>
-                  </div>
-                )}
-                {callDetails.webhook_metadata.billsec !== undefined && (
-                  <div>
-                    <label className="block text-xs font-semibold text-neutral-600 mb-1">Billable Seconds</label>
-                    <p className="text-sm text-neutral-800">{callDetails.webhook_metadata.billsec}s</p>
-                  </div>
-                )}
-                {callDetails.webhook_metadata.outbound_sec !== undefined && (
-                  <div>
-                    <label className="block text-xs font-semibold text-neutral-600 mb-1">Outbound Seconds</label>
-                    <p className="text-sm text-neutral-800">{callDetails.webhook_metadata.outbound_sec}s</p>
-                  </div>
-                )}
-                {callDetails.webhook_metadata.billing_circle && !isPlaceholder(callDetails.webhook_metadata.billing_circle) && (
-                  <div>
-                    <label className="block text-xs font-semibold text-neutral-600 mb-1">Billing Circle</label>
-                    <p className="text-sm text-neutral-800">{formatBillingCircle(callDetails.webhook_metadata.billing_circle)}</p>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Agent Information */}
-            {(callDetails.webhook_metadata.answered_agent || callDetails.webhook_metadata.answered_agent_name ||
-              callDetails.webhook_metadata.answered_agent_number || callDetails.webhook_metadata.missed_agent) && (
-                <div className="border-t border-neutral-200 pt-4">
-                  <h3 className="text-lg font-semibold text-neutral-800 mb-4">Agent Information</h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-                    {callDetails.webhook_metadata.answered_agent && !isPlaceholder(callDetails.webhook_metadata.answered_agent) && (
-                      <div className="md:col-span-2">
-                        <label className="block text-xs font-semibold text-neutral-600 mb-1">Answered Agent Details</label>
-                        <div className="text-sm text-neutral-800 bg-neutral-50 p-3 rounded border border-neutral-200">
-                          {formatAgentInfo(callDetails.webhook_metadata.answered_agent)}
-                        </div>
-                      </div>
-                    )}
-                    {callDetails.webhook_metadata.answered_agent_name && !isPlaceholder(callDetails.webhook_metadata.answered_agent_name) && (
-                      <div>
-                        <label className="block text-xs font-semibold text-neutral-600 mb-1">Agent Name</label>
-                        <p className="text-sm text-neutral-800">
-                          {(() => {
-                            const parsed = parseJsonSafely(callDetails.webhook_metadata.answered_agent_name);
-                            if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
-                              const obj = parsed as Record<string, unknown>;
-                              return obj.agent_name ? String(obj.agent_name).replace(/\+/g, ' ') : String(callDetails.webhook_metadata.answered_agent_name).replace(/\+/g, ' ');
-                            }
-                            return String(callDetails.webhook_metadata.answered_agent_name).replace(/\+/g, ' ');
-                          })()}
-                        </p>
-                      </div>
-                    )}
-                    {callDetails.webhook_metadata.answered_agent_number && !isPlaceholder(callDetails.webhook_metadata.answered_agent_number) && (
-                      <div>
-                        <label className="block text-xs font-semibold text-neutral-600 mb-1">Agent Number</label>
-                        <p className="text-sm font-mono text-neutral-800">{renderWebhookValue(callDetails.webhook_metadata.answered_agent_number)}</p>
-                      </div>
-                    )}
-                    {callDetails.webhook_metadata.missed_agent && (
-                      <div>
-                        <label className="block text-xs font-semibold text-neutral-600 mb-1">Missed Agent</label>
-                        <p className="text-sm font-mono text-neutral-800">{renderWebhookValue(callDetails.webhook_metadata.missed_agent)}</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-            {/* Ring Times */}
-            {(callDetails.webhook_metadata.agent_ring_time !== undefined ||
-              (callDetails.webhook_metadata.agent_transfer_ring_time !== undefined && !isPlaceholder(callDetails.webhook_metadata.agent_transfer_ring_time)) ||
-              (callDetails.webhook_metadata.customer_ring_time !== undefined && !isPlaceholder(callDetails.webhook_metadata.customer_ring_time))) && (
-                <div className="border-t border-neutral-200 pt-4">
-                  <h3 className="text-lg font-semibold text-neutral-800 mb-4">Ring Times</h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                    {callDetails.webhook_metadata.agent_ring_time !== undefined && (
-                      <div>
-                        <label className="block text-xs font-semibold text-neutral-600 mb-1">Agent Ring Time</label>
-                        <p className="text-sm text-neutral-800 font-semibold">{callDetails.webhook_metadata.agent_ring_time}s</p>
-                      </div>
-                    )}
-                    {callDetails.webhook_metadata.agent_transfer_ring_time !== undefined && !isPlaceholder(callDetails.webhook_metadata.agent_transfer_ring_time) && (
-                      <div>
-                        <label className="block text-xs font-semibold text-neutral-600 mb-1">Agent Transfer Ring Time</label>
-                        <p className="text-sm text-neutral-800 font-semibold">{callDetails.webhook_metadata.agent_transfer_ring_time}s</p>
-                      </div>
-                    )}
-                    {callDetails.webhook_metadata.customer_ring_time !== undefined && !isPlaceholder(callDetails.webhook_metadata.customer_ring_time) && (
-                      <div>
-                        <label className="block text-xs font-semibold text-neutral-600 mb-1">Customer Ring Time</label>
-                        <p className="text-sm text-neutral-800 font-semibold">{callDetails.webhook_metadata.customer_ring_time}s</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-            {/* Campaign Information */}
-            {((callDetails.webhook_metadata.campaign_name && !isPlaceholder(callDetails.webhook_metadata.campaign_name)) ||
-              (callDetails.webhook_metadata.campaign_id && !isPlaceholder(callDetails.webhook_metadata.campaign_id))) && (
-                <div className="border-t border-neutral-200 pt-4">
-                  <h3 className="text-lg font-semibold text-neutral-800 mb-4">Campaign Information</h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {callDetails.webhook_metadata.campaign_name && !isPlaceholder(callDetails.webhook_metadata.campaign_name) && (
-                      <div>
-                        <label className="block text-xs font-semibold text-neutral-600 mb-1">Campaign Name</label>
-                        <p className="text-sm text-neutral-800">{renderWebhookValue(callDetails.webhook_metadata.campaign_name)}</p>
-                      </div>
-                    )}
-                    {callDetails.webhook_metadata.campaign_id && !isPlaceholder(callDetails.webhook_metadata.campaign_id) && (
-                      <div>
-                        <label className="block text-xs font-semibold text-neutral-600 mb-1">Campaign ID</label>
-                        <p className="text-sm font-mono text-neutral-800">{renderWebhookValue(callDetails.webhook_metadata.campaign_id)}</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-            {/* Additional Information */}
-            {(callDetails.webhook_metadata.call_flow || callDetails.webhook_metadata.broadcast_lead_fields ||
-              callDetails.webhook_metadata.aws_call_recording_identifier || callDetails.webhook_metadata.reason_key) && (
-                <div className="border-t border-neutral-200 pt-4">
-                  <h3 className="text-lg font-semibold text-neutral-800 mb-4">Additional Information</h3>
-                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                    {callDetails.webhook_metadata.call_flow && !isPlaceholder(callDetails.webhook_metadata.call_flow) && (
-                      <div className="md:col-span-2">
-                        <label className="block text-xs font-semibold text-neutral-600 mb-2">Call Flow</label>
-                        <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200 max-h-96 overflow-y-auto">
-                          {formatCallFlow(callDetails.webhook_metadata.call_flow)}
-                        </div>
-                      </div>
-                    )}
-                    {callDetails.webhook_metadata.broadcast_lead_fields && (
-                      <div>
-                        <label className="block text-xs font-semibold text-neutral-600 mb-1">Broadcast Lead Fields</label>
-                        <p className="text-sm text-neutral-800 break-all">{renderWebhookValue(callDetails.webhook_metadata.broadcast_lead_fields)}</p>
-                      </div>
-                    )}
-                    {callDetails.webhook_metadata.aws_call_recording_identifier && (
-                      <div>
-                        <label className="block text-xs font-semibold text-neutral-600 mb-1">AWS Recording Identifier</label>
-                        <p className="text-sm font-mono text-neutral-800 break-all">{renderWebhookValue(callDetails.webhook_metadata.aws_call_recording_identifier)}</p>
-                      </div>
-                    )}
-                    {callDetails.webhook_metadata.reason_key && (
-                      <div>
-                        <label className="block text-xs font-semibold text-neutral-600 mb-1">Reason Key</label>
-                        <p className="text-sm text-neutral-800">{renderWebhookValue(callDetails.webhook_metadata.reason_key)}</p>
-                      </div>
-                    )}
-                  </div>
-                </div>
-              )}
-
-            {/* Raw JSON View (Collapsible) */}
-            <div className="border-t border-neutral-200 pt-4">
-              <details className="group">
-                <summary className="cursor-pointer text-sm font-semibold text-neutral-700 hover:text-primary transition-colors flex items-center">
-                  <i className="fas fa-code text-primary mr-2"></i>
-                  View Raw JSON Data
-                  <i className="fas fa-chevron-down ml-2 group-open:rotate-180 transition-transform"></i>
-                </summary>
-                <div className="mt-4 bg-neutral-50 rounded-lg p-4 border border-neutral-200">
-                  <pre className="text-xs font-mono text-neutral-700 overflow-x-auto">
-                    {JSON.stringify(callDetails.webhook_metadata, null, 2)}
-                  </pre>
-                </div>
-              </details>
-            </div>
-          </div>
+          </details>
         </div>
       )}
     </div>
   );
 }
+

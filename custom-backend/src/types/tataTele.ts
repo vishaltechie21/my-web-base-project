@@ -45,6 +45,7 @@ export interface TataTeleCall {
 
 export interface TataTeleWebhookPayload {
   uuid: string;
+  ref_id?: string; // Alternative call identifier used by Click-to-Call API
   call_to_number: string;
   caller_id_number: string;
   start_stamp: string;
@@ -62,6 +63,7 @@ export interface TataTeleWebhookPayload {
   call_flow: string;
   broadcast_lead_fields: string | null;
   recording_url: string | null;
+  recording_name?: string | null; // Recording file name
   call_status: string;
   call_id: string;
   outbound_sec: number;

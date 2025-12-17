@@ -868,26 +868,26 @@ export default function Leads() {
         (leadSourceFilter === 'Other' && (
           // Other includes Manual, Import Lead, and all leads that don't match the above categories
           (adPlatformValue !== 'website' &&
-          !leadSourceLower.includes('google') &&
-          !leadSourceLower.includes('ads') &&
-          !leadSourceLower.includes('facebook') &&
-          !leadSourceLower.includes('meta') &&
-          !leadSourceLower.includes('inbound') &&
-          !leadSourceLower.includes('ivr') &&
-          !leadSourceLower.includes('housing.com') &&
-          !leadSourceLower.includes('housing')) ||
+            !leadSourceLower.includes('google') &&
+            !leadSourceLower.includes('ads') &&
+            !leadSourceLower.includes('facebook') &&
+            !leadSourceLower.includes('meta') &&
+            !leadSourceLower.includes('inbound') &&
+            !leadSourceLower.includes('ivr') &&
+            !leadSourceLower.includes('housing.com') &&
+            !leadSourceLower.includes('housing')) ||
           // Include Manual sources
           (leadSourceLower === 'manual' ||
-          leadSourceLower === 'manual entry' ||
-          leadSourceLower === 'cold call' ||
-          leadSourceLower === 'external referral' ||
-          leadSourceLower === 'web research' ||
-          leadSourceLower.includes('manual')) ||
+            leadSourceLower === 'manual entry' ||
+            leadSourceLower === 'cold call' ||
+            leadSourceLower === 'external referral' ||
+            leadSourceLower === 'web research' ||
+            leadSourceLower.includes('manual')) ||
           // Include Import Lead sources
           (leadSourceLower.includes('import') ||
-          leadSourceLower.includes('upload') ||
-          leadSourceLower.includes('excel') ||
-          leadSourceLower.includes('csv'))
+            leadSourceLower.includes('upload') ||
+            leadSourceLower.includes('excel') ||
+            leadSourceLower.includes('csv'))
         ))
 
       const basicFiltersMatch = matchesSearch && matchesStatus && matchesOrganization && matchesLeadSource
@@ -909,10 +909,10 @@ export default function Leads() {
         }
 
         // Separate include and exclude filters, only including active ones
-        const includeFilters = zohoFilters.fieldFilters.filter((f: FieldFilter) => 
+        const includeFilters = zohoFilters.fieldFilters.filter((f: FieldFilter) =>
           (f.operator === 'include' || !f.operator) && isFilterActive(f)
         )
-        const excludeFilters = zohoFilters.fieldFilters.filter((f: FieldFilter) => 
+        const excludeFilters = zohoFilters.fieldFilters.filter((f: FieldFilter) =>
           f.operator === 'exclude' && isFilterActive(f)
         )
 
@@ -1530,17 +1530,110 @@ export default function Leads() {
   };
 
   const handleSelectAllLeads = () => {
-    const unassignedLeads = rows.filter(lead => !lead.assigned_to);
-    const unassignedIds = unassignedLeads.map(lead => lead.id);
+    // Get unique IDs from the current page content
+    const pageIds = paginatedRows.map(row => row.id)
 
-    if (selectedLeads.size === unassignedIds.length) {
-      // Deselect all
-      setSelectedLeads(new Set());
+    // Check if the current page is fully selected
+    const isPageSelected = pageIds.length > 0 && pageIds.every(id => selectedLeads.has(id))
+
+    if (isPageSelected) {
+      // If fully selected, deselect only the items on this page
+      setSelectedLeads(prev => {
+        const newSet = new Set(prev)
+        pageIds.forEach(id => newSet.delete(id))
+        return newSet
+      })
     } else {
-      // Select all unassigned
-      setSelectedLeads(new Set(unassignedIds));
+      // If not fully selected, add all items from this page (preserve existing selections from other pages)
+      setSelectedLeads(prev => {
+        const newSet = new Set(prev)
+        pageIds.forEach(id => newSet.add(id))
+        return newSet
+      })
     }
-  };
+  }
+
+  const handleBulkDelete = async () => {
+    if (selectedLeads.size === 0) return
+    if (profile?.role !== 'administrator') return
+
+    const result = await Swal.fire({
+      title: 'Delete Selected Leads?',
+      text: `You are about to permanently delete ${selectedLeads.size} leads. This action cannot be undone.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#d3322f',
+      cancelButtonColor: '#3085d6',
+      confirmButtonText: 'Yes, delete them!'
+    })
+
+    if (result.isConfirmed) {
+      try {
+        setLoading(true)
+        const leadsToDelete = Array.from(selectedLeads)
+
+        // 1. Delete call logs for all selected leads
+        const { error: callLogsError } = await supabase
+          .from('call_logs')
+          .delete()
+          .in('lead_id', leadsToDelete)
+
+        if (callLogsError) {
+          console.error('Error deleting call logs:', callLogsError)
+          throw new Error('Failed to delete related call logs')
+        }
+
+        // 2. Delete timeline events for all selected leads
+        const { error: timelineError } = await supabase
+          .from('timeline_events')
+          .delete()
+          .in('lead_id', leadsToDelete)
+
+        if (timelineError) {
+          console.error('Error deleting timeline events:', timelineError)
+          throw new Error('Failed to delete related timeline events')
+        }
+
+        // 3. Delete tasks
+        const { error: tasksError } = await supabase
+          .from('tasks')
+          .delete()
+          .in('lead_id', leadsToDelete)
+
+        if (tasksError) {
+          console.log('Note: Error deleting tasks (might not be linked or exist):', tasksError)
+        }
+
+        // 4. Finally delete the leads
+        const { error } = await supabase
+          .from('leads')
+          .delete()
+          .in('id', leadsToDelete)
+
+        if (error) throw error
+
+        // Update local state by removing deleted leads
+        setRows(prevRows => prevRows.filter(row => !selectedLeads.has(row.id)))
+        setSelectedLeads(new Set())
+        setTotalLeadsCount(prev => Math.max(0, prev - selectedLeads.size))
+
+        await Swal.fire(
+          'Deleted!',
+          'Selected leads have been deleted.',
+          'success'
+        )
+      } catch (error) {
+        console.error('Error deleting leads:', error)
+        await Swal.fire(
+          'Error!',
+          'Failed to delete leads.',
+          'error'
+        )
+      } finally {
+        setLoading(false)
+      }
+    }
+  }
 
   const getStatusColor = (status: string | null) => {
     switch (status) {
@@ -1864,8 +1957,8 @@ export default function Leads() {
                 <div
                   onClick={() => setStatusFilter('all')}
                   className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${statusFilter === 'all'
-                      ? 'border-2 border-primary bg-primary-50'
-                      : 'border hover:border-primary'
+                    ? 'border-2 border-primary bg-primary-50'
+                    : 'border hover:border-primary'
                     }`}
                 >
                   <div className="flex items-center">
@@ -1887,8 +1980,8 @@ export default function Leads() {
                 <div
                   onClick={() => setStatusFilter('Contacted')}
                   className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${statusFilter === 'Contacted'
-                      ? 'border-2 border-primary bg-primary-50'
-                      : 'border hover:border-primary'
+                    ? 'border-2 border-primary bg-primary-50'
+                    : 'border hover:border-primary'
                     }`}
                 >
                   <div className="flex items-center">
@@ -1906,8 +1999,8 @@ export default function Leads() {
                 <div
                   onClick={() => setStatusFilter('Not Contacted')}
                   className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${statusFilter === 'Not Contacted'
-                      ? 'border-2 border-primary bg-primary-50'
-                      : 'border hover:border-primary'
+                    ? 'border-2 border-primary bg-primary-50'
+                    : 'border hover:border-primary'
                     }`}
                 >
                   <div className="flex items-center">
@@ -1925,8 +2018,8 @@ export default function Leads() {
                 <div
                   onClick={() => setStatusFilter('Other')}
                   className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${statusFilter === 'Other'
-                      ? 'border-2 border-primary bg-primary-50'
-                      : 'border hover:border-primary'
+                    ? 'border-2 border-primary bg-primary-50'
+                    : 'border hover:border-primary'
                     }`}
                 >
                   <div className="flex items-center">
@@ -1959,6 +2052,15 @@ export default function Leads() {
                       </button>
                     </div>
                     <div className="flex items-center space-x-3">
+                      {profile?.role === 'administrator' && (
+                        <button
+                          onClick={handleBulkDelete}
+                          className="bg-error text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-error-dark transition-colors duration-200"
+                        >
+                          <i className="fas fa-trash-alt mr-2"></i>
+                          Delete Selected
+                        </button>
+                      )}
                     </div>
                   </div>
                 </div>
@@ -2028,8 +2130,8 @@ export default function Leads() {
                                   {filter.name}
                                   {filter.operator && (
                                     <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${filter.operator === 'include'
-                                        ? 'bg-success/20 text-success-dark'
-                                        : 'bg-error/20 text-error-dark'
+                                      ? 'bg-success/20 text-success-dark'
+                                      : 'bg-error/20 text-error-dark'
                                       }`}>
                                       {filter.operator === 'include' ? 'Include' : 'Exclude'}
                                     </span>
@@ -2170,6 +2272,16 @@ export default function Leads() {
                       <table className="min-w-[1400px] w-full divide-y divide-neutral-200">
                         <thead className="bg-neutral-50">
                           <tr>
+                            {profile?.role === 'administrator' && (
+                              <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider w-10">
+                                <input
+                                  type="checkbox"
+                                  className="rounded border-neutral-300 text-primary focus:ring-primary h-4 w-4"
+                                  checked={paginatedRows.length > 0 && paginatedRows.every(row => selectedLeads.has(row.id))}
+                                  onChange={handleSelectAllLeads}
+                                />
+                              </th>
+                            )}
                             <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px]">
                               <i className="fas fa-user mr-2"></i>
                               Name
@@ -2231,6 +2343,16 @@ export default function Leads() {
                               className="hover:bg-neutral-50 transition-all duration-200 cursor-pointer min-h-[60px]"
                               onClick={() => handleRowClick(row.id)}
                             >
+                              {profile?.role === 'administrator' && (
+                                <td className="px-3 py-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                                  <input
+                                    type="checkbox"
+                                    className="rounded border-neutral-300 text-primary focus:ring-primary h-4 w-4"
+                                    checked={selectedLeads.has(row.id)}
+                                    onChange={() => handleSelectLead(row.id)}
+                                  />
+                                </td>
+                              )}
                               <td className="px-3 py-4 whitespace-nowrap">
                                 <div className="flex items-center">
                                   <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center mr-3">

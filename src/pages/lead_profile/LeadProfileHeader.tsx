@@ -32,7 +32,8 @@ export default function LeadProfileHeader({
     onBack,
     onNavigateToWhatsapp,
     onInitiateStatusChange,
-    onToggleStatusChangeModal
+    onToggleStatusChangeModal,
+    onDelete
 }: LeadProfileHeaderProps) {
     const { data: user } = useProfile()
     const [isCalling, setIsCalling] = useState(false)
@@ -163,6 +164,13 @@ export default function LeadProfileHeader({
             return
         }
         onToggleReassignModal(true)
+    }
+
+    const handleDeleteClick = () => {
+        if (shouldBlockTopAction()) {
+            return
+        }
+        onDelete()
     }
 
     const handleOrganizationReopenClick = async () => {
@@ -431,11 +439,10 @@ export default function LeadProfileHeader({
                             onClick={handleCallClick}
                             disabled={areTopActionsTemporarilyDisabled || isCalling}
                             aria-disabled={areTopActionsTemporarilyDisabled || isCalling}
-                            className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${
-                                areTopActionsTemporarilyDisabled || isCalling
-                                    ? 'opacity-60 cursor-not-allowed'
-                                    : 'hover:bg-primary-dark cursor-pointer'
-                            }`}
+                            className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled || isCalling
+                                ? 'opacity-60 cursor-not-allowed'
+                                : 'hover:bg-primary-dark cursor-pointer'
+                                }`}
                         >
                             <i className="fas fa-phone"></i>
                             {isCalling ? 'Calling...' : 'Call'}
@@ -512,6 +519,20 @@ export default function LeadProfileHeader({
                             </div>
                         </div>
                     )}
+
+                    {profile?.role === 'administrator' && (
+                        <button
+                            data-top-action-button="delete"
+                            onClick={handleDeleteClick}
+                            disabled={areTopActionsTemporarilyDisabled}
+                            aria-disabled={areTopActionsTemporarilyDisabled}
+                            className={`whitespace-nowrap px-4 py-2 bg-error text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-error-dark cursor-pointer'}`}
+                            title="Delete Lead"
+                        >
+                            <i className="fas fa-trash-alt"></i>
+                            Delete
+                        </button>
+                    )}
                 </div>
             </div>
         </div>
@@ -536,6 +557,7 @@ type LeadProfileHeaderProps = {
     onNavigateToWhatsapp: (phoneNumber: string) => void
     onInitiateStatusChange: (change: { oldStatus: string; newStatus: string }) => void
     onToggleStatusChangeModal: (open: boolean) => void
+    onDelete: () => void
 }
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
