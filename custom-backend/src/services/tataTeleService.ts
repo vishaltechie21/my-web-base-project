@@ -1300,10 +1300,10 @@ export class TataTeleService {
       // This handles different phone formats (+91, 91, etc.)
       const { data: agents, error } = await supabase
         .from('users')
-        .select('*')
+        .select('id, name, phone')
         .eq('organization_id', organizationId)
         .eq('role', 'agent')
-        .or('phone.not.is.null,mobile.not.is.null'); // Select agents with either phone or mobile number
+        .not('phone', 'is', null);
 
       if (error) {
         console.error('❌ [findAgentIdByPhone] Error fetching agents:', error);
@@ -1321,7 +1321,7 @@ export class TataTeleService {
 
       // Normalize and compare phone numbers
       for (const agent of agents) {
-        const agentPhones = [agent.phone, agent.mobile].filter(Boolean).map(p => LeadValidator.cleanPhone(p));
+        const agentPhones = [agent.phone].filter(Boolean).map(p => LeadValidator.cleanPhone(p));
 
         for (const agentPhone of agentPhones) {
           if (agentPhone && (agentPhone === cleanedAgentNumber || agentPhone.endsWith(cleanedAgentNumber) || cleanedAgentNumber.endsWith(agentPhone))) {
