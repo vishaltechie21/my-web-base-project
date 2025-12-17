@@ -109,6 +109,35 @@ class UnitReleaseRequestService {
     }
   }
 
+  private parseReleaseReason(reasonString: string) {
+    const extensionRegex = /^\[EXTENSION\|Date:(.*?)\|Amount:(.*?)\]\s*(.*)$/
+    const match = reasonString.match(extensionRegex)
+    if (match) {
+      return {
+        type: 'extension' as const,
+        date: match[1],
+        amount: match[2],
+        reason: match[3]
+      }
+    }
+    return {
+      type: 'release' as const,
+      reason: reasonString
+    }
+  }
+
+  private async extendUnitHold(plotId: string, date: string, profile: CrmUserProfile) {
+    await ProjectService.updatePlot(
+      plotId,
+      {
+        hold_valid_till: new Date(date).toISOString(),
+        status: 'strong_hold',
+        updated_at: new Date().toISOString()
+      },
+      profile
+    )
+  }
+
   async createReleaseRequest(
     payload: CreateUnitReleaseRequestPayload
   ): Promise<UnitReleaseRequestWithRelations> {
@@ -493,7 +522,12 @@ class UnitReleaseRequestService {
     }
 
     if (payload.action === 'approve') {
-      await this.releaseUnitForLead(requestRow.plot_id, requestRow.lead_id, profile)
+      const parsedReason = this.parseReleaseReason(requestRow.reason)
+      if (parsedReason.type === 'extension') {
+        await this.extendUnitHold(requestRow.plot_id, parsedReason.date, profile)
+      } else {
+        await this.releaseUnitForLead(requestRow.plot_id, requestRow.lead_id, profile)
+      }
     }
 
     const normalized = this.mapRequest(
@@ -768,12 +802,20 @@ class UnitReleaseRequestService {
     }
 
     const projectInfo = projectName ? ` (${projectName})` : ''
+    const parsedReason = this.parseReleaseReason(request.reason)
+    const isExtension = parsedReason.type === 'extension'
+
     const decisionTitle =
-      action === 'approve' ? 'Unit Release Approved' : 'Unit Release Rejected'
+      action === 'approve'
+        ? (isExtension ? 'Unit Extension Approved' : 'Unit Release Approved')
+        : (isExtension ? 'Unit Extension Rejected' : 'Unit Release Rejected')
+
     const decisionDescription =
       action === 'approve'
-        ? `${profile.name} approved releasing unit ${unitName}${projectInfo}.`
-        : `${profile.name} rejected the release request for unit ${unitName}${projectInfo}.`
+        ? (isExtension
+          ? `${profile.name} approved extending hold for unit ${unitName}${projectInfo} till ${parsedReason.date}.`
+          : `${profile.name} released unit ${unitName}${projectInfo}.`)
+        : `${profile.name} rejected the ${isExtension ? 'extension' : 'release'} request for unit ${unitName}${projectInfo}.`
 
     await timelineService.createTimelineEvent({
       lead_id: request.lead_id,
@@ -795,9 +837,9 @@ class UnitReleaseRequestService {
 
     await unitTimelineService.createUnitTimelineEvent({
       plot_id: request.plot_id,
-      event_type: action === 'approve' ? 'release_approved' : 'release_rejected',
+      event_type: action === 'approve' ? (isExtension ? 'hold_extended' : 'release_approved') : 'release_rejected',
       title: decisionTitle,
-      description: `${profile.name} ${action === 'approve' ? 'approved' : 'rejected'} the request for lead ${leadName}.`,
+      description: `${profile.name} ${action === 'approve' ? 'approved' : 'rejected'} the ${isExtension ? 'extension' : 'release'} request for lead ${leadName}.`,
       metadata: {
         unit_release_request_id: request.id,
         lead_id: request.lead_id,

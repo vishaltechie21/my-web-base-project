@@ -264,6 +264,61 @@ export class ProjectService {
   }
 
   /**
+   * Get overdue strong hold units for the current user
+   */
+  static async getOverdueUnits(user: CrmUserProfile): Promise<any[]> {
+    try {
+      const organizationId = this.getOrganizationId(user)
+      if (!organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      const now = new Date().toISOString()
+      let query
+
+      // If agent, filter by hold_by. Logic strictly checks if the user is holding it.
+      if (user.role === 'agent') {
+        query = supabase
+          .from('plots')
+          .select(`
+            *,
+            projects (id, name),
+            blocks (id, name),
+            leads:leads!plot_id (id, full_name, deal_stage)
+          `)
+          .eq('status', 'strong_hold')
+          .lt('hold_valid_till', now)
+          .eq('hold_by', user.id)
+      } else {
+        // For manager/organization, fetch all overdue strong holds in their organization
+        query = supabase
+          .from('plots')
+          .select(`
+            *,
+            projects!inner (id, name, organization_id),
+            blocks (id, name),
+            leads:leads!plot_id (id, full_name, deal_stage)
+          `)
+          .eq('status', 'strong_hold')
+          .lt('hold_valid_till', now)
+          .eq('projects.organization_id', organizationId)
+      }
+
+      const { data, error } = await query
+
+      if (error) {
+        console.error('Error fetching overdue units query:', error)
+        throw new Error(`Failed to fetch overdue units: ${error.message}`)
+      }
+
+      return data || []
+    } catch (error) {
+      console.error('Error in getOverdueUnits:', error)
+      throw error
+    }
+  }
+
+  /**
    * Create a new project (no plots initialized - grid starts empty)
    */
   static async createProject(data: CreateProjectData, user: CrmUserProfile): Promise<Project> {
@@ -1030,7 +1085,7 @@ export class ProjectService {
           .maybeSingle()
 
         if (existingNumberError && existingNumberError.code !== 'PGRST116') {
-            throw existingNumberError
+          throw existingNumberError
         }
 
         if (existingPlotNumber) {
@@ -1403,7 +1458,7 @@ export class ProjectService {
       if (protectedPlots && protectedPlots.length > 0) {
         const soldCount = protectedPlots.filter(p => p.status === 'sold').length
         const holdCount = protectedPlots.filter(p => p.status === 'hold' || p.status === 'strong_hold').length
-        
+
         throw new Error(
           `Cannot delete plots: ${soldCount} plot${soldCount !== 1 ? 's are' : ' is'} sold and ${holdCount} plot${holdCount !== 1 ? 's are' : ' is'} on hold. ` +
           'Please release or handle these plots before clearing all plots.'

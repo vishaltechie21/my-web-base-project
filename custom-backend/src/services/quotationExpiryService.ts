@@ -351,7 +351,8 @@ export class QuotationExpiryService {
           }
 
           // Release unit if it's on hold
-          if (unitData.status === 'hold' || unitData.status === 'strong_hold') {
+          // NOTE: 'strong_hold' (Super Hold) units are NOT auto-released. They become overdue instead.
+          if (unitData.status === 'hold') {
             const holdMetadata = unitsOnHold.find((u) => u.id === unitId);
             const unitHoldExpiry = holdMetadata?.hold_valid_till || metadata.expiry_date;
 
@@ -387,8 +388,21 @@ export class QuotationExpiryService {
                 projectName: unitData.project_id ? (projectNameMap.get(unitData.project_id) || null) : null
               });
             }
+          } else if (unitData.status === 'strong_hold') {
+            // Super holds (strong_hold) do NOT auto-release.
+            // They simply remain as strong_hold, but effectively become "overdue" if dates pass.
+            // We count them as "failed" to release in the context of this expiry check, 
+            // or we could track them separately as 'overdue'. 
+            // For now, let's just log them as failedUnits so they show up in the timeline as not released?
+            // Or better, add a new category "overdue_units" in the event? 
+            // The requirement says "not release the superhold ... a new tab should added that with overdue units".
+            // So we explicitly do NOTHING to the DB row.
+
+            // We can treat them as 'failedUnits' for the timeline event so the user knows they weren't released.
+            // Or silently skip. failedUnits puts them in the "Failed to release" section of the description.
+            failedUnits.push(`${unitData.plot_number || unitId} (Super Hold)`);
           } else {
-            // Unit in some other state
+            // Unit in some other state (e.g. sold)
             failedUnits.push(unitData.plot_number || unitId);
           }
         } catch (unitError) {
@@ -427,8 +441,8 @@ export class QuotationExpiryService {
       // Calculate final plot_id and primary_plot_id after release
       const existingPlotIds = Array.isArray(currentLead.plot_ids) ? [...currentLead.plot_ids] : [];
       const updatedPlotIds = existingPlotIds.filter(id => !releasedUnitIds.includes(id));
-      const finalPlotId = currentLead.plot_id && releasedUnitIds.includes(currentLead.plot_id) 
-        ? (remainingUnitIds[0] ?? null) 
+      const finalPlotId = currentLead.plot_id && releasedUnitIds.includes(currentLead.plot_id)
+        ? (remainingUnitIds[0] ?? null)
         : currentLead.plot_id;
       const finalPrimaryPlotId = currentLead.primary_plot_id && releasedUnitIds.includes(currentLead.primary_plot_id)
         ? (remainingUnitIds[0] ?? null)
@@ -516,11 +530,11 @@ export class QuotationExpiryService {
         // Create timeline event for automatic stage reversion (with correct timestamp)
         if (allUnitsReleased && newStage) {
           // Get last released unit with project info for timeline description
-          const lastReleasedUnit = releasedUnitsWithProject.length > 0 
+          const lastReleasedUnit = releasedUnitsWithProject.length > 0
             ? releasedUnitsWithProject[releasedUnitsWithProject.length - 1]
             : null;
           const lastReleasedUnitName = lastReleasedUnit?.unitName || 'Unknown';
-          const lastReleasedUnitProject = lastReleasedUnit?.projectName 
+          const lastReleasedUnitProject = lastReleasedUnit?.projectName
             ? ` (${lastReleasedUnit.projectName})`
             : '';
 

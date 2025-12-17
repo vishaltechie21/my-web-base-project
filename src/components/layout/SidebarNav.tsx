@@ -117,7 +117,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const [rulesOpen, setRulesOpen] = useState(false)
   const [teamOpen, setTeamOpen] = useState(false)
   const [inventoryOpen, setInventoryOpen] = useState(false)
-  const [orgOpen, setOrgOpen] = useState(false) 
+  const [orgOpen, setOrgOpen] = useState(false)
   // Auto-expand sections based on current route
   useEffect(() => {
     const pathname = location.pathname
@@ -430,42 +430,54 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
       {/* Inventory Management Section - Hidden for Administrators and Agents */}
       {hasInventoryManagementFeature &&
-        profile?.role !== 'agent' &&
+
         profile?.role !== 'administrator' && (
-        <div>
-          <SectionHeader
-            title="Inventory Management"
-            icon={<i className="fas fa-warehouse"></i>}
-            isOpen={inventoryOpen}
-            onClick={() => toggleSection('inventory')}
-            collapsed={collapsed}
-            disabled={navigationGuard.disabled}
-            onDisabledAttempt={handleDisabledNavigationAttempt}
-          />
-          {!collapsed && inventoryOpen && (
-            <div className="mt-2 space-y-2 pl-6">
-              <NavItem
-                to={getRoleBasedRoute('/projects', profile?.role)}
-                icon={<i className="fas fa-warehouse" aria-hidden></i>}
-                label="Projects"
-                onClick={onNavigate}
-                collapsed={collapsed}
-                {...guardProps}
-              />
-              {profile?.role === 'manager' && (
-                <NavItem
-                  to={getRoleBasedRoute('/manager/unit-release-requests', profile?.role)}
-                  icon={<i className="fas fa-unlock" aria-hidden></i>}
-                  label="Unit Release Requests"
-                  onClick={onNavigate}
-                  collapsed={collapsed}
-                  {...guardProps}
-                />
-              )}
-            </div>
-          )}
-        </div>
-      )}
+          <div>
+            <SectionHeader
+              title="Inventory Management"
+              icon={<i className="fas fa-warehouse"></i>}
+              isOpen={inventoryOpen}
+              onClick={() => toggleSection('inventory')}
+              collapsed={collapsed}
+              disabled={navigationGuard.disabled}
+              onDisabledAttempt={handleDisabledNavigationAttempt}
+            />
+            {!collapsed && inventoryOpen && (
+              <div className="mt-2 space-y-2 pl-6">
+                {profile?.role !== 'agent' && (
+                  <NavItem
+                    to={getRoleBasedRoute('/projects', profile?.role)}
+                    icon={<i className="fas fa-warehouse" aria-hidden></i>}
+                    label="Projects"
+                    onClick={onNavigate}
+                    collapsed={collapsed}
+                    {...guardProps}
+                  />
+                )}
+                {profile?.role === 'manager' && (
+                  <NavItem
+                    to={getRoleBasedRoute('/manager/unit-release-requests', profile?.role)}
+                    icon={<i className="fas fa-unlock" aria-hidden></i>}
+                    label="Unit Release Requests"
+                    onClick={onNavigate}
+                    collapsed={collapsed}
+                    {...guardProps}
+                  />
+                )}
+                {(profile?.role === 'agent' || profile?.role === 'manager') && (
+                  <NavItem
+                    to={getRoleBasedRoute('/inventory/overdue-units', profile?.role)}
+                    icon={<i className="fas fa-clock" aria-hidden></i>}
+                    label="Overdue Units"
+                    onClick={onNavigate}
+                    collapsed={collapsed}
+                    {...guardProps}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
       {/* Organizations Section - Only shown to administrators */}
       {showOrgSection && (
