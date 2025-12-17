@@ -633,7 +633,7 @@ export class ProjectService {
         .select('id')
         .eq('project_id', projectId)
         .eq('name', data.name.trim())
-        .single()
+        .maybeSingle()
 
       if (existingBlock) {
         throw new Error(`Block name "${data.name}" already exists in this project`)
@@ -760,7 +760,7 @@ export class ProjectService {
           .eq('project_id', block.project_id)
           .eq('name', data.name.trim())
           .neq('id', blockId)
-          .single()
+          .maybeSingle()
 
         if (existingBlock) {
           throw new Error(`Block name "${data.name}" already exists in this project`)
@@ -773,10 +773,8 @@ export class ProjectService {
           throw new Error('Number of plots must be at least 1')
         }
 
-        // Prevent decreasing number of units for existing blocks
-        if (data.number_of_plots < block.number_of_plots) {
-          throw new Error(`Cannot decrease number of units below ${block.number_of_plots}. Once a block is created, the unit count cannot be reduced.`)
-        }
+        // (Restriction removed) Allow decreasing number of units for existing blocks
+        // if (data.number_of_plots < block.number_of_plots) { ... }
 
         // Get all blocks for this project
         const { data: allBlocks } = await supabase
@@ -838,6 +836,69 @@ export class ProjectService {
       return blockData as Block
     } catch (error) {
       console.error('Error in updateBlock:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Delete a block
+   */
+  static async deleteBlock(blockId: string, user: CrmUserProfile): Promise<void> {
+    try {
+      const organizationId = this.getOrganizationId(user)
+      if (!organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      // Only organizations can delete blocks
+      if (user.role !== 'organization') {
+        throw new Error('Only organizations can delete blocks')
+      }
+
+      // Verify block exists and get project_id
+      const { data: block } = await supabase
+        .from('blocks')
+        .select('project_id')
+        .eq('id', blockId)
+        .single()
+
+      if (!block) {
+        throw new Error('Block not found')
+      }
+
+      // Verify project belongs to organization
+      const { data: project } = await supabase
+        .from('projects')
+        .select('id')
+        .eq('id', block.project_id)
+        .eq('organization_id', organizationId)
+        .single()
+
+      if (!project) {
+        throw new Error('Access denied')
+      }
+
+      // Check if block has any plots (including temporary ones)
+      const { count } = await supabase
+        .from('plots')
+        .select('*', { count: 'exact', head: true })
+        .eq('block_id', blockId)
+
+      if (count && count > 0) {
+        throw new Error('Cannot delete block. It likely contains units. Remove all units from the block first.')
+      }
+
+      const { error } = await supabase
+        .from('blocks')
+        .delete()
+        .eq('id', blockId)
+
+      if (error) {
+        console.error('Error deleting block:', error)
+        throw new Error(`Failed to delete block: ${error.message}`)
+      }
+    } catch (error) {
+      console.error('Error in deleteBlock:', error)
       throw error
     }
   }
