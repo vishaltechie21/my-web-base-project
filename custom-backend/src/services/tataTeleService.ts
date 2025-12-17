@@ -740,44 +740,66 @@ export class TataTeleService {
       // Use duration from Tata Tele webhook (prefer duration over billsec)
       const callDuration = payload.duration || payload.billsec || 0;
       const timelineEvents: TimelineEventPayload[] = [];
-      const matchedAgents = await TataTeleService.findAgentIdByPhone(
-        organizationId,
-        payload.answered_agent_number
-      );
-
+      
+      // For inbound calls, find the agent by call_to_number (the number that received the call in CRM)
       let agentId: string | null = null;
       let resolvedAgentId: string = organizationId;
 
-      if (matchedAgents && matchedAgents.length > 0) {
-        console.log(`🔍 [Inbound Assignment] Found ${matchedAgents.length} agents matching phone number: ${payload.answered_agent_number}`);
+      if (callType === 'inbound' && payload.call_to_number) {
+        console.log(`🔍 [Inbound Assignment] Looking for agent by call_to_number: ${payload.call_to_number}`);
         
-        const cleanedAgentNameFromPayload = payload.answered_agent_name?.replace(/\+/g, ' ').trim().toLowerCase();
+        const matchedAgents = await TataTeleService.findAgentIdByPhone(
+          organizationId,
+          payload.call_to_number // This is the agent's number in CRM that received the call
+        );
 
-        let finalAgent: CrmUserProfile | undefined;
+        if (matchedAgents && matchedAgents.length > 0) {
+          console.log(`🔍 [Inbound Assignment] Found ${matchedAgents.length} agents matching phone number: ${payload.call_to_number}`);
+          
+          // Get agent name from Tata Tele payload
+          const tataTeleAgentName = payload.answered_agent_name || 
+            (payload.answered_agent && typeof payload.answered_agent === 'object' ? payload.answered_agent.name : null);
+          
+          const cleanedAgentNameFromPayload = tataTeleAgentName?.replace(/\+/g, ' ').trim().toLowerCase();
+          console.log(`🔍 [Inbound Assignment] Tata Tele agent name (cleaned): '${cleanedAgentNameFromPayload}'`);
 
-        if (cleanedAgentNameFromPayload) {
-          finalAgent = matchedAgents.find(agent => {
-            const cleanedAgentNameFromDB = agent.name?.replace(/\+/g, ' ').trim().toLowerCase();
-            console.log(`🔍 [Inbound Assignment] Comparing payload name '${cleanedAgentNameFromPayload}' with DB name '${cleanedAgentNameFromDB}' for agent ${agent.name} (${agent.id})`);
-            return cleanedAgentNameFromDB === cleanedAgentNameFromPayload;
-          });
-          if (finalAgent) {
-            console.log(`✅ [Inbound Assignment] Matched agent by name: ${finalAgent.name} (${finalAgent.id})`);
+          let finalAgent: CrmUserProfile | undefined;
+
+          // If multiple agents found, filter by name
+          if (matchedAgents.length > 1 && cleanedAgentNameFromPayload) {
+            console.log(`🔍 [Inbound Assignment] Multiple agents found, filtering by name...`);
+            finalAgent = matchedAgents.find(agent => {
+              const cleanedAgentNameFromDB = agent.name?.replace(/\+/g, ' ').trim().toLowerCase();
+              console.log(`🔍 [Inbound Assignment] Comparing payload name '${cleanedAgentNameFromPayload}' with DB name '${cleanedAgentNameFromDB}' for agent ${agent.name} (${agent.id})`);
+              return cleanedAgentNameFromDB === cleanedAgentNameFromPayload;
+            });
+            if (finalAgent) {
+              console.log(`✅ [Inbound Assignment] Matched agent by name: ${finalAgent.name} (${finalAgent.id})`);
+            } else {
+              console.log(`⚠️ [Inbound Assignment] No agent name match for '${cleanedAgentNameFromPayload}'. Using first agent found by phone.`);
+              finalAgent = matchedAgents[0];
+            }
+          } else if (matchedAgents.length === 1) {
+            // Only one agent found, use it directly
+            console.log(`✅ [Inbound Assignment] Only one agent found, using: ${matchedAgents[0]!.name} (${matchedAgents[0]!.id})`);
+            finalAgent = matchedAgents[0]!;
           } else {
-            console.log(`⚠️ [Inbound Assignment] No agent name match for '${cleanedAgentNameFromPayload}'. Using first agent found by phone.`);
+            // Multiple agents but no name to compare, use first
+            console.log(`⚠️ [Inbound Assignment] No answered_agent_name in payload. Using first agent found by phone.`);
             finalAgent = matchedAgents[0];
           }
-        } else {
-          console.log(`⚠️ [Inbound Assignment] No answered_agent_name in payload. Using first agent found by phone.`);
-          finalAgent = matchedAgents[0];
-        }
 
         if (finalAgent) {
           agentId = finalAgent.id;
           resolvedAgentId = finalAgent.id;
           console.log(`✅ [Inbound Assignment] Final resolved agent ID: ${agentId}`);
         } else {
-          console.log(`❌ [Inbound Assignment] Could not resolve a specific agent ID.`);
+          console.log(`❌ [Inbound Assignment] Could not resolve a specific agent ID. Defaulting to organizationId.`);
+          agentId = null; // Ensure agentId is explicitly null if no agent is resolved
+          resolvedAgentId = organizationId; // Fallback to organizationId for timeline events if no agent
+        }
+        } else {
+          console.log(`❌ [Inbound Assignment] No agents found with phone number: ${payload.call_to_number}`);
         }
       }
 
