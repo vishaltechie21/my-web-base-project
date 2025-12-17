@@ -117,7 +117,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const [rulesOpen, setRulesOpen] = useState(false)
   const [teamOpen, setTeamOpen] = useState(false)
   const [inventoryOpen, setInventoryOpen] = useState(false)
-  const [orgOpen, setOrgOpen] = useState(false) 
+  const [orgOpen, setOrgOpen] = useState(false)
   // Auto-expand sections based on current route
   useEffect(() => {
     const pathname = location.pathname
@@ -432,40 +432,40 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       {hasInventoryManagementFeature &&
         profile?.role !== 'agent' &&
         profile?.role !== 'administrator' && (
-        <div>
-          <SectionHeader
-            title="Inventory Management"
-            icon={<i className="fas fa-warehouse"></i>}
-            isOpen={inventoryOpen}
-            onClick={() => toggleSection('inventory')}
-            collapsed={collapsed}
-            disabled={navigationGuard.disabled}
-            onDisabledAttempt={handleDisabledNavigationAttempt}
-          />
-          {!collapsed && inventoryOpen && (
-            <div className="mt-2 space-y-2 pl-6">
-              <NavItem
-                to={getRoleBasedRoute('/projects', profile?.role)}
-                icon={<i className="fas fa-warehouse" aria-hidden></i>}
-                label="Projects"
-                onClick={onNavigate}
-                collapsed={collapsed}
-                {...guardProps}
-              />
-              {profile?.role === 'manager' && (
+          <div>
+            <SectionHeader
+              title="Inventory Management"
+              icon={<i className="fas fa-warehouse"></i>}
+              isOpen={inventoryOpen}
+              onClick={() => toggleSection('inventory')}
+              collapsed={collapsed}
+              disabled={navigationGuard.disabled}
+              onDisabledAttempt={handleDisabledNavigationAttempt}
+            />
+            {!collapsed && inventoryOpen && (
+              <div className="mt-2 space-y-2 pl-6">
                 <NavItem
-                  to={getRoleBasedRoute('/manager/unit-release-requests', profile?.role)}
-                  icon={<i className="fas fa-unlock" aria-hidden></i>}
-                  label="Unit Release Requests"
+                  to={getRoleBasedRoute('/projects', profile?.role)}
+                  icon={<i className="fas fa-warehouse" aria-hidden></i>}
+                  label="Projects"
                   onClick={onNavigate}
                   collapsed={collapsed}
                   {...guardProps}
                 />
-              )}
-            </div>
-          )}
-        </div>
-      )}
+                {profile?.role === 'manager' && (
+                  <NavItem
+                    to={getRoleBasedRoute('/manager/unit-release-requests', profile?.role)}
+                    icon={<i className="fas fa-unlock" aria-hidden></i>}
+                    label="Unit Release Requests"
+                    onClick={onNavigate}
+                    collapsed={collapsed}
+                    {...guardProps}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
       {/* Organizations Section - Only shown to administrators */}
       {showOrgSection && (
@@ -482,7 +482,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           {!collapsed && orgOpen && (
             <div className="mt-2 space-y-2 pl-6">
               <NavItem to={getRoleBasedRoute('/organizations', profile?.role)} icon={<i className="fas fa-building" aria-hidden></i>} label="All Organizations" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-              <NavItem to={getRoleBasedRoute('/organizations/create', profile?.role)} icon={<i className="fas fa-plus-circle" aria-hidden></i>} label="Add Organization" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               <NavItem to={getRoleBasedRoute('/organizations/tokens', profile?.role)} icon={<i className="fas fa-key" aria-hidden></i>} label="Integration Tokens" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               {/* Temporarily hide analytics for administrators until feature is ready */}
             </div>
