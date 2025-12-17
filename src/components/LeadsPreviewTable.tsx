@@ -148,7 +148,7 @@ function ValidationError({ errors }: { errors: ValidationErrors }) {
   )
 }
 
-export default function LeadsPreviewTable({ data, maxRows = 5, duplicateErrors, validationErrors }: LeadsPreviewTableProps) {
+export default function LeadsPreviewTable({ data, maxRows = 5000, duplicateErrors, validationErrors }: LeadsPreviewTableProps) {
   if (!data || data.length === 0) {
     return null
   }
@@ -161,24 +161,24 @@ export default function LeadsPreviewTable({ data, maxRows = 5, duplicateErrors, 
       <h3 className="text-lg font-semibold text-theme-primary mb-4">
         Preview Data ({data.length} records)
       </h3>
-      <div className="overflow-x-auto border border-neutral-200 rounded-lg">
+      <div className="overflow-x-auto max-h-[600px] overflow-y-auto border border-neutral-200 rounded-lg custom-scrollbar">
         <table className="min-w-max divide-y divide-neutral-200 table-auto">
           <thead className="bg-neutral-50">
             <tr>
-              <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider sticky left-0 bg-neutral-50 z-20 w-48">
+              <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider sticky left-0 top-0 bg-neutral-50 z-30 w-48 shadow-sm">
                 Name
               </th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+              <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider sticky top-0 bg-neutral-50 z-20 shadow-sm">
                 Email
               </th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+              <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider sticky top-0 bg-neutral-50 z-20 shadow-sm">
                 Phone
               </th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+              <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider sticky top-0 bg-neutral-50 z-20 shadow-sm">
                 Priority
               </th>
               {(duplicateErrors && duplicateErrors.size > 0) || (validationErrors && validationErrors.size > 0) ? (
-                <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider sticky top-0 bg-neutral-50 z-20 shadow-sm">
                   Status
                 </th>
               ) : null}
@@ -198,13 +198,13 @@ export default function LeadsPreviewTable({ data, maxRows = 5, duplicateErrors, 
                 'Name', 'NAME', 'name', 'First Name', 'FIRST NAME', 'first name',
                 'FirstName', 'FIRSTNAME'
               ])
-              
+
               // Get email with multiple variations
               const email = getLeadValue(lead, [
                 'EMail', 'Email', 'EMAIL', 'email', 'E-Mail', 'E-MAIL', 'e-mail',
                 'Email Address', 'EMAIL ADDRESS', 'email address'
               ])
-              
+
               // Get phone with multiple variations
               const phone = getLeadValue(lead, [
                 'Phone', 'PHONE', 'phone', 'Mobile', 'MOBILE', 'mobile',
@@ -212,7 +212,7 @@ export default function LeadsPreviewTable({ data, maxRows = 5, duplicateErrors, 
                 'Mobile Number', 'MOBILE NUMBER', 'mobile number', 'MobileNumber',
                 'Contact', 'CONTACT', 'contact'
               ])
-              
+
               // Get priority with multiple variations
               const priority = getLeadValue(lead, [
                 'Priority', 'PRIORITY', 'priority'
@@ -253,10 +253,10 @@ export default function LeadsPreviewTable({ data, maxRows = 5, duplicateErrors, 
                     {priority ? (
                       <span
                         className={`px-2 py-1 text-xs rounded-full ${priority === 'High' || priority === 'HIGH'
-                            ? 'bg-error-light text-error-dark'
-                            : priority === 'Urgent' || priority === 'URGENT'
-                              ? 'bg-warning-light text-warning-dark'
-                              : 'bg-primary-100 text-primary-dark'
+                          ? 'bg-error-light text-error-dark'
+                          : priority === 'Urgent' || priority === 'URGENT'
+                            ? 'bg-warning-light text-warning-dark'
+                            : 'bg-primary-100 text-primary-dark'
                           }`}
                       >
                         {priority}
