@@ -14,6 +14,7 @@ import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import PasswordInput from '../../components/PasswordInput'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, validateEmailFormat, sanitizeEmailInput, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
 import { formatDate } from '../../utils/dateFormat'
+import OrganizationPasswordReset from '../../components/organizations/OrganizationPasswordReset'
 
 type Lead = Database['public']['Tables']['leads']['Row']
 
@@ -1839,6 +1840,8 @@ function EditManagerModal({
             </select>
           </div>
 
+          <OrganizationPasswordReset organization={manager} />
+
           {/* Footer */}
           <div className="flex items-center justify-end space-x-3 pt-4">
             <button
@@ -2119,6 +2122,8 @@ function EditAgentModal({
               Enable this agent to receive outbound calls
             </p>
           </div>
+
+          <OrganizationPasswordReset organization={agent} />
 
           {/* Footer */}
           <div className="flex items-center justify-end space-x-3 pt-4">

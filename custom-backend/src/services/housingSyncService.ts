@@ -616,68 +616,72 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
                     agentName = agentData?.name || null;
                 }
 
-                // Create two timeline events: one for creation, one for assignment (if applicable)
-                const creationEvent = {
-                    lead_id: data.id,
-                    event_type: 'assignment' as const,
-                    event_subtype: 'lead_assigned' as const,
-                    title: 'Lead Created from Housing.com',
-                    description: `New lead "${leadName}" was created from Housing.com${data.company ? ` for ${data.company}` : ''}`,
-                    metadata: {
-                        source: 'housing.com',
-                        assigned_to: agentId || null,
-                        assigned_to_name: agentName || null,
-                        project: data.company,
-                        city: data.city,
-                        location: data.location,
-                        auto_created: true,
-                        lead_source: data.lead_source || 'Housing.com',
-                        company: data.company || null,
-                        email: data.email || null,
-                        phone: data.phone || null,
-                    },
-                    outcome: 'successful',
-                    priority: 'normal' as const,
-                    is_private: false,
-                    event_date: data.created_at || new Date().toISOString(),
-                    agent_id: agentId || organizationId,
-                    organization_id: organizationId,
-                };
-
-                const inserts: any[] = [creationEvent];
-
-                if (agentId) {
-                    const assignmentEvent = {
+                // Create creation timeline event first
+                const { error: creationTimelineError } = await supabase
+                    .from('timeline_events')
+                    .insert({
                         lead_id: data.id,
                         event_type: 'assignment' as const,
                         event_subtype: 'lead_assigned' as const,
-                        title: 'Lead Assigned',
-                        description: `Lead assigned to "${agentName || 'agent'}"`,
+                        title: 'Lead Created',
+                        description: `New lead "${leadName}" was imported${data.company ? ` from ${data.company}` : ''} via Housing.com`,
                         metadata: {
                             source: 'housing.com',
-                            assigned_to: agentId,
-                            assigned_to_name: agentName,
+                            assigned_to: agentId || null,
+                            assigned_to_name: agentName || null,
+                            project: data.company,
+                            city: data.city,
+                            location: data.location,
                             auto_created: true,
-                            rule_assignment: true,
+                            lead_source: 'Housing.com',
+                            company: data.company || null,
+                            email: data.email || null,
+                            phone: data.phone || null,
                         },
                         outcome: 'successful',
                         priority: 'normal' as const,
                         is_private: false,
-                        event_date: data.created_at || new Date().toISOString(),
-                        agent_id: agentId,
+                        event_date: new Date().toISOString(),
+                        agent_id: agentId || organizationId,
                         organization_id: organizationId,
-                    };
-                    inserts.push(assignmentEvent);
+                    });
+
+                if (creationTimelineError) {
+                    console.log(' ⚠️ Creation timeline event failed:', creationTimelineError.message);
+                } else {
+                    console.log('   📝 Creation timeline event created');
                 }
 
-                const { error: timelineError } = await supabase
-                    .from('timeline_events')
-                    .insert(inserts);
+                // Create assignment timeline event if applicable
+                if (agentId) {
+                    const { error: assignTimelineError } = await supabase
+                        .from('timeline_events')
+                        .insert({
+                            lead_id: data.id,
+                            event_type: 'assignment' as const,
+                            event_subtype: 'lead_assigned' as const,
+                            title: 'Lead Assigned',
+                            description: `Lead assigned to "${agentName || 'agent'}"`,
+                            metadata: {
+                                source: 'housing.com',
+                                assigned_to: agentId,
+                                assigned_to_name: agentName,
+                                auto_created: true,
+                                rule_assignment: true,
+                            },
+                            outcome: 'successful',
+                            priority: 'normal' as const,
+                            is_private: false,
+                            event_date: new Date().toISOString(),
+                            agent_id: agentId,
+                            organization_id: organizationId,
+                        });
 
-                if (timelineError) {
-                    console.log(` ⚠️ Timeline events creation failed:`, timelineError.message);
-                } else {
-                    console.log(`   📝 Timeline events created: ${inserts.length}`);
+                    if (assignTimelineError) {
+                        console.log(' ⚠️ Assignment timeline event failed:', assignTimelineError.message);
+                    } else {
+                        console.log('   📝 Assignment timeline event created');
+                    }
                 }
             } catch (timelineError) {
                 console.log(`   ⚠️  Timeline event error:`, timelineError);

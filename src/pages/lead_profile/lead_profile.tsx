@@ -1,4 +1,4 @@
-import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react'
+import React, { useEffect, useState, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
@@ -29,7 +29,7 @@ import { formatDate } from '../../utils/dateFormat'
 import UnitReleaseRequestModal from '../../components/UnitReleaseRequestModal'
 import { unitReleaseRequestService } from '../../services/unitReleaseRequestService'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
-import { validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_COMPANY_LENGTH, MAX_ADDRESS_LENGTH, MAX_GENERAL_TEXT_LENGTH, MAX_PHONE_LENGTH, MAX_TITLE_LENGTH, sanitizeTitleInput } from '../../utils/inputSanitizers'
+import { validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_COMPANY_LENGTH, MAX_ADDRESS_LENGTH, MAX_GENERAL_TEXT_LENGTH, MAX_TITLE_LENGTH, sanitizeTitleInput } from '../../utils/inputSanitizers'
 
 // Custom Tooltip Component with Truncation
 const Tooltip = ({ content, className = "", maxLength = 20, children }: { children: React.ReactNode, content: string, className?: string, maxLength?: number }) => {
@@ -2805,3 +2805,4 @@ export default function LeadProfile() {
         </div>
     )
 }
+

@@ -51,7 +51,10 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
   }, []);
 
   const loadCallHistory = useCallback(async () => {
-    if (!user?.organization_token) {
+    // Use organization_token or inherited token for agents
+    const orgToken = user?.organization_token || (user as unknown as { organization_token_inherited?: string })?.organization_token_inherited;
+    
+    if (!orgToken) {
       setLoading(false);
       return;
     }
@@ -60,7 +63,7 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
       setLoading(true);
       setError(null);
 
-      const logs = await tataTeleAPI.getCallLogs(user.organization_token, 500);
+      const logs = await tataTeleAPI.getCallLogs(orgToken, 500);
 
       console.log(`📞 [CallHistory] Loaded ${logs.length} total calls for lead ${leadId}`);
 
@@ -120,13 +123,14 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
       return;
     }
 
-    if (user?.organization_token) {
+    const orgToken = user?.organization_token || (user as unknown as { organization_token_inherited?: string })?.organization_token_inherited;
+    if (orgToken) {
       loadCallHistory();
     } else {
       // If no organization token, stop loading and show no data
       setLoading(false);
     }
-  }, [profileLoading, user?.organization_token, loadCallHistory]);
+  }, [profileLoading, user, loadCallHistory]);
 
   const handleViewCallDetails = (call: TataTeleCallLog) => {
     navigate(`/calls/${call.id}`);

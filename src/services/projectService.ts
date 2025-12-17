@@ -1324,48 +1324,8 @@ export class ProjectService {
    * Delete a plot
    */
   static async deletePlot(plotId: string, user: CrmUserProfile): Promise<void> {
-    try {
-      const organizationId = this.getOrganizationId(user)
-      if (!organizationId) {
-        throw new Error('Organization ID not found')
-      }
-
-      // Verify plot exists and get project_id
-      const { data: plot } = await supabase
-        .from('plots')
-        .select('project_id')
-        .eq('id', plotId)
-        .single()
-
-      if (!plot) {
-        throw new Error('Plot not found')
-      }
-
-      // Verify project belongs to organization
-      const { data: project } = await supabase
-        .from('projects')
-        .select('id')
-        .eq('id', plot.project_id)
-        .eq('organization_id', organizationId)
-        .single()
-
-      if (!project) {
-        throw new Error('Access denied')
-      }
-
-      const { error } = await supabase
-        .from('plots')
-        .delete()
-        .eq('id', plotId)
-
-      if (error) {
-        console.error('Error deleting plot:', error)
-        throw new Error(`Failed to delete plot: ${error.message}`)
-      }
-    } catch (error) {
-      console.error('Error in deletePlot:', error)
-      throw error
-    }
+    // Unit deletion is disabled
+    throw new Error('Unit deletion is disabled')
   }
 
   /**

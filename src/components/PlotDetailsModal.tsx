@@ -1287,17 +1287,7 @@ export default function PlotDetailsModal({
                   Timeline
                 </button>
               )}
-              {plot && plot.status !== 'sold' && (
-                <button
-                  type="button"
-                  onClick={handleDelete}
-                  disabled={submitting}
-                  className="px-4 py-2 hover:text-error-dark transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed text-sm font-medium bg-error text-white rounded-md hover:bg-error-dark flex items-center"
-                >
-                  <i className="fas fa-trash mr-2 text-white"></i>
-                  Delete
-                </button>
-              )}
+              {/* Delete option removed */}
             </div>
             <div className="flex items-center space-x-3">
               <button
