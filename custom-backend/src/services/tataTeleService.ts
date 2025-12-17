@@ -2,11 +2,11 @@
 // This service handles API calls and webhook processing for Tata Tele Smartflo integration
 
 import { supabase } from '../config/database.js';
-import { 
-  TataTeleConfig, 
-  TataTeleCall, 
-  TataTeleWebhookPayload, 
-  CallInitiationRequest, 
+import {
+  TataTeleConfig,
+  TataTeleCall,
+  TataTeleWebhookPayload,
+  CallInitiationRequest,
   CallInitiationResponse,
   CallLog,
   AgentAvailability,
@@ -60,7 +60,44 @@ const normalizeTataTimestampToIso = (rawTimestamp?: string | null): string | nul
 };
 
 export class TataTeleService {
-  
+  /** Map of callId -> timeout handle */
+  private static cleanupTimers: Map<string, NodeJS.Timeout> = new Map();
+
+  /**
+   * Schedule an automatic clear of current_call_id if no webhook arrives.
+   * Cleared after 10 minutes by default.
+   */
+  private static scheduleAutoClear(callId: string, agentId: string, delayMs = 10 * 60 * 1000): void {
+    // Avoid duplicate timers
+    if (this.cleanupTimers.has(callId)) {
+      return;
+    }
+    const timer = setTimeout(async () => {
+      try {
+        await supabase
+          .from('users')
+          .update({ current_call_id: null })
+          .eq('id', agentId)
+          .eq('current_call_id', callId);
+        console.log(`🧹 [TataTeleService] Auto-cleared current_call_id for agent ${agentId} (call ${callId}) after timeout`);
+      } catch (err) {
+        console.error('💥 [TataTeleService] Failed to auto-clear call after timeout:', err);
+      } finally {
+        this.clearAutoClearTimer(callId);
+      }
+    }, delayMs);
+    this.cleanupTimers.set(callId, timer);
+  }
+
+  private static clearAutoClearTimer(callId: string): void {
+    const timer = this.cleanupTimers.get(callId);
+    if (timer) {
+      clearTimeout(timer);
+      this.cleanupTimers.delete(callId);
+    }
+  }
+
+
   /**
    * Get Tata Tele configuration for an organization
    */
@@ -91,7 +128,7 @@ export class TataTeleService {
   static async getAvailableAgents(organizationId: string): Promise<AgentAvailability[]> {
     try {
       console.log(`🔍 [TataTeleService] Fetching agents for organization_id: ${organizationId}`);
-      
+
       // First, get agents with current_call_id set
       const { data: busyAgents, error: busyError } = await supabase
         .from('users')
@@ -102,7 +139,7 @@ export class TataTeleService {
 
       if (!busyError && busyAgents && busyAgents.length > 0) {
         console.log(`🔍 [TataTeleService] Found ${busyAgents.length} agents with current_call_id set, checking if calls are still active...`);
-        
+
         // Check if these calls are actually completed/ended
         for (const agent of busyAgents) {
           const { data: callLog, error: logError } = await supabase
@@ -116,14 +153,14 @@ export class TataTeleService {
           // 2. Call has ended (completed/failed/busy/no_answer/missed)
           // 3. Call has end_stamp (means webhook sent end event)
           // 4. Call is older than 5 minutes (webhook likely failed)
-          const hasEnded = callLog && callLog.call_status && 
+          const hasEnded = callLog && callLog.call_status &&
             ['completed', 'failed', 'busy', 'no_answer', 'missed'].includes(callLog.call_status);
-          
+
           const hasEndTime = callLog && callLog.call_end_time;
-          
-          const isOld = callLog && callLog.created_at && 
+
+          const isOld = callLog && callLog.created_at &&
             (Date.now() - new Date(callLog.created_at).getTime() > 5 * 60 * 1000);
-          
+
           const shouldClear = !callLog || hasEnded || hasEndTime || isOld;
 
           if (shouldClear) {
@@ -137,7 +174,7 @@ export class TataTeleService {
           }
         }
       }
-      
+
       // Now fetch available agents
       const { data, error } = await supabase
         .from('users')
@@ -178,7 +215,7 @@ export class TataTeleService {
   static async assignCallToAgent(organizationId: string, callId: string): Promise<CallRoutingResponse> {
     try {
       const availableAgents = await this.getAvailableAgents(organizationId);
-      
+
       if (availableAgents.length === 0) {
         return {
           success: false,
@@ -192,7 +229,7 @@ export class TataTeleService {
 
       // Get the most recently active agent
       const selectedAgent = availableAgents[0];
-      
+
       if (!selectedAgent) {
         return {
           success: false,
@@ -203,15 +240,20 @@ export class TataTeleService {
           error: 'NO_AVAILABLE_AGENTS'
         };
       }
-      
+
       // Update agent's current call
       const { error: updateError } = await supabase
         .from('users')
-        .update({ 
+        .update({
           current_call_id: callId,
           last_seen: new Date().toISOString()
         })
         .eq('id', selectedAgent.agent_id);
+
+      if (!updateError) {
+        // schedule fallback clear in case webhook missing
+        this.scheduleAutoClear(callId, selectedAgent.agent_id);
+      }
 
       if (updateError) {
         console.error('Error updating agent call assignment:', updateError);
@@ -358,9 +400,9 @@ export class TataTeleService {
         };
       }
 
-      // Generate unique call ID
-      const callId = `tt_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
-      console.log('🆔 [TataTeleService] Generated call ID:', callId);
+      // Generate temporary internal call ID (will be replaced if Tata Tele returns official UUID)
+      let callId = `tt_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
+      console.log('🆔 [TataTeleService] Generated temporary call ID:', callId);
 
       // Prepare Tata Tele API request - using destination_number field name
       const tataTeleRequest = {
@@ -406,7 +448,7 @@ export class TataTeleService {
 
       const responseBody = await response.text();
       let responseData;
-      
+
       if (!response.ok) {
         let errorMessage = 'Unknown error';
         try {
@@ -438,15 +480,33 @@ export class TataTeleService {
       }
       console.log('✅ [TataTeleService] Tata Tele API success response:', responseData);
 
+      // Prefer official call UUID from Tata Tele if provided
+      const smartfloOfficialId =
+        (responseData?.data && (responseData.data.uuid || responseData.data.call_id || responseData.data.ref_id)) ||
+        responseData?.uuid ||
+        responseData?.call_id ||
+        responseData?.ref_id ||
+        null;
+
+      if (smartfloOfficialId) {
+        console.log('🔗 [TataTeleService] Using Tata Tele call identifier (uuid/ref_id):', smartfloOfficialId);
+        callId = smartfloOfficialId; // Override temporary ID with official ID
+      } else {
+        console.warn('⚠️ [TataTeleService] Tata Tele response did not include uuid/ref_id. Falling back to temporary ID:', callId);
+      }
+
       // Update agent's current call
       console.log('👤 [TataTeleService] Updating agent current call:', agentData.id);
       await supabase
         .from('users')
-        .update({ 
+        .update({
           current_call_id: callId,
           last_seen: new Date().toISOString()
         })
         .eq('id', request.agentId);
+
+      // Schedule fallback auto-clear in 10 minutes in case no webhook arrives
+      this.scheduleAutoClear(callId, request.agentId);
 
       // Create call log entry
       console.log('📝 [TataTeleService] Creating call log entry');
@@ -501,7 +561,7 @@ export class TataTeleService {
       // Determine call type
       // Handle different direction formats from Tata Tele
       let callType: 'inbound' | 'outbound' = 'outbound';
-      
+
       if (payload.direction) {
         const directionLower = payload.direction.toLowerCase();
         if (directionLower.includes('inbound') || directionLower === 'inbound') {
@@ -518,12 +578,18 @@ export class TataTeleService {
           console.log('📞 Auto-detected call type as inbound (no direction field)');
         }
       }
-      
+
       // Determine call status
       let callStatus: CallLog['call_status'] = 'initiated';
+        // Normalize identifier (webhooks may send uuid or ref_id)
+      const callIdentifier = (payload as any).uuid ?? (payload as any).call_id ?? (payload as any).ref_id ?? null;
+
+      // ----- existing logic -----
+        // Map Tata Tele fields to our internal statuses
       if (payload.call_status === 'answered') {
         callStatus = 'answered';
-      } else if (payload.call_status === 'completed') {
+      } else if (payload.call_status === 'completed' || payload.call_status === 'hangup') {
+        // Smartflo sends call_status="hangup" for normal hang-ups
         callStatus = 'completed';
       } else if (payload.hangup_cause === 'NO_ANSWER') {
         callStatus = 'no_answer';
@@ -535,11 +601,16 @@ export class TataTeleService {
         callStatus = 'missed';
       }
 
+      // If Smartflo provides end_stamp, we can safely mark as completed even if call_status is blank
+      if (!payload.call_status && payload.end_stamp) {
+        callStatus = 'completed';
+      }
+
       // Find existing call log or create new one
       const { data: existingCall, error: findError } = await supabase
         .from('call_logs')
         .select('*')
-        .eq('smartflo_call_id', payload.uuid)
+        .eq('smartflo_call_id', callIdentifier)
         .eq('organization_id', organizationId)
         .single();
 
@@ -561,18 +632,18 @@ export class TataTeleService {
       let leadId: string | null = null;
       if (callType === 'inbound') {
         // Handle customer_number_with_prefix (handle both variations including typo with space)
-        const customerNumberWithPrefix = payload.customer_number_with_prefix || 
-                                         (payload as any)['customer_no_with_prefix '] || 
-                                         null;
+        const customerNumberWithPrefix = payload.customer_number_with_prefix ||
+          (payload as any)['customer_no_with_prefix '] ||
+          null;
         const callerNumber = payload.caller_id_number || customerNumberWithPrefix || null;
-        
+
         if (callerNumber) {
           // Clean phone number for checking
           const cleanedPhone = LeadValidator.cleanPhone(callerNumber);
-          
+
           if (cleanedPhone) {
             console.log(`🔍 [Inbound Call] Checking for existing lead with phone: ${cleanedPhone}`);
-            
+
             // Check for existing lead by phone number
             // We need to check all possible phone number formats in the database
             // Since phone numbers might be stored in different formats, we'll fetch and normalize
@@ -582,17 +653,17 @@ export class TataTeleService {
               .eq('organization_id', organizationId)
               .or(`phone.not.is.null,mobile.not.is.null`)
               .limit(100); // Get more leads to check for normalized matches
-            
+
             let existingLeads: any = null;
-            
+
             if (!leadCheckError && existingLeadsData && existingLeadsData.length > 0) {
               // Normalize and compare phone numbers
               for (const lead of existingLeadsData) {
                 const leadPhoneNormalized = LeadValidator.cleanPhone(lead.phone);
                 const leadMobileNormalized = LeadValidator.cleanPhone(lead.mobile);
-                
+
                 if ((leadPhoneNormalized && leadPhoneNormalized === cleanedPhone) ||
-                    (leadMobileNormalized && leadMobileNormalized === cleanedPhone)) {
+                  (leadMobileNormalized && leadMobileNormalized === cleanedPhone)) {
                   existingLeads = lead;
                   break;
                 }
@@ -607,7 +678,7 @@ export class TataTeleService {
             } else {
               // No lead exists, create a new one
               console.log(`📝 [Inbound Call] No lead found, creating new lead for phone: ${cleanedPhone}`);
-              
+
               // Check for duplicates using duplicate service (to respect 90-day cooldown)
               const duplicateCheckData = {
                 phone: cleanedPhone,
@@ -616,7 +687,7 @@ export class TataTeleService {
               };
 
               const duplicateCheck = await DuplicateLeadService.shouldCreateLead(duplicateCheckData, 'reject');
-              
+
               if (!duplicateCheck.shouldCreate) {
                 console.log(`🚫 [Inbound Call] Duplicate lead detected, skipping creation: ${duplicateCheck.reason}`);
                 if (duplicateCheck.duplicateResult?.existingLead) {
@@ -626,7 +697,7 @@ export class TataTeleService {
               } else {
                 // Generate unique lead ID
                 const newLeadId = `tt_inbound_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
-                
+
                 // Create new lead with available data
                 const newLeadData = {
                   id: newLeadId,
@@ -639,7 +710,7 @@ export class TataTeleService {
                   private: false,
                   email_opt_out: false,
                   // Add any additional data from payload if available
-                  description: `Inbound call received via Tata Tele. Call ID: ${payload.uuid}${payload.recording_url ? ` Recording: ${payload.recording_url}` : ''}`,
+                  description: `Inbound call received via Tata Tele. Call ID: ${callIdentifier}${payload.recording_url ? ` Recording: ${payload.recording_url}` : ''}`,
                   activity_time: normalizeTataTimestampToIso(payload.start_stamp) || new Date().toISOString()
                 };
 
@@ -667,7 +738,7 @@ export class TataTeleService {
                     description: `New lead "${leadName}" was created from inbound Tata Tele call${payload.answered_agent_name ? ` answered by ${payload.answered_agent_name}` : ''}.`,
                     metadata: {
                       created_via: 'tata_tele_inbound_call',
-                      call_id: payload.uuid,
+                      call_id: callIdentifier,
                       caller_number: payload.caller_id_number || cleanedPhone,
                       agent_number: payload.answered_agent_number || null,
                       recording_url: payload.recording_url || null
@@ -686,13 +757,13 @@ export class TataTeleService {
       }
 
       // Handle customer_number_with_prefix (handle both variations including typo with space)
-      const customerNumberWithPrefix = payload.customer_number_with_prefix || 
-                                       (payload as any)['customer_no_with_prefix '] || 
-                                       null;
+      const customerNumberWithPrefix = payload.customer_number_with_prefix ||
+        (payload as any)['customer_no_with_prefix '] ||
+        null;
 
       const callLogData = {
         organization_id: organizationId,
-        smartflo_call_id: payload.uuid,
+        smartflo_call_id: callIdentifier,
         call_type: callType,
         caller_number: callType === 'inbound' ? payload.caller_id_number : payload.call_to_number,
         called_number: callType === 'inbound' ? payload.call_to_number : payload.caller_id_number,
@@ -709,7 +780,7 @@ export class TataTeleService {
         tata_agent_number: payload.answered_agent_number,
         // Store complete webhook metadata as JSONB for all fields
         webhook_metadata: {
-          uuid: payload.uuid,
+          uuid: callIdentifier,
           call_to_number: payload.call_to_number,
           caller_id_number: payload.caller_id_number,
           start_stamp: payload.start_stamp,
@@ -753,7 +824,7 @@ export class TataTeleService {
           // Preserve existing lead_id
           updateData.lead_id = existingCall.lead_id;
         }
-        
+
         const { error: updateError } = await supabase
           .from('call_logs')
           .update(updateData)
@@ -801,7 +872,7 @@ export class TataTeleService {
               description: callDescriptionParts.join(' • ') || `${directionLabel} call logged via Tata Tele`,
               metadata: {
                 created_via: 'tata_tele_call',
-                call_id: payload.uuid,
+                call_id: callIdentifier,
                 call_status: callStatus,
                 call_duration: callDuration,
                 recording_url: payload.recording_url || null,
@@ -826,40 +897,87 @@ export class TataTeleService {
         // Update agent's current call
         await supabase
           .from('users')
-          .update({ 
-            current_call_id: payload.uuid,
+          .update({
+            current_call_id: callIdentifier,
             last_seen: new Date().toISOString()
           })
           .eq('phone', payload.answered_agent_number);
+
+        // Schedule fallback clear for inbound call
+        if (payload.answered_agent) {
+          this.scheduleAutoClear(callIdentifier, payload.answered_agent);
+        }
 
         // Update call log with agent info
         await supabase
           .from('call_logs')
           .update({ agent_id: payload.answered_agent })
-          .eq('smartflo_call_id', payload.uuid);
+          .eq('smartflo_call_id', callIdentifier);
+
+        // Auto-assign lead to the agent who answered the inbound call
+        if (leadId) {
+          // Find agent ID by phone number
+          const agentId = await this.findAgentIdByPhone(organizationId, payload.answered_agent_number);
+          if (agentId) {
+            const { error: assignError } = await supabase
+              .from('leads')
+              .update({ assigned_to: agentId })
+              .eq('id', leadId)
+              .is('assigned_to', null); // Only assign if not already assigned
+
+            if (assignError) {
+              console.error('❌ [Inbound Call] Error assigning lead to agent:', assignError);
+            } else {
+              console.log(`✅ [Inbound Call] Lead ${leadId} assigned to agent ${agentId} (${payload.answered_agent_name || payload.answered_agent_number})`);
+
+              // Create timeline event for assignment
+              timelineEvents.push({
+                lead_id: leadId,
+                event_type: 'assignment',
+                event_subtype: 'lead_assigned',
+                title: 'Lead Assigned via Inbound Call',
+                description: `Lead was automatically assigned to ${payload.answered_agent_name || 'agent'} who answered the inbound call.`,
+                metadata: {
+                  assigned_via: 'tata_tele_inbound_call',
+                  call_id: callIdentifier,
+                  agent_name: payload.answered_agent_name,
+                  agent_number: payload.answered_agent_number
+                },
+                priority: 'normal',
+                is_private: false,
+                event_date: new Date().toISOString(),
+                agent_id: agentId,
+                organization_id: organizationId
+              });
+            }
+          }
+        }
       }
 
       // Handle missed calls
       if (callStatus === 'no_answer' || callStatus === 'missed') {
-        console.log('🚨 Missed call detected:', payload.uuid);
+        console.log('🚨 Missed call detected:', callIdentifier);
         // TODO: Send notification to organization about missed call
       }
 
       // Handle call completion - clear agent's current_call_id for any end state
-      if (callStatus === 'completed' || callStatus === 'failed' || callStatus === 'busy' || 
-          callStatus === 'no_answer' || callStatus === 'missed') {
+      if (callStatus === 'completed' || callStatus === 'failed' || callStatus === 'busy' ||
+        callStatus === 'no_answer' || callStatus === 'missed') {
         console.log(`🔄 Clearing current_call_id for ended call: ${callStatus}`);
         // Free up agent
         const { error: clearError } = await supabase
           .from('users')
           .update({ current_call_id: null })
-          .eq('current_call_id', payload.uuid);
+          .eq('current_call_id', callIdentifier);
 
         if (clearError) {
           console.error('❌ Error clearing current_call_id:', clearError);
         } else {
           console.log('✅ Agent freed up successfully');
         }
+
+        // Cancel any scheduled fallback clear since webhook arrived
+        this.clearAutoClearTimer(callIdentifier);
       }
 
       if (timelineEvents.length > 0) {
@@ -903,14 +1021,14 @@ export class TataTeleService {
    * Update call outcome
    */
   static async updateCallOutcome(
-    callId: string, 
-    outcome: CallLog['call_outcome'], 
+    callId: string,
+    outcome: CallLog['call_outcome'],
     notes?: string
   ): Promise<boolean> {
     try {
       const { error } = await supabase
         .from('call_logs')
-        .update({ 
+        .update({
           call_outcome: outcome,
           notes: notes || null
         })
@@ -1036,3 +1154,4 @@ export class TataTeleService {
     }
   }
 }
+

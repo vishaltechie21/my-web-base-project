@@ -18,7 +18,7 @@ interface PlatformConfigModalProps {
   onClose: () => void;
   onSave: () => void;
   organizationToken: string;
-  platformName: 'Housing.com' | '99acres';
+  platformName: 'Housing.com' | '99acres' | 'NoBroker' | 'MagicBricks';
   platform?: {
     id: string;
     platform_name: string;
@@ -517,7 +517,11 @@ export default function PlatformConfigModal({
 
   if (!isOpen) return null;
 
-  const platformIcon = platformName === 'Housing.com' ? 'housing-logo' : platformName === '99acres' ? '99acres-logo' : 'fas fa-building';
+  const platformIcon = platformName === 'Housing.com'
+    ? 'housing-logo'
+    : platformName === '99acres'
+    ? '99acres-logo'
+    : 'fas fa-building';
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[1050] p-4">

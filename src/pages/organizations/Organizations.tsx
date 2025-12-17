@@ -14,6 +14,7 @@ import { hasPermission } from '../../utils/permissions'
 import Swal from 'sweetalert2'
 import PasswordInput from '../../components/PasswordInput'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
+import OrganizationPasswordReset from '../../components/organizations/OrganizationPasswordReset'
 
 const MAX_PROFILE_IMAGE_BYTES = 250 * 1024
 const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 250KB or smaller.'
@@ -2785,6 +2786,7 @@ function EditOrganizationModal({
     setFormData(prev => ({ ...prev, [field]: value }))
   }
 
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* Backdrop */}
@@ -2854,6 +2856,8 @@ function EditOrganizationModal({
               <option value="suspended">Suspended</option>
             </select>
           </div>
+
+          <OrganizationPasswordReset organization={organization} />
 
           {/* Footer */}
           <div className="flex items-center justify-end space-x-3 pt-4">
