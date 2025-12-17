@@ -11,19 +11,24 @@ import type { QuotationHoldInfo } from '../constants/inventory'
 
 /**
  * Parse plot size from string (e.g., "1200 sqft" -> { value: 1200, unit: "sqft" })
+ * Supports sqft and sqyd
  */
 export const parsePlotSize = (plotSize: string | null): { value: number; unit: string } | null => {
   if (!plotSize || !plotSize.trim()) return null
-  
+
   const trimmed = plotSize.trim()
-  // Match patterns like "1200 sqft", "1200sqft", "1200 sq ft", etc.
-  const match = trimmed.match(/^([\d.]+)\s*(sq\s*ft|sqft)/i)
+  // Match patterns like "1200 sqft", "1200 sq ft", "100 sqyd", "100 sq yd"
+  const match = trimmed.match(/^([\d.]+)\s*(sq\s*ft|sqft|sq\s*yd|sqyd)/i)
   if (!match) return null
-  
+
   const value = parseFloat(match[1])
   if (isNaN(value) || value <= 0) return null
-  
-  return { value, unit: 'sqft' }
+
+  const unitStr = match[2].toLowerCase().replace(/\s+/g, '')
+  // Normalize unit
+  const unit = (unitStr === 'sqyd' || unitStr === 'sqyard') ? 'sq yd' : 'sq ft'
+
+  return { value, unit }
 }
 
 export type ValidatedImportRow = {
@@ -232,19 +237,19 @@ export const validateImportData = async (
     const widthValue = row['Width'] ? parseFloat(String(row['Width'])) : null
     const lengthValue = row['Length'] ? parseFloat(String(row['Length'])) : null
     // Support both "Dimension Unit" and "Dimension Unit (FT Only)" column names
-    const dimensionUnitStr = (row['Dimension Unit'] || row['Dimension Unit (FT Only)']) 
-      ? String(row['Dimension Unit'] || row['Dimension Unit (FT Only)']).trim().toLowerCase() 
+    const dimensionUnitStr = (row['Dimension Unit'] || row['Dimension Unit (FT Only)'])
+      ? String(row['Dimension Unit'] || row['Dimension Unit (FT Only)']).trim().toLowerCase()
       : null
-    
+
     // If any dimension field is provided, validate all
     if (plotSizeStr || widthValue !== null || lengthValue !== null || dimensionUnitStr) {
-      // Validate Plot Size format (must be in sqft)
+      // Validate Plot Size format (must be in sqft or sqyd)
       const parsedPlotSize = parsePlotSize(plotSizeStr || null)
       if (!parsedPlotSize) {
-        errors.push(`Row ${rowNum}: Plot Size "${plotSizeStr}" for unit "${unitNumber}" is invalid. Must be in sqft format (e.g., "1200 sqft").`)
+        errors.push(`Row ${rowNum}: Plot Size "${plotSizeStr}" for unit "${unitNumber}" is invalid. Must be in "1200 sqft" or "100 sqyd" format.`)
         continue
       }
-      
+
       // Validate Dimension Unit (must be "ft")
       if (!dimensionUnitStr) {
         errors.push(`Row ${rowNum}: Dimension Unit is required when Plot Size is provided for unit "${unitNumber}".`)
@@ -254,13 +259,13 @@ export const validateImportData = async (
         errors.push(`Row ${rowNum}: Dimension Unit "${dimensionUnitStr.toUpperCase()}" for unit "${unitNumber}" is invalid. Only "FT" (feet) is allowed.`)
         continue
       }
-      
+
       // Validate Width and Length are provided
       if (widthValue === null || lengthValue === null) {
         errors.push(`Row ${rowNum}: Width and Length are required when Plot Size is provided for unit "${unitNumber}".`)
         continue
       }
-      
+
       // Validate Width and Length are positive numbers
       if (isNaN(widthValue) || widthValue <= 0) {
         errors.push(`Row ${rowNum}: Invalid Width "${row['Width']}" for unit "${unitNumber}". Must be a positive number.`)
@@ -270,14 +275,20 @@ export const validateImportData = async (
         errors.push(`Row ${rowNum}: Invalid Length "${row['Length']}" for unit "${unitNumber}". Must be a positive number.`)
         continue
       }
-      
-      // Validate Width × Length = Plot Size (in sqft)
-      const calculatedArea = widthValue * lengthValue
-      const plotSizeValue = parsedPlotSize.value
-      const tolerance = 0.01 // Small tolerance for floating point comparison
-      
-      if (Math.abs(calculatedArea - plotSizeValue) > tolerance) {
-        errors.push(`Row ${rowNum}: Dimension mismatch for unit "${unitNumber}". Width × Length (${widthValue} × ${lengthValue} = ${calculatedArea} sqft) does not match Plot Size (${plotSizeValue} sqft).`)
+
+      // Validate Width × Length = Plot Size (convert to sqft if needed)
+      const calculatedAreaSqFt = widthValue * lengthValue
+      let plotSizeValueSqFt = parsedPlotSize.value
+
+      if (parsedPlotSize.unit === 'sq yd') {
+        // formula: sqYard = sqFeet / 9  =>  sqFeet = sqYard * 9
+        plotSizeValueSqFt = parsedPlotSize.value * 9
+      }
+
+      const tolerance = 0.5 // Tolerance for floating point (relaxed slightly for conversions)
+
+      if (Math.abs(calculatedAreaSqFt - plotSizeValueSqFt) > tolerance) {
+        errors.push(`Row ${rowNum}: Dimension mismatch for unit "${unitNumber}". Width × Length (${widthValue} × ${lengthValue} = ${calculatedAreaSqFt} sqft) does not match Plot Size (${plotSizeValueSqFt} sqft / ${parsedPlotSize.value} ${parsedPlotSize.unit}).`)
         continue
       }
     }
@@ -295,8 +306,8 @@ export const validateImportData = async (
         plot_size: String((row['Plot Size'] || row['Plot Size (sqft only)']) || '').trim() || null,
         width: row['Width'] ? parseFloat(String(row['Width'])) : null,
         length: row['Length'] ? parseFloat(String(row['Length'])) : null,
-        dimension_unit: (row['Dimension Unit'] || row['Dimension Unit (FT Only)']) 
-          ? String(row['Dimension Unit'] || row['Dimension Unit (FT Only)']).trim().toLowerCase() 
+        dimension_unit: (row['Dimension Unit'] || row['Dimension Unit (FT Only)'])
+          ? String(row['Dimension Unit'] || row['Dimension Unit (FT Only)']).trim().toLowerCase()
           : null,
         price,
         sold_to: status === 'sold' ? String(row['Sold To'] || '').trim() || null : null,
@@ -334,8 +345,8 @@ export const validateImportData = async (
       plot_size: String(row['Plot Size'] || '').trim() || null,
       width: row['Width'] ? parseFloat(String(row['Width'])) : null,
       length: row['Length'] ? parseFloat(String(row['Length'])) : null,
-      dimension_unit: (row['Dimension Unit'] || row['Dimension Unit (FT Only)']) 
-        ? String(row['Dimension Unit'] || row['Dimension Unit (FT Only)']).trim().toLowerCase() 
+      dimension_unit: (row['Dimension Unit'] || row['Dimension Unit (FT Only)'])
+        ? String(row['Dimension Unit'] || row['Dimension Unit (FT Only)']).trim().toLowerCase()
         : null,
       price,
       sold_to: status === 'sold' ? String(row['Sold To'] || '').trim() || null : null,
@@ -425,19 +436,19 @@ export const findNextAvailableGridPosition = async (
 ): Promise<{ row: number; col: number }> => {
   // Query database for latest plots to avoid race conditions during parallel imports
   let existingPlots: Array<{ grid_row: number; grid_col: number }> = []
-  
+
   if (blockId) {
     const { data: plotsData, error } = await supabase
       .from('plots')
       .select('grid_row, grid_col')
       .eq('project_id', projectId)
       .eq('block_id', blockId)
-    
+
     if (error) {
       console.error('Error fetching plots for grid position:', error)
       throw new Error('Failed to fetch existing plots')
     }
-    
+
     if (plotsData) {
       existingPlots = plotsData
     }
@@ -447,12 +458,12 @@ export const findNextAvailableGridPosition = async (
       .select('grid_row, grid_col')
       .eq('project_id', projectId)
       .is('block_id', null)
-    
+
     if (error) {
       console.error('Error fetching plots for grid position:', error)
       throw new Error('Failed to fetch existing plots')
     }
-    
+
     if (plotsData) {
       existingPlots = plotsData
     }
@@ -726,10 +737,10 @@ export const downloadSampleTemplate = (): void => {
 
   // Generate Excel file and trigger download
   const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' })
-  const blob = new Blob([excelBuffer], { 
-    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
+  const blob = new Blob([excelBuffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   })
-  
+
   const url = window.URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
@@ -786,8 +797,8 @@ export const exportFilteredResults = async (
       const statusLabel = STATUS_LABELS[plot.status] || plot.status
 
       // Format price with currency symbol
-      const priceFormatted = plot.price 
-        ? `₹${Number(plot.price).toLocaleString('en-IN')}` 
+      const priceFormatted = plot.price
+        ? `₹${Number(plot.price).toLocaleString('en-IN')}`
         : '—'
 
       // Get hold information from quotation hold map
@@ -854,10 +865,10 @@ export const exportFilteredResults = async (
 
     // Generate Excel file and trigger download
     const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' })
-    const blob = new Blob([excelBuffer], { 
-      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
+    const blob = new Blob([excelBuffer], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     })
-    
+
     const url = window.URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
