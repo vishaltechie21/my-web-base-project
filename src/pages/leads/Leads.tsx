@@ -2272,14 +2272,16 @@ export default function Leads() {
                       <table className="min-w-[1400px] w-full divide-y divide-neutral-200">
                         <thead className="bg-neutral-50">
                           <tr>
-                            <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider w-10">
-                              <input
-                                type="checkbox"
-                                className="rounded border-neutral-300 text-primary focus:ring-primary h-4 w-4"
-                                checked={paginatedRows.length > 0 && paginatedRows.every(row => selectedLeads.has(row.id))}
-                                onChange={handleSelectAllLeads}
-                              />
-                            </th>
+                            {profile?.role === 'administrator' && (
+                              <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider w-10">
+                                <input
+                                  type="checkbox"
+                                  className="rounded border-neutral-300 text-primary focus:ring-primary h-4 w-4"
+                                  checked={paginatedRows.length > 0 && paginatedRows.every(row => selectedLeads.has(row.id))}
+                                  onChange={handleSelectAllLeads}
+                                />
+                              </th>
+                            )}
                             <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px]">
                               <i className="fas fa-user mr-2"></i>
                               Name
@@ -2341,14 +2343,16 @@ export default function Leads() {
                               className="hover:bg-neutral-50 transition-all duration-200 cursor-pointer min-h-[60px]"
                               onClick={() => handleRowClick(row.id)}
                             >
-                              <td className="px-3 py-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
-                                <input
-                                  type="checkbox"
-                                  className="rounded border-neutral-300 text-primary focus:ring-primary h-4 w-4"
-                                  checked={selectedLeads.has(row.id)}
-                                  onChange={() => handleSelectLead(row.id)}
-                                />
-                              </td>
+                              {profile?.role === 'administrator' && (
+                                <td className="px-3 py-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
+                                  <input
+                                    type="checkbox"
+                                    className="rounded border-neutral-300 text-primary focus:ring-primary h-4 w-4"
+                                    checked={selectedLeads.has(row.id)}
+                                    onChange={() => handleSelectLead(row.id)}
+                                  />
+                                </td>
+                              )}
                               <td className="px-3 py-4 whitespace-nowrap">
                                 <div className="flex items-center">
                                   <div className="w-10 h-10 bg-primary/10 rounded-full flex items-center justify-center mr-3">
