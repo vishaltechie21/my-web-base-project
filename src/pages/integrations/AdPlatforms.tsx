@@ -571,8 +571,8 @@ export default function AdPlatforms() {
           {/* NoBroker */}
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
-              <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-neutral-100">
-                <i className="fas fa-building text-primary text-2xl"></i>
+              <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-transparent">
+                <img src="/nobroker-logo.png" alt="NoBroker" className="w-full h-full object-contain rounded-xl p-1" />
               </div>
               <div className="flex-1">
                 <h3 className="text-xl font-semibold text-neutral-900 mb-1">NoBroker</h3>
@@ -609,8 +609,8 @@ export default function AdPlatforms() {
           {/* MagicBricks */}
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
-              <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-neutral-100">
-                <i className="fas fa-building text-primary text-2xl"></i>
+              <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-transparent">
+                <img src="/magicbricks-logo.png" alt="MagicBricks" className="w-full h-full object-contain rounded-xl p-1" />
               </div>
               <div className="flex-1">
                 <h3 className="text-xl font-semibold text-neutral-900 mb-1">MagicBricks</h3>
