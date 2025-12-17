@@ -28,6 +28,7 @@ const sanitizeEmailInput = (value: string): string => {
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import PasswordInput from '../../components/PasswordInput'
 import { formatDate } from '../../utils/dateFormat'
+import OrganizationPasswordReset from '../../components/organizations/OrganizationPasswordReset'
 
 export default function OrganizationDetails() {
   const { id } = useParams<{ id: string }>()
@@ -1634,6 +1635,8 @@ function EditManagerModal({
             </select>
           </div>
 
+          <OrganizationPasswordReset organization={manager} />
+
           {/* Footer */}
           <div className="flex items-center justify-end space-x-3 pt-4">
             <button
@@ -1821,6 +1824,8 @@ function EditAgentModal({
               Enable this agent to receive outbound calls
             </p>
           </div>
+
+          <OrganizationPasswordReset organization={agent} />
 
           {/* Footer */}
           <div className="flex items-center justify-end space-x-3 pt-4">

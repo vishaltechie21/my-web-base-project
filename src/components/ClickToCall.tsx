@@ -3,6 +3,7 @@ import { useProfile } from '../hooks/useProfile';
 import { tataTeleAPI } from '../lib/tata-tele-api';
 import { createCallTimelineEvent } from '../utils/timelineUtils';
 import Swal from 'sweetalert2';
+import { createPortal } from 'react-dom';
 
 interface ClickToCallProps {
   leadId: string;
@@ -106,7 +107,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
         if (onStatusChangeInitiated) {
           const oldStatus = currentStatus || 'Not Contacted';
           const newStatus = 'Attempted to Contact';
-          
+
           // Only trigger if status is not already "Attempted to Contact"
           if (oldStatus !== newStatus) {
             console.log('[ClickToCall] Triggering status change modal. Old:', oldStatus, 'New:', newStatus);
@@ -117,8 +118,8 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
           }
         }
 
-        // Clear success message after 5 seconds
-        setTimeout(() => setSuccess(null), 5000);
+        // Clear success message after 15 seconds
+        setTimeout(() => setSuccess(null), 15000);
       } else {
         showErrorAlert(result.message || 'Failed to initiate call');
       }
@@ -136,8 +137,8 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
         onClick={handleCall}
         disabled={isCalling || !phoneNumber}
         className={`w-10 h-10 rounded-full font-medium text-sm flex items-center justify-center transition-all duration-200 shadow-lg ${isCalling || !phoneNumber
-            ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed shadow-none'
-            : 'bg-success text-white hover:bg-success-dark cursor-pointer hover:shadow-xl hover:scale-105'
+          ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed shadow-none'
+          : 'bg-success text-white hover:bg-success-dark cursor-pointer hover:shadow-xl hover:scale-105'
           }`}
         title={isCalling ? 'Calling...' : 'Call Now'}
       >
@@ -148,14 +149,18 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
         )}
       </button>
 
-      {success && (
-        <div className="absolute top-12 left-1/2 transform -translate-x-1/2 z-50 min-w-[200px]">
-          <div className="text-xs text-success bg-success-light p-2 rounded shadow-lg">
-            <i className="fas fa-check-circle mr-1"></i>
-            {success}
-          </div>
-        </div>
-      )}
+      {success &&
+        createPortal(
+          <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[99999] pointer-events-none">
+            <div className="flex items-center gap-2 bg-white border border-success/30 text-success px-4 py-3 rounded-xl shadow-2xl animate-slide-down">
+              <i className="fas fa-check-circle text-success text-base"></i>
+              <span className="text-sm font-medium">{success}</span>
+            </div>
+          </div>,
+          document.body
+        )}
+
     </div>
   );
 }
+
