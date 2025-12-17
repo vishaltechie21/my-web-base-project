@@ -74,8 +74,6 @@ export default function Dashboard() {
   const [contactedLeadsCount, setContactedLeadsCount] = useState<number>(0)
   // State for other leads count (status other than Contacted and Not Contacted)
   const [otherLeadsCount, setOtherLeadsCount] = useState<number>(0)
-
-
   // Load manager-specific data
   const loadManagerData = useCallback(async () => {
     if (!user || user.role !== 'manager') return
@@ -362,7 +360,7 @@ export default function Dashboard() {
 
       {/* Metrics Cards */}
       <div className={`grid grid-cols-1 gap-6 mb-8 ${user?.role === 'administrator'
-        ? 'sm:grid-cols-2 lg:grid-cols-3'
+        ? 'sm:grid-cols-2 lg:grid-cols-4'
         : user?.role === 'agent'
           ? 'sm:grid-cols-2 lg:grid-cols-4'
           : user?.role === 'manager'
@@ -1226,13 +1224,23 @@ function getMetricsCards({
         <>
           <StatCard
             title="Total Organizations"
-            value={metrics.deals.total.toLocaleString()}
+            value={(metrics.organizations?.total || 0).toLocaleString()}
             icon="fas fa-building"
             onClick={() => {
               setActiveCard?.('organizations')
               navigateTo('/organizations')
             }}
             isActive={activeCard === 'organizations'}
+          />
+          <StatCard
+            title="Total Deals"
+            value={metrics.deals.total.toLocaleString()}
+            icon="fas fa-handshake"
+            onClick={() => {
+              setActiveCard?.('deals')
+              navigateTo('/deals')
+            }}
+            isActive={activeCard === 'deals'}
           />
           <StatCard
             title="Total Users"
