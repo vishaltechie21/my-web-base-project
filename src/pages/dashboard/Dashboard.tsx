@@ -208,7 +208,7 @@ export default function Dashboard() {
         let otherCount = 0
         if (!allLeadsError && allLeadsData) {
           // Filter in memory: exclude "Contacted" and "Not Contacted" statuses
-          otherCount = allLeadsData.filter(lead => 
+          otherCount = allLeadsData.filter(lead =>
             lead.status !== 'Contacted' && lead.status !== 'Not Contacted'
           ).length
         }
@@ -1214,7 +1214,7 @@ function getMetricsCards({
   contactedLeadsCount?: number;
   otherLeadsCount?: number;
 }) {
-  
+
   // Helper to navigate with role-based routes
   const navigateTo = (path: string) => {
     navigate(getRoleBasedRoute(path, profile?.role))
@@ -1899,13 +1899,6 @@ function QuickActionsPanel() {
   const { data: profile } = useProfile()
 
   const actions = [
-    {
-      title: 'Create Organization',
-      description: 'Add a new organization',
-      icon: '🏢',
-      onClick: () => navigate(getRoleBasedRoute('/organizations/create', profile?.role)),
-      color: 'bg-primary-50 hover:bg-primary-100 border-primary-200'
-    },
     {
       title: 'Manage Organizations',
       description: 'View all organizations',
