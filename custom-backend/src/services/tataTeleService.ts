@@ -756,7 +756,11 @@ export class TataTeleService {
         let finalAgent: CrmUserProfile | undefined;
 
         if (cleanedAgentNameFromPayload) {
-          finalAgent = matchedAgents.find(agent => agent.name?.toLowerCase() === cleanedAgentNameFromPayload);
+          finalAgent = matchedAgents.find(agent => {
+            const cleanedAgentNameFromDB = agent.name?.replace(/\+/g, ' ').trim().toLowerCase();
+            console.log(`🔍 [Inbound Assignment] Comparing payload name '${cleanedAgentNameFromPayload}' with DB name '${cleanedAgentNameFromDB}' for agent ${agent.name} (${agent.id})`);
+            return cleanedAgentNameFromDB === cleanedAgentNameFromPayload;
+          });
           if (finalAgent) {
             console.log(`✅ [Inbound Assignment] Matched agent by name: ${finalAgent.name} (${finalAgent.id})`);
           } else {
@@ -764,6 +768,7 @@ export class TataTeleService {
             finalAgent = matchedAgents[0];
           }
         } else {
+          console.log(`⚠️ [Inbound Assignment] No answered_agent_name in payload. Using first agent found by phone.`);
           finalAgent = matchedAgents[0];
         }
 
