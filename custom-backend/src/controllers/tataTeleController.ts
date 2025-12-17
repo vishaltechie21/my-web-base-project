@@ -52,12 +52,19 @@ export class TataTeleController {
       // Process the webhook payload
       const payload: TataTeleWebhookPayload = req.body;
       
-      // Validate required fields
-      if (!payload.uuid) {
-        console.error("❌ Invalid webhook payload - Missing required field: uuid");
+      // Validate required fields - accept uuid, call_id, or ref_id (Click-to-Call uses ref_id)
+      const callIdentifier = payload.uuid || payload.call_id || payload.ref_id;
+      if (!callIdentifier) {
+        console.error("❌ Invalid webhook payload - Missing call identifier (uuid, call_id, or ref_id)");
         console.error("   - Full payload:", JSON.stringify(payload, null, 2));
-        res.status(400).json({ error: 'Invalid webhook payload', details: { uuid: false } });
+        res.status(400).json({ error: 'Invalid webhook payload', details: { uuid: false, call_id: false, ref_id: false } });
         return;
+      }
+      
+      // Normalize: ensure uuid field is populated for downstream processing
+      if (!payload.uuid && callIdentifier) {
+        (payload as any).uuid = callIdentifier;
+        console.log('🔄 Normalized call identifier to uuid:', callIdentifier);
       }
 
       // Auto-detect direction if missing (for inbound calls)
@@ -84,10 +91,14 @@ export class TataTeleController {
 
       console.log('✅ Payload validation passed');
       console.log('📞 Call Direction:', payload.direction);
-      console.log('🆔 Call UUID:', payload.uuid);
+      console.log('🆔 Call Identifier (uuid/call_id/ref_id):', callIdentifier);
       console.log('📞 Caller Number:', payload.caller_id_number);
       console.log('📞 Called Number:', payload.call_to_number);
       console.log('📊 Call Status:', payload.call_status);
+      console.log('📊 Hangup Cause:', payload.hangup_cause);
+      console.log('⏱️ Duration:', payload.duration);
+      console.log('💰 Billsec:', payload.billsec);
+      console.log('🎙️ Recording URL:', payload.recording_url);
 
       // Process the webhook
       await TataTeleService.processWebhook(payload, organization.id);
@@ -491,3 +502,4 @@ export class TataTeleController {
     }
   }
 }
+
