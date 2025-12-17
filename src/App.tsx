@@ -181,7 +181,7 @@ export default function App() {
                         } />
 
                         <Route path="/organizations" element={<Organizations />} />
-                        <Route path="/organizations/create" element={<AddOrganization />} />
+                        <Route path="/organizations/createAdmin" element={<AddOrganization />} />
                         <Route path="/organizations/:id" element={<OrganizationDetails />} />
                         <Route path="/organizations/tokens" element={<OrganizationTokens />} />
                         <Route path="/my-organization" element={
