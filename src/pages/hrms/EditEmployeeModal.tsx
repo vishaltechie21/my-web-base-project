@@ -237,7 +237,7 @@ export default function EditEmployeeModal({
                                 <InputField
                                     label="Phone"
                                     name="phone"
-                                    value={formData.phone}
+                                    value={formData.phone || ''}
                                     onChange={handleChange}
                                     onBlur={handleBlur}
                                     error={errors.phone}

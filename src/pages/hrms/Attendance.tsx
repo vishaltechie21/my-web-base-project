@@ -731,6 +731,14 @@ export default function Attendance() {
       const selectedDate = new Date(manualForm.date)
       selectedDate.setHours(0, 0, 0, 0)
 
+      const today = new Date()
+      today.setHours(0, 0, 0, 0)
+
+      if (selectedDate > today) {
+        await Swal.fire('Error', 'Cannot mark attendance for future dates', 'error')
+        return
+      }
+
       const [hours, minutes] = manualForm.check_in_time.split(':').map(Number)
       const checkInDateTime = new Date(selectedDate)
       checkInDateTime.setHours(hours, minutes, 0, 0)
@@ -1323,11 +1331,17 @@ export default function Attendance() {
                       const today = new Date()
                       today.setHours(0, 0, 0, 0)
 
+                      const checkInTime = todayRecord?.check_in_time ? new Date(todayRecord.check_in_time) : null
+                      const timeDiff = checkInTime ? new Date().getTime() - checkInTime.getTime() : 0
+                      const hoursSinceCheckIn = timeDiff / (1000 * 60 * 60)
+                      const isEditDisabled = checkInTime && hoursSinceCheckIn < 5
+
+                      const rowBgColor = todayRecord ? 'bg-success/5' : (index % 2 === 0 ? 'bg-white' : 'bg-neutral-50/50')
+
                       return (
                         <tr
                           key={employee.id}
-                          className={`border-b border-neutral-200 hover:bg-neutral-50 transition-colors ${index % 2 === 0 ? 'bg-white' : 'bg-neutral-50/50'
-                            }`}
+                          className={`border-b border-neutral-200 hover:bg-neutral-50 transition-colors ${rowBgColor}`}
                         >
                           <td className="py-4 px-5">
                             <div className="flex items-center min-w-[180px]">
@@ -1468,8 +1482,9 @@ export default function Attendance() {
                                         }
                                       }
                                     }}
-                                    className="px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors shadow-sm"
-                                    title="Edit Status"
+                                    disabled={!!isEditDisabled}
+                                    className={`px-4 py-2 bg-primary text-white rounded-lg text-sm font-medium hover:bg-primary/90 transition-colors shadow-sm ${isEditDisabled ? 'opacity-50 cursor-not-allowed' : ''}`}
+                                    title={isEditDisabled ? 'Editing is disabled for 5 hours after check-in' : 'Edit Status'}
                                   >
                                     <i className="fas fa-edit mr-1.5"></i>
                                     Edit
@@ -1548,6 +1563,7 @@ export default function Attendance() {
                   onChange={(e) => setManualForm({ ...manualForm, date: e.target.value })}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                   required
+                  max={new Date().toISOString().split('T')[0]}
                 />
               </div>
               <div>
