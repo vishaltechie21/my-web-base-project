@@ -209,12 +209,11 @@ export class TaskService {
             .eq('role', 'agent')
 
           const agentIds = teamMembers?.map(agent => agent.id) || []
-          if (agentIds.length > 0) {
-            query = query.in('agent_id', agentIds)
-          } else {
-            // No agents under this manager
-            return []
-          }
+
+          // Include manager's own ID so they can see their own tasks
+          const allTargetIds = [...agentIds, userId]
+
+          query = query.in('agent_id', allTargetIds)
           break
         }
         case 'agent':
@@ -337,7 +336,7 @@ export class TaskService {
         // Check if task has a due date/time
         const dueDate = existingMetadata.due_date && existingMetadata.due_date.trim() ? existingMetadata.due_date.trim() : null
         const dueTime = existingMetadata.due_time && existingMetadata.due_time.trim() ? existingMetadata.due_time.trim() : null
-        
+
         let canClose = false
         let errorMessage = ''
 
@@ -346,7 +345,7 @@ export class TaskService {
           try {
             // Combine due_date and due_time (if provided) to create a due datetime
             let dueDateTime: Date
-            
+
             if (dueTime) {
               // Parse due_time (format: HH:MM)
               const [hours, minutes] = dueTime.split(':').map(Number)
@@ -359,7 +358,7 @@ export class TaskService {
             }
 
             const now = new Date()
-            
+
             // If due time has passed, allow closing
             if (now >= dueDateTime) {
               canClose = true
@@ -369,9 +368,9 @@ export class TaskService {
               if (hoursSinceCreation >= 12) {
                 canClose = true
               } else {
-                const dueDateStr = dueDateTime.toLocaleString('en-US', { 
-                  dateStyle: 'short', 
-                  timeStyle: 'short' 
+                const dueDateStr = dueDateTime.toLocaleString('en-US', {
+                  dateStyle: 'short',
+                  timeStyle: 'short'
                 })
                 errorMessage = `Task cannot be closed yet. The due time (${dueDateStr}) has not passed, and the task must be at least 12 hours old.`
               }
