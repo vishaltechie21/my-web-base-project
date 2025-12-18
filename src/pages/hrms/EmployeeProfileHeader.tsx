@@ -1,9 +1,16 @@
 import React from 'react'
 import type { CrmUserProfile } from '../../types/user'
 
+type EmployeeProfileHeaderProps = {
+  employee: CrmUserProfile
+  onBack: () => void
+  onEdit?: () => void
+}
+
 export default function EmployeeProfileHeader({
   employee,
-  onBack
+  onBack,
+  onEdit
 }: EmployeeProfileHeaderProps) {
   return (
     <div className="mb-8">
@@ -34,13 +41,17 @@ export default function EmployeeProfileHeader({
             </div>
           </div>
         </div>
+
+        {onEdit && (
+          <button
+            onClick={onEdit}
+            className="px-4 py-2 bg-white border border-neutral-300 text-neutral-700 font-medium rounded-lg hover:bg-neutral-50 hover:text-primary transition-colors flex items-center shadow-sm"
+          >
+            <i className="fas fa-edit mr-2"></i>
+            Edit Profile
+          </button>
+        )}
       </div>
     </div>
   )
 }
-
-type EmployeeProfileHeaderProps = {
-  employee: CrmUserProfile
-  onBack: () => void
-}
-
