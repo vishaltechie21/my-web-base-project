@@ -264,6 +264,62 @@ export class ProjectService {
   }
 
   /**
+   * Get overdue strong hold units for the current user
+   */
+  static async getOverdueUnits(user: CrmUserProfile): Promise<any[]> {
+    try {
+      const organizationId = this.getOrganizationId(user)
+      if (!organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      const now = new Date().toISOString()
+      let query
+
+      // If agent, filter by hold_by. Logic checks if the user is holding it (by ID or Name).
+      if (user.role === 'agent') {
+        const nameFilter = user.name ? `,hold_by.eq."${user.name}"` : '';
+        query = supabase
+          .from('plots')
+          .select(`
+            *,
+            projects (id, name),
+            blocks (id, name),
+            leads:leads!plot_id (id, full_name, deal_stage)
+          `)
+          .eq('status', 'strong_hold')
+          .lt('hold_valid_till', now)
+          .or(`hold_by.eq.${user.id}${nameFilter}`)
+      } else {
+        // For manager/organization, fetch all overdue strong holds in their organization
+        query = supabase
+          .from('plots')
+          .select(`
+            *,
+            projects!inner (id, name, organization_id),
+            blocks (id, name),
+            leads:leads!plot_id (id, full_name, deal_stage)
+          `)
+          .eq('status', 'strong_hold')
+          .lt('hold_valid_till', now)
+          .eq('projects.organization_id', organizationId)
+      }
+
+      const { data, error } = await query
+
+      if (error) {
+        console.error('Error fetching overdue units query:', error)
+        throw new Error(`Failed to fetch overdue units: ${error.message}`)
+      }
+
+      return data || []
+    } catch (error) {
+      console.error('Error in getOverdueUnits:', error)
+      throw error
+    }
+  }
+
+  /**
    * Create a new project (no plots initialized - grid starts empty)
    */
   static async createProject(data: CreateProjectData, user: CrmUserProfile): Promise<Project> {
@@ -578,7 +634,7 @@ export class ProjectService {
         .select('id')
         .eq('project_id', projectId)
         .eq('name', data.name.trim())
-        .single()
+        .maybeSingle()
 
       if (existingBlock) {
         throw new Error(`Block name "${data.name}" already exists in this project`)
@@ -705,7 +761,7 @@ export class ProjectService {
           .eq('project_id', block.project_id)
           .eq('name', data.name.trim())
           .neq('id', blockId)
-          .single()
+          .maybeSingle()
 
         if (existingBlock) {
           throw new Error(`Block name "${data.name}" already exists in this project`)
@@ -718,10 +774,8 @@ export class ProjectService {
           throw new Error('Number of plots must be at least 1')
         }
 
-        // Prevent decreasing number of units for existing blocks
-        if (data.number_of_plots < block.number_of_plots) {
-          throw new Error(`Cannot decrease number of units below ${block.number_of_plots}. Once a block is created, the unit count cannot be reduced.`)
-        }
+        // (Restriction removed) Allow decreasing number of units for existing blocks
+        // if (data.number_of_plots < block.number_of_plots) { ... }
 
         // Get all blocks for this project
         const { data: allBlocks } = await supabase
@@ -783,6 +837,69 @@ export class ProjectService {
       return blockData as Block
     } catch (error) {
       console.error('Error in updateBlock:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Delete a block
+   */
+  static async deleteBlock(blockId: string, user: CrmUserProfile): Promise<void> {
+    try {
+      const organizationId = this.getOrganizationId(user)
+      if (!organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      // Only organizations can delete blocks
+      if (user.role !== 'organization') {
+        throw new Error('Only organizations can delete blocks')
+      }
+
+      // Verify block exists and get project_id
+      const { data: block } = await supabase
+        .from('blocks')
+        .select('project_id')
+        .eq('id', blockId)
+        .single()
+
+      if (!block) {
+        throw new Error('Block not found')
+      }
+
+      // Verify project belongs to organization
+      const { data: project } = await supabase
+        .from('projects')
+        .select('id')
+        .eq('id', block.project_id)
+        .eq('organization_id', organizationId)
+        .single()
+
+      if (!project) {
+        throw new Error('Access denied')
+      }
+
+      // Check if block has any plots (including temporary ones)
+      const { count } = await supabase
+        .from('plots')
+        .select('*', { count: 'exact', head: true })
+        .eq('block_id', blockId)
+
+      if (count && count > 0) {
+        throw new Error('Cannot delete block. It likely contains units. Remove all units from the block first.')
+      }
+
+      const { error } = await supabase
+        .from('blocks')
+        .delete()
+        .eq('id', blockId)
+
+      if (error) {
+        console.error('Error deleting block:', error)
+        throw new Error(`Failed to delete block: ${error.message}`)
+      }
+    } catch (error) {
+      console.error('Error in deleteBlock:', error)
       throw error
     }
   }
@@ -1030,7 +1147,7 @@ export class ProjectService {
           .maybeSingle()
 
         if (existingNumberError && existingNumberError.code !== 'PGRST116') {
-            throw existingNumberError
+          throw existingNumberError
         }
 
         if (existingPlotNumber) {
@@ -1363,7 +1480,7 @@ export class ProjectService {
       if (protectedPlots && protectedPlots.length > 0) {
         const soldCount = protectedPlots.filter(p => p.status === 'sold').length
         const holdCount = protectedPlots.filter(p => p.status === 'hold' || p.status === 'strong_hold').length
-        
+
         throw new Error(
           `Cannot delete plots: ${soldCount} plot${soldCount !== 1 ? 's are' : ' is'} sold and ${holdCount} plot${holdCount !== 1 ? 's are' : ' is'} on hold. ` +
           'Please release or handle these plots before clearing all plots.'

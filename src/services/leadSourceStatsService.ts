@@ -130,7 +130,8 @@ export class LeadSourceStatsService {
           'lead_source.eq.Manual',
           'lead_source.eq.Cold Call',
           'lead_source.eq.External Referral',
-          'lead_source.eq.Web Research'
+          'lead_source.eq.Web Research',
+          'lead_source.ilike.%chat%'
         ].join(','))
 
         return query
@@ -247,7 +248,7 @@ export class LeadSourceStatsService {
       // Manual count (excluding Website leads) - will be included in Other
       const manualCount = results[3]?.count || 0
 
-      // Import Lead count (excluding Website leads) - will be included in Other
+      // Excel Import count (excluding Website leads) - will be included in Other
       const importCount = results[4]?.count || 0
 
       // Tata Tale count (matches filter query - includes all leads with 'inbound' or 'ivr' in lead_source)
@@ -371,10 +372,11 @@ export class LeadSourceStatsService {
           source === 'manual' ||
           source === 'manual entry' ||
           source === 'web research' ||
-          source.includes('manual')
+          source.includes('manual') ||
+          source === 'chat'
 
         if (isManualSource) {
-          category = 'Other' // Manual goes to Other
+          category = 'Manual Entry' // Manual goes to Manual Entry
           // Track the individual source counts for Manual subcategories
           manualSources[stat.source] = (manualSources[stat.source] || 0) + stat.count
         } else if (source.includes('facebook') || source.includes('meta')) {
@@ -383,7 +385,7 @@ export class LeadSourceStatsService {
           category = 'Google'
         } else if (source.includes('import') || source.includes('upload') ||
           source.includes('excel') || source.includes('csv')) {
-          category = 'Other' // Import Lead goes to Other
+          category = 'Excel Import' // Import Lead goes to Excel Import
         } else if (source.includes('inbound') || source.includes('ivr')) {
           category = 'Tata Tale'
         } else {

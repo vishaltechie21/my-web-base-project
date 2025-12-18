@@ -590,7 +590,7 @@ export default function ZohoStyleFilterPanel({
           type: 'multiselect',
           operator: 'include',
           value: [],
-          options: ['Website', 'Google', 'Meta', 'Chat', 'Import Lead', 'Tata Tale', 'Housing.com'],
+          options: ['Website', 'Google', 'Meta', 'Manual Entry', 'Excel Import', 'Tata Tale', 'Housing.com'],
           active: false
         },
         {

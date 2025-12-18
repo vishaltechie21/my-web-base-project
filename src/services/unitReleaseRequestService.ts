@@ -109,6 +109,35 @@ class UnitReleaseRequestService {
     }
   }
 
+  private parseReleaseReason(reasonString: string) {
+    const extensionRegex = /^\[EXTENSION\|Date:(.*?)\|Amount:(.*?)\]\s*(.*)$/
+    const match = reasonString.match(extensionRegex)
+    if (match) {
+      return {
+        type: 'extension' as const,
+        date: match[1],
+        amount: match[2],
+        reason: match[3]
+      }
+    }
+    return {
+      type: 'release' as const,
+      reason: reasonString
+    }
+  }
+
+  private async extendUnitHold(plotId: string, date: string, profile: CrmUserProfile) {
+    await ProjectService.updatePlot(
+      plotId,
+      {
+        hold_valid_till: new Date(date).toISOString(),
+        status: 'strong_hold',
+        updated_at: new Date().toISOString()
+      },
+      profile
+    )
+  }
+
   async createReleaseRequest(
     payload: CreateUnitReleaseRequestPayload
   ): Promise<UnitReleaseRequestWithRelations> {
@@ -186,14 +215,14 @@ class UnitReleaseRequestService {
    * Check if any of the given units have pending release requests
    * Returns a map of unit IDs to their pending request details
    */
-  async checkPendingReleaseRequests(plotIds: string[]): Promise<Map<string, { plot_number: string; reason: string }>> {
+  async checkPendingReleaseRequests(plotIds: string[]): Promise<Map<string, { id: string; plot_number: string; reason: string; requestedBy: string }>> {
     if (plotIds.length === 0) {
       return new Map()
     }
 
     const { data, error } = await supabase
       .from('unit_release_requests')
-      .select('plot_id, plot:plots(plot_number), reason')
+      .select('id, plot_id, plot:plots(plot_number), reason, requested_by_user:users!unit_release_requests_requested_by_fkey(name)')
       .in('plot_id', plotIds)
       .eq('status', 'requested')
 
@@ -202,14 +231,18 @@ class UnitReleaseRequestService {
       return new Map()
     }
 
-    const pendingMap = new Map<string, { plot_number: string; reason: string }>()
+    const pendingMap = new Map<string, { id: string; plot_number: string; reason: string; requestedBy: string }>()
     if (data) {
-      for (const request of data) {
+      for (const r of data) {
+        const request = r as any
         const plot = request.plot as { plot_number?: string } | null
         const plotNumber = plot?.plot_number || request.plot_id
+        const requesterName = request.requested_by_user?.name || 'Unknown'
         pendingMap.set(request.plot_id, {
+          id: request.id,
           plot_number: plotNumber,
-          reason: request.reason || 'No reason provided'
+          reason: request.reason || 'No reason provided',
+          requestedBy: requesterName
         })
       }
     }
@@ -493,7 +526,18 @@ class UnitReleaseRequestService {
     }
 
     if (payload.action === 'approve') {
-      await this.releaseUnitForLead(requestRow.plot_id, requestRow.lead_id, profile)
+      const parsedReason = this.parseReleaseReason(requestRow.reason)
+      if (parsedReason.type === 'extension') {
+        await this.extendUnitHold(requestRow.plot_id, parsedReason.date, profile)
+      } else {
+        await this.releaseUnitForLead(requestRow.plot_id, requestRow.lead_id, profile)
+      }
+    } else if (payload.action === 'reject') {
+      // If rejecting an extension, automatically release the unit
+      const parsedReason = this.parseReleaseReason(requestRow.reason)
+      if (parsedReason.type === 'extension') {
+        await this.releaseUnitForLead(requestRow.plot_id, requestRow.lead_id, profile)
+      }
     }
 
     const normalized = this.mapRequest(
@@ -768,12 +812,22 @@ class UnitReleaseRequestService {
     }
 
     const projectInfo = projectName ? ` (${projectName})` : ''
+    const parsedReason = this.parseReleaseReason(request.reason)
+    const isExtension = parsedReason.type === 'extension'
+
     const decisionTitle =
-      action === 'approve' ? 'Unit Release Approved' : 'Unit Release Rejected'
+      action === 'approve'
+        ? (isExtension ? 'Unit Extension Approved' : 'Unit Release Approved')
+        : (isExtension ? 'Unit Extension Rejected' : 'Unit Release Rejected')
+
     const decisionDescription =
       action === 'approve'
-        ? `${profile.name} approved releasing unit ${unitName}${projectInfo}.`
-        : `${profile.name} rejected the release request for unit ${unitName}${projectInfo}.`
+        ? (isExtension
+          ? `${profile.name} approved extending hold for unit ${unitName}${projectInfo} till ${parsedReason.date}.`
+          : `${profile.name} released unit ${unitName}${projectInfo}.`)
+        : (isExtension
+          ? `${profile.name} rejected the extension request for unit ${unitName}${projectInfo}. The unit has been released.`
+          : `${profile.name} rejected the release request for unit ${unitName}${projectInfo}.`)
 
     await timelineService.createTimelineEvent({
       lead_id: request.lead_id,
@@ -795,9 +849,15 @@ class UnitReleaseRequestService {
 
     await unitTimelineService.createUnitTimelineEvent({
       plot_id: request.plot_id,
-      event_type: action === 'approve' ? 'release_approved' : 'release_rejected',
+      event_type: action === 'approve'
+        ? (isExtension ? 'hold_extended' : 'release_approved')
+        : (isExtension ? 'extension_rejected' : 'release_rejected'),
       title: decisionTitle,
-      description: `${profile.name} ${action === 'approve' ? 'approved' : 'rejected'} the request for lead ${leadName}.`,
+      description: action === 'approve'
+        ? `${profile.name} approved the ${isExtension ? 'extension' : 'release'} request for lead ${leadName}.`
+        : (isExtension
+          ? `${profile.name} rejected the extension request for lead ${leadName}. The unit has been released.`
+          : `${profile.name} rejected the release request for lead ${leadName}.`),
       metadata: {
         unit_release_request_id: request.id,
         lead_id: request.lead_id,

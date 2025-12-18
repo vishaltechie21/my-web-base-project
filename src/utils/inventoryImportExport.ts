@@ -11,19 +11,24 @@ import type { QuotationHoldInfo } from '../constants/inventory'
 
 /**
  * Parse plot size from string (e.g., "1200 sqft" -> { value: 1200, unit: "sqft" })
+ * Supports sqft and sqyd
  */
 export const parsePlotSize = (plotSize: string | null): { value: number; unit: string } | null => {
   if (!plotSize || !plotSize.trim()) return null
-  
+
   const trimmed = plotSize.trim()
-  // Match patterns like "1200 sqft", "1200sqft", "1200 sq ft", etc.
-  const match = trimmed.match(/^([\d.]+)\s*(sq\s*ft|sqft)/i)
+  // Match patterns like "1200 sqft", "1200 sq ft", "100 sqyd", "100 sq yd"
+  const match = trimmed.match(/^([\d.]+)\s*(sq\s*ft|sqft|sq\s*yd|sqyd)/i)
   if (!match) return null
-  
+
   const value = parseFloat(match[1])
   if (isNaN(value) || value <= 0) return null
-  
-  return { value, unit: 'sqft' }
+
+  const unitStr = match[2].toLowerCase().replace(/\s+/g, '')
+  // Normalize unit
+  const unit = (unitStr === 'sqyd' || unitStr === 'sqyard') ? 'sq yd' : 'sq ft'
+
+  return { value, unit }
 }
 
 export type ValidatedImportRow = {
@@ -52,6 +57,14 @@ export type ValidationResult = {
   validRows: ValidatedImportRow[]
   blocksToCreate: Array<{ name: string; unitCount: number }>
   blockNameToIdMap: Record<string, string>
+}
+
+export type ImportResult = {
+  success: boolean
+  successCount: number
+  errorCount: number
+  existingPlotsBeforeImport: number
+  projectTotalUnits: number
 }
 
 /**
@@ -106,7 +119,7 @@ export const validateImportData = async (
   }
 
   // Check required columns
-  const requiredColumns = ['Unit Number', 'Status', 'Block', 'Price (Numeric)']
+  const requiredColumns = ['Unit Number', 'Status', 'Price (Numeric)']
   const firstRow = rawData[0]
   const missingColumns = requiredColumns.filter(col => !(col in firstRow))
   if (missingColumns.length > 0) {
@@ -226,25 +239,32 @@ export const validateImportData = async (
       }
     }
 
-    // Validate Plot Size, Width, Length, and Dimension Unit
     // Support both "Plot Size" and "Plot Size (sqft only)" column names
     const plotSizeStr = String((row['Plot Size'] || row['Plot Size (sqft only)']) || '').trim()
+    let finalPlotSize = plotSizeStr
+
     const widthValue = row['Width'] ? parseFloat(String(row['Width'])) : null
     const lengthValue = row['Length'] ? parseFloat(String(row['Length'])) : null
     // Support both "Dimension Unit" and "Dimension Unit (FT Only)" column names
-    const dimensionUnitStr = (row['Dimension Unit'] || row['Dimension Unit (FT Only)']) 
-      ? String(row['Dimension Unit'] || row['Dimension Unit (FT Only)']).trim().toLowerCase() 
+    const dimensionUnitStr = (row['Dimension Unit'] || row['Dimension Unit (FT Only)'])
+      ? String(row['Dimension Unit'] || row['Dimension Unit (FT Only)']).trim().toLowerCase()
       : null
-    
+
     // If any dimension field is provided, validate all
     if (plotSizeStr || widthValue !== null || lengthValue !== null || dimensionUnitStr) {
-      // Validate Plot Size format (must be in sqft)
+      // Validate Plot Size format (must be in sqft or sqyd)
       const parsedPlotSize = parsePlotSize(plotSizeStr || null)
       if (!parsedPlotSize) {
-        errors.push(`Row ${rowNum}: Plot Size "${plotSizeStr}" for unit "${unitNumber}" is invalid. Must be in sqft format (e.g., "1200 sqft").`)
+        errors.push(`Row ${rowNum}: Plot Size "${plotSizeStr}" for unit "${unitNumber}" is invalid. Must be in "1200 sqft" or "100 sqyd" format.`)
         continue
       }
-      
+
+      // Auto-convert 'sq ft' to 'sq yd'
+      if (parsedPlotSize.unit === 'sq ft') {
+        const sqYdValue = parsedPlotSize.value / 9
+        finalPlotSize = `${parseFloat(sqYdValue.toFixed(2))} sq yd`
+      }
+
       // Validate Dimension Unit (must be "ft")
       if (!dimensionUnitStr) {
         errors.push(`Row ${rowNum}: Dimension Unit is required when Plot Size is provided for unit "${unitNumber}".`)
@@ -254,13 +274,13 @@ export const validateImportData = async (
         errors.push(`Row ${rowNum}: Dimension Unit "${dimensionUnitStr.toUpperCase()}" for unit "${unitNumber}" is invalid. Only "FT" (feet) is allowed.`)
         continue
       }
-      
+
       // Validate Width and Length are provided
       if (widthValue === null || lengthValue === null) {
         errors.push(`Row ${rowNum}: Width and Length are required when Plot Size is provided for unit "${unitNumber}".`)
         continue
       }
-      
+
       // Validate Width and Length are positive numbers
       if (isNaN(widthValue) || widthValue <= 0) {
         errors.push(`Row ${rowNum}: Invalid Width "${row['Width']}" for unit "${unitNumber}". Must be a positive number.`)
@@ -270,14 +290,20 @@ export const validateImportData = async (
         errors.push(`Row ${rowNum}: Invalid Length "${row['Length']}" for unit "${unitNumber}". Must be a positive number.`)
         continue
       }
-      
-      // Validate Width × Length = Plot Size (in sqft)
-      const calculatedArea = widthValue * lengthValue
-      const plotSizeValue = parsedPlotSize.value
-      const tolerance = 0.01 // Small tolerance for floating point comparison
-      
-      if (Math.abs(calculatedArea - plotSizeValue) > tolerance) {
-        errors.push(`Row ${rowNum}: Dimension mismatch for unit "${unitNumber}". Width × Length (${widthValue} × ${lengthValue} = ${calculatedArea} sqft) does not match Plot Size (${plotSizeValue} sqft).`)
+
+      // Validate Width × Length = Plot Size (convert to sqft if needed)
+      const calculatedAreaSqFt = widthValue * lengthValue
+      let plotSizeValueSqFt = parsedPlotSize.value
+
+      if (parsedPlotSize.unit === 'sq yd') {
+        // formula: sqYard = sqFeet / 9  =>  sqFeet = sqYard * 9
+        plotSizeValueSqFt = parsedPlotSize.value * 9
+      }
+
+      const tolerance = 0.5 // Tolerance for floating point (relaxed slightly for conversions)
+
+      if (Math.abs(calculatedAreaSqFt - plotSizeValueSqFt) > tolerance) {
+        errors.push(`Row ${rowNum}: Dimension mismatch for unit "${unitNumber}". Width × Length (${widthValue} × ${lengthValue} = ${calculatedAreaSqFt} sqft) does not match Plot Size (${plotSizeValueSqFt} sqft / ${parsedPlotSize.value} ${parsedPlotSize.unit}).`)
         continue
       }
     }
@@ -292,11 +318,11 @@ export const validateImportData = async (
         status,
         unit_location: String(row['Unit Location'] || '').trim() || null,
         unit_description: String(row['Unit Description'] || '').trim() || null,
-        plot_size: String((row['Plot Size'] || row['Plot Size (sqft only)']) || '').trim() || null,
+        plot_size: finalPlotSize || null,
         width: row['Width'] ? parseFloat(String(row['Width'])) : null,
         length: row['Length'] ? parseFloat(String(row['Length'])) : null,
-        dimension_unit: (row['Dimension Unit'] || row['Dimension Unit (FT Only)']) 
-          ? String(row['Dimension Unit'] || row['Dimension Unit (FT Only)']).trim().toLowerCase() 
+        dimension_unit: (row['Dimension Unit'] || row['Dimension Unit (FT Only)'])
+          ? String(row['Dimension Unit'] || row['Dimension Unit (FT Only)']).trim().toLowerCase()
           : null,
         price,
         sold_to: status === 'sold' ? String(row['Sold To'] || '').trim() || null : null,
@@ -331,11 +357,11 @@ export const validateImportData = async (
       status,
       unit_location: String(row['Unit Location'] || '').trim() || null,
       unit_description: String(row['Unit Description'] || '').trim() || null,
-      plot_size: String(row['Plot Size'] || '').trim() || null,
+      plot_size: finalPlotSize || null,
       width: row['Width'] ? parseFloat(String(row['Width'])) : null,
       length: row['Length'] ? parseFloat(String(row['Length'])) : null,
-      dimension_unit: (row['Dimension Unit'] || row['Dimension Unit (FT Only)']) 
-        ? String(row['Dimension Unit'] || row['Dimension Unit (FT Only)']).trim().toLowerCase() 
+      dimension_unit: (row['Dimension Unit'] || row['Dimension Unit (FT Only)'])
+        ? String(row['Dimension Unit'] || row['Dimension Unit (FT Only)']).trim().toLowerCase()
         : null,
       price,
       sold_to: status === 'sold' ? String(row['Sold To'] || '').trim() || null : null,
@@ -425,19 +451,19 @@ export const findNextAvailableGridPosition = async (
 ): Promise<{ row: number; col: number }> => {
   // Query database for latest plots to avoid race conditions during parallel imports
   let existingPlots: Array<{ grid_row: number; grid_col: number }> = []
-  
+
   if (blockId) {
     const { data: plotsData, error } = await supabase
       .from('plots')
       .select('grid_row, grid_col')
       .eq('project_id', projectId)
       .eq('block_id', blockId)
-    
+
     if (error) {
       console.error('Error fetching plots for grid position:', error)
       throw new Error('Failed to fetch existing plots')
     }
-    
+
     if (plotsData) {
       existingPlots = plotsData
     }
@@ -447,12 +473,12 @@ export const findNextAvailableGridPosition = async (
       .select('grid_row, grid_col')
       .eq('project_id', projectId)
       .is('block_id', null)
-    
+
     if (error) {
       console.error('Error fetching plots for grid position:', error)
       throw new Error('Failed to fetch existing plots')
     }
-    
+
     if (plotsData) {
       existingPlots = plotsData
     }
@@ -504,7 +530,10 @@ export const executeImport = async (
   project: ProjectWithPlots,
   userProfile: CrmUserProfile,
   fetchProject: () => Promise<void>
-): Promise<void> => {
+): Promise<ImportResult> => {
+  // Count existing plots before import
+  const existingPlotsBeforeImport = project.plots?.length || 0
+
   const loadingModal = Swal.fire({
     title: 'Importing Units...',
     text: 'Please wait while we import your units.',
@@ -516,26 +545,50 @@ export const executeImport = async (
     }
   })
 
+  // Starting import logic
+  // Track created blocks for cleanup if import fails
+  const createdBlockIds = new Set<string>()
+  const blockUnitSuccessCounts = new Map<string, number>()
+
   try {
     // Step 1: Create blocks if needed
     const finalBlockNameToIdMap: Record<string, string> = { ...validationResult.blockNameToIdMap }
     if (validationResult.blocksToCreate.length > 0) {
+      // We need to update the project object locally so findNextAvailableGridPosition can see the new blocks
+      // Create a shallow copy of blocks array to modify
+      if (!project.blocks) {
+        project.blocks = []
+      }
+
       for (const blockData of validationResult.blocksToCreate) {
         // Calculate grid dimensions (using same logic as ProjectService)
         const numPlots = blockData.unitCount
+        // Reuse calculation logic to match service
         const rows = Math.ceil(Math.sqrt(numPlots))
         const cols = Math.ceil(numPlots / rows)
-        const block = await ProjectService.createBlock(
-          project.id,
-          {
-            name: blockData.name,
-            number_of_plots: blockData.unitCount,
-            grid_rows: rows,
-            grid_cols: cols
-          },
-          userProfile
-        )
-        finalBlockNameToIdMap[blockData.name] = block.id
+
+        try {
+          const block = await ProjectService.createBlock(
+            project.id,
+            {
+              name: blockData.name,
+              number_of_plots: blockData.unitCount,
+              grid_rows: rows,
+              grid_cols: cols,
+              // Add default series start if needed, or leave optional
+            },
+            userProfile
+          )
+          finalBlockNameToIdMap[blockData.name] = block.id
+          createdBlockIds.add(block.id)
+
+          // CRITICAL: Update local project blocks so subsequent logic can find this block's dimensions
+          project.blocks.push(block)
+        } catch (createBlockError) {
+          console.error(`Failed to create block ${blockData.name}:`, createBlockError)
+          // We continue? If block creation fails, units for this block will fail too.
+          // We should probably just log and let unit creation fail gracefully.
+        }
       }
     }
 
@@ -546,22 +599,23 @@ export const executeImport = async (
 
     // Process imports sequentially to prevent race conditions in position assignment
     for (const row of validationResult.validRows) {
+      let currentBlockId: string | undefined = undefined
       try {
         // Resolve block ID
-        let blockId: string | undefined = undefined
         if (row.block_id) {
-          blockId = row.block_id
+          currentBlockId = row.block_id
         } else if (row.blockName && finalBlockNameToIdMap[row.blockName]) {
           // Block name was provided and block was just created
-          blockId = finalBlockNameToIdMap[row.blockName]
+          currentBlockId = finalBlockNameToIdMap[row.blockName]
         }
 
         // Auto-assign grid position if not provided
         let gridRow = row.grid_row
         let gridCol = row.grid_col
         if (gridRow === null || gridCol === null) {
-          // Find next available position (queries database for latest state)
-          const position = await findNextAvailableGridPosition(project.id, blockId, project)
+          // Find next available position (queries database for latest state). 
+          // Now passing updated 'project' which includes new blocks.
+          const position = await findNextAvailableGridPosition(project.id, currentBlockId, project)
           gridRow = position.row
           gridCol = position.col
         }
@@ -575,7 +629,7 @@ export const executeImport = async (
             status: row.status,
             unit_location: row.unit_location || '',
             unit_description: row.unit_description ?? undefined,
-            block_id: blockId,
+            block_id: currentBlockId,
             sold_to: row.sold_to ?? undefined,
             sold_by: row.sold_by ?? undefined,
             hold_by: row.hold_by ?? undefined,
@@ -589,10 +643,31 @@ export const executeImport = async (
           userProfile
         )
         successCount++
+
+        // Track success for this block
+        if (currentBlockId) {
+          blockUnitSuccessCounts.set(currentBlockId, (blockUnitSuccessCounts.get(currentBlockId) || 0) + 1)
+        }
       } catch (error) {
         errorCount++
         const errorMsg = error instanceof Error ? error.message : 'Unknown error'
         errors.push(`Unit "${row.plot_number}": ${errorMsg}`)
+      }
+    }
+
+    // Cleanup: Delete created blocks that have 0 successful units
+    if (createdBlockIds.size > 0) {
+      for (const blockId of createdBlockIds) {
+        const successCountForBlock = blockUnitSuccessCounts.get(blockId) || 0
+        if (successCountForBlock === 0) {
+          console.log(`Cleaning up empty block ${blockId} because no units were successfully imported.`)
+          try {
+            await ProjectService.deleteBlock(blockId, userProfile)
+          } catch (cleanupError) {
+            console.error(`Failed to cleanup empty block ${blockId}:`, cleanupError)
+            // Don't error the whole import for cleanup failure, just log
+          }
+        }
       }
     }
 
@@ -602,39 +677,57 @@ export const executeImport = async (
       await Swal.fire({
         title: 'Import Completed with Errors',
         html: `
-          <div style="text-align: left;">
-            <p><strong>Import Summary:</strong></p>
-            <ul style="margin-left: 20px;">
-              <li>Successfully imported: ${successCount} units</li>
-              <li>Failed: ${errorCount} units</li>
-            </ul>
-            ${errors.length > 0 ? `<p style="margin-top: 10px;"><strong>Errors:</strong></p><pre style="white-space: pre-wrap; font-size: 11px; max-height: 200px; overflow-y: auto; background: #f5f5f5; padding: 10px;">${errors.slice(0, 10).join('\n')}${errors.length > 10 ? `\n... and ${errors.length - 10} more errors` : ''}</pre>` : ''}
-          </div>
-        `,
+            <div style="text-align: left;">
+              <p><strong>Import Summary:</strong></p>
+              <ul style="margin-left: 20px;">
+                <li>Successfully imported: ${successCount} units</li>
+                <li>Failed: ${errorCount} units</li>
+              </ul>
+              ${createdBlockIds.size > 0 ? `<p><small>Note: Empty blocks created during this failed import have been automatically removed.</small></p>` : ''}
+              ${errors.length > 0 ? `<p style="margin-top: 10px;"><strong>Errors:</strong></p><pre style="white-space: pre-wrap; font-size: 11px; max-height: 200px; overflow-y: auto; background: #f5f5f5; padding: 10px;">${errors.slice(0, 10).join('\n')}${errors.length > 10 ? `\n... and ${errors.length - 10} more errors` : ''}</pre>` : ''}
+            </div>
+          `,
         icon: errorCount === validationResult.validRows.length ? 'error' : 'warning',
         confirmButtonText: 'OK',
         width: '600px'
       })
     } else {
-      await Swal.fire({
-        title: 'Import Successful!',
-        text: `Successfully imported ${successCount} unit(s).`,
-        icon: 'success',
-        confirmButtonText: 'OK'
-      })
+      // Success alert removed to allow parent to handle success flow (e.g. check for remaining units first)
     }
 
     // Refresh project data
     await fetchProject()
+
+    // Return import result for remaining units check
+    return {
+      success: errorCount === 0,
+      successCount,
+      errorCount,
+      existingPlotsBeforeImport,
+      projectTotalUnits: project.number_of_plots
+    }
   } catch (error) {
     await Swal.close()
     const errorMessage = error instanceof Error ? error.message : 'Unknown error occurred'
+
+    // Attempt cleanup even on catastrophic failure if blocks were created
+    // Note: This block might not be reachable if caught inside, but good for safety
+
     await Swal.fire({
       title: 'Import Failed',
       text: `Failed to import units: ${errorMessage}`,
       icon: 'error',
       confirmButtonText: 'OK'
     })
+
+    // Return failed result
+    return {
+      success: false,
+      successCount: 0,
+      errorCount: 0,
+      existingPlotsBeforeImport: project.plots?.length || 0,
+      projectTotalUnits: project.number_of_plots
+    }
   }
 }
 
@@ -726,10 +819,10 @@ export const downloadSampleTemplate = (): void => {
 
   // Generate Excel file and trigger download
   const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' })
-  const blob = new Blob([excelBuffer], { 
-    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
+  const blob = new Blob([excelBuffer], {
+    type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
   })
-  
+
   const url = window.URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
@@ -786,8 +879,8 @@ export const exportFilteredResults = async (
       const statusLabel = STATUS_LABELS[plot.status] || plot.status
 
       // Format price with currency symbol
-      const priceFormatted = plot.price 
-        ? `₹${Number(plot.price).toLocaleString('en-IN')}` 
+      const priceFormatted = plot.price
+        ? `₹${Number(plot.price).toLocaleString('en-IN')}`
         : '—'
 
       // Get hold information from quotation hold map
@@ -854,10 +947,10 @@ export const exportFilteredResults = async (
 
     // Generate Excel file and trigger download
     const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' })
-    const blob = new Blob([excelBuffer], { 
-      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
+    const blob = new Blob([excelBuffer], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     })
-    
+
     const url = window.URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
