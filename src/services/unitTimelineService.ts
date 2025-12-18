@@ -17,7 +17,9 @@ export type UnitTimelineEventType =
   | 'note'
   | 'release_requested'
   | 'release_approved'
-  | 'release_rejected';
+  | 'release_rejected'
+  | 'hold_extended'
+  | 'extension_rejected';
 
 export interface UnitTimelineEventWithCreator extends UnitTimelineEvent {
   creator: {
@@ -121,8 +123,8 @@ class UnitTimelineService {
 
       // Handle projects relation - it might be an array or single object
       const projects = plotData.projects as { organization_id: string } | { organization_id: string }[] | null;
-      const organizationId = Array.isArray(projects) 
-        ? projects[0]?.organization_id 
+      const organizationId = Array.isArray(projects)
+        ? projects[0]?.organization_id
         : projects?.organization_id;
 
       if (!organizationId) {

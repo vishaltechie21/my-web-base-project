@@ -656,12 +656,12 @@ export default function Leads() {
               query = query.or('lead_source.ilike.%google%,lead_source.ilike.%ads%')
             } else if (leadSourceFilter === 'Meta') {
               query = query.or('lead_source.ilike.%facebook%,lead_source.ilike.%meta%')
-            } else if (leadSourceFilter === 'Chat') {
-              query = query.or('lead_source.ilike.%manual%,lead_source.eq.Manual Entry,lead_source.eq.Cold Call,lead_source.eq.External Referral,lead_source.eq.Web Research')
+            } else if (leadSourceFilter === 'Manual Entry') {
+              query = query.or('lead_source.ilike.%chat%,lead_source.ilike.%manual%,lead_source.eq.Manual Entry,lead_source.eq.Cold Call,lead_source.eq.External Referral,lead_source.eq.Web Research')
             } else if (leadSourceFilter === 'Other') {
               // Other includes Manual, Import Lead, and all other sources
               // Use OR to include Manual and Import Lead sources
-              query = query.or('lead_source.ilike.%manual%,lead_source.eq.Manual Entry,lead_source.eq.Manual,lead_source.eq.Cold Call,lead_source.eq.External Referral,lead_source.eq.Web Research,lead_source.ilike.%excel import%,lead_source.ilike.%import%,lead_source.ilike.%excel%,lead_source.ilike.%csv%,lead_source.ilike.%upload%')
+              query = query.or('lead_source.ilike.%chat%,lead_source.ilike.%manual%,lead_source.eq.Manual Entry,lead_source.eq.Manual,lead_source.eq.Cold Call,lead_source.eq.External Referral,lead_source.eq.Web Research,lead_source.ilike.%excel import%,lead_source.ilike.%import%,lead_source.ilike.%excel%,lead_source.ilike.%csv%,lead_source.ilike.%upload%')
               // Exclude main categories
               query = query.neq('ad_platform', 'website')
               query = query.not('lead_source', 'eq', 'Google')
@@ -833,13 +833,14 @@ export default function Leads() {
           leadSourceLower.includes('facebook') ||
           leadSourceLower.includes('meta')
         )) ||
-        (leadSourceFilter === 'Chat' && (
+        (leadSourceFilter === 'Manual Entry' && (
           leadSourceLower === 'manual' ||
           leadSourceLower === 'manual entry' ||
           leadSourceLower === 'cold call' ||
           leadSourceLower === 'external referral' ||
           leadSourceLower === 'web research' ||
-          leadSourceLower.includes('manual')
+          leadSourceLower.includes('manual') ||
+          leadSourceLower.includes('chat')
         )) ||
         (leadSourceFilter === 'Manual' && (
           leadSourceLower === 'manual' ||
@@ -849,7 +850,7 @@ export default function Leads() {
           leadSourceLower === 'web research' ||
           leadSourceLower.includes('manual')
         )) ||
-        (leadSourceFilter === 'Import Lead' && (
+        (leadSourceFilter === 'Excel Import' && (
           leadSourceLower.includes('import') ||
           leadSourceLower.includes('upload') ||
           leadSourceLower.includes('excel') ||
@@ -973,18 +974,19 @@ export default function Leads() {
                 } else if (sourceValue === 'Meta') {
                   const fieldStr = String(fieldValue).toLowerCase()
                   return fieldStr.includes('facebook') || fieldStr.includes('meta')
-                } else if (sourceValue === 'Chat') {
-                  // Chat filter maps to Manual Entry and Manual leads
+                } else if (sourceValue === 'Manual Entry') {
+                  // Manual Entry filter maps to Manual Entry and Manual leads
                   const fieldValueLower = String(fieldValue).toLowerCase()
                   return fieldValueLower === 'manual' ||
                     fieldValueLower === 'manual entry' ||
                     fieldValueLower === 'cold call' ||
                     fieldValueLower === 'external referral' ||
                     fieldValueLower === 'web research' ||
-                    fieldValueLower.includes('manual')
-                } else if (sourceValue === 'Import Lead') {
+                    fieldValueLower.includes('manual') ||
+                    fieldValueLower.includes('chat')
+                } else if (sourceValue === 'Excel Import') {
                   const fieldStr = String(fieldValue).toLowerCase()
-                  return fieldStr.includes('import') || fieldStr.includes('upload')
+                  return fieldStr.includes('import') || fieldStr.includes('upload') || fieldStr.includes('excel')
                 } else if (sourceValue === 'Tata Tale') {
                   const fieldStr = String(fieldValue).toLowerCase()
                   return fieldStr.includes('inbound') || fieldStr.includes('ivr')
