@@ -24,7 +24,7 @@ export default function ManualAttendance() {
   const [checkingAttendance, setCheckingAttendance] = useState(false)
   const [form, setForm] = useState<ManualFormState>(() => ({
     employee_id: '',
-    date: new Date().toISOString().split('T')[0],
+    date: new Date().toLocaleDateString('en-CA'),
     check_in_time: new Date().toTimeString().slice(0, 5),
     status: 'present',
     remarks: ''
@@ -57,6 +57,9 @@ export default function ManualAttendance() {
         }
 
         const list = (data || []) as CrmUserProfile[]
+        if (profile && !list.find(e => e.id === profile.id)) {
+          list.unshift(profile)
+        }
         setEmployees(list)
         if (list.length > 0 && !form.employee_id) {
           setForm(prev => ({ ...prev, employee_id: list[0].id }))
@@ -338,7 +341,7 @@ export default function ManualAttendance() {
                   onClick={() => {
                     setForm({
                       employee_id: employees[0]?.id ?? '',
-                      date: new Date().toISOString().split('T')[0],
+                      date: new Date().toLocaleDateString('en-CA'),
                       check_in_time: new Date().toTimeString().slice(0, 5),
                       status: 'present',
                       remarks: ''
