@@ -12,6 +12,23 @@ export default function UnitReleaseRequests() {
   const [error, setError] = useState<string | null>(null)
   const [processingAction, setProcessingAction] = useState<{ requestId: string; action: 'approve' | 'reject' } | null>(null)
 
+  const parseRequestReason = (reasonString: string) => {
+    const extensionRegex = /^\[EXTENSION\|Date:(.*?)\|Amount:(.*?)\]\s*(.*)$/
+    const match = reasonString.match(extensionRegex)
+    if (match) {
+      return {
+        type: 'extension',
+        date: match[1],
+        amount: match[2],
+        reason: match[3]
+      }
+    }
+    return {
+      type: 'release',
+      reason: reasonString
+    }
+  }
+
   const loadRequests = useCallback(async () => {
     if (!profile?.id) return
     setLoading(true)
@@ -40,7 +57,7 @@ export default function UnitReleaseRequests() {
     action: 'approve' | 'reject'
   ) => {
     if (!profile) return
-    
+
     // Prevent processing if already processing this request (any action)
     if (processingAction?.requestId === request.id) {
       return
@@ -157,6 +174,7 @@ export default function UnitReleaseRequests() {
     const leadName = request.lead?.full_name ?? request.lead_id
     const projectName = request.plot?.projects?.name ?? null
     const blockName = request.plot?.blocks?.name ?? null
+    const requestDetails = parseRequestReason(request.reason)
 
     return (
       <div
@@ -181,8 +199,16 @@ export default function UnitReleaseRequests() {
           </span>
         </div>
         <div className="text-sm text-neutral-700">
-          <p className="font-medium text-neutral-800 mb-1">Reason</p>
-          <p>{request.reason}</p>
+          <p className="font-medium text-neutral-800 mb-1">
+            {requestDetails.type === 'extension' ? 'Extension Request' : 'Reason'}
+          </p>
+          {requestDetails.type === 'extension' && (
+            <div className="mb-2 p-2 bg-blue-50 rounded border border-blue-100">
+              <p><strong>New Valid Till:</strong> {new Date(requestDetails.date as string).toLocaleDateString()}</p>
+              <p><strong>Extension Amount:</strong> {requestDetails.amount}</p>
+            </div>
+          )}
+          <p>{requestDetails.reason}</p>
         </div>
         <div className="flex items-center justify-between text-sm text-neutral-600">
           <p>
@@ -226,7 +252,7 @@ export default function UnitReleaseRequests() {
             )}
           </button>
         </div>
-      </div>
+      </div >
     )
   }
 

@@ -107,6 +107,7 @@ export interface UpdatePlotData {
   length?: number
   dimension_unit?: string
   price?: number
+  updated_at?: string
 }
 
 // Block form data interfaces

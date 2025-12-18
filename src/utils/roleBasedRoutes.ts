@@ -26,15 +26,15 @@ export function getRolePrefix(role: CrmUserProfile['role'] | undefined | null): 
  */
 export function getRoleRoute(basePath: string, role: CrmUserProfile['role'] | undefined | null): string {
   const prefix = getRolePrefix(role)
-  
+
   // Remove leading slash from basePath if present
   const cleanBasePath = basePath.startsWith('/') ? basePath.slice(1) : basePath
-  
+
   // If no prefix needed, return original path
   if (!prefix) {
     return `/${cleanBasePath}`
   }
-  
+
   return `${prefix}/${cleanBasePath}`
 }
 
@@ -88,16 +88,16 @@ export function getRoleBasedRoute(
 ): string {
   // Remove query parameters for matching
   const pathWithoutQuery = path.split('?')[0]
-  
+
   // If path already starts with a role prefix, return it as-is (avoid infinite loops)
-  if (pathWithoutQuery.startsWith('/agent/') || 
-      pathWithoutQuery.startsWith('/manager/') || 
-      pathWithoutQuery.startsWith('/organization/') || 
-      pathWithoutQuery.startsWith('/superadmin/')) {
+  if (pathWithoutQuery.startsWith('/agent/') ||
+    pathWithoutQuery.startsWith('/manager/') ||
+    pathWithoutQuery.startsWith('/organization/') ||
+    pathWithoutQuery.startsWith('/superadmin/')) {
     const query = path.includes('?') ? path.substring(path.indexOf('?')) : ''
     return `${pathWithoutQuery}${query}`
   }
-  
+
   // Special mappings based on plan.txt
   const pathMappings: Record<string, Record<string, string>> = {
     '/dashboard': {
@@ -193,6 +193,12 @@ export function getRoleBasedRoute(
     '/manager/unit-release-requests': {
       manager: '/manager/inventory/unit-release-requests',
     },
+    '/inventory/overdue-units': {
+      agent: '/agent/inventory/overdue-units',
+      manager: '/manager/inventory/overdue-units',
+      organization: '/organization/inventory/overdue-units',
+      administrator: '/superadmin/inventory/overdue-units',
+    },
     '/integrations/ad-platforms': {
       organization: '/organization/integrations/ad-platforms',
     },
@@ -233,14 +239,14 @@ export function getRoleBasedRoute(
       administrator: '/superadmin/users',
     },
   }
-  
+
   const mapping = pathMappings[pathWithoutQuery]
   if (mapping && role && mapping[role]) {
     // Preserve query parameters
     const query = path.includes('?') ? path.substring(path.indexOf('?')) : ''
     return `${mapping[role]}${query}`
   }
-  
+
   // Fallback to generic role prefix
   return getRoleRoute(pathWithoutQuery, role) + (path.includes('?') ? path.substring(path.indexOf('?')) : '')
 }

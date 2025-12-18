@@ -21,8 +21,11 @@ import {
   downloadSampleTemplate,
   validateImportData,
   executeImport,
-  parsePlotSize
+  parsePlotSize,
+  type ImportResult
 } from '../../utils/inventoryImportExport'
+
+import UnitDistributionModal from '../../components/UnitDistributionModal'
 import PlotBox from '../../components/projects/ProjectDetail/PlotBox'
 import BlockTabs from '../../components/projects/ProjectDetail/BlockTabs'
 import InventoryStatistics from '../../components/projects/ProjectDetail/InventoryStatistics'
@@ -51,6 +54,11 @@ export default function ProjectDetail() {
   const [showInventoryFilters, setShowInventoryFilters] = useState(false)
   const [inventoryViewMode, setInventoryViewMode] = useState<'grid' | 'list'>('grid')
   const gridContainerRef = useRef<HTMLDivElement>(null)
+
+
+
+  // Unit distribution modal state (for manual distribution)
+  const [showDistributionModal, setShowDistributionModal] = useState(false)
 
   // Get blocks and determine if project has blocks
   const blockCount = project?.blocks?.length ?? 0
@@ -120,14 +128,14 @@ export default function ProjectDetail() {
     if (!project || !effectiveBlockId) {
       return null
     }
-    
+
     // Handle "Other" block (virtual block for units with block_id = null)
     // Only create "Other" block when blocks exist
     if (effectiveBlockId === 'other' && hasBlocks) {
       // Calculate total slots for "Other" = project total - sum of all block slots
       const totalBlockSlots = project.blocks?.reduce((sum, block) => sum + (block.number_of_plots || 0), 0) || 0
       const otherTotalSlots = project.number_of_plots - totalBlockSlots
-      
+
       if (otherTotalSlots > 0) {
         // Create a virtual block for "Other" with total slots (empty + actual plots)
         // Calculate grid dimensions (same logic as ProjectService)
@@ -147,12 +155,12 @@ export default function ProjectDetail() {
       }
       return null
     }
-    
+
     // For regular blocks, check hasBlocks
     if (!hasBlocks) {
       return null
     }
-    
+
     return project.blocks.find(block => block.id === effectiveBlockId) || null
   }, [hasBlocks, project, effectiveBlockId])
 
@@ -543,7 +551,39 @@ export default function ProjectDetail() {
         }
 
         // Execute import
-        await executeImport(validationResult, project, profile, fetchProject)
+        const importResult = await executeImport(validationResult, project, profile, fetchProject)
+
+        // Check for remaining units after successful import
+        if (importResult.success || importResult.successCount > 0) {
+          // Fetch fresh project data to get accurate plot count
+          const freshProject = await ProjectService.getProject(project.id, profile)
+          const totalPlotsAfterImport = freshProject.plots?.length || 0
+          const remaining = project.number_of_plots - totalPlotsAfterImport
+
+          if (remaining > 0) {
+            // Update project state with fresh data
+            setProject(freshProject)
+
+
+            // Redirect to Edit Project page for distribution
+            await Swal.fire({
+              title: 'Action Required',
+              text: `Import successful, but there are ${remaining} unassigned units. Please assign these units to sections on the Edit Project page.`,
+              icon: 'warning',
+              confirmButtonText: 'Go to Edit Page',
+              allowOutsideClick: false
+            })
+            navigate(`/projects/${project.id}/edit`)
+          } else if (importResult.success) {
+            // No remaining units and import was successful - show success message
+            await Swal.fire({
+              title: 'Import Successful!',
+              text: `Successfully imported ${importResult.successCount} unit(s).`,
+              icon: 'success',
+              confirmButtonText: 'OK'
+            })
+          }
+        }
 
       } catch (error) {
         console.error('Import failed:', error)
@@ -564,6 +604,85 @@ export default function ProjectDetail() {
     document.body.appendChild(fileInput)
     fileInput.click()
   }, [project, profile, fetchProject, handleDownloadSampleTemplate])
+
+
+
+  /**
+   * Handle confirmation from UnitDistributionModal
+   */
+  const handleDistributionConfirm = useCallback(async (
+    blockUpdates: Record<string, number>,
+    newBlocks: Array<{ name: string; number_of_plots: number; grid_rows: number; grid_cols: number }>
+  ) => {
+    if (!project || !profile) return
+
+    try {
+      // Validate that no blocks have 0 units
+      const invalidUpdates = Object.values(blockUpdates).some(count => count < 1)
+      const invalidNewBlocks = newBlocks.some(b => b.number_of_plots < 1)
+
+      if (invalidUpdates || invalidNewBlocks) {
+        await Swal.fire({
+          title: 'Invalid Configuration',
+          text: 'All sections must have at least 1 unit.',
+          icon: 'warning',
+          confirmButtonText: 'OK'
+        })
+        return
+      }
+
+      // Show loading
+      await Swal.fire({
+        title: 'Applying Changes...',
+        text: 'Please wait while we update your blocks.',
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        showConfirmButton: false,
+        didOpen: () => {
+          Swal.showLoading()
+        }
+      })
+
+      // Update existing blocks
+      const updatePromises = Object.entries(blockUpdates).map(async ([blockId, newCount]) => {
+        const block = project.blocks?.find(b => b.id === blockId)
+        if (!block || block.number_of_plots === newCount) return
+
+        const newGrid = calculateGridDimensions(newCount)
+        await ProjectService.updateBlock(blockId, {
+          number_of_plots: newCount,
+          grid_rows: newGrid.rows,
+          grid_cols: newGrid.cols
+        }, profile)
+      })
+
+      // Create new blocks
+      const createPromises = newBlocks.map(async (blockData) => {
+        await ProjectService.createBlock(project.id, blockData, profile)
+      })
+
+      await Promise.all([...updatePromises, ...createPromises])
+
+      // Refresh project data
+      await fetchProject()
+
+      setShowDistributionModal(false)
+
+      await Swal.fire({
+        title: 'Success!',
+        text: 'Units have been distributed successfully.',
+        icon: 'success',
+        confirmButtonText: 'OK'
+      })
+    } catch (error) {
+      await Swal.fire({
+        title: 'Error',
+        text: error instanceof Error ? error.message : 'Failed to distribute units',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }, [project, profile, fetchProject])
 
   const getPlotTooltip = useCallback((plot: Plot | null): string => {
     return getPlotTooltipContent(plot, quotationHoldInfoMap)
@@ -600,7 +719,7 @@ export default function ProjectDetail() {
       strong_hold: 0,
       sold: 0
     }
-    
+
     // Count actual plots by status
     filteredPlots.forEach(plot => {
       if (plot.status === 'available') summary.available++
@@ -608,11 +727,11 @@ export default function ProjectDetail() {
       else if (plot.status === 'strong_hold') summary.strong_hold++
       else if (plot.status === 'sold') summary.sold++
     })
-    
+
     // Calculate empty units = total slots - actual plots
     const actualPlotsCount = filteredPlots.length
     summary.empty = Math.max(0, totalSlotsForView - actualPlotsCount)
-    
+
     return summary
   }, [filteredPlots, totalSlotsForView])
 
@@ -748,11 +867,10 @@ export default function ProjectDetail() {
                   <div className="inline-flex rounded-lg border border-neutral-200 bg-white shadow-sm overflow-hidden">
                     <button
                       type="button"
-                      className={`px-4 py-2 text-sm font-semibold transition-colors duration-200 ${
-                        inventoryViewMode === 'grid'
-                          ? 'bg-primary text-white'
-                          : 'text-neutral-600 hover:bg-neutral-100'
-                      }`}
+                      className={`px-4 py-2 text-sm font-semibold transition-colors duration-200 ${inventoryViewMode === 'grid'
+                        ? 'bg-primary text-white'
+                        : 'text-neutral-600 hover:bg-neutral-100'
+                        }`}
                       onClick={() => setInventoryViewMode('grid')}
                     >
                       <i className="fas fa-border-all mr-2"></i>
@@ -760,11 +878,10 @@ export default function ProjectDetail() {
                     </button>
                     <button
                       type="button"
-                      className={`px-4 py-2 text-sm font-semibold transition-colors duration-200 ${
-                        inventoryViewMode === 'list'
-                          ? 'bg-primary text-white'
-                          : 'text-neutral-600 hover:bg-neutral-100'
-                      }`}
+                      className={`px-4 py-2 text-sm font-semibold transition-colors duration-200 ${inventoryViewMode === 'list'
+                        ? 'bg-primary text-white'
+                        : 'text-neutral-600 hover:bg-neutral-100'
+                        }`}
                       onClick={() => setInventoryViewMode('list')}
                     >
                       <i className="fas fa-table-list mr-2"></i>
@@ -954,26 +1071,26 @@ export default function ProjectDetail() {
                       width: 'fit-content'
                     }}
                   >
-                  {Array.from({ length: totalBoxes }, (_, index) => {
-                    const gridRow = Math.floor(index / gridCols)
-                    const gridCol = index % gridCols
-                    const plot = getPlotAtPositionOptimized(gridRow, gridCol)
-                    const isEmpty = !plot
-                    const statusColors = plot ? PLOT_STATUS_COLORS[plot.status] : null
-                    const isEditable = isPlotEditable(plot)
+                    {Array.from({ length: totalBoxes }, (_, index) => {
+                      const gridRow = Math.floor(index / gridCols)
+                      const gridCol = index % gridCols
+                      const plot = getPlotAtPositionOptimized(gridRow, gridCol)
+                      const isEmpty = !plot
+                      const statusColors = plot ? PLOT_STATUS_COLORS[plot.status] : null
+                      const isEditable = isPlotEditable(plot)
 
-                    return (
-                      <PlotBox
-                        key={`${gridRow}-${gridCol}`}
-                        isEmpty={isEmpty}
-                        plot={plot}
-                        statusColors={statusColors}
-                        isEditable={isEditable}
-                        onClick={() => handlePlotClick(gridRow, gridCol)}
-                        tooltipContent={getPlotTooltip(plot)}
-                      />
-                    )
-                  })}
+                      return (
+                        <PlotBox
+                          key={`${gridRow}-${gridCol}`}
+                          isEmpty={isEmpty}
+                          plot={plot}
+                          statusColors={statusColors}
+                          isEditable={isEditable}
+                          onClick={() => handlePlotClick(gridRow, gridCol)}
+                          tooltipContent={getPlotTooltip(plot)}
+                        />
+                      )
+                    })}
                   </div>
                 </div>
               </div>
@@ -1032,6 +1149,21 @@ export default function ProjectDetail() {
           plotId={timelinePlot.id}
           plotNumber={timelinePlot.plot_number || undefined}
           unitTitle={timelinePlot.plot_number || undefined}
+        />
+      )}
+
+      {/* Remaining Units Modal - Removed in favor of redirecting to EditProject */}
+
+      {/* Unit Distribution Modal - for manual distribution across multiple blocks */}
+      {showDistributionModal && project && (
+        <UnitDistributionModal
+          isOpen={showDistributionModal}
+          onClose={() => setShowDistributionModal(false)}
+          onConfirm={handleDistributionConfirm}
+          projectTotal={project.number_of_plots}
+          existingBlocks={project.blocks || []}
+          initialBlockCounts={{}}
+          initialNewBlocks={[]}
         />
       )}
     </div>

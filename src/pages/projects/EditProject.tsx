@@ -10,6 +10,7 @@ import { NumberInput } from '../../components/NumberInput'
 import PlotHandlingModal from '../../components/PlotHandlingModal'
 import PlotReassignmentWizard, { type PlotReassignment } from '../../components/PlotReassignmentWizard'
 import PlotDistributionIndicator from '../../components/PlotDistributionIndicator'
+import UnitDistributionModal from '../../components/UnitDistributionModal'
 import Swal from 'sweetalert2'
 import {
   sanitizeProjectName,
@@ -64,7 +65,7 @@ export default function EditProject() {
 
   // State for new blocks being created (not yet saved to database)
   const [newBlocks, setNewBlocks] = useState<CreateBlockData[]>([])
-  
+
   // State for block creation form
   const [blockForm, setBlockForm] = useState<CreateBlockData>({
     name: '',
@@ -73,22 +74,25 @@ export default function EditProject() {
     grid_cols: 0,
     plot_number_series_start: ''
   })
-  
+
   // State for block form visibility
   const [showBlockForm, setShowBlockForm] = useState(false)
-  
+
   // State for block form validation errors
   const [blockFormErrors, setBlockFormErrors] = useState<Partial<Record<keyof CreateBlockData, string>>>({})
-  
+
   // State to track existing plots count (for safety checks when adding first block)
   const [existingPlotsCount, setExistingPlotsCount] = useState(0)
-  
+
   // State for plot handling modal
   const [showPlotHandlingModal, setShowPlotHandlingModal] = useState(false)
   const [plotHandlingOption, setPlotHandlingOption] = useState<'keep' | 'reassign' | 'clear' | null>(null)
-  
+
   // State for plot reassignment wizard
   const [showReassignmentWizard, setShowReassignmentWizard] = useState(false)
+
+  // State for unit distribution modal
+  const [showDistributionModal, setShowDistributionModal] = useState(false)
 
   const hasBlocks = blocks.length > 0
 
@@ -296,7 +300,7 @@ export default function EditProject() {
       }, 0)
       const newBlockPlots = newBlocks.reduce((sum, block) => sum + block.number_of_plots, 0)
       const prospectiveTotal = existingBlockPlots + newBlockPlots + (blockForm.number_of_plots || 0)
-      
+
       if (prospectiveTotal > projectTotalPlots) {
         setBlockSectionError(
           `Adding this section would exceed the total units (${prospectiveTotal}/${projectTotalPlots}). Adjust the section size or total units.`
@@ -425,12 +429,12 @@ export default function EditProject() {
           setSubmitting(true)
           const plotsCountBeforeDelete = existingPlotsCount
           await ProjectService.deletePlotsByProjectId(id, profile)
-          
+
           // Refresh project data to update plots count
           await fetchProject()
-          
+
           setShowBlockForm(true)
-          
+
           void Swal.fire({
             title: 'Plots Deleted',
             text: `All ${plotsCountBeforeDelete} plots have been deleted successfully.`,
@@ -481,13 +485,13 @@ export default function EditProject() {
     try {
       setSubmitting(true)
       await ProjectService.bulkReassignPlotsToBlocks(reassignments, profile)
-      
+
       // Refresh project data to get updated plots
       await fetchProject()
-      
+
       setShowReassignmentWizard(false)
       setShowBlockForm(true)
-      
+
       void Swal.fire({
         title: 'Success',
         text: `Successfully reassigned ${reassignments.length} ${reassignments.length === 1 ? 'plot' : 'plots'} to blocks.`,
@@ -503,8 +507,43 @@ export default function EditProject() {
         confirmButtonText: 'OK'
       })
     } finally {
+
       setSubmitting(false)
     }
+  }
+
+  const handleDistributionConfirm = (
+    blockUpdates: Record<string, number>,
+    newBlocksList: CreateBlockData[]
+  ) => {
+    // 1. Update existing blocks
+    setBlockEdits(prev => {
+      const next = { ...prev }
+      Object.entries(blockUpdates).forEach(([blockId, count]) => {
+        // Auto calc grid if count changed
+        const { rows, cols } = calculateGridDimensions(count)
+        next[blockId] = {
+          ...next[blockId],
+          number_of_plots: count,
+          grid_rows: rows,
+          grid_cols: cols
+        }
+      })
+      return next
+    })
+
+    // 2. Add new blocks (merged with existing newBlocks potentially?)
+    // This replaces the newBlocks state with the result from the modal
+    // The modal passes back ALL "new blocks" including ones that were already there
+    setNewBlocks(newBlocksList)
+
+    setShowDistributionModal(false)
+    if (!hasFormChanges) {
+      setHasFormChanges(true)
+    }
+
+    // Clear error if resolved
+    // Effect hook will re-validate and likely clear it
   }
 
   /**
@@ -520,7 +559,7 @@ export default function EditProject() {
   useEffect(() => {
     const hasBlocks = blocks.length > 0
     const hasNewBlocks = newBlocks.length > 0
-    
+
     if (hasBlocks || hasNewBlocks) {
       let totalBlockPlots = 0
 
@@ -626,7 +665,7 @@ export default function EditProject() {
     }, 0)
     const newBlockPlots = updatedNewBlocks.reduce((sum, block) => sum + block.number_of_plots, 0)
     const updatedTotal = existingBlockPlots + newBlockPlots
-    
+
     if (updatedTotal !== projectTotalPlots) {
       setBlockSectionError('Sum of units across sections no longer matches the project total. Please adjust the sections.')
     } else {
@@ -655,10 +694,10 @@ export default function EditProject() {
       setFormSubmitted(false)
       setHasFormChanges(false)
       setGuardFormOpen(true)
-      
+
       // Track existing plots count for safety checks
       setExistingPlotsCount(projectData.plots?.length || 0)
-      
+
       // Reset new blocks and block form when fetching project
       setNewBlocks([])
       setBlockForm({
@@ -670,7 +709,7 @@ export default function EditProject() {
       })
       setShowBlockForm(false)
       setBlockFormErrors({})
-      
+
       // Reset plot handling state
       setShowPlotHandlingModal(false)
       setPlotHandlingOption(null)
@@ -962,12 +1001,12 @@ export default function EditProject() {
       // Create new blocks if any
       if (newBlocks.length > 0) {
         const createdBlocks: Block[] = []
-        
+
         for (const blockData of newBlocks) {
           try {
             const createdBlock = await ProjectService.createBlock(id, blockData, profile)
             createdBlocks.push(createdBlock)
-            
+
             // Auto-assign units from "Other" to this block
             if (project && project.plots && project.plots.some(p => p.block_id === null)) {
               try {
@@ -981,7 +1020,7 @@ export default function EditProject() {
                   id!,
                   profile
                 )
-                
+
                 if (assignedCount > 0) {
                   console.log(`Automatically assigned ${assignedCount} units to block "${createdBlock.name}"`)
                 }
@@ -996,7 +1035,7 @@ export default function EditProject() {
             throw new Error(`Failed to create block "${blockData.name}": ${errorMessage}`)
           }
         }
-        
+
         // Refresh project data to get updated blocks and plot assignments
         await fetchProject()
       }
@@ -1005,7 +1044,7 @@ export default function EditProject() {
       if (id) {
         try {
           await ProjectAgentService.assignAgentsToProject(id, assignedAgentIds, profile)
-          
+
           // Lock all saved agents after successful save
           lockAgents(assignedAgentIds)
         } catch (error) {
@@ -1253,7 +1292,7 @@ export default function EditProject() {
       setHasFormChanges(false)
       setGuardFormOpen(false)
       pendingNavigationRef.current = null
-      
+
       // Reset new blocks and block form when discarding changes
       setNewBlocks([])
       setBlockForm({
@@ -1562,9 +1601,9 @@ export default function EditProject() {
                       // Check if this is the first block and project has existing plots
                       const isFirstBlock = blocks.length === 0 && newBlocks.length === 0
                       const hasExistingPlots = existingPlotsCount > 0
-                      
+
                       // Removed plot handling modal - blocks are created directly with auto-assignment
-                      
+
                       // Otherwise, toggle block form normally
                       if (showBlockForm) {
                         resetBlockForm()
@@ -1580,8 +1619,15 @@ export default function EditProject() {
                 </div>
 
                 {blockSectionError && (
-                  <div className="mb-4 bg-error-light border border-error-light rounded-lg p-3 text-sm text-error">
-                    {blockSectionError}
+                  <div className="mb-4 bg-error-light border border-error-light rounded-lg p-3 text-sm text-error flex justify-between items-center">
+                    <span>{blockSectionError}</span>
+                    <button
+                      type="button"
+                      onClick={() => setShowDistributionModal(true)}
+                      className="ml-4 whitespace-nowrap rounded bg-white px-3 py-1 text-xs font-medium text-error border border-error hover:bg-error-50"
+                    >
+                      Distribute Units
+                    </button>
                   </div>
                 )}
 
@@ -1650,7 +1696,7 @@ export default function EditProject() {
                             if (inputValue.length > 4) {
                               return
                             }
-                            
+
                             // Allow empty string
                             if (inputValue === '') {
                               setBlockForm(prev => ({ ...prev, number_of_plots: 0 }))
@@ -1662,7 +1708,7 @@ export default function EditProject() {
                               })
                               return
                             }
-                            
+
                             const val = Number(inputValue)
                             if (!isNaN(val) && val >= 0) {
                               if (val <= MAX_PLOTS) {
@@ -1843,200 +1889,200 @@ export default function EditProject() {
                 <div className="space-y-4">
                   {/* Display existing blocks */}
                   {blocks.map((block) => {
-                      const edits = blockEdits[block.id] || {}
-                      const blockName = edits.name !== undefined ? edits.name : block.name
-                      const blockPlots = edits.number_of_plots !== undefined ? edits.number_of_plots : block.number_of_plots
-                      const blockRows = edits.grid_rows !== undefined ? edits.grid_rows : block.grid_rows
-                      const blockCols = edits.grid_cols !== undefined ? edits.grid_cols : block.grid_cols
-                      const capacity = blockRows * blockCols
-                      const suggested = blockPlots > 0 ? calculateGridDimensions(blockPlots) : { rows: 0, cols: 0 }
-                      const extraSpace = capacity - blockPlots
-                      const extraCells = extraSpace > 0 ? extraSpace : 0
-                      const extraPercentage = blockPlots > 0 ? (extraSpace / blockPlots) * 100 : 0
+                    const edits = blockEdits[block.id] || {}
+                    const blockName = edits.name !== undefined ? edits.name : block.name
+                    const blockPlots = edits.number_of_plots !== undefined ? edits.number_of_plots : block.number_of_plots
+                    const blockRows = edits.grid_rows !== undefined ? edits.grid_rows : block.grid_rows
+                    const blockCols = edits.grid_cols !== undefined ? edits.grid_cols : block.grid_cols
+                    const capacity = blockRows * blockCols
+                    const suggested = blockPlots > 0 ? calculateGridDimensions(blockPlots) : { rows: 0, cols: 0 }
+                    const extraSpace = capacity - blockPlots
+                    const extraCells = extraSpace > 0 ? extraSpace : 0
+                    const extraPercentage = blockPlots > 0 ? (extraSpace / blockPlots) * 100 : 0
 
-                      return (
-                        <div key={block.id} className="bg-white border border-neutral-200 rounded-lg p-4">
-                          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            {/* Section Name */}
-                            <div>
-                              <label className="block text-sm font-medium text-neutral-700 mb-1">
-                                Section Name (Block/Tower)<span className="text-error"> *</span>
-                              </label>
-                              <input
-                                type="text"
-                                value={blockName}
-                                onChange={(e) => updateBlockField(block, 'name', e.target.value)}
-                                onBlur={(e) => {
-                                  const error = validateBlockName(e.target.value)
-                                  if (error) {
-                                    setBlockErrors(prev => ({ ...prev, [`${block.id}_name`]: error }))
-                                  } else {
-                                    setBlockErrors(prev => {
-                                      const newErrors = { ...prev }
-                                      delete newErrors[`${block.id}_name`]
-                                      return newErrors
-                                    })
-                                  }
-                                }}
-                                maxLength={MAX_BLOCK_NAME_LENGTH}
-                                className={`w-full px-3 py-2 rounded-lg border bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockErrors[`${block.id}_name`] ? 'border-error focus:ring-error/20' : 'border-neutral-300'
-                                  }`}
-                                placeholder="e.g., Tower A"
-                                aria-invalid={!!blockErrors[`${block.id}_name`]}
-                                aria-describedby={blockErrors[`${block.id}_name`] ? `${block.id}_name-error` : undefined}
-                              />
-                              {blockErrors[`${block.id}_name`] && (
-                                <p id={`${block.id}_name-error`} className="text-xs text-error mt-1" role="alert">
-                                  {blockErrors[`${block.id}_name`]}
-                                </p>
-                              )}
-                              {!blockErrors[`${block.id}_name`] && (
-                                <p className="text-xs text-neutral-500 mt-1">
-                                  Must contain at least one letter. Max {MAX_BLOCK_NAME_LENGTH} characters.
-                                </p>
-                              )}
-                            </div>
-
-                            {/* Number of Units */}
-                            <div>
-                              <label className="block text-sm font-medium text-neutral-700 mb-1">
-                                Number of Units<span className="text-error"> *</span>
-                              </label>
-                              <NumberInput
-                                value={blockPlots > 0 ? blockPlots : ''}
-                                onChange={(e) => {
-                                  // Strict limit check: max 4 digits
-                                  if (e.target.value.length > 4) {
-                                    return
-                                  }
-                                  
-                                  // Allow empty string
-                                  if (e.target.value === '') {
-                                    updateBlockField(block, 'number_of_plots', 0)
-                                    return
-                                  }
-                                  
-                                  const value = parseInt(e.target.value, 10)
-                                  if (!isNaN(value) && value >= 0) {
-                                    updateBlockField(block, 'number_of_plots', value)
-                                  }
-                                }}
-                                onBlur={(e) => {
-                                  const inputValue = e.target.value.trim()
-                                  if (inputValue === '') {
-                                    // If empty on blur, validate and show error if needed
-                                    const edits = blockEdits[block.id] || {}
-                                    const currentValue = edits.number_of_plots !== undefined ? edits.number_of_plots : block.number_of_plots
-                                    if (currentValue < 1) {
-                                      // Error will be shown by validation
-                                    }
-                                  }
-                                }}
-                                min={1}
-                                className={`w-full px-3 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockErrors[`${block.id}_plots`] ? 'border-error focus:ring-error/20' : ''
-                                  }`}
-                                placeholder="e.g., 8"
-                              />
-                              {blockErrors[`${block.id}_plots`] && (
-                                <p className="text-xs text-error mt-1">{blockErrors[`${block.id}_plots`]}</p>
-                              )}
-                              {!blockErrors[`${block.id}_plots`] && blockPlots !== undefined && blockPlots.toString().length >= 4 && (
-                                <p className="text-xs text-error mt-1">Maximum 4 digits allowed</p>
-                              )}
-                            </div>
-
-                            {/* Grid Rows */}
-                            <div>
-                              <label className="block text-sm font-medium text-neutral-700 mb-1">
-                                Grid Rows<span className="text-error"> *</span>
-                              </label>
-                              <NumberInput
-                                value={blockRows > 0 ? blockRows : ''}
-                                onChange={(e) => {
-                                  // Strict limit check: max 4 digits
-                                  if (e.target.value.length > 4) {
-                                    return
-                                  }
-                                  
-                                  // Allow empty string
-                                  if (e.target.value === '') {
-                                    updateBlockField(block, 'grid_rows', 0)
-                                    return
-                                  }
-                                  
-                                  const value = parseInt(e.target.value, 10)
-                                  if (!isNaN(value) && value >= 0) {
-                                    updateBlockField(block, 'grid_rows', value)
-                                  }
-                                }}
-                                min={1}
-                                className={`w-full px-3 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockErrors[`${block.id}_grid_rows`] ? 'border-error focus:ring-error/20' : ''
-                                  }`}
-                                placeholder="e.g., 4"
-                              />
-                              {blockErrors[`${block.id}_grid_rows`] && (
-                                <p className="text-xs text-error mt-1">{blockErrors[`${block.id}_grid_rows`]}</p>
-                              )}
-                              {!blockErrors[`${block.id}_grid_rows`] && blockRows !== undefined && blockRows.toString().length >= 4 && (
-                                <p className="text-xs text-error mt-1">Maximum 4 digits allowed</p>
-                              )}
-                            </div>
-
-                            {/* Grid Columns */}
-                            <div>
-                              <label className="block text-sm font-medium text-neutral-700 mb-1">
-                                Grid Columns<span className="text-error"> *</span>
-                              </label>
-                              <NumberInput
-                                value={blockCols > 0 ? blockCols : ''}
-                                onChange={(e) => {
-                                  // Strict limit check: max 4 digits
-                                  if (e.target.value.length > 4) {
-                                    return
-                                  }
-                                  
-                                  // Allow empty string
-                                  if (e.target.value === '') {
-                                    updateBlockField(block, 'grid_cols', 0)
-                                    return
-                                  }
-                                  
-                                  const value = parseInt(e.target.value, 10)
-                                  if (!isNaN(value) && value >= 0) {
-                                    updateBlockField(block, 'grid_cols', value)
-                                  }
-                                }}
-                                min={1}
-                                className={`w-full px-3 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockErrors[`${block.id}_grid_cols`] ? 'border-error focus:ring-error/20' : ''
-                                  }`}
-                                placeholder="e.g., 3"
-                              />
-                              {blockErrors[`${block.id}_grid_cols`] && (
-                                <p className="text-xs text-error mt-1">{blockErrors[`${block.id}_grid_cols`]}</p>
-                              )}
-                              {!blockErrors[`${block.id}_grid_cols`] && blockCols !== undefined && blockCols.toString().length >= 4 && (
-                                <p className="text-xs text-error mt-1">Maximum 4 digits allowed</p>
-                              )}
-                            </div>
-
-                          </div>
-
-                          <div className="mt-4 rounded-lg bg-neutral-50 border border-dashed border-neutral-200 p-3 text-sm text-neutral-700">
-                            <p className="font-medium">
-                              Grid Capacity: {blockRows}×{blockCols} = {capacity} cells
-                            </p>
-                            <p className="text-xs text-neutral-600 mt-1">
-                              Configured units: {blockPlots}
-                              {extraCells > 0 ? ` (${extraCells} extra cells)` : ''}
-                            </p>
-                            {extraPercentage > 50 && blockPlots > 0 && (
-                              <p className="text-xs text-warning mt-1">
-                                Consider using {suggested.rows}×{suggested.cols} for a closer fit.
+                    return (
+                      <div key={block.id} className="bg-white border border-neutral-200 rounded-lg p-4">
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                          {/* Section Name */}
+                          <div>
+                            <label className="block text-sm font-medium text-neutral-700 mb-1">
+                              Section Name (Block/Tower)<span className="text-error"> *</span>
+                            </label>
+                            <input
+                              type="text"
+                              value={blockName}
+                              onChange={(e) => updateBlockField(block, 'name', e.target.value)}
+                              onBlur={(e) => {
+                                const error = validateBlockName(e.target.value)
+                                if (error) {
+                                  setBlockErrors(prev => ({ ...prev, [`${block.id}_name`]: error }))
+                                } else {
+                                  setBlockErrors(prev => {
+                                    const newErrors = { ...prev }
+                                    delete newErrors[`${block.id}_name`]
+                                    return newErrors
+                                  })
+                                }
+                              }}
+                              maxLength={MAX_BLOCK_NAME_LENGTH}
+                              className={`w-full px-3 py-2 rounded-lg border bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockErrors[`${block.id}_name`] ? 'border-error focus:ring-error/20' : 'border-neutral-300'
+                                }`}
+                              placeholder="e.g., Tower A"
+                              aria-invalid={!!blockErrors[`${block.id}_name`]}
+                              aria-describedby={blockErrors[`${block.id}_name`] ? `${block.id}_name-error` : undefined}
+                            />
+                            {blockErrors[`${block.id}_name`] && (
+                              <p id={`${block.id}_name-error`} className="text-xs text-error mt-1" role="alert">
+                                {blockErrors[`${block.id}_name`]}
+                              </p>
+                            )}
+                            {!blockErrors[`${block.id}_name`] && (
+                              <p className="text-xs text-neutral-500 mt-1">
+                                Must contain at least one letter. Max {MAX_BLOCK_NAME_LENGTH} characters.
                               </p>
                             )}
                           </div>
+
+                          {/* Number of Units */}
+                          <div>
+                            <label className="block text-sm font-medium text-neutral-700 mb-1">
+                              Number of Units<span className="text-error"> *</span>
+                            </label>
+                            <NumberInput
+                              value={blockPlots > 0 ? blockPlots : ''}
+                              onChange={(e) => {
+                                // Strict limit check: max 4 digits
+                                if (e.target.value.length > 4) {
+                                  return
+                                }
+
+                                // Allow empty string
+                                if (e.target.value === '') {
+                                  updateBlockField(block, 'number_of_plots', 0)
+                                  return
+                                }
+
+                                const value = parseInt(e.target.value, 10)
+                                if (!isNaN(value) && value >= 0) {
+                                  updateBlockField(block, 'number_of_plots', value)
+                                }
+                              }}
+                              onBlur={(e) => {
+                                const inputValue = e.target.value.trim()
+                                if (inputValue === '') {
+                                  // If empty on blur, validate and show error if needed
+                                  const edits = blockEdits[block.id] || {}
+                                  const currentValue = edits.number_of_plots !== undefined ? edits.number_of_plots : block.number_of_plots
+                                  if (currentValue < 1) {
+                                    // Error will be shown by validation
+                                  }
+                                }
+                              }}
+                              min={1}
+                              className={`w-full px-3 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockErrors[`${block.id}_plots`] ? 'border-error focus:ring-error/20' : ''
+                                }`}
+                              placeholder="e.g., 8"
+                            />
+                            {blockErrors[`${block.id}_plots`] && (
+                              <p className="text-xs text-error mt-1">{blockErrors[`${block.id}_plots`]}</p>
+                            )}
+                            {!blockErrors[`${block.id}_plots`] && blockPlots !== undefined && blockPlots.toString().length >= 4 && (
+                              <p className="text-xs text-error mt-1">Maximum 4 digits allowed</p>
+                            )}
+                          </div>
+
+                          {/* Grid Rows */}
+                          <div>
+                            <label className="block text-sm font-medium text-neutral-700 mb-1">
+                              Grid Rows<span className="text-error"> *</span>
+                            </label>
+                            <NumberInput
+                              value={blockRows > 0 ? blockRows : ''}
+                              onChange={(e) => {
+                                // Strict limit check: max 4 digits
+                                if (e.target.value.length > 4) {
+                                  return
+                                }
+
+                                // Allow empty string
+                                if (e.target.value === '') {
+                                  updateBlockField(block, 'grid_rows', 0)
+                                  return
+                                }
+
+                                const value = parseInt(e.target.value, 10)
+                                if (!isNaN(value) && value >= 0) {
+                                  updateBlockField(block, 'grid_rows', value)
+                                }
+                              }}
+                              min={1}
+                              className={`w-full px-3 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockErrors[`${block.id}_grid_rows`] ? 'border-error focus:ring-error/20' : ''
+                                }`}
+                              placeholder="e.g., 4"
+                            />
+                            {blockErrors[`${block.id}_grid_rows`] && (
+                              <p className="text-xs text-error mt-1">{blockErrors[`${block.id}_grid_rows`]}</p>
+                            )}
+                            {!blockErrors[`${block.id}_grid_rows`] && blockRows !== undefined && blockRows.toString().length >= 4 && (
+                              <p className="text-xs text-error mt-1">Maximum 4 digits allowed</p>
+                            )}
+                          </div>
+
+                          {/* Grid Columns */}
+                          <div>
+                            <label className="block text-sm font-medium text-neutral-700 mb-1">
+                              Grid Columns<span className="text-error"> *</span>
+                            </label>
+                            <NumberInput
+                              value={blockCols > 0 ? blockCols : ''}
+                              onChange={(e) => {
+                                // Strict limit check: max 4 digits
+                                if (e.target.value.length > 4) {
+                                  return
+                                }
+
+                                // Allow empty string
+                                if (e.target.value === '') {
+                                  updateBlockField(block, 'grid_cols', 0)
+                                  return
+                                }
+
+                                const value = parseInt(e.target.value, 10)
+                                if (!isNaN(value) && value >= 0) {
+                                  updateBlockField(block, 'grid_cols', value)
+                                }
+                              }}
+                              min={1}
+                              className={`w-full px-3 py-2 rounded-lg border border-neutral-300 bg-white text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockErrors[`${block.id}_grid_cols`] ? 'border-error focus:ring-error/20' : ''
+                                }`}
+                              placeholder="e.g., 3"
+                            />
+                            {blockErrors[`${block.id}_grid_cols`] && (
+                              <p className="text-xs text-error mt-1">{blockErrors[`${block.id}_grid_cols`]}</p>
+                            )}
+                            {!blockErrors[`${block.id}_grid_cols`] && blockCols !== undefined && blockCols.toString().length >= 4 && (
+                              <p className="text-xs text-error mt-1">Maximum 4 digits allowed</p>
+                            )}
+                          </div>
+
                         </div>
-                      )
+
+                        <div className="mt-4 rounded-lg bg-neutral-50 border border-dashed border-neutral-200 p-3 text-sm text-neutral-700">
+                          <p className="font-medium">
+                            Grid Capacity: {blockRows}×{blockCols} = {capacity} cells
+                          </p>
+                          <p className="text-xs text-neutral-600 mt-1">
+                            Configured units: {blockPlots}
+                            {extraCells > 0 ? ` (${extraCells} extra cells)` : ''}
+                          </p>
+                          {extraPercentage > 50 && blockPlots > 0 && (
+                            <p className="text-xs text-warning mt-1">
+                              Consider using {suggested.rows}×{suggested.cols} for a closer fit.
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    )
                   })}
 
                   {/* Display new blocks being added */}
@@ -2213,7 +2259,7 @@ export default function EditProject() {
                                     })
                                     return
                                   }
-                                  
+
                                   // Allow free deselection before saving (no protection check here)
                                   setAssignedAgentIds(prev => prev.filter(id => id !== agent.id))
                                   setHasFormChanges(true)
@@ -2261,66 +2307,91 @@ export default function EditProject() {
                 )}
               </div>
 
-              {/* Form Actions */}
-              <div className="mt-8 flex items-center justify-end gap-4 pt-6 border-t border-neutral-200">
-                <button
-                  type="button"
-                  onClick={handleBack}
-                  className="px-6 py-2.5 text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-500 focus:ring-offset-2 transition-colors duration-200 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  type="submit"
-                  disabled={submitting || !hasActualChanges || hasValidationErrors}
-                  className="px-6 py-2.5 bg-primary text-white rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                  title={
-                    !hasActualChanges
-                      ? 'No changes to save'
-                      : hasValidationErrors
-                        ? 'Please fix validation errors before saving'
-                        : undefined
-                  }
-                >
-                  {submitting ? (
-                    <>
-                      <i className="fas fa-spinner fa-spin mr-2"></i>
-                      Updating...
-                    </>
-                  ) : (
-                    <>
-                      <i className="fas fa-save mr-2"></i>
-                      Update Project
-                    </>
-                  )}
-                </button>
-              </div>
+            </div>
+
+            {/* Form Actions */}
+            <div className="mt-8 flex items-center justify-end gap-4 pt-6 border-t border-neutral-200">
+              <button
+                type="button"
+                onClick={handleBack}
+                className="px-6 py-2.5 text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-500 focus:ring-offset-2 transition-colors duration-200 cursor-pointer"
+              >
+                Cancel
+              </button>
+              <button
+                type="submit"
+                disabled={submitting || !hasActualChanges || hasValidationErrors}
+                className="px-6 py-2.5 bg-primary text-white rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                title={
+                  !hasActualChanges
+                    ? 'No changes to save'
+                    : hasValidationErrors
+                      ? 'Please fix validation errors before saving'
+                      : undefined
+                }
+              >
+                {submitting ? (
+                  <>
+                    <i className="fas fa-spinner fa-spin mr-2"></i>
+                    Updating...
+                  </>
+                ) : (
+                  <>
+                    <i className="fas fa-save mr-2"></i>
+                    Update Project
+                  </>
+                )}
+              </button>
             </div>
           </form>
         </div>
-      </div>
 
-      {/* Plot Handling Modal */}
-      <PlotHandlingModal
-        isOpen={showPlotHandlingModal}
-        existingPlotsCount={existingPlotsCount}
-        onSelectOption={handlePlotHandlingOption}
-        onCancel={handlePlotHandlingCancel}
-      />
+        {/* Unit Distribution Modal */}
+        {
+          project && (
+            <UnitDistributionModal
+              isOpen={showDistributionModal}
+              onClose={() => setShowDistributionModal(false)}
+              onConfirm={handleDistributionConfirm}
+              projectTotal={formData.number_of_plots ?? project.number_of_plots ?? 0}
+              existingBlocks={blocks}
+              initialBlockCounts={(() => {
+                const counts: Record<string, number> = {}
+                blocks.forEach(b => {
+                  const edits = blockEdits[b.id]
+                  counts[b.id] = edits?.number_of_plots ?? b.number_of_plots
+                })
+                return counts
+              })()}
+              initialNewBlocks={newBlocks}
+            />
+          )
+        }
 
-      {/* Plot Reassignment Wizard */}
-      {project && (
-        <PlotReassignmentWizard
-          isOpen={showReassignmentWizard}
-          plots={unassignedPlots}
-          blocks={blocks}
-          onClose={() => {
-            setShowReassignmentWizard(false)
-            setPlotHandlingOption(null)
-          }}
-          onComplete={handleReassignmentComplete}
+        {/* Plot Handling Modal */}
+        <PlotHandlingModal
+          isOpen={showPlotHandlingModal}
+          existingPlotsCount={existingPlotsCount}
+          onSelectOption={handlePlotHandlingOption}
+          onCancel={handlePlotHandlingCancel}
         />
-      )}
-    </div>
+
+        {/* Plot Reassignment Wizard */}
+        {
+          project && (
+            <PlotReassignmentWizard
+              isOpen={showReassignmentWizard}
+              plots={unassignedPlots}
+              blocks={blocks}
+              onClose={() => {
+                setShowReassignmentWizard(false)
+                setPlotHandlingOption(null)
+              }}
+              onComplete={handleReassignmentComplete}
+            />
+          )
+        }
+      </div >
+    </div >
   )
 }

@@ -58,6 +58,7 @@ import Projects from './pages/projects/Projects'
 import CreateProject from './pages/projects/CreateProject'
 import EditProject from './pages/projects/EditProject'
 import ProjectDetail from './pages/projects/ProjectDetail'
+import OverdueUnits from './pages/inventory/OverdueUnits'
 import HRMSDashboard from './pages/hrms/Dashboard'
 import Employees from './pages/hrms/Employees'
 import EmployeeProfile from './pages/hrms/EmployeeProfile'
@@ -714,6 +715,13 @@ export default function App() {
                             </FeatureGuard>
                           </RoleGuard>
                         } />
+                        <Route path="/agent/inventory/overdue-units" element={
+                          <RoleGuard allowedRoles={['agent']}>
+                            <FeatureGuard feature="inventory_management">
+                              <OverdueUnits />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
                         <Route path="/agent/calls/history" element={
                           <RoleGuard allowedRoles={['agent']}>
                             <FeatureGuard feature="calling">
@@ -795,6 +803,13 @@ export default function App() {
                           <RoleGuard allowedRoles={['manager']}>
                             <FeatureGuard feature="deals">
                               <Deals />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/manager/inventory/overdue-units" element={
+                          <RoleGuard allowedRoles={['manager']}>
+                            <FeatureGuard feature="inventory_management">
+                              <OverdueUnits />
                             </FeatureGuard>
                           </RoleGuard>
                         } />
@@ -1036,6 +1051,13 @@ export default function App() {
                             </FeatureGuard>
                           </RoleGuard>
                         } />
+                        <Route path="/organization/inventory/overdue-units" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="inventory_management">
+                              <OverdueUnits />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
 
                         {/* Role-based routes - Superadmin */}
                         <Route path="/superadmin/dashboard" element={
@@ -1098,6 +1120,13 @@ export default function App() {
                             <UsersList />
                           </RoleGuard>
                         } />
+                        <Route path="/superadmin/inventory/overdue-units" element={
+                          <RoleGuard allowedRoles={['administrator']}>
+                            <FeatureGuard feature="inventory_management">
+                              <OverdueUnits />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
 
                         {/* Redirect old routes to role-based routes */}
                         <Route path="/dashboard" element={<RoleBasedRedirect />} />
@@ -1116,6 +1145,7 @@ export default function App() {
                         <Route path="/my-organization" element={<RoleBasedRedirect />} />
                         <Route path="/manager/my-team" element={<RoleBasedRedirect />} />
                         <Route path="/projects" element={<RoleBasedRedirect />} />
+                        <Route path="/inventory/overdue-units" element={<RoleBasedRedirect />} />
                         <Route path="/manager/unit-release-requests" element={<RoleBasedRedirect />} />
                         <Route path="/integrations/ad-platforms" element={<RoleBasedRedirect />} />
                         <Route path="/integrations/calling" element={<RoleBasedRedirect />} />
