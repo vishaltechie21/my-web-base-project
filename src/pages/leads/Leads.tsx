@@ -966,8 +966,11 @@ const { data: agentData, error: agentError } = await agentQuery.single()
 
           // Multi-select filters (e.g., lead source, status)
           else if (filter.type === 'multiselect' && Array.isArray(filter.value) && filter.value.length > 0) {
-            // Handle null/undefined field values
-            if (!fieldValue || fieldValue === null || fieldValue === undefined) {
+            // "assignment_status" filter checks the "assigned_to" field
+            const targetFieldValue = filter.field === 'assignment_status' ? row.assigned_to : fieldValue
+
+            // Handle null/undefined field values (except for assignment_status because we need to check for null)
+            if (filter.field !== 'assignment_status' && (!targetFieldValue || targetFieldValue === null || targetFieldValue === undefined)) {
               return false
             }
 
@@ -1004,13 +1007,23 @@ const { data: agentData, error: agentError } = await agentQuery.single()
               })
             } else if (filter.field === 'organization_id') {
               // Special handling for organization_id filter (supports multiple organization IDs)
-              filterMatch = filter.value.includes(String(fieldValue))
+              filterMatch = filter.value.includes(String(targetFieldValue))
             } else if (filter.field === 'assigned_to') {
               // Special handling for assigned_to filter (supports multiple agent IDs)
-              filterMatch = filter.value.includes(String(fieldValue))
+              filterMatch = filter.value.includes(String(targetFieldValue))
+            } else if (filter.field === 'assignment_status') {
+              // Special handling for Assignment Status filter (Assigned/Unassigned)
+              filterMatch = (filter.value as string[]).some((statusValue: string) => {
+                if (statusValue === 'Assigned') {
+                  return targetFieldValue !== null && targetFieldValue !== undefined && targetFieldValue !== ''
+                } else if (statusValue === 'Unassigned') {
+                  return targetFieldValue === null || targetFieldValue === undefined || targetFieldValue === ''
+                }
+                return false
+              })
             } else {
               // For other multiselect fields, check if value is in the selected options
-              filterMatch = filter.value.includes(String(fieldValue))
+              filterMatch = filter.value.includes(String(targetFieldValue))
             }
           }
 

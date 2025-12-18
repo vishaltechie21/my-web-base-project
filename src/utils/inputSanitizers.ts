@@ -72,22 +72,22 @@ export const validateUnitDescription = (value: string): string | null => {
  */
 export const validatePrice = (value: string, required: boolean = false): string | null => {
   const trimmed = value?.trim() || ''
-  
+
   // Check if required
   if (required && !trimmed) {
     return 'Price is required'
   }
-  
+
   // If not required and empty, it's valid
   if (!required && !trimmed) {
     return null
   }
-  
+
   // Validate length if value is provided
   if (trimmed && trimmed.length > MAX_PRICE_LENGTH) {
     return `Price cannot exceed ${MAX_PRICE_LENGTH} digits`
   }
-  
+
   // Validate that it's a valid number
   if (trimmed) {
     const numValue = Number(trimmed)
@@ -98,7 +98,7 @@ export const validatePrice = (value: string, required: boolean = false): string 
       return 'Price cannot be negative'
     }
   }
-  
+
   return null
 }
 
@@ -107,7 +107,7 @@ export const validatePrice = (value: string, required: boolean = false): string 
  * Also limits the length to MAX_NAME_LENGTH characters
  */
 export const sanitizeAlphabeticInput = (value: string): string => {
-  const sanitized = value.replace(/[^A-Za-z\s]/g, '')
+  const sanitized = value.replace(/[^A-Za-z\s]/g, '').replace(/\s+/g, ' ')
   return sanitized.slice(0, MAX_NAME_LENGTH)
 }
 
@@ -121,12 +121,17 @@ export const validateNameInput = (value: string, originalValue?: string): string
   const sanitized = sanitizeAlphabeticInput(value)
   const original = originalValue ?? value
 
-  // Check if user has reached the character limit (show error when at max length)
+  // Check if original input has multiple spaces in the middle (ignore leading/trailing as they will be trimmed on submit)
+  if (/\s\s+/.test(original)) {
+    return 'Only a single space is allowed between words'
+  }
+
+  // Check if user has reached the character limit
   if (sanitized.length >= MAX_NAME_LENGTH) {
     return `You have reached the maximum character limit for the name (${MAX_NAME_LENGTH} characters)`
   }
 
-  // Check if value contains invalid characters (numbers or special chars)
+  // Check if value contains invalid characters
   if (original !== sanitized && original.length > 0) {
     return 'Name should only contain letters and spaces'
   }
@@ -313,7 +318,7 @@ export const validateNotesInput = (value: string): string | null => {
 
   // Count words (split by whitespace and filter empty strings)
   const words = trimmed.split(/\s+/).filter(word => word.length > 0)
-  
+
   if (words.length > 100) {
     return 'Notes cannot exceed 100 words'
   }
@@ -329,7 +334,7 @@ export const validateNotesInput = (value: string): string | null => {
 export const sanitizeNotesInput = (value: string): string => {
   // Trim whitespace
   const trimmed = value.trim()
-  
+
   // Limit to a reasonable character length (assuming average 5 chars per word, 100 words = ~500 chars, add buffer)
   const maxChars = 600
   return trimmed.slice(0, maxChars)
