@@ -123,14 +123,22 @@ export default function Leads() {
         setLoading(true)
 
         // Check if we're viewing a specific agent's leads
-        if (agentId && profile?.role === 'organization') {
+        if (agentId && (profile?.role === 'organization' || profile?.role === 'manager')) {
           // Fetch agent details
-          const { data: agentData, error: agentError } = await supabase
-            .from('users')
-            .select('id, name, email, role')
-            .eq('id', agentId)
-            .eq('organization_id', profile.id)
-            .single()
+          const agentQuery = supabase
+  .from('users')
+  .select('id, name, email, role')
+  .eq('id', agentId)
+
+if (profile.role === 'organization') {
+  agentQuery.eq('organization_id', profile.id)
+}
+
+if (profile.role === 'manager') {
+  agentQuery.eq('parent_id', profile.id)
+}
+
+const { data: agentData, error: agentError } = await agentQuery.single()
 
           if (agentError || !agentData) {
             if (isMounted) {
@@ -982,8 +990,6 @@ export default function Leads() {
                   const fieldValueLower = String(fieldValue).toLowerCase()
                   return fieldValueLower === 'manual' ||
                     fieldValueLower === 'manual entry' ||
-                    fieldValueLower === 'cold call' ||
-                    fieldValueLower === 'external referral' ||
                     fieldValueLower === 'web research' ||
                     fieldValueLower.includes('manual') ||
                     fieldValueLower.includes('chat')
@@ -1891,7 +1897,7 @@ export default function Leads() {
                 <div className="flex items-center">
                   {viewMode === 'agent' && (
                     <button
-                      onClick={() => navigate('/my-organization')}
+                      onClick={() => navigate(-1)}
                       className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
                     >
                       <i className="fas fa-arrow-left text-xl"></i>
@@ -1909,7 +1915,7 @@ export default function Leads() {
                               'Leads Management'}
                     </h1>
                     <p className="text-neutral-600 text-lg">
-                      {viewMode === 'agent' ? `Viewing all leads assigned to ${selectedAgent?.name}` :
+                      {viewMode === 'agent' ? `Viewing all leads assigned to  ${selectedAgent?.name}` :
                         profile?.role === 'organization' ? 'View and manage all your organization\'s leads' :
                           profile?.role === 'manager' ? 'Monitor leads assigned to your agents' :
                             profile?.role === 'agent' ? 'View and work on your assigned leads' :
