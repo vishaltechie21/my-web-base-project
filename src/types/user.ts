@@ -5,6 +5,7 @@ export type OrganizationPermission =
   | 'delete_agents'
   | 'add_managers'
   | 'add_agents'
+  | 'create_employees'
   | 'view_employees'
   | 'edit_employees'
   | 'delete_employees'
