@@ -328,22 +328,24 @@ export default function OverdueUnits() {
                                                         <span className="font-semibold">{pendingData?.requestedBy || 'Agent'}</span>
                                                     </div>
                                                 </div>
-                                                <div className="grid grid-cols-2 gap-3">
-                                                    <button
-                                                        onClick={() => handleApproveRequest(pendingData!.id)}
-                                                        disabled={!!actionProcessing}
-                                                        className="flex justify-center items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:opacity-50"
-                                                    >
-                                                        {actionProcessing === pendingData!.id ? <i className="fas fa-spinner fa-spin"></i> : 'Approve'}
-                                                    </button>
-                                                    <button
-                                                        onClick={() => handleRejectRequest(pendingData!.id)}
-                                                        disabled={!!actionProcessing}
-                                                        className="flex justify-center items-center px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50"
-                                                    >
-                                                        Reject
-                                                    </button>
-                                                </div>
+                                                {profile?.role === 'manager' && (
+                                                    <div className="grid grid-cols-2 gap-3">
+                                                        <button
+                                                            onClick={() => handleApproveRequest(pendingData!.id)}
+                                                            disabled={!!actionProcessing}
+                                                            className="flex justify-center items-center px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-green-600 hover:bg-green-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-green-500 disabled:opacity-50"
+                                                        >
+                                                            {actionProcessing === pendingData!.id ? <i className="fas fa-spinner fa-spin"></i> : 'Approve'}
+                                                        </button>
+                                                        <button
+                                                            onClick={() => handleRejectRequest(pendingData!.id)}
+                                                            disabled={!!actionProcessing}
+                                                            className="flex justify-center items-center px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-red-500 disabled:opacity-50"
+                                                        >
+                                                            Reject
+                                                        </button>
+                                                    </div>
+                                                )}
                                             </div>
                                         ) : (
                                             <div className="mt-5 text-center p-3 bg-yellow-50 text-yellow-800 rounded-md text-sm font-medium border border-yellow-200">
