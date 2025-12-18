@@ -90,7 +90,7 @@ export default function Organizations() {
   // Fetch organizations data
   const fetchOrganizations = async () => {
     if (!me || me.role !== 'administrator') return
-    
+
     setFetching(true)
     setError(null)
     try {
@@ -98,7 +98,6 @@ export default function Organizations() {
         .from('users')
         .select('*')
         .eq('role', 'organization')
-        .eq('parent_id', me.id)
         .order('created_at', { ascending: false })
       if (e1) throw e1
       const list = (sa as unknown as CrmUserProfile[]) ?? []
@@ -145,27 +144,27 @@ export default function Organizations() {
       if (list.length) {
         const orgIds = list.map((o) => o.id)
         const leadsCounts: Record<string, number> = {}
-        
+
         // Use count queries for each organization to bypass 1000 limit
         const countPromises = orgIds.map(async (orgId) => {
           const { count, error } = await supabase
             .from('leads')
             .select('id', { count: 'exact', head: true })
             .eq('organization_id', orgId)
-          
+
           if (error) {
             console.error(`Error fetching leads count for organization ${orgId}:`, error)
             return { orgId, count: 0 }
           }
-          
+
           return { orgId, count: count || 0 }
         })
-        
+
         const results = await Promise.all(countPromises)
         for (const result of results) {
           leadsCounts[result.orgId] = result.count
         }
-        
+
         setLeadsCountByOrg(leadsCounts)
       } else {
         setLeadsCountByOrg({})
@@ -1440,15 +1439,13 @@ function OrganizationBox({
           <button
             onClick={() => onToggleStatus()}
             disabled={statusUpdatingOrgId === org.id}
-            className={`px-3 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${
-              statusUpdatingOrgId === org.id
+            className={`px-3 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${statusUpdatingOrgId === org.id
                 ? 'cursor-not-allowed opacity-60 bg-neutral-200 text-neutral-500'
-                : `cursor-pointer ${
-                    org.status === 'active'
-                      ? 'text-warning bg-warning-light hover:bg-warning-light'
-                      : 'text-success bg-success-light hover:bg-success-light'
-                  }`
-            }`}
+                : `cursor-pointer ${org.status === 'active'
+                  ? 'text-warning bg-warning-light hover:bg-warning-light'
+                  : 'text-success bg-success-light hover:bg-success-light'
+                }`
+              }`}
           >
             <i className={`fas ${org.status === 'active' ? 'fa-pause' : 'fa-play'} mr-1`}></i>
             {org.status === 'active' ? 'Suspend' : 'Activate'}
@@ -1748,11 +1745,10 @@ function CreateManagerModal({
                     handleInputChange('name', sanitized, originalValue)
                   }}
                   maxLength={MAX_NAME_LENGTH}
-                  className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${
-                    managerNameError
+                  className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${managerNameError
                       ? 'border-error focus:ring-error focus:border-error'
                       : 'border-neutral-300 focus:ring-success focus:border-success'
-                  }`}
+                    }`}
                   placeholder="Enter manager name"
                   required
                 />
@@ -1773,11 +1769,10 @@ function CreateManagerModal({
                   value={formData.email}
                   onChange={(e) => handleInputChange('email', e.target.value)}
                   maxLength={MAX_EMAIL_LENGTH}
-                  className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${
-                    managerEmailError
+                  className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${managerEmailError
                       ? 'border-error focus:ring-error focus:border-error'
                       : 'border-neutral-300 focus:ring-success focus:border-success'
-                  }`}
+                    }`}
                   placeholder="Enter email address"
                   required
                 />
@@ -1798,11 +1793,10 @@ function CreateManagerModal({
                   onChange={(e) => handleInputChange('password', e.target.value)}
                   minLength={MIN_PASSWORD_LENGTH}
                   maxLength={MAX_PASSWORD_LENGTH}
-                  className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${
-                    managerPasswordError
+                  className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${managerPasswordError
                       ? 'border-error focus:ring-error focus:border-error'
                       : 'border-neutral-300 focus:ring-success focus:border-success'
-                  }`}
+                    }`}
                   placeholder="Enter Password"
                   required
                 />
@@ -1922,11 +1916,10 @@ function CreateManagerModal({
                               handleAgentChange(index, 'name', sanitized, originalValue)
                             }}
                             maxLength={MAX_NAME_LENGTH}
-                            className={`w-full px-3 sm:px-4 py-2 sm:py-2.5 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${
-                              agentNameErrors[index]
+                            className={`w-full px-3 sm:px-4 py-2 sm:py-2.5 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${agentNameErrors[index]
                                 ? 'border-error focus:ring-error focus:border-error'
                                 : 'border-neutral-300 focus:ring-primary focus:border-primary'
-                            }`}
+                              }`}
                             placeholder="Enter agent name"
                             required
                           />
@@ -1946,11 +1939,10 @@ function CreateManagerModal({
                             value={agent.email}
                             onChange={(event) => handleAgentChange(index, 'email', event.target.value)}
                             maxLength={MAX_EMAIL_LENGTH}
-                            className={`w-full px-3 sm:px-4 py-2 sm:py-2.5 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${
-                              agentEmailErrors[index]
+                            className={`w-full px-3 sm:px-4 py-2 sm:py-2.5 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${agentEmailErrors[index]
                                 ? 'border-error focus:ring-error focus:border-error'
                                 : 'border-neutral-300 focus:ring-primary focus:border-primary'
-                            }`}
+                              }`}
                             placeholder="agent@example.com"
                             required
                           />
@@ -1970,11 +1962,10 @@ function CreateManagerModal({
                             onChange={(event) => handleAgentChange(index, 'password', event.target.value)}
                             minLength={MIN_PASSWORD_LENGTH}
                             maxLength={MAX_PASSWORD_LENGTH}
-                            className={`w-full px-3 sm:px-4 py-2 sm:py-2.5 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${
-                              agentPasswordErrors[index]
+                            className={`w-full px-3 sm:px-4 py-2 sm:py-2.5 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${agentPasswordErrors[index]
                                 ? 'border-error focus:ring-error focus:border-error'
                                 : 'border-neutral-300 focus:ring-primary focus:border-primary'
-                            }`}
+                              }`}
                             placeholder={`Between ${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} characters`}
                             required
                           />
@@ -2238,11 +2229,10 @@ function CreateAgentModal({
                   handleInputChange('name', sanitized, originalValue)
                 }}
                 maxLength={MAX_NAME_LENGTH}
-                className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${
-                  agentNameError
+                className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${agentNameError
                     ? 'border-error focus:ring-error focus:border-error'
                     : 'border-neutral-300 focus:ring-primary focus:border-primary'
-                }`}
+                  }`}
                 placeholder="Enter agent name"
                 required
               />
@@ -2266,11 +2256,10 @@ function CreateAgentModal({
                   handleInputChange('email', originalValue, originalValue)
                 }}
                 maxLength={MAX_EMAIL_LENGTH}
-                className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${
-                  agentEmailError
+                className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${agentEmailError
                     ? 'border-error focus:ring-error focus:border-error'
                     : 'border-neutral-300 focus:ring-primary focus:border-primary'
-                }`}
+                  }`}
                 placeholder="Enter email address"
                 required
               />
@@ -2294,11 +2283,10 @@ function CreateAgentModal({
                 }}
                 minLength={MIN_PASSWORD_LENGTH}
                 maxLength={MAX_PASSWORD_LENGTH}
-                className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${
-                  agentPasswordError
+                className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${agentPasswordError
                     ? 'border-error focus:ring-error focus:border-error'
                     : 'border-neutral-300 focus:ring-primary focus:border-primary'
-                }`}
+                  }`}
                 placeholder="Enter Password"
                 required
               />
