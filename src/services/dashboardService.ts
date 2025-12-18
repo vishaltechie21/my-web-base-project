@@ -18,6 +18,11 @@ export interface DashboardMetrics {
     trend: number
     trendDirection: 'up' | 'down' | 'neutral'
   }
+  organizations?: {
+    total: number
+    trend: number
+    trendDirection: 'up' | 'down' | 'neutral'
+  }
   revenue: {
     total: number
     trend: number
@@ -262,10 +267,11 @@ export class DashboardService {
     if (lastMonthAgentsResult.error) console.error('Error fetching last month agents count:', lastMonthAgentsResult.error)
 
     return {
-      leads: this.calculateTrend(totalLeads, lastMonthLeads), // Total Leads (excluding deals) across all organizations
-      deals: this.calculateTrend(totalOrgs, lastMonthOrgs), // Total Organizations (Mapped to deals property for Admin Dashboard)
-      revenue: this.calculateTrend(totalManagers, lastMonthManagers), // Total Managers
-      activities: this.calculateTrend(totalAgents, lastMonthAgents) // Total Agents
+      leads: this.calculateTrend(totalLeads, lastMonthLeads),
+      deals: this.calculateTrend(totalDeals, lastMonthDeals),
+      organizations: this.calculateTrend(totalOrgs, lastMonthOrgs),
+      revenue: this.calculateTrend(totalManagers, lastMonthManagers),
+      activities: this.calculateTrend(totalAgents, lastMonthAgents)
     }
   }
 
