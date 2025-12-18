@@ -978,8 +978,6 @@ export default function Leads() {
                   const fieldValueLower = String(fieldValue).toLowerCase()
                   return fieldValueLower === 'manual' ||
                     fieldValueLower === 'manual entry' ||
-                    fieldValueLower === 'cold call' ||
-                    fieldValueLower === 'external referral' ||
                     fieldValueLower === 'web research' ||
                     fieldValueLower.includes('manual')
                 } else if (sourceValue === 'Import Lead') {
