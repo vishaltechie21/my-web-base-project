@@ -847,6 +847,8 @@ export default function Deals() {
           'Deal Name': row.full_name || `${row.first_name || ''} ${row.last_name || ''}`.trim(),
           'Email': row.email || '',
           'Phone': row.phone || '',
+          'Source': row.lead_source || (row.ad_platform === 'website' ? 'Website' : ''),
+          'Subsource': row.subsource || '',
           'Deal Stage': row.deal_stage || '',
           'Deal Value': row.deal_value || '',
           'Company': row.company || '',
@@ -1396,6 +1398,14 @@ export default function Deals() {
                       Phone
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                      <i className="fas fa-bullhorn mr-2"></i>
+                      Source
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                      <i className="fas fa-sitemap mr-2"></i>
+                      Subsource
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                       <i className="fas fa-chart-line mr-2"></i>
                       Stage
                     </th>
@@ -1511,6 +1521,12 @@ export default function Deals() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
                         {row.phone || '-'}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
+                        {row.lead_source || (row.ad_platform === 'website' ? 'Website' : '-')}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
+                        {row.subsource || '-'}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStageColor(row.deal_stage)}`}>
