@@ -603,6 +603,16 @@ export default function ZohoStyleFilterPanel({
           active: false
         },
         {
+          id: 'assignment_status',
+          field: 'assignment_status',
+          label: 'Assignment Status',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['Assigned', 'Unassigned'],
+          active: false
+        },
+        {
           id: 'form_name',
           field: 'form_name',
           label: 'Form Name',
