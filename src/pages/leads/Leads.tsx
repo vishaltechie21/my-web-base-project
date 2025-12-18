@@ -1165,7 +1165,15 @@ export default function Leads() {
     }
     return Boolean(f.value)
   }))
-  const totalItems = hasActiveFilters ? filteredRows.length : totalLeadsCount
+  const hasClientOnlyFiltersForCounts = Boolean(searchTerm) || (advancedFilters.conditions.length > 0) || (zohoFilters && zohoFilters.fieldFilters && zohoFilters.fieldFilters.some((f: FieldFilter) => {
+    if (f.type === 'multiselect') return Array.isArray(f.value) && f.value.length > 0
+    if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) return Boolean(f.value.from || f.value.to)
+    if (f.type === 'number') return typeof f.value === 'number' && f.value > 0
+    return Boolean(f.value)
+  }))
+  const totalItems = hasActiveFilters
+    ? (hasClientOnlyFiltersForCounts ? filteredRows.length : (filteredCount > 0 ? filteredCount : filteredRows.length))
+    : totalLeadsCount
   const totalPages = Math.ceil(totalItems / itemsPerPage) || 1
   const startIndex = (currentPage - 1) * itemsPerPage
   const endIndex = startIndex + itemsPerPage
@@ -1692,6 +1700,10 @@ export default function Leads() {
   // Check if filter bar should be shown (includes status selection even if 'all')
   const shouldShowFilterBar = searchTerm || statusFilter !== '' || organizationFilter !== 'all' || leadSourceFilter !== 'all' || (advancedFilters.conditions.length > 0) || activeZohoFiltersCount > 0
 
+  const hasClientOnlyFilters = Boolean(searchTerm) || (advancedFilters.conditions.length > 0) || activeZohoFiltersCount > 0
+  const displayCount = hasClientOnlyFilters ? filteredRows.length : (filteredCount > 0 ? filteredCount : filteredRows.length)
+  const displayCountCapped = Math.min(displayCount, totalLeadsCount)
+
   // Get detailed active filter information for display
   interface FilterDetail {
     name: string
@@ -2108,13 +2120,13 @@ export default function Leads() {
                           <span className="text-primary font-semibold text-sm">
                             {leadSourceFilter !== 'all' ? (
                               <>
-                                Showing {filteredCount > 0 ? filteredCount : filteredRows.length} leads from <span className="font-bold">{leadSourceFilter}</span> source
-                                {filteredCount > 0 && filteredCount !== totalLeadsCount && (
+                                Showing {displayCountCapped} leads from <span className="font-bold">{leadSourceFilter}</span> source
+                                {displayCountCapped !== totalLeadsCount && (
                                   <> (filtered from {totalLeadsCount} total leads)</>
                                 )}
                               </>
                             ) : (
-                              <>Showing {filteredCount > 0 ? filteredCount : filteredRows.length} of {totalLeadsCount} leads</>
+                              <>Showing {displayCountCapped} of {totalLeadsCount} leads</>
                             )}
                           </span>
                         </div>
