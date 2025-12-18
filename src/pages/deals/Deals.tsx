@@ -559,6 +559,10 @@ export default function Deals() {
           leadSourceLower.includes('facebook') ||
           leadSourceLower.includes('meta')
         )) ||
+        (dealSourceFilter === 'Housing' && (
+          leadSourceLower.includes('housing.com') ||
+          leadSourceLower.includes('housing')
+        )) ||
         (dealSourceFilter === 'Manual' && (
           leadSourceLower === 'manual' ||
           leadSourceLower === 'manual entry' ||
@@ -585,7 +589,9 @@ export default function Deals() {
           !leadSourceLower.includes('facebook') &&
           !leadSourceLower.includes('meta') &&
           !leadSourceLower.includes('inbound') &&
-          !leadSourceLower.includes('ivr')) ||
+          !leadSourceLower.includes('ivr') &&
+          !leadSourceLower.includes('housing.com') &&
+          !leadSourceLower.includes('housing')) ||
           // Include Manual sources
           (leadSourceLower === 'manual' ||
           leadSourceLower === 'manual entry' ||
