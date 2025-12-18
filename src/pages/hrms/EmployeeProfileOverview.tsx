@@ -153,8 +153,8 @@ export default function EmployeeProfileOverview({
                   employmentStatus === 'active'
                     ? 'success'
                     : employmentStatus === 'inactive'
-                    ? 'neutral'
-                    : 'warning'
+                      ? 'neutral'
+                      : 'warning'
 
                 return (
                   <InfoCard
@@ -196,13 +196,12 @@ export default function EmployeeProfileOverview({
                       <td className="py-3 px-4">{record.total_work_hours || '-'}</td>
                       <td className="py-3 px-4">
                         <span
-                          className={`px-2 py-1 rounded text-sm ${
-                            record.status === 'present'
+                          className={`px-2 py-1 rounded text-sm ${record.status === 'present'
                               ? 'bg-success/10 text-success'
                               : record.status === 'absent'
-                              ? 'bg-error/10 text-error'
-                              : 'bg-warning/10 text-warning'
-                          }`}
+                                ? 'bg-error/10 text-error'
+                                : 'bg-warning/10 text-warning'
+                            }`}
                         >
                           {record.status}
                         </span>
@@ -225,8 +224,8 @@ export default function EmployeeProfileOverview({
             Employee Details
           </h2>
           <div className="space-y-3">
-            <InfoField 
-              label="Role" 
+            <InfoField
+              label="Role"
               value={
                 <div className="flex flex-col gap-1">
                   <span className="capitalize">{employee.role}</span>
@@ -236,20 +235,19 @@ export default function EmployeeProfileOverview({
                     </span>
                   )}
                 </div>
-              } 
+              }
             />
             <InfoField
               label="Status"
               value={
                 <div className="flex items-center gap-3">
                   <span
-                    className={`px-2 py-1 rounded text-sm ${
-                      employee.status === 'active'
+                    className={`px-2 py-1 rounded text-sm ${employee.status === 'active'
                         ? 'bg-success/10 text-success'
                         : employee.status === 'inactive'
-                        ? 'bg-neutral-200 text-neutral-600'
-                        : 'bg-error/10 text-error'
-                    }`}
+                          ? 'bg-neutral-200 text-neutral-600'
+                          : 'bg-error/10 text-error'
+                      }`}
                   >
                     {employee.status || 'active'}
                   </span>
@@ -298,13 +296,12 @@ export default function EmployeeProfileOverview({
                       {request.leave_type?.name || 'Leave'}
                     </span>
                     <span
-                      className={`px-2 py-1 rounded text-xs ${
-                        request.status === 'approved'
+                      className={`px-2 py-1 rounded text-xs ${request.status === 'approved'
                           ? 'bg-success/10 text-success'
                           : request.status === 'rejected'
-                          ? 'bg-error/10 text-error'
-                          : 'bg-warning/10 text-warning'
-                      }`}
+                            ? 'bg-error/10 text-error'
+                            : 'bg-warning/10 text-warning'
+                        }`}
                     >
                       {request.status}
                     </span>
@@ -379,7 +376,7 @@ function InfoCard({
         <i className={`fas ${icon} text-primary mr-2`}></i>
         <h3 className="text-sm font-medium text-neutral-600">{label}</h3>
       </div>
-      <p className="text-lg font-semibold text-neutral-900">{value}</p>
+      <p className="text-lg font-semibold text-neutral-900 truncate" title={value}>{value}</p>
     </div>
   )
 }
