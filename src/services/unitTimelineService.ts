@@ -18,7 +18,8 @@ export type UnitTimelineEventType =
   | 'release_requested'
   | 'release_approved'
   | 'release_rejected'
-  | 'hold_extended';
+  | 'hold_extended'
+  | 'extension_rejected';
 
 export interface UnitTimelineEventWithCreator extends UnitTimelineEvent {
   creator: {

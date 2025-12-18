@@ -276,8 +276,9 @@ export class ProjectService {
       const now = new Date().toISOString()
       let query
 
-      // If agent, filter by hold_by. Logic strictly checks if the user is holding it.
+      // If agent, filter by hold_by. Logic checks if the user is holding it (by ID or Name).
       if (user.role === 'agent') {
+        const nameFilter = user.name ? `,hold_by.eq."${user.name}"` : '';
         query = supabase
           .from('plots')
           .select(`
@@ -288,7 +289,7 @@ export class ProjectService {
           `)
           .eq('status', 'strong_hold')
           .lt('hold_valid_till', now)
-          .eq('hold_by', user.id)
+          .or(`hold_by.eq.${user.id}${nameFilter}`)
       } else {
         // For manager/organization, fetch all overdue strong holds in their organization
         query = supabase
