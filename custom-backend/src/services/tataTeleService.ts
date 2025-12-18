@@ -15,6 +15,7 @@ import {
 } from '../types/tataTele.js';
 import { DuplicateLeadService } from './duplicateLeadService.js';
 import { LeadValidator } from '../utils/leadUtils.js';
+import { CrmUserProfile } from '../types/user.js';
 
 type TimelineEventPayload = {
   lead_id: string;
@@ -67,7 +68,7 @@ export class TataTeleService {
    * Schedule an automatic clear of current_call_id if no webhook arrives.
    * Cleared after 10 minutes by default.
    */
-  private static scheduleAutoClear(callId: string, agentId: string, delayMs = 10 * 60 * 1000): void {
+  private static scheduleAutoClear(callId: string, agentId: string, delayMs = 2 * 60 * 1000): void {
     // Avoid duplicate timers
     if (this.cleanupTimers.has(callId)) {
       return;
@@ -161,7 +162,8 @@ export class TataTeleService {
           // 1. Call log doesn't exist
           // 2. Call has ended (completed/failed/busy/no_answer/missed)
           // 3. Call has end_stamp (means webhook sent end event)
-          // 4. Call is older than 2 minutes (webhook likely failed)
+          // 4. Call is older than 15 seconds AND still in 'initiated' status
+          // 5. Call is older than 30 seconds regardless of status
           const hasEnded = callLog && callLog.call_status &&
             ['completed', 'failed', 'busy', 'no_answer', 'missed'].includes(callLog.call_status);
 
@@ -170,7 +172,8 @@ export class TataTeleService {
           const callAge = callLog && callLog.created_at
             ? Date.now() - new Date(callLog.created_at).getTime()
             : 0;
-          const isOld = callAge > 2 * 60 * 1000; // 2 minutes timeout (reduced for faster recovery)
+          const isInitiatedAndOld = callLog?.call_status === 'initiated' && callAge > 15 * 1000;
+          const isOld = callAge > 30 * 1000 || isInitiatedAndOld; // 30 seconds max, or 15 seconds if still initiated
 
           const shouldClear = !callLog || hasEnded || hasEndTime || isOld;
 
@@ -178,6 +181,7 @@ export class TataTeleService {
             noCallLog: !callLog,
             hasEnded,
             hasEndTime,
+            isInitiatedAndOld,
             isOld,
             callAgeSeconds: Math.round(callAge / 1000),
             shouldClear
@@ -189,7 +193,7 @@ export class TataTeleService {
               .from('users')
               .update({ current_call_id: null })
               .eq('id', agent.id);
-            
+
             if (clearError) {
               console.error(`❌ [TataTeleService] Failed to clear agent ${agent.name}:`, clearError);
             } else {
@@ -429,26 +433,28 @@ export class TataTeleService {
       // If agent has a current_call_id, check if that call is actually still active
       if (agentData.current_call_id) {
         console.log(`🔍 [TataTeleService] Agent has current_call_id: ${agentData.current_call_id}, checking if call is still active...`);
-        
+
         const { data: existingCall } = await supabase
           .from('call_logs')
           .select('call_status, call_end_time, created_at')
           .eq('smartflo_call_id', agentData.current_call_id)
           .single();
 
-        const callAge = existingCall?.created_at 
-          ? Date.now() - new Date(existingCall.created_at).getTime() 
+        const callAge = existingCall?.created_at
+          ? Date.now() - new Date(existingCall.created_at).getTime()
           : Infinity;
 
         // Auto-clear conditions for stale calls:
         // 1. Call log doesn't exist (orphaned call_id)
         // 2. Call has ended status
         // 3. Call has end_time set
-        // 4. Call is older than 90 seconds (likely webhook was missed)
+        // 4. Call is older than 15 seconds AND still in 'initiated' status (webhook likely missed)
+        // 5. Call is older than 30 seconds regardless of status
         const hasEnded = existingCall && existingCall.call_status &&
           ['completed', 'failed', 'busy', 'no_answer', 'missed'].includes(existingCall.call_status);
         const hasEndTime = existingCall && existingCall.call_end_time;
-        const isStale = callAge > 90 * 1000; // 90 seconds - most calls either connect or fail by then
+        const isInitiatedAndOld = existingCall?.call_status === 'initiated' && callAge > 15 * 1000; // 15 seconds for initiated calls
+        const isStale = callAge > 30 * 1000 || isInitiatedAndOld; // 30 seconds max, or 15 seconds if still initiated
 
         console.log(`🔍 [TataTeleService] Call check result:`, {
           found: !!existingCall,
@@ -457,6 +463,7 @@ export class TataTeleService {
           ageSeconds: Math.round(callAge / 1000),
           hasEnded,
           hasEndTime,
+          isInitiatedAndOld,
           isStale
         });
 
@@ -467,13 +474,13 @@ export class TataTeleService {
             .from('users')
             .update({ current_call_id: null })
             .eq('id', agentData.id);
-          
+
           // Also update the call log if it exists and is still "initiated"
           if (existingCall && existingCall.call_status === 'initiated') {
             console.log(`🔄 [TataTeleService] Marking orphaned call as 'no_answer'`);
             await supabase
               .from('call_logs')
-              .update({ 
+              .update({
                 call_status: 'no_answer',
                 call_end_time: new Date().toISOString()
               })
@@ -733,11 +740,68 @@ export class TataTeleService {
       // Use duration from Tata Tele webhook (prefer duration over billsec)
       const callDuration = payload.duration || payload.billsec || 0;
       const timelineEvents: TimelineEventPayload[] = [];
-      const timelineAgentId = await TataTeleService.findAgentIdByPhone(
-        organizationId,
-        payload.answered_agent_number
-      );
-      const resolvedAgentId = timelineAgentId || organizationId;
+      
+      // For inbound calls, find the agent by call_to_number (the number that received the call in CRM)
+      let agentId: string | null = null;
+      let resolvedAgentId: string = organizationId;
+
+      if (callType === 'inbound' && payload.call_to_number) {
+        console.log(`🔍 [Inbound Assignment] Looking for agent by call_to_number: ${payload.call_to_number}`);
+        
+        const matchedAgents = await TataTeleService.findAgentIdByPhone(
+          organizationId,
+          payload.call_to_number // This is the agent's number in CRM that received the call
+        );
+
+        if (matchedAgents && matchedAgents.length > 0) {
+          console.log(`🔍 [Inbound Assignment] Found ${matchedAgents.length} agents matching phone number: ${payload.call_to_number}`);
+          
+          // Get agent name from Tata Tele payload
+          const tataTeleAgentName = payload.answered_agent_name || 
+            (payload.answered_agent && typeof payload.answered_agent === 'object' ? payload.answered_agent.name : null);
+          
+          const cleanedAgentNameFromPayload = tataTeleAgentName?.replace(/\+/g, ' ').trim().toLowerCase();
+          console.log(`🔍 [Inbound Assignment] Tata Tele agent name (cleaned): '${cleanedAgentNameFromPayload}'`);
+
+          let finalAgent: CrmUserProfile | undefined;
+
+          // If multiple agents found, filter by name
+          if (matchedAgents.length > 1 && cleanedAgentNameFromPayload) {
+            console.log(`🔍 [Inbound Assignment] Multiple agents found, filtering by name...`);
+            finalAgent = matchedAgents.find(agent => {
+              const cleanedAgentNameFromDB = agent.name?.replace(/\+/g, ' ').trim().toLowerCase();
+              console.log(`🔍 [Inbound Assignment] Comparing payload name '${cleanedAgentNameFromPayload}' with DB name '${cleanedAgentNameFromDB}' for agent ${agent.name} (${agent.id})`);
+              return cleanedAgentNameFromDB === cleanedAgentNameFromPayload;
+            });
+            if (finalAgent) {
+              console.log(`✅ [Inbound Assignment] Matched agent by name: ${finalAgent.name} (${finalAgent.id})`);
+            } else {
+              console.log(`⚠️ [Inbound Assignment] No agent name match for '${cleanedAgentNameFromPayload}'. Using first agent found by phone.`);
+              finalAgent = matchedAgents[0];
+            }
+          } else if (matchedAgents.length === 1) {
+            // Only one agent found, use it directly
+            console.log(`✅ [Inbound Assignment] Only one agent found, using: ${matchedAgents[0]!.name} (${matchedAgents[0]!.id})`);
+            finalAgent = matchedAgents[0]!;
+          } else {
+            // Multiple agents but no name to compare, use first
+            console.log(`⚠️ [Inbound Assignment] No answered_agent_name in payload. Using first agent found by phone.`);
+            finalAgent = matchedAgents[0];
+          }
+
+        if (finalAgent) {
+          agentId = finalAgent.id;
+          resolvedAgentId = finalAgent.id;
+          console.log(`✅ [Inbound Assignment] Final resolved agent ID: ${agentId}`);
+        } else {
+          console.log(`❌ [Inbound Assignment] Could not resolve a specific agent ID. Defaulting to organizationId.`);
+          agentId = null; // Ensure agentId is explicitly null if no agent is resolved
+          resolvedAgentId = organizationId; // Fallback to organizationId for timeline events if no agent
+        }
+        } else {
+          console.log(`❌ [Inbound Assignment] No agents found with phone number: ${payload.call_to_number}`);
+        }
+      }
 
       // For inbound calls, check if lead exists and create one if not
       let leadId: string | null = null;
@@ -857,7 +921,7 @@ export class TataTeleService {
                     priority: 'normal',
                     is_private: false,
                     event_date: new Date().toISOString(),
-                    agent_id: resolvedAgentId,
+                    agent_id: agentId || organizationId,
                     organization_id: organizationId
                   });
                 }
@@ -1006,65 +1070,93 @@ export class TataTeleService {
       }
 
       // Handle agent assignment for inbound calls
-      if (callType === 'inbound' && payload.answered_agent) {
-        // Update agent's current call
-        await supabase
-          .from('users')
-          .update({
-            current_call_id: callIdentifier,
-            last_seen: new Date().toISOString()
-          })
-          .eq('phone', payload.answered_agent_number);
+      console.log(`🔍 [Inbound Assignment] Checking conditions: callType=${callType}, answered_agent=${payload.answered_agent}, answered_agent_number=${payload.answered_agent_number}, leadId=${leadId}`);
 
-        // Schedule fallback clear for inbound call
-        if (payload.answered_agent) {
-          this.scheduleAutoClear(callIdentifier, payload.answered_agent);
+      if (callType === 'inbound' && (payload.answered_agent || payload.answered_agent_number)) {
+        console.log(`✅ [Inbound Assignment] Processing inbound call assignment...`);
+
+        // Update agent's current call using the resolved agent ID
+        if (agentId) {
+          await supabase
+            .from('users')
+            .update({
+              current_call_id: callIdentifier,
+              last_seen: new Date().toISOString()
+            })
+            .eq('id', agentId);
+          console.log(`✅ [Inbound Assignment] Updated agent ${agentId} current_call_id`);
+
+          // Schedule fallback clear for inbound call
+          this.scheduleAutoClear(callIdentifier, agentId);
         }
 
         // Update call log with agent info
-        await supabase
-          .from('call_logs')
-          .update({ agent_id: payload.answered_agent })
-          .eq('smartflo_call_id', callIdentifier);
+        if (agentId) {
+          await supabase
+            .from('call_logs')
+            .update({ agent_id: agentId })
+            .eq('smartflo_call_id', callIdentifier);
+          console.log(`✅ [Inbound Assignment] Updated call log with agent_id: ${agentId}`);
+        }
 
         // Auto-assign lead to the agent who answered the inbound call
-        if (leadId) {
-          // Find agent ID by phone number
-          const agentId = await this.findAgentIdByPhone(organizationId, payload.answered_agent_number);
-          if (agentId) {
-            const { error: assignError } = await supabase
-              .from('leads')
-              .update({ assigned_to: agentId })
-              .eq('id', leadId)
-              .is('assigned_to', null); // Only assign if not already assigned
+        if (leadId && agentId) {
+          console.log(`🔍 [Inbound Assignment] Attempting to assign lead ${leadId} to agent ${agentId}...`);
 
-            if (assignError) {
-              console.error('❌ [Inbound Call] Error assigning lead to agent:', assignError);
+          // First check if lead is already assigned
+          const { data: currentLead, error: leadCheckError } = await supabase
+            .from('leads')
+            .select('assigned_to')
+            .eq('id', leadId)
+            .single();
+
+          if (leadCheckError) {
+            console.error('❌ [Inbound Assignment] Error checking lead:', leadCheckError);
+          } else {
+            console.log(`🔍 [Inbound Assignment] Current lead assigned_to: ${currentLead?.assigned_to}`);
+
+            if (!currentLead?.assigned_to) {
+              const { error: assignError, data: updatedLead } = await supabase
+                .from('leads')
+                .update({ assigned_to: agentId })
+                .eq('id', leadId)
+                .select('assigned_to')
+                .single();
+
+              if (assignError) {
+                console.error('❌ [Inbound Assignment] Error assigning lead to agent:', assignError);
+              } else {
+                console.log(`✅ [Inbound Assignment] Lead ${leadId} assigned to agent ${agentId} (${payload.answered_agent_name || payload.answered_agent_number}). Updated assigned_to: ${updatedLead?.assigned_to}`);
+
+                // Create timeline event for assignment
+                timelineEvents.push({
+                  lead_id: leadId,
+                  event_type: 'assignment',
+                  event_subtype: 'lead_assigned',
+                  title: 'Lead Assigned via Inbound Call',
+                  description: `Lead was automatically assigned to ${payload.answered_agent_name || 'agent'} who answered the inbound call.`,
+                  metadata: {
+                    assigned_via: 'tata_tele_inbound_call',
+                    call_id: callIdentifier,
+                    agent_name: payload.answered_agent_name,
+                    agent_number: payload.answered_agent_number
+                  },
+                  priority: 'normal',
+                  is_private: false,
+                  event_date: new Date().toISOString(),
+                  agent_id: agentId,
+                  organization_id: organizationId
+                });
+              }
             } else {
-              console.log(`✅ [Inbound Call] Lead ${leadId} assigned to agent ${agentId} (${payload.answered_agent_name || payload.answered_agent_number})`);
-
-              // Create timeline event for assignment
-              timelineEvents.push({
-                lead_id: leadId,
-                event_type: 'assignment',
-                event_subtype: 'lead_assigned',
-                title: 'Lead Assigned via Inbound Call',
-                description: `Lead was automatically assigned to ${payload.answered_agent_name || 'agent'} who answered the inbound call.`,
-                metadata: {
-                  assigned_via: 'tata_tele_inbound_call',
-                  call_id: callIdentifier,
-                  agent_name: payload.answered_agent_name,
-                  agent_number: payload.answered_agent_number
-                },
-                priority: 'normal',
-                is_private: false,
-                event_date: new Date().toISOString(),
-                agent_id: agentId,
-                organization_id: organizationId
-              });
+              console.log(`ℹ️ [Inbound Assignment] Lead ${leadId} is already assigned to ${currentLead.assigned_to}, skipping assignment`);
             }
           }
+        } else {
+          console.log(`⚠️ [Inbound Assignment] Cannot assign lead: leadId=${leadId}, agentId=${agentId}`);
         }
+      } else {
+        console.log(`ℹ️ [Inbound Assignment] Skipping inbound assignment: callType=${callType}, answered_agent=${payload.answered_agent}`);
       }
 
       // Handle missed calls
@@ -1216,35 +1308,64 @@ export class TataTeleService {
     }
   }
 
-  private static async findAgentIdByPhone(organizationId: string, phoneNumber?: string | null): Promise<string | null> {
+  private static async findAgentIdByPhone(organizationId: string, phoneNumber?: string | null): Promise<CrmUserProfile[] | null> {
     if (!phoneNumber) {
+      console.log('🔍 [findAgentIdByPhone] No phone number provided');
       return null;
     }
 
     try {
       const cleanedAgentNumber = LeadValidator.cleanPhone(phoneNumber);
+      console.log(`🔍 [findAgentIdByPhone] Looking for agent with phone: ${phoneNumber} (cleaned: ${cleanedAgentNumber}) in org: ${organizationId}`);
+
       if (!cleanedAgentNumber) {
+        console.log('🔍 [findAgentIdByPhone] Cleaned phone number is empty');
         return null;
       }
 
-      const { data: answeredAgent, error } = await supabase
+      // Fetch all agents in the organization and compare normalized phone numbers
+      // This handles different phone formats (+91, 91, etc.)
+      const { data: agents, error } = await supabase
         .from('users')
-        .select('id')
+        .select('id, name, phone')
         .eq('organization_id', organizationId)
         .eq('role', 'agent')
-        .eq('phone', cleanedAgentNumber)
-        .single();
+        .not('phone', 'is', null);
 
-      if (error || !answeredAgent) {
-        if (error && error.code !== 'PGRST116') {
-          console.error('❌ [Timeline] Error finding agent by phone:', error);
-        }
+      if (error) {
+        console.error('❌ [findAgentIdByPhone] Error fetching agents:', error);
         return null;
       }
 
-      return answeredAgent.id;
+      if (!agents || agents.length === 0) {
+        console.log('🔍 [findAgentIdByPhone] No agents found in organization');
+        return null;
+      }
+
+      console.log(`🔍 [findAgentIdByPhone] Found ${agents.length} agents with phone numbers`);
+
+      const matchingAgents: CrmUserProfile[] = [];
+
+      // Normalize and compare phone numbers
+      for (const agent of agents) {
+        const agentPhones = [agent.phone].filter(Boolean).map(p => LeadValidator.cleanPhone(p));
+
+        for (const agentPhone of agentPhones) {
+          if (agentPhone && (agentPhone === cleanedAgentNumber || agentPhone.endsWith(cleanedAgentNumber) || cleanedAgentNumber.endsWith(agentPhone))) {
+            console.log(`✅ [findAgentIdByPhone] Found matching agent: ${agent.name} (${agent.id})`);
+            matchingAgents.push(agent as CrmUserProfile);
+            break; // Stop checking this agent's numbers once a match is found
+          }
+        }
+      }
+
+      if (matchingAgents.length > 0) {
+        return matchingAgents;
+      } else {
+        return null;
+      }
     } catch (err) {
-      console.error('❌ [Timeline] Exception while finding agent by phone:', err);
+      console.error('❌ [findAgentIdByPhone] Exception while finding agent by phone:', err);
       return null;
     }
   }

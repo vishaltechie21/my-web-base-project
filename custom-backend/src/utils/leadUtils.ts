@@ -42,8 +42,7 @@ export class LeadValidator {
       cleaned = cleaned.substring(1);
     }
     
-    // For Indian numbers, ensure we have exactly 10 digits
-    // If we have more than 10 digits, take the last 10
+    // Ensure we always take the last 10 digits for uniqueness check
     if (cleaned.length > 10) {
       cleaned = cleaned.substring(cleaned.length - 10);
     }

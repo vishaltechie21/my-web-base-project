@@ -56,7 +56,13 @@ export interface TataTeleWebhookPayload {
   digits_dialed: string;
   direction: 'inbound' | 'outbound';
   duration: number;
-  answered_agent: string | null;
+  answered_agent: { // Corrected type for answered_agent
+    id: string;
+    name: string;
+    number: string;
+    agent_number: string;
+    time: number;
+  } | null;
   answered_agent_name: string | null;
   answered_agent_number: string | null;
   missed_agent: string | null;
