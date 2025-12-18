@@ -24,19 +24,24 @@ export default function OnboardingDashboard() {
   })
   const [onboardings, setOnboardings] = useState<OnboardingListItem[]>([])
   const [filterStatus, setFilterStatus] = useState<OnboardingStatus | 'all'>('all')
-  
+
+  // Pagination state
+  const [currentPage, setCurrentPage] = useState(1)
+  const [itemsPerPage, setItemsPerPage] = useState(10)
+  const [isPaginating, setIsPaginating] = useState(false)
+
   // Filter state
   const [showFilters, setShowFilters] = useState(false)
   const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
   const [isFilterHovered, setIsFilterHovered] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
-  
+
   // Boarding type dropdown state - detect from current route
   const [showBoardingDropdown, setShowBoardingDropdown] = useState(false)
   const [boardingType, setBoardingType] = useState<'onboarding' | 'offboarding'>(() => {
     return location.pathname.includes('/offboarding') ? 'offboarding' : 'onboarding'
   })
-  
+
   // Update boarding type when route changes
   useEffect(() => {
     if (location.pathname.includes('/offboarding')) {
@@ -159,6 +164,27 @@ export default function OnboardingDashboard() {
     }
   }
 
+  // Pagination calculations
+  const totalItems = filteredOnboardings.length
+  const totalPages = Math.ceil(totalItems / itemsPerPage)
+  const startIndex = (currentPage - 1) * itemsPerPage
+  const endIndex = startIndex + itemsPerPage
+  const paginatedOnboardings = filteredOnboardings.slice(startIndex, endIndex)
+
+  // Reset to first page when filters change
+  useEffect(() => {
+    setCurrentPage(1)
+  }, [filterStatus, zohoFilters])
+
+  const handlePageChange = (newPage: number) => {
+    if (newPage === currentPage) return
+    setIsPaginating(true)
+    setTimeout(() => {
+      setCurrentPage(newPage)
+      setIsPaginating(false)
+    }, 150)
+  }
+
   if (loading) {
     return <Loader />
   }
@@ -225,9 +251,8 @@ export default function OnboardingDashboard() {
                               setShowBoardingDropdown(false)
                               navigate('/hrms/onboarding')
                             }}
-                            className={`w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-neutral-50 transition-colors ${
-                              boardingType === 'onboarding' ? 'bg-primary/5 text-primary' : 'text-neutral-700'
-                            }`}
+                            className={`w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-neutral-50 transition-colors ${boardingType === 'onboarding' ? 'bg-primary/5 text-primary' : 'text-neutral-700'
+                              }`}
                           >
                             <i className="fas fa-user-plus text-neutral-600"></i>
                             <span className="font-medium">Onboarding</span>
@@ -242,9 +267,8 @@ export default function OnboardingDashboard() {
                               setShowBoardingDropdown(false)
                               navigate('/hrms/offboarding')
                             }}
-                            className={`w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-neutral-50 transition-colors border-t border-neutral-200 ${
-                              boardingType === 'offboarding' ? 'bg-primary/5 text-primary' : 'text-neutral-700'
-                            }`}
+                            className={`w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-neutral-50 transition-colors border-t border-neutral-200 ${boardingType === 'offboarding' ? 'bg-primary/5 text-primary' : 'text-neutral-700'
+                              }`}
                           >
                             <i className="fas fa-user-minus text-neutral-600"></i>
                             <span className="font-medium">Offboarding</span>
@@ -316,14 +340,14 @@ export default function OnboardingDashboard() {
                 setFilterStatus('all')
               }}
               className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'all'
-                  ? 'border-primary scale-105 shadow-xl'
-                  : 'border-transparent hover:border-primary/30 hover:shadow-xl'
+                ? 'border-primary scale-105 shadow-xl'
+                : 'border-transparent hover:border-primary/30 hover:shadow-xl'
                 }`}
             >
-          <div className="flex items-center justify-between mb-2">
-            <h3 className="text-sm font-medium text-neutral-600">Total Onboardings</h3>
-            <i className="fas fa-users text-primary text-xl"></i>
-          </div>
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-sm font-medium text-neutral-600">Total Onboardings</h3>
+                <i className="fas fa-users text-primary text-xl"></i>
+              </div>
               <p className="text-3xl font-bold text-neutral-900">{stats.total}</p>
             </button>
 
@@ -335,14 +359,14 @@ export default function OnboardingDashboard() {
                 setFilterStatus('pending')
               }}
               className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'pending'
-                  ? 'border-neutral-500 scale-105 shadow-xl'
-                  : 'border-transparent hover:border-neutral-300 hover:shadow-xl'
+                ? 'border-neutral-500 scale-105 shadow-xl'
+                : 'border-transparent hover:border-neutral-300 hover:shadow-xl'
                 }`}
             >
-          <div className="flex items-center justify-between mb-2">
-            <h3 className="text-sm font-medium text-neutral-600">Pending</h3>
-            <i className="fas fa-clock text-neutral-500 text-xl"></i>
-          </div>
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-sm font-medium text-neutral-600">Pending</h3>
+                <i className="fas fa-clock text-neutral-500 text-xl"></i>
+              </div>
               <p className="text-3xl font-bold text-neutral-600">{stats.pending}</p>
             </button>
 
@@ -354,14 +378,14 @@ export default function OnboardingDashboard() {
                 setFilterStatus('in_progress')
               }}
               className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'in_progress'
-                  ? 'border-warning scale-105 shadow-xl'
-                  : 'border-transparent hover:border-warning/30 hover:shadow-xl'
+                ? 'border-warning scale-105 shadow-xl'
+                : 'border-transparent hover:border-warning/30 hover:shadow-xl'
                 }`}
             >
-          <div className="flex items-center justify-between mb-2">
-            <h3 className="text-sm font-medium text-neutral-600">In Progress</h3>
-            <i className="fas fa-spinner text-warning text-xl"></i>
-          </div>
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-sm font-medium text-neutral-600">In Progress</h3>
+                <i className="fas fa-spinner text-warning text-xl"></i>
+              </div>
               <p className="text-3xl font-bold text-warning">{stats.in_progress}</p>
             </button>
 
@@ -373,14 +397,14 @@ export default function OnboardingDashboard() {
                 setFilterStatus('completed')
               }}
               className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'completed'
-                  ? 'border-success scale-105 shadow-xl'
-                  : 'border-transparent hover:border-success/30 hover:shadow-xl'
+                ? 'border-success scale-105 shadow-xl'
+                : 'border-transparent hover:border-success/30 hover:shadow-xl'
                 }`}
             >
-          <div className="flex items-center justify-between mb-2">
-            <h3 className="text-sm font-medium text-neutral-600">Completed</h3>
-            <i className="fas fa-check-circle text-success text-xl"></i>
-          </div>
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-sm font-medium text-neutral-600">Completed</h3>
+                <i className="fas fa-check-circle text-success text-xl"></i>
+              </div>
               <p className="text-3xl font-bold text-success">{stats.completed}</p>
             </button>
 
@@ -392,97 +416,210 @@ export default function OnboardingDashboard() {
                 setFilterStatus('rejected')
               }}
               className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'rejected'
-                  ? 'border-error scale-105 shadow-xl'
-                  : 'border-transparent hover:border-error/30 hover:shadow-xl'
+                ? 'border-error scale-105 shadow-xl'
+                : 'border-transparent hover:border-error/30 hover:shadow-xl'
                 }`}
             >
-          <div className="flex items-center justify-between mb-2">
-            <h3 className="text-sm font-medium text-neutral-600">Rejected</h3>
-            <i className="fas fa-times-circle text-error text-xl"></i>
-          </div>
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-sm font-medium text-neutral-600">Rejected</h3>
+                <i className="fas fa-times-circle text-error text-xl"></i>
+              </div>
               <p className="text-3xl font-bold text-error">{stats.rejected}</p>
             </button>
           </div>
 
           {/* Onboarding List */}
-          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-        <h2 className="text-lg font-semibold text-neutral-900 mb-4">Onboarding List</h2>
-        {filteredOnboardings.length === 0 ? (
-          <div className="text-center py-12">
-            <i className="fas fa-inbox text-neutral-400 text-4xl mb-4"></i>
-            <p className="text-neutral-600">No onboardings found</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full">
-              <thead>
-                <tr className="border-b border-neutral-200">
-                  <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-700">Employee</th>
-                  <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-700">Department</th>
-                  <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-700">Designation</th>
-                  <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-700">Date of Joining</th>
-                  <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-700">Status</th>
-                  <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-700">Progress</th>
-                  <th className="text-left py-3 px-4 text-sm font-semibold text-neutral-700">Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredOnboardings.map((onboarding) => {
-                  const checklistItems = (onboarding.checklist_template as any)?.items || []
-                  const completedItems = checklistItems.filter((item: any) => onboarding.progress[item.id]?.completed).length
-                  const totalItems = checklistItems.length
-                  const progressPercent = totalItems > 0 ? Math.round((completedItems / totalItems) * 100) : 0
+          <div className="bg-background-secondary rounded-lg shadow-lg border flex flex-col">
+            {/* Table Header with Counts and Limit Selector */}
+            <div className="px-6 py-4 border-b border-neutral-200">
+              <div className="flex justify-between items-center">
+                <div>
+                  <h2 className="text-lg font-semibold text-neutral-900">Onboarding List</h2>
+                  <p className="text-sm text-neutral-500 mt-1">
+                    View {totalItems > 0 ? `${startIndex + 1}-${Math.min(endIndex, totalItems)}` : '0-0'} of total {totalItems} items
+                  </p>
+                </div>
+                <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
+                  <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
+                    <i className="fas fa-list-ul text-primary"></i>
+                    Show:
+                  </label>
+                  <select
+                    value={itemsPerPage}
+                    onChange={(e) => {
+                      setItemsPerPage(Number(e.target.value))
+                      handlePageChange(1)
+                    }}
+                    disabled={isPaginating}
+                    className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <option value={10}>10 items</option>
+                    <option value={20}>20 items</option>
+                    <option value={50}>50 items</option>
+                    <option value={100}>100 items</option>
+                  </select>
+                </div>
+              </div>
+            </div>
 
-                  return (
-                    <tr key={onboarding.id} className="border-b border-neutral-100 hover:bg-neutral-50">
-                      <td className="py-3 px-4">
-                        <div>
-                          <p className="font-medium text-neutral-900">{onboarding.employee_name || 'N/A'}</p>
-                          <p className="text-sm text-neutral-600">{onboarding.employee_email || ''}</p>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4 text-neutral-700">{onboarding.department || 'N/A'}</td>
-                      <td className="py-3 px-4 text-neutral-700">{onboarding.designation || 'N/A'}</td>
-                      <td className="py-3 px-4 text-neutral-700">
-                        {onboarding.date_of_joining
-                          ? new Date(onboarding.date_of_joining).toLocaleDateString('en-GB', {
-                            day: '2-digit',
-                            month: '2-digit',
-                            year: 'numeric'
-                          })
-                          : 'N/A'}
-                      </td>
-                      <td className="py-3 px-4">
-                        <span className={`px-2 py-1 rounded text-sm ${getStatusColor(onboarding.status)}`}>
-                          {onboarding.status.replace('_', ' ')}
-                        </span>
-                      </td>
-                      <td className="py-3 px-4">
-                        <div className="flex items-center gap-2">
-                          <div className="flex-1 bg-neutral-200 rounded-full h-2">
-                            <div
-                              className="bg-primary h-2 rounded-full transition-all"
-                              style={{ width: `${progressPercent}%` }}
-                            ></div>
-                          </div>
-                          <span className="text-sm text-neutral-600">{progressPercent}%</span>
-                        </div>
-                      </td>
-                      <td className="py-3 px-4">
-                        <button
-                          onClick={() => navigate(`/hrms/onboarding/${onboarding.id}`)}
-                          className="text-primary hover:text-primary-dark font-medium"
-                        >
-                          View Details
-                        </button>
-                      </td>
+            {/* Table Container */}
+            <div className="flex-1 overflow-x-auto min-h-0">
+              {paginatedOnboardings.length === 0 ? (
+                <div className="text-center py-12">
+                  <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i className="fas fa-inbox text-neutral-400 text-2xl"></i>
+                  </div>
+                  <p className="text-neutral-600">No onboardings found</p>
+                </div>
+              ) : (
+                <table className="min-w-full divide-y divide-neutral-200">
+                  <thead className="bg-neutral-50">
+                    <tr>
+                      <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px]">
+                        <i className="fas fa-user mr-2"></i> Employee
+                      </th>
+                      <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                        <i className="fas fa-building mr-2"></i> Department
+                      </th>
+                      <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                        <i className="fas fa-calendar-alt mr-2"></i> Joined Date
+                      </th>
+                      <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                        <i className="fas fa-info-circle mr-2"></i> Status
+                      </th>
+                      <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[150px]">
+                        <i className="fas fa-chart-line mr-2"></i> Progress
+                      </th>
+                      <th className="px-3 py-4 text-center text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[100px]">
+                        <i className="fas fa-cog mr-2"></i> Actions
+                      </th>
                     </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-          )}
+                  </thead>
+                  <tbody className="bg-white divide-y divide-neutral-200">
+                    {paginatedOnboardings.map((onboarding) => {
+                      const checklistItems = (onboarding.checklist_template as any)?.items || []
+                      const completedItems = checklistItems.filter((item: any) => onboarding.progress[item.id]?.completed).length
+                      const totalItems = checklistItems.length
+                      const progressPercent = totalItems > 0 ? Math.round((completedItems / totalItems) * 100) : 0
+
+                      return (
+                        <tr key={onboarding.id} className="hover:bg-neutral-50 transition-all duration-200">
+                          <td className="px-3 py-4 whitespace-nowrap">
+                            <div className="flex items-center">
+                              <div className="w-10 h-10 rounded-full bg-primary/10 flex items-center justify-center mr-3 flex-shrink-0">
+                                <i className="fas fa-user text-primary"></i>
+                              </div>
+                              <div>
+                                <div className="text-sm font-semibold text-neutral-900">{onboarding.employee_name || 'N/A'}</div>
+                                <div className="text-xs text-neutral-500">{onboarding.employee_email}</div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-3 py-4 whitespace-nowrap">
+                            <div className="flex flex-col gap-1">
+                              <span className="text-sm font-medium text-neutral-900 capitalize">{onboarding.department || 'N/A'}</span>
+                              {onboarding.designation && (
+                                <span className="text-xs text-neutral-500">{onboarding.designation}</span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-700">
+                            {onboarding.date_of_joining
+                              ? new Date(onboarding.date_of_joining).toLocaleDateString('en-GB', {
+                                day: '2-digit',
+                                month: '2-digit',
+                                year: 'numeric'
+                              })
+                              : 'N/A'}
+                          </td>
+                          <td className="px-3 py-4 whitespace-nowrap">
+                            <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold capitalize ${getStatusColor(onboarding.status)}`}>
+                              <i className={`fas ${onboarding.status === 'completed' ? 'fa-check-circle' :
+                                  onboarding.status === 'in_progress' ? 'fa-spinner' :
+                                    onboarding.status === 'rejected' ? 'fa-times-circle' :
+                                      'fa-clock'
+                                } mr-1.5`}></i>
+                              {onboarding.status.replace('_', ' ')}
+                            </span>
+                          </td>
+                          <td className="px-3 py-4 whitespace-nowrap">
+                            <div className="flex items-center gap-2">
+                              <div className="flex-1 bg-neutral-200 rounded-full h-2 w-24">
+                                <div
+                                  className="bg-primary h-2 rounded-full transition-all"
+                                  style={{ width: `${progressPercent}%` }}
+                                ></div>
+                              </div>
+                              <span className="text-xs font-medium text-neutral-600">{progressPercent}%</span>
+                            </div>
+                          </td>
+                          <td className="px-3 py-4 whitespace-nowrap text-center">
+                            <button
+                              onClick={() => navigate(`/hrms/onboarding/${onboarding.id}`)}
+                              className="px-3 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 text-xs font-semibold inline-flex items-center shadow-sm"
+                            >
+                              <i className="fas fa-eye mr-2"></i>
+                              View
+                            </button>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              )}
+            </div>
+
+            {/* Pagination Controls */}
+            {totalItems > 0 && (
+              <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0">
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <button
+                      onClick={() => handlePageChange(1)}
+                      disabled={currentPage === 1 || isPaginating}
+                      className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <i className="fas fa-angle-double-left mr-1"></i>
+                      First
+                    </button>
+                    <button
+                      onClick={() => handlePageChange(Math.max(currentPage - 1, 1))}
+                      disabled={currentPage === 1 || isPaginating}
+                      className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      <i className="fas fa-angle-left mr-1"></i>
+                      Previous
+                    </button>
+                  </div>
+
+                  <div className="flex items-center space-x-2">
+                    <span className="text-sm text-neutral-600">
+                      Page {currentPage} of {totalPages}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center space-x-2">
+                    <button
+                      onClick={() => handlePageChange(Math.min(currentPage + 1, totalPages))}
+                      disabled={currentPage === totalPages || isPaginating}
+                      className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      Next
+                      <i className="fas fa-angle-right ml-1"></i>
+                    </button>
+                    <button
+                      onClick={() => handlePageChange(totalPages)}
+                      disabled={currentPage === totalPages || isPaginating}
+                      className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
+                    >
+                      Last
+                      <i className="fas fa-angle-double-right ml-1"></i>
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         </div>
       </div>

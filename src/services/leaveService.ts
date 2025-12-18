@@ -10,7 +10,7 @@ import type {
 } from '../types/hrms'
 
 export class LeaveService {
-  constructor(private user: CrmUserProfile) {}
+  constructor(private user: CrmUserProfile) { }
 
   /**
    * Get leave types for organization
@@ -149,7 +149,7 @@ export class LeaveService {
         .select(
           `
           *,
-          leave_types (*),
+          leave_type:leave_types (*),
           user:users!leave_requests_user_id_fkey (id, name, email),
           approver:users!leave_requests_approved_by_fkey (id, name, email)
         `
@@ -177,7 +177,7 @@ export class LeaveService {
           .from('users')
           .select('id')
           .eq('organization_id', filters.organizationId)
-          .in('role', ['manager', 'agent'])
+          .in('role', ['manager', 'agent', 'hr', 'other'])
 
         const userIds = orgUsers?.map((u) => u.id) || []
         if (userIds.length > 0) {
@@ -260,8 +260,8 @@ export class LeaveService {
         }
 
         // Check if the employee reports to this manager via reporting_manager_id or parent_id
-        const isAssignedEmployee = 
-          employee.reporting_manager_id === approverId || 
+        const isAssignedEmployee =
+          employee.reporting_manager_id === approverId ||
           employee.parent_id === approverId
 
         if (!isAssignedEmployee) {
@@ -376,8 +376,8 @@ export class LeaveService {
         }
 
         // Check if the employee reports to this manager via reporting_manager_id or parent_id
-        const isAssignedEmployee = 
-          employee.reporting_manager_id === approverId || 
+        const isAssignedEmployee =
+          employee.reporting_manager_id === approverId ||
           employee.parent_id === approverId
 
         if (!isAssignedEmployee) {
@@ -423,7 +423,7 @@ export class LeaveService {
         .select(
           `
           *,
-          leave_types (*)
+          leave_type:leave_types (*)
         `
         )
         .eq('user_id', userId)
@@ -454,7 +454,7 @@ export class LeaveService {
         .select(
           `
           *,
-          leave_types (*)
+          leave_type:leave_types (*)
         `
         )
         .eq('user_id', userId)

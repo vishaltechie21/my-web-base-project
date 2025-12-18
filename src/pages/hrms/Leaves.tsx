@@ -370,11 +370,20 @@ export default function Leaves() {
       })
       return
     }
-    const reason = prompt('Enter rejection reason:')
-    if (!reason) return
+    const result = await Swal.fire({
+      title: 'Confirm Rejection',
+      text: 'Are you sure you want to reject this leave request?',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#d33',
+      confirmButtonText: 'Yes, reject it'
+    })
+
+    if (!result.isConfirmed) return
+
     try {
       const leaveService = new LeaveService(profile)
-      await leaveService.rejectLeaveRequest(requestId, profile.id, reason)
+      await leaveService.rejectLeaveRequest(requestId, profile.id, 'Rejected')
       // Show success message and refresh data
       await Swal.fire({
         title: 'Success',
@@ -453,7 +462,7 @@ export default function Leaves() {
                 <div>
                   <p className="text-sm font-medium text-neutral-600 mb-1">Pending Requests</p>
                   <p className="text-3xl font-bold text-warning">
-                    {leaveRequests.filter((r) => r.status === 'pending').length}
+                    {leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'pending').length}
                   </p>
                 </div>
                 <div className="w-12 h-12 bg-warning/10 rounded-xl flex items-center justify-center">
@@ -485,7 +494,7 @@ export default function Leaves() {
                 <div>
                   <p className="text-sm font-medium text-neutral-600 mb-1">Approved</p>
                   <p className="text-3xl font-bold text-success">
-                    {leaveRequests.filter((r) => r.status === 'approved').length}
+                    {leaveRequests.filter((r) => (r.status || '').toLowerCase() === 'approved').length}
                   </p>
                 </div>
                 <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center">
@@ -646,11 +655,11 @@ export default function Leaves() {
 
       {/* Request Form Modal */}
       {showRequestForm && (
-        <div 
+        <div
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
           onClick={() => void handleCloseRequestForm()}
         >
-          <div 
+          <div
             className="bg-white rounded-lg p-6 max-w-md w-full mx-4"
             onClick={(e) => e.stopPropagation()}
           >
@@ -814,11 +823,10 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove, profile }
                         <button
                           onClick={() => onApprove(request.id)}
                           disabled={isOwnRequest}
-                          className={`px-3 py-1 rounded text-sm ${
-                            isOwnRequest
-                              ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
-                              : 'bg-success text-white hover:bg-success/90 cursor-pointer'
-                          }`}
+                          className={`px-3 py-1 rounded text-sm ${isOwnRequest
+                            ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
+                            : 'bg-success text-white hover:bg-success/90 cursor-pointer'
+                            }`}
                           title={isOwnRequest ? 'Managers cannot approve their own leave requests' : 'Approve leave request'}
                         >
                           Approve
@@ -826,11 +834,10 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove, profile }
                         <button
                           onClick={() => onReject(request.id)}
                           disabled={isOwnRequest}
-                          className={`px-3 py-1 rounded text-sm ${
-                            isOwnRequest
-                              ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
-                              : 'bg-error text-white hover:bg-error/90 cursor-pointer'
-                          }`}
+                          className={`px-3 py-1 rounded text-sm ${isOwnRequest
+                            ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
+                            : 'bg-error text-white hover:bg-error/90 cursor-pointer'
+                            }`}
                           title={isOwnRequest ? 'Managers cannot reject their own leave requests' : 'Reject leave request'}
                         >
                           Reject
@@ -982,7 +989,7 @@ function LeaveCalendarTab({
         if (profile.role === 'organization') {
           // Organization sees all employees
           const orgEmployees = await employeeService.getEmployeesByOrganization(organizationId, {
-            roles: ['manager', 'agent', 'other']
+            roles: ['manager', 'agent', 'hr', 'other']
           })
           setEmployees(orgEmployees)
         } else if (profile.role === 'manager') {
@@ -1590,11 +1597,11 @@ function LeaveDetailsModal({
   }
 
   return (
-    <div 
+    <div
       className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
       onClick={onClose}
     >
-      <div 
+      <div
         className="bg-white rounded-lg p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
@@ -1705,11 +1712,11 @@ function HolidayDetailsModal({
   onDelete?: () => void
 }) {
   return (
-    <div 
+    <div
       className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
       onClick={onClose}
     >
-      <div 
+      <div
         className="bg-white rounded-lg p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
@@ -1926,11 +1933,11 @@ function HolidayFormModal({
   }
 
   return (
-    <div 
+    <div
       className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
       onClick={handleClose}
     >
-      <div 
+      <div
         className="bg-white rounded-lg p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto"
         onClick={(e) => e.stopPropagation()}
       >
@@ -2478,11 +2485,11 @@ function LeaveTypesTab({
 
       {/* Create/Edit Form Modal */}
       {showCreateForm && isOrgAdmin && (
-        <div 
+        <div
           className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
           onClick={handleClose}
         >
-          <div 
+          <div
             className="bg-white rounded-lg p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto"
             onClick={(e) => e.stopPropagation()}
           >

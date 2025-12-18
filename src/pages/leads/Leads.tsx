@@ -123,14 +123,22 @@ export default function Leads() {
         setLoading(true)
 
         // Check if we're viewing a specific agent's leads
-        if (agentId && profile?.role === 'organization') {
+        if (agentId && (profile?.role === 'organization' || profile?.role === 'manager')) {
           // Fetch agent details
-          const { data: agentData, error: agentError } = await supabase
-            .from('users')
-            .select('id, name, email, role')
-            .eq('id', agentId)
-            .eq('organization_id', profile.id)
-            .single()
+          const agentQuery = supabase
+  .from('users')
+  .select('id, name, email, role')
+  .eq('id', agentId)
+
+if (profile.role === 'organization') {
+  agentQuery.eq('organization_id', profile.id)
+}
+
+if (profile.role === 'manager') {
+  agentQuery.eq('parent_id', profile.id)
+}
+
+const { data: agentData, error: agentError } = await agentQuery.single()
 
           if (agentError || !agentData) {
             if (isMounted) {
@@ -958,8 +966,11 @@ export default function Leads() {
 
           // Multi-select filters (e.g., lead source, status)
           else if (filter.type === 'multiselect' && Array.isArray(filter.value) && filter.value.length > 0) {
-            // Handle null/undefined field values
-            if (!fieldValue || fieldValue === null || fieldValue === undefined) {
+            // "assignment_status" filter checks the "assigned_to" field
+            const targetFieldValue = filter.field === 'assignment_status' ? row.assigned_to : fieldValue
+
+            // Handle null/undefined field values (except for assignment_status because we need to check for null)
+            if (filter.field !== 'assignment_status' && (!targetFieldValue || targetFieldValue === null || targetFieldValue === undefined)) {
               return false
             }
 
@@ -996,13 +1007,23 @@ export default function Leads() {
               })
             } else if (filter.field === 'organization_id') {
               // Special handling for organization_id filter (supports multiple organization IDs)
-              filterMatch = filter.value.includes(String(fieldValue))
+              filterMatch = filter.value.includes(String(targetFieldValue))
             } else if (filter.field === 'assigned_to') {
               // Special handling for assigned_to filter (supports multiple agent IDs)
-              filterMatch = filter.value.includes(String(fieldValue))
+              filterMatch = filter.value.includes(String(targetFieldValue))
+            } else if (filter.field === 'assignment_status') {
+              // Special handling for Assignment Status filter (Assigned/Unassigned)
+              filterMatch = (filter.value as string[]).some((statusValue: string) => {
+                if (statusValue === 'Assigned') {
+                  return targetFieldValue !== null && targetFieldValue !== undefined && targetFieldValue !== ''
+                } else if (statusValue === 'Unassigned') {
+                  return targetFieldValue === null || targetFieldValue === undefined || targetFieldValue === ''
+                }
+                return false
+              })
             } else {
               // For other multiselect fields, check if value is in the selected options
-              filterMatch = filter.value.includes(String(fieldValue))
+              filterMatch = filter.value.includes(String(targetFieldValue))
             }
           }
 
@@ -1876,7 +1897,7 @@ export default function Leads() {
                 <div className="flex items-center">
                   {viewMode === 'agent' && (
                     <button
-                      onClick={() => navigate('/my-organization')}
+                      onClick={() => navigate(-1)}
                       className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
                     >
                       <i className="fas fa-arrow-left text-xl"></i>
@@ -1894,7 +1915,7 @@ export default function Leads() {
                               'Leads Management'}
                     </h1>
                     <p className="text-neutral-600 text-lg">
-                      {viewMode === 'agent' ? `Viewing all leads assigned to ${selectedAgent?.name}` :
+                      {viewMode === 'agent' ? `Viewing all leads assigned to  ${selectedAgent?.name}` :
                         profile?.role === 'organization' ? 'View and manage all your organization\'s leads' :
                           profile?.role === 'manager' ? 'Monitor leads assigned to your agents' :
                             profile?.role === 'agent' ? 'View and work on your assigned leads' :
