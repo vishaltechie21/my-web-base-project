@@ -508,49 +508,57 @@ export default function MyOrganization() {
           return
         }
       }
-      // Hash the password using a simple hash function
-      const hashedPassword = await hashPassword(agentData.password)
-
       if (!result.success || !result.agent) {
         throw new Error(result.error || 'Failed to create agent')
       }
 
       const insertedAgent = result.agent
 
-      // Send notification for agent creation
-      if (insertedAgent && profile && organization) {
-        try {
-          await sendUserCreationNotification({
-            userId: insertedAgent.id,
-            userName: trimmedName,
-            userEmail: trimmedEmail,
-            userRole: 'agent',
-            organizationId: organization.id,
-            organizationName: organization.name,
-            createdByUserId: profile.id,
-            createdByUserName: profile.name,
-            parentId: selectedManagerForAgent.id,
-            parentName: selectedManagerForAgent.name
-          })
-        } catch (notificationError) {
-          console.error('❌ Notification failed but agent creation succeeded:', notificationError)
-          // Don't throw - agent creation was successful
-        }
-      }
-
-      // Refresh agents list if we're currently viewing agents
-      if (showAgents && selectedManager) {
-        await handleViewAgents(selectedManager)
-      }
-
-      // Refresh the complete organization agents list
-      await fetchOrganizationDetails()
-
       // Success message (show temp password if auto-generated)
       const successMessage = result.tempPassword
         ? `Agent created successfully! Temporary password: ${result.tempPassword}`
         : 'Agent has been created successfully.'
 
+      // Close modal immediately
+      setShowAddAgentModal(false)
+      setSelectedManagerForAgent(null)
+
+      // Start background tasks (Notifications & Data Refresh)
+      const backgroundTasksPromise = (async () => {
+        // 1. Send notification
+        if (insertedAgent && profile && organization) {
+          try {
+            await sendUserCreationNotification({
+              userId: insertedAgent.id,
+              userName: trimmedName,
+              userEmail: trimmedEmail,
+              userRole: 'agent',
+              organizationId: organization.id,
+              organizationName: organization.name,
+              createdByUserId: profile.id,
+              createdByUserName: profile.name,
+              parentId: selectedManagerForAgent.id,
+              parentName: selectedManagerForAgent.name
+            })
+          } catch (notificationError) {
+            console.error('❌ Notification failed but agent creation succeeded:', notificationError)
+          }
+        }
+
+        // 2. Refresh data
+        try {
+          // Refresh agents list if we're currently viewing agents
+          if (showAgents && selectedManager) {
+            await handleViewAgents(selectedManager)
+          }
+          // Refresh the complete organization agents list
+          await fetchOrganizationDetails()
+        } catch (refreshError) {
+          console.error('Error refreshing data in background:', refreshError);
+        }
+      })();
+
+      // Show success popup immediately (don't wait for background tasks)
       await Swal.fire({
         title: 'Success!',
         text: successMessage,
@@ -558,8 +566,9 @@ export default function MyOrganization() {
         confirmButtonText: 'OK'
       })
 
-      setShowAddAgentModal(false)
-      setSelectedManagerForAgent(null)
+      // Ensure background tasks complete (optional, just to keep function scope alive if needed by framework)
+      await backgroundTasksPromise
+
     } catch (err) {
       console.error('Error creating user:', err)
       await Swal.fire({
@@ -1215,25 +1224,25 @@ export default function MyOrganization() {
             </p>
           </div>
           <div className="flex items-center justify-end w-full ml-10 gap-4">
-  <h2 className="text-lg font-semibold text-neutral-800">
-    {!showAgents
-      ? `Managers (${managers.length})`
-      : selectedManager
-        ? `Agents under ${selectedManager.name} (${agents.length})`
-        : `All Agents (${agents.length})`}
-  </h2>
+            <h2 className="text-lg font-semibold text-neutral-800">
+              {!showAgents
+                ? `Managers (${managers.length})`
+                : selectedManager
+                  ? `Agents under ${selectedManager.name} (${agents.length})`
+                  : `All Agents (${agents.length})`}
+            </h2>
 
-  <input
-    type="text"
-    placeholder={
-      !showAgents ? 'Search manager...' : 'Search agent...'
-    }
-    value={searchTerm}
-    onChange={(e) => setSearchTerm(e.target.value)}
-    className="px-3 py-2 text-sm border border-neutral-300 rounded-md
+            <input
+              type="text"
+              placeholder={
+                !showAgents ? 'Search manager...' : 'Search agent...'
+              }
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              className="px-3 py-2 text-sm border border-neutral-300 rounded-md
                focus:outline-none focus:ring-2 focus:ring-primary w-64"
-  />
-</div>
+            />
+          </div>
 
 
         </div>
