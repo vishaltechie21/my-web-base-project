@@ -1228,12 +1228,7 @@ function OrganizationBox({
               <p className="text-sm text-neutral-500">{org.email}</p>
             </div>
           </div>
-          <span className={`px-2 py-1 rounded-full text-xs font-medium ${org.status === 'active'
-            ? 'bg-success-light text-success-dark'
-            : 'bg-error-light text-error-dark'
-            }`}>
-            {org.status === 'active' ? 'Active' : 'Suspended'}
-          </span>
+          
         </div>
       </div>
 
