@@ -726,11 +726,22 @@ export default function PlotDetailsModal({
 
   const isSold = formData.status === 'sold'
   const isHoldStatus = formData.status === 'hold' || formData.status === 'strong_hold'
-  const isRoleReadOnly = profile?.role === 'administrator'
-  const isReadOnly = isRoleReadOnly || plot?.status === 'sold'
+  const isAdministrator = profile?.role === 'administrator'
+  const isSoldUnit = plot?.status === 'sold'
+
+  // General details (number, location, description, status, dimensions, price)
+  // are read-only if the unit is already sold.
+  const isGeneralReadOnly = isSoldUnit
+
+  // Sale info (sold_to, sold_by) is read-only if the unit is sold AND user is not an admin.
+  const isSaleReadOnly = isSoldUnit && !isAdministrator
+
+  // The modal is effectively read-only for non-administrators on sold units
+  const isEffectivelyReadOnly = isSoldUnit && !isAdministrator
+
   const disableSubmitButton =
     submitting ||
-    isReadOnly ||
+    isEffectivelyReadOnly ||
     (plot ? !hasFormChanges : false) ||
     (isHoldStatus && !isHoldByValid) ||
     (isSold && !isSoldByValid)
@@ -755,7 +766,7 @@ export default function PlotDetailsModal({
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold">
-                {isRoleReadOnly ? 'View Unit' : (plot ? 'Edit Unit' : 'Add Unit')}
+                {isEffectivelyReadOnly ? 'View Unit' : (plot ? 'Edit Unit' : 'Add Unit')}
               </h2>
               <p className="text-success-light text-sm mt-1">
                 Grid Position: Row {gridRow + 1}, Col {gridCol + 1}
@@ -794,12 +805,12 @@ export default function PlotDetailsModal({
                 className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.plot_number
                   ? 'border-error focus:ring-error'
                   : 'border-neutral-300 focus:ring-success'
-                  }`}
+                  } ${isGeneralReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
                 maxLength={MAX_UNIT_NUMBER_LENGTH}
                 placeholder={`e.g., Unit No. 1 (Max ${MAX_UNIT_NUMBER_LENGTH} chars)`}
                 required
-                disabled={submitting || isReadOnly}
-                readOnly={isReadOnly}
+                disabled={submitting || isGeneralReadOnly}
+                readOnly={isGeneralReadOnly}
               />
               {errors.plot_number && (
                 <p className="text-error text-xs mt-1">{errors.plot_number}</p>
@@ -836,12 +847,12 @@ export default function PlotDetailsModal({
                   }
                 }}
                 className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.unit_location ? 'border-error focus:ring-error' : 'border-neutral-300 focus:ring-success'
-                  }`}
+                  } ${isGeneralReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
                 maxLength={MAX_UNIT_LOCATION_LENGTH}
                 placeholder={`e.g., Near 30ft road (Max ${MAX_UNIT_LOCATION_LENGTH} chars)`}
                 required
-                disabled={submitting || isReadOnly}
-                readOnly={isReadOnly}
+                disabled={submitting || isGeneralReadOnly}
+                readOnly={isGeneralReadOnly}
               />
               {errors.unit_location && (
                 <p className="text-error text-xs mt-1">{errors.unit_location}</p>
@@ -868,9 +879,9 @@ export default function PlotDetailsModal({
                     }))
                     return // Block update
                   }
-                  
+
                   setUnitDescription(val)
-                  
+
                   // Show warning at limit
                   if (val.length === MAX_UNIT_DESCRIPTION_LENGTH) {
                     setErrors(prev => ({
@@ -890,12 +901,12 @@ export default function PlotDetailsModal({
                   }
                 }}
                 className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.unit_description ? 'border-error focus:ring-error' : 'border-neutral-300 focus:ring-success'
-                  }`}
+                  } ${isGeneralReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
                 maxLength={MAX_UNIT_DESCRIPTION_LENGTH}
                 placeholder={`Enter unit description (Max ${MAX_UNIT_DESCRIPTION_LENGTH} chars, optional)`}
                 rows={3}
-                disabled={submitting || isReadOnly}
-                readOnly={isReadOnly}
+                disabled={submitting || isGeneralReadOnly}
+                readOnly={isGeneralReadOnly}
               />
               {errors.unit_description && (
                 <p className="text-error text-xs mt-1">{errors.unit_description}</p>
@@ -916,9 +927,9 @@ export default function PlotDetailsModal({
                 className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.status
                   ? 'border-error focus:ring-error'
                   : 'border-neutral-300 focus:ring-success'
-                  }`}
+                  } ${isGeneralReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
                 required
-                disabled={submitting || isReadOnly}
+                disabled={submitting || isGeneralReadOnly}
               >
                 {PLOT_STATUSES.map((status) => (
                   <option key={status.value} value={status.value}>
@@ -938,7 +949,7 @@ export default function PlotDetailsModal({
                 value={formData.hold_by}
                 onChange={(val) => updateField('hold_by', val)}
                 suggestions={userSuggestions}
-                disabled={submitting || isReadOnly}
+                disabled={submitting || isGeneralReadOnly}
                 error={errors.hold_by || (!isHoldByValid ? 'Please pick a user from your organization' : undefined)}
                 helperText="This overrides the hold owner set during deal stages."
               />
@@ -957,8 +968,8 @@ export default function PlotDetailsModal({
                   className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.hold_valid_till
                     ? 'border-error focus:ring-error'
                     : 'border-neutral-300 focus:ring-warning'
-                    }`}
-                  disabled={submitting || isReadOnly}
+                    } ${isGeneralReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
+                  disabled={submitting || isGeneralReadOnly}
                   required
                 />
                 {errors.hold_valid_till && (
@@ -983,11 +994,11 @@ export default function PlotDetailsModal({
                   className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.sold_to
                     ? 'border-error focus:ring-error'
                     : 'border-neutral-300 focus:ring-success'
-                    }`}
+                    } ${isSaleReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
                   placeholder="Buyer name"
                   required={isSold}
-                  disabled={submitting || isReadOnly}
-                  readOnly={isReadOnly}
+                  disabled={submitting || isSaleReadOnly}
+                  readOnly={isSaleReadOnly}
                 />
                 {errors.sold_to && (
                   <p className="text-error text-xs mt-1">{errors.sold_to}</p>
@@ -1003,7 +1014,7 @@ export default function PlotDetailsModal({
                 value={formData.sold_by}
                 onChange={(val) => updateField('sold_by', val)}
                 suggestions={userSuggestions}
-                disabled={submitting || isReadOnly}
+                disabled={submitting || isSaleReadOnly}
                 error={errors.sold_by || (!isSoldByValid ? 'Please pick a user from your organization' : undefined)}
                 helperText="Select the agent responsible for closing this unit."
               />
@@ -1027,11 +1038,11 @@ export default function PlotDetailsModal({
                   className={`flex-1 px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.plot_size
                     ? 'border-error focus:ring-error'
                     : 'border-neutral-300 focus:ring-success'
-                    }`}
+                    } ${isGeneralReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
                   placeholder="e.g., 1200"
                   min="0"
                   step="0.01"
-                  disabled={submitting || isReadOnly}
+                  disabled={submitting || isGeneralReadOnly}
                 />
                 <select
                   value={plotSizeUnit}
@@ -1046,8 +1057,11 @@ export default function PlotDetailsModal({
                       setErrors(prev => ({ ...prev, plot_size: undefined, dimensions: undefined }))
                     }
                   }}
-                  className="px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success bg-white text-sm font-medium"
-                  disabled={submitting || isReadOnly}
+                  className={`px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success text-sm font-medium ${isGeneralReadOnly
+                    ? 'bg-neutral-100 cursor-not-allowed text-neutral-500'
+                    : 'bg-white'
+                    }`}
+                  disabled={submitting || isGeneralReadOnly}
                 >
                   {UNIT_SIZE_UNITS.map(unit => (
                     <option key={unit} value={unit}>
@@ -1120,12 +1134,12 @@ export default function PlotDetailsModal({
                         }}
                         className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all ${errors.width
                           ? 'border-error focus:ring-error bg-error-light/30'
-                          : 'border-neutral-300 focus:ring-primary focus:border-primary bg-white'
+                          : (isGeneralReadOnly ? 'bg-neutral-100 border-neutral-300 cursor-not-allowed text-neutral-500' : 'border-neutral-300 focus:ring-primary focus:border-primary bg-white')
                           }`}
                         placeholder="0.00"
                         min="0"
                         step="0.01"
-                        disabled={submitting || isReadOnly}
+                        disabled={submitting || isGeneralReadOnly}
                       />
                     </div>
                     {errors.width && (
@@ -1154,12 +1168,12 @@ export default function PlotDetailsModal({
                         }}
                         className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all ${errors.length
                           ? 'border-error focus:ring-error bg-error-light/30'
-                          : 'border-neutral-300 focus:ring-primary focus:border-primary bg-white'
+                          : (isGeneralReadOnly ? 'bg-neutral-100 border-neutral-300 cursor-not-allowed text-neutral-500' : 'border-neutral-300 focus:ring-primary focus:border-primary bg-white')
                           }`}
                         placeholder="0.00"
                         min="0"
                         step="0.01"
-                        disabled={submitting || isReadOnly}
+                        disabled={submitting || isGeneralReadOnly}
                       />
                     </div>
                     {errors.length && (
@@ -1186,8 +1200,8 @@ export default function PlotDetailsModal({
                           setErrors(prev => ({ ...prev, dimensions: undefined }))
                         }
                       }}
-                      disabled={submitting || plotSizeUnit === 'gaj' || isReadOnly}
-                      className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all text-sm font-medium ${plotSizeUnit === 'gaj' || isReadOnly
+                      disabled={submitting || plotSizeUnit === 'gaj' || isGeneralReadOnly}
+                      className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all text-sm font-medium ${plotSizeUnit === 'gaj' || isGeneralReadOnly
                         ? 'bg-neutral-100 border-neutral-300 cursor-not-allowed text-neutral-500'
                         : 'bg-white border-neutral-300 focus:ring-primary focus:border-primary text-neutral-700'
                         }`}
@@ -1241,12 +1255,12 @@ export default function PlotDetailsModal({
                   className={`w-full pl-8 pr-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.price
                     ? 'border-error focus:ring-error'
                     : 'border-neutral-300 focus:ring-success'
-                    }`}
+                    } ${isGeneralReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
                   placeholder="0.00"
                   min="0"
                   step="0.01"
                   required
-                  disabled={submitting || isReadOnly}
+                  disabled={submitting || isGeneralReadOnly}
                 />
               </div>
               {errors.price && (
@@ -1261,7 +1275,7 @@ export default function PlotDetailsModal({
                 </p>
               )}
             </div>
-            {isReadOnly && (
+            {isEffectivelyReadOnly && (
               <div className="bg-warning-light border border-warning rounded-lg p-3">
                 <div className="flex items-center gap-2">
                   <i className="fas fa-info-circle text-warning"></i>
@@ -1298,7 +1312,7 @@ export default function PlotDetailsModal({
               >
                 Cancel
               </button>
-              {plot?.status !== 'sold' && (
+              {(plot?.status !== 'sold' || isAdministrator) && (
                 <button
                   type="submit"
                   disabled={disableSubmitButton}
@@ -1389,7 +1403,7 @@ function UserSuggestionInput({
           disabled={disabled}
           autoComplete="off"
           className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${error ? 'border-error focus:ring-error' : 'border-neutral-300 focus:ring-primary'
-            }`}
+            } ${disabled ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
         />
         {isOpen && filtered.length > 0 && (
           <div className="absolute z-50 mt-1 w-full bg-white border border-neutral-200 rounded-lg shadow-lg max-h-40 overflow-auto">
