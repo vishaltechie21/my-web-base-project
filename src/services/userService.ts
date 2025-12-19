@@ -35,6 +35,7 @@ interface CreateAgentRequest {
   managerId: string;
   organizationId: string;
   profileImage?: string;
+  can_call?: boolean;
 }
 
 interface UserCreationResponse {
