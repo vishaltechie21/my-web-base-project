@@ -2,6 +2,7 @@ import React from 'react'
 import type { Dispatch, SetStateAction } from 'react'
 import type { Database } from '../../../supabase/types/database.types'
 import { formatDate } from '../../utils/dateFormat'
+import { useProfile } from '../../hooks/useProfile'
 
 /**
  * Deal stage progress navigator for lead profiles.
@@ -19,6 +20,9 @@ export default function LeadProfileDealStages({
     onShowQuotationModal,
     onStageChange
 }: LeadProfileDealStagesProps) {
+    const { data: profile } = useProfile()
+    const isAgent = profile?.role === 'agent'
+
     if (!lead.is_deal) {
         return null
     }
@@ -103,6 +107,9 @@ export default function LeadProfileDealStages({
     }
 
     const handleStageClick = (stage: Stage) => {
+        if (!isAgent) {
+            return
+        }
         if (shouldBlockTopAction()) {
             return
         }
@@ -137,6 +144,8 @@ export default function LeadProfileDealStages({
             onStageChange(stage)
         }
     }
+
+    const canChangeStage = isAgent && !isDealClosed && !areTopActionsTemporarilyDisabled
 
     return (
         <div className="mb-6 bg-white rounded-lg shadow-lg border p-4">
@@ -179,10 +188,16 @@ export default function LeadProfileDealStages({
                         <div key={stage} className="flex items-center">
                             <button
                                 onClick={() => handleStageClick(stage)}
-                                disabled={isDealClosed || areTopActionsTemporarilyDisabled}
-                                aria-disabled={isDealClosed || areTopActionsTemporarilyDisabled}
-                                className={`px-6 py-3 rounded-lg font-semibold text-sm transition-all duration-200 whitespace-nowrap flex items-center ${isDealClosed || areTopActionsTemporarilyDisabled ? '!cursor-not-allowed opacity-60' : 'cursor-pointer'} ${stageClasses}`}
-                                title={isDealClosed ? 'This deal is closed and cannot be changed' : undefined}
+                                disabled={!canChangeStage}
+                                aria-disabled={!canChangeStage}
+                                className={`px-6 py-3 rounded-lg font-semibold text-sm transition-all duration-200 whitespace-nowrap flex items-center ${!canChangeStage ? '!cursor-not-allowed opacity-60' : 'cursor-pointer'} ${stageClasses}`}
+                                title={
+                                    isDealClosed
+                                        ? 'This deal is closed and cannot be changed'
+                                        : !isAgent
+                                            ? 'Only agents can change deal stages'
+                                            : undefined
+                                }
                             >
                                 <i className={`fas ${getStageIcon(stage)} mr-2`}></i>
                                 {stage}
