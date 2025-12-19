@@ -750,19 +750,7 @@ export default function HrmsProfileSettings() {
                       />
                     </label>
 
-                    <label className="flex items-center justify-between p-4 border border-neutral-200 rounded-lg hover:bg-neutral-50 cursor-pointer">
-                      <div>
-                        <div className="text-sm font-medium text-neutral-900">Dark Mode</div>
-                        <div className="text-xs text-neutral-500 mt-1">Switch to dark theme (coming soon)</div>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={preferences.darkMode}
-                        onChange={(e) => setPreferences({ ...preferences, darkMode: e.target.checked })}
-                        disabled
-                        className="w-4 h-4 text-primary border-neutral-300 rounded focus:ring-primary opacity-50"
-                      />
-                    </label>
+                   
                   </div>
 
                   <div className="flex justify-end pt-4 border-t border-neutral-200">

@@ -429,10 +429,10 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       )}
 
       {/* Inventory Management Section */}
-      {hasInventoryManagementFeature && (
+      {hasInventoryManagementFeature && ['administrator', 'organization', 'manager', 'agent'].includes(profile?.role || '') && (
         <div>
           <SectionHeader
-            title="Inventory Management"
+            title={['administrator', 'agent'].includes(profile?.role || '') ? 'Units' : 'Inventory Management'}
             icon={<i className="fas fa-warehouse"></i>}
             isOpen={inventoryOpen}
             onClick={() => toggleSection('inventory')}
@@ -442,7 +442,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && inventoryOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              {profile?.role !== 'agent' && (
+              {profile?.role !== 'administrator' && profile?.role !== 'agent' && (
                 <NavItem
                   to={getRoleBasedRoute('/projects', profile?.role)}
                   icon={<i className="fas fa-warehouse" aria-hidden></i>}
@@ -452,21 +452,19 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   {...guardProps}
                 />
               )}
+              <NavItem
+                to={getRoleBasedRoute('/inventory/overdue-units', profile?.role)}
+                icon={<i className="fas fa-clock" aria-hidden></i>}
+                label="Overdue Units"
+                onClick={onNavigate}
+                collapsed={collapsed}
+                {...guardProps}
+              />
               {profile?.role === 'manager' && (
                 <NavItem
-                  to={getRoleBasedRoute('/manager/unit-release-requests', profile?.role)}
+                  to={getRoleBasedRoute('/deals/unit-release-requests', profile?.role)}
                   icon={<i className="fas fa-unlock" aria-hidden></i>}
                   label="Unit Release Requests"
-                  onClick={onNavigate}
-                  collapsed={collapsed}
-                  {...guardProps}
-                />
-              )}
-              {(profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'organization' || profile?.role === 'administrator') && (
-                <NavItem
-                  to={getRoleBasedRoute('/inventory/overdue-units', profile?.role)}
-                  icon={<i className="fas fa-clock" aria-hidden></i>}
-                  label="Overdue Units"
                   onClick={onNavigate}
                   collapsed={collapsed}
                   {...guardProps}
@@ -491,7 +489,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && orgOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to={getRoleBasedRoute('/organizations', profile?.role)} icon={<i className="fas fa-building" aria-hidden></i>} label="All Organizations" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to={getRoleBasedRoute('/organizations', profile?.role)} icon={<i className="fas fa-building" aria-hidden></i>} label="My Organizations" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               <NavItem to={getRoleBasedRoute('/organizations/tokens', profile?.role)} icon={<i className="fas fa-key" aria-hidden></i>} label="Integration Tokens" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               {/* Temporarily hide analytics for administrators until feature is ready */}
             </div>
