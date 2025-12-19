@@ -302,14 +302,13 @@ export default function ProjectDetail() {
 
   const handlePlotClick = (gridRow: number, gridCol: number) => {
     if (!project) return
-    if (profile?.role === 'administrator') return
 
     // Find plot at this grid position within filtered context
     const plot =
       filteredPlots.find(p => p.grid_row === gridRow && p.grid_col === gridCol) || null
 
-    // If sold, open timeline directly
-    if (plot && plot.status === 'sold') {
+    // If sold, open timeline directly (except for administrators who can edit)
+    if (plot && plot.status === 'sold' && profile?.role !== 'administrator') {
       setTimelinePlot(plot)
       setShowTimelineModal(true)
       return
@@ -343,8 +342,7 @@ export default function ProjectDetail() {
   }
 
   const handlePlotRowClick = (plot: Plot) => {
-    if (profile?.role === 'administrator') return
-    if (plot.status === 'sold') {
+    if (plot.status === 'sold' && profile?.role !== 'administrator') {
       setTimelinePlot(plot)
       setShowTimelineModal(true)
       return
@@ -355,7 +353,6 @@ export default function ProjectDetail() {
 
   const handleEmptySlotSelection = (blockId: string | null, gridRow: number, gridCol: number) => {
     if (!project) return
-    if (profile?.role === 'administrator') return
     setSelectedPlot({
       plot: null,
       gridRow,
@@ -689,7 +686,7 @@ export default function ProjectDetail() {
   }, [quotationHoldInfoMap])
 
   const isPlotEditable = (plot: Plot | null): boolean => {
-    if (profile?.role === 'administrator') return false
+    if (profile?.role === 'administrator') return true
     if (!plot) return true
     return plot.status !== 'sold'
   }
