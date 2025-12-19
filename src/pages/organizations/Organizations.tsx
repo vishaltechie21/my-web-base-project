@@ -991,8 +991,8 @@ export default function Organizations() {
               <i className="fas fa-crown text-lg sm:text-2xl text-white"></i>
             </div>
             <div className="flex-1 min-w-0">
-              <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-neutral-900 truncate">Organization Management</h1>
-              <p className="mt-1 sm:mt-2 text-sm sm:text-base lg:text-lg text-neutral-600">Manage organizations and their administrative privileges</p>
+              <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-neutral-900 truncate">My Organization</h1>
+              <p className="mt-1 sm:mt-2 text-sm sm:text-base lg:text-lg text-neutral-600">Manage organization and administrative privileges</p>
             </div>
           </div>
           <div className="flex items-center space-x-2 sm:space-x-3">
