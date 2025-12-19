@@ -995,80 +995,11 @@ export default function Organizations() {
               <p className="mt-1 sm:mt-2 text-sm sm:text-base lg:text-lg text-neutral-600">Manage organizations and their administrative privileges</p>
             </div>
           </div>
-          <div className="flex items-center space-x-2 sm:space-x-3">
-            <div className="rounded-lg sm:rounded-xl bg-white px-3 sm:px-4 py-2 shadow-sm ring-1 ring-neutral-200">
-              <div className="text-xs sm:text-sm font-medium text-neutral-900">
-                {activeOrganizationsCount} {activeOrganizationsCount === 1 ? 'Organization' : 'Organizations'}
-              </div>
-              <div className="text-xs text-neutral-500">Total Active</div>
-            </div>
-          </div>
+        
         </div>
       </div>
 
-      {/* Stats Cards */}
-      <div className="mb-6 sm:mb-8 grid grid-cols-1 gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-neutral-200">
-          <div className="flex items-center">
-            <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-success-light">
-              <i className="fas fa-check-circle text-lg sm:text-xl text-success"></i>
-            </div>
-            <div className="ml-3 sm:ml-4">
-              <div className="text-xs sm:text-sm font-medium text-neutral-600">Active Organizations</div>
-              <div className="text-xl sm:text-2xl font-bold text-neutral-900">
-                {activeOrganizationsCount}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-neutral-200">
-          <div className="flex items-center">
-            <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-error-light">
-              <i className="fas fa-pause-circle text-lg sm:text-xl text-error"></i>
-            </div>
-            <div className="ml-3 sm:ml-4">
-              <div className="text-xs sm:text-sm font-medium text-neutral-600">Suspended Organizations</div>
-              <div className="text-xl sm:text-2xl font-bold text-neutral-900">
-                {suspendedOrganizationsCount}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-neutral-200">
-          <div className="flex items-center">
-            <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-primary-100">
-              <i className="fas fa-shield-alt text-lg sm:text-xl text-primary"></i>
-            </div>
-            <div className="ml-3 sm:ml-4">
-              <div className="text-xs sm:text-sm font-medium text-neutral-600">Total Permissions</div>
-              <div className="text-xl sm:text-2xl font-bold text-neutral-900">
-                {organizations.reduce((acc, org) => acc + ((org.permissions as OrganizationPermission[])?.length || 0), 0)}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-neutral-200">
-          <div className="flex items-center">
-            <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-primary-100">
-              <i className="fas fa-calendar-alt text-lg sm:text-xl text-primary"></i>
-            </div>
-            <div className="ml-3 sm:ml-4">
-              <div className="text-xs sm:text-sm font-medium text-neutral-600">This Month</div>
-              <div className="text-xl sm:text-2xl font-bold text-neutral-900">
-                {organizations.filter(org => {
-                  const created = new Date(org.created_at)
-                  const now = new Date()
-                  return created.getMonth() === now.getMonth() && created.getFullYear() === now.getFullYear()
-                }).length}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
+     
 
       {/* Error Message */}
       {error && (
@@ -1422,13 +1353,13 @@ function OrganizationBox({
             <i className="fas fa-check-square mr-1"></i>
             Features
           </button>
-          <button
+          {/* <button
             onClick={() => onManageStatuses()}
             className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
           >
             <i className="fas fa-tags mr-1"></i>
-            Status
-          </button>
+            Status KKK
+          </button> */}
           <button
             onClick={() => onEditOrganization()}
             className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
@@ -1436,20 +1367,7 @@ function OrganizationBox({
             <i className="fas fa-edit mr-1"></i>
             Edit
           </button>
-          <button
-            onClick={() => onToggleStatus()}
-            disabled={statusUpdatingOrgId === org.id}
-            className={`px-3 py-2 text-xs font-medium rounded-md transition-colors whitespace-nowrap ${statusUpdatingOrgId === org.id
-                ? 'cursor-not-allowed opacity-60 bg-neutral-200 text-neutral-500'
-                : `cursor-pointer ${org.status === 'active'
-                  ? 'text-warning bg-warning-light hover:bg-warning-light'
-                  : 'text-success bg-success-light hover:bg-success-light'
-                }`
-              }`}
-          >
-            <i className={`fas ${org.status === 'active' ? 'fa-pause' : 'fa-play'} mr-1`}></i>
-            {org.status === 'active' ? 'Suspend' : 'Activate'}
-          </button>
+         
         </div>
 
         <div className="flex flex-wrap gap-2 mt-2">
@@ -1467,13 +1385,13 @@ function OrganizationBox({
             <i className="fas fa-warehouse mr-1"></i>
             Inventory
           </button>
-          <button
+          {/* <button
             onClick={() => onDeleteOrganization()}
             className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-error bg-error-light rounded-md hover:bg-error-light transition-colors cursor-pointer"
           >
             <i className="fas fa-trash mr-1"></i>
             Delete
-          </button>
+          </button> */}
         </div>
       </div>
     </div>
