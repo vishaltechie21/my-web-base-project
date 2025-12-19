@@ -1539,7 +1539,7 @@ export default function EditProject() {
                     }}
                     onChange={(e) => {
                       const inputValue = e.target.value
-                      // Strict limit check: max 4 digits
+                      // Strict limit check: max 4 digits (to support 3000)
                       if (inputValue.length > 4) {
                         return
                       }
@@ -1567,8 +1567,8 @@ export default function EditProject() {
                       {errors.number_of_plots}
                     </p>
                   )}
-                  {!errors.number_of_plots && formData.number_of_plots !== undefined && formData.number_of_plots.toString().length >= 4 && (
-                    <p className="text-xs text-error mt-1">Maximum 4 digits allowed</p>
+                  {!errors.number_of_plots && formData.number_of_plots !== undefined && formData.number_of_plots >= MAX_PLOTS && (
+                    <p className="text-xs text-error mt-1">You have reached the maximum limit (${MAX_PLOTS})</p>
                   )}
                   {formData.number_of_plots && formData.number_of_plots > 0 && !hasBlocks && (() => {
                     const gridDims = calculateGridDimensions(formData.number_of_plots)
@@ -1714,7 +1714,7 @@ export default function EditProject() {
                               if (val <= MAX_PLOTS) {
                                 handleBlockNumberPlotsChange(val)
                                 // Show error if limit reached
-                                if (val.toString().length >= 4 || val === MAX_PLOTS) {
+                                if (val === MAX_PLOTS) {
                                   setBlockFormErrors(prev => ({ ...prev, number_of_plots: `You have reached the maximum limit (${MAX_PLOTS})` }))
                                 } else {
                                   // Clear error if below limit
@@ -1740,7 +1740,7 @@ export default function EditProject() {
                               const val = parseInt(inputValue, 10)
                               if (!isNaN(val) && val < 1) {
                                 setBlockFormErrors(prev => ({ ...prev, number_of_plots: 'Number of units must be at least 1' }))
-                              } else if (!isNaN(val) && (val.toString().length >= 4 || val === MAX_PLOTS)) {
+                              } else if (!isNaN(val) && val === MAX_PLOTS) {
                                 setBlockFormErrors(prev => ({ ...prev, number_of_plots: `You have reached the maximum limit (${MAX_PLOTS})` }))
                               } else {
                                 setBlockFormErrors(prev => {
@@ -1986,8 +1986,8 @@ export default function EditProject() {
                             {blockErrors[`${block.id}_plots`] && (
                               <p className="text-xs text-error mt-1">{blockErrors[`${block.id}_plots`]}</p>
                             )}
-                            {!blockErrors[`${block.id}_plots`] && blockPlots !== undefined && blockPlots.toString().length >= 4 && (
-                              <p className="text-xs text-error mt-1">Maximum 4 digits allowed</p>
+                            {!blockErrors[`${block.id}_plots`] && blockPlots !== undefined && blockPlots >= MAX_PLOTS && (
+                              <p className="text-xs text-error mt-1">You have reached the maximum limit (${MAX_PLOTS})</p>
                             )}
                           </div>
 
@@ -2023,8 +2023,8 @@ export default function EditProject() {
                             {blockErrors[`${block.id}_grid_rows`] && (
                               <p className="text-xs text-error mt-1">{blockErrors[`${block.id}_grid_rows`]}</p>
                             )}
-                            {!blockErrors[`${block.id}_grid_rows`] && blockRows !== undefined && blockRows.toString().length >= 4 && (
-                              <p className="text-xs text-error mt-1">Maximum 4 digits allowed</p>
+                            {!blockErrors[`${block.id}_grid_rows`] && blockRows !== undefined && blockRows >= MAX_PLOTS && (
+                              <p className="text-xs text-error mt-1">You have reached the maximum limit (${MAX_PLOTS})</p>
                             )}
                           </div>
 
@@ -2060,8 +2060,8 @@ export default function EditProject() {
                             {blockErrors[`${block.id}_grid_cols`] && (
                               <p className="text-xs text-error mt-1">{blockErrors[`${block.id}_grid_cols`]}</p>
                             )}
-                            {!blockErrors[`${block.id}_grid_cols`] && blockCols !== undefined && blockCols.toString().length >= 4 && (
-                              <p className="text-xs text-error mt-1">Maximum 4 digits allowed</p>
+                            {!blockErrors[`${block.id}_grid_cols`] && blockCols !== undefined && blockCols >= MAX_PLOTS && (
+                              <p className="text-xs text-error mt-1">You have reached the maximum limit (${MAX_PLOTS})</p>
                             )}
                           </div>
 

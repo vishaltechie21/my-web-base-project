@@ -133,12 +133,18 @@ export const validateImportData = async (
   }
 
   // Header Aliases
-  const UNIT_NUMBER_ALIASES = ['unit number', 'unit #', 'plot number', 'plot #', 'unit id', 'id', 'housedrv_id', 'flat no', 'flat number', 'unit no', 'plot no', 'plot_number']
+  const UNIT_NUMBER_ALIASES = [
+    'unit number', 'unit #', 'plot number', 'plot #', 'unit id', 'id', 'housedrv_id', 'flat no', 'flat number', 'unit no', 'plot no', 'plot_number',
+    'house number', 'house #', 'house no', 'villa number', 'villa #', 'villa no', 'shop number', 'shop #', 'shop no', 'unitname'
+  ]
   const BLOCK_ALIASES = [
     'block', 'section', 'block/section', 'block name', 'section name', 'tower', 'building', 'wing', 'phase',
     'tower name', 'tower/block', 'tower / block', 'block/tower', 'block / tower', 'building name',
     'unit block', 'plot block', 'unit section', 'plot section', 'tower #', 'tower no', 'block #', 'block no',
-    'sector', 'sub-project', 'sub project', 'tower name', 'block name', 'tower/ block', 'tower/block '
+    'sector', 'sub-project', 'sub project', 'tower name', 'block name', 'tower/ block', 'tower/block ',
+    'section #', 'section no', 'blok', 'seksyen', 'zon', 'fasa', 'pocket', 'cluster', 'group', 'division',
+    'wing name', 'subproject', 'subproject name', 'project section', 'tower/wing', 'tower / wing', 'tower-wing',
+    'block-section', 'block name/number', 'tower name/number'
   ]
   const STATUS_ALIASES = ['status', 'unit status', 'plot status']
   const PRICE_ALIASES = ['price (numeric)', 'price', 'rate', 'base price', 'amount', 'total price']
@@ -153,19 +159,39 @@ export const validateImportData = async (
   const hasPrice = PRICE_ALIASES.some(alias => allRowKeys.some(k => k.toLowerCase().trim() === alias))
 
   // Smart Block Header Detection Backup: 
-  // If no alias matches, look for a column where values match current project's block names
+  // 1. Exact alias match
   let detectedBlockHeader = ''
   const blockTitleMatch = BLOCK_ALIASES.find(alias => allRowKeys.some(k => k.toLowerCase().trim() === alias))
+
   if (blockTitleMatch) {
     detectedBlockHeader = allRowKeys.find(k => k.toLowerCase().trim() === blockTitleMatch) || ''
-  } else if (project.blocks && project.blocks.length > 0) {
-    const existingBlockNames = new Set(project.blocks.map(b => b.name.toLowerCase().trim()))
-    const sampleRows = rawData.slice(0, 5)
-    for (const key of allRowKeys) {
-      const matchCount = sampleRows.filter(r => existingBlockNames.has(String(r[key] || '').toLowerCase().trim())).length
-      if (matchCount > 0) {
-        detectedBlockHeader = key
-        break
+  } else {
+    // 2. Fuzzy match (column name contains "block", "section", "tower", "phase", "wing")
+    const fuzzyKeywords = ['block', 'section', 'tower', 'phase', 'wing', 'blok', 'seksyen']
+    const fuzzyMatch = allRowKeys.find(key => {
+      const kl = key.toLowerCase()
+      return fuzzyKeywords.some(keyword => kl.includes(keyword)) &&
+        !kl.includes('number') && !kl.includes('count') && !kl.includes('total') // Avoid matching "Unit Number" or "Total Units"
+    })
+
+    if (fuzzyMatch) {
+      detectedBlockHeader = fuzzyMatch
+    } else if (project.blocks && project.blocks.length > 0) {
+      // 3. Content match (values match current project's block names)
+      const existingBlockNames = new Set(project.blocks.map(b => b.name.toLowerCase().trim()))
+      const sampleRows = rawData.slice(0, 50) // Increased sample size for better detection
+      for (const key of allRowKeys) {
+        if (UNIT_NUMBER_ALIASES.some(alias => key.toLowerCase().trim() === alias)) continue // Skip if it's the Unit Number column
+
+        const matchCount = sampleRows.filter(r => {
+          const val = String(r[key] || '').toLowerCase().trim()
+          return val && existingBlockNames.has(val)
+        }).length
+
+        if (matchCount > 0) {
+          detectedBlockHeader = key
+          break
+        }
       }
     }
   }
@@ -235,8 +261,10 @@ export const validateImportData = async (
     const blockUnitNumbers = unitNumbersInFilePerBlock.get(blockKey)!
 
     if (blockUnitNumbers.has(unitNumberLower)) {
-      const blockContext = blockKey ? ` in section "${rowBlockName}"` : ' across columns (no block/section detected)'
-      errors.push(`Row ${rowNum}: Duplicate Unit Number "${unitNumber}" found${blockContext} in import file. Please check if your "Block" or "Section" column header is correct.`)
+      const blockContext = blockKey
+        ? ` in section "${rowBlockName}"`
+        : ` (no block detected - please check if your "Block", "Section", or "Tower" column header is correct)`
+      errors.push(`Row ${rowNum}: Duplicate Unit Number "${unitNumber}" found${blockContext} in import file. Unnamed or unassigned units must have unique numbers across the entire import.`)
       continue
     }
 
