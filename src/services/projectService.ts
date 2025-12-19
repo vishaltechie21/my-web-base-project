@@ -1074,12 +1074,20 @@ export class ProjectService {
         }
       }
 
-      // Check if plot number already exists in this project
-      const { data: existingPlotNumber, error: existingNumberError } = await supabase
+      // Check if plot number already exists in this block (or in null block)
+      let existingPlotNumberQuery = supabase
         .from('plots')
         .select('id')
         .eq('project_id', projectId)
         .ilike('plot_number', data.plot_number.replace(/[%_]/g, '\\$&'))
+
+      if (data.block_id) {
+        existingPlotNumberQuery = existingPlotNumberQuery.eq('block_id', data.block_id)
+      } else {
+        existingPlotNumberQuery = existingPlotNumberQuery.is('block_id', null)
+      }
+
+      const { data: existingPlotNumber, error: existingNumberError } = await existingPlotNumberQuery
         .maybeSingle()
 
       if (existingNumberError && existingNumberError.code !== 'PGRST116') {
@@ -1087,7 +1095,7 @@ export class ProjectService {
       }
 
       if (existingPlotNumber) {
-        throw new Error(`Plot number "${data.plot_number}" already exists in this project`)
+        throw new Error(`Plot number "${data.plot_number}" already exists in this block`)
       }
 
       const sanitizedLocation = data.unit_location?.trim() || null
@@ -1124,7 +1132,7 @@ export class ProjectService {
           if (error.message?.includes('plots_project_id_grid_row_grid_col_key')) {
             throw new Error('This grid position is already occupied. Please select a different position or refresh the page to see the current plot.')
           } else if (error.message?.includes('plot_number')) {
-            throw new Error(`Plot number "${data.plot_number}" already exists in this project. Please use a different plot number.`)
+            throw new Error(`Plot number "${data.plot_number}" already exists in this block. Please use a different plot number.`)
           } else {
             throw new Error('A plot already exists at this position. Please select a different position or refresh the page.')
           }
@@ -1212,14 +1220,22 @@ export class ProjectService {
         throw new Error('Access denied')
       }
 
-      // If updating plot_number, check for uniqueness
+      // If updating plot_number, check for uniqueness within the same block (or null block)
       if (data.plot_number) {
-        const { data: existingPlotNumber, error: existingNumberError } = await supabase
+        let existingPlotNumberQuery = supabase
           .from('plots')
           .select('id')
           .eq('project_id', plot.project_id)
           .ilike('plot_number', data.plot_number.replace(/[%_]/g, '\\$&'))
           .neq('id', plotId)
+
+        if (plot.block_id) {
+          existingPlotNumberQuery = existingPlotNumberQuery.eq('block_id', plot.block_id)
+        } else {
+          existingPlotNumberQuery = existingPlotNumberQuery.is('block_id', null)
+        }
+
+        const { data: existingPlotNumber, error: existingNumberError } = await existingPlotNumberQuery
           .maybeSingle()
 
         if (existingNumberError && existingNumberError.code !== 'PGRST116') {
@@ -1227,7 +1243,7 @@ export class ProjectService {
         }
 
         if (existingPlotNumber) {
-          throw new Error(`Plot number "${data.plot_number}" already exists in this project`)
+          throw new Error(`Plot number "${data.plot_number}" already exists in this block`)
         }
       }
 
@@ -1888,4 +1904,3 @@ export class ProjectService {
     }
   }
 }
-

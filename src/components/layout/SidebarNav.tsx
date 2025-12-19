@@ -460,6 +460,16 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                 collapsed={collapsed}
                 {...guardProps}
               />
+              {profile?.role === 'manager' && (
+                <NavItem
+                  to={getRoleBasedRoute('/deals/unit-release-requests', profile?.role)}
+                  icon={<i className="fas fa-unlock" aria-hidden></i>}
+                  label="Unit Release Requests"
+                  onClick={onNavigate}
+                  collapsed={collapsed}
+                  {...guardProps}
+                />
+              )}
             </div>
           )}
         </div>
