@@ -39,8 +39,13 @@ export default function UnitReleaseRequests() {
         unitReleaseRequestService.getManagerPendingRequests(profile.id),
         unitReleaseRequestService.getManagerRecentDecisions(profile.id)
       ])
-      setPendingRequests(pending)
-      setRecentDecisions(history)
+
+      // Filter out extension requests for both lists
+      const filteredPending = pending.filter(req => parseRequestReason(req.reason).type !== 'extension')
+      const filteredHistory = history.filter(req => parseRequestReason(req.reason).type !== 'extension')
+
+      setPendingRequests(filteredPending)
+      setRecentDecisions(filteredHistory)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load release requests')
     } finally {
