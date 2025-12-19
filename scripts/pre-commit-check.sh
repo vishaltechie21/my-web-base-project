@@ -30,7 +30,7 @@ if [ ! -f "${ROOT_DIR}/package.json" ]; then
   echo -e "${RED}❌ Error: package.json not found in root directory${NC}"
   exit 1
 fi
-
+ 
 # Check if package.json exists in custom-backend
 if [ ! -f "${CUSTOM_BACKEND_DIR}/package.json" ]; then
   echo -e "${RED}❌ Error: package.json not found in custom-backend directory${NC}"
