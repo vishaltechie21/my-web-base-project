@@ -637,7 +637,7 @@ export default function Tasks() {
                   <i className="fas fa-tasks text-white text-xl"></i>
                 </div>
                 <div>
-                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">Tasks</h1>
+                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">Tasks Management</h1>
                   <p className="text-neutral-600 text-lg">Manage employee tasks and track performance</p>
                 </div>
               </div>

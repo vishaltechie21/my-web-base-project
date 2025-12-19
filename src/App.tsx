@@ -1105,7 +1105,7 @@ export default function App() {
                             <Organizations />
                           </RoleGuard>
                         } />
-                        <Route path="/superadmin/organizations/create" element={
+                        <Route path="/superadmin/organizations/alsdmlaiwwo4gdfogoenereo" element={
                           <RoleGuard allowedRoles={['administrator']}>
                             <AddOrganization />
                           </RoleGuard>
