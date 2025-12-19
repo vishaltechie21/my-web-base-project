@@ -118,12 +118,64 @@ export const validateImportData = async (
     return organizationUserNames.has(normalized)
   }
 
-  // Check required columns
-  const requiredColumns = ['Unit Number', 'Status', 'Price (Numeric)']
-  const firstRow = rawData[0]
-  const missingColumns = requiredColumns.filter(col => !(col in firstRow))
-  if (missingColumns.length > 0) {
-    errors.push(`Missing required columns: ${missingColumns.join(', ')}`)
+  // Helper function to resolve aliased keys from a row object (case-insensitive and trimmed)
+  const getRowValue = (row: Record<string, unknown>, aliases: string[]) => {
+    const rowKeys = Object.keys(row)
+    const normalizedAliases = aliases.map(a => a.toLowerCase().trim())
+
+    for (const key of rowKeys) {
+      const keyLower = key.toLowerCase().trim()
+      if (normalizedAliases.includes(keyLower)) {
+        return row[key]
+      }
+    }
+    return undefined
+  }
+
+  // Header Aliases
+  const UNIT_NUMBER_ALIASES = ['unit number', 'unit #', 'plot number', 'plot #', 'unit id', 'id', 'housedrv_id', 'flat no', 'flat number', 'unit no', 'plot no', 'plot_number']
+  const BLOCK_ALIASES = [
+    'block', 'section', 'block/section', 'block name', 'section name', 'tower', 'building', 'wing', 'phase',
+    'tower name', 'tower/block', 'tower / block', 'block/tower', 'block / tower', 'building name',
+    'unit block', 'plot block', 'unit section', 'plot section', 'tower #', 'tower no', 'block #', 'block no',
+    'sector', 'sub-project', 'sub project', 'tower name', 'block name', 'tower/ block', 'tower/block '
+  ]
+  const STATUS_ALIASES = ['status', 'unit status', 'plot status']
+  const PRICE_ALIASES = ['price (numeric)', 'price', 'rate', 'base price', 'amount', 'total price']
+  const PLOT_SIZE_ALIASES = ['plot_size', 'plot size', 'plot size (sqft only)', 'area', 'unit size', 'sqft', 'total area']
+  const DIMENSION_UNIT_ALIASES = ['dimension unit', 'dimension unit (ft only)', 'unit', 'dimension_unit', 'unit of measure']
+
+  // Find actual headers present in the file
+  const firstRow = rawData[0] || {}
+  const allRowKeys = Object.keys(firstRow)
+  const hasUnitNumber = UNIT_NUMBER_ALIASES.some(alias => allRowKeys.some(k => k.toLowerCase().trim() === alias))
+  const hasStatus = STATUS_ALIASES.some(alias => allRowKeys.some(k => k.toLowerCase().trim() === alias))
+  const hasPrice = PRICE_ALIASES.some(alias => allRowKeys.some(k => k.toLowerCase().trim() === alias))
+
+  // Smart Block Header Detection Backup: 
+  // If no alias matches, look for a column where values match current project's block names
+  let detectedBlockHeader = ''
+  const blockTitleMatch = BLOCK_ALIASES.find(alias => allRowKeys.some(k => k.toLowerCase().trim() === alias))
+  if (blockTitleMatch) {
+    detectedBlockHeader = allRowKeys.find(k => k.toLowerCase().trim() === blockTitleMatch) || ''
+  } else if (project.blocks && project.blocks.length > 0) {
+    const existingBlockNames = new Set(project.blocks.map(b => b.name.toLowerCase().trim()))
+    const sampleRows = rawData.slice(0, 5)
+    for (const key of allRowKeys) {
+      const matchCount = sampleRows.filter(r => existingBlockNames.has(String(r[key] || '').toLowerCase().trim())).length
+      if (matchCount > 0) {
+        detectedBlockHeader = key
+        break
+      }
+    }
+  }
+
+  if (!hasUnitNumber || !hasStatus || !hasPrice) {
+    const missing = []
+    if (!hasUnitNumber) missing.push('Unit Number (or Plot Number)')
+    if (!hasStatus) missing.push('Status')
+    if (!hasPrice) missing.push('Price')
+    errors.push(`Missing required columns: ${missing.join(', ')}`)
     return { isValid: false, errors, validRows: [], blocksToCreate: [], blockNameToIdMap: {} }
   }
 
@@ -150,12 +202,9 @@ export const validateImportData = async (
   const blocksFromImport = new Map<string, number>() // blockName -> unitCount
   const blockNameToIdMap: Record<string, string> = {}
 
-  // Track unit numbers for duplicate detection
-  const unitNumbersInFile = new Set<string>()
-  const unitNumbersInDb = new Set<string>()
-  project.plots.forEach(plot => {
-    unitNumbersInDb.add(plot.plot_number.toLowerCase())
-  })
+  // Track unit numbers for duplicate detection (per block)
+  // Map of block name/ID to set of unit numbers in that block
+  const unitNumbersInFilePerBlock = new Map<string | null, Set<string>>()
 
   // Parse and validate each row
   for (let i = 0; i < rawData.length; i++) {
@@ -163,20 +212,61 @@ export const validateImportData = async (
     const rowNum = i + 2 // Excel row number (1-indexed, +1 for header)
 
     // Unit Number (required) - skip rows without Unit Number (empty rows)
-    const unitNumber = String(row['Unit Number'] || '').trim()
+    const unitNumberRaw = getRowValue(row, UNIT_NUMBER_ALIASES)
+    const unitNumber = String(unitNumberRaw || '').trim()
     if (!unitNumber) {
       // Skip empty rows silently - they've already been filtered, but double-check here
       continue
     }
+
+    // Block (for duplicate check)
+    // Use detected block header if found, otherwise search by aliases
+    const rowBlockNameRaw = detectedBlockHeader ? row[detectedBlockHeader] : getRowValue(row, BLOCK_ALIASES)
+    const rowBlockName = String(rowBlockNameRaw || '').trim()
+    const blockKey = (!rowBlockName || rowBlockName === '—' || rowBlockName === 'Other')
+      ? null
+      : rowBlockName.toLowerCase()
+
+    if (!unitNumbersInFilePerBlock.has(blockKey)) {
+      unitNumbersInFilePerBlock.set(blockKey, new Set<string>())
+    }
+
     const unitNumberLower = unitNumber.toLowerCase()
-    if (unitNumbersInFile.has(unitNumberLower)) {
-      errors.push(`Row ${rowNum}: Duplicate Unit Number "${unitNumber}" found in import file`)
+    const blockUnitNumbers = unitNumbersInFilePerBlock.get(blockKey)!
+
+    if (blockUnitNumbers.has(unitNumberLower)) {
+      const blockContext = blockKey ? ` in section "${rowBlockName}"` : ' across columns (no block/section detected)'
+      errors.push(`Row ${rowNum}: Duplicate Unit Number "${unitNumber}" found${blockContext} in import file. Please check if your "Block" or "Section" column header is correct.`)
       continue
     }
-    unitNumbersInFile.add(unitNumberLower)
+
+    // Check against existing plots in the database for this specific block
+    const isDuplicateInDb = project.plots.some(plot => {
+      const plotNumberMatch = plot.plot_number.toLowerCase() === unitNumberLower
+      if (!plotNumberMatch) return false
+
+      // Check block match
+      if (blockKey === null) {
+        return plot.block_id === null
+      } else {
+        // blockKey is blockNameLower or existing blockId
+        // We need to resolve blockId if blockKey is a blockName
+        const existingBlockId = existingBlockNameMap.get(blockKey)
+        return plot.block_id === existingBlockId
+      }
+    })
+
+    if (isDuplicateInDb) {
+      const blockContext = blockKey ? ` in block "${rowBlockName}"` : ' in this project (no block)'
+      errors.push(`Row ${rowNum}: Unit Number "${unitNumber}" already exists${blockContext} in the database`)
+      continue
+    }
+
+    blockUnitNumbers.add(unitNumberLower)
 
     // Status (required)
-    const statusLabel = String(row['Status'] || '').trim()
+    const statusLabelRaw = getRowValue(row, STATUS_ALIASES)
+    const statusLabel = String(statusLabelRaw || '').trim()
     const status = statusLabelToValue[statusLabel]
     if (!status) {
       errors.push(`Row ${rowNum}: Invalid Status "${statusLabel}". Must be one of: Available, Sold, Hold, Strong Hold`)
@@ -184,7 +274,7 @@ export const validateImportData = async (
     }
 
     // Price (mandatory)
-    const priceValue = row['Price (Numeric)']
+    const priceValue = getRowValue(row, PRICE_ALIASES)
     let price: number | null = null
     if (priceValue !== undefined && priceValue !== null && priceValue !== '' && priceValue !== '—') {
       const priceStr = String(priceValue).trim().replace(/[₹,]/g, '')
@@ -239,16 +329,16 @@ export const validateImportData = async (
       }
     }
 
-    // Support both "Plot Size" and "Plot Size (sqft only)" column names
-    const plotSizeStr = String((row['Plot Size'] || row['Plot Size (sqft only)']) || '').trim()
+    // Support multiple column names for dimensions
+    const plotSizeRaw = getRowValue(row, PLOT_SIZE_ALIASES)
+    const plotSizeStr = String(plotSizeRaw || '').trim()
     let finalPlotSize = plotSizeStr
 
     const widthValue = row['Width'] ? parseFloat(String(row['Width'])) : null
     const lengthValue = row['Length'] ? parseFloat(String(row['Length'])) : null
-    // Support both "Dimension Unit" and "Dimension Unit (FT Only)" column names
-    const dimensionUnitStr = (row['Dimension Unit'] || row['Dimension Unit (FT Only)'])
-      ? String(row['Dimension Unit'] || row['Dimension Unit (FT Only)']).trim().toLowerCase()
-      : null
+
+    const dimensionUnitRaw = getRowValue(row, DIMENSION_UNIT_ALIASES)
+    const dimensionUnitStr = dimensionUnitRaw ? String(dimensionUnitRaw).trim().toLowerCase() : null
 
     // If any dimension field is provided, validate all
     if (plotSizeStr || widthValue !== null || lengthValue !== null || dimensionUnitStr) {
@@ -309,7 +399,7 @@ export const validateImportData = async (
     }
 
     // Block
-    const blockName = String(row['Block'] || '').trim()
+    const blockName = rowBlockName // Re-use resolved rowBlockName
     if (!blockName || blockName === '—' || blockName === 'Other') {
       // Unit without block
       validRows.push({
@@ -414,7 +504,7 @@ export const validateImportData = async (
     blocksFromImport.forEach((unitCount, blockNameLower) => {
       // Find original case block name
       const originalBlockName = Array.from(new Set(
-        rawData.map(r => String(r['Block'] || '').trim()).filter(b => b.toLowerCase() === blockNameLower)
+        rawData.map(r => String(getRowValue(r, BLOCK_ALIASES) || '').trim()).filter(b => b.toLowerCase() === blockNameLower)
       ))[0]
       if (originalBlockName) {
         blocksToCreate.push({ name: originalBlockName, unitCount })
