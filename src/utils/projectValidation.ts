@@ -3,7 +3,7 @@ export const MAX_PROJECT_NAME_LENGTH = 50
 export const MAX_DESCRIPTION_LENGTH = 100
 export const MAX_BLOCK_NAME_LENGTH = 50
 export const MAX_ADDRESS_LENGTH = 200
-export const MAX_PLOTS = 9999
+export const MAX_PLOTS = 3000
 export const MAX_UNIT_SERIES_LENGTH = 10
 
 /**
