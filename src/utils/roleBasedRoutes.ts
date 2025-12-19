@@ -227,10 +227,10 @@ export function getRoleBasedRoute(
       administrator: '/superadmin/organizations',
     },
     '/organizations/new': {
-      administrator: '/superadmin/organizations/create',
+      administrator: '/superadmin/organizations/alsdmlaiwwo4gdfogoenereo',
     },
     '/organizations/create': {
-      administrator: '/superadmin/organizations/create',
+      administrator: '/superadmin/organizations/alsdmlaiwwo4gdfogoenereo',
     },
     '/organizations/tokens': {
       administrator: '/superadmin/organizations/tokens',

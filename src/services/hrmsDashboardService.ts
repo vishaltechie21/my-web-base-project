@@ -223,7 +223,7 @@ export class HrmsDashboardService {
             designation: employee.designation,
             date_of_birth: employee.date_of_birth,
             days_until: daysUntil,
-            birthday_date: nextBirthday.toISOString().split('T')[0]
+            birthday_date: nextBirthday.toLocaleDateString('en-CA')
           })
         }
       }
@@ -413,7 +413,7 @@ export class HrmsDashboardService {
     try {
       const today = new Date()
       today.setHours(0, 0, 0, 0)
-      const todayStr = today.toISOString().split('T')[0]
+      const todayStr = today.toLocaleDateString('en-CA')
 
       // Get employee user IDs
       let employeeIds: string[] = []
@@ -523,7 +523,7 @@ export class HrmsDashboardService {
 
       const last7DaysTrend = await Promise.all(
         last7Days.map(async (date) => {
-          const dateStr = date.toISOString().split('T')[0]
+          const dateStr = date.toLocaleDateString('en-CA')
 
           const [attendanceData, leavesData] = await Promise.all([
             supabase
