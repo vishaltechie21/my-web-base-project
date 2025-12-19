@@ -140,7 +140,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
   const showPerformance = canManagePerformance || isHr || isManager || isAgent
   const showDocuments = canManageDocuments || isHr || isManager || isAgent
   const showTasks = canManageHrTasks || isHr || isManager || isAgent
-  const showBoarding = (canManageOnboarding || canManageOffboarding) && !isAgent && !isOther
+  const showBoarding = (canManageOnboarding || canManageOffboarding) && !isAgent && !isOther && !isAdministrator
   const showPayrollIntegration = (isAdministrator || isOrganization) && canConfigurePayroll
   const showBiometricIntegration = (isAdministrator || isOrganization) && canConfigureBiometric
   const showIntegrationSection = showPayrollIntegration || showBiometricIntegration
@@ -293,7 +293,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
           <NavItem
             to="/hrms/tasks"
             icon={<i className="fas fa-tasks" aria-hidden></i>}
-            label="Tasks"
+            label="Task Management"
             onClick={onNavigate}
             collapsed={collapsed}
           />
