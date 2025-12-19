@@ -1,4 +1,4 @@
--- MaxPine CRM: Organization linkage and hierarchy validation
+-- Maxpine CRM: Organization linkage and hierarchy validation
 -- - Adds organization_id to users
 -- - Validates role-based parent/organization relationships
 
