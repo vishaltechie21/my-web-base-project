@@ -88,7 +88,7 @@ class MetaAdsAPI {
       client_id: this.clientId,
       redirect_uri: this.redirectUri,
       response_type: 'code',
-      scope: 'public_profile,email,ads_management,ads_read,leads_retrieval,business_management',
+      scope: 'public_profile,email,ads_management,ads_read,leads_retrieval,business_management,pages_show_list,pages_read_engagement',
       state: this.generateState()
     });
 
