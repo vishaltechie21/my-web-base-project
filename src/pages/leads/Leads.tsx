@@ -1773,9 +1773,14 @@ const { data: agentData, error: agentError } = await agentQuery.single()
 
   // Get detailed active filter information for display
   interface FilterDetail {
+    key: string
+    kind: 'search' | 'status' | 'organization' | 'lead_source_basic' | 'zoho'
     name: string
     subFilters?: string[]
+    rawSubFilters?: string[]
     operator?: 'include' | 'exclude'
+    zohoFilterId?: string
+    zohoFilterType?: FieldFilter['type']
   }
 
   const activeFilterDetails = useMemo(() => {
@@ -1784,6 +1789,8 @@ const { data: agentData, error: agentError } = await agentQuery.single()
     // Add search term if active
     if (searchTerm && searchTerm.trim()) {
       filterDetails.push({
+        key: 'search',
+        kind: 'search',
         name: 'Search',
         subFilters: [searchTerm.trim()]
       })
@@ -1792,6 +1799,8 @@ const { data: agentData, error: agentError } = await agentQuery.single()
     // Add status filter if active
     if (statusFilter && statusFilter !== '' && statusFilter !== 'all') {
       filterDetails.push({
+        key: 'status',
+        kind: 'status',
         name: 'Status',
         subFilters: [statusFilter]
       })
@@ -1801,6 +1810,8 @@ const { data: agentData, error: agentError } = await agentQuery.single()
     if (organizationFilter !== 'all') {
       const orgName = organizations.find(org => org.id === organizationFilter)?.name || organizationFilter
       filterDetails.push({
+        key: 'organization',
+        kind: 'organization',
         name: 'Organization',
         subFilters: [orgName]
       })
@@ -1813,6 +1824,8 @@ const { data: agentData, error: agentError } = await agentQuery.single()
 
     if (leadSourceFilter !== 'all' && !hasZohoLeadSourceFilter) {
       filterDetails.push({
+        key: 'lead_source_basic',
+        kind: 'lead_source_basic',
         name: 'Lead Source',
         subFilters: [normalizeLeadSourceLabel(leadSourceFilter)]
       })
@@ -1823,46 +1836,60 @@ const { data: agentData, error: agentError } = await agentQuery.single()
       zohoFilters.fieldFilters.forEach((f: FieldFilter) => {
         let isActive = false
         let subFilters: string[] = []
+        let rawSubFilters: string[] = []
 
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0
           if (isActive) {
-            subFilters = (f.value as string[]).map(v => (f.id === 'lead_source' ? normalizeLeadSourceLabel(String(v)) : String(v)))
+            rawSubFilters = (f.value as string[]).map(v => String(v))
+            subFilters = rawSubFilters.map(v => (f.id === 'lead_source' ? normalizeLeadSourceLabel(v) : v))
           }
         } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
           isActive = Boolean(f.value.from || f.value.to)
           if (isActive) {
             const dateParts: string[] = []
+            const rawDateParts: string[] = []
             if (f.value.from) {
               dateParts.push(`From: ${f.value.from}`)
+              rawDateParts.push('from')
             }
             if (f.value.to) {
               dateParts.push(`To: ${f.value.to}`)
+              rawDateParts.push('to')
             }
             subFilters = dateParts
+            rawSubFilters = rawDateParts
           }
         } else if (f.type === 'number') {
           isActive = typeof f.value === 'number' && f.value > 0
           if (isActive && f.value !== null) {
             subFilters = [f.value.toString()]
+            rawSubFilters = [f.value.toString()]
           }
         } else if (f.type === 'date') {
           isActive = Boolean(f.value)
           if (isActive && typeof f.value === 'string') {
             subFilters = [f.value]
+            rawSubFilters = [f.value]
           }
         } else {
           isActive = Boolean(f.value)
           if (isActive && typeof f.value === 'string') {
             subFilters = [f.value]
+            rawSubFilters = [f.value]
           }
         }
 
         if (isActive) {
           filterDetails.push({
+            key: `zoho:${f.id}:${f.operator}:${f.type}`,
+            kind: 'zoho',
             name: f.label,
             subFilters: subFilters.length > 0 ? subFilters : undefined,
-            operator: f.operator
+            rawSubFilters: rawSubFilters.length > 0 ? rawSubFilters : undefined,
+            operator: f.operator,
+            zohoFilterId: f.id,
+            zohoFilterType: f.type
           })
         }
       })
@@ -1875,6 +1902,83 @@ const { data: agentData, error: agentError } = await agentQuery.single()
   const activeFilterNames = useMemo(() => {
     return activeFilterDetails.map(f => f.name)
   }, [activeFilterDetails])
+
+  const getLeadSourceFilterFromZoho = (fieldFilters: FieldFilter[]): string => {
+    const leadSourceZohoFilter = fieldFilters.find(f => f.id === 'lead_source' && f.type === 'multiselect')
+    if (leadSourceZohoFilter && Array.isArray(leadSourceZohoFilter.value) && leadSourceZohoFilter.value.length > 0) {
+      if (leadSourceZohoFilter.value.length === 1) {
+        return normalizeLeadSourceLabel(String(leadSourceZohoFilter.value[0]))
+      }
+      if (leadSourceZohoFilter.value.length === 2) {
+        const selected = new Set((leadSourceZohoFilter.value as string[]).map(v => String(v)))
+        if (selected.has('Manual Entry') && selected.has('Excel Import')) {
+          return 'Other'
+        }
+      }
+    }
+    return 'all'
+  }
+
+  const handleRemoveSingleFilter = (filter: FilterDetail, rawValue?: string) => {
+    if (filter.kind === 'search') {
+      setSearchTerm('')
+      return
+    }
+    if (filter.kind === 'status') {
+      setStatusFilter('')
+      return
+    }
+    if (filter.kind === 'organization') {
+      setOrganizationFilter('all')
+      return
+    }
+    if (filter.kind === 'lead_source_basic') {
+      setLeadSourceFilter('all')
+      return
+    }
+
+    if (filter.kind !== 'zoho' || !filter.zohoFilterId || !filter.zohoFilterType) return
+
+    setZohoFilters(prev => {
+      if (!prev) return prev
+      const nextFieldFilters = prev.fieldFilters.map(f => {
+        if (f.id !== filter.zohoFilterId) return f
+        if (filter.operator && f.operator !== filter.operator) return f
+        if (f.type !== filter.zohoFilterType) return f
+
+        if (f.type === 'multiselect') {
+          const current = Array.isArray(f.value) ? (f.value as string[]).map(v => String(v)) : []
+          const nextValues = rawValue ? current.filter(v => v !== rawValue) : []
+          return { ...f, value: nextValues, active: nextValues.length > 0 }
+        }
+
+        if (f.type === 'daterange') {
+          const current = (f.value && typeof f.value === 'object') ? (f.value as { from?: string; to?: string }) : { from: '', to: '' }
+          if (rawValue === 'from') {
+            const nextValue = { ...current, from: '' }
+            return { ...f, value: nextValue, active: Boolean(nextValue.to) }
+          }
+          if (rawValue === 'to') {
+            const nextValue = { ...current, to: '' }
+            return { ...f, value: nextValue, active: Boolean(nextValue.from) }
+          }
+          return { ...f, value: { from: '', to: '' }, active: false }
+        }
+
+        if (f.type === 'number') {
+          return { ...f, value: 0, active: false }
+        }
+
+        return { ...f, value: '', active: false }
+      })
+
+      if (filter.zohoFilterId === 'lead_source') {
+        setLeadSourceFilter(getLeadSourceFilterFromZoho(nextFieldFilters))
+      }
+
+      return { ...prev, fieldFilters: nextFieldFilters }
+    })
+  }
 
   return (
     <div className="flex w-full min-h-0 overflow-x-hidden">
@@ -2207,8 +2311,8 @@ const { data: agentData, error: agentError } = await agentQuery.single()
                       {/* Detailed Filter Information */}
                       {activeFilterDetails.length > 0 && (
                         <div className="ml-11 mt-2 space-y-2">
-                          {activeFilterDetails.map((filter, index) => (
-                            <div key={index} className="bg-white/60 rounded-md p-2 border border-primary/20">
+                          {activeFilterDetails.map((filter) => (
+                            <div key={filter.key} className="bg-white/60 rounded-md p-2 border border-primary/20">
                               <div className="flex items-start gap-2">
                                 <span className="text-primary font-semibold text-xs flex-shrink-0">
                                   {filter.name}
@@ -2229,6 +2333,18 @@ const { data: agentData, error: agentError } = await agentQuery.single()
                                         className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
                                       >
                                         {subFilter}
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.preventDefault()
+                                            e.stopPropagation()
+                                            handleRemoveSingleFilter(filter, filter.rawSubFilters?.[subIndex] ?? subFilter)
+                                          }}
+                                          className="ml-1.5 text-primary/80 hover:text-primary transition-colors duration-200 cursor-pointer"
+                                          aria-label={`Remove ${filter.name} filter`}
+                                        >
+                                          <i className="fas fa-times text-[10px]"></i>
+                                        </button>
                                       </span>
                                     ))}
                                   </div>
