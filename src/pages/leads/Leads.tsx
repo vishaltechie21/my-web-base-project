@@ -2226,7 +2226,7 @@ export default function Leads() {
               </div>
 
               {/* Bulk Action Bar */}
-              {selectedLeads.size > 0 && (
+              {selectedLeads.size > 0 && profile?.role === 'administrator' && (
                 <div className="mb-6">
                   <div
                     className="
@@ -2474,15 +2474,12 @@ export default function Leads() {
 
                         <div className='flex flex-row items-center '>
 
-
+                          {profile?.role === 'administrator' && (
                           <div className="relative flex items-center border border-gray-300 rounded-md">
                             {/* Select Toggle Button */}
                             <button
                               onClick={() => setIsSelectionMode(!isSelectionMode)}
-                              className={`
-      inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md
-      transition-all duration-200
-      ${isSelectionMode
+                              className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md transition-all duration-200 ${isSelectionMode
                                   ? 'bg-primary/10 text-primary'
                                   : 'bg-white text-neutral-700 hover:bg-neutral-50'
                                 }
@@ -2491,9 +2488,7 @@ export default function Leads() {
                             >
                               {/* Square checkbox icon (like screenshot) */}
                               <span
-                                className={`
-        inline-flex items-center justify-center w-4 h-4 rounded-sm border
-        ${isSelectionMode
+                                className={`inline-flex items-center justify-center w-4 h-4 rounded-sm border ${isSelectionMode
                                     ? 'bg-primary border-primary'
                                     : 'border-neutral-400'
                                   }
@@ -2550,6 +2545,7 @@ export default function Leads() {
                               </div>
                             )}
                           </div>
+                          )}
 
 
                           <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
