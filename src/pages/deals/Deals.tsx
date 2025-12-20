@@ -705,79 +705,163 @@ export default function Deals() {
 
   // Get detailed active filter information for display
   interface FilterDetail {
+    key: string
+    kind: 'search' | 'stage' | 'deal_source_basic' | 'zoho'
     name: string
     subFilters?: string[]
+    rawSubFilters?: string[]
     operator?: 'include' | 'exclude'
+    zohoFilterId?: string
+    zohoFilterType?: FieldFilter['type']
   }
 
   const activeFilterDetails = useMemo(() => {
     const filterDetails: FilterDetail[] = []
-    
-    // Add search term if active
     if (searchTerm && searchTerm.trim()) {
       filterDetails.push({
+        key: 'search',
+        kind: 'search',
         name: 'Search',
         subFilters: [searchTerm.trim()]
       })
     }
-    
-    // Add Zoho filter details with sub-filters
+    if (stageFilter && stageFilter !== 'all') {
+      filterDetails.push({
+        key: 'stage',
+        kind: 'stage',
+        name: 'Stage',
+        subFilters: [stageFilter]
+      })
+    } else if (stageFilterValue) {
+      filterDetails.push({
+        key: 'stage',
+        kind: 'stage',
+        name: 'Stage',
+        subFilters: [stageFilterValue]
+      })
+    }
+    if (dealSourceFilter && dealSourceFilter !== 'all') {
+      filterDetails.push({
+        key: 'deal_source_basic',
+        kind: 'deal_source_basic',
+        name: 'Deal Source',
+        subFilters: [dealSourceFilter]
+      })
+    }
     if (zohoFilters && zohoFilters.fieldFilters) {
       zohoFilters.fieldFilters.forEach((f: FieldFilter) => {
         let isActive = false
         let subFilters: string[] = []
-        
+        let rawSubFilters: string[] = []
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0
           if (isActive) {
-            subFilters = f.value as string[]
+            rawSubFilters = (f.value as string[]).map(v => String(v))
+            subFilters = rawSubFilters
           }
         } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
           isActive = Boolean(f.value.from || f.value.to)
           if (isActive) {
             const dateParts: string[] = []
+            const rawDateParts: string[] = []
             if (f.value.from) {
               dateParts.push(`From: ${f.value.from}`)
+              rawDateParts.push('from')
             }
             if (f.value.to) {
               dateParts.push(`To: ${f.value.to}`)
+              rawDateParts.push('to')
             }
             subFilters = dateParts
+            rawSubFilters = rawDateParts
           }
         } else if (f.type === 'number') {
           isActive = typeof f.value === 'number' && f.value > 0
           if (isActive && f.value !== null) {
             subFilters = [f.value.toString()]
+            rawSubFilters = [f.value.toString()]
           }
         } else if (f.type === 'date') {
           isActive = Boolean(f.value)
           if (isActive && typeof f.value === 'string') {
             subFilters = [f.value]
+            rawSubFilters = [f.value]
           }
         } else {
           isActive = Boolean(f.value)
           if (isActive && typeof f.value === 'string') {
             subFilters = [f.value]
+            rawSubFilters = [f.value]
           }
         }
-        
         if (isActive) {
           filterDetails.push({
+            key: `zoho:${f.id}:${f.operator}:${f.type}`,
+            kind: 'zoho',
             name: f.label,
             subFilters: subFilters.length > 0 ? subFilters : undefined,
-            operator: f.operator
+            rawSubFilters: rawSubFilters.length > 0 ? rawSubFilters : undefined,
+            operator: f.operator,
+            zohoFilterId: f.id,
+            zohoFilterType: f.type
           })
         }
       })
     }
-    
     return filterDetails
-  }, [searchTerm, zohoFilters])
+  }, [searchTerm, stageFilter, stageFilterValue, dealSourceFilter, zohoFilters])
 
   // Get active filter names for backward compatibility
   const activeFilterNames = useMemo(() => {
     return activeFilterDetails.map(f => f.name)
   }, [activeFilterDetails])
+
+  const handleRemoveSingleFilter = (filter: FilterDetail, rawValue?: string) => {
+    if (filter.kind === 'search') {
+      setSearchTerm('')
+      return
+    }
+    if (filter.kind === 'stage') {
+      setStageFilter('all')
+      zohoFilterPanelRef.current?.syncDealStageFilter('all')
+      return
+    }
+    if (filter.kind === 'deal_source_basic') {
+      setDealSourceFilter('all')
+      return
+    }
+    if (filter.kind !== 'zoho' || !filter.zohoFilterId || !filter.zohoFilterType) return
+    setZohoFilters(prev => {
+      if (!prev) return prev
+      const nextFieldFilters = prev.fieldFilters.map(f => {
+        if (f.id !== filter.zohoFilterId) return f
+        if (filter.operator && f.operator !== filter.operator) return f
+        if (f.type !== filter.zohoFilterType) return f
+        if (f.type === 'multiselect') {
+          const current = Array.isArray(f.value) ? (f.value as string[]).map(v => String(v)) : []
+          const nextValues = rawValue ? current.filter(v => v !== rawValue) : []
+          return { ...f, value: nextValues, active: nextValues.length > 0 }
+        }
+        if (f.type === 'daterange') {
+          const current = (f.value && typeof f.value === 'object') ? (f.value as { from?: string; to?: string }) : { from: '', to: '' }
+          if (rawValue === 'from') {
+            const nextValue = { ...current, from: '' }
+            return { ...f, value: nextValue, active: Boolean(nextValue.to) }
+          }
+          if (rawValue === 'to') {
+            const nextValue = { ...current, to: '' }
+            return { ...f, value: nextValue, active: Boolean(nextValue.from) }
+          }
+          return { ...f, value: { from: '', to: '' }, active: false }
+        }
+        if (f.type === 'number') {
+          return { ...f, value: 0, active: false }
+        }
+        return { ...f, value: '', active: false }
+      })
+      return { ...prev, fieldFilters: nextFieldFilters }
+    })
+  }
 
   // Zoho filter handlers
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
@@ -1201,7 +1285,7 @@ export default function Deals() {
           )}
 
           {/* Results Summary */}
-          {(filteredRows.length !== rows.length || activeZohoFiltersCount > 0 || searchTerm) && (
+          {(searchTerm || stageFilter !== 'all' || dealSourceFilter !== 'all' || activeZohoFiltersCount > 0 || Boolean(stageFilterValue) || (filteredRows.length !== rows.length)) && (
             <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div className="flex-1">
@@ -1240,11 +1324,23 @@ export default function Deals() {
                             {filter.subFilters && filter.subFilters.length > 0 && (
                               <div className="flex flex-wrap gap-1.5 flex-1">
                                 {filter.subFilters.map((subFilter, subIndex) => (
-                                  <span 
+                                  <span
                                     key={subIndex}
                                     className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
                                   >
                                     {subFilter}
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.preventDefault()
+                                        e.stopPropagation()
+                                        handleRemoveSingleFilter(filter, filter.rawSubFilters?.[subIndex] ?? subFilter)
+                                      }}
+                                      className="ml-1.5 text-primary/80 hover:text-primary transition-colors duration-200 cursor-pointer"
+                                      aria-label={`Remove ${filter.name} filter`}
+                                    >
+                                      <i className="fas fa-times text-[10px]"></i>
+                                    </button>
                                   </span>
                                 ))}
                               </div>
