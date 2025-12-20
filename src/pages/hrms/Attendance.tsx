@@ -50,7 +50,7 @@ export default function Attendance() {
   const [isCheckingOut, setIsCheckingOut] = useState(false)
   const [manualForm, setManualForm] = useState({
     employee_id: '',
-    date: new Date().toISOString().split('T')[0],
+    date: new Date().toLocaleDateString('en-CA'),
     check_in_time: new Date().toTimeString().slice(0, 5),
     check_out_time: '',
     status: 'present' as AttendanceStatus,
@@ -848,7 +848,7 @@ export default function Attendance() {
       setShowManualForm(false)
       setManualForm({
         employee_id: '',
-        date: new Date().toISOString().split('T')[0],
+        date: new Date().toLocaleDateString('en-CA'),
         check_in_time: new Date().toTimeString().slice(0, 5),
         check_out_time: '',
         status: 'present',
@@ -1498,7 +1498,7 @@ export default function Attendance() {
                                     setManualForm({
                                       ...manualForm,
                                       employee_id: employee.id,
-                                      date: today.toISOString().split('T')[0]
+                                      date: today.toLocaleDateString('en-CA')
                                     })
                                     setShowManualForm(true)
                                   }}

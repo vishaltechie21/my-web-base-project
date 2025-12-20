@@ -126,12 +126,12 @@ export default function ManageDocuments() {
                 if (profile.role === 'administrator') {
                     // Administrator can see employees of selected organization
                     if (effectiveOrgId) {
-                        loadedEmployees = await employeeService.getEmployeesByOrganization(effectiveOrgId)
+                        loadedEmployees = await employeeService.getEmployeesByOrganization(effectiveOrgId, { roles: ['manager', 'agent', 'hr'] })
                     }
                 } else if (profile.role === 'organization') {
                     // Organization can see all their employees
                     if (effectiveOrgId) {
-                        loadedEmployees = await employeeService.getEmployeesByOrganization(effectiveOrgId)
+                        loadedEmployees = await employeeService.getEmployeesByOrganization(effectiveOrgId, { roles: ['manager', 'agent', 'hr'] })
                     }
                 } else if (profile.role === 'hr') {
                     // HR can see employees assigned to them
@@ -284,6 +284,15 @@ export default function ManageDocuments() {
         if (!profile || !uploadForm.file) return
         try {
             const documentService = new DocumentService(profile)
+            if (employees.length > 0 && !uploadForm.employee_id) {
+                await Swal.fire({
+                    title: 'Selection Required',
+                    text: 'Please select an employee to upload the document for',
+                    icon: 'warning',
+                    confirmButtonText: 'OK'
+                })
+                return
+            }
             const targetUserId = uploadForm.employee_id || profile.id
 
             await documentService.uploadDocument(
@@ -849,7 +858,7 @@ export default function ManageDocuments() {
                                 <button
                                     type="button"
                                     onClick={handleUpload}
-                                    disabled={!uploadForm.file || !uploadForm.document_type || !uploadForm.title || !!titleError}
+                                    disabled={!uploadForm.file || !uploadForm.document_type || !uploadForm.title || !!titleError || (employees.length > 0 && !uploadForm.employee_id)}
                                     className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 disabled:opacity-50 disabled:cursor-not-allowed"
                                 >
                                     Upload
@@ -858,7 +867,8 @@ export default function ManageDocuments() {
                         </div>
                     </div>
                 </div>
-            )}
-        </div>
+            )
+            }
+        </div >
     )
 }

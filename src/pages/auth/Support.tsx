@@ -57,7 +57,7 @@ export default function Support() {
                   {
                     icon: 'fas fa-user-circle',
                     title: 'How do I create an account?',
-                    body: 'Accounts on MaxPine CRM are created by your organization administrator. If you need access, please contact your administrator or our support team.'
+                    body: 'Accounts on Maxpine CRM are created by your organization administrator. If you need access, please contact your administrator or our support team.'
                   },
                   {
                     icon: 'fas fa-key',

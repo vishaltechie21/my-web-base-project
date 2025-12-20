@@ -1091,35 +1091,8 @@ export default function ProfileSettings() {
                       </div>
                     </div>
 
-                    {/* Dark Mode Toggle */}
-                    <div className="flex items-center justify-between p-4 border border-neutral-200 rounded-lg hover:border-primary-200 transition-colors duration-200">
-                      <div className="flex items-center space-x-3">
-                        <div className="flex-shrink-0">
-                          <i className="fas fa-moon text-lg text-neutral-600"></i>
-                        </div>
-                        <div>
-                          <h3 className="text-sm font-medium text-neutral-900">Dark Mode</h3>
-                          <p className="text-sm text-neutral-500">Switch to dark theme (coming soon)</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center space-x-3">
-                        <span className="text-xs font-medium px-2 py-1 rounded-full bg-neutral-100 text-neutral-500">
-                          OFF
-                        </span>
-                        <label className="relative inline-flex items-center cursor-not-allowed opacity-50">
-                          <input
-                            type="checkbox"
-                            checked={preferences.darkMode}
-                            onChange={(e) => setPreferences({ ...preferences, darkMode: e.target.checked })}
-                            className="sr-only peer"
-                            disabled
-                          />
-                          <div className="w-12 h-6 bg-neutral-300 rounded-full transition-all duration-300 ease-in-out peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary/30">
-                            <div className="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow-md transition-transform duration-300 ease-in-out translate-x-0"></div>
-                          </div>
-                        </label>
-                      </div>
-                    </div>
+                   
+                   
                   </div>
 
                   <div className="flex justify-end pt-6 border-t border-neutral-200">

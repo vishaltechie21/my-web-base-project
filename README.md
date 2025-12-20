@@ -19,7 +19,7 @@ A comprehensive Customer Relationship Management (CRM) system for lead managemen
 
 ## 🎯 System Overview
 
-MaxPine CRM is designed to manage leads through a multi-level hierarchical system where:
+Maxpine CRM is designed to manage leads through a multi-level hierarchical system where:
 - **Administrator** (You - CRM Owner) has full system control
 - **Organization** (Company Owners) manage their organizations
 - **Manager** (Department/Team Managers) handle specific teams
@@ -168,7 +168,7 @@ VITE_APP_URL=http://localhost:5173
 
 ## 🌍 Environment Configuration
 
-MaxPine CRM supports separate environments for development and production. This ensures proper data isolation and security.
+Maxpine CRM supports separate environments for development and production. This ensures proper data isolation and security.
 
 ### Quick Start
 
@@ -428,7 +428,7 @@ npm run build
 
 ### AWS EC2 Deployment with Custom Domain
 
-This guide covers deploying MaxPine CRM to AWS EC2 with your own domain and SSL certificate.
+This guide covers deploying Maxpine CRM to AWS EC2 with your own domain and SSL certificate.
 
 #### Prerequisites
 - AWS EC2 instance (Ubuntu/Amazon Linux)

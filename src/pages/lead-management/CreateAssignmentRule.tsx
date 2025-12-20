@@ -637,7 +637,7 @@ export default function CreateAssignmentRule() {
     } catch (error) {
       await Swal.fire({
         title: 'Error!',
-        text: error instanceof Error ? error.message : 'Failed to save rule',
+        text: error instanceof Error ? error.message : 'This entry is duplicated and already exists.',
         icon: 'error',
         confirmButtonText: 'OK'
       });

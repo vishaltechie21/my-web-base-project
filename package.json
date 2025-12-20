@@ -15,7 +15,7 @@
     "gen:types:dev": "npx supabase gen types typescript --linked --schema public > supabase/types/database.types.ts",
     "gen:types:prod": "npx supabase gen types typescript --linked --schema public > supabase/types/database.types.ts",
     "db:link:dev": "npx supabase link --project-ref pwrmxcpdxmijtcbjlpqb",
-    "db:link:prod": "npx supabase link --project-ref mwjipfrgtzwkugaeinzi",
+    "db:link:prod": "npx supabase link --project-ref rbsdqlnlcxjdiogxdqeb",
     "db:push:dev": "npx supabase db push --include-all",
     "db:push:prod": "npx supabase db push --include-all",
     "backend:dev": "cd custom-backend && npm run dev",

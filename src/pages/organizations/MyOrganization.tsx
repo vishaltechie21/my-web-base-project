@@ -478,7 +478,7 @@ export default function MyOrganization() {
   }
 
   // Create Agent - Using Backend API (secure password hashing on backend)
-  const handleCreateAgent = async (agentData: { name: string; email: string; password: string; phone: string; profileImage?: string | null }) => {
+  const handleCreateAgent = async (agentData: { name: string; email: string; password: string; phone: string; profileImage?: string | null; can_call?: boolean }) => {
     if (!selectedManagerForAgent || !organization) return
 
     try {
@@ -493,7 +493,8 @@ export default function MyOrganization() {
         phone: agentData.phone.trim(),
         managerId: selectedManagerForAgent.id,
         organizationId: organization.id,
-        profileImage: agentData.profileImage ?? undefined
+        profileImage: agentData.profileImage ?? undefined,
+        can_call: agentData.can_call
       })
       // Check if user has permission to add agents
       if (profile && profile.role !== 'administrator') {
@@ -1893,6 +1894,45 @@ function EditAgentModal({
   })
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
+
+  // Helper to extract digits for display
+  const extractPhoneDigits = (phone: string): string => {
+    if (!phone) return ''
+    const digitsOnly = phone.replace(/\D/g, '')
+    // If it starts with '91', remove it and return the remaining digits (up to 10)
+    if (digitsOnly.startsWith('91')) {
+      return digitsOnly.slice(2, 12)
+    }
+    // Otherwise, return up to 10 digits from the start
+    return digitsOnly.slice(0, 10)
+  }
+
+  // Handle phone change
+  const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const value = e.target.value
+    // Extract only digits from the input
+    const digitsOnly = value.replace(/\D/g, '')
+    // Limit to 10 digits maximum
+    const limitedDigits = digitsOnly.substring(0, 10)
+    // Always prepend +91 to the digits before updating state, or keep empty
+    const phoneValue = limitedDigits ? '+91' + limitedDigits : ''
+
+    setFormData(prev => ({ ...prev, phone: phoneValue }))
+
+    // Clear error
+    if (errors.phone) {
+      setErrors(prev => {
+        const newErrors = { ...prev }
+        delete newErrors.phone
+        return newErrors
+      })
+    }
+  }
+
+  const handleCheckboxChange = (checked: boolean) => {
+    setFormData(prev => ({ ...prev, is_available_for_calls: checked }))
+  }
+
   const hasChanges =
     formData.name.trim() !== (agent.name || '').trim() ||
     formData.email.trim() !== (agent.email || '').trim() ||
@@ -2091,45 +2131,44 @@ function EditAgentModal({
               <i className="fas fa-phone text-primary mr-2"></i>
               Phone Number
             </label>
-            <input
-              type="tel"
-              value={formData.phone}
-              onChange={(e) => handleInputChange("phone", e.target.value)}
-              placeholder="9876543210"
-              maxLength={10}
-              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.phone
-                ? 'border-error focus:ring-error'
-                : 'border-neutral-300 focus:ring-success'
-                }`}
-            />
+            <div className="flex rounded-lg shadow-sm">
+              <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
+                +91
+              </span>
+              <input
+                type="tel"
+                value={extractPhoneDigits(formData.phone)}
+                onChange={handlePhoneChange}
+                className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 ${errors.phone
+                  ? 'border-error focus:ring-error focus:border-error'
+                  : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                  }`}
+                placeholder="9876543210"
+                maxLength={10}
+              />
+            </div>
+            <p className="mt-1 text-xs text-neutral-500">Enter up to 10 digits.</p>
             {errors.phone && (
               <p className="mt-1 text-xs text-error" role="alert">
                 {errors.phone}
               </p>
             )}
-            {!errors.phone && (
-              <p className="text-xs text-neutral-500 mt-1">
-                Enter 10 digits (numbers only)
-              </p>
-            )}
           </div>
 
-          <div>
-            <label className="flex items-center space-x-2">
-              <input
-                type="checkbox"
-                checked={formData.is_available_for_calls}
-                onChange={(e) => setFormData(prev => ({ ...prev, is_available_for_calls: e.target.checked }))}
-                className="rounded border-neutral-300 text-success focus:ring-success"
-              />
-              <span className="text-sm font-medium text-neutral-600">
-                <i className="fas fa-phone-alt text-primary mr-2"></i>
-                Available for Calls
-              </span>
+          <div className="flex items-center space-x-2">
+            <input
+              type="checkbox"
+              id="edit_is_available_for_calls"
+              checked={formData.is_available_for_calls}
+              onChange={(e) => handleCheckboxChange(e.target.checked)}
+              className="h-4 w-4 bg-white border-neutral-300 rounded text-primary focus:ring-primary"
+            />
+            <label htmlFor="edit_is_available_for_calls" className="text-sm text-neutral-700 select-none cursor-pointer">
+              Available for Calls
             </label>
-            <p className="text-xs text-neutral-500 mt-1">
+            <span className="text-xs text-neutral-500 block ml-6">
               Enable this agent to receive outbound calls
-            </p>
+            </span>
           </div>
 
           <OrganizationPasswordReset organization={agent} />
@@ -2165,14 +2204,15 @@ function AddAgentModal({
 }: {
   manager: CrmUserProfile
   onClose: () => void
-  onCreateAgent: (data: { name: string; email: string; password: string; phone: string; profileImage?: string | null }) => void
+  onCreateAgent: (data: { name: string; email: string; password: string; phone: string; profileImage?: string | null; can_call?: boolean }) => void
 }) {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     password: '',
     phone: '',
-    profileImage: null as string | null
+    profileImage: null as string | null,
+    can_call: false
   })
   const [loading, setLoading] = useState(false)
   const [imageError, setImageError] = useState<string | null>(null)
@@ -2299,6 +2339,10 @@ function AddAgentModal({
     }
   }
 
+  const handleCheckboxChange = (field: string, checked: boolean) => {
+    setFormData(prev => ({ ...prev, [field]: checked }))
+  }
+
   const handlePhoneChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const value = e.target.value
     // Extract only digits from the input
@@ -2399,6 +2443,7 @@ function AddAgentModal({
             )}
           </div>
 
+
           <div>
             <label className="block text-sm font-medium text-neutral-600 mb-1">
               Email
@@ -2470,6 +2515,19 @@ function AddAgentModal({
                 {errors.phone}
               </p>
             )}
+          </div>
+
+          <div className="flex items-center space-x-2">
+            <input
+              type="checkbox"
+              id="can_call"
+              checked={formData.can_call}
+              onChange={(e) => handleCheckboxChange('can_call', e.target.checked)}
+              className="h-4 w-4 bg-white border-neutral-300 rounded text-primary focus:ring-primary"
+            />
+            <label htmlFor="can_call" className="text-sm text-neutral-700 select-none cursor-pointer">
+              Available for Calls
+            </label>
           </div>
 
           <div>

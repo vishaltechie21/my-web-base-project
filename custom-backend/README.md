@@ -1,6 +1,6 @@
-# MaxPine CRM Backend Server
+# Maxpine CRM Backend Server
 
-This is a TypeScript Express.js backend server for MaxPine CRM with Google Ads integration, webhook handling, and API endpoints.
+This is a TypeScript Express.js backend server for Maxpine CRM with Google Ads integration, webhook handling, and API endpoints.
 
 ## Project Structure
 
