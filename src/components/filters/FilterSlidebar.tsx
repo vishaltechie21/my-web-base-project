@@ -804,6 +804,16 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           active: false
         },
         {
+          id: 'lead_source',
+          field: 'lead_source',
+          label: 'Deal Source',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['Website', 'Google', 'Meta', 'Manual Entry', 'Excel Import', 'Tata Tale', 'Housing'],
+          active: false
+        },
+        {
           id: 'deal_stage',
           field: 'deal_stage',
           label: 'Deal Stage',
