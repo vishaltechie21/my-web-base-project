@@ -11,7 +11,7 @@ import { FilterUtils } from '../../utils/filterUtils'
 import type { FilterGroup } from '../../types/filter'
 import { useDebounce } from '../../hooks/useDebounce'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
-import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar'
+import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import { API_BASE_URL } from '../../api'
 
 type LeadRow = Database['public']['Tables']['leads']['Row'] & {
@@ -72,6 +72,11 @@ export default function Leads() {
   const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
   const [isFilterHovered, setIsFilterHovered] = useState(false)
   const [isRefreshingHousing, setIsRefreshingHousing] = useState(false)
+  const zohoFilterPanelRef = useRef<ZohoStyleFilterPanelHandle | null>(null)
+
+  const normalizeLeadSourceLabel = (value: string) => {
+    return value === 'Housing.com' ? 'Housing' : value
+  }
 
   // Performance optimization
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
@@ -98,6 +103,18 @@ export default function Leads() {
 
   // Track whether we've already applied URL-based filters to avoid re-running effects
   const hasAppliedUrlFilters = useRef(false)
+
+  useEffect(() => {
+    if (!showZohoFilters) return
+    if (!leadSourceFilter || leadSourceFilter === 'all') return
+    zohoFilterPanelRef.current?.syncLeadSourceFilter(normalizeLeadSourceLabel(leadSourceFilter))
+  }, [showZohoFilters, leadSourceFilter])
+
+  useEffect(() => {
+    if (leadSourceFilter === 'Housing.com') {
+      setLeadSourceFilter('Housing')
+    }
+  }, [leadSourceFilter])
 
   // Handle URL parameters for organization filter
   useEffect(() => {
@@ -753,6 +770,21 @@ const { data: agentData, error: agentError } = await agentQuery.single()
   // Zoho filter handlers
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters)
+    const leadSourceZohoFilter = filters.fieldFilters.find(f => f.id === 'lead_source' && f.type === 'multiselect')
+    if (leadSourceZohoFilter && Array.isArray(leadSourceZohoFilter.value) && leadSourceZohoFilter.value.length > 0) {
+      if (leadSourceZohoFilter.value.length === 1) {
+        setLeadSourceFilter(normalizeLeadSourceLabel(String(leadSourceZohoFilter.value[0])))
+      } else if (leadSourceZohoFilter.value.length === 2) {
+        const selected = new Set((leadSourceZohoFilter.value as string[]).map(v => String(v)))
+        if (selected.has('Manual Entry') && selected.has('Excel Import')) {
+          setLeadSourceFilter('Other')
+        } else {
+          setLeadSourceFilter('all')
+        }
+      } else {
+        setLeadSourceFilter('all')
+      }
+    }
     setCurrentPage(1) // Reset to first page when filters change
     setShowZohoFilters(false) // Hide filter sidebar after applying
   }
@@ -1264,11 +1296,12 @@ const { data: agentData, error: agentError } = await agentQuery.single()
   }
 
   const handleCardClick = (source: string) => {
+    const normalizedSource = normalizeLeadSourceLabel(source)
     // Toggle filter: if clicking the same source, clear it; otherwise set it
-    if (leadSourceFilter === source) {
+    if (normalizeLeadSourceLabel(leadSourceFilter) === normalizedSource) {
       setLeadSourceFilter('all')
     } else {
-      setLeadSourceFilter(source)
+      setLeadSourceFilter(normalizedSource)
     }
   }
 
@@ -1718,6 +1751,19 @@ const { data: agentData, error: agentError } = await agentQuery.single()
     }).length
     : 0
 
+  const leadSourceSummary = useMemo(() => {
+    if (leadSourceFilter !== 'all') {
+      return normalizeLeadSourceLabel(leadSourceFilter)
+    }
+
+    const leadSourceZohoFilter = zohoFilters?.fieldFilters?.find(f => f.id === 'lead_source' && f.type === 'multiselect')
+    if (leadSourceZohoFilter && Array.isArray(leadSourceZohoFilter.value) && leadSourceZohoFilter.value.length === 1) {
+      return normalizeLeadSourceLabel(String(leadSourceZohoFilter.value[0]))
+    }
+
+    return null
+  }, [leadSourceFilter, zohoFilters])
+
   // Check if filter bar should be shown (includes status selection even if 'all')
   const shouldShowFilterBar = searchTerm || statusFilter !== '' || organizationFilter !== 'all' || leadSourceFilter !== 'all' || (advancedFilters.conditions.length > 0) || activeZohoFiltersCount > 0
 
@@ -1761,10 +1807,14 @@ const { data: agentData, error: agentError } = await agentQuery.single()
     }
 
     // Add lead source filter if active
-    if (leadSourceFilter !== 'all') {
+    const hasZohoLeadSourceFilter = Boolean(
+      zohoFilters?.fieldFilters?.some((f: FieldFilter) => f.id === 'lead_source' && f.type === 'multiselect' && Array.isArray(f.value) && f.value.length > 0)
+    )
+
+    if (leadSourceFilter !== 'all' && !hasZohoLeadSourceFilter) {
       filterDetails.push({
         name: 'Lead Source',
-        subFilters: [leadSourceFilter]
+        subFilters: [normalizeLeadSourceLabel(leadSourceFilter)]
       })
     }
 
@@ -1777,7 +1827,7 @@ const { data: agentData, error: agentError } = await agentQuery.single()
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0
           if (isActive) {
-            subFilters = f.value as string[]
+            subFilters = (f.value as string[]).map(v => (f.id === 'lead_source' ? normalizeLeadSourceLabel(String(v)) : String(v)))
           }
         } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
           isActive = Boolean(f.value.from || f.value.to)
@@ -1836,6 +1886,7 @@ const { data: agentData, error: agentError } = await agentQuery.single()
           onMouseLeave={() => setIsFilterHovered(false)}
         >
           <ZohoStyleFilterPanel
+            ref={zohoFilterPanelRef}
             entityType="leads"
             userRole={profile?.role || 'agent'}
             userId={profile?.id || ''}
@@ -2139,9 +2190,9 @@ const { data: agentData, error: agentError } = await agentQuery.single()
                             Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
                           </span>
                           <span className="text-primary font-semibold text-sm">
-                            {leadSourceFilter !== 'all' ? (
+                            {leadSourceSummary ? (
                               <>
-                                Showing {displayCountCapped} leads from <span className="font-bold">{leadSourceFilter}</span> source
+                                Showing {displayCountCapped} leads from <span className="font-bold">{leadSourceSummary}</span> source
                                 {displayCountCapped !== totalLeadsCount && (
                                   <> (filtered from {totalLeadsCount} total leads)</>
                                 )}
@@ -2252,15 +2303,7 @@ const { data: agentData, error: agentError } = await agentQuery.single()
                         : 'Get started by importing leads from your advertising platforms.'
                       }
                     </p>
-                    {!searchTerm && (statusFilter === 'all' || statusFilter === '') && profile?.role === 'organization' && (
-                      <button
-                        onClick={() => navigate('/leads/import')}
-                        className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
-                      >
-                        <i className="fas fa-file-import mr-2"></i>
-                        Import Leads
-                      </button>
-                    )}
+
                   </div>
                 ) : (
                   <>
