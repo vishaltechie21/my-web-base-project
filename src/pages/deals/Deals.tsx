@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useRef } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
@@ -8,7 +8,7 @@ import { QuotationExpiryService } from '../../services/quotationExpiryService.ts
 import Swal from 'sweetalert2'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import Tooltip from '../../components/Tooltip'
-import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar'
+import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import { formatDate } from '../../utils/dateFormat'
 import DealSourceStats from '../../components/DealSourceStats'
 
@@ -75,6 +75,7 @@ export default function Deals() {
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
   const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
   const [isFilterHovered, setIsFilterHovered] = useState(false)
+  const zohoFilterPanelRef = useRef<ZohoStyleFilterPanelHandle | null>(null)
   
   // Performance optimization
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
@@ -915,6 +916,21 @@ export default function Deals() {
     }
   }
 
+  const handleStageCardClick = (stage: string) => {
+    if (stageFilter === stage) {
+      setStageFilter('all')
+    } else {
+      setStageFilter(stage)
+    }
+    zohoFilterPanelRef.current?.syncDealStageFilter(stage)
+  }
+
+  useEffect(() => {
+    if (!showZohoFilters) return
+    if (!stageFilter || stageFilter === 'all') return
+    zohoFilterPanelRef.current?.syncDealStageFilter(stageFilter)
+  }, [showZohoFilters, stageFilter])
+
   const getStageColor = (stage: string | null) => {
     switch (stage) {
       case 'Qualified':
@@ -953,6 +969,7 @@ export default function Deals() {
           onMouseLeave={() => setIsFilterHovered(false)}
         >
           <ZohoStyleFilterPanel
+            ref={zohoFilterPanelRef}
             entityType={entityTypeForFilters as 'deals' | 'calls' | 'activities' | 'leads'}
             userRole={profile?.role || 'agent'}
             userId={profile?.id || ''}
@@ -1044,7 +1061,7 @@ export default function Deals() {
             <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-6">
               {/* Total Deals */}
               <div 
-                onClick={() => setStageFilter('all')}
+                onClick={() => handleStageCardClick('all')}
                 className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
                   stageFilter === 'all' 
                     ? 'border-2 border-primary bg-primary-50' 
@@ -1064,7 +1081,7 @@ export default function Deals() {
 
               {/* Qualified */}
               <div 
-                onClick={() => setStageFilter('Qualified')}
+                onClick={() => handleStageCardClick('Qualified')}
                 className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
                   stageFilter === 'Qualified' 
                     ? 'border-2 border-primary bg-primary-50' 
@@ -1084,7 +1101,7 @@ export default function Deals() {
 
               {/* Site Visit */}
               <div 
-                onClick={() => setStageFilter('Site Visit')}
+                onClick={() => handleStageCardClick('Site Visit')}
                 className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
                   stageFilter === 'Site Visit' 
                     ? 'border-2 border-primary bg-primary-50' 
@@ -1104,7 +1121,7 @@ export default function Deals() {
 
               {/* Quotation */}
               <div 
-                onClick={() => setStageFilter('Quotation')}
+                onClick={() => handleStageCardClick('Quotation')}
                 className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
                   stageFilter === 'Quotation' 
                     ? 'border-2 border-primary bg-primary-50' 
@@ -1124,7 +1141,7 @@ export default function Deals() {
 
               {/* Negotiation */}
               <div 
-                onClick={() => setStageFilter('Negotiation')}
+                onClick={() => handleStageCardClick('Negotiation')}
                 className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
                   stageFilter === 'Negotiation' 
                     ? 'border-2 border-primary bg-primary-50' 
@@ -1144,11 +1161,7 @@ export default function Deals() {
 
               {/* Other Deals */}
               <div 
-                onClick={() => {
-                  // For "Other Deals", we need to filter by both Closed Won and Closed Lost
-                  // Since stageFilter only supports one value, we'll use a special value
-                  setStageFilter('Other')
-                }}
+                onClick={() => handleStageCardClick('Other')}
                 className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
                   stageFilter === 'Other' 
                     ? 'border-2 border-primary bg-primary-50' 
