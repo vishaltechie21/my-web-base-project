@@ -11,7 +11,7 @@ import { FilterUtils } from '../../utils/filterUtils'
 import type { FilterGroup } from '../../types/filter'
 import { useDebounce } from '../../hooks/useDebounce'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
-import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar'
+import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import { API_BASE_URL } from '../../api'
 
 type LeadRow = Database['public']['Tables']['leads']['Row'] & {
@@ -46,6 +46,7 @@ export default function Leads() {
   // Bulk selection state
   const [selectedLeads, setSelectedLeads] = useState<Set<string>>(new Set())
   const [isBulkAssigning, setIsBulkAssigning] = useState(false)
+  const [isSelectionMode, setIsSelectionMode] = useState(false)
 
   // Agent-specific state
   const [viewMode, setViewMode] = useState<'all' | 'agent'>('all')
@@ -72,6 +73,11 @@ export default function Leads() {
   const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
   const [isFilterHovered, setIsFilterHovered] = useState(false)
   const [isRefreshingHousing, setIsRefreshingHousing] = useState(false)
+  const zohoFilterPanelRef = useRef<ZohoStyleFilterPanelHandle | null>(null)
+
+  const normalizeLeadSourceLabel = (value: string) => {
+    return value === 'Housing.com' ? 'Housing' : value
+  }
 
   // Performance optimization
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
@@ -98,6 +104,18 @@ export default function Leads() {
 
   // Track whether we've already applied URL-based filters to avoid re-running effects
   const hasAppliedUrlFilters = useRef(false)
+
+  useEffect(() => {
+    if (!showZohoFilters) return
+    if (!leadSourceFilter || leadSourceFilter === 'all') return
+    zohoFilterPanelRef.current?.syncLeadSourceFilter(normalizeLeadSourceLabel(leadSourceFilter))
+  }, [showZohoFilters, leadSourceFilter])
+
+  useEffect(() => {
+    if (leadSourceFilter === 'Housing.com') {
+      setLeadSourceFilter('Housing')
+    }
+  }, [leadSourceFilter])
 
   // Handle URL parameters for organization filter
   useEffect(() => {
@@ -126,19 +144,19 @@ export default function Leads() {
         if (agentId && (profile?.role === 'organization' || profile?.role === 'manager')) {
           // Fetch agent details
           const agentQuery = supabase
-  .from('users')
-  .select('id, name, email, role')
-  .eq('id', agentId)
+            .from('users')
+            .select('id, name, email, role')
+            .eq('id', agentId)
 
-if (profile.role === 'organization') {
-  agentQuery.eq('organization_id', profile.id)
-}
+          if (profile.role === 'organization') {
+            agentQuery.eq('organization_id', profile.id)
+          }
 
-if (profile.role === 'manager') {
-  agentQuery.eq('parent_id', profile.id)
-}
+          if (profile.role === 'manager') {
+            agentQuery.eq('parent_id', profile.id)
+          }
 
-const { data: agentData, error: agentError } = await agentQuery.single()
+          const { data: agentData, error: agentError } = await agentQuery.single()
 
           if (agentError || !agentData) {
             if (isMounted) {
@@ -753,6 +771,21 @@ const { data: agentData, error: agentError } = await agentQuery.single()
   // Zoho filter handlers
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters)
+    const leadSourceZohoFilter = filters.fieldFilters.find(f => f.id === 'lead_source' && f.type === 'multiselect')
+    if (leadSourceZohoFilter && Array.isArray(leadSourceZohoFilter.value) && leadSourceZohoFilter.value.length > 0) {
+      if (leadSourceZohoFilter.value.length === 1) {
+        setLeadSourceFilter(normalizeLeadSourceLabel(String(leadSourceZohoFilter.value[0])))
+      } else if (leadSourceZohoFilter.value.length === 2) {
+        const selected = new Set((leadSourceZohoFilter.value as string[]).map(v => String(v)))
+        if (selected.has('Manual Entry') && selected.has('Excel Import')) {
+          setLeadSourceFilter('Other')
+        } else {
+          setLeadSourceFilter('all')
+        }
+      } else {
+        setLeadSourceFilter('all')
+      }
+    }
     setCurrentPage(1) // Reset to first page when filters change
     setShowZohoFilters(false) // Hide filter sidebar after applying
   }
@@ -1264,11 +1297,12 @@ const { data: agentData, error: agentError } = await agentQuery.single()
   }
 
   const handleCardClick = (source: string) => {
+    const normalizedSource = normalizeLeadSourceLabel(source)
     // Toggle filter: if clicking the same source, clear it; otherwise set it
-    if (leadSourceFilter === source) {
+    if (normalizeLeadSourceLabel(leadSourceFilter) === normalizedSource) {
       setLeadSourceFilter('all')
     } else {
-      setLeadSourceFilter(source)
+      setLeadSourceFilter(normalizedSource)
     }
   }
 
@@ -1718,6 +1752,19 @@ const { data: agentData, error: agentError } = await agentQuery.single()
     }).length
     : 0
 
+  const leadSourceSummary = useMemo(() => {
+    if (leadSourceFilter !== 'all') {
+      return normalizeLeadSourceLabel(leadSourceFilter)
+    }
+
+    const leadSourceZohoFilter = zohoFilters?.fieldFilters?.find(f => f.id === 'lead_source' && f.type === 'multiselect')
+    if (leadSourceZohoFilter && Array.isArray(leadSourceZohoFilter.value) && leadSourceZohoFilter.value.length === 1) {
+      return normalizeLeadSourceLabel(String(leadSourceZohoFilter.value[0]))
+    }
+
+    return null
+  }, [leadSourceFilter, zohoFilters])
+
   // Check if filter bar should be shown (includes status selection even if 'all')
   const shouldShowFilterBar = searchTerm || statusFilter !== '' || organizationFilter !== 'all' || leadSourceFilter !== 'all' || (advancedFilters.conditions.length > 0) || activeZohoFiltersCount > 0
 
@@ -1727,9 +1774,14 @@ const { data: agentData, error: agentError } = await agentQuery.single()
 
   // Get detailed active filter information for display
   interface FilterDetail {
+    key: string
+    kind: 'search' | 'status' | 'organization' | 'lead_source_basic' | 'zoho'
     name: string
     subFilters?: string[]
+    rawSubFilters?: string[]
     operator?: 'include' | 'exclude'
+    zohoFilterId?: string
+    zohoFilterType?: FieldFilter['type']
   }
 
   const activeFilterDetails = useMemo(() => {
@@ -1738,6 +1790,8 @@ const { data: agentData, error: agentError } = await agentQuery.single()
     // Add search term if active
     if (searchTerm && searchTerm.trim()) {
       filterDetails.push({
+        key: 'search',
+        kind: 'search',
         name: 'Search',
         subFilters: [searchTerm.trim()]
       })
@@ -1746,6 +1800,8 @@ const { data: agentData, error: agentError } = await agentQuery.single()
     // Add status filter if active
     if (statusFilter && statusFilter !== '' && statusFilter !== 'all') {
       filterDetails.push({
+        key: 'status',
+        kind: 'status',
         name: 'Status',
         subFilters: [statusFilter]
       })
@@ -1755,16 +1811,24 @@ const { data: agentData, error: agentError } = await agentQuery.single()
     if (organizationFilter !== 'all') {
       const orgName = organizations.find(org => org.id === organizationFilter)?.name || organizationFilter
       filterDetails.push({
+        key: 'organization',
+        kind: 'organization',
         name: 'Organization',
         subFilters: [orgName]
       })
     }
 
     // Add lead source filter if active
-    if (leadSourceFilter !== 'all') {
+    const hasZohoLeadSourceFilter = Boolean(
+      zohoFilters?.fieldFilters?.some((f: FieldFilter) => f.id === 'lead_source' && f.type === 'multiselect' && Array.isArray(f.value) && f.value.length > 0)
+    )
+
+    if (leadSourceFilter !== 'all' && !hasZohoLeadSourceFilter) {
       filterDetails.push({
+        key: 'lead_source_basic',
+        kind: 'lead_source_basic',
         name: 'Lead Source',
-        subFilters: [leadSourceFilter]
+        subFilters: [normalizeLeadSourceLabel(leadSourceFilter)]
       })
     }
 
@@ -1773,46 +1837,60 @@ const { data: agentData, error: agentError } = await agentQuery.single()
       zohoFilters.fieldFilters.forEach((f: FieldFilter) => {
         let isActive = false
         let subFilters: string[] = []
+        let rawSubFilters: string[] = []
 
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0
           if (isActive) {
-            subFilters = f.value as string[]
+            rawSubFilters = (f.value as string[]).map(v => String(v))
+            subFilters = rawSubFilters.map(v => (f.id === 'lead_source' ? normalizeLeadSourceLabel(v) : v))
           }
         } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
           isActive = Boolean(f.value.from || f.value.to)
           if (isActive) {
             const dateParts: string[] = []
+            const rawDateParts: string[] = []
             if (f.value.from) {
               dateParts.push(`From: ${f.value.from}`)
+              rawDateParts.push('from')
             }
             if (f.value.to) {
               dateParts.push(`To: ${f.value.to}`)
+              rawDateParts.push('to')
             }
             subFilters = dateParts
+            rawSubFilters = rawDateParts
           }
         } else if (f.type === 'number') {
           isActive = typeof f.value === 'number' && f.value > 0
           if (isActive && f.value !== null) {
             subFilters = [f.value.toString()]
+            rawSubFilters = [f.value.toString()]
           }
         } else if (f.type === 'date') {
           isActive = Boolean(f.value)
           if (isActive && typeof f.value === 'string') {
             subFilters = [f.value]
+            rawSubFilters = [f.value]
           }
         } else {
           isActive = Boolean(f.value)
           if (isActive && typeof f.value === 'string') {
             subFilters = [f.value]
+            rawSubFilters = [f.value]
           }
         }
 
         if (isActive) {
           filterDetails.push({
+            key: `zoho:${f.id}:${f.operator}:${f.type}`,
+            kind: 'zoho',
             name: f.label,
             subFilters: subFilters.length > 0 ? subFilters : undefined,
-            operator: f.operator
+            rawSubFilters: rawSubFilters.length > 0 ? rawSubFilters : undefined,
+            operator: f.operator,
+            zohoFilterId: f.id,
+            zohoFilterType: f.type
           })
         }
       })
@@ -1826,6 +1904,83 @@ const { data: agentData, error: agentError } = await agentQuery.single()
     return activeFilterDetails.map(f => f.name)
   }, [activeFilterDetails])
 
+  const getLeadSourceFilterFromZoho = (fieldFilters: FieldFilter[]): string => {
+    const leadSourceZohoFilter = fieldFilters.find(f => f.id === 'lead_source' && f.type === 'multiselect')
+    if (leadSourceZohoFilter && Array.isArray(leadSourceZohoFilter.value) && leadSourceZohoFilter.value.length > 0) {
+      if (leadSourceZohoFilter.value.length === 1) {
+        return normalizeLeadSourceLabel(String(leadSourceZohoFilter.value[0]))
+      }
+      if (leadSourceZohoFilter.value.length === 2) {
+        const selected = new Set((leadSourceZohoFilter.value as string[]).map(v => String(v)))
+        if (selected.has('Manual Entry') && selected.has('Excel Import')) {
+          return 'Other'
+        }
+      }
+    }
+    return 'all'
+  }
+
+  const handleRemoveSingleFilter = (filter: FilterDetail, rawValue?: string) => {
+    if (filter.kind === 'search') {
+      setSearchTerm('')
+      return
+    }
+    if (filter.kind === 'status') {
+      setStatusFilter('')
+      return
+    }
+    if (filter.kind === 'organization') {
+      setOrganizationFilter('all')
+      return
+    }
+    if (filter.kind === 'lead_source_basic') {
+      setLeadSourceFilter('all')
+      return
+    }
+
+    if (filter.kind !== 'zoho' || !filter.zohoFilterId || !filter.zohoFilterType) return
+
+    setZohoFilters(prev => {
+      if (!prev) return prev
+      const nextFieldFilters = prev.fieldFilters.map(f => {
+        if (f.id !== filter.zohoFilterId) return f
+        if (filter.operator && f.operator !== filter.operator) return f
+        if (f.type !== filter.zohoFilterType) return f
+
+        if (f.type === 'multiselect') {
+          const current = Array.isArray(f.value) ? (f.value as string[]).map(v => String(v)) : []
+          const nextValues = rawValue ? current.filter(v => v !== rawValue) : []
+          return { ...f, value: nextValues, active: nextValues.length > 0 }
+        }
+
+        if (f.type === 'daterange') {
+          const current = (f.value && typeof f.value === 'object') ? (f.value as { from?: string; to?: string }) : { from: '', to: '' }
+          if (rawValue === 'from') {
+            const nextValue = { ...current, from: '' }
+            return { ...f, value: nextValue, active: Boolean(nextValue.to) }
+          }
+          if (rawValue === 'to') {
+            const nextValue = { ...current, to: '' }
+            return { ...f, value: nextValue, active: Boolean(nextValue.from) }
+          }
+          return { ...f, value: { from: '', to: '' }, active: false }
+        }
+
+        if (f.type === 'number') {
+          return { ...f, value: 0, active: false }
+        }
+
+        return { ...f, value: '', active: false }
+      })
+
+      if (filter.zohoFilterId === 'lead_source') {
+        setLeadSourceFilter(getLeadSourceFilterFromZoho(nextFieldFilters))
+      }
+
+      return { ...prev, fieldFilters: nextFieldFilters }
+    })
+  }
+
   return (
     <div className="flex w-full min-h-0 overflow-x-hidden">
       {/* Filter Sidebar */}
@@ -1836,6 +1991,7 @@ const { data: agentData, error: agentError } = await agentQuery.single()
           onMouseLeave={() => setIsFilterHovered(false)}
         >
           <ZohoStyleFilterPanel
+            ref={zohoFilterPanelRef}
             entityType="leads"
             userRole={profile?.role || 'agent'}
             userId={profile?.id || ''}
@@ -2070,27 +2226,61 @@ const { data: agentData, error: agentError } = await agentQuery.single()
               </div>
 
               {/* Bulk Action Bar */}
-              {selectedLeads.size > 0 && (
-                <div className="bg-primary-light border border-primary-light rounded-lg p-4 mb-6">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-4">
-                      <span className="text-primary-dark font-semibold">
+              {selectedLeads.size > 0 && profile?.role === 'administrator' && (
+                <div className="mb-6">
+                  <div
+                    className="
+        flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4
+        rounded-xl px-6 py-4
+        bg-gradient-to-r from-[#4f7cc4] to-[#3b6fc1]
+        shadow-lg border border-[#3a67b1]
+      "
+                  >
+                    {/* Left: Selected Info */}
+                    <div className="flex items-center gap-3 text-white">
+                      <div className="w-9 h-9 rounded-lg bg-white/20 flex items-center justify-center">
+                        <i className="fas fa-check-square text-white"></i>
+                      </div>
+                      <span className="font-semibold text-sm sm:text-base">
                         {selectedLeads.size} lead{selectedLeads.size !== 1 ? 's' : ''} selected
                       </span>
+                    </div>
+
+                    {/* Right: Actions */}
+                    <div className="flex items-center gap-3 flex-wrap justify-end">
+                      {/* Clear Selection */}
                       <button
-                        onClick={() => setSelectedLeads(new Set())}
-                        className="text-primary-dark hover:text-primary text-sm underline"
+                        onClick={() => {
+                          setSelectedLeads(new Set())
+                          setIsSelectionMode(false)
+                        }}
+                        className="
+            inline-flex items-center gap-2
+            bg-yellow-400 hover:bg-yellow-500
+            text-white text-sm font-semibold
+            px-4 py-2 rounded-lg
+            transition-all duration-200
+            shadow-sm hover:shadow-md
+          "
                       >
+                        <i className="fas fa-undo-alt text-xs"></i>
                         Clear Selection
                       </button>
-                    </div>
-                    <div className="flex items-center space-x-3">
+
+                      {/* Delete Selected (Admin only) */}
                       {profile?.role === 'administrator' && (
                         <button
                           onClick={handleBulkDelete}
-                          className="bg-error text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-error-dark transition-colors duration-200"
+                          className="
+              inline-flex items-center gap-2
+              bg-red-600 hover:bg-red-700
+              text-white text-sm font-semibold
+              px-4 py-2 rounded-lg
+              transition-all duration-200
+              shadow-sm hover:shadow-md
+            "
                         >
-                          <i className="fas fa-trash-alt mr-2"></i>
+                          <i className="fas fa-trash-alt text-sm"></i>
                           Delete Selected
                         </button>
                       )}
@@ -2139,9 +2329,9 @@ const { data: agentData, error: agentError } = await agentQuery.single()
                             Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
                           </span>
                           <span className="text-primary font-semibold text-sm">
-                            {leadSourceFilter !== 'all' ? (
+                            {leadSourceSummary ? (
                               <>
-                                Showing {displayCountCapped} leads from <span className="font-bold">{leadSourceFilter}</span> source
+                                Showing {displayCountCapped} leads from <span className="font-bold">{leadSourceSummary}</span> source
                                 {displayCountCapped !== totalLeadsCount && (
                                   <> (filtered from {totalLeadsCount} total leads)</>
                                 )}
@@ -2156,8 +2346,8 @@ const { data: agentData, error: agentError } = await agentQuery.single()
                       {/* Detailed Filter Information */}
                       {activeFilterDetails.length > 0 && (
                         <div className="ml-11 mt-2 space-y-2">
-                          {activeFilterDetails.map((filter, index) => (
-                            <div key={index} className="bg-white/60 rounded-md p-2 border border-primary/20">
+                          {activeFilterDetails.map((filter) => (
+                            <div key={filter.key} className="bg-white/60 rounded-md p-2 border border-primary/20">
                               <div className="flex items-start gap-2">
                                 <span className="text-primary font-semibold text-xs flex-shrink-0">
                                   {filter.name}
@@ -2178,6 +2368,18 @@ const { data: agentData, error: agentError } = await agentQuery.single()
                                         className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
                                       >
                                         {subFilter}
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.preventDefault()
+                                            e.stopPropagation()
+                                            handleRemoveSingleFilter(filter, filter.rawSubFilters?.[subIndex] ?? subFilter)
+                                          }}
+                                          className="ml-1.5 text-primary/80 hover:text-primary transition-colors duration-200 cursor-pointer"
+                                          aria-label={`Remove ${filter.name} filter`}
+                                        >
+                                          <i className="fas fa-times text-[10px]"></i>
+                                        </button>
                                       </span>
                                     ))}
                                   </div>
@@ -2252,15 +2454,7 @@ const { data: agentData, error: agentError } = await agentQuery.single()
                         : 'Get started by importing leads from your advertising platforms.'
                       }
                     </p>
-                    {!searchTerm && (statusFilter === 'all' || statusFilter === '') && profile?.role === 'organization' && (
-                      <button
-                        onClick={() => navigate('/leads/import')}
-                        className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
-                      >
-                        <i className="fas fa-file-import mr-2"></i>
-                        Import Leads
-                      </button>
-                    )}
+
                   </div>
                 ) : (
                   <>
@@ -2277,25 +2471,103 @@ const { data: agentData, error: agentError } = await agentQuery.single()
                             )}
                           </p>
                         </div>
-                        <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
-                          <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
-                            <i className="fas fa-list-ul text-primary"></i>
-                            Show:
-                          </label>
-                          <select
-                            value={itemsPerPage}
-                            onChange={(e) => {
-                              setItemsPerPage(Number(e.target.value))
-                              handlePageChange(1)
-                            }}
-                            disabled={isPaginating}
-                            className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            <option value={10}>10 items</option>
-                            <option value={20}>20 items</option>
-                            <option value={50}>50 items</option>
-                            <option value={100}>100 items</option>
-                          </select>
+
+                        <div className='flex flex-row items-center '>
+
+                          {profile?.role === 'administrator' && (
+                          <div className="relative flex items-center border border-gray-300 rounded-md">
+                            {/* Select Toggle Button */}
+                            <button
+                              onClick={() => setIsSelectionMode(!isSelectionMode)}
+                              className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md transition-all duration-200 ${isSelectionMode
+                                  ? 'bg-primary/10 text-primary'
+                                  : 'bg-white text-neutral-700 hover:bg-neutral-50'
+                                }
+    `}
+                              title="Select rows"
+                            >
+                              {/* Square checkbox icon (like screenshot) */}
+                              <span
+                                className={`inline-flex items-center justify-center w-4 h-4 rounded-sm border ${isSelectionMode
+                                    ? 'bg-primary border-primary'
+                                    : 'border-neutral-400'
+                                  }
+      `}
+                              >
+                                {isSelectionMode && (
+                                  <i className="fas fa-check text-white text-[10px]" />
+                                )}
+                              </span>
+
+                              <span>Select</span>
+
+                              {/* Selected count */}
+                              {selectedLeads.size > 0 && (
+                                <span className="ml-1 text-xs font-semibold text-primary">
+                                  ({selectedLeads.size})
+                                </span>
+                              )}
+                            </button>
+
+                            {/* Dropdown */}
+                            {isSelectionMode && (
+                              <div
+                                className="absolute left-0 top-full mt-1 w-56 bg-white border border-neutral-200 rounded-md shadow-lg z-50"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <button
+                                  onClick={() => {
+                                    const pageIds = paginatedRows.map(row => row.id)
+                                    setSelectedLeads(prev => new Set([...prev, ...pageIds]))
+                                  }}
+                                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/10"
+                                >
+                                  <i className="fas fa-check-circle text-success" />
+                                  Select all on page
+                                </button>
+
+                                <button
+                                  onClick={() => {
+                                    setSelectedLeads(new Set())
+                                    setIsSelectionMode(false)
+                                  }}
+                                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-error hover:bg-error/10 border-t border-neutral-200"
+                                >
+                                  <i className="fas fa-times-circle" />
+                                  Clear selection
+                                </button>
+
+                                {selectedLeads.size > 0 && (
+                                  <div className="px-4 py-2 text-xs text-neutral-500 border-t bg-neutral-50">
+                                    Selection active
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                          )}
+
+
+                          <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
+                            <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
+                              <i className="fas fa-list-ul text-primary"></i>
+                              Show:
+                            </label>
+                            <select
+                              value={itemsPerPage}
+                              onChange={(e) => {
+                                setItemsPerPage(Number(e.target.value))
+                                handlePageChange(1)
+                              }}
+                              disabled={isPaginating}
+                              className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              <option value={10}>10 items</option>
+                              <option value={20}>20 items</option>
+                              <option value={50}>50 items</option>
+                              <option value={100}>100 items</option>
+                            </select>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -2306,13 +2578,19 @@ const { data: agentData, error: agentError } = await agentQuery.single()
                         <thead className="bg-neutral-50">
                           <tr>
                             {profile?.role === 'administrator' && (
-                              <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider w-10">
-                                <input
-                                  type="checkbox"
-                                  className="rounded border-neutral-300 text-primary focus:ring-primary h-4 w-4"
-                                  checked={paginatedRows.length > 0 && paginatedRows.every(row => selectedLeads.has(row.id))}
-                                  onChange={handleSelectAllLeads}
-                                />
+                              <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider w-16">
+
+
+                                {/* Checkbox - Show when selection mode is active */}
+                                {isSelectionMode && (
+                                  <input
+                                    type="checkbox"
+                                    className="rounded border-neutral-300 text-primary focus:ring-primary h-4 w-4 mt-2"
+                                    checked={paginatedRows.length > 0 && paginatedRows.every(row => selectedLeads.has(row.id))}
+                                    onChange={handleSelectAllLeads}
+                                    title="Select/Deselect all on this page"
+                                  />
+                                )}
                               </th>
                             )}
                             <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px]">
@@ -2376,7 +2654,7 @@ const { data: agentData, error: agentError } = await agentQuery.single()
                               className="hover:bg-neutral-50 transition-all duration-200 cursor-pointer min-h-[60px]"
                               onClick={() => handleRowClick(row.id)}
                             >
-                              {profile?.role === 'administrator' && (
+                              {profile?.role === 'administrator' && isSelectionMode && (
                                 <td className="px-3 py-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                                   <input
                                     type="checkbox"
@@ -2385,6 +2663,9 @@ const { data: agentData, error: agentError } = await agentQuery.single()
                                     onChange={() => handleSelectLead(row.id)}
                                   />
                                 </td>
+                              )}
+                              {profile?.role === 'administrator' && !isSelectionMode && (
+                                <td className="px-3 py-4 whitespace-nowrap"></td>
                               )}
                               <td className="px-3 py-4 whitespace-nowrap">
                                 <div className="flex items-center">
