@@ -46,6 +46,7 @@ export default function Leads() {
   // Bulk selection state
   const [selectedLeads, setSelectedLeads] = useState<Set<string>>(new Set())
   const [isBulkAssigning, setIsBulkAssigning] = useState(false)
+  const [isSelectionMode, setIsSelectionMode] = useState(false)
 
   // Agent-specific state
   const [viewMode, setViewMode] = useState<'all' | 'agent'>('all')
@@ -99,6 +100,7 @@ export default function Leads() {
   // Track whether we've already applied URL-based filters to avoid re-running effects
   const hasAppliedUrlFilters = useRef(false)
 
+
   // Handle URL parameters for organization filter
   useEffect(() => {
     if (hasAppliedUrlFilters.current) {
@@ -126,19 +128,19 @@ export default function Leads() {
         if (agentId && (profile?.role === 'organization' || profile?.role === 'manager')) {
           // Fetch agent details
           const agentQuery = supabase
-  .from('users')
-  .select('id, name, email, role')
-  .eq('id', agentId)
+            .from('users')
+            .select('id, name, email, role')
+            .eq('id', agentId)
 
-if (profile.role === 'organization') {
-  agentQuery.eq('organization_id', profile.id)
-}
+          if (profile.role === 'organization') {
+            agentQuery.eq('organization_id', profile.id)
+          }
 
-if (profile.role === 'manager') {
-  agentQuery.eq('parent_id', profile.id)
-}
+          if (profile.role === 'manager') {
+            agentQuery.eq('parent_id', profile.id)
+          }
 
-const { data: agentData, error: agentError } = await agentQuery.single()
+          const { data: agentData, error: agentError } = await agentQuery.single()
 
           if (agentError || !agentData) {
             if (isMounted) {
@@ -2071,26 +2073,60 @@ const { data: agentData, error: agentError } = await agentQuery.single()
 
               {/* Bulk Action Bar */}
               {selectedLeads.size > 0 && (
-                <div className="bg-primary-light border border-primary-light rounded-lg p-4 mb-6">
-                  <div className="flex items-center justify-between">
-                    <div className="flex items-center space-x-4">
-                      <span className="text-primary-dark font-semibold">
+                <div className="mb-6">
+                  <div
+                    className="
+        flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4
+        rounded-xl px-6 py-4
+        bg-gradient-to-r from-[#4f7cc4] to-[#3b6fc1]
+        shadow-lg border border-[#3a67b1]
+      "
+                  >
+                    {/* Left: Selected Info */}
+                    <div className="flex items-center gap-3 text-white">
+                      <div className="w-9 h-9 rounded-lg bg-white/20 flex items-center justify-center">
+                        <i className="fas fa-check-square text-white"></i>
+                      </div>
+                      <span className="font-semibold text-sm sm:text-base">
                         {selectedLeads.size} lead{selectedLeads.size !== 1 ? 's' : ''} selected
                       </span>
+                    </div>
+
+                    {/* Right: Actions */}
+                    <div className="flex items-center gap-3 flex-wrap justify-end">
+                      {/* Clear Selection */}
                       <button
-                        onClick={() => setSelectedLeads(new Set())}
-                        className="text-primary-dark hover:text-primary text-sm underline"
+                        onClick={() => {
+                          setSelectedLeads(new Set())
+                          setIsSelectionMode(false)
+                        }}
+                        className="
+            inline-flex items-center gap-2
+            bg-yellow-400 hover:bg-yellow-500
+            text-white text-sm font-semibold
+            px-4 py-2 rounded-lg
+            transition-all duration-200
+            shadow-sm hover:shadow-md
+          "
                       >
+                        <i className="fas fa-undo-alt text-xs"></i>
                         Clear Selection
                       </button>
-                    </div>
-                    <div className="flex items-center space-x-3">
+
+                      {/* Delete Selected (Admin only) */}
                       {profile?.role === 'administrator' && (
                         <button
                           onClick={handleBulkDelete}
-                          className="bg-error text-white px-4 py-2 rounded-lg text-sm font-semibold hover:bg-error-dark transition-colors duration-200"
+                          className="
+              inline-flex items-center gap-2
+              bg-red-600 hover:bg-red-700
+              text-white text-sm font-semibold
+              px-4 py-2 rounded-lg
+              transition-all duration-200
+              shadow-sm hover:shadow-md
+            "
                         >
-                          <i className="fas fa-trash-alt mr-2"></i>
+                          <i className="fas fa-trash-alt text-sm"></i>
                           Delete Selected
                         </button>
                       )}
@@ -2277,25 +2313,107 @@ const { data: agentData, error: agentError } = await agentQuery.single()
                             )}
                           </p>
                         </div>
-                        <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
-                          <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
-                            <i className="fas fa-list-ul text-primary"></i>
-                            Show:
-                          </label>
-                          <select
-                            value={itemsPerPage}
-                            onChange={(e) => {
-                              setItemsPerPage(Number(e.target.value))
-                              handlePageChange(1)
-                            }}
-                            disabled={isPaginating}
-                            className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                          >
-                            <option value={10}>10 items</option>
-                            <option value={20}>20 items</option>
-                            <option value={50}>50 items</option>
-                            <option value={100}>100 items</option>
-                          </select>
+
+                        <div className='flex flex-row items-center '>
+
+
+                          <div className="relative flex items-center border border-gray-300 rounded-md">
+                            {/* Select Toggle Button */}
+                            <button
+                              onClick={() => setIsSelectionMode(!isSelectionMode)}
+                              className={`
+      inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md
+      transition-all duration-200
+      ${isSelectionMode
+                                  ? 'bg-primary/10 text-primary'
+                                  : 'bg-white text-neutral-700 hover:bg-neutral-50'
+                                }
+    `}
+                              title="Select rows"
+                            >
+                              {/* Square checkbox icon (like screenshot) */}
+                              <span
+                                className={`
+        inline-flex items-center justify-center w-4 h-4 rounded-sm border
+        ${isSelectionMode
+                                    ? 'bg-primary border-primary'
+                                    : 'border-neutral-400'
+                                  }
+      `}
+                              >
+                                {isSelectionMode && (
+                                  <i className="fas fa-check text-white text-[10px]" />
+                                )}
+                              </span>
+
+                              <span>Select</span>
+
+                              {/* Selected count */}
+                              {selectedLeads.size > 0 && (
+                                <span className="ml-1 text-xs font-semibold text-primary">
+                                  ({selectedLeads.size})
+                                </span>
+                              )}
+                            </button>
+
+                            {/* Dropdown */}
+                            {isSelectionMode && (
+                              <div
+                                className="absolute left-0 top-full mt-1 w-56 bg-white border border-neutral-200 rounded-md shadow-lg z-50"
+                                onClick={(e) => e.stopPropagation()}
+                              >
+                                <button
+                                  onClick={() => {
+                                    const pageIds = paginatedRows.map(row => row.id)
+                                    setSelectedLeads(prev => new Set([...prev, ...pageIds]))
+                                  }}
+                                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/10"
+                                >
+                                  <i className="fas fa-check-circle text-success" />
+                                  Select all on page
+                                </button>
+
+                                <button
+                                  onClick={() => {
+                                    setSelectedLeads(new Set())
+                                    setIsSelectionMode(false)
+                                  }}
+                                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-error hover:bg-error/10 border-t border-neutral-200"
+                                >
+                                  <i className="fas fa-times-circle" />
+                                  Clear selection
+                                </button>
+
+                                {selectedLeads.size > 0 && (
+                                  <div className="px-4 py-2 text-xs text-neutral-500 border-t bg-neutral-50">
+                                    Selection active
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+
+
+                          <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
+                            <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
+                              <i className="fas fa-list-ul text-primary"></i>
+                              Show:
+                            </label>
+                            <select
+                              value={itemsPerPage}
+                              onChange={(e) => {
+                                setItemsPerPage(Number(e.target.value))
+                                handlePageChange(1)
+                              }}
+                              disabled={isPaginating}
+                              className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                            >
+                              <option value={10}>10 items</option>
+                              <option value={20}>20 items</option>
+                              <option value={50}>50 items</option>
+                              <option value={100}>100 items</option>
+                            </select>
+                          </div>
                         </div>
                       </div>
                     </div>
@@ -2306,13 +2424,19 @@ const { data: agentData, error: agentError } = await agentQuery.single()
                         <thead className="bg-neutral-50">
                           <tr>
                             {profile?.role === 'administrator' && (
-                              <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider w-10">
-                                <input
-                                  type="checkbox"
-                                  className="rounded border-neutral-300 text-primary focus:ring-primary h-4 w-4"
-                                  checked={paginatedRows.length > 0 && paginatedRows.every(row => selectedLeads.has(row.id))}
-                                  onChange={handleSelectAllLeads}
-                                />
+                              <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider w-16">
+
+
+                                {/* Checkbox - Show when selection mode is active */}
+                                {isSelectionMode && (
+                                  <input
+                                    type="checkbox"
+                                    className="rounded border-neutral-300 text-primary focus:ring-primary h-4 w-4 mt-2"
+                                    checked={paginatedRows.length > 0 && paginatedRows.every(row => selectedLeads.has(row.id))}
+                                    onChange={handleSelectAllLeads}
+                                    title="Select/Deselect all on this page"
+                                  />
+                                )}
                               </th>
                             )}
                             <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px]">
@@ -2376,7 +2500,7 @@ const { data: agentData, error: agentError } = await agentQuery.single()
                               className="hover:bg-neutral-50 transition-all duration-200 cursor-pointer min-h-[60px]"
                               onClick={() => handleRowClick(row.id)}
                             >
-                              {profile?.role === 'administrator' && (
+                              {profile?.role === 'administrator' && isSelectionMode && (
                                 <td className="px-3 py-4 whitespace-nowrap" onClick={(e) => e.stopPropagation()}>
                                   <input
                                     type="checkbox"
@@ -2385,6 +2509,9 @@ const { data: agentData, error: agentError } = await agentQuery.single()
                                     onChange={() => handleSelectLead(row.id)}
                                   />
                                 </td>
+                              )}
+                              {profile?.role === 'administrator' && !isSelectionMode && (
+                                <td className="px-3 py-4 whitespace-nowrap"></td>
                               )}
                               <td className="px-3 py-4 whitespace-nowrap">
                                 <div className="flex items-center">
