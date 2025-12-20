@@ -11,7 +11,7 @@ import { FilterUtils } from '../../utils/filterUtils'
 import type { FilterGroup } from '../../types/filter'
 import { useDebounce } from '../../hooks/useDebounce'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
-import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar'
+import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import { API_BASE_URL } from '../../api'
 
 type LeadRow = Database['public']['Tables']['leads']['Row'] & {
@@ -73,6 +73,11 @@ export default function Leads() {
   const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
   const [isFilterHovered, setIsFilterHovered] = useState(false)
   const [isRefreshingHousing, setIsRefreshingHousing] = useState(false)
+  const zohoFilterPanelRef = useRef<ZohoStyleFilterPanelHandle | null>(null)
+
+  const normalizeLeadSourceLabel = (value: string) => {
+    return value === 'Housing.com' ? 'Housing' : value
+  }
 
   // Performance optimization
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
@@ -100,6 +105,17 @@ export default function Leads() {
   // Track whether we've already applied URL-based filters to avoid re-running effects
   const hasAppliedUrlFilters = useRef(false)
 
+  useEffect(() => {
+    if (!showZohoFilters) return
+    if (!leadSourceFilter || leadSourceFilter === 'all') return
+    zohoFilterPanelRef.current?.syncLeadSourceFilter(normalizeLeadSourceLabel(leadSourceFilter))
+  }, [showZohoFilters, leadSourceFilter])
+
+  useEffect(() => {
+    if (leadSourceFilter === 'Housing.com') {
+      setLeadSourceFilter('Housing')
+    }
+  }, [leadSourceFilter])
 
   // Handle URL parameters for organization filter
   useEffect(() => {
@@ -755,6 +771,21 @@ export default function Leads() {
   // Zoho filter handlers
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters)
+    const leadSourceZohoFilter = filters.fieldFilters.find(f => f.id === 'lead_source' && f.type === 'multiselect')
+    if (leadSourceZohoFilter && Array.isArray(leadSourceZohoFilter.value) && leadSourceZohoFilter.value.length > 0) {
+      if (leadSourceZohoFilter.value.length === 1) {
+        setLeadSourceFilter(normalizeLeadSourceLabel(String(leadSourceZohoFilter.value[0])))
+      } else if (leadSourceZohoFilter.value.length === 2) {
+        const selected = new Set((leadSourceZohoFilter.value as string[]).map(v => String(v)))
+        if (selected.has('Manual Entry') && selected.has('Excel Import')) {
+          setLeadSourceFilter('Other')
+        } else {
+          setLeadSourceFilter('all')
+        }
+      } else {
+        setLeadSourceFilter('all')
+      }
+    }
     setCurrentPage(1) // Reset to first page when filters change
     setShowZohoFilters(false) // Hide filter sidebar after applying
   }
@@ -1266,11 +1297,12 @@ export default function Leads() {
   }
 
   const handleCardClick = (source: string) => {
+    const normalizedSource = normalizeLeadSourceLabel(source)
     // Toggle filter: if clicking the same source, clear it; otherwise set it
-    if (leadSourceFilter === source) {
+    if (normalizeLeadSourceLabel(leadSourceFilter) === normalizedSource) {
       setLeadSourceFilter('all')
     } else {
-      setLeadSourceFilter(source)
+      setLeadSourceFilter(normalizedSource)
     }
   }
 
@@ -1720,6 +1752,19 @@ export default function Leads() {
     }).length
     : 0
 
+  const leadSourceSummary = useMemo(() => {
+    if (leadSourceFilter !== 'all') {
+      return normalizeLeadSourceLabel(leadSourceFilter)
+    }
+
+    const leadSourceZohoFilter = zohoFilters?.fieldFilters?.find(f => f.id === 'lead_source' && f.type === 'multiselect')
+    if (leadSourceZohoFilter && Array.isArray(leadSourceZohoFilter.value) && leadSourceZohoFilter.value.length === 1) {
+      return normalizeLeadSourceLabel(String(leadSourceZohoFilter.value[0]))
+    }
+
+    return null
+  }, [leadSourceFilter, zohoFilters])
+
   // Check if filter bar should be shown (includes status selection even if 'all')
   const shouldShowFilterBar = searchTerm || statusFilter !== '' || organizationFilter !== 'all' || leadSourceFilter !== 'all' || (advancedFilters.conditions.length > 0) || activeZohoFiltersCount > 0
 
@@ -1729,9 +1774,14 @@ export default function Leads() {
 
   // Get detailed active filter information for display
   interface FilterDetail {
+    key: string
+    kind: 'search' | 'status' | 'organization' | 'lead_source_basic' | 'zoho'
     name: string
     subFilters?: string[]
+    rawSubFilters?: string[]
     operator?: 'include' | 'exclude'
+    zohoFilterId?: string
+    zohoFilterType?: FieldFilter['type']
   }
 
   const activeFilterDetails = useMemo(() => {
@@ -1740,6 +1790,8 @@ export default function Leads() {
     // Add search term if active
     if (searchTerm && searchTerm.trim()) {
       filterDetails.push({
+        key: 'search',
+        kind: 'search',
         name: 'Search',
         subFilters: [searchTerm.trim()]
       })
@@ -1748,6 +1800,8 @@ export default function Leads() {
     // Add status filter if active
     if (statusFilter && statusFilter !== '' && statusFilter !== 'all') {
       filterDetails.push({
+        key: 'status',
+        kind: 'status',
         name: 'Status',
         subFilters: [statusFilter]
       })
@@ -1757,16 +1811,24 @@ export default function Leads() {
     if (organizationFilter !== 'all') {
       const orgName = organizations.find(org => org.id === organizationFilter)?.name || organizationFilter
       filterDetails.push({
+        key: 'organization',
+        kind: 'organization',
         name: 'Organization',
         subFilters: [orgName]
       })
     }
 
     // Add lead source filter if active
-    if (leadSourceFilter !== 'all') {
+    const hasZohoLeadSourceFilter = Boolean(
+      zohoFilters?.fieldFilters?.some((f: FieldFilter) => f.id === 'lead_source' && f.type === 'multiselect' && Array.isArray(f.value) && f.value.length > 0)
+    )
+
+    if (leadSourceFilter !== 'all' && !hasZohoLeadSourceFilter) {
       filterDetails.push({
+        key: 'lead_source_basic',
+        kind: 'lead_source_basic',
         name: 'Lead Source',
-        subFilters: [leadSourceFilter]
+        subFilters: [normalizeLeadSourceLabel(leadSourceFilter)]
       })
     }
 
@@ -1775,46 +1837,60 @@ export default function Leads() {
       zohoFilters.fieldFilters.forEach((f: FieldFilter) => {
         let isActive = false
         let subFilters: string[] = []
+        let rawSubFilters: string[] = []
 
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0
           if (isActive) {
-            subFilters = f.value as string[]
+            rawSubFilters = (f.value as string[]).map(v => String(v))
+            subFilters = rawSubFilters.map(v => (f.id === 'lead_source' ? normalizeLeadSourceLabel(v) : v))
           }
         } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
           isActive = Boolean(f.value.from || f.value.to)
           if (isActive) {
             const dateParts: string[] = []
+            const rawDateParts: string[] = []
             if (f.value.from) {
               dateParts.push(`From: ${f.value.from}`)
+              rawDateParts.push('from')
             }
             if (f.value.to) {
               dateParts.push(`To: ${f.value.to}`)
+              rawDateParts.push('to')
             }
             subFilters = dateParts
+            rawSubFilters = rawDateParts
           }
         } else if (f.type === 'number') {
           isActive = typeof f.value === 'number' && f.value > 0
           if (isActive && f.value !== null) {
             subFilters = [f.value.toString()]
+            rawSubFilters = [f.value.toString()]
           }
         } else if (f.type === 'date') {
           isActive = Boolean(f.value)
           if (isActive && typeof f.value === 'string') {
             subFilters = [f.value]
+            rawSubFilters = [f.value]
           }
         } else {
           isActive = Boolean(f.value)
           if (isActive && typeof f.value === 'string') {
             subFilters = [f.value]
+            rawSubFilters = [f.value]
           }
         }
 
         if (isActive) {
           filterDetails.push({
+            key: `zoho:${f.id}:${f.operator}:${f.type}`,
+            kind: 'zoho',
             name: f.label,
             subFilters: subFilters.length > 0 ? subFilters : undefined,
-            operator: f.operator
+            rawSubFilters: rawSubFilters.length > 0 ? rawSubFilters : undefined,
+            operator: f.operator,
+            zohoFilterId: f.id,
+            zohoFilterType: f.type
           })
         }
       })
@@ -1828,6 +1904,83 @@ export default function Leads() {
     return activeFilterDetails.map(f => f.name)
   }, [activeFilterDetails])
 
+  const getLeadSourceFilterFromZoho = (fieldFilters: FieldFilter[]): string => {
+    const leadSourceZohoFilter = fieldFilters.find(f => f.id === 'lead_source' && f.type === 'multiselect')
+    if (leadSourceZohoFilter && Array.isArray(leadSourceZohoFilter.value) && leadSourceZohoFilter.value.length > 0) {
+      if (leadSourceZohoFilter.value.length === 1) {
+        return normalizeLeadSourceLabel(String(leadSourceZohoFilter.value[0]))
+      }
+      if (leadSourceZohoFilter.value.length === 2) {
+        const selected = new Set((leadSourceZohoFilter.value as string[]).map(v => String(v)))
+        if (selected.has('Manual Entry') && selected.has('Excel Import')) {
+          return 'Other'
+        }
+      }
+    }
+    return 'all'
+  }
+
+  const handleRemoveSingleFilter = (filter: FilterDetail, rawValue?: string) => {
+    if (filter.kind === 'search') {
+      setSearchTerm('')
+      return
+    }
+    if (filter.kind === 'status') {
+      setStatusFilter('')
+      return
+    }
+    if (filter.kind === 'organization') {
+      setOrganizationFilter('all')
+      return
+    }
+    if (filter.kind === 'lead_source_basic') {
+      setLeadSourceFilter('all')
+      return
+    }
+
+    if (filter.kind !== 'zoho' || !filter.zohoFilterId || !filter.zohoFilterType) return
+
+    setZohoFilters(prev => {
+      if (!prev) return prev
+      const nextFieldFilters = prev.fieldFilters.map(f => {
+        if (f.id !== filter.zohoFilterId) return f
+        if (filter.operator && f.operator !== filter.operator) return f
+        if (f.type !== filter.zohoFilterType) return f
+
+        if (f.type === 'multiselect') {
+          const current = Array.isArray(f.value) ? (f.value as string[]).map(v => String(v)) : []
+          const nextValues = rawValue ? current.filter(v => v !== rawValue) : []
+          return { ...f, value: nextValues, active: nextValues.length > 0 }
+        }
+
+        if (f.type === 'daterange') {
+          const current = (f.value && typeof f.value === 'object') ? (f.value as { from?: string; to?: string }) : { from: '', to: '' }
+          if (rawValue === 'from') {
+            const nextValue = { ...current, from: '' }
+            return { ...f, value: nextValue, active: Boolean(nextValue.to) }
+          }
+          if (rawValue === 'to') {
+            const nextValue = { ...current, to: '' }
+            return { ...f, value: nextValue, active: Boolean(nextValue.from) }
+          }
+          return { ...f, value: { from: '', to: '' }, active: false }
+        }
+
+        if (f.type === 'number') {
+          return { ...f, value: 0, active: false }
+        }
+
+        return { ...f, value: '', active: false }
+      })
+
+      if (filter.zohoFilterId === 'lead_source') {
+        setLeadSourceFilter(getLeadSourceFilterFromZoho(nextFieldFilters))
+      }
+
+      return { ...prev, fieldFilters: nextFieldFilters }
+    })
+  }
+
   return (
     <div className="flex w-full min-h-0 overflow-x-hidden">
       {/* Filter Sidebar */}
@@ -1838,6 +1991,7 @@ export default function Leads() {
           onMouseLeave={() => setIsFilterHovered(false)}
         >
           <ZohoStyleFilterPanel
+            ref={zohoFilterPanelRef}
             entityType="leads"
             userRole={profile?.role || 'agent'}
             userId={profile?.id || ''}
@@ -2175,9 +2329,9 @@ export default function Leads() {
                             Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
                           </span>
                           <span className="text-primary font-semibold text-sm">
-                            {leadSourceFilter !== 'all' ? (
+                            {leadSourceSummary ? (
                               <>
-                                Showing {displayCountCapped} leads from <span className="font-bold">{leadSourceFilter}</span> source
+                                Showing {displayCountCapped} leads from <span className="font-bold">{leadSourceSummary}</span> source
                                 {displayCountCapped !== totalLeadsCount && (
                                   <> (filtered from {totalLeadsCount} total leads)</>
                                 )}
@@ -2192,8 +2346,8 @@ export default function Leads() {
                       {/* Detailed Filter Information */}
                       {activeFilterDetails.length > 0 && (
                         <div className="ml-11 mt-2 space-y-2">
-                          {activeFilterDetails.map((filter, index) => (
-                            <div key={index} className="bg-white/60 rounded-md p-2 border border-primary/20">
+                          {activeFilterDetails.map((filter) => (
+                            <div key={filter.key} className="bg-white/60 rounded-md p-2 border border-primary/20">
                               <div className="flex items-start gap-2">
                                 <span className="text-primary font-semibold text-xs flex-shrink-0">
                                   {filter.name}
@@ -2214,6 +2368,18 @@ export default function Leads() {
                                         className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
                                       >
                                         {subFilter}
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.preventDefault()
+                                            e.stopPropagation()
+                                            handleRemoveSingleFilter(filter, filter.rawSubFilters?.[subIndex] ?? subFilter)
+                                          }}
+                                          className="ml-1.5 text-primary/80 hover:text-primary transition-colors duration-200 cursor-pointer"
+                                          aria-label={`Remove ${filter.name} filter`}
+                                        >
+                                          <i className="fas fa-times text-[10px]"></i>
+                                        </button>
                                       </span>
                                     ))}
                                   </div>
@@ -2288,15 +2454,7 @@ export default function Leads() {
                         : 'Get started by importing leads from your advertising platforms.'
                       }
                     </p>
-                    {!searchTerm && (statusFilter === 'all' || statusFilter === '') && profile?.role === 'organization' && (
-                      <button
-                        onClick={() => navigate('/leads/import')}
-                        className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
-                      >
-                        <i className="fas fa-file-import mr-2"></i>
-                        Import Leads
-                      </button>
-                    )}
+
                   </div>
                 ) : (
                   <>
