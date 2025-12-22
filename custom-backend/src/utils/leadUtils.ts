@@ -1,4 +1,5 @@
 import { GoogleAdsLead } from '../types/googleAds.js';
+import { MetaAdsLead } from '../types/metaAds.js';
 import { Lead } from '../types/database.js';
 import { DuplicateLeadService, LeadData } from '../services/duplicateLeadService.js';
 
@@ -25,33 +26,33 @@ export class LeadValidator {
    */
   static cleanPhone(phone: string | null | undefined): string | null {
     if (!phone) return null;
-    
+
     // Remove all non-digit characters
     let cleaned = phone.replace(/\D/g, '');
-    
+
     if (!cleaned || cleaned.length === 0) return null;
-    
+
     // Handle Indian phone numbers (country code 91)
     // If number starts with 91 and has 12 digits, remove country code
     if (cleaned.startsWith('91') && cleaned.length === 12) {
       cleaned = cleaned.substring(2);
     }
-    
+
     // Remove leading 0 if present (for numbers like 09876543210)
     if (cleaned.startsWith('0') && cleaned.length > 10) {
       cleaned = cleaned.substring(1);
     }
-    
+
     // Ensure we always take the last 10 digits for uniqueness check
     if (cleaned.length > 10) {
       cleaned = cleaned.substring(cleaned.length - 10);
     }
-    
+
     // Return null if number is too short (less than 10 digits)
     if (cleaned.length < 10) {
       return null;
     }
-    
+
     return cleaned;
   }
 
@@ -66,6 +67,10 @@ export class LeadValidator {
 
   static generateLeadId(): string {
     return `google_ads_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
+  }
+
+  static generateMetaLeadId(): string {
+    return `meta_ads_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
   }
 
   /**
@@ -118,7 +123,7 @@ export class LeadValidator {
   static arePhonesSame(phone1: string | null | undefined, phone2: string | null | undefined): boolean {
     const normalized1 = LeadValidator.normalizePhone(phone1);
     const normalized2 = LeadValidator.normalizePhone(phone2);
-    
+
     if (!normalized1 || !normalized2) return false;
     return normalized1 === normalized2;
   }
@@ -129,7 +134,7 @@ export class LeadValidator {
   static areEmailsSame(email1: string | null | undefined, email2: string | null | undefined): boolean {
     const normalized1 = LeadValidator.normalizeEmail(email1);
     const normalized2 = LeadValidator.normalizeEmail(email2);
-    
+
     if (!normalized1 || !normalized2) return false;
     return normalized1 === normalized2;
   }
@@ -138,14 +143,14 @@ export class LeadValidator {
 export class LeadTransformer {
   static transformGoogleAdsLead(lead: GoogleAdsLead): Partial<Lead> {
     const leadId = LeadValidator.generateLeadId();
-    
+
     const firstName = this.extractFirstName(lead);
     const lastName = this.extractLastName(lead);
     const email = this.extractEmail(lead);
     const phone = this.extractPhone(lead);
     const company = this.extractCompany(lead);
     const address = this.extractAddress(lead);
-    
+
     const leadData: Partial<Lead> = {
       id: leadId,
       first_name: firstName,
@@ -239,9 +244,43 @@ export class LeadTransformer {
     return null;
   }
 
+  static transformMetaAdsLead(lead: MetaAdsLead): Partial<Lead> {
+    const leadId = LeadValidator.generateMetaLeadId();
+
+    const firstName = lead.firstName || null;
+    const lastName = lead.lastName || null;
+    const email = lead.email ? LeadValidator.sanitizeString(lead.email) : null;
+    const phone = lead.phone ? LeadValidator.cleanPhone(lead.phone) : null;
+
+    const leadData: Partial<Lead> = {
+      id: leadId,
+      first_name: firstName,
+      last_name: lastName,
+      full_name: this.buildFullName(firstName, lastName),
+      email: email,
+      phone: phone,
+      mobile: phone,
+      company: lead.company ? LeadValidator.sanitizeString(lead.company) : null,
+      title: lead.jobTitle || null,
+      city: lead.city ? LeadValidator.sanitizeString(lead.city) : null,
+      postal_code: lead.postalCode ? LeadValidator.sanitizeString(lead.postalCode) : null,
+      country: lead.country ? LeadValidator.sanitizeString(lead.country) : null,
+      lead_source: 'Meta Ads Manual Sync',
+      status: 'Not Contacted',
+      priority: 'Normal',
+      activity_time: new Date().toISOString(),
+      currency: lead.conversionCurrency || 'USD',
+      private: false,
+      organization_id: null,
+      assigned_to: null,
+    };
+
+    return this.cleanLeadData(leadData);
+  }
+
   static cleanLeadData(leadData: Partial<Lead>): Partial<Lead> {
     return Object.fromEntries(
-      Object.entries(leadData).filter(([_, value]) => 
+      Object.entries(leadData).filter(([_, value]) =>
         value !== null && value !== undefined && value !== ''
       )
     ) as Partial<Lead>;

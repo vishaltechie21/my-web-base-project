@@ -88,7 +88,6 @@ export default function MetaAdsCallback() {
           page_id: page.id,
           page_token: page.access_token, // Page Access Token (Long-lived if user token was long-lived? No, usually exchanged)
           // Actually, /me/accounts returns tokens. If user token is long-lived, these page tokens are usually long-lived/permanent.
-          platform: 'facebook',
           updated_at: new Date().toISOString()
         };
 
@@ -135,14 +134,16 @@ export default function MetaAdsCallback() {
         // Store account in database
         const { error: dbError } = await supabase
           .from('ad_accounts')
-          .insert({
+          .upsert({
             user_id: user.id,
             platform: 'meta_ads',
             account_id: account.accountId,
             account_name: account.accountName,
             refresh_token: longLivedTokens.access_token, // Meta uses long-lived tokens
             access_token: longLivedTokens.access_token,
-            token_expires_at: new Date(Date.now() + longLivedTokens.expires_in * 1000).toISOString(),
+            token_expires_at: longLivedTokens.expires_in
+              ? new Date(Date.now() + longLivedTokens.expires_in * 1000).toISOString()
+              : new Date(Date.now() + 60 * 24 * 60 * 60 * 1000).toISOString(), // Default to 60 days if expires_in is missing
             rule_id: selectedRuleId, // Add rule assignment
             // Fields required by strict DB constraint chk_meta_ads_manual_config
             app_id: import.meta.env.VITE_META_ADS_CLIENT_ID || '',
@@ -155,6 +156,8 @@ export default function MetaAdsCallback() {
               timezone: account.timezone,
               account_type: account.accountType
             }
+          }, {
+            onConflict: 'user_id,platform,account_id'
           });
 
         if (dbError) {
