@@ -25,7 +25,7 @@ export class EmailService {
   constructor() {
     this.fromEmail = getEnvVar('EMAIL_FROM');
     this.fromName = getEnvVar('EMAIL_FROM_NAME');
-    
+
     this.smtpConfig = {
       host: getEnvVar('SMTP_HOST'),
       port: parseInt(getEnvVar('SMTP_PORT') || '587'),
@@ -35,7 +35,7 @@ export class EmailService {
         pass: getEnvVar('SMTP_PASS')
       }
     };
-    
+
     this.initializeTransporter();
   }
 
@@ -47,18 +47,21 @@ export class EmailService {
 
     try {
       this.transporter = nodemailer.createTransport(this.smtpConfig);
-      
+
       if (!this.transporter) {
         throw new Error('Failed to create transporter');
       }
-      
+
+      console.log('🔄 Verifying SMTP connection...');
       await withTimeout(
         this.transporter.verify(),
-        15000,
-        'SMTP verification timeout'
+        30000,
+        'SMTP verification timeout (30 seconds)'
       );
+      console.log('✅ SMTP connection verified successfully');
     } catch (error) {
-      console.error('SMTP verification failed:', error instanceof Error ? error.message : 'Unknown error');
+      console.error('❌ SMTP verification failed:', error instanceof Error ? error.message : 'Unknown error');
+      console.warn('Email sending features may not work until SMTP is correctly configured.');
     }
   }
 
@@ -90,7 +93,7 @@ export class EmailService {
       30000,
       'Email sending timeout'
     );
-    
+
     return {
       success: true,
       messageId: info.messageId,

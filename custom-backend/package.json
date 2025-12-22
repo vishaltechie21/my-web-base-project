@@ -1,7 +1,7 @@
 {
   "name": "maxpine-crm-backend",
   "version": "1.0.0",
-  "description": "TypeScript backend server for MaxPine CRM with Google Ads integration",
+  "description": "TypeScript backend server for Maxpine CRM with Google Ads integration",
   "main": "dist/server.js",
   "scripts": {
     "build": "tsc",

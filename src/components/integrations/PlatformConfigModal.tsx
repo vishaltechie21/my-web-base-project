@@ -603,7 +603,8 @@ export default function PlatformConfigModal({
                 className="flex-1 px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                 placeholder="e.g., example.com/contact or example.com/"
                 required
-                disabled={loading}
+                disabled={loading || (platformName === 'Housing.com' && !!platform)}
+                readOnly={platformName === 'Housing.com' && !!platform}
               />
               {platformName !== 'Housing.com' && (
                 <button
@@ -645,13 +646,15 @@ export default function PlatformConfigModal({
                     </label>
                     <input
                       id="profile-id"
-                      type="text"
+                      type="password"
                       value={profileId}
                       onChange={(e) => setProfileId(e.target.value)}
                       className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                       placeholder="e.g., your-profile-id"
                       required={platformName === 'Housing.com'}
-                      disabled={loading}
+                      disabled={loading || (platformName === 'Housing.com' && !!platform)}
+                      readOnly={platformName === 'Housing.com' && !!platform}
+                      autoComplete="off"
                     />
                   </div>
 
@@ -669,7 +672,8 @@ export default function PlatformConfigModal({
                         className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                         placeholder="e.g., your-encryption-key"
                         required={platformName === 'Housing.com'}
-                        disabled={loading}
+                        disabled={loading || (platformName === 'Housing.com' && !!platform)}
+                        readOnly={platformName === 'Housing.com' && !!platform}
                       />
                     </div>
                   </div>

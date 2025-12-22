@@ -295,7 +295,7 @@ const defaultState: LeadFormState = {
   priority: 'Normal',
   webPage: '',
   salutation: '',
-  leadSource: '',
+  leadSource: 'Manual Entry',
   status: 'Not Contacted',
   industry: '',
   skypeId: '',
@@ -329,9 +329,6 @@ const LeadForm: React.FC = () => {
   const leadSourceOptions = useMemo(
     () => [
       'Manual Entry',
-      'Cold Call',
-      'External Referral',
-      'Web Research',
     ],
     []
   );

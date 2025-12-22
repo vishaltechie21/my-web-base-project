@@ -55,14 +55,14 @@ export default function CreateProject() {
   const getBackNavigationUrl = useCallback(() => {
     // Check if organization param exists in current URL
     const organizationParam = searchParams.get('organization')
-    
+
     // If we're an administrator and have organization param, preserve it
     if (profile?.role === 'administrator') {
       if (organizationParam) {
         return `/projects?organization=${organizationParam}`
       }
     }
-    
+
     // For non-administrators, just go back to projects
     return '/projects'
   }, [searchParams, profile])
@@ -158,7 +158,7 @@ export default function CreateProject() {
   const MAX_DESCRIPTION_LENGTH = 100
   const MAX_BLOCK_NAME_LENGTH = 30
   const MAX_ADDRESS_LENGTH = 200
-  const MAX_PLOTS = 9999
+  const MAX_PLOTS = 3000
   const MAX_UNIT_SERIES_LENGTH = 10
 
   /**
@@ -434,7 +434,7 @@ export default function CreateProject() {
       if (assignedAgentIds.length > 0) {
         try {
           await ProjectAgentService.assignAgentsToProject(project.id, assignedAgentIds, profile)
-          
+
           // Lock all saved agents after successful save
           setLockedAgentIds(new Set(assignedAgentIds))
         } catch (error) {
@@ -944,7 +944,7 @@ export default function CreateProject() {
                           if (numValue <= MAX_PLOTS) {
                             updateField('number_of_plots', numValue)
                             // Show error if limit reached
-                            if (numValue.toString().length >= 4 || numValue === MAX_PLOTS) {
+                            if (numValue === MAX_PLOTS) {
                               setErrors(prev => ({ ...prev, number_of_plots: `You have reached the maximum limit (${MAX_PLOTS})` }))
                             } else {
                               // Clear error if below limit
@@ -962,7 +962,7 @@ export default function CreateProject() {
                       const val = parseInt(e.target.value, 10)
                       if (!isNaN(val) && val < 1) {
                         setErrors(prev => ({ ...prev, number_of_plots: 'Number of units must be at least 1' }))
-                      } else if (!isNaN(val) && (val.toString().length >= 4 || val === MAX_PLOTS)) {
+                      } else if (!isNaN(val) && val === MAX_PLOTS) {
                         setErrors(prev => ({ ...prev, number_of_plots: `You have reached the maximum limit (${MAX_PLOTS})` }))
                       } else {
                         setErrors(prev => {
@@ -1090,7 +1090,7 @@ export default function CreateProject() {
                               if (val <= MAX_PLOTS) {
                                 handleBlockNumberPlotsChange(val)
                                 // Show error if limit reached
-                                if (val.toString().length >= 4 || val === MAX_PLOTS) {
+                                if (val === MAX_PLOTS) {
                                   setBlockFormErrors(prev => ({ ...prev, number_of_plots: `You have reached the maximum limit (${MAX_PLOTS})` }))
                                 } else {
                                   // Clear error if below limit
@@ -1110,7 +1110,7 @@ export default function CreateProject() {
                             const val = parseInt(e.target.value, 10)
                             if (!isNaN(val) && val < 1) {
                               setBlockFormErrors(prev => ({ ...prev, number_of_plots: 'Number of units must be at least 1' }))
-                            } else if (!isNaN(val) && (val.toString().length >= 4 || val === MAX_PLOTS)) {
+                            } else if (!isNaN(val) && val === MAX_PLOTS) {
                               setBlockFormErrors(prev => ({ ...prev, number_of_plots: `You have reached the maximum limit (${MAX_PLOTS})` }))
                             } else {
                               setBlockFormErrors(prev => {
@@ -1304,7 +1304,7 @@ export default function CreateProject() {
                                     })
                                     return
                                   }
-                                  
+
                                   // Allow free deselection before saving (no protection check here)
                                   setAssignedAgentIds(prev => prev.filter(id => id !== agent.id))
                                   setHasFormChanges(true)

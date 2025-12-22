@@ -10,7 +10,7 @@ export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
   delete_agents: 'Delete agents from the organization',
   add_managers: 'Add managers to the organization',
   add_agents: 'Add agents to the organization',
-  create_employees: 'Create new employees in HRMS',
+  create_employees: 'Create new employee profiles',
   view_employees: 'View employee information',
   edit_employees: 'Edit employee information',
   delete_employees: 'Delete employees from the organization',

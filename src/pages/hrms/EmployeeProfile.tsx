@@ -10,12 +10,13 @@ import { supabase } from '../../../supabase/lib/supabase'
 import { FEATURE_DESCRIPTIONS } from '../../utils/features'
 import { clearOrganizationFeaturesCache } from '../../utils/features'
 import Swal from 'sweetalert2'
-import type { EmployeeProfile, AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument, EmploymentStatus } from '../../types/hrms'
+import type { EmployeeProfile, AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument, EmploymentStatus, EmployeeFormData } from '../../types/hrms'
 import type { CrmUserProfile, CRMFeature } from '../../types/user'
 import EmployeeProfileHeader from './EmployeeProfileHeader'
 import EmployeeProfileOverview from './EmployeeProfileOverview'
 import EmployeeTimelineView from './EmployeeTimelineView'
 import Loader from '../../components/Loader'
+import EditEmployeeModal from './EditEmployeeModal'
 
 export default function EmployeeProfile() {
   const { id } = useParams<{ id: string }>()
@@ -31,6 +32,7 @@ export default function EmployeeProfile() {
   const [appraisals, setAppraisals] = useState<Appraisal[]>([])
   const [documents, setDocuments] = useState<HRMSDocument[]>([])
   const [showFeatureModal, setShowFeatureModal] = useState(false)
+  const [showEditModal, setShowEditModal] = useState(false)
 
   useEffect(() => {
     if (!id || !profile) return
@@ -116,6 +118,41 @@ export default function EmployeeProfile() {
     return <Loader />
   }
 
+  const handleUpdateEmployeeProfile = async (formData: EmployeeFormData) => {
+    if (!profile || !employee) return
+
+    try {
+      const employeeService = new EmployeeService(profile)
+
+      // Update employee profile (includes basic info in users table)
+      await employeeService.updateEmployeeProfile(employee.id, formData as any)
+
+      // Reload data
+      const updatedEmp = await employeeService.getEmployeeById(employee.id)
+      const updatedProfile = await employeeService.getEmployeeProfile(employee.id)
+
+      if (updatedEmp) setEmployee(updatedEmp)
+      if (updatedProfile) setEmployeeData(updatedProfile)
+
+      await Swal.fire({
+        title: 'Success',
+        text: 'Employee profile updated successfully',
+        icon: 'success',
+        timer: 1500,
+        showConfirmButton: false
+      })
+
+    } catch (error) {
+      console.error('Error updating profile:', error)
+      await Swal.fire({
+        title: 'Error',
+        text: error instanceof Error ? error.message : 'Failed to update profile',
+        icon: 'error'
+      })
+      throw error
+    }
+  }
+
   if (!employee) {
     return (
       <div className="mx-auto w-full max-w-7xl p-6">
@@ -138,6 +175,7 @@ export default function EmployeeProfile() {
       <EmployeeProfileHeader
         employee={employee}
         onBack={() => navigate('/hrms/employees')}
+        onEdit={(profile?.role === 'organization' || profile?.role === 'administrator') ? () => setShowEditModal(true) : undefined}
       />
 
       {/* Tab Navigation */}
@@ -289,6 +327,16 @@ export default function EmployeeProfile() {
               setEmployee(emp)
             }
           }}
+        />
+      )}
+
+      {/* Edit Employee Modal */}
+      {showEditModal && employee && (
+        <EditEmployeeModal
+          employee={employee}
+          employeeData={employeeData}
+          onClose={() => setShowEditModal(false)}
+          onUpdate={handleUpdateEmployeeProfile}
         />
       )}
     </div>
