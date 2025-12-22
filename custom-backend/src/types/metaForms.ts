@@ -5,7 +5,7 @@ export interface MetaForm {
   meta_config_id: string;
   form_id: string;
   form_name: string;
-  platform: 'facebook' | 'instagram';
+  platform?: 'facebook' | 'instagram';
   status: 'active' | 'inactive' | 'paused';
   webhook_url: string | null;
   assignment_rule: string | null;

@@ -147,7 +147,7 @@ export default function AdPlatforms() {
       // Show loading
       Swal.fire({
         title: 'Syncing...',
-        text: 'Fetching leads from Google Ads account',
+        text: `Fetching leads from ${account.platform === 'google_ads' ? 'Google Ads' : 'Meta Ads'} account`,
         allowOutsideClick: false,
         didOpen: () => {
           Swal.showLoading();
@@ -166,14 +166,20 @@ export default function AdPlatforms() {
       }
 
       // Call backend to sync leads
-      const response = await fetch(`${API_BASE_URL}/api/google-ads/fetch-leads`, {
+      const endpoint = account.platform === 'google_ads'
+        ? `${API_BASE_URL}/api/google-ads/fetch-leads`
+        : `${API_BASE_URL}/api/facebook-leadads/fetch-leads`;
+
+      const response = await fetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
           accessToken: accountData.access_token,
-          customerId: account.account_id,
+          accountId: account.account_id,
+          customerId: account.account_id, // For Google Ads
+          userId: user?.id
         }),
       });
 
@@ -783,7 +789,7 @@ export default function AdPlatforms() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm">
                         <div className="flex items-center gap-2">
-                          {account.platform === 'google_ads' && account.account_id !== 'pending' && (
+                          {(account.platform === 'google_ads' || account.platform === 'meta_ads') && account.account_id !== 'pending' && (
                             <button
                               onClick={() => handleSyncAccount(account)}
                               className="text-primary hover:text-primary-dark"
