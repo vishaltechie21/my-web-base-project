@@ -308,10 +308,14 @@ export default function ProjectDetail() {
       filteredPlots.find(p => p.grid_row === gridRow && p.grid_col === gridCol) || null
 
     // If sold, open timeline directly (except for administrators who can edit)
-    if (plot && plot.status === 'sold' && profile?.role !== 'administrator') {
-      setTimelinePlot(plot)
-      setShowTimelineModal(true)
-      return
+    const shouldOpenTimeline = plot &&
+      (plot.status === 'sold' || plot.status === 'registry') &&
+      (profile?.role === 'organization' || profile?.role === 'manager');
+
+    if (shouldOpenTimeline) {
+      setTimelinePlot(plot);
+      setShowTimelineModal(true);
+      return;
     }
 
     // Determine blockId:
@@ -342,10 +346,13 @@ export default function ProjectDetail() {
   }
 
   const handlePlotRowClick = (plot: Plot) => {
-    if (plot.status === 'sold' && profile?.role !== 'administrator') {
-      setTimelinePlot(plot)
-      setShowTimelineModal(true)
-      return
+    const shouldOpenTimeline = (plot.status === 'sold' || plot.status === 'registry') &&
+      (profile?.role === 'organization' || profile?.role === 'manager');
+
+    if (shouldOpenTimeline) {
+      setTimelinePlot(plot);
+      setShowTimelineModal(true);
+      return;
     }
     setSelectedPlot({ plot, gridRow: plot.grid_row ?? 0, gridCol: plot.grid_col ?? 0, blockId: plot.block_id ?? null })
     setShowPlotModal(true)
@@ -714,7 +721,8 @@ export default function ProjectDetail() {
       available: 0,
       hold: 0,
       strong_hold: 0,
-      sold: 0
+      sold: 0,
+      registry: 0
     }
 
     // Count actual plots by status
@@ -723,6 +731,7 @@ export default function ProjectDetail() {
       else if (plot.status === 'hold') summary.hold++
       else if (plot.status === 'strong_hold') summary.strong_hold++
       else if (plot.status === 'sold') summary.sold++
+      else if (plot.status === 'registry') summary.registry++
     })
 
     // Calculate empty units = total slots - actual plots
@@ -753,7 +762,7 @@ export default function ProjectDetail() {
   const totalBoxes = baseGridDimensions.total
 
   const pieChartSegments = useMemo(() => {
-    const primarySegments = (['empty', 'available', 'sold', 'hold', 'strong_hold'] as const).map((status) => ({
+    const primarySegments = (['empty', 'available', 'sold', 'hold', 'strong_hold', 'registry'] as const).map((status) => ({
       key: status,
       label: STATUS_LABELS[status],
       value: statusSummary[status] || 0,
@@ -1166,5 +1175,4 @@ export default function ProjectDetail() {
     </div>
   )
 }
-
 

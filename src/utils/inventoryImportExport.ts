@@ -35,7 +35,7 @@ export type ValidatedImportRow = {
   plot_number: string
   block_id: string | null
   blockName?: string
-  status: 'available' | 'sold' | 'hold' | 'strong_hold'
+  status: 'available' | 'sold' | 'hold' | 'strong_hold' | 'registry'
   unit_location: string | null
   unit_description: string | null
   plot_size: string | null
@@ -206,7 +206,7 @@ export const validateImportData = async (
   }
 
   // Normalize status labels to status values
-  const statusLabelToValue: Record<string, 'available' | 'sold' | 'hold' | 'strong_hold'> = {
+  const statusLabelToValue: Record<string, 'available' | 'sold' | 'hold' | 'strong_hold' | 'registry'> = {
     'Available': 'available',
     'available': 'available',
     'Sold': 'sold',
@@ -214,7 +214,9 @@ export const validateImportData = async (
     'Hold': 'hold',
     'hold': 'hold',
     'Strong Hold': 'strong_hold',
-    'strong_hold': 'strong_hold'
+    'strong_hold': 'strong_hold',
+    'Registry': 'registry',
+    'registry': 'registry'
   }
 
   // Get existing blocks
@@ -297,7 +299,7 @@ export const validateImportData = async (
     const statusLabel = String(statusLabelRaw || '').trim()
     const status = statusLabelToValue[statusLabel]
     if (!status) {
-      errors.push(`Row ${rowNum}: Invalid Status "${statusLabel}". Must be one of: Available, Sold, Hold, Strong Hold`)
+      errors.push(`Row ${rowNum}: Invalid Status "${statusLabel}". Must be one of: Available, Sold, Hold, Strong Hold, Registry`)
       continue
     }
 
@@ -318,11 +320,11 @@ export const validateImportData = async (
       continue
     }
 
-    // Sold status validation
-    if (status === 'sold') {
+    // Sold/Registry status validation
+    if (status === 'sold' || status === 'registry') {
       const soldBy = String(row['Sold By'] || '').trim()
       if (!soldBy || soldBy === '—' || soldBy === '') {
-        errors.push(`Row ${rowNum}: Sold units must have "Sold By". Unit "${unitNumber}" is missing Sold By.`)
+        errors.push(`Row ${rowNum}: ${status === 'registry' ? 'Registry' : 'Sold'} units must have "Sold By". Unit "${unitNumber}" is missing Sold By.`)
         continue
       }
       // Validate Sold By exists in organization
@@ -443,8 +445,8 @@ export const validateImportData = async (
           ? String(row['Dimension Unit'] || row['Dimension Unit (FT Only)']).trim().toLowerCase()
           : null,
         price,
-        sold_to: status === 'sold' ? String(row['Sold To'] || '').trim() || null : null,
-        sold_by: status === 'sold' ? String(row['Sold By'] || '').trim() || null : null,
+        sold_to: (status === 'sold' || status === 'registry') ? String(row['Sold To'] || '').trim() || null : null,
+        sold_by: (status === 'sold' || status === 'registry') ? String(row['Sold By'] || '').trim() || null : null,
         hold_by: (status === 'hold' || status === 'strong_hold') ? String(row['Hold By'] || '').trim() || null : null,
         hold_valid_till: (status === 'hold' || status === 'strong_hold') ? String(row['Hold Till'] || '').trim() || null : null,
         grid_row: row['Grid Row'] && row['Grid Row'] !== '—' ? parseInt(String(row['Grid Row']), 10) : null,
@@ -482,8 +484,8 @@ export const validateImportData = async (
         ? String(row['Dimension Unit'] || row['Dimension Unit (FT Only)']).trim().toLowerCase()
         : null,
       price,
-      sold_to: status === 'sold' ? String(row['Sold To'] || '').trim() || null : null,
-      sold_by: status === 'sold' ? String(row['Sold By'] || '').trim() || null : null,
+      sold_to: (status === 'sold' || status === 'registry') ? String(row['Sold To'] || '').trim() || null : null,
+      sold_by: (status === 'sold' || status === 'registry') ? String(row['Sold By'] || '').trim() || null : null,
       hold_by: (status === 'hold' || status === 'strong_hold') ? String(row['Hold By'] || '').trim() || null : null,
       hold_valid_till: (status === 'hold' || status === 'strong_hold') ? String(row['Hold Till'] || '').trim() || null : null,
       grid_row: row['Grid Row'] && row['Grid Row'] !== '—' ? parseInt(String(row['Grid Row']), 10) : null,
@@ -1103,4 +1105,3 @@ export const exportFilteredResults = async (
     })
   }
 }
-

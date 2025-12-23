@@ -1,4 +1,4 @@
-import React, { forwardRef, useEffect, useImperativeHandle, useRef, useState } from 'react'
+import React, { useState, useEffect, useRef, forwardRef, useImperativeHandle } from 'react'
 import { supabase } from '../../../supabase/lib/supabase'
 import { NumberInput } from '../NumberInput'
 import { formatDate } from '../../utils/dateFormat'
@@ -20,12 +20,12 @@ export interface ZohoFilterData {
 }
 
 export interface ZohoStyleFilterPanelHandle {
-  syncLeadSourceFilter: (leadSource: string) => void
   syncDealStageFilter: (stage: string) => void
+  syncLeadSourceFilter: (source: string) => void
 }
 
 interface ZohoStyleFilterPanelProps {
-  entityType: 'leads' | 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed' | 'activities' | 'activities-closed' | 'deals' | 'deals-won' | 'deals-lost' | 'deals-reopen' | 'inventory' | 'attendance' | 'documents' | 'employees'
+  entityType: 'leads' | 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed' | 'activities' | 'activities-closed' | 'deals' | 'deals-won' | 'deals-lost' | 'deals-reopen' | 'inventory' | 'attendance' | 'documents' | 'employees' | 'teams'
   userRole: string
   userId: string
   organizationId?: string
@@ -39,7 +39,7 @@ interface ZohoStyleFilterPanelProps {
   onInventoryScopeChange?: (scope: 'grid' | 'list') => void
 }
 
-const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFilterPanelProps>(function ZohoStyleFilterPanel({
+const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFilterPanelProps>(({
   entityType,
   userRole,
   userId,
@@ -52,7 +52,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   onClose,
   inventoryScope = 'grid',
   onInventoryScopeChange,
-}: ZohoStyleFilterPanelProps, ref: React.ForwardedRef<ZohoStyleFilterPanelHandle>) {
+}, ref) => {
   const [searchTerm, setSearchTerm] = useState('')
   const [organizations, setOrganizations] = useState<Array<{ id: string, name: string }>>([])
   const [agents, setAgents] = useState<Array<{ id: string, name: string, manager_id: string, manager_name: string }>>([])
@@ -96,13 +96,14 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   }
 
   // Normalize entity type for filter logic (variant types use same filters as their base types)
-  const normalizedEntityType = entityType === 'deals-won' || entityType === 'deals-lost' || entityType === 'deals-reopen'
-    ? 'deals'
-    : entityType === 'activities-closed'
-      ? 'activities'
-      : entityType === 'calls-all' || entityType === 'calls-missed' || entityType === 'calls-completed'
-        ? 'calls'
-        : entityType
+  const normalizedEntityType: ZohoStyleFilterPanelProps['entityType'] =
+    entityType === 'deals-won' || entityType === 'deals-lost' || entityType === 'deals-reopen'
+      ? 'deals'
+      : entityType === 'activities-closed'
+        ? 'activities'
+        : entityType === 'calls-all' || entityType === 'calls-missed' || entityType === 'calls-completed'
+          ? 'calls'
+          : entityType
 
   // Function to merge saved filters with new filter structure
   const mergeSavedFilters = (newFilters: FieldFilter[]): FieldFilter[] => {
@@ -122,18 +123,11 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       return newFilters.map(newFilter => {
         const savedFilter = savedFiltersMap.get(newFilter.id)
         if (savedFilter) {
-          const normalizedValue = (() => {
-            if (newFilter.id === 'lead_source' && Array.isArray(savedFilter.value)) {
-              return savedFilter.value.map(v => (v === 'Housing.com' ? 'Housing' : v))
-            }
-            return savedFilter.value
-          })()
-
           // Preserve saved values, but update options if they exist
           return {
             ...newFilter,
             active: savedFilter.active,
-            value: normalizedValue,
+            value: savedFilter.value,
             operator: newFilter.disableOperatorToggle
               ? newFilter.operator
               : (savedFilter.operator || newFilter.operator),
@@ -160,7 +154,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         if (parsed.fieldFilters) {
           const newFilters = getFieldFilters()
           const mergedFilters = mergeSavedFilters(newFilters)
-          setFieldFilters(applyDealStageSync(applyLeadSourceSync(mergedFilters, pendingLeadSourceSyncRef.current), pendingDealStageSyncRef.current))
+          setFieldFilters(mergedFilters)
         }
       } catch (error) {
         console.error('Failed to load saved filters:', error)
@@ -602,7 +596,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           type: 'multiselect',
           operator: 'include',
           value: [],
-          options: ['Website', 'Google', 'Meta', 'Manual Entry', 'Excel Import', 'Tata Tale', 'Housing'],
+          options: ['Website', 'Google', 'Meta', 'Manual Entry', 'Excel Import', 'Tata Tale', 'Housing.com'],
           active: false
         },
         {
@@ -617,7 +611,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         {
           id: 'assignment_status',
           field: 'assignment_status',
-          label: 'Assignment Status',
+          label: 'Assign / Unassign',
           type: 'multiselect',
           operator: 'include',
           value: [],
@@ -734,6 +728,46 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       }
 
       return baseFilters
+    } else if (normalizedEntityType === 'teams') {
+      return [
+        {
+          id: 'name',
+          field: 'name',
+          label: 'Name',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'email',
+          field: 'email',
+          label: 'Email',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'phone',
+          field: 'phone',
+          label: 'Phone',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'status',
+          field: 'status',
+          label: 'Status',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['active', 'suspended'],
+          active: false
+        }
+      ]
     } else if (normalizedEntityType === 'calls') {
       return [
         {
@@ -801,16 +835,6 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           type: 'text',
           operator: 'include',
           value: '',
-          active: false
-        },
-        {
-          id: 'lead_source',
-          field: 'lead_source',
-          label: 'Deal Source',
-          type: 'multiselect',
-          operator: 'include',
-          value: [],
-          options: ['Website', 'Google', 'Meta', 'Manual Entry', 'Excel Import', 'Tata Tale', 'Housing'],
           active: false
         },
         {
@@ -1079,7 +1103,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           type: 'multiselect',
           operator: 'include',
           value: [],
-          options: ['Available', 'Hold', 'Strong Hold', 'Sold'],
+          options: ['Available', 'Hold', 'Strong Hold', 'Sold', 'Registry'],
           active: false
         },
         {
@@ -1258,98 +1282,13 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   }
 
   const [fieldFilters, setFieldFilters] = useState<FieldFilter[]>(getFieldFilters())
-  const pendingLeadSourceSyncRef = useRef<string[] | null>(null)
-  const pendingDealStageSyncRef = useRef<string[] | null>(null)
-
-  const getLeadSourceSyncValues = (leadSource: string): string[] => {
-    const normalized = leadSource === 'Housing.com' ? 'Housing' : leadSource
-    if (normalized === 'Other') {
-      return ['Manual Entry', 'Excel Import']
-    }
-    return [normalized]
-  }
-
-  const applyLeadSourceSync = (filters: FieldFilter[], leadSources: string[] | null): FieldFilter[] => {
-    if (!leadSources || leadSources.length === 0) return filters
-    const normalizedValues = leadSources.flatMap(getLeadSourceSyncValues).filter(v => v && v !== 'all')
-    if (normalizedValues.length === 0) return filters
-
-    return filters.map(filter => {
-      if (filter.id !== 'lead_source' || filter.type !== 'multiselect') return filter
-      const applicable = filter.options ? normalizedValues.filter(v => filter.options?.includes(v)) : normalizedValues
-      if (applicable.length === 0) return filter
-
-      const current = Array.isArray(filter.value) ? filter.value : []
-      const next = applicable.reduce<string[]>((acc, value) => {
-        return acc.includes(value) ? acc : [...acc, value]
-      }, current)
-
-      return {
-        ...filter,
-        active: true,
-        value: next
-      }
-    })
-  }
-
-  const getDealStageSyncValues = (stage: string): string[] => {
-    if (!stage || stage === 'all') return []
-    if (stage === 'Other') return ['Closed Won', 'Closed Lost']
-    return [stage]
-  }
-
-  const applyDealStageSync = (filters: FieldFilter[], stages: string[] | null): FieldFilter[] => {
-    if (!stages || stages.length === 0) return filters
-    const normalizedValues = stages.flatMap(getDealStageSyncValues).filter(v => v && v !== 'all')
-    if (normalizedValues.length === 0) return filters
-
-    return filters.map(filter => {
-      if (filter.id !== 'deal_stage' || filter.type !== 'multiselect') return filter
-      const applicable = filter.options ? normalizedValues.filter(v => filter.options?.includes(v)) : normalizedValues
-      if (applicable.length === 0) return filter
-
-      const current = Array.isArray(filter.value) ? filter.value : []
-      const next = applicable.reduce<string[]>((acc, value) => {
-        return acc.includes(value) ? acc : [...acc, value]
-      }, current)
-
-      return {
-        ...filter,
-        active: true,
-        value: next
-      }
-    })
-  }
-
-  useImperativeHandle(ref, () => {
-    return {
-      syncLeadSourceFilter: (leadSource: string) => {
-        const values = getLeadSourceSyncValues(leadSource)
-        if (values.length === 0) return
-        pendingLeadSourceSyncRef.current = values
-
-        setFieldFilters(prev =>
-          applyLeadSourceSync(prev, values)
-        )
-      },
-      syncDealStageFilter: (stage: string) => {
-        const values = getDealStageSyncValues(stage)
-        if (values.length === 0) return
-        pendingDealStageSyncRef.current = values
-
-        setFieldFilters(prev =>
-          applyDealStageSync(prev, values)
-        )
-      }
-    }
-  }, [])
 
   // Update fieldFilters when organizations are loaded for admin
   useEffect(() => {
     if (userRole === 'administrator' && (normalizedEntityType === 'leads' || normalizedEntityType === 'deals' || normalizedEntityType === 'activities') && organizations.length > 0) {
       const newFilters = getFieldFilters()
       const mergedFilters = mergeSavedFilters(newFilters)
-      setFieldFilters(applyDealStageSync(applyLeadSourceSync(mergedFilters, pendingLeadSourceSyncRef.current), pendingDealStageSyncRef.current))
+      setFieldFilters(mergedFilters)
     }
   }, [organizations, userRole, normalizedEntityType])
 
@@ -1358,7 +1297,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     if (userRole === 'organization' && (normalizedEntityType === 'leads' || normalizedEntityType === 'deals' || normalizedEntityType === 'activities') && (agents.length > 0 || managers.length > 0)) {
       const newFilters = getFieldFilters()
       const mergedFilters = mergeSavedFilters(newFilters)
-      setFieldFilters(applyDealStageSync(applyLeadSourceSync(mergedFilters, pendingLeadSourceSyncRef.current), pendingDealStageSyncRef.current))
+      setFieldFilters(mergedFilters)
     }
   }, [agents, managers, userRole, normalizedEntityType])
 
@@ -1367,7 +1306,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     if (userRole === 'manager' && (normalizedEntityType === 'leads' || normalizedEntityType === 'deals' || normalizedEntityType === 'activities') && agents.length > 0) {
       const newFilters = getFieldFilters()
       const mergedFilters = mergeSavedFilters(newFilters)
-      setFieldFilters(applyDealStageSync(applyLeadSourceSync(mergedFilters, pendingLeadSourceSyncRef.current), pendingDealStageSyncRef.current))
+      setFieldFilters(mergedFilters)
     }
   }, [agents, userRole, normalizedEntityType])
 
@@ -1376,7 +1315,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     if (normalizedEntityType === 'leads' && (subsources.length > 0 || formNames.length > 0)) {
       const newFilters = getFieldFilters()
       const mergedFilters = mergeSavedFilters(newFilters)
-      setFieldFilters(applyLeadSourceSync(mergedFilters, pendingLeadSourceSyncRef.current))
+      setFieldFilters(mergedFilters)
     }
   }, [subsources, formNames, normalizedEntityType])
 
@@ -1387,7 +1326,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       // This ensures options are populated even if agents array changes
       const newFilters = getFieldFilters()
       const mergedFilters = mergeSavedFilters(newFilters)
-      setFieldFilters(applyLeadSourceSync(mergedFilters, pendingLeadSourceSyncRef.current))
+      setFieldFilters(mergedFilters)
     }
   }, [agents, entityType])
 
@@ -1407,7 +1346,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
 
       const newFilters = getFieldFilters()
       const mergedFilters = mergeSavedFilters(newFilters)
-      setFieldFilters(applyLeadSourceSync(mergedFilters, pendingLeadSourceSyncRef.current))
+      setFieldFilters(mergedFilters)
     }
   }, [projectBlocks, plotSizes, normalizedEntityType])
 
@@ -1415,6 +1354,40 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   const filteredFieldFilters = fieldFilters.filter(filter =>
     filter.label.toLowerCase().includes(searchTerm.toLowerCase())
   )
+
+  // Expose methods via ref
+  useImperativeHandle(ref, () => ({
+    syncDealStageFilter: (stage: string) => {
+      setFieldFilters(prev =>
+        prev.map(filter => {
+          if (filter.id === 'deal_stage') {
+            const value = stage === 'all' ? [] : [stage]
+            return {
+              ...filter,
+              value,
+              active: value.length > 0
+            }
+          }
+          return filter
+        })
+      )
+    },
+    syncLeadSourceFilter: (source: string) => {
+      setFieldFilters(prev =>
+        prev.map(filter => {
+          if (filter.id === 'lead_source') {
+            const value = source === 'all' ? [] : [source]
+            return {
+              ...filter,
+              value,
+              active: value.length > 0
+            }
+          }
+          return filter
+        })
+      )
+    }
+  }))
 
   // Update field filter
   const updateFieldFilter = (filterId: string, updates: Partial<FieldFilter>) => {
@@ -1468,7 +1441,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           if (newValue.length === 0) {
             shouldClearSearch = true
           }
-          return { ...filter, value: newValue, active: filter.active || newValue.length > 0 }
+          return { ...filter, value: newValue, active: newValue.length > 0 }
         }
         return filter
       })
@@ -2100,5 +2073,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     </div>
   )
 })
+
+ZohoStyleFilterPanel.displayName = 'ZohoStyleFilterPanel'
 
 export default ZohoStyleFilterPanel
