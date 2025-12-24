@@ -67,12 +67,26 @@ class MetaAdsAPI {
   private clientId: string;
   private clientSecret: string;
   private redirectUri: string;
+  private scope: string;
 
   constructor() {
     // These should be environment variables in production
     this.clientId = import.meta.env.VITE_META_ADS_CLIENT_ID || '';
     this.clientSecret = import.meta.env.VITE_META_ADS_CLIENT_SECRET || '';
     this.redirectUri = `${window.location.origin}/integrations/meta-ads/callback`;
+    const defaultScopes = [
+      'public_profile',
+      'email',
+      'leads_retrieval',
+      'business_management',
+      'pages_show_list',
+      'pages_read_engagement'
+    ];
+    const envScopes = (import.meta.env.VITE_META_ADS_SCOPES as string | undefined)
+      ?.split(',')
+      .map(scope => scope.trim())
+      .filter(Boolean);
+    this.scope = (envScopes?.length ? envScopes : defaultScopes).join(',');
 
     // Check if required credentials are present
     if (!this.clientId || !this.clientSecret) {
@@ -88,7 +102,7 @@ class MetaAdsAPI {
       client_id: this.clientId,
       redirect_uri: this.redirectUri,
       response_type: 'code',
-      scope: 'public_profile,email,ads_management,ads_read,leads_retrieval,business_management,pages_show_list,pages_read_engagement',
+      scope: this.scope,
       state: this.generateState()
     });
 
