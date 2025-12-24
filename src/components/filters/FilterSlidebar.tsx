@@ -15,6 +15,8 @@ export interface FieldFilter {
   disableOperatorToggle?: boolean
 }
 
+const isTeamsEntity = normalizedEntityType === 'teams'
+
 export interface ZohoFilterData {
   fieldFilters: FieldFilter[]
 }
@@ -317,7 +319,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
 
   // Fetch employees for attendance, documents, and employees pages
   useEffect(() => {
-    if ((normalizedEntityType === 'attendance' || normalizedEntityType === 'documents' || normalizedEntityType === 'employees') && organizationId) {
+    if ((normalizedEntityType === 'attendance' || normalizedEntityType === 'documents' || normalizedEntityType === 'employees' || normalizedEntityType === 'teams') && organizationId) {
       const fetchEmployees = async () => {
         try {
           let query = supabase
@@ -1234,12 +1236,12 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         }
       ]
       return filters
-    } else if (normalizedEntityType === 'employees') {
+    } else if (normalizedEntityType === 'employees' || normalizedEntityType === 'teams') {
       const filters: FieldFilter[] = [
         {
           id: 'id',
           field: 'id',
-          label: 'Employee',
+         label: isTeamsEntity ? 'Team Member' : 'Employee',
           type: 'multiselect',
           operator: 'include',
           value: [],

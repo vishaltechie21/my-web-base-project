@@ -6,6 +6,7 @@ export type { OrganizationPermission }
 
 // Permission descriptions for UI
 export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
+  transfer_agents: 'Transfer agents to a different manager',
   delete_managers: 'Delete managers from the organization',
   delete_agents: 'Delete agents from the organization',
   add_managers: 'Add managers to the organization',
