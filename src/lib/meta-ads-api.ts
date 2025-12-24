@@ -67,30 +67,21 @@ class MetaAdsAPI {
   private clientId: string;
   private clientSecret: string;
   private redirectUri: string;
-  private scope: string;
+  private configId: string;
 
   constructor() {
     // These should be environment variables in production
     this.clientId = import.meta.env.VITE_META_ADS_CLIENT_ID || '';
     this.clientSecret = import.meta.env.VITE_META_ADS_CLIENT_SECRET || '';
     this.redirectUri = `${window.location.origin}/integrations/meta-ads/callback`;
-    const defaultScopes = [
-      'public_profile',
-      'email',
-      'leads_retrieval',
-      'business_management',
-      'pages_show_list',
-      'pages_read_engagement'
-    ];
-    const envScopes = (import.meta.env.VITE_META_ADS_SCOPES as string | undefined)
-      ?.split(',')
-      .map(scope => scope.trim())
-      .filter(Boolean);
-    this.scope = (envScopes?.length ? envScopes : defaultScopes).join(',');
+    this.configId =
+      (import.meta.env.VITE_FACEBOOK_CONFIG_ID as string | undefined) ||
+      (import.meta.env.FACEBOOK_CONFIG_ID as string | undefined) ||
+      '';
 
     // Check if required credentials are present
-    if (!this.clientId || !this.clientSecret) {
-      console.error('Meta Ads API credentials not configured');
+    if (!this.clientId || !this.clientSecret || !this.configId) {
+      console.error('Meta Ads API credentials/config ID not configured');
     }
   }
 
@@ -98,15 +89,17 @@ class MetaAdsAPI {
    * Generate Meta OAuth2 authorization URL
    */
   generateAuthUrl(): string {
+    const baseUrl = 'https://www.facebook.com/v20.0/dialog/oauth';
     const params = new URLSearchParams({
       client_id: this.clientId,
       redirect_uri: this.redirectUri,
       response_type: 'code',
-      scope: this.scope,
+      config_id: this.configId,
+      // Scopes are defined within the Facebook Login config; no hardcoded scopes here.
       state: this.generateState()
     });
 
-    return `https://www.facebook.com/v18.0/dialog/oauth?${params.toString()}`;
+    return `${baseUrl}?${params.toString()}`;
   }
 
   /**
