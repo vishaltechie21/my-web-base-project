@@ -15,6 +15,8 @@ export interface FieldFilter {
   disableOperatorToggle?: boolean
 }
 
+const isTeamsEntity = normalizedEntityType === 'teams'
+
 export interface ZohoFilterData {
   fieldFilters: FieldFilter[]
 }
@@ -1239,7 +1241,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         {
           id: 'id',
           field: 'id',
-          label: normalizedEntityType === 'teams' ? 'Team Member' : 'Employee',
+         label: isTeamsEntity ? 'Team Member' : 'Employee',
           type: 'multiselect',
           operator: 'include',
           value: [],

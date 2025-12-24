@@ -22,6 +22,12 @@ const TransferAgentsModal: React.FC<TransferAgentsModalProps> = ({
   const [newManagerId, setNewManagerId] = useState<string>('');
 
   useEffect(() => {
+    if (show && agents.length === 1) {
+      setSelectedAgentIds([agents[0].id])
+    }
+  }, [show, agents])
+
+  useEffect(() => {
     if (!show) {
       setSelectedAgentIds([]);
       setNewManagerId('');
@@ -59,9 +65,12 @@ const TransferAgentsModal: React.FC<TransferAgentsModalProps> = ({
   const availableManagers = allManagers.filter((m) => m.id !== manager?.id);
 
   if (!show) return null;
+  const isSingleAgent = agents.length === 1;
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+
+      
       {/* Backdrop */}
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
@@ -101,7 +110,7 @@ const TransferAgentsModal: React.FC<TransferAgentsModalProps> = ({
                   <i className="fas fa-users mr-2 text-primary"></i>
                   Select Agents to Transfer ({selectedAgentIds.length} selected)
                 </h3>
-                {agents.length > 0 && (
+                {agents.length > 1 && (
                   <button
                     onClick={handleSelectAll}
                     className="text-xs text-primary hover:text-primary-dark font-medium"
@@ -120,18 +129,22 @@ const TransferAgentsModal: React.FC<TransferAgentsModalProps> = ({
                     {agents.map((agent) => (
                       <label
                         key={agent.id}
-                        className={`flex items-center p-3 rounded-md cursor-pointer transition-colors ${
-                          selectedAgentIds.includes(agent.id)
+                        className={`flex items-center p-3 rounded-md cursor-pointer transition-colors ${selectedAgentIds.includes(agent.id)
                             ? 'bg-primary-100 border-2 border-primary'
                             : 'bg-white border border-neutral-200 hover:bg-neutral-50'
-                        }`}
+                          }`}
                       >
                         <input
                           type="checkbox"
                           checked={selectedAgentIds.includes(agent.id)}
-                          onChange={() => handleAgentSelect(agent.id)}
+                          disabled={isSingleAgent} // LOCK
+                          onChange={() => {
+                            if (isSingleAgent) return;
+                            handleAgentSelect(agent.id);
+                          }}
                           className="rounded border-neutral-300 text-primary focus:ring-primary mr-3"
                         />
+
                         <div className="flex items-center flex-1 min-w-0">
                           <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center mr-3 flex-shrink-0">
                             <i className="fas fa-user text-primary text-sm"></i>
