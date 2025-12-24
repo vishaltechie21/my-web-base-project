@@ -499,34 +499,64 @@ export class ProjectService {
       }
 
       // Get all plot IDs for this project
-      const { data: projectPlots } = await supabase
+      const { data: projectPlots, error: plotsFetchError } = await supabase
         .from('plots')
         .select('id')
         .eq('project_id', projectId)
 
+      if (plotsFetchError) {
+        console.error('Error fetching project plots:', plotsFetchError)
+        throw new Error(`Failed to fetch project plots: ${plotsFetchError.message}`)
+      }
+
       if (projectPlots && projectPlots.length > 0) {
-        const plotIds = projectPlots.map(p => p.id)
+        // Filter out any null/undefined values and ensure we have valid UUIDs
+        const plotIds = projectPlots
+          .map(p => p?.id)
+          .filter((id): id is string => Boolean(id && typeof id === 'string'))
 
-        // First, delete quotation_items that reference these plots
-        const { error: quotationItemsError } = await supabase
-          .from('quotation_items')
-          .delete()
-          .in('plot_id', plotIds)
+        if (plotIds.length === 0) {
+          console.warn('No valid plot IDs found for deletion')
+        } else {
+          // First, delete quotation_items that reference these plots
+          // Check if there are any quotation items first to avoid unnecessary queries
+          const { data: existingQuotationItems } = await supabase
+            .from('quotation_items')
+            .select('id')
+            .in('plot_id', plotIds)
+            .limit(1)
 
-        if (quotationItemsError) {
-          console.error('Error deleting quotation items:', quotationItemsError)
-          throw new Error(`Failed to delete quotation items: ${quotationItemsError.message}`)
-        }
+          if (existingQuotationItems && existingQuotationItems.length > 0) {
+            const { error: quotationItemsError } = await supabase
+              .from('quotation_items')
+              .delete()
+              .in('plot_id', plotIds)
 
-        // Also delete sale_items that reference these plots
-        const { error: saleItemsError } = await supabase
-          .from('sale_items')
-          .delete()
-          .in('plot_id', plotIds)
+            if (quotationItemsError) {
+              console.error('Error deleting quotation items:', quotationItemsError)
+              throw new Error(`Failed to delete quotation items: ${quotationItemsError.message}`)
+            }
+          }
 
-        if (saleItemsError) {
-          console.error('Error deleting sale items:', saleItemsError)
-          throw new Error(`Failed to delete sale items: ${saleItemsError.message}`)
+          // Also delete sale_items that reference these plots
+          // Check if there are any sale items first
+          const { data: existingSaleItems } = await supabase
+            .from('sale_items')
+            .select('id')
+            .in('plot_id', plotIds)
+            .limit(1)
+
+          if (existingSaleItems && existingSaleItems.length > 0) {
+            const { error: saleItemsError } = await supabase
+              .from('sale_items')
+              .delete()
+              .in('plot_id', plotIds)
+
+            if (saleItemsError) {
+              console.error('Error deleting sale items:', saleItemsError)
+              throw new Error(`Failed to delete sale items: ${saleItemsError.message}`)
+            }
+          }
         }
       }
 
