@@ -98,7 +98,7 @@ export default function MyOrganization() {
   const [assignmentType, setAssignmentType] = useState<'all' | 'specific'>('all')
   const [selectedAgentsForReassign, setSelectedAgentsForReassign] = useState<string[]>([])
   const [availableAgentsForReassign, setAvailableAgentsForReassign] = useState<CrmUserProfile[]>([])
-  
+
   const [selectedAgentForTransfer, setSelectedAgentForTransfer] = useState<CrmUserProfile | null>(null)
 
 
@@ -313,11 +313,11 @@ export default function MyOrganization() {
 
   // Transfer agents to another manager
   const handleTransferAgents = async (selectedAgentIds: string[], newManagerId: string) => {
-const sourceManagerId =
-  selectedManagerForTransfer?.id ||
-  selectedAgentForTransfer?.parent_id
+    const sourceManagerId =
+      selectedManagerForTransfer?.id ||
+      selectedAgentForTransfer?.parent_id
 
-if (!sourceManagerId || !profile) return
+    if (!sourceManagerId || !profile) return
 
     try {
       // Show loading
@@ -347,7 +347,7 @@ if (!sourceManagerId || !profile) return
         .from('users')
         .select('id, parent_id')
         .in('id', selectedAgentIds)
-.eq('parent_id', sourceManagerId)
+        .eq('parent_id', sourceManagerId)
         .eq('role', 'agent')
 
       if (agentsError) {
@@ -1866,10 +1866,10 @@ if (!sourceManagerId || !profile) return
               }}
               manager={selectedManagerForTransfer}
               agents={
-    selectedAgentForTransfer
-      ? [selectedAgentForTransfer]        
-      : allOrganizationAgents.filter(a => a.parent_id === selectedManagerForTransfer?.id)
-  }
+                selectedAgentForTransfer
+                  ? [selectedAgentForTransfer]
+                  : allOrganizationAgents.filter(a => a.parent_id === selectedManagerForTransfer?.id)
+              }
               allManagers={managers}
               onTransferAgents={handleTransferAgents}
             />
