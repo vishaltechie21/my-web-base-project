@@ -346,7 +346,17 @@ export default function PlotDetailsModal({
   }
 
   // Calculate area from width × length in square meters
-  const calculateAreaFromDimensions = (w: number, l: number, dimUnit: string): number => {
+  const calculateAreaFromDimensions = (
+    w: number,
+    l: number,
+    dimUnit: DimensionUnit,
+    unitSizeUnit: UnitSizeUnit
+  ): number => {
+    if (unitSizeUnit === 'sq yd' && dimUnit === 'yd') {
+      // If plot size unit is sq yd and dimension unit is yd, use (width * length) / 9
+      // Then convert to square meters for consistent comparison later
+      return (w * l) / 9 * AREA_UNIT_TO_SQ_METERS['sq yd']
+    }
     const widthInMeters = w * (DIMENSION_TO_METERS[dimUnit] || 1)
     const lengthInMeters = l * (DIMENSION_TO_METERS[dimUnit] || 1)
     return widthInMeters * lengthInMeters
@@ -480,7 +490,7 @@ export default function PlotDetailsModal({
           newErrors.plot_size = 'Plot size must be a positive number'
         } else {
           // Calculate area from dimensions in square meters
-          const areaFromDimensions = calculateAreaFromDimensions(widthNum, lengthNum, dimensionUnit)
+          const areaFromDimensions = calculateAreaFromDimensions(widthNum, lengthNum, dimensionUnit, plotSizeUnit)
           // Convert plot size to square meters
           const plotSizeInSqMeters = convertPlotSizeToSqMeters(plotSizeValue, plotSizeUnit)
 
