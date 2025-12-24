@@ -19,6 +19,11 @@ export const PLOT_STATUS_COLORS: Record<string, { bg: string; text: string; bord
     bg: 'bg-chart-purple',
     text: 'text-white',
     border: 'border-chart-purple'
+  },
+  registry: {
+    bg: 'bg-info',
+    text: 'text-white',
+    border: 'border-info'
   }
 }
 
@@ -27,6 +32,7 @@ export const STATUS_COLOR_TOKENS: Record<string, string> = {
   sold: 'var(--color-error)',
   hold: 'var(--color-warning)',
   strong_hold: 'var(--color-chart-purple)',
+  registry: 'var(--color-info)',
   empty: 'var(--color-gray-200)'
 }
 
@@ -39,7 +45,8 @@ export const STATUS_LABELS: Record<string, string> = {
   available: 'Available',
   sold: 'Sold',
   hold: 'Hold',
-  strong_hold: 'Strong Hold'
+  strong_hold: 'Strong Hold',
+  registry: 'Registry'
 }
 
 export const BLOCK_COLOR_FALLBACK = {
@@ -93,4 +100,3 @@ export type InventoryBlockSection = {
   totalSlots: number
   actualUnits: number
 }
-

@@ -35,7 +35,7 @@ export type ValidatedImportRow = {
   plot_number: string
   block_id: string | null
   blockName?: string
-  status: 'available' | 'sold' | 'hold' | 'strong_hold'
+  status: 'available' | 'sold' | 'hold' | 'strong_hold' | 'registry'
   unit_location: string | null
   unit_description: string | null
   plot_size: string | null
@@ -55,6 +55,7 @@ export type ValidationResult = {
   isValid: boolean
   errors: string[]
   validRows: ValidatedImportRow[]
+  invalidRows: Array<Record<string, unknown>>
   blocksToCreate: Array<{ name: string; unitCount: number }>
   blockNameToIdMap: Record<string, string>
 }
@@ -77,6 +78,7 @@ export const validateImportData = async (
 ): Promise<ValidationResult> => {
   const errors: string[] = []
   const validRows: ValidatedImportRow[] = []
+  const invalidRows: Array<Record<string, unknown>> = []
 
   // Fetch organization users for validation
   const organizationScopeId =
@@ -202,11 +204,11 @@ export const validateImportData = async (
     if (!hasStatus) missing.push('Status')
     if (!hasPrice) missing.push('Price')
     errors.push(`Missing required columns: ${missing.join(', ')}`)
-    return { isValid: false, errors, validRows: [], blocksToCreate: [], blockNameToIdMap: {} }
+    return { isValid: false, errors, validRows: [], invalidRows: [], blocksToCreate: [], blockNameToIdMap: {} }
   }
 
   // Normalize status labels to status values
-  const statusLabelToValue: Record<string, 'available' | 'sold' | 'hold' | 'strong_hold'> = {
+  const statusLabelToValue: Record<string, 'available' | 'sold' | 'hold' | 'strong_hold' | 'registry'> = {
     'Available': 'available',
     'available': 'available',
     'Sold': 'sold',
@@ -214,7 +216,9 @@ export const validateImportData = async (
     'Hold': 'hold',
     'hold': 'hold',
     'Strong Hold': 'strong_hold',
-    'strong_hold': 'strong_hold'
+    'strong_hold': 'strong_hold',
+    'Registry': 'registry',
+    'registry': 'registry'
   }
 
   // Get existing blocks
@@ -264,7 +268,9 @@ export const validateImportData = async (
       const blockContext = blockKey
         ? ` in section "${rowBlockName}"`
         : ` (no block detected - please check if your "Block", "Section", or "Tower" column header is correct)`
-      errors.push(`Row ${rowNum}: Duplicate Unit Number "${unitNumber}" found${blockContext} in import file. Unnamed or unassigned units must have unique numbers across the entire import.`)
+      const msg = `Row ${rowNum}: Duplicate Unit Number "${unitNumber}" found${blockContext} in import file. Unnamed or unassigned units must have unique numbers across the entire import.`
+      errors.push(msg)
+      invalidRows.push({ ...row, ErrorReason: msg })
       continue
     }
 
@@ -286,7 +292,9 @@ export const validateImportData = async (
 
     if (isDuplicateInDb) {
       const blockContext = blockKey ? ` in block "${rowBlockName}"` : ' in this project (no block)'
-      errors.push(`Row ${rowNum}: Unit Number "${unitNumber}" already exists${blockContext} in the database`)
+      const msg = `Row ${rowNum}: Unit Number "${unitNumber}" already exists${blockContext} in the database`
+      errors.push(msg)
+      invalidRows.push({ ...row, ErrorReason: msg })
       continue
     }
 
@@ -297,7 +305,9 @@ export const validateImportData = async (
     const statusLabel = String(statusLabelRaw || '').trim()
     const status = statusLabelToValue[statusLabel]
     if (!status) {
-      errors.push(`Row ${rowNum}: Invalid Status "${statusLabel}". Must be one of: Available, Sold, Hold, Strong Hold`)
+      const msg = `Row ${rowNum}: Invalid Status "${statusLabel}". Must be one of: Available, Sold, Hold, Strong Hold, Registry`
+      errors.push(msg)
+      invalidRows.push({ ...row, ErrorReason: msg })
       continue
     }
 
@@ -308,26 +318,34 @@ export const validateImportData = async (
       const priceStr = String(priceValue).trim().replace(/[₹,]/g, '')
       const parsedPrice = parseFloat(priceStr)
       if (isNaN(parsedPrice) || parsedPrice <= 0) {
-        errors.push(`Row ${rowNum}: Invalid Price. Must be a positive number.`)
+        const msg = `Row ${rowNum}: Invalid Price. Must be a positive number.`
+        errors.push(msg)
+        invalidRows.push({ ...row, ErrorReason: msg })
         continue
       }
       price = parsedPrice
     }
     if (price === null || price <= 0) {
-      errors.push(`Row ${rowNum}: Price is mandatory. Unit "${unitNumber}" has no valid price.`)
+      const msg = `Row ${rowNum}: Price is mandatory. Unit "${unitNumber}" has no valid price.`
+      errors.push(msg)
+      invalidRows.push({ ...row, ErrorReason: msg })
       continue
     }
 
-    // Sold status validation
-    if (status === 'sold') {
+    // Sold/Registry status validation
+    if (status === 'sold' || status === 'registry') {
       const soldBy = String(row['Sold By'] || '').trim()
       if (!soldBy || soldBy === '—' || soldBy === '') {
-        errors.push(`Row ${rowNum}: Sold units must have "Sold By". Unit "${unitNumber}" is missing Sold By.`)
+        const msg = `Row ${rowNum}: ${status === 'registry' ? 'Registry' : 'Sold'} units must have "Sold By". Unit "${unitNumber}" is missing Sold By.`
+        errors.push(msg)
+        invalidRows.push({ ...row, ErrorReason: msg })
         continue
       }
       // Validate Sold By exists in organization
       if (!isUserInOrganization(soldBy)) {
-        errors.push(`Row ${rowNum}: "Sold By" name "${soldBy}" for unit "${unitNumber}" does not exist in your organization. Please use a valid user name from your organization.`)
+        const msg = `Row ${rowNum}: "Sold By" name "${soldBy}" for unit "${unitNumber}" does not exist in your organization. Please use a valid user name from your organization.`
+        errors.push(msg)
+        invalidRows.push({ ...row, ErrorReason: msg })
         continue
       }
     }
@@ -337,22 +355,30 @@ export const validateImportData = async (
       const holdBy = String(row['Hold By'] || '').trim()
       const holdTill = String(row['Hold Till'] || '').trim()
       if (!holdBy || holdBy === '—' || holdBy === '') {
-        errors.push(`Row ${rowNum}: Hold/Strong Hold units must have "Hold By". Unit "${unitNumber}" is missing Hold By.`)
+        const msg = `Row ${rowNum}: Hold/Strong Hold units must have "Hold By". Unit "${unitNumber}" is missing Hold By.`
+        errors.push(msg)
+        invalidRows.push({ ...row, ErrorReason: msg })
         continue
       }
       // Validate Hold By exists in organization
       if (!isUserInOrganization(holdBy)) {
-        errors.push(`Row ${rowNum}: "Hold By" name "${holdBy}" for unit "${unitNumber}" does not exist in your organization. Please use a valid user name from your organization.`)
+        const msg = `Row ${rowNum}: "Hold By" name "${holdBy}" for unit "${unitNumber}" does not exist in your organization. Please use a valid user name from your organization.`
+        errors.push(msg)
+        invalidRows.push({ ...row, ErrorReason: msg })
         continue
       }
       if (!holdTill || holdTill === '—' || holdTill === '') {
-        errors.push(`Row ${rowNum}: Hold/Strong Hold units must have "Hold Till" (expiry date). Unit "${unitNumber}" is missing Hold Till.`)
+        const msg = `Row ${rowNum}: Hold/Strong Hold units must have "Hold Till" (expiry date). Unit "${unitNumber}" is missing Hold Till.`
+        errors.push(msg)
+        invalidRows.push({ ...row, ErrorReason: msg })
         continue
       }
       // Validate date format
       const holdTillDate = new Date(holdTill)
       if (isNaN(holdTillDate.getTime())) {
-        errors.push(`Row ${rowNum}: Invalid Hold Till date format for unit "${unitNumber}". Use YYYY-MM-DD format.`)
+        const msg = `Row ${rowNum}: Invalid Hold Till date format for unit "${unitNumber}". Use YYYY-MM-DD format.`
+        errors.push(msg)
+        invalidRows.push({ ...row, ErrorReason: msg })
         continue
       }
     }
@@ -373,57 +399,66 @@ export const validateImportData = async (
       // Validate Plot Size format (must be in sqft or sqyd)
       const parsedPlotSize = parsePlotSize(plotSizeStr || null)
       if (!parsedPlotSize) {
-        errors.push(`Row ${rowNum}: Plot Size "${plotSizeStr}" for unit "${unitNumber}" is invalid. Must be in "1200 sqft" or "100 sqyd" format.`)
+        const msg = `Row ${rowNum}: Plot Size "${plotSizeStr}" for unit "${unitNumber}" is invalid. Must be in "1200 sqft" or "100 sqyd" format.`
+        errors.push(msg)
+        invalidRows.push({ ...row, ErrorReason: msg })
         continue
       }
 
-      // Auto-convert 'sq ft' to 'sq yd'
-      if (parsedPlotSize.unit === 'sq ft') {
-        const sqYdValue = parsedPlotSize.value / 9
-        finalPlotSize = `${parseFloat(sqYdValue.toFixed(2))} sq yd`
-      }
+
 
       // Validate Dimension Unit (must be "ft")
       if (!dimensionUnitStr) {
-        errors.push(`Row ${rowNum}: Dimension Unit is required when Plot Size is provided for unit "${unitNumber}".`)
+        const msg = `Row ${rowNum}: Dimension Unit is required when Plot Size is provided for unit "${unitNumber}".`
+        errors.push(msg)
+        invalidRows.push({ ...row, ErrorReason: msg })
         continue
       }
       if (dimensionUnitStr !== 'ft') {
-        errors.push(`Row ${rowNum}: Dimension Unit "${dimensionUnitStr.toUpperCase()}" for unit "${unitNumber}" is invalid. Only "FT" (feet) is allowed.`)
+        const msg = `Row ${rowNum}: Dimension Unit "${dimensionUnitStr.toUpperCase()}" for unit "${unitNumber}" is invalid. Only "FT" (feet) is allowed.`
+        errors.push(msg)
+        invalidRows.push({ ...row, ErrorReason: msg })
         continue
       }
 
       // Validate Width and Length are provided
       if (widthValue === null || lengthValue === null) {
-        errors.push(`Row ${rowNum}: Width and Length are required when Plot Size is provided for unit "${unitNumber}".`)
+        const msg = `Row ${rowNum}: Width and Length are required when Plot Size is provided for unit "${unitNumber}".`
+        errors.push(msg)
+        invalidRows.push({ ...row, ErrorReason: msg })
         continue
       }
 
       // Validate Width and Length are positive numbers
       if (isNaN(widthValue) || widthValue <= 0) {
-        errors.push(`Row ${rowNum}: Invalid Width "${row['Width']}" for unit "${unitNumber}". Must be a positive number.`)
+        const msg = `Row ${rowNum}: Invalid Width "${row['Width']}" for unit "${unitNumber}". Must be a positive number.`
+        errors.push(msg)
+        invalidRows.push({ ...row, ErrorReason: msg })
         continue
       }
       if (isNaN(lengthValue) || lengthValue <= 0) {
-        errors.push(`Row ${rowNum}: Invalid Length "${row['Length']}" for unit "${unitNumber}". Must be a positive number.`)
+        const msg = `Row ${rowNum}: Invalid Length "${row['Length']}" for unit "${unitNumber}". Must be a positive number.`
+        errors.push(msg)
+        invalidRows.push({ ...row, ErrorReason: msg })
         continue
       }
 
-      // Validate Width × Length = Plot Size (convert to sqft if needed)
-      const calculatedAreaSqFt = widthValue * lengthValue
-      let plotSizeValueSqFt = parsedPlotSize.value
-
+      // Validate Sq Yard calculation (Width * Length / 9) if unit is sqyd
       if (parsedPlotSize.unit === 'sq yd') {
-        // formula: sqYard = sqFeet / 9  =>  sqFeet = sqYard * 9
-        plotSizeValueSqFt = parsedPlotSize.value * 9
+        const calculatedSqYd = (widthValue * lengthValue) / 9
+        // Check match up to 1 decimal place as requested ("point mai last one to number only")
+        if (parseFloat(calculatedSqYd.toFixed(1)) !== parseFloat(parsedPlotSize.value.toFixed(1))) {
+          const msg = `Row ${rowNum}: Plot Size "${parsedPlotSize.value} sqyd" does not match calculated dimensions (${widthValue} * ${lengthValue} / 9 = ${calculatedSqYd.toFixed(2)} sqyd).`
+          errors.push(msg)
+          invalidRows.push({ ...row, ErrorReason: msg })
+          continue
+        } else {
+          // If match confirms, ensure we save the formatted value (1 decimal place)
+          finalPlotSize = `${parsedPlotSize.value.toFixed(1)} ${parsedPlotSize.unit}`
+        }
       }
 
-      const tolerance = 0.5 // Tolerance for floating point (relaxed slightly for conversions)
 
-      if (Math.abs(calculatedAreaSqFt - plotSizeValueSqFt) > tolerance) {
-        errors.push(`Row ${rowNum}: Dimension mismatch for unit "${unitNumber}". Width × Length (${widthValue} × ${lengthValue} = ${calculatedAreaSqFt} sqft) does not match Plot Size (${plotSizeValueSqFt} sqft / ${parsedPlotSize.value} ${parsedPlotSize.unit}).`)
-        continue
-      }
     }
 
     // Block
@@ -443,8 +478,8 @@ export const validateImportData = async (
           ? String(row['Dimension Unit'] || row['Dimension Unit (FT Only)']).trim().toLowerCase()
           : null,
         price,
-        sold_to: status === 'sold' ? String(row['Sold To'] || '').trim() || null : null,
-        sold_by: status === 'sold' ? String(row['Sold By'] || '').trim() || null : null,
+        sold_to: (status === 'sold' || status === 'registry') ? String(row['Sold To'] || '').trim() || null : null,
+        sold_by: (status === 'sold' || status === 'registry') ? String(row['Sold By'] || '').trim() || null : null,
         hold_by: (status === 'hold' || status === 'strong_hold') ? String(row['Hold By'] || '').trim() || null : null,
         hold_valid_till: (status === 'hold' || status === 'strong_hold') ? String(row['Hold Till'] || '').trim() || null : null,
         grid_row: row['Grid Row'] && row['Grid Row'] !== '—' ? parseInt(String(row['Grid Row']), 10) : null,
@@ -482,8 +517,8 @@ export const validateImportData = async (
         ? String(row['Dimension Unit'] || row['Dimension Unit (FT Only)']).trim().toLowerCase()
         : null,
       price,
-      sold_to: status === 'sold' ? String(row['Sold To'] || '').trim() || null : null,
-      sold_by: status === 'sold' ? String(row['Sold By'] || '').trim() || null : null,
+      sold_to: (status === 'sold' || status === 'registry') ? String(row['Sold To'] || '').trim() || null : null,
+      sold_by: (status === 'sold' || status === 'registry') ? String(row['Sold By'] || '').trim() || null : null,
       hold_by: (status === 'hold' || status === 'strong_hold') ? String(row['Hold By'] || '').trim() || null : null,
       hold_valid_till: (status === 'hold' || status === 'strong_hold') ? String(row['Hold Till'] || '').trim() || null : null,
       grid_row: row['Grid Row'] && row['Grid Row'] !== '—' ? parseInt(String(row['Grid Row']), 10) : null,
@@ -553,6 +588,7 @@ export const validateImportData = async (
     isValid: errors.length === 0,
     errors,
     validRows,
+    invalidRows,
     blocksToCreate,
     blockNameToIdMap
   }
@@ -730,45 +766,102 @@ export const executeImport = async (
         // Auto-assign grid position if not provided
         let gridRow = row.grid_row
         let gridCol = row.grid_col
+
+        // Only calculate grid position if we are creating a new plot (or updating grid)
+        // However, since we don't know if it's new or existing yet without querying, 
+        // and we want to avoid N+1 queries, we prepare for creation.
+        // NOTE: If grid is full, this might throw, preventing update of existing units. 
+        // But typically imports are for new units or fills.
         if (gridRow === null || gridCol === null) {
-          // Find next available position (queries database for latest state). 
-          // Now passing updated 'project' which includes new blocks.
-          const position = await findNextAvailableGridPosition(project.id, currentBlockId, project)
-          gridRow = position.row
-          gridCol = position.col
+          try {
+            const position = await findNextAvailableGridPosition(project.id, currentBlockId, project)
+            gridRow = position.row
+            gridCol = position.col
+          } catch (gridError) {
+            // If grid is full, we can't create. But maybe we can update?
+            // Proceed with null gridRow/Col - createPlot will fail if required, 
+            // but we can try update in the catch block.
+          }
         }
 
-        await ProjectService.createPlot(
-          project.id,
-          {
-            plot_number: row.plot_number,
-            grid_row: gridRow!,
-            grid_col: gridCol!,
-            status: row.status,
-            unit_location: row.unit_location || '',
-            unit_description: row.unit_description ?? undefined,
-            block_id: currentBlockId,
-            sold_to: row.sold_to ?? undefined,
-            sold_by: row.sold_by ?? undefined,
-            hold_by: row.hold_by ?? undefined,
-            hold_valid_till: row.hold_valid_till ?? undefined,
-            plot_size: row.plot_size ?? undefined,
-            width: row.width ?? undefined,
-            length: row.length ?? undefined,
-            dimension_unit: row.dimension_unit ?? undefined,
-            price: row.price
-          },
-          userProfile
-        )
-        successCount++
-
-        // Track success for this block
-        if (currentBlockId) {
-          blockUnitSuccessCounts.set(currentBlockId, (blockUnitSuccessCounts.get(currentBlockId) || 0) + 1)
+        // Attempt to create plot
+        // If gridRow/Col is missing (because grid full), createPlot will likely fail, 
+        // triggering the catch block where we can try update.
+        if (gridRow !== null && gridCol !== null) {
+          await ProjectService.createPlot(
+            project.id,
+            {
+              plot_number: row.plot_number,
+              grid_row: gridRow,
+              grid_col: gridCol,
+              status: row.status,
+              unit_location: row.unit_location || '',
+              unit_description: row.unit_description ?? undefined,
+              block_id: currentBlockId,
+              sold_to: row.sold_to ?? undefined,
+              sold_by: row.sold_by ?? undefined,
+              hold_by: row.hold_by ?? undefined,
+              hold_valid_till: row.hold_valid_till ?? undefined,
+              plot_size: row.plot_size ?? undefined,
+              width: row.width ?? undefined,
+              length: row.length ?? undefined,
+              dimension_unit: row.dimension_unit ?? undefined,
+              price: row.price
+            },
+            userProfile
+          )
+          successCount++
+          // Track success for this block
+          if (currentBlockId) {
+            blockUnitSuccessCounts.set(currentBlockId, (blockUnitSuccessCounts.get(currentBlockId) || 0) + 1)
+          }
+        } else {
+          // Force an error to trigger catch block for update attempt
+          throw new Error('Grid full or invalid position')
         }
+
       } catch (error) {
-        errorCount++
         const errorMsg = error instanceof Error ? error.message : 'Unknown error'
+
+        // Check if error is due to duplicate plot number
+        if (errorMsg.includes('already exists') || errorMsg.includes('duplicate') || errorMsg.includes('Grid full')) {
+          try {
+            // Attempt to find existing plot to update
+            let query = supabase.from('plots').select('id').eq('project_id', project.id).ilike('plot_number', row.plot_number.trim())
+            if (currentBlockId) query = query.eq('block_id', currentBlockId)
+            else query = query.is('block_id', null)
+
+            const { data: existingPlot } = await query.maybeSingle()
+
+            if (existingPlot) {
+              await ProjectService.updatePlot(existingPlot.id, {
+                status: row.status,
+                unit_location: row.unit_location || undefined,
+                unit_description: row.unit_description ?? undefined,
+                sold_to: row.sold_to ?? undefined,
+                sold_by: row.sold_by ?? undefined,
+                hold_by: row.hold_by ?? undefined,
+                hold_valid_till: row.hold_valid_till ?? undefined,
+                plot_size: row.plot_size ?? undefined,
+                width: row.width ?? undefined,
+                length: row.length ?? undefined,
+                dimension_unit: row.dimension_unit ?? undefined,
+                price: row.price
+              }, userProfile)
+
+              successCount++
+              if (currentBlockId) {
+                blockUnitSuccessCounts.set(currentBlockId, (blockUnitSuccessCounts.get(currentBlockId) || 0) + 1)
+              }
+              continue // Recovered successfully
+            }
+          } catch (upsertError) {
+            // Update failed too, or plot didn't exist (so it was a legitimate creation error)
+            // console.error('Upsert failed logic:', upsertError)
+          }
+        }
+
+        errorCount++
         errors.push(`Unit "${row.plot_number}": ${errorMsg}`)
       }
     }
@@ -1104,3 +1197,19 @@ export const exportFilteredResults = async (
   }
 }
 
+/**
+ * Generate and download Excel file with invalid rows and error reasons
+ */
+export const downloadErrorRowsExcel = (invalidRows: Array<Record<string, unknown>>) => {
+  if (invalidRows.length === 0) return
+
+  // Create workbook and worksheet
+  const wb = XLSX.utils.book_new()
+  const ws = XLSX.utils.json_to_sheet(invalidRows)
+
+  // Add worksheet to workbook
+  XLSX.utils.book_append_sheet(wb, ws, 'Invalid Rows')
+
+  // Write file and trigger download
+  XLSX.writeFile(wb, 'Inventory_Import_Errors.xlsx')
+}

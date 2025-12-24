@@ -33,7 +33,8 @@ const PLOT_STATUSES: Array<{ value: PlotStatus; label: string }> = [
   { value: 'available', label: 'Available' },
   { value: 'hold', label: 'Hold' },
   { value: 'strong_hold', label: 'Strong Hold' },
-  { value: 'sold', label: 'Sold' }
+  { value: 'sold', label: 'Sold' },
+  { value: 'registry', label: 'Registry' }
 ]
 
 const UNIT_SIZE_UNITS = ['sq ft', 'sq yd', 'sq m', 'gaj'] as const
@@ -394,15 +395,15 @@ export default function PlotDetailsModal({
       newErrors.unit_description = unitDescriptionError
     }
 
-    if (formData.status === 'sold') {
+    if (formData.status === 'sold' || formData.status === 'registry') {
       const isAlphaOnly = (value: string) => /^[A-Za-z\s]+$/.test(value)
       if (!formData.sold_to.trim()) {
-        newErrors.sold_to = 'Sold To is required when status is Sold'
+        newErrors.sold_to = `Sold To is required when status is ${formData.status === 'registry' ? 'Registry' : 'Sold'}`
       } else if (!isAlphaOnly(formData.sold_to.trim())) {
         newErrors.sold_to = 'Sold To must contain letters only'
       }
       if (!formData.sold_by.trim()) {
-        newErrors.sold_by = 'Sold By is required when status is Sold'
+        newErrors.sold_by = `Sold By is required when status is ${formData.status === 'registry' ? 'Registry' : 'Sold'}`
       } else if (!isAlphaOnly(formData.sold_by.trim())) {
         newErrors.sold_by = 'Sold By must contain letters only'
       } else if (!isUserInOrg(formData.sold_by)) {
@@ -617,8 +618,8 @@ export default function PlotDetailsModal({
           unit_location: unitLocationValue,
           unit_description: unitDescriptionValue,
           status: formData.status,
-          sold_to: formData.status === 'sold' ? formData.sold_to.trim() : undefined,
-          sold_by: formData.status === 'sold' ? formData.sold_by.trim() : undefined,
+          sold_to: (formData.status === 'sold' || formData.status === 'registry') ? formData.sold_to.trim() : undefined,
+          sold_by: (formData.status === 'sold' || formData.status === 'registry') ? formData.sold_by.trim() : undefined,
           hold_by: holdByValue,
           hold_valid_till: holdValidTillIso,
           plot_size: plotSizeString,
@@ -645,8 +646,8 @@ export default function PlotDetailsModal({
           unit_location: unitLocationValue,
           unit_description: unitDescriptionValue,
           block_id: blockId || undefined,
-          sold_to: formData.status === 'sold' ? formData.sold_to.trim() : undefined,
-          sold_by: formData.status === 'sold' ? formData.sold_by.trim() : undefined,
+          sold_to: (formData.status === 'sold' || formData.status === 'registry') ? formData.sold_to.trim() : undefined,
+          sold_by: (formData.status === 'sold' || formData.status === 'registry') ? formData.sold_by.trim() : undefined,
           hold_by: holdByValue,
           hold_valid_till: holdValidTillIso,
           plot_size: plotSizeString,
@@ -724,27 +725,27 @@ export default function PlotDetailsModal({
 
   if (!isOpen) return null
 
-  const isSold = formData.status === 'sold'
+  const isSoldOrRegistry = formData.status === 'sold' || formData.status === 'registry'
   const isHoldStatus = formData.status === 'hold' || formData.status === 'strong_hold'
   const isAdministrator = profile?.role === 'administrator'
-  const isSoldUnit = plot?.status === 'sold'
+  const isSoldOrRegistryUnit = plot?.status === 'sold' || plot?.status === 'registry'
 
   // General details (number, location, description, status, dimensions, price)
   // are read-only if the unit is already sold.
-  const isGeneralReadOnly = isSoldUnit
+  const isGeneralReadOnly = isSoldOrRegistryUnit && !isAdministrator
 
   // Sale info (sold_to, sold_by) is read-only if the unit is sold AND user is not an admin.
-  const isSaleReadOnly = isSoldUnit && !isAdministrator
+  const isSaleReadOnly = isSoldOrRegistryUnit && !isAdministrator
 
   // The modal is effectively read-only for non-administrators on sold units
-  const isEffectivelyReadOnly = isSoldUnit && !isAdministrator
+  const isEffectivelyReadOnly = isSoldOrRegistryUnit && !isAdministrator
 
   const disableSubmitButton =
     submitting ||
     isEffectivelyReadOnly ||
     (plot ? !hasFormChanges : false) ||
     (isHoldStatus && !isHoldByValid) ||
-    (isSold && !isSoldByValid)
+    (isSoldOrRegistry && !isSoldByValid)
 
   const modalContent = (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
@@ -982,7 +983,7 @@ export default function PlotDetailsModal({
             )}
 
             {/* Sold To - Conditional */}
-            {isSold && (
+            {isSoldOrRegistry && (
               <div>
                 <label className="block text-sm font-medium text-neutral-600 mb-1">
                   Sold To <span className="text-error">*</span>
@@ -996,7 +997,7 @@ export default function PlotDetailsModal({
                     : 'border-neutral-300 focus:ring-success'
                     } ${isSaleReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
                   placeholder="Buyer name"
-                  required={isSold}
+                  required={isSoldOrRegistry}
                   disabled={submitting || isSaleReadOnly}
                   readOnly={isSaleReadOnly}
                 />
@@ -1007,7 +1008,7 @@ export default function PlotDetailsModal({
             )}
 
             {/* Sold By - Conditional */}
-            {isSold && (
+            {isSoldOrRegistry && (
               <UserSuggestionInput
                 label="Sold By"
                 placeholder="Agent/Salesperson name"
@@ -1290,7 +1291,7 @@ export default function PlotDetailsModal({
           {/* Footer */}
           <div className="flex items-center justify-between space-x-3 px-6 py-4 border-t border-neutral-200">
             <div className="flex items-center space-x-3">
-              {plot && (
+              {plot && plot.status === 'sold' && (
                 <button
                   type="button"
                   onClick={() => setShowTimelineModal(true)}
@@ -1431,4 +1432,3 @@ function UserSuggestionInput({
     </div>
   )
 }
-
