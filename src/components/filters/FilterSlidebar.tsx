@@ -15,7 +15,6 @@ export interface FieldFilter {
   disableOperatorToggle?: boolean
 }
 
-const isTeamsEntity = normalizedEntityType === 'teams'
 
 export interface ZohoFilterData {
   fieldFilters: FieldFilter[]
@@ -106,7 +105,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         : entityType === 'calls-all' || entityType === 'calls-missed' || entityType === 'calls-completed'
           ? 'calls'
           : entityType
-
+const isTeamsEntity = normalizedEntityType === 'teams'
   // Function to merge saved filters with new filter structure
   const mergeSavedFilters = (newFilters: FieldFilter[]): FieldFilter[] => {
     const savedFilters = localStorage.getItem(filterStorageKey)
