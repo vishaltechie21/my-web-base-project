@@ -42,6 +42,12 @@ const STATUS_STYLES: Record<
     text: 'text-error',
     border: 'border-error',
     dot: 'bg-error'
+  },
+  registry: {
+    badge: 'bg-info text-white',
+    text: 'text-info',
+    border: 'border-info',
+    dot: 'bg-info'
   }
 }
 
@@ -49,7 +55,8 @@ const STATUS_LABELS: Record<Plot['status'], string> = {
   available: 'Available',
   hold: 'Hold',
   strong_hold: 'Strong Hold',
-  sold: 'Sold'
+  sold: 'Sold',
+  registry: 'Registry'
 }
 
 export function UnitSelectionList({
@@ -131,7 +138,7 @@ export function UnitSelectionList({
     const isSelected = isMultiple
       ? Boolean(selectedUnitIds?.has(unit.id))
       : unit.id === selectedUnitId
-    
+
     // Allow selection if:
     // 1. Unit is available, OR
     // 2. Unit is already selected (for deselection), OR
@@ -142,7 +149,7 @@ export function UnitSelectionList({
       (isMultiple && isSelected) ||
       (allowedUnitIds && allowedUnitIds.has(unit.id)) ||
       (currentHoldByName && unit.hold_by && unit.hold_by.trim() === currentHoldByName.trim())
-    
+
     const isDisabled = unit.status === 'sold' || (!isAllowedToSelect && unit.status !== 'available')
     const tooltipLines = formatTooltipLines(unit)
 
@@ -156,9 +163,8 @@ export function UnitSelectionList({
       <button
         type="button"
         onClick={handleClick}
-        className={`w-full text-left rounded-lg border p-4 transition ${
-          isSelected ? 'border-primary bg-primary/5' : styles.border
-        } ${isDisabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:border-primary'}`}
+        className={`w-full text-left rounded-lg border p-4 transition ${isSelected ? 'border-primary bg-primary/5' : styles.border
+          } ${isDisabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer hover:border-primary'}`}
       >
         <div className="flex items-center justify-between mb-2">
           <div className="flex items-center gap-2">

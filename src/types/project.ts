@@ -1,5 +1,5 @@
 // Plot status enum matching database
-export type PlotStatus = 'available' | 'sold' | 'hold' | 'strong_hold'
+export type PlotStatus = 'available' | 'sold' | 'hold' | 'strong_hold' | 'registry'
 
 // Project interface matching database schema
 export interface Project {
