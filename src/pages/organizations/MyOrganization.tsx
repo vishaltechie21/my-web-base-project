@@ -98,6 +98,9 @@ export default function MyOrganization() {
   const [assignmentType, setAssignmentType] = useState<'all' | 'specific'>('all')
   const [selectedAgentsForReassign, setSelectedAgentsForReassign] = useState<string[]>([])
   const [availableAgentsForReassign, setAvailableAgentsForReassign] = useState<CrmUserProfile[]>([])
+  
+  const [selectedAgentForTransfer, setSelectedAgentForTransfer] = useState<CrmUserProfile | null>(null)
+
 
   const [searchTerm, setSearchTerm] = useState('');
   const [showZohoFilters, setShowZohoFilters] = useState(false)
@@ -109,6 +112,9 @@ export default function MyOrganization() {
     setZohoFilters(filters)
     const activeCount = filters.fieldFilters.filter(f => f.active).length
     setActiveZohoFiltersCount(activeCount)
+
+
+
   }
 
   const handleClearZohoFilters = () => {
@@ -307,7 +313,11 @@ export default function MyOrganization() {
 
   // Transfer agents to another manager
   const handleTransferAgents = async (selectedAgentIds: string[], newManagerId: string) => {
-    if (!selectedManagerForTransfer?.id || !profile) return;
+const sourceManagerId =
+  selectedManagerForTransfer?.id ||
+  selectedAgentForTransfer?.parent_id
+
+if (!sourceManagerId || !profile) return
 
     try {
       // Show loading
@@ -337,7 +347,7 @@ export default function MyOrganization() {
         .from('users')
         .select('id, parent_id')
         .in('id', selectedAgentIds)
-        .eq('parent_id', selectedManagerForTransfer.id)
+.eq('parent_id', sourceManagerId)
         .eq('role', 'agent')
 
       if (agentsError) {
@@ -351,7 +361,7 @@ export default function MyOrganization() {
       // Update all agents' parent_id and reporting_manager_id to the new manager
       const { error: updateError } = await supabase
         .from('users')
-        .update({ 
+        .update({
           parent_id: newManagerId,
           reporting_manager_id: newManagerId,
           updated_at: new Date().toISOString()
@@ -1712,6 +1722,24 @@ export default function MyOrganization() {
                               Assign Lead
                             </button>
                           )}
+
+                          {(profile?.role === 'organization' || hasPermissionSync('transfer_agents')) && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation()
+                                const parentManager = managers.find(m => m.id === agent.parent_id) || null
+                                setSelectedAgentForTransfer(agent)
+                                setSelectedManagerForTransfer(parentManager)
+
+                                setShowTransferAgentsModal(true)
+                              }}
+                              className="flex-1 px-3 py-2 text-xs font-medium text-info bg-info-light rounded-md hover:bg-info-light/80 transition-colors cursor-pointer"
+                            >
+                              <i className="fas fa-exchange-alt mr-1"></i>
+                              Transfer
+                            </button>
+                          )}
+
                           {hasPermissionSync('delete_agents') && (
                             <button
                               onClick={(e) => {
@@ -1723,6 +1751,7 @@ export default function MyOrganization() {
                               <i className="fas fa-trash"></i>
                             </button>
                           )}
+
                         </div>
                       </div>
                     </div>
@@ -1810,6 +1839,23 @@ export default function MyOrganization() {
             />
           )}
 
+          {showTransferAgentsModal && selectedAgentForTransfer && (
+            <TransferAgentsModal
+              show={showTransferAgentsModal}
+              onClose={() => {
+                setShowTransferAgentsModal(false)
+                setSelectedAgentForTransfer(null)
+              }}
+              manager={
+                managers.find(m => m.id === selectedAgentForTransfer.parent_id) || null
+              }
+              agents={[selectedAgentForTransfer]} // 👈 single agent as array
+              allManagers={managers}
+              onTransferAgents={handleTransferAgents}
+            />
+          )}
+
+
           {/* Transfer Agents Modal */}
           {showTransferAgentsModal && selectedManagerForTransfer && (
             <TransferAgentsModal
@@ -1819,7 +1865,11 @@ export default function MyOrganization() {
                 setSelectedManagerForTransfer(null)
               }}
               manager={selectedManagerForTransfer}
-              agents={allOrganizationAgents.filter(agent => agent.parent_id === selectedManagerForTransfer.id)}
+              agents={
+    selectedAgentForTransfer
+      ? [selectedAgentForTransfer]        
+      : allOrganizationAgents.filter(a => a.parent_id === selectedManagerForTransfer?.id)
+  }
               allManagers={managers}
               onTransferAgents={handleTransferAgents}
             />
