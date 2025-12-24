@@ -4,6 +4,7 @@ type StatusSummary = {
   hold: number
   strong_hold: number
   sold: number
+  registry: number
 }
 
 type InventoryStatisticsProps = {
@@ -14,11 +15,12 @@ type InventoryStatisticsProps = {
  * InventoryStatistics Component - Statistics cards showing unit counts by status
  */
 export default function InventoryStatistics({ statusSummary }: InventoryStatisticsProps) {
-  const totalUnits = (statusSummary.empty || 0) + 
-    (statusSummary.available || 0) + 
-    (statusSummary.hold || 0) + 
-    (statusSummary.strong_hold || 0) + 
-    (statusSummary.sold || 0)
+  const totalUnits = (statusSummary.empty || 0) +
+    (statusSummary.available || 0) +
+    (statusSummary.hold || 0) +
+    (statusSummary.strong_hold || 0) +
+    (statusSummary.sold || 0) +
+    (statusSummary.registry || 0)
 
   return (
     <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 mb-6">
@@ -88,8 +90,18 @@ export default function InventoryStatistics({ statusSummary }: InventoryStatisti
           </div>
         </div>
       </div>
+      <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default">
+        <div className="flex items-center">
+          <div className="w-12 h-12 rounded-xl flex items-center justify-center mr-4" style={{ backgroundColor: 'color-mix(in srgb, var(--color-info) 10%, transparent)' }}>
+            <i className="fas fa-file-contract text-xl" style={{ color: 'var(--color-info)' }}></i>
+          </div>
+          <div>
+            <p className="text-sm font-medium text-neutral-600">Registry</p>
+            <p className="text-2xl font-bold text-neutral-900">{statusSummary.registry || 0}</p>
+          </div>
+        </div>
+      </div>
     </div>
   )
 }
-
 

@@ -14,6 +14,13 @@ interface StatusChangeModalProps {
   newStatus: string
   leadId: string
   lead: LeadRow
+  onAddTask?: () => void
+  callDetails?: {
+    call_status: string
+    duration: string | number
+    recording_url: string
+    [key: string]: any
+  }
 }
 
 const MIN_DESCRIPTION_LENGTH = 20
@@ -64,16 +71,43 @@ export default function StatusChangeModal({
   oldStatus,
   newStatus,
   leadId,
-  lead
+  lead,
+  onAddTask,
+  callDetails
 }: StatusChangeModalProps) {
   const [description, setDescription] = useState('')
+  const [callStatus, setCallStatus] = useState('')
   const [isSaving, setIsSaving] = useState(false)
+  const [createTask, setCreateTask] = useState(false)
+  const [activeNewStatus, setActiveNewStatus] = useState(newStatus)
+
+  useEffect(() => {
+    if (callDetails) {
+      console.log('📞 StatusChangeModal received callDetails:', callDetails)
+      const status = callDetails.call_status?.toLowerCase()
+
+      if (status === 'answered' || status === 'completed') {
+        setActiveNewStatus('Contacted')
+        setCallStatus('Connected')
+      } else if (status === 'missed' || status === 'noanswer' || status === 'no_answer') {
+        setActiveNewStatus('Contacted')
+        setCallStatus('Missed')
+      } else if (status === 'busy') {
+        setActiveNewStatus('Contacted')
+        setCallStatus('Non Connected')
+      }
+    }
+  }, [callDetails])
 
   useEffect(() => {
     if (isOpen) {
       setDescription('')
+      if (!callDetails) {
+        setCallStatus('')
+        setActiveNewStatus(newStatus)
+      }
     }
-  }, [isOpen])
+  }, [isOpen, newStatus, callDetails])
 
   const handleDescriptionChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const value = e.target.value
@@ -83,7 +117,7 @@ export default function StatusChangeModal({
   // Validate description: must have trimmed length >= MIN_DESCRIPTION_LENGTH and contain actual text
   const validateDescription = (value: string): { isValid: boolean; error?: string } => {
     const trimmed = value.trim()
-    
+
     // Check if trimmed length is sufficient
     if (trimmed.length < MIN_DESCRIPTION_LENGTH) {
       return {
@@ -103,13 +137,32 @@ export default function StatusChangeModal({
     return { isValid: true }
   }
 
+  /* End of validateDescription */
+
+  /* End of validateDescription */
+
   const handleSave = async () => {
     const validation = validateDescription(description)
-    
+
     if (!validation.isValid) {
       await Swal.fire({
         title: 'Invalid Description!',
         text: validation.error,
+        icon: 'warning',
+        didOpen: () => {
+          const container = document.querySelector('.swal2-container') as HTMLElement
+          if (container) {
+            container.style.zIndex = '10000'
+          }
+        }
+      })
+      return
+    }
+
+    if (activeNewStatus === 'Contacted' && !callStatus) {
+      await Swal.fire({
+        title: 'Call Status Required!',
+        text: 'Please select a call outcome status (Connected, Missed, etc.)',
         icon: 'warning',
         didOpen: () => {
           const container = document.querySelector('.swal2-container') as HTMLElement
@@ -130,8 +183,9 @@ export default function StatusChangeModal({
       const { error } = await supabase
         .from('leads')
         .update({
-          status: newStatus,
-          description: newDescription
+          status: activeNewStatus,
+          description: newDescription,
+          ...(activeNewStatus === 'Contacted' && callStatus ? { subsource: callStatus } : {})
         })
         .eq('id', leadId)
 
@@ -143,8 +197,9 @@ export default function StatusChangeModal({
       // Update local state
       const updatedLead = {
         ...lead,
-        status: newStatus,
-        description: newDescription
+        status: activeNewStatus,
+        description: newDescription,
+        ...(activeNewStatus === 'Contacted' && callStatus ? { subsource: callStatus } : {})
       }
 
       // Create timeline event for status change with description
@@ -157,8 +212,20 @@ export default function StatusChangeModal({
         newDataForTimeline
       )
 
-      // Close modal first, then show success message
+
+      // Close modal first
       onClose()
+      onSuccess()
+
+      // Handle Task Creation if checked
+      if (createTask && onAddTask) {
+        // Small delay to allow modal to close smoothly
+        setTimeout(() => {
+          onAddTask()
+        }, 100)
+      }
+
+
       onSuccess()
 
       // Use setTimeout to ensure modal is fully closed before showing SweetAlert
@@ -280,13 +347,55 @@ export default function StatusChangeModal({
               {/* New Status Badge */}
               <div className="flex-1 text-right">
                 <p className="text-xs font-medium text-neutral-600 mb-2">To</p>
-                <div className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 ${getStatusColor(newStatus)} font-semibold ml-auto`}>
-                  <i className={`fas ${getStatusIcon(newStatus)} text-sm`}></i>
-                  <span className="text-sm">{newStatus}</span>
+                <div className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 ${getStatusColor(activeNewStatus)} font-semibold ml-auto`}>
+                  <i className={`fas ${getStatusIcon(activeNewStatus)} text-sm`}></i>
+                  <span className="text-sm">{activeNewStatus}</span>
                 </div>
               </div>
             </div>
           </div>
+
+          {/* Call Status Dropdown for Contacted Status */}
+          {activeNewStatus === 'Contacted' && (
+            <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200 space-y-4">
+              <div>
+                <label className="block text-sm font-medium text-neutral-700 mb-3 flex items-center gap-2">
+                  <i className="fas fa-phone-alt text-primary"></i>
+                  <span>Call Status</span>
+                </label>
+                <select
+                  value={callStatus}
+                  onChange={(e) => setCallStatus(e.target.value)}
+                  className="w-full px-4 py-3 border-2 border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-all duration-200 text-sm text-neutral-900 bg-white"
+                >
+                  <option value="">Select call outcome...</option>
+                  <option value="Connected">Connected</option>
+                  <option value="Non Connected">Non Connected</option>
+                  <option value="Missed">Missed</option>
+                  <option value="Answered">Answered</option>
+                </select>
+              </div>
+
+            </div>
+          )}
+
+          {/* Create Task Checkbox */}
+          {activeNewStatus === 'Contacted' && onAddTask && (
+            <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
+              <label className="flex items-center space-x-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={createTask}
+                  onChange={(e) => setCreateTask(e.target.checked)}
+                  className="form-checkbox h-5 w-5 text-primary rounded border-neutral-300 focus:ring-primary transition duration-150 ease-in-out"
+                />
+                <div>
+                  <span className="text-sm font-medium text-neutral-800">Create Follow-up Task</span>
+                  <p className="text-xs text-neutral-500">Schedule a follow-up activity for this lead</p>
+                </div>
+              </label>
+            </div>
+          )}
 
           {/* Description Field */}
           <div>
@@ -302,8 +411,8 @@ export default function StatusChangeModal({
                 placeholder="Provide a detailed explanation for this status change. Describe what happened, why the status changed, and any relevant context..."
                 rows={6}
                 className={`w-full px-4 py-3 pr-12 border-2 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary resize-none text-sm text-neutral-900 placeholder-neutral-400 transition-all duration-200 ${!isDescriptionValid
-                    ? 'border-neutral-300'
-                    : 'border-success-light'
+                  ? 'border-neutral-300'
+                  : 'border-success-light'
                   }`}
               />
               <div className="absolute right-3 top-3">
@@ -336,8 +445,8 @@ export default function StatusChangeModal({
                 )}
               </div>
               <div className={`text-xs font-semibold px-2 py-1 rounded ${isDescriptionValid
-                  ? 'bg-success-light text-success-dark'
-                  : 'bg-error-light text-error-dark'
+                ? 'bg-success-light text-success-dark'
+                : 'bg-error-light text-error-dark'
                 }`}>
                 {trimmedLength} / {MIN_DESCRIPTION_LENGTH}
               </div>
@@ -364,9 +473,10 @@ export default function StatusChangeModal({
             <i className="fas fa-times"></i>
             Cancel
           </button>
+
           <button
             onClick={handleSave}
-            disabled={isSaving || !isDescriptionValid}
+            disabled={isSaving || !isDescriptionValid || (activeNewStatus === 'Contacted' && !callStatus)}
             className="px-5 py-2.5 text-sm font-medium text-white bg-primary border-2 border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-all duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2 shadow-md hover:shadow-lg"
           >
             {isSaving ? (
@@ -383,6 +493,6 @@ export default function StatusChangeModal({
           </button>
         </div>
       </div>
-    </div>
+    </div >
   )
 }

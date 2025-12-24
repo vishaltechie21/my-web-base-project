@@ -96,13 +96,14 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   }
 
   // Normalize entity type for filter logic (variant types use same filters as their base types)
-  const normalizedEntityType = entityType === 'deals-won' || entityType === 'deals-lost' || entityType === 'deals-reopen'
-    ? 'deals'
-    : entityType === 'activities-closed'
-      ? 'activities'
-      : entityType === 'calls-all' || entityType === 'calls-missed' || entityType === 'calls-completed'
-        ? 'calls'
-        : entityType
+  const normalizedEntityType: ZohoStyleFilterPanelProps['entityType'] =
+    entityType === 'deals-won' || entityType === 'deals-lost' || entityType === 'deals-reopen'
+      ? 'deals'
+      : entityType === 'activities-closed'
+        ? 'activities'
+        : entityType === 'calls-all' || entityType === 'calls-missed' || entityType === 'calls-completed'
+          ? 'calls'
+          : entityType
 
   // Function to merge saved filters with new filter structure
   const mergeSavedFilters = (newFilters: FieldFilter[]): FieldFilter[] => {
@@ -610,7 +611,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         {
           id: 'assignment_status',
           field: 'assignment_status',
-          label: 'Assignment Status',
+          label: 'Assign / Unassign',
           type: 'multiselect',
           operator: 'include',
           value: [],
@@ -727,6 +728,46 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       }
 
       return baseFilters
+    } else if (normalizedEntityType === 'teams') {
+      return [
+        {
+          id: 'name',
+          field: 'name',
+          label: 'Name',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'email',
+          field: 'email',
+          label: 'Email',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'phone',
+          field: 'phone',
+          label: 'Phone',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'status',
+          field: 'status',
+          label: 'Status',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['active', 'suspended'],
+          active: false
+        }
+      ]
     } else if (normalizedEntityType === 'calls') {
       return [
         {
@@ -1062,7 +1103,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           type: 'multiselect',
           operator: 'include',
           value: [],
-          options: ['Available', 'Hold', 'Strong Hold', 'Sold'],
+          options: ['Available', 'Hold', 'Strong Hold', 'Sold', 'Registry'],
           active: false
         },
         {
