@@ -1301,7 +1301,7 @@ export default function PlotDetailsModal({
           {/* Footer */}
           <div className="flex items-center justify-between space-x-3 px-6 py-4 border-t border-neutral-200">
             <div className="flex items-center space-x-3">
-              {plot && plot.status === 'sold' && (
+              {plot && (
                 <button
                   type="button"
                   onClick={() => setShowTimelineModal(true)}
