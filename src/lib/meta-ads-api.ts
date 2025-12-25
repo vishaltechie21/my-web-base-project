@@ -51,7 +51,7 @@ class MetaAdsAPI {
     this.clientId = import.meta.env.VITE_META_ADS_CLIENT_ID || '';
     this.clientSecret = import.meta.env.VITE_META_ADS_CLIENT_SECRET || '';
     this.redirectUri = `${window.location.origin}/integrations/meta-ads/callback`;
-    this.configId = import.meta.env.VITE_FACEBOOK_CONFIG_ID || '1251124460166087';
+    this.configId = import.meta.env.VITE_FACEBOOK_CONFIG_ID || '1052658806996100';
 
     console.log('Meta Ads API Initialized');
     console.log('Client ID:', this.clientId ? 'Loaded' : 'MISSING');
