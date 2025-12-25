@@ -362,7 +362,7 @@ export default function Projects() {
               <div className="mt-4 pt-4 border-t border-neutral-200">
                 <div className="flex items-center justify-between text-xs text-neutral-500">
                   <span>Created {formatDate(project.created_at)}</span>
-                  <div className="flex items-center gap-3">
+                  {/* <div className="flex items-center gap-3">
                     {profile?.role === 'organization' && (
                       <button
                         type="button"
@@ -374,7 +374,7 @@ export default function Projects() {
                       </button>
                     )}
                     <i className="fas fa-chevron-right text-neutral-400"></i>
-                  </div>
+                  </div> */}
                 </div>
               </div>
             </div>
