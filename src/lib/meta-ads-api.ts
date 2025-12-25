@@ -41,6 +41,38 @@ export interface MetaAdsCampaign {
   stopTime: string;
 }
 
+const API_VERSION = 'v20.0';
+
+interface MetaLeadFieldData {
+  name: string;
+  values: string[];
+}
+
+interface MetaAdsTokenResponse {
+  access_token: string;
+  token_type: string;
+  expires_in?: number;
+}
+
+interface MetaAdsAccountRaw {
+  id: string;
+  name: string;
+  currency: string;
+  timezone_name: string;
+  business?: { id: string };
+}
+
+interface MetaAdsCampaignRaw {
+  id: string;
+  name: string;
+  status: string;
+  objective: string;
+  daily_budget?: number;
+  lifetime_budget?: number;
+  start_time?: string;
+  stop_time?: string;
+}
+
 class MetaAdsAPI {
   private clientId: string;
   private clientSecret: string;
@@ -51,7 +83,7 @@ class MetaAdsAPI {
     this.clientId = import.meta.env.VITE_META_ADS_CLIENT_ID || '';
     this.clientSecret = import.meta.env.VITE_META_ADS_CLIENT_SECRET || '';
     this.redirectUri = `${window.location.origin}/integrations/meta-ads/callback`;
-    this.configId = import.meta.env.VITE_FACEBOOK_CONFIG_ID || '1052658806996100';
+    this.configId = '1052658806996100';
 
     console.log('Meta Ads API Initialized');
     console.log('Client ID:', this.clientId ? 'Loaded' : 'MISSING');
@@ -62,13 +94,12 @@ class MetaAdsAPI {
       console.error('Missing required Meta Ads credentials. Check .env:');
       console.error('  VITE_META_ADS_CLIENT_ID');
       console.error('  VITE_META_ADS_CLIENT_SECRET');
-      console.error('  VITE_FACEBOOK_CONFIG_ID=1251124460166087');
     }
   }
 
   generateAuthUrl(): string {
     if (!this.configId) {
-      throw new Error('VITE_FACEBOOK_CONFIG_ID is missing in .env');
+      throw new Error('Configuration ID is missing');
     }
 
     const params = new URLSearchParams({
@@ -79,13 +110,13 @@ class MetaAdsAPI {
       state: this.generateState(),
     });
 
-    const url = `https://www.facebook.com/v20.0/dialog/oauth?${params.toString()}`;
+    const url = `https://www.facebook.com/${API_VERSION}/dialog/oauth?${params.toString()}`;
     console.log('Auth URL:', url);
     return url;
   }
 
-  async exchangeCodeForTokens(code: string) {
-    const response = await fetch('https://graph.facebook.com/v20.0/oauth/access_token', {
+  async exchangeCodeForTokens(code: string): Promise<MetaAdsTokenResponse> {
+    const response = await fetch(`https://graph.facebook.com/${API_VERSION}/oauth/access_token`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: new URLSearchParams({
@@ -104,9 +135,9 @@ class MetaAdsAPI {
     return response.json();
   }
 
-  async getLongLivedToken(shortLivedToken: string) {
+  async getLongLivedToken(shortLivedToken: string): Promise<MetaAdsTokenResponse> {
     const response = await fetch(
-      `https://graph.facebook.com/v20.0/oauth/access_token?grant_type=fb_exchange_token&client_id=${this.clientId}&client_secret=${this.clientSecret}&fb_exchange_token=${shortLivedToken}`
+      `https://graph.facebook.com/${API_VERSION}/oauth/access_token?grant_type=fb_exchange_token&client_id=${this.clientId}&client_secret=${this.clientSecret}&fb_exchange_token=${shortLivedToken}`
     );
 
     if (!response.ok) {
@@ -120,7 +151,7 @@ class MetaAdsAPI {
   // Get user's Facebook Pages + Page access tokens
   async getPages(userAccessToken: string): Promise<Array<{ id: string; name: string; access_token: string }>> {
     const response = await fetch(
-      `https://graph.facebook.com/v20.0/me/accounts?fields=id,name,access_token,category&access_token=${userAccessToken}`
+      `https://graph.facebook.com/${API_VERSION}/me/accounts?fields=id,name,access_token,category&access_token=${userAccessToken}`
     );
 
     if (!response.ok) {
@@ -135,7 +166,7 @@ class MetaAdsAPI {
   // Get leadgen forms for a specific Page
   async getLeadForms(pageAccessToken: string, pageId: string): Promise<Array<{ id: string; name: string }>> {
     const response = await fetch(
-      `https://graph.facebook.com/v20.0/${pageId}/leadgen_forms?fields=id,name&access_token=${pageAccessToken}`
+      `https://graph.facebook.com/${API_VERSION}/${pageId}/leadgen_forms?fields=id,name&access_token=${pageAccessToken}`
     );
 
     if (!response.ok) {
@@ -165,7 +196,7 @@ class MetaAdsAPI {
       console.log(`   Fetching leads from form: ${form.name} (${form.id})`);
 
       const response = await fetch(
-        `https://graph.facebook.com/v20.0/${form.id}/leads?fields=id,created_time,ad_id,field_data&access_token=${pageAccessToken}`
+        `https://graph.facebook.com/${API_VERSION}/${form.id}/leads?fields=id,created_time,ad_id,field_data&access_token=${pageAccessToken}`
       );
 
       if (!response.ok) {
@@ -179,7 +210,7 @@ class MetaAdsAPI {
 
       for (const lead of leads) {
         const fields: Record<string, string> = {};
-        (lead.field_data || []).forEach((f: any) => {
+        (lead.field_data || []).forEach((f: MetaLeadFieldData) => {
           if (f.values?.length) fields[f.name.toLowerCase().replace(/\s+/g, '_')] = f.values[0];
         });
 
@@ -220,11 +251,11 @@ class MetaAdsAPI {
   // Optional: Keep these if you need Ad Account features later
   async getAccounts(accessToken: string): Promise<MetaAdsAccount[]> {
     const response = await fetch(
-      `https://graph.facebook.com/v20.0/me/adaccounts?fields=id,name,currency,timezone_name,business&access_token=${accessToken}`
+      `https://graph.facebook.com/${API_VERSION}/me/adaccounts?fields=id,name,currency,timezone_name,business&access_token=${accessToken}`
     );
     if (!response.ok) throw new Error('Failed to fetch ad accounts');
     const data = await response.json();
-    return data.data?.map((a: any) => ({
+    return data.data?.map((a: MetaAdsAccountRaw) => ({
       accountId: a.id,
       accountName: a.name,
       currency: a.currency,
@@ -236,11 +267,11 @@ class MetaAdsAPI {
 
   async getCampaigns(accessToken: string, accountId: string): Promise<MetaAdsCampaign[]> {
     const response = await fetch(
-      `https://graph.facebook.com/v20.0/${accountId}/campaigns?fields=id,name,status,objective,daily_budget,lifetime_budget,start_time,stop_time&access_token=${accessToken}`
+      `https://graph.facebook.com/${API_VERSION}/${accountId}/campaigns?fields=id,name,status,objective,daily_budget,lifetime_budget,start_time,stop_time&access_token=${accessToken}`
     );
     if (!response.ok) throw new Error('Failed to fetch campaigns');
     const data = await response.json();
-    return data.data?.map((c: any) => ({
+    return data.data?.map((c: MetaAdsCampaignRaw) => ({
       campaignId: c.id,
       campaignName: c.name,
       status: c.status,
@@ -253,7 +284,9 @@ class MetaAdsAPI {
   }
 
   private generateState(): string {
-    return Math.random().toString(36).substring(2, 15) + Math.random().toString(36).substring(2, 15);
+    const array = new Uint32Array(4);
+    window.crypto.getRandomValues(array);
+    return Array.from(array, dec => dec.toString(36)).join('');
   }
 }
 
