@@ -510,6 +510,7 @@ export class TataTeleService {
       const tataTeleRequest = {
         destination_number: request.phoneNumber,
         agent_number: agentData.phone,
+        caller_id: agentData.phone, // Use agent's phone (DID) as caller_id for sticky routing
         user_id: config.smartflo_account_id, // Using account_id as user_id
         account_id: config.smartflo_account_id
       };
@@ -517,6 +518,7 @@ export class TataTeleService {
       console.log('📡 [TataTeleService] Prepared Tata Tele request:', {
         destination_number: request.phoneNumber,
         agent_number: agentData.phone,
+        caller_id: agentData.phone,
         user_id: config.smartflo_account_id,
         account_id: config.smartflo_account_id
       });
@@ -740,14 +742,14 @@ export class TataTeleService {
       // Use duration from Tata Tele webhook (prefer duration over billsec)
       const callDuration = payload.duration || payload.billsec || 0;
       const timelineEvents: TimelineEventPayload[] = [];
-      
+
       // For inbound calls, find the agent by call_to_number (the number that received the call in CRM)
       let agentId: string | null = null;
       let resolvedAgentId: string = organizationId;
 
       if (callType === 'inbound' && payload.call_to_number) {
         console.log(`🔍 [Inbound Assignment] Looking for agent by call_to_number: ${payload.call_to_number}`);
-        
+
         const matchedAgents = await TataTeleService.findAgentIdByPhone(
           organizationId,
           payload.call_to_number // This is the agent's number in CRM that received the call
@@ -755,11 +757,11 @@ export class TataTeleService {
 
         if (matchedAgents && matchedAgents.length > 0) {
           console.log(`🔍 [Inbound Assignment] Found ${matchedAgents.length} agents matching phone number: ${payload.call_to_number}`);
-          
+
           // Get agent name from Tata Tele payload
-          const tataTeleAgentName = payload.answered_agent_name || 
+          const tataTeleAgentName = payload.answered_agent_name ||
             (payload.answered_agent && typeof payload.answered_agent === 'object' ? payload.answered_agent.name : null);
-          
+
           const cleanedAgentNameFromPayload = tataTeleAgentName?.replace(/\+/g, ' ').trim().toLowerCase();
           console.log(`🔍 [Inbound Assignment] Tata Tele agent name (cleaned): '${cleanedAgentNameFromPayload}'`);
 
@@ -789,15 +791,15 @@ export class TataTeleService {
             finalAgent = matchedAgents[0];
           }
 
-        if (finalAgent) {
-          agentId = finalAgent.id;
-          resolvedAgentId = finalAgent.id;
-          console.log(`✅ [Inbound Assignment] Final resolved agent ID: ${agentId}`);
-        } else {
-          console.log(`❌ [Inbound Assignment] Could not resolve a specific agent ID. Defaulting to organizationId.`);
-          agentId = null; // Ensure agentId is explicitly null if no agent is resolved
-          resolvedAgentId = organizationId; // Fallback to organizationId for timeline events if no agent
-        }
+          if (finalAgent) {
+            agentId = finalAgent.id;
+            resolvedAgentId = finalAgent.id;
+            console.log(`✅ [Inbound Assignment] Final resolved agent ID: ${agentId}`);
+          } else {
+            console.log(`❌ [Inbound Assignment] Could not resolve a specific agent ID. Defaulting to organizationId.`);
+            agentId = null; // Ensure agentId is explicitly null if no agent is resolved
+            resolvedAgentId = organizationId; // Fallback to organizationId for timeline events if no agent
+          }
         } else {
           console.log(`❌ [Inbound Assignment] No agents found with phone number: ${payload.call_to_number}`);
         }
