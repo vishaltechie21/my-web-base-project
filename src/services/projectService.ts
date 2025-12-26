@@ -234,17 +234,36 @@ export class ProjectService {
         throw new Error('Project not found')
       }
 
-      // Fetch plots for this project
-      const { data: plotsData, error: plotsError } = await supabase
-        .from('plots')
-        .select('*')
-        .eq('project_id', projectId)
-        .order('created_at', { ascending: true })
+      // Fetch plots for this project - use pagination to handle large datasets
+      // Supabase has a default limit of 1000 rows, so we need to fetch in batches
+      let allPlots: Plot[] = []
+      let hasMore = true
+      let offset = 0
+      const batchSize = 1000
 
-      if (plotsError) {
-        console.error('Error fetching plots:', plotsError)
-        throw new Error(`Failed to fetch plots: ${plotsError.message}`)
+      while (hasMore) {
+        const { data: plotsBatch, error: plotsError } = await supabase
+          .from('plots')
+          .select('*')
+          .eq('project_id', projectId)
+          .order('created_at', { ascending: true })
+          .range(offset, offset + batchSize - 1)
+
+        if (plotsError) {
+          console.error('Error fetching plots:', plotsError)
+          throw new Error(`Failed to fetch plots: ${plotsError.message}`)
+        }
+
+        if (plotsBatch && plotsBatch.length > 0) {
+          allPlots = [...allPlots, ...(plotsBatch as Plot[])]
+          offset += batchSize
+          hasMore = plotsBatch.length === batchSize
+        } else {
+          hasMore = false
+        }
       }
+
+      const plotsData = allPlots
 
       // Fetch blocks for this project (empty array for backward compatibility)
       const { data: blocksData, error: blocksError } = await supabase

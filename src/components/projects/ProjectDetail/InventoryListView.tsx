@@ -119,13 +119,16 @@ const InventoryListView = memo(function InventoryListView({
       })
 
       const cells = Array.from({ length: totalSlots }, (_, index) => {
+        // Calculate the actual grid position for this cell index
+        const cellRow = Math.floor(index / derivedColumns)
+        const cellCol = index % derivedColumns
         if (slotMap.has(index)) {
-          return { plot: slotMap.get(index) ?? null }
+          return { plot: slotMap.get(index) ?? null, gridRow: cellRow, gridCol: cellCol }
         }
         if (overflow.length > 0) {
-          return { plot: overflow.shift() ?? null }
+          return { plot: overflow.shift() ?? null, gridRow: cellRow, gridCol: cellCol }
         }
-        return { plot: null }
+        return { plot: null, gridRow: cellRow, gridCol: cellCol }
       })
 
       return {
@@ -318,12 +321,13 @@ const InventoryListView = memo(function InventoryListView({
                   gridTemplateColumns: `repeat(${section.columns}, minmax(64px, 1fr))`
                 }}
               >
-                {section.cells.map((cell: { plot: Plot | null }, index: number) => {
+                {section.cells.map((cell: { plot: Plot | null; gridRow: number; gridCol: number }, index: number) => {
                   const plot = cell.plot
                   const statusColors = plot ? PLOT_STATUS_COLORS[plot.status] : null
                   const editable = isPlotEditable?.(plot ?? null) ?? !plot
-                  const row = Math.floor(index / section.columns)
-                  const col = index % section.columns
+                  // Use the actual grid position stored in cell, not calculated from visual index
+                  const row = cell.gridRow
+                  const col = cell.gridCol
                   const normalizedBlockId = section.blockId === 'other' || section.blockId === 'no-block' ? null : section.blockId
 
                   const handleCellSelect = () => {

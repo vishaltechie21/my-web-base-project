@@ -96,7 +96,7 @@ export type InventoryBlockSection = {
   color: { border: string; bg: string; dot: string; dotOpacity?: string; name: string }
   columns: number
   rows: number
-  cells: Array<{ plot: Plot | null }>
+  cells: Array<{ plot: Plot | null; gridRow: number; gridCol: number }>
   totalSlots: number
   actualUnits: number
 }
