@@ -177,7 +177,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const { hasFeature } = useFeatures()
 
   // Role-based sections (not feature-dependent)
-  const showOrgSection = profile?.role === 'administrator'
   const showTeamSection = profile?.role === 'organization'
   const showManagerOrgSection = profile?.role === 'manager'
 
@@ -190,6 +189,10 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const hasAssignmentRulesFeature = hasFeature('assignment_rules')
   const hasTeamManagementFeature = hasFeature('team_management')
   const hasInventoryManagementFeature = hasFeature('inventory_management')
+  const hasOrganizationsManagementFeature = hasFeature('organizations_management')
+
+  // Organizations section - only for administrators with the feature
+  const showOrgSection = profile?.role === 'administrator' && hasOrganizationsManagementFeature
 
   // Ensure Activities opened from sidebar show all tasks
   const handleOpenActivities = () => {

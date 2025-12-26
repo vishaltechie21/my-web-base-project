@@ -31,6 +31,7 @@ export type CRMFeature =
   | 'assignment_rules'   // Assignment Rules Module
   | 'inventory_management' // Inventory Management Module
   | 'hrms'               // Human Resource Management System Module
+  | 'organizations_management' // Organizations Management Module (Administrator-only)
 
 export interface CrmUserProfile {
   id: string
