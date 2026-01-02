@@ -64,6 +64,7 @@ import performanceRoutes from './src/routes/performance.js';
 import onboardingRoutes from './src/routes/onboarding.js';
 import offboardingRoutes from './src/routes/offboarding.js';
 import { QuotationExpiryService } from './src/services/quotationExpiryService.js';
+import { TataTeleService } from './src/services/tataTeleService.js';
 import housingRoutes from './src/routes/housing.js';
 
 
@@ -505,6 +506,9 @@ server.listen(SERVER_CONFIG.PORT, () => {
 
   // Set Socket.IO instance for quotation expiry service
   QuotationExpiryService.setSocketIO(io);
+  
+  // Initialize TataTeleService with Socket.IO for real-time call events
+  TataTeleService.setSocketIO(io);
 
 
   // Start quotation expiry scheduled check

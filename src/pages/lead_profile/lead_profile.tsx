@@ -503,7 +503,23 @@ export default function LeadProfile() {
 
     // Status change modal state
     const [showStatusChangeModal, setShowStatusChangeModal] = useState(false)
-    const [pendingStatusChange, setPendingStatusChange] = useState<{ oldStatus: string; newStatus: string } | null>(null)
+    const [showCallDescriptionModal, setShowCallDescriptionModal] = useState(false)
+    const [pendingStatusChange, setPendingStatusChange] = useState<{ 
+        oldStatus: string; 
+        newStatus: string;
+        callDetails?: {
+            call_status: string;
+            duration: number;
+            recording_url: string;
+            call_id?: string;
+        }
+    } | null>(null)
+    const [callDescriptionDetails, setCallDescriptionDetails] = useState<{
+        call_status: string;
+        duration: number;
+        recording_url: string;
+        call_id?: string;
+    } | null>(null)
 
     // Organization statuses state
     const [organizationStatuses, setOrganizationStatuses] = useState<string[]>([])
@@ -730,6 +746,67 @@ export default function LeadProfile() {
             window.removeEventListener('quotationExpired', handleQuotationExpired as EventListener)
         }
     }, [id, refreshLead, loadUnitHoldData])
+
+    // Listen for call completion events to show status change modal
+    useEffect(() => {
+        const handleCallCompleted = (event: Event) => {
+            const customEvent = event as CustomEvent<{
+                leadId: string;
+                agentId: string;
+                callId: string;
+                callStatus: string;
+                callDuration: number;
+                recordingUrl?: string | null;
+                timestamp: string;
+            }>
+
+            console.log('📞 [LeadProfile] Received callCompleted event:', customEvent.detail)
+
+            // Only process if it's for the current lead
+            if (customEvent.detail.leadId === id && lead) {
+                console.log('✅ [LeadProfile] Call completed for current lead, checking status')
+                
+                const callDetails = {
+                    call_status: customEvent.detail.callStatus,
+                    duration: customEvent.detail.callDuration,
+                    recording_url: customEvent.detail.recordingUrl || '',
+                    call_id: customEvent.detail.callId
+                }
+                
+                // Check lead status and show appropriate modal
+                if (lead.status === 'Not Contacted') {
+                    // Show status change modal: Not Contacted → Attempted to Contact
+                    console.log('✅ [LeadProfile] Lead status is "Not Contacted", showing status change modal')
+                    
+                    setPendingStatusChange({
+                        oldStatus: 'Not Contacted',
+                        newStatus: 'Attempted to Contact',
+                        callDetails
+                    })
+                    
+                    setShowStatusChangeModal(true)
+                    console.log('✅ [LeadProfile] Status change modal opened for call completion')
+                    
+                } else if (lead.status === 'Attempted to Contact' || lead.status === 'Contacted') {
+                    // Lead is already "Attempted to Contact" or "Contacted", show generic description modal
+                    console.log(`✅ [LeadProfile] Lead status is "${lead.status}", showing call description modal`)
+                    
+                    setCallDescriptionDetails(callDetails)
+                    setShowCallDescriptionModal(true)
+                    console.log('✅ [LeadProfile] Call description modal opened')
+                    
+                } else {
+                    // For any other status, don't show popup
+                    console.log(`ℹ️ [LeadProfile] Lead status is "${lead.status}", not showing any modal`)
+                }
+            }
+        }
+
+        window.addEventListener('callCompleted', handleCallCompleted as EventListener)
+        return () => {
+            window.removeEventListener('callCompleted', handleCallCompleted as EventListener)
+        }
+    }, [id, lead, setPendingStatusChange, setShowStatusChangeModal])
 
     useEffect(() => {
         if (lead?.id && hasInventoryFeature) {
@@ -2869,6 +2946,10 @@ export default function LeadProfile() {
                 setSelectedNewAgent={setSelectedNewAgent}
                 handleReassign={handleReassign}
                 assignedUser={assignedUser}
+                showCallDescriptionModal={showCallDescriptionModal}
+                setShowCallDescriptionModal={setShowCallDescriptionModal}
+                callDescriptionDetails={callDescriptionDetails}
+                setCallDescriptionDetails={setCallDescriptionDetails}
             />
 
             <UnitReleaseRequestModal
