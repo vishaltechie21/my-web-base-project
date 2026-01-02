@@ -1484,12 +1484,15 @@ export class ProjectService {
                 combinedMetadata.previous_status = change.data.previous_status
                 combinedMetadata.previous_hold_by = change.data.previous_hold_by
               } else if (change.type === 'hold_assigned') {
-                changeDescriptions.push(`Unit put on ${data.status === 'strong_hold' ? 'strong hold' : 'hold'} by ${change.data.hold_by}`)
+                const holderNames = this.formatHoldByForTimeline(change.data.hold_by)
+                changeDescriptions.push(`Unit put on ${data.status === 'strong_hold' ? 'strong hold' : 'hold'} by ${holderNames}`)
                 combinedMetadata.hold_by = change.data.hold_by
                 combinedMetadata.hold_valid_till = change.data.hold_valid_till
                 combinedMetadata.previous_hold_by = change.data.previous_hold_by
               } else if (change.type === 'hold_reassigned') {
-                changeDescriptions.push(`Hold reassigned from ${change.data.previous_hold_by || 'unassigned'} to ${change.data.hold_by}`)
+                const prevHolders = this.formatHoldByForTimeline(change.data.previous_hold_by)
+                const currentHolders = this.formatHoldByForTimeline(change.data.hold_by)
+                changeDescriptions.push(`Hold reassigned from ${prevHolders || 'unassigned'} to ${currentHolders}`)
                 combinedMetadata.hold_by = change.data.hold_by
                 combinedMetadata.previous_hold_by = change.data.previous_hold_by
                 combinedMetadata.hold_valid_till = change.data.hold_valid_till
@@ -1541,22 +1544,25 @@ export class ProjectService {
                 })
               )
             } else if (change.type === 'hold_assigned') {
+              const holderNames = this.formatHoldByForTimeline(change.data.hold_by)
               timelineEvents.push(
                 unitTimelineService.createUnitTimelineEvent({
                   plot_id: plotId,
                   event_type: 'hold_assigned',
                   title: 'Unit Put on Hold',
-                  description: `Unit was put on ${data.status === 'strong_hold' ? 'strong hold' : 'hold'} by ${change.data.hold_by}${change.data.hold_valid_till ? ` until ${new Date(String(change.data.hold_valid_till)).toLocaleDateString()}` : ''}`,
+                  description: `Unit was put on ${data.status === 'strong_hold' ? 'strong hold' : 'hold'} by ${holderNames}${change.data.hold_valid_till ? ` until ${new Date(String(change.data.hold_valid_till)).toLocaleDateString()}` : ''}`,
                   metadata: change.data
                 })
               )
             } else if (change.type === 'hold_reassigned') {
+              const prevHolders = this.formatHoldByForTimeline(change.data.previous_hold_by)
+              const currentHolders = this.formatHoldByForTimeline(change.data.hold_by)
               timelineEvents.push(
                 unitTimelineService.createUnitTimelineEvent({
                   plot_id: plotId,
                   event_type: 'hold_assigned',
                   title: 'Hold Reassigned',
-                  description: `Unit hold was reassigned from ${change.data.previous_hold_by || 'unassigned'} to ${change.data.hold_by}`,
+                  description: `Unit hold was reassigned from ${prevHolders || 'unassigned'} to ${currentHolders}`,
                   metadata: change.data
                 })
               )
@@ -2162,5 +2168,41 @@ export class ProjectService {
     } catch (error) {
       console.error('Error removing plot from lead:', error)
     }
+  }
+
+  /**
+   * Safe formatter for hold_by data for timeline descriptions
+   */
+  private static formatHoldByForTimeline(holdBy: unknown): string {
+    if (!holdBy) return ''
+
+    // If it's already an array
+    if (Array.isArray(holdBy)) {
+      return holdBy.map(h => {
+        if (typeof h === 'string') return h
+        if (typeof h === 'object' && h !== null && 'name' in h) return String(h.name)
+        return String(h)
+      }).join(', ')
+    }
+
+    if (typeof holdBy !== 'string') return String(holdBy)
+
+    const trimmed = holdBy.trim()
+
+    // Try to parse as JSON if it looks like an array
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed)
+        if (Array.isArray(parsed)) {
+          return parsed.map((h: any) => {
+            if (typeof h === 'string') return h
+            if (typeof h === 'object' && h !== null && 'name' in h) return String(h.name)
+            return String(h)
+          }).join(', ')
+        }
+      } catch (e) { }
+    }
+
+    return trimmed
   }
 }
