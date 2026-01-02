@@ -83,7 +83,7 @@ class MetaAdsAPI {
     this.clientId = import.meta.env.VITE_META_ADS_CLIENT_ID || '';
     this.clientSecret = import.meta.env.VITE_META_ADS_CLIENT_SECRET || '';
     this.redirectUri = `${window.location.origin}/integrations/meta-ads/callback`;
-    this.configId = '1052658806996100';
+    this.configId = '2151780328983072';
 
     console.log('Meta Ads API Initialized');
     console.log('Client ID:', this.clientId ? 'Loaded' : 'MISSING');
@@ -106,7 +106,9 @@ class MetaAdsAPI {
       client_id: this.clientId,
       redirect_uri: this.redirectUri,
       config_id: this.configId,
+      scope: 'leads_retrieval,pages_show_list,pages_read_engagement,page_events',
       response_type: 'code',
+      override_default_response_type: 'true',
       state: this.generateState(),
     });
 
