@@ -101,6 +101,13 @@ export default function PlotDetailsModal({
   const [unitDescription, setUnitDescription] = useState('')
   const [width, setWidth] = useState('')
   const [length, setLength] = useState('')
+  // Irregular dimensions state
+  const [isIrregular, setIsIrregular] = useState(false)
+  const [widthSide1, setWidthSide1] = useState('')
+  const [widthSide2, setWidthSide2] = useState('')
+  const [lengthSide1, setLengthSide1] = useState('')
+  const [lengthSide2, setLengthSide2] = useState('')
+
   const [dimensionUnit, setDimensionUnit] = useState<DimensionUnit>('ft')
   const [errors, setErrors] = useState<Partial<Record<string, string>>>({})
   const [submitting, setSubmitting] = useState(false)
@@ -202,8 +209,9 @@ export default function PlotDetailsModal({
 
         const { data, error } = await supabase
           .from('users')
-          .select('id, name, organization_id')
+          .select('id, name, role, organization_id')
           .eq('organization_id', organizationScopeId)
+          .eq('role', 'agent')
           .order('name', { ascending: true })
 
         if (error) {
@@ -211,9 +219,6 @@ export default function PlotDetailsModal({
         }
 
         const uniqueNames = new Set<string>()
-        if (profile.name) {
-          uniqueNames.add(profile.name)
-        }
         data?.forEach(user => {
           if (user?.name) {
             uniqueNames.add(user.name)
@@ -240,6 +245,32 @@ export default function PlotDetailsModal({
     setIsSoldByValid(isUserInOrg(formData.sold_by))
   }, [userSuggestions, formData.hold_by, formData.sold_by, isUserInOrg])
 
+  // Calculate average dimensions when in irregular mode
+  useEffect(() => {
+    if (isIrregular) {
+      const w1 = parseFloat(widthSide1) || 0
+      const w2 = parseFloat(widthSide2) || 0
+      // Calculate average width if either input has a value
+      if (widthSide1 || widthSide2) {
+        const avgW = (w1 + w2) / 2
+        // If integer, don't show decimals, otherwise max 2 decimals
+        setWidth(Number.isInteger(avgW) ? avgW.toString() : avgW.toFixed(2))
+      } else {
+        setWidth('')
+      }
+
+      const l1 = parseFloat(lengthSide1) || 0
+      const l2 = parseFloat(lengthSide2) || 0
+      // Calculate average length if either input has a value
+      if (lengthSide1 || lengthSide2) {
+        const avgL = (l1 + l2) / 2
+        setLength(Number.isInteger(avgL) ? avgL.toString() : avgL.toFixed(2))
+      } else {
+        setLength('')
+      }
+    }
+  }, [widthSide1, widthSide2, lengthSide1, lengthSide2, isIrregular])
+
   // Initialize form data when plot changes
   useEffect(() => {
     if (plot) {
@@ -248,7 +279,19 @@ export default function PlotDetailsModal({
         status: plot.status,
         sold_to: plot.sold_to || '',
         sold_by: plot.sold_by || defaultUserName,
-        hold_by: plot.hold_by || defaultUserName,
+        hold_by: (() => {
+          if (!plot.hold_by) return defaultUserName
+          if (Array.isArray(plot.hold_by)) return plot.hold_by.join(', ')
+          if (typeof plot.hold_by === 'string' && plot.hold_by.trim().startsWith('[')) {
+            try {
+              const parsed = JSON.parse(plot.hold_by)
+              if (Array.isArray(parsed)) {
+                return parsed.map(h => typeof h === 'string' ? h : (h as any).name || '').join(', ')
+              }
+            } catch (e) { }
+          }
+          return String(plot.hold_by)
+        })(),
         hold_valid_till: plot.hold_valid_till
           ? new Date(plot.hold_valid_till).toISOString().slice(0, 10)
           : '',
@@ -1126,124 +1169,259 @@ export default function PlotDetailsModal({
 
               {/* Dimensions Input Card */}
               <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4 space-y-4">
-                <div className="grid grid-cols-2 gap-4">
-                  {/* Width */}
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-semibold text-neutral-700 flex items-center gap-1.5">
-                      <i className="fas fa-arrows-alt-h text-neutral-500 text-xs"></i>
-                      Width
-                    </label>
-                    <div className="relative">
-                      <NumberInput
-                        value={width}
-                        onChange={(e) => {
-                          const sanitized = e.target.value.replace(/[^0-9.]/g, '')
-                          setWidth(sanitized)
-                          if (errors.width || errors.dimensions) {
-                            setErrors(prev => ({ ...prev, width: undefined, dimensions: undefined }))
-                          }
-                        }}
-                        className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all ${errors.width
-                          ? 'border-error focus:ring-error bg-error-light/30'
-                          : (isGeneralReadOnly ? 'bg-neutral-100 border-neutral-300 cursor-not-allowed text-neutral-500' : 'border-neutral-300 focus:ring-primary focus:border-primary bg-white')
-                          }`}
-                        placeholder="0.00"
-                        min="0"
-                        step="0.01"
-                        disabled={submitting || isGeneralReadOnly}
-                      />
-                    </div>
-                    {errors.width && (
-                      <p className="text-error text-xs mt-1 flex items-center gap-1">
-                        <i className="fas fa-exclamation-circle text-xs"></i>
-                        {errors.width}
-                      </p>
-                    )}
-                  </div>
-
-                  {/* Length */}
-                  <div className="space-y-1.5">
-                    <label className="block text-xs font-semibold text-neutral-700 flex items-center gap-1.5">
-                      <i className="fas fa-arrows-alt-v text-neutral-500 text-xs"></i>
-                      Length
-                    </label>
-                    <div className="relative">
-                      <NumberInput
-                        value={length}
-                        onChange={(e) => {
-                          const sanitized = e.target.value.replace(/[^0-9.]/g, '')
-                          setLength(sanitized)
-                          if (errors.length || errors.dimensions) {
-                            setErrors(prev => ({ ...prev, length: undefined, dimensions: undefined }))
-                          }
-                        }}
-                        className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all ${errors.length
-                          ? 'border-error focus:ring-error bg-error-light/30'
-                          : (isGeneralReadOnly ? 'bg-neutral-100 border-neutral-300 cursor-not-allowed text-neutral-500' : 'border-neutral-300 focus:ring-primary focus:border-primary bg-white')
-                          }`}
-                        placeholder="0.00"
-                        min="0"
-                        step="0.01"
-                        disabled={submitting || isGeneralReadOnly}
-                      />
-                    </div>
-                    {errors.length && (
-                      <p className="text-error text-xs mt-1 flex items-center gap-1">
-                        <i className="fas fa-exclamation-circle text-xs"></i>
-                        {errors.length}
-                      </p>
-                    )}
-                  </div>
-                </div>
-
-                {/* Dimension Unit Selector */}
-                <div className="space-y-1.5 pt-2 border-t border-neutral-200">
-                  <label className="block text-xs font-semibold text-neutral-700 flex items-center gap-1.5">
-                    <i className="fas fa-ruler text-neutral-500 text-xs"></i>
-                    Dimension Unit
-                  </label>
-                  <div className="relative">
-                    <select
-                      value={dimensionUnit}
+                <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-4 space-y-4">
+                  {/* Irregular Dimensions Toggle */}
+                  <div className="flex items-center gap-2 mb-2 pb-2 border-b border-neutral-200">
+                    <input
+                      type="checkbox"
+                      id="irregular-dims"
+                      checked={isIrregular}
+                      disabled={submitting || isGeneralReadOnly}
                       onChange={(e) => {
-                        setDimensionUnit(e.target.value as DimensionUnit)
-                        if (errors.dimensions) {
-                          setErrors(prev => ({ ...prev, dimensions: undefined }))
+                        setIsIrregular(e.target.checked)
+                        // Reset side inputs when toggling
+                        if (!e.target.checked) {
+                          setWidthSide1('')
+                          setWidthSide2('')
+                          setLengthSide1('')
+                          setLengthSide2('')
                         }
                       }}
-                      disabled={submitting || plotSizeUnit === 'gaj' || isGeneralReadOnly}
-                      className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all text-sm font-medium ${plotSizeUnit === 'gaj' || isGeneralReadOnly
-                        ? 'bg-neutral-100 border-neutral-300 cursor-not-allowed text-neutral-500'
-                        : 'bg-white border-neutral-300 focus:ring-primary focus:border-primary text-neutral-700'
-                        }`}
+                      className="rounded border-neutral-300 text-primary focus:ring-primary cursor-pointer disabled:cursor-not-allowed"
+                    />
+                    <label
+                      htmlFor="irregular-dims"
+                      className={`text-sm font-medium select-none cursor-pointer ${isGeneralReadOnly ? 'text-neutral-400 cursor-not-allowed' : 'text-neutral-700'}`}
                     >
-                      {(plotSizeUnit === 'gaj' ? ['ft'] : DIMENSION_UNITS).map(unit => (
-                        <option key={unit} value={unit}>
-                          {unit.toUpperCase()}
-                        </option>
-                      ))}
-                    </select>
-                    {plotSizeUnit === 'gaj' && (
-                      <div className="mt-2 flex items-center gap-1.5 text-xs text-neutral-500">
-                        <i className="fas fa-lock text-xs"></i>
-                        <span>Dimension unit is locked to "ft" when unit size is in "gaj"</span>
+                      Irregular Dimensions (Calculate Average)
+                    </label>
+                  </div>
+
+                  {!isIrregular ? (
+                    <div className="grid grid-cols-2 gap-4">
+                      {/* Width */}
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-semibold text-neutral-700 flex items-center gap-1.5">
+                          <i className="fas fa-arrows-alt-h text-neutral-500 text-xs"></i>
+                          Width
+                        </label>
+                        <div className="relative">
+                          <NumberInput
+                            value={width}
+                            onChange={(e) => {
+                              const sanitized = e.target.value.replace(/[^0-9.]/g, '')
+                              setWidth(sanitized)
+                              if (errors.width || errors.dimensions) {
+                                setErrors(prev => ({ ...prev, width: undefined, dimensions: undefined }))
+                              }
+                            }}
+                            className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all ${errors.width
+                              ? 'border-error focus:ring-error bg-error-light/30'
+                              : (isGeneralReadOnly ? 'bg-neutral-100 border-neutral-300 cursor-not-allowed text-neutral-500' : 'border-neutral-300 focus:ring-primary focus:border-primary bg-white')
+                              }`}
+                            placeholder="0.00"
+                            min="0"
+                            step="0.01"
+                            disabled={submitting || isGeneralReadOnly}
+                          />
+                        </div>
+                        {errors.width && (
+                          <p className="text-error text-xs mt-1 flex items-center gap-1">
+                            <i className="fas fa-exclamation-circle text-xs"></i>
+                            {errors.width}
+                          </p>
+                        )}
                       </div>
-                    )}
+
+                      {/* Length */}
+                      <div className="space-y-1.5">
+                        <label className="block text-xs font-semibold text-neutral-700 flex items-center gap-1.5">
+                          <i className="fas fa-arrows-alt-v text-neutral-500 text-xs"></i>
+                          Length
+                        </label>
+                        <div className="relative">
+                          <NumberInput
+                            value={length}
+                            onChange={(e) => {
+                              const sanitized = e.target.value.replace(/[^0-9.]/g, '')
+                              setLength(sanitized)
+                              if (errors.length || errors.dimensions) {
+                                setErrors(prev => ({ ...prev, length: undefined, dimensions: undefined }))
+                              }
+                            }}
+                            className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all ${errors.length
+                              ? 'border-error focus:ring-error bg-error-light/30'
+                              : (isGeneralReadOnly ? 'bg-neutral-100 border-neutral-300 cursor-not-allowed text-neutral-500' : 'border-neutral-300 focus:ring-primary focus:border-primary bg-white')
+                              }`}
+                            placeholder="0.00"
+                            min="0"
+                            step="0.01"
+                            disabled={submitting || isGeneralReadOnly}
+                          />
+                        </div>
+                        {errors.length && (
+                          <p className="text-error text-xs mt-1 flex items-center gap-1">
+                            <i className="fas fa-exclamation-circle text-xs"></i>
+                            {errors.length}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="grid grid-cols-2 gap-4">
+                      {/* Irregular Width Calculator */}
+                      <div className="p-3 bg-white rounded-lg border border-neutral-200 shadow-sm space-y-3">
+                        <div className="flex items-center justify-between border-b border-neutral-100 pb-2">
+                          <label className="text-xs font-bold text-neutral-700 uppercase tracking-wide flex items-center gap-1.5">
+                            <i className="fas fa-arrows-alt-h text-primary/70"></i>
+                            Avg Width
+                          </label>
+                          <span className="font-mono text-sm font-bold text-primary bg-primary/5 px-2 py-0.5 rounded">
+                            {width || '0.00'}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="space-y-1">
+                            <label className="text-[10px] uppercase font-semibold text-neutral-500">Width 1</label>
+                            <NumberInput
+                              value={widthSide1}
+                              onChange={(e) => {
+                                const val = e.target.value.replace(/[^0-9.]/g, '')
+                                setWidthSide1(val)
+                                if (errors.width || errors.dimensions) {
+                                  setErrors(prev => ({ ...prev, width: undefined, dimensions: undefined }))
+                                }
+                              }}
+                              className="w-full px-2 py-1.5 text-sm border border-neutral-200 rounded focus:border-primary focus:ring-1 focus:ring-primary outline-none"
+                              placeholder="0.00"
+                              disabled={submitting || isGeneralReadOnly}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[10px] uppercase font-semibold text-neutral-500">Width 2</label>
+                            <NumberInput
+                              value={widthSide2}
+                              onChange={(e) => {
+                                const val = e.target.value.replace(/[^0-9.]/g, '')
+                                setWidthSide2(val)
+                                if (errors.width || errors.dimensions) {
+                                  setErrors(prev => ({ ...prev, width: undefined, dimensions: undefined }))
+                                }
+                              }}
+                              className="w-full px-2 py-1.5 text-sm border border-neutral-200 rounded focus:border-primary focus:ring-1 focus:ring-primary outline-none"
+                              placeholder="0.00"
+                              disabled={submitting || isGeneralReadOnly}
+                            />
+                          </div>
+                        </div>
+                        {errors.width && (
+                          <p className="text-error text-[10px] mt-1 break-words leading-tight">
+                            {errors.width}
+                          </p>
+                        )}
+                      </div>
+
+                      {/* Irregular Length Calculator */}
+                      <div className="p-3 bg-white rounded-lg border border-neutral-200 shadow-sm space-y-3">
+                        <div className="flex items-center justify-between border-b border-neutral-100 pb-2">
+                          <label className="text-xs font-bold text-neutral-700 uppercase tracking-wide flex items-center gap-1.5">
+                            <i className="fas fa-arrows-alt-v text-primary/70"></i>
+                            Avg Length
+                          </label>
+                          <span className="font-mono text-sm font-bold text-primary bg-primary/5 px-2 py-0.5 rounded">
+                            {length || '0.00'}
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-2 gap-2">
+                          <div className="space-y-1">
+                            <label className="text-[10px] uppercase font-semibold text-neutral-500">Length 1</label>
+                            <NumberInput
+                              value={lengthSide1}
+                              onChange={(e) => {
+                                const val = e.target.value.replace(/[^0-9.]/g, '')
+                                setLengthSide1(val)
+                                if (errors.length || errors.dimensions) {
+                                  setErrors(prev => ({ ...prev, length: undefined, dimensions: undefined }))
+                                }
+                              }}
+                              className="w-full px-2 py-1.5 text-sm border border-neutral-200 rounded focus:border-primary focus:ring-1 focus:ring-primary outline-none"
+                              placeholder="0.00"
+                              disabled={submitting || isGeneralReadOnly}
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label className="text-[10px] uppercase font-semibold text-neutral-500">Length 2</label>
+                            <NumberInput
+                              value={lengthSide2}
+                              onChange={(e) => {
+                                const val = e.target.value.replace(/[^0-9.]/g, '')
+                                setLengthSide2(val)
+                                if (errors.length || errors.dimensions) {
+                                  setErrors(prev => ({ ...prev, length: undefined, dimensions: undefined }))
+                                }
+                              }}
+                              className="w-full px-2 py-1.5 text-sm border border-neutral-200 rounded focus:border-primary focus:ring-1 focus:ring-primary outline-none"
+                              placeholder="0.00"
+                              disabled={submitting || isGeneralReadOnly}
+                            />
+                          </div>
+                        </div>
+                        {errors.length && (
+                          <p className="text-error text-[10px] mt-1 break-words leading-tight">
+                            {errors.length}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
+
+                  {/* Dimension Unit Selector */}
+                  <div className="space-y-1.5 pt-2 border-t border-neutral-200">
+                    <label className="block text-xs font-semibold text-neutral-700 flex items-center gap-1.5">
+                      <i className="fas fa-ruler text-neutral-500 text-xs"></i>
+                      Dimension Unit
+                    </label>
+                    <div className="relative">
+                      <select
+                        value={dimensionUnit}
+                        onChange={(e) => {
+                          setDimensionUnit(e.target.value as DimensionUnit)
+                          if (errors.dimensions) {
+                            setErrors(prev => ({ ...prev, dimensions: undefined }))
+                          }
+                        }}
+                        disabled={submitting || plotSizeUnit === 'gaj' || isGeneralReadOnly}
+                        className={`w-full px-3 py-2.5 border rounded-lg focus:outline-none focus:ring-2 transition-all text-sm font-medium ${plotSizeUnit === 'gaj' || isGeneralReadOnly
+                          ? 'bg-neutral-100 border-neutral-300 cursor-not-allowed text-neutral-500'
+                          : 'bg-white border-neutral-300 focus:ring-primary focus:border-primary text-neutral-700'
+                          }`}
+                      >
+                        {(plotSizeUnit === 'gaj' ? ['ft'] : DIMENSION_UNITS).map(unit => (
+                          <option key={unit} value={unit}>
+                            {unit.toUpperCase()}
+                          </option>
+                        ))}
+                      </select>
+                      {plotSizeUnit === 'gaj' && (
+                        <div className="mt-2 flex items-center gap-1.5 text-xs text-neutral-500">
+                          <i className="fas fa-lock text-xs"></i>
+                          <span>Dimension unit is locked to "ft" when unit size is in "gaj"</span>
+                        </div>
+                      )}
+                    </div>
                   </div>
                 </div>
+
+                {errors.dimensions && (
+                  <div className="mt-3 p-3 bg-error-light border border-error/30 rounded-lg">
+                    <p className="text-error text-xs flex items-center gap-2">
+                      <i className="fas fa-exclamation-triangle"></i>
+                      <span>{errors.dimensions}</span>
+                    </p>
+                  </div>
+                )}
               </div>
-
-              {errors.dimensions && (
-                <div className="mt-3 p-3 bg-error-light border border-error/30 rounded-lg">
-                  <p className="text-error text-xs flex items-center gap-2">
-                    <i className="fas fa-exclamation-triangle"></i>
-                    <span>{errors.dimensions}</span>
-                  </p>
-                </div>
-              )}
             </div>
-
-            {/* Price */}
             <div>
               <label className="block text-sm font-medium text-neutral-600 mb-1">
                 Price <span className="text-error">*</span>
@@ -1344,8 +1522,8 @@ export default function PlotDetailsModal({
             </div>
           </div>
         </form>
-      </div>
-    </div>
+      </div >
+    </div >
   )
 
   // Render modal using portal to document body
@@ -1431,7 +1609,7 @@ function UserSuggestionInput({
                 }}
               >
                 <div className="font-medium text-neutral-900">{name}</div>
-                <div className="text-xs text-neutral-500">Team member</div>
+                <div className="text-xs text-neutral-500">Agent</div>
               </button>
             ))}
           </div>
