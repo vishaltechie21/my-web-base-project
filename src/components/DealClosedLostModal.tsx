@@ -182,9 +182,19 @@ export default function DealClosedLostModal({
       // Get current deal data to track old stage
       const { data: currentLead } = await supabase
         .from('leads')
-        .select('deal_stage, plot_id, primary_plot_id, plot_ids')
+        .select('deal_stage, plot_id, primary_plot_id, plot_ids, assigned_to')
         .eq('id', leadId)
         .single()
+
+      let agentName = profile?.name
+      if (currentLead?.assigned_to) {
+        const { data: assignee } = await supabase
+          .from('users')
+          .select('name')
+          .eq('id', currentLead.assigned_to)
+          .single()
+        if (assignee?.name) agentName = assignee.name
+      }
 
       const oldStage = currentLead?.deal_stage || 'Not Set'
       const linkedPlotIds = normalizeLeadPlotIds(currentLead || undefined)
@@ -233,17 +243,10 @@ export default function DealClosedLostModal({
               .single()
 
             // Update using ProjectService to ensure timeline events are created
-            await ProjectService.updatePlot(
+            await ProjectService.releaseUnitFromHold(
               plotId,
-              {
-                status: 'available',
-                sold_to: undefined,
-                sold_by: undefined,
-                hold_by: null,
-                hold_valid_till: null,
-                price: undefined
-              },
-              profile
+              profile,
+              agentName
             )
 
             if (plotRecord?.plot_number) {

@@ -279,7 +279,19 @@ export default function PlotDetailsModal({
         status: plot.status,
         sold_to: plot.sold_to || '',
         sold_by: plot.sold_by || defaultUserName,
-        hold_by: plot.hold_by || defaultUserName,
+        hold_by: (() => {
+          if (!plot.hold_by) return defaultUserName
+          if (Array.isArray(plot.hold_by)) return plot.hold_by.join(', ')
+          if (typeof plot.hold_by === 'string' && plot.hold_by.trim().startsWith('[')) {
+            try {
+              const parsed = JSON.parse(plot.hold_by)
+              if (Array.isArray(parsed)) {
+                return parsed.map(h => typeof h === 'string' ? h : (h as any).name || '').join(', ')
+              }
+            } catch (e) { }
+          }
+          return String(plot.hold_by)
+        })(),
         hold_valid_till: plot.hold_valid_till
           ? new Date(plot.hold_valid_till).toISOString().slice(0, 10)
           : '',

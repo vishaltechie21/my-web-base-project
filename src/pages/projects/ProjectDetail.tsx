@@ -227,8 +227,29 @@ export default function ProjectDetail() {
 
     if (inventoryFilterState.holdBy.length > 0) {
       plots = plots.filter(plot => {
-        const value = plot.hold_by || ''
-        const match = inventoryFilterState.holdBy.includes(value)
+        const holdBy = plot.hold_by || ''
+        let match = false
+
+        if (Array.isArray(holdBy)) {
+          match = holdBy.some(h => inventoryFilterState.holdBy.includes(h))
+        } else if (typeof holdBy === 'string' && holdBy.trim().startsWith('[')) {
+          try {
+            const parsed = JSON.parse(holdBy)
+            if (Array.isArray(parsed)) {
+              match = parsed.some(h => {
+                const name = typeof h === 'string' ? h : (h as any).name || ''
+                return inventoryFilterState.holdBy.includes(name)
+              })
+            } else {
+              match = inventoryFilterState.holdBy.includes(holdBy)
+            }
+          } catch (e) {
+            match = inventoryFilterState.holdBy.includes(holdBy)
+          }
+        } else {
+          match = inventoryFilterState.holdBy.includes(String(holdBy))
+        }
+
         return inventoryFilterState.holdByOperator === 'exclude' ? !match : match
       })
     }
