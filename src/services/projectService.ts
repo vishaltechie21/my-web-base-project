@@ -1081,19 +1081,6 @@ export class ProjectService {
         if (cellIndex >= block.number_of_plots) {
           throw new Error(`Grid position (${data.grid_row}, ${data.grid_col}) is beyond the allowed ${block.number_of_plots} plots for this block`)
         }
-
-        // Check if grid position is already occupied in this block
-        const { data: existingPosition } = await supabase
-          .from('plots')
-          .select('id')
-          .eq('block_id', data.block_id)
-          .eq('grid_row', data.grid_row)
-          .eq('grid_col', data.grid_col)
-          .single()
-
-        if (existingPosition) {
-          throw new Error('This grid position is already occupied in this block')
-        }
       } else {
         // For plots without blocks, validate against calculated grid bounds
         const gridDimensions = this.calculateGridDimensions(project.number_of_plots)
@@ -1108,44 +1095,10 @@ export class ProjectService {
           throw new Error(`Grid position (${data.grid_row}, ${data.grid_col}) is beyond the allowed ${project.number_of_plots} plots`)
         }
 
-        // Check if grid position is already occupied (for plots without blocks)
-        const { data: existingPosition } = await supabase
-          .from('plots')
-          .select('id')
-          .eq('project_id', projectId)
-          .is('block_id', null)
-          .eq('grid_row', data.grid_row)
-          .eq('grid_col', data.grid_col)
-          .single()
-
-        if (existingPosition) {
-          throw new Error('This grid position is already occupied')
-        }
+        // Skip pre-checks for duplicate grid position when block_id is null
       }
 
-      // Check if plot number already exists in this block (or in null block)
-      let existingPlotNumberQuery = supabase
-        .from('plots')
-        .select('id')
-        .eq('project_id', projectId)
-        .ilike('plot_number', data.plot_number.replace(/[%_]/g, '\\$&'))
-
-      if (data.block_id) {
-        existingPlotNumberQuery = existingPlotNumberQuery.eq('block_id', data.block_id)
-      } else {
-        existingPlotNumberQuery = existingPlotNumberQuery.is('block_id', null)
-      }
-
-      const { data: existingPlotNumber, error: existingNumberError } = await existingPlotNumberQuery
-        .maybeSingle()
-
-      if (existingNumberError && existingNumberError.code !== 'PGRST116') {
-        throw existingNumberError
-      }
-
-      if (existingPlotNumber) {
-        throw new Error(`Plot number "${data.plot_number}" already exists in this block`)
-      }
+      // Skip pre-checks for duplicate plot number as requested
 
       const sanitizedLocation = data.unit_location?.trim() || null
       const sanitizedDescription = data.unit_description?.trim() || null
@@ -1177,15 +1130,6 @@ export class ProjectService {
 
       if (error) {
         console.error('Error creating plot:', error)
-        if (error.message?.includes('duplicate key') || error.message?.includes('unique constraint')) {
-          if (error.message?.includes('plots_project_id_grid_row_grid_col_key')) {
-            throw new Error('This grid position is already occupied. Please select a different position or refresh the page to see the current plot.')
-          } else if (error.message?.includes('plot_number')) {
-            throw new Error(`Plot number "${data.plot_number}" already exists in this block. Please use a different plot number.`)
-          } else {
-            throw new Error('A plot already exists at this position. Please select a different position or refresh the page.')
-          }
-        }
         throw new Error(`Failed to create plot: ${error.message}`)
       }
 
