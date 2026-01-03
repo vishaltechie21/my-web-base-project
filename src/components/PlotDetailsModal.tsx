@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
+import { useSearchParams } from 'react-router-dom'
 import { useProfile } from '../hooks/useProfile'
 import { ProjectService } from '../services/projectService'
 import type { Plot, CreatePlotData, UpdatePlotData, PlotStatus } from '../types/project'
@@ -78,6 +79,7 @@ export default function PlotDetailsModal({
   blockId
 }: PlotDetailsModalProps) {
   const { data: profile } = useProfile()
+  const [searchParams] = useSearchParams()
   const [formData, setFormData] = useState<{
     plot_number: string
     status: PlotStatus
@@ -196,10 +198,13 @@ export default function PlotDetailsModal({
         setUserSuggestions([])
         return
       }
+      const urlOrgId = searchParams.get('organization')
       const organizationScopeId =
         profile.role === 'organization'
           ? profile.id
-          : profile.organization_id ?? profile.parent_id
+          : profile.role === 'administrator'
+            ? (urlOrgId || profile.organization_id)
+            : profile.organization_id ?? profile.parent_id
 
       try {
         if (!organizationScopeId) {
@@ -232,7 +237,7 @@ export default function PlotDetailsModal({
     }
 
     void fetchOrganizationUsers()
-  }, [profile])
+  }, [profile, searchParams])
 
   // Keep dimension unit aligned with selected plot size unit
   useEffect(() => {
@@ -1062,16 +1067,50 @@ export default function PlotDetailsModal({
 
             {/* Sold By - Conditional */}
             {isSoldOrRegistry && (
-              <UserSuggestionInput
-                label="Sold By"
-                placeholder="Agent/Salesperson name"
-                value={formData.sold_by}
-                onChange={(val) => updateField('sold_by', val)}
-                suggestions={userSuggestions}
-                disabled={submitting || isSaleReadOnly}
-                error={errors.sold_by || (!isSoldByValid ? 'Please pick a user from your organization' : undefined)}
-                helperText="Select the agent responsible for closing this unit."
-              />
+              isAdministrator ? (
+                <div className="space-y-1.5">
+                  <label className="block text-sm font-medium text-neutral-600">
+                    Sold By <span className="text-error">*</span>
+                  </label>
+                  <select
+                    value={formData.sold_by}
+                    onChange={(e) => updateField('sold_by', e.target.value)}
+                    disabled={submitting || isSaleReadOnly}
+                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.sold_by || (!isSoldByValid && formData.sold_by)
+                      ? 'border-error focus:ring-error'
+                      : 'border-neutral-300 focus:ring-success'
+                      } ${isSaleReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
+                    required={isSoldOrRegistry}
+                  >
+                    <option value="">Select Agent</option>
+                    {userSuggestions.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                  {errors.sold_by && (
+                    <p className="text-error text-xs mt-1">{errors.sold_by}</p>
+                  )}
+                  {!isSoldByValid && formData.sold_by && !errors.sold_by && (
+                    <p className="text-error text-xs mt-1">Please pick a user from your organization</p>
+                  )}
+                  <p className="text-xs text-neutral-500 mt-1">
+                    Select the agent responsible for closing this unit.
+                  </p>
+                </div>
+              ) : (
+                <UserSuggestionInput
+                  label="Sold By"
+                  placeholder="Agent/Salesperson name"
+                  value={formData.sold_by}
+                  onChange={(val) => updateField('sold_by', val)}
+                  suggestions={userSuggestions}
+                  disabled={submitting || isSaleReadOnly}
+                  error={errors.sold_by || (!isSoldByValid ? 'Please pick a user from your organization' : undefined)}
+                  helperText="Select the agent responsible for closing this unit."
+                />
+              )
             )}
 
             {/* Unit Size */}
