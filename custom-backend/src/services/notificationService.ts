@@ -186,3 +186,60 @@ async function triggerNotificationWebhook(notification: any): Promise<void> {
     console.error('❌ Error triggering notification webhook:', error);
   }
 }
+
+/**
+ * Notify a single agent that a lead was assigned to them.
+ * This creates a notification row targeted at the agent and triggers the
+ * same webhook used for organization notifications so all channels
+ * (in_app, push, email) are processed by the notification webhook.
+ */
+export async function notifyAgentOfAssignment(params: {
+  agentId: string;
+  leadId: string;
+  leadName: string;
+  organizationId: string;
+  organizationName?: string;
+  leadEmail?: string;
+  leadPhone?: string;
+  leadCompany?: string;
+}) {
+  try {
+    const notificationRequest = {
+      user_id: params.agentId,
+      title: 'New Lead Assigned',
+      body: `A new lead "${params.leadName}" has been assigned to you.`,
+      type: 'lead_assigned',
+      priority: 'high',
+      channels: ['in_app', 'push', 'email'],
+      lead_id: params.leadId,
+      organization_id: params.organizationId,
+      action_type: 'lead_assigned',
+      metadata: {
+        lead_name: params.leadName,
+        lead_email: params.leadEmail,
+        lead_phone: params.leadPhone,
+        lead_company: params.leadCompany,
+        organization_name: params.organizationName,
+        assigned_timestamp: new Date().toISOString()
+      }
+    };
+
+    const { data, error } = await supabase
+      .from('notification')
+      .insert(notificationRequest)
+      .select()
+      .single();
+
+    if (error) {
+      console.error('Failed to create agent assignment notification:', error);
+      return;
+    }
+
+    // Trigger the webhook so the notification processor sends email/push
+    await triggerNotificationWebhook(data);
+
+    console.log(`✅ Agent assignment notification created for agent ${params.agentId}`);
+  } catch (error) {
+    console.error('❌ Failed to notify agent of assignment:', error);
+  }
+}
