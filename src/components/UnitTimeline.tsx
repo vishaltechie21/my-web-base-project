@@ -14,14 +14,65 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
+  // Format hold information (could be JSON array string, array of strings, or single string)
+  const formatHoldBy = (holdBy: unknown): string => {
+    if (!holdBy) return ''
+
+    // If it's already an array
+    if (Array.isArray(holdBy)) {
+      return holdBy.map(h => {
+        if (typeof h === 'string') return h
+        if (typeof h === 'object' && h !== null && 'name' in h) return String(h.name)
+        return String(h)
+      }).join(', ')
+    }
+
+    if (typeof holdBy !== 'string') return String(holdBy)
+
+    const trimmed = holdBy.trim()
+
+    // Try to parse as JSON if it looks like an array
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed)
+        if (Array.isArray(parsed)) {
+          return parsed.map(h => {
+            if (typeof h === 'string') return h
+            if (typeof h === 'object' && h !== null && 'name' in h) return String(h.name)
+            return String(h)
+          }).join(', ')
+        }
+      } catch (e) {
+        // Fall through to standard string processing
+      }
+    }
+
+    return trimmed
+  }
+
   // Format dates in content from YYYY-MM-DD to DD/MM/YYYY
   const formatDatesInContent = (content: string): string => {
     if (!content) return content
-    
+
+    let processed = content
+
+    // Special case: if content contains JSON-like arrays of holders (common in auto-generated descriptions)
+    // and replace them with readable names before date formatting
+    const jsonArrayPattern = /\[\s*{[\s\S]*?}\s*(?:,\s*{[\s\S]*?}\s*)*\]/g
+    processed = processed.replace(jsonArrayPattern, (match) => {
+      try {
+        const parsed = JSON.parse(match)
+        if (Array.isArray(parsed)) {
+          return formatHoldBy(parsed)
+        }
+      } catch (e) { /* ignore */ }
+      return match
+    })
+
     // Match YYYY-MM-DD format (standalone or followed by space, newline, colon, end of string, or T for datetime)
     const datePattern = /(\d{4})-(\d{2})-(\d{2})(?=\s|$|\n|:|T|\.)/g
-    
-    return content.replace(datePattern, (match) => {
+
+    return processed.replace(datePattern, (match) => {
       const [year, month, day] = match.split('-')
       return `${day}/${month}/${year}`
     })
@@ -186,14 +237,14 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
     if (metadata.hold_by) {
       items.push({
         label: 'Held By',
-        value: String(metadata.hold_by)
+        value: formatHoldBy(metadata.hold_by)
       })
     }
 
     if (metadata.previous_hold_by) {
       items.push({
         label: 'Previous Holder',
-        value: String(metadata.previous_hold_by)
+        value: formatHoldBy(metadata.previous_hold_by)
       })
     }
 
@@ -345,9 +396,8 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
             {events.map((event, index) => (
               <div
                 key={event.id}
-                className={`bg-white border border-neutral-200 rounded-lg p-4 transition-all duration-200 ${
-                  index === 0 ? 'ring-2 ring-primary/20' : ''
-                }`}
+                className={`bg-white border border-neutral-200 rounded-lg p-4 transition-all duration-200 ${index === 0 ? 'ring-2 ring-primary/20' : ''
+                  }`}
               >
                 <div className="flex items-start gap-4">
                   {/* Event Icon */}
@@ -390,13 +440,12 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
                     {event.priority && event.priority !== 'normal' && (
                       <div className="mt-2">
                         <span
-                          className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
-                            event.priority === 'urgent'
+                          className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${event.priority === 'urgent'
                               ? 'bg-error text-white'
                               : event.priority === 'high'
                                 ? 'bg-warning text-white'
                                 : 'bg-info text-white'
-                          }`}
+                            }`}
                         >
                           {event.priority.toUpperCase()}
                         </span>

@@ -412,14 +412,11 @@ class UnitReleaseRequestService {
           // Release the unit if it's still on hold (safety net in case DealClosedLostModal release failed)
           if (unitData.status === 'hold' || unitData.status === 'strong_hold') {
             try {
-              await ProjectService.updatePlot(
+              await this.releaseUnitForLead(
                 mappedRequest.plot_id,
-                {
-                  status: 'available',
-                  hold_by: null,
-                  hold_valid_till: null
-                },
-                cancelledBy
+                leadId,
+                cancelledBy,
+                mappedRequest.requested_by_user?.name
               )
             } catch (releaseError) {
               console.error(`Error releasing unit ${mappedRequest.plot_id} during cancellation:`, releaseError)
@@ -525,18 +522,20 @@ class UnitReleaseRequestService {
       throw new Error('Failed to update release request')
     }
 
+    const requesterName = (pendingRequest as any).requested_by_user?.name
+
     if (payload.action === 'approve') {
       const parsedReason = this.parseReleaseReason(requestRow.reason)
       if (parsedReason.type === 'extension') {
         await this.extendUnitHold(requestRow.plot_id, parsedReason.date, profile)
       } else {
-        await this.releaseUnitForLead(requestRow.plot_id, requestRow.lead_id, profile)
+        await this.releaseUnitForLead(requestRow.plot_id, requestRow.lead_id, profile, requesterName)
       }
     } else if (payload.action === 'reject') {
       // If rejecting an extension, automatically release the unit
       const parsedReason = this.parseReleaseReason(requestRow.reason)
       if (parsedReason.type === 'extension') {
-        await this.releaseUnitForLead(requestRow.plot_id, requestRow.lead_id, profile)
+        await this.releaseUnitForLead(requestRow.plot_id, requestRow.lead_id, profile, requesterName)
       }
     }
 
@@ -550,16 +549,12 @@ class UnitReleaseRequestService {
     return normalized
   }
 
-  private async releaseUnitForLead(plotId: string, leadId: string, profile: CrmUserProfile) {
-    await ProjectService.updatePlot(
-      plotId,
-      {
-        status: 'available',
-        hold_by: null,
-        hold_valid_till: null
-      },
-      profile
-    )
+  private async releaseUnitForLead(plotId: string, leadId: string, profile: CrmUserProfile, requesterName?: string) {
+
+
+
+
+    await ProjectService.releaseUnitFromHold(plotId, profile, requesterName)
 
     const { data, error } = await supabase
       .from('leads')
@@ -595,18 +590,9 @@ class UnitReleaseRequestService {
     // Determine new stage if all units are released
     let newStage: string | undefined
     if (allUnitsReleased) {
-      if (isNegotiationStage) {
-        // Revert Negotiation → Quotation
-        newStage = 'Quotation'
-      } else if (isQuotationStage) {
-        // Revert Quotation → Site Visit (if exists) or Qualified
-        // Check timeline for previous stage
-        const events = await timelineService.getLeadTimelineEvents(leadId)
-        const siteVisitEvent = events.find(e =>
-          e.title === 'Deal Stage Changed to Site Visit' ||
-          (e.metadata && typeof e.metadata === 'object' && 'new_stage' in e.metadata && e.metadata.new_stage === 'Site Visit')
-        )
-        newStage = siteVisitEvent ? 'Site Visit' : 'Qualified'
+      if (isNegotiationStage || isQuotationStage) {
+        // Revert to Site Visit as requested
+        newStage = 'Site Visit'
       }
     }
 

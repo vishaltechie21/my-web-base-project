@@ -11,9 +11,11 @@ import type {
   CreatePlotData,
   UpdatePlotData,
   CreateBlockData,
-  UpdateBlockData
+  UpdateBlockData,
+  HoldEntry
 } from '../types/project'
 import { unitTimelineService } from './unitTimelineService'
+import { timelineService } from './timelineService'
 import { unitReleaseRequestService } from './unitReleaseRequestService'
 
 type TimelineChangeType = 'status' | 'hold_released' | 'hold_assigned' | 'hold_reassigned' | 'price' | 'sold' | 'other'
@@ -264,6 +266,11 @@ export class ProjectService {
       }
 
       const plotsData = allPlots
+
+      const cleanupPromises = this.cleanupExpiredHolds(plotsData)
+      if (cleanupPromises.length > 0) {
+        Promise.all(cleanupPromises).catch(err => console.error('Error cleaning up expired holds:', err))
+      }
 
       // Fetch blocks for this project (empty array for backward compatibility)
       const { data: blocksData, error: blocksError } = await supabase
@@ -1081,19 +1088,6 @@ export class ProjectService {
         if (cellIndex >= block.number_of_plots) {
           throw new Error(`Grid position (${data.grid_row}, ${data.grid_col}) is beyond the allowed ${block.number_of_plots} plots for this block`)
         }
-
-        // Check if grid position is already occupied in this block
-        const { data: existingPosition } = await supabase
-          .from('plots')
-          .select('id')
-          .eq('block_id', data.block_id)
-          .eq('grid_row', data.grid_row)
-          .eq('grid_col', data.grid_col)
-          .single()
-
-        if (existingPosition) {
-          throw new Error('This grid position is already occupied in this block')
-        }
       } else {
         // For plots without blocks, validate against calculated grid bounds
         const gridDimensions = this.calculateGridDimensions(project.number_of_plots)
@@ -1108,44 +1102,10 @@ export class ProjectService {
           throw new Error(`Grid position (${data.grid_row}, ${data.grid_col}) is beyond the allowed ${project.number_of_plots} plots`)
         }
 
-        // Check if grid position is already occupied (for plots without blocks)
-        const { data: existingPosition } = await supabase
-          .from('plots')
-          .select('id')
-          .eq('project_id', projectId)
-          .is('block_id', null)
-          .eq('grid_row', data.grid_row)
-          .eq('grid_col', data.grid_col)
-          .single()
-
-        if (existingPosition) {
-          throw new Error('This grid position is already occupied')
-        }
+        // Skip pre-checks for duplicate grid position when block_id is null
       }
 
-      // Check if plot number already exists in this block (or in null block)
-      let existingPlotNumberQuery = supabase
-        .from('plots')
-        .select('id')
-        .eq('project_id', projectId)
-        .ilike('plot_number', data.plot_number.replace(/[%_]/g, '\\$&'))
-
-      if (data.block_id) {
-        existingPlotNumberQuery = existingPlotNumberQuery.eq('block_id', data.block_id)
-      } else {
-        existingPlotNumberQuery = existingPlotNumberQuery.is('block_id', null)
-      }
-
-      const { data: existingPlotNumber, error: existingNumberError } = await existingPlotNumberQuery
-        .maybeSingle()
-
-      if (existingNumberError && existingNumberError.code !== 'PGRST116') {
-        throw existingNumberError
-      }
-
-      if (existingPlotNumber) {
-        throw new Error(`Plot number "${data.plot_number}" already exists in this block`)
-      }
+      // Skip pre-checks for duplicate plot number as requested
 
       const sanitizedLocation = data.unit_location?.trim() || null
       const sanitizedDescription = data.unit_description?.trim() || null
@@ -1177,15 +1137,6 @@ export class ProjectService {
 
       if (error) {
         console.error('Error creating plot:', error)
-        if (error.message?.includes('duplicate key') || error.message?.includes('unique constraint')) {
-          if (error.message?.includes('plots_project_id_grid_row_grid_col_key')) {
-            throw new Error('This grid position is already occupied. Please select a different position or refresh the page to see the current plot.')
-          } else if (error.message?.includes('plot_number')) {
-            throw new Error(`Plot number "${data.plot_number}" already exists in this block. Please use a different plot number.`)
-          } else {
-            throw new Error('A plot already exists at this position. Please select a different position or refresh the page.')
-          }
-        }
         throw new Error(`Failed to create plot: ${error.message}`)
       }
 
@@ -1220,6 +1171,88 @@ export class ProjectService {
       console.error('Error in createPlot:', error)
       throw error
     }
+  }
+
+  /**
+   * Release a unit from hold for a specific user.
+   * Logic:
+   * 1. Fetches current hold status.
+   * 2. Removes the specified user from the hold list.
+   * 3. If no other holders remain, sets status to 'available'.
+   * 4. If other holders remain, keeps status as 'hold' and updates the list.
+   */
+  static async releaseUnitFromHold(plotId: string, profile: CrmUserProfile, requesterName?: string) {
+    // Fetch current unit details to handle multi-hold release
+    const { data: currentUnit } = await supabase
+      .from('plots')
+      .select('hold_by, status, hold_valid_till')
+      .eq('id', plotId)
+      .single()
+
+    let newStatus = 'available'
+    let newHoldBy: string | null = null
+    let newHoldValidTill: string | null = null
+    let shouldRelease = true
+
+    if (currentUnit?.hold_by) {
+      // Parse holds
+      let holdEntries: HoldEntry[] = []
+
+      try {
+        const holdByStr = typeof currentUnit.hold_by === 'string' ? currentUnit.hold_by : JSON.stringify(currentUnit.hold_by)
+        if (holdByStr.trim().startsWith('[')) {
+          holdEntries = JSON.parse(holdByStr)
+        } else if (typeof currentUnit.hold_by === 'string') {
+          // Legacy comma separated
+          const names = currentUnit.hold_by.split(',').map(s => s.trim()).filter(Boolean)
+          holdEntries = names.map(name => ({ name, till: null }))
+        } else if (Array.isArray(currentUnit.hold_by)) {
+          const names = currentUnit.hold_by as string[]
+          holdEntries = names.map(name => ({ name, till: null }))
+        }
+      } catch (e) {
+        // If parsing fails, treat as simple string/array
+        const str = String(currentUnit.hold_by)
+        const names = str.split(',').map(s => s.trim()).filter(Boolean)
+        holdEntries = names.map(name => ({ name, till: null }))
+      }
+
+      // Filter out the requester
+      if (requesterName) {
+        const initialLength = holdEntries.length
+        holdEntries = holdEntries.filter(
+          h => h.name.toLowerCase() !== requesterName.trim().toLowerCase()
+        )
+
+        // If we removed someone, and there are still people left, keep it on hold
+        if (holdEntries.length > 0) {
+          shouldRelease = false
+          newStatus = currentUnit.status // Keep existing status (hold/strong_hold)
+          newHoldBy = JSON.stringify(holdEntries)
+
+          // Recalculate global hold_valid_till
+          const latestExpiry = holdEntries.reduce((max, h) => {
+            if (!h.till) return max
+            if (!max) return h.till
+            return new Date(h.till) > new Date(max) ? h.till : max
+          }, null as string | null)
+          newHoldValidTill = latestExpiry
+        }
+      } else {
+        // Fallback: if no requester name provided, full release
+        shouldRelease = true
+      }
+    }
+
+    await this.updatePlot(
+      plotId,
+      {
+        status: shouldRelease ? 'available' : (newStatus as any),
+        hold_by: shouldRelease ? null : newHoldBy,
+        hold_valid_till: shouldRelease ? null : newHoldValidTill
+      },
+      profile
+    )
   }
 
   /**
@@ -1451,12 +1484,15 @@ export class ProjectService {
                 combinedMetadata.previous_status = change.data.previous_status
                 combinedMetadata.previous_hold_by = change.data.previous_hold_by
               } else if (change.type === 'hold_assigned') {
-                changeDescriptions.push(`Unit put on ${data.status === 'strong_hold' ? 'strong hold' : 'hold'} by ${change.data.hold_by}`)
+                const holderNames = this.formatHoldByForTimeline(change.data.hold_by)
+                changeDescriptions.push(`Unit put on ${data.status === 'strong_hold' ? 'strong hold' : 'hold'} by ${holderNames}`)
                 combinedMetadata.hold_by = change.data.hold_by
                 combinedMetadata.hold_valid_till = change.data.hold_valid_till
                 combinedMetadata.previous_hold_by = change.data.previous_hold_by
               } else if (change.type === 'hold_reassigned') {
-                changeDescriptions.push(`Hold reassigned from ${change.data.previous_hold_by || 'unassigned'} to ${change.data.hold_by}`)
+                const prevHolders = this.formatHoldByForTimeline(change.data.previous_hold_by)
+                const currentHolders = this.formatHoldByForTimeline(change.data.hold_by)
+                changeDescriptions.push(`Hold reassigned from ${prevHolders || 'unassigned'} to ${currentHolders}`)
                 combinedMetadata.hold_by = change.data.hold_by
                 combinedMetadata.previous_hold_by = change.data.previous_hold_by
                 combinedMetadata.hold_valid_till = change.data.hold_valid_till
@@ -1508,22 +1544,25 @@ export class ProjectService {
                 })
               )
             } else if (change.type === 'hold_assigned') {
+              const holderNames = this.formatHoldByForTimeline(change.data.hold_by)
               timelineEvents.push(
                 unitTimelineService.createUnitTimelineEvent({
                   plot_id: plotId,
                   event_type: 'hold_assigned',
                   title: 'Unit Put on Hold',
-                  description: `Unit was put on ${data.status === 'strong_hold' ? 'strong hold' : 'hold'} by ${change.data.hold_by}${change.data.hold_valid_till ? ` until ${new Date(String(change.data.hold_valid_till)).toLocaleDateString()}` : ''}`,
+                  description: `Unit was put on ${data.status === 'strong_hold' ? 'strong hold' : 'hold'} by ${holderNames}${change.data.hold_valid_till ? ` until ${new Date(String(change.data.hold_valid_till)).toLocaleDateString()}` : ''}`,
                   metadata: change.data
                 })
               )
             } else if (change.type === 'hold_reassigned') {
+              const prevHolders = this.formatHoldByForTimeline(change.data.previous_hold_by)
+              const currentHolders = this.formatHoldByForTimeline(change.data.hold_by)
               timelineEvents.push(
                 unitTimelineService.createUnitTimelineEvent({
                   plot_id: plotId,
                   event_type: 'hold_assigned',
                   title: 'Hold Reassigned',
-                  description: `Unit hold was reassigned from ${change.data.previous_hold_by || 'unassigned'} to ${change.data.hold_by}`,
+                  description: `Unit hold was reassigned from ${prevHolders || 'unassigned'} to ${currentHolders}`,
                   metadata: change.data
                 })
               )
@@ -1951,5 +1990,219 @@ export class ProjectService {
       console.error('Error in getPlotByGridPosition:', error)
       throw error
     }
+  }
+  /**
+   * Cleans up expired holds for a list of plots.
+   * Modifies plot objects in place and returns an array of update promises.
+   */
+  static cleanupExpiredHolds(plots: Plot[]): PromiseLike<any>[] {
+    const now = new Date()
+    const updatesPromises: PromiseLike<any>[] = []
+
+    plots.forEach(plot => {
+      let isModified = false
+      let newHoldBy: any = plot.hold_by
+      let newStatus = plot.status
+      let newHoldValidTill = plot.hold_valid_till
+      const expiredLeadIds: string[] = []
+
+      if ((plot.status === 'hold' || plot.status === 'strong_hold') && plot.hold_by) {
+        try {
+          const holdByStr = typeof plot.hold_by === 'string' ? plot.hold_by : JSON.stringify(plot.hold_by)
+          if (holdByStr.trim().startsWith('[')) {
+            const holds = JSON.parse(holdByStr) as HoldEntry[]
+
+            const validHolds = holds.filter(h => {
+              const isExpired = h.till && new Date(h.till) <= now
+              if (isExpired && h.lead_id) {
+                expiredLeadIds.push(h.lead_id)
+              }
+              return !isExpired
+            })
+
+            if (validHolds.length !== holds.length) {
+              isModified = true
+              if (validHolds.length === 0) {
+                newStatus = 'available'
+                newHoldBy = null
+                newHoldValidTill = null
+              } else {
+                newHoldBy = JSON.stringify(validHolds)
+                newHoldValidTill = validHolds.reduce((max, h) => {
+                  if (!h.till) return max
+                  if (!max) return h.till
+                  return new Date(h.till) > new Date(max) ? h.till : max
+                }, null as string | null)
+              }
+            }
+          } else if (plot.hold_valid_till && new Date(plot.hold_valid_till) <= now) {
+            isModified = true
+            newStatus = 'available'
+            newHoldBy = null
+            newHoldValidTill = null
+
+            // For legacy holds, we need to find which leads were holding this plot
+            updatesPromises.push(this.removePlotFromAllLeads(plot.id))
+          }
+        } catch (e) {
+          if (plot.hold_valid_till && new Date(plot.hold_valid_till) <= now) {
+            isModified = true
+            newStatus = 'available'
+            newHoldBy = null
+            newHoldValidTill = null
+            updatesPromises.push(this.removePlotFromAllLeads(plot.id))
+          }
+        }
+      }
+
+      if (isModified) {
+        plot.status = newStatus as any
+        plot.hold_by = newHoldBy
+        plot.hold_valid_till = newHoldValidTill
+
+        updatesPromises.push(
+          supabase.from('plots').update({
+            status: newStatus,
+            hold_by: newHoldBy,
+            hold_valid_till: newHoldValidTill,
+            updated_at: new Date().toISOString()
+          }).eq('id', plot.id).then()
+        )
+
+        expiredLeadIds.forEach(leadId => {
+          updatesPromises.push(this.removePlotFromLeadInternal(leadId, plot.id))
+        })
+      }
+    })
+
+    return updatesPromises
+  }
+
+  /**
+   * Finds all leads associated with a plot and removes the plot from them.
+   * Useful for legacy holds where we don't have lead_id stored in the hold record.
+   */
+  static async removePlotFromAllLeads(plotId: string): Promise<void> {
+    try {
+      // Find leads where this plot is assigned
+      const { data: leads, error } = await supabase
+        .from('leads')
+        .select('id, plot_ids, plot_id, primary_plot_id')
+        .or(`plot_id.eq.${plotId},primary_plot_id.eq.${plotId},plot_ids.cs.["${plotId}"]`)
+
+      if (error) throw error
+
+      if (leads && leads.length > 0) {
+        await Promise.all(leads.map(lead => this.removePlotFromLeadInternal(lead.id, plotId)))
+      }
+    } catch (error) {
+      console.error('Error in removePlotFromAllLeads:', error)
+    }
+  }
+
+  /**
+   * Internal helper to remove a plot from a lead when it's released or hold expires.
+   */
+  private static async removePlotFromLeadInternal(leadId: string, plotId: string): Promise<void> {
+    try {
+      // Fetch lead to get current plot IDs and stage
+      const { data: lead, error: fetchError } = await supabase
+        .from('leads')
+        .select('plot_id, primary_plot_id, plot_ids, deal_stage')
+        .eq('id', leadId)
+        .single()
+
+      if (fetchError || !lead) return
+
+      const existingIds = Array.isArray(lead.plot_ids) ? (lead.plot_ids as string[]) : []
+      const nextIds = existingIds.filter(id => id !== plotId)
+
+      const finalPlotId = lead.plot_id === plotId ? (nextIds[0] ?? null) : lead.plot_id
+      const finalPrimaryPlotId = lead.primary_plot_id === plotId ? (nextIds[0] ?? null) : lead.primary_plot_id
+
+      const allUnitsReleased = nextIds.length === 0 && !finalPlotId && !finalPrimaryPlotId
+      const isNegotiationOrQuotation = lead.deal_stage === 'Negotiation' || lead.deal_stage === 'Quotation'
+
+      const updatePayload: any = {
+        plot_ids: nextIds,
+        plot_id: finalPlotId,
+        primary_plot_id: finalPrimaryPlotId
+      }
+
+      if (allUnitsReleased && isNegotiationOrQuotation) {
+        // Determine new stage if all units are released
+        const oldStage = lead.deal_stage
+        const newStage = 'Site Visit' // Hardcode 'Site Visit' as requested
+        updatePayload.deal_stage = newStage
+
+        // Create timeline event for automatic stage reversion
+        try {
+          await timelineService.createTimelineEvent({
+            lead_id: leadId,
+            event_type: 'status_change',
+            event_subtype: 'status_updated',
+            title: `Deal Stage Changed to ${newStage}`,
+            description: `Deal automatically reverted from "${oldStage}" to "${newStage}" because the last unit hold expired.`,
+            metadata: {
+              old_stage: oldStage,
+              new_stage: newStage,
+              field: 'deal_stage',
+              changed_by: 'System',
+              reason: 'Hold expired for last unit',
+              auto_reverted: true
+            },
+            priority: 'normal',
+            is_private: false
+          })
+
+          // Notify components to refresh
+          window.dispatchEvent(new CustomEvent('timelineEventCreated', {
+            detail: { leadId }
+          }))
+        } catch (eventError) {
+          console.error('Error creating stage reversion timeline event:', eventError)
+        }
+      }
+
+      await supabase.from('leads').update(updatePayload).eq('id', leadId)
+    } catch (error) {
+      console.error('Error removing plot from lead:', error)
+    }
+  }
+
+  /**
+   * Safe formatter for hold_by data for timeline descriptions
+   */
+  private static formatHoldByForTimeline(holdBy: unknown): string {
+    if (!holdBy) return ''
+
+    // If it's already an array
+    if (Array.isArray(holdBy)) {
+      return holdBy.map(h => {
+        if (typeof h === 'string') return h
+        if (typeof h === 'object' && h !== null && 'name' in h) return String(h.name)
+        return String(h)
+      }).join(', ')
+    }
+
+    if (typeof holdBy !== 'string') return String(holdBy)
+
+    const trimmed = holdBy.trim()
+
+    // Try to parse as JSON if it looks like an array
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed)
+        if (Array.isArray(parsed)) {
+          return parsed.map((h: any) => {
+            if (typeof h === 'string') return h
+            if (typeof h === 'object' && h !== null && 'name' in h) return String(h.name)
+            return String(h)
+          }).join(', ')
+        }
+      } catch (e) { }
+    }
+
+    return trimmed
   }
 }
