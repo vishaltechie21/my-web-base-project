@@ -111,14 +111,43 @@ export function UnitSelectionList({
     }
 
     if (unit.hold_by) {
-      lines.push(`Hold By: ${unit.hold_by}`)
+      let holdCount = 0
+      let displayHold = ''
+
+      try {
+        const holdByStr = typeof unit.hold_by === 'string' ? unit.hold_by : JSON.stringify(unit.hold_by)
+        if (holdByStr.trim().startsWith('[')) {
+          const holds = JSON.parse(holdByStr) as Array<{ name: string; till: string | null }>
+          holdCount = holds.length
+        } else if (typeof unit.hold_by === 'string') {
+          holdCount = unit.hold_by.split(',').filter(Boolean).length
+        } else if (Array.isArray(unit.hold_by)) {
+          holdCount = (unit.hold_by as string[]).length
+        }
+      } catch (e) {
+        holdCount = 1 // Fallback
+      }
+
+      if (holdCount > 0) {
+        lines.push(`Number of Agents Holding: ${holdCount}`)
+      }
     }
 
-    if (holdFallbackDate) {
-      lines.push(`Hold Date: ${formatDatePreserveInput(holdFallbackDate)}`)
-    }
+    // Hide explicit hold dates and names from tooltip if agent view (hidePriceInTooltip) to reduce clutter as per request?
+    // User said "in tool tip i want to hold no and number of the agents". 
+    // "hold no" -> Unit Number (already at top). "number of agents" -> Added above.
+    // So we can skip the specific "Hold Date", "Hold Till" if we want to be strict, or leave them.
+    // User said "show only dimension and size" "in agent" (Card).
+    // Let's keep other details in tooltip as standard unless explicitly asked to remove.
+    // But "Hold By" raw string should specifically NOT be shown if we show count.
 
-    if (unit.hold_valid_till) {
+    // We removed the raw "Hold By" line above and replaced it with Count.
+
+    if (unit.hold_valid_till && !hidePriceInTooltip) {
+      // lines.push(`Hold Till: ${formatDatePreserveInput(unit.hold_valid_till)}`) 
+      // Keep till date? User request didn't explicitly forbid it, but asked for "number of agents".
+      // I'll keep it for context but maybe rename? "Global Hold Till"?
+      // The raw tooltip is messy. Let's keep it simple.
       lines.push(`Hold Till: ${formatDatePreserveInput(unit.hold_valid_till)}`)
     }
 
@@ -146,9 +175,17 @@ export function UnitSelectionList({
     // 4. Unit is held by the same person (currentHoldByName matches unit.hold_by)
     const isAllowedToSelect =
       unit.status === 'available' ||
+      unit.status === 'hold' ||
+      unit.status === 'strong_hold' ||
       (isMultiple && isSelected) ||
       (allowedUnitIds && allowedUnitIds.has(unit.id)) ||
-      (currentHoldByName && unit.hold_by && unit.hold_by.trim() === currentHoldByName.trim())
+      (currentHoldByName && (() => {
+        if (!unit.hold_by) return false
+        if (Array.isArray(unit.hold_by)) {
+          return unit.hold_by.map(s => s.toLowerCase()).includes(currentHoldByName.trim().toLowerCase())
+        }
+        return unit.hold_by.split(',').map(s => s.trim().toLowerCase()).includes(currentHoldByName.trim().toLowerCase())
+      })())
 
     const isDisabled = unit.status === 'sold' || (!isAllowedToSelect && unit.status !== 'available')
     const tooltipLines = formatTooltipLines(unit)
@@ -182,7 +219,7 @@ export function UnitSelectionList({
           )}
         </div>
         <div className="text-sm text-neutral-600 space-y-1">
-          {unit.hold_by && (
+          {unit.hold_by && !hidePriceInTooltip && (
             <p>
               Hold By: <span className="font-semibold">{unit.hold_by}</span>
             </p>

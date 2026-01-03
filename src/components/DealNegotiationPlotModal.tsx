@@ -8,7 +8,7 @@ import { unitReleaseRequestService } from '../services/unitReleaseRequestService
 import { QuotationExpiryService } from '../services/quotationExpiryService.ts'
 import { UnitSelectionList } from './UnitSelectionList'
 import { formatDate } from '../utils/dateFormat'
-import type { Project, ProjectWithPlots } from '../types/project'
+import type { Project, ProjectWithPlots, HoldEntry } from '../types/project'
 import type { CrmUserProfile } from '../types/user'
 
 const bringSwalToFront = () => {
@@ -224,7 +224,7 @@ export default function DealNegotiationPlotModal({
           const metadata = quotationEvent.metadata as Record<string, unknown>
           const selectedUnitIds = metadata.selected_unit_ids as string[] | undefined
           const primaryUnitId = metadata.primary_unit_id as string | undefined
-          
+
           if (selectedUnitIds && selectedUnitIds.length > 0) {
             setQuotationUnitIds(new Set(selectedUnitIds))
           } else if (primaryUnitId) {
@@ -377,24 +377,24 @@ export default function DealNegotiationPlotModal({
               event.title === 'Deal Stage Changed to Quotation' &&
               event.metadata &&
               typeof event.metadata === 'object' &&
-            'selected_unit_ids' in event.metadata
+              'selected_unit_ids' in event.metadata
           )
 
           if (quotationEvent && quotationEvent.metadata && typeof quotationEvent.metadata === 'object') {
             const metadata = quotationEvent.metadata as Record<string, unknown>
-          const selectedUnitIdsFromQuotation = metadata.selected_unit_ids as string[] | undefined
+            const selectedUnitIdsFromQuotation = metadata.selected_unit_ids as string[] | undefined
             const primaryUnitId = metadata.primary_unit_id as string | undefined
 
-          // Pre-select ALL units from quotation that exist in current project
-          if (selectedUnitIdsFromQuotation && selectedUnitIdsFromQuotation.length > 0) {
-            selectedUnitIdsFromQuotation.forEach(unitId => {
-              if (details.plots.some(plot => plot.id === unitId)) {
-                unitsToPreSelect.add(unitId)
-              }
-            })
-          } else if (primaryUnitId && details.plots.some(plot => plot.id === primaryUnitId)) {
-            // Fallback to primary if selected_unit_ids not available
-            unitsToPreSelect.add(primaryUnitId)
+            // Pre-select ALL units from quotation that exist in current project
+            if (selectedUnitIdsFromQuotation && selectedUnitIdsFromQuotation.length > 0) {
+              selectedUnitIdsFromQuotation.forEach(unitId => {
+                if (details.plots.some(plot => plot.id === unitId)) {
+                  unitsToPreSelect.add(unitId)
+                }
+              })
+            } else if (primaryUnitId && details.plots.some(plot => plot.id === primaryUnitId)) {
+              // Fallback to primary if selected_unit_ids not available
+              unitsToPreSelect.add(primaryUnitId)
             }
           }
         } catch (timelineError) {
@@ -461,7 +461,7 @@ export default function DealNegotiationPlotModal({
 
       if (negotiationEvent?.metadata && typeof negotiationEvent.metadata === 'object') {
         const metadata = negotiationEvent.metadata as Record<string, unknown>
-        
+
         // Get unit IDs and project
         const units = metadata.units as Array<{ id: string; project_id: string }> | undefined
         if (units && units.length > 0) {
@@ -520,7 +520,7 @@ export default function DealNegotiationPlotModal({
 
     return projectDetails.plots.filter(plot => {
       // Section and search filters
-      const matchesSection = selectedSectionId 
+      const matchesSection = selectedSectionId
         ? (plot.block_id === selectedSectionId || !plot.block_id || plot.block_id === '')
         : true
       const matchesSearch = searchTerm
@@ -529,13 +529,13 @@ export default function DealNegotiationPlotModal({
 
       // Check if unit was quoted for this deal
       const wasQuoted = quotationUnitIds.has(plot.id)
-      
+
       // Check if unit is currently on hold
       const isOnHold = plot.status === 'hold' || plot.status === 'strong_hold'
-      
+
       // Check if unit is already selected (preserve selection)
       const isSelected = selectedUnitIds.has(plot.id)
-      
+
       // Check if unit is linked to current lead (backward compatibility)
       const isLinkedToCurrentLead = currentLeadPlotIds.has(plot.id)
 
@@ -561,8 +561,8 @@ export default function DealNegotiationPlotModal({
     if (!initialValues) return true // If no initial values, allow save
 
     const projectChanged = selectedProjectId !== initialValues.projectId
-    
-    const unitIdsChanged = 
+
+    const unitIdsChanged =
       selectedUnitIds.size !== initialValues.unitIds.size ||
       Array.from(selectedUnitIds).some(id => !initialValues.unitIds.has(id)) ||
       Array.from(initialValues.unitIds).some(id => !selectedUnitIds.has(id))
@@ -803,20 +803,45 @@ export default function DealNegotiationPlotModal({
       }
 
       await Promise.all(
-        unitsData.map(unit =>
-          ProjectService.updatePlot(
+        unitsData.map(async (unit) => {
+          let holdEntries: HoldEntry[] = []
+          try {
+            const holdByStr = typeof unit.hold_by === 'string' ? unit.hold_by : JSON.stringify(unit.hold_by)
+            if (holdByStr.trim().startsWith('[')) {
+              holdEntries = JSON.parse(holdByStr)
+            } else if (typeof unit.hold_by === 'string' && unit.hold_by.trim()) {
+              const names = unit.hold_by.split(',').map(s => s.trim()).filter(Boolean)
+              holdEntries = names.map(name => ({ name, till: null }))
+            }
+          } catch (e) {
+            console.error('Error parsing existing holds:', e)
+          }
+
+          const existingIndex = holdEntries.findIndex(h => h.name.toLowerCase() === holdBy.toLowerCase())
+          if (existingIndex >= 0) {
+            holdEntries[existingIndex].till = formattedHoldExpiry
+            holdEntries[existingIndex].lead_id = leadId
+          } else {
+            holdEntries.push({ name: holdBy, till: formattedHoldExpiry, lead_id: leadId })
+          }
+
+          return ProjectService.updatePlot(
             unit.id,
             {
               status: holdStatus,
-              hold_by: holdBy,
-              hold_valid_till: formattedHoldExpiry,
+              hold_by: JSON.stringify(holdEntries),
+              hold_valid_till: holdEntries.reduce((max, h) => {
+                if (!h.till) return max
+                if (!max) return h.till
+                return new Date(h.till) > new Date(max) ? h.till : max
+              }, null as string | null),
               sold_to: undefined,
               sold_by: undefined,
               price: undefined
             },
             profile
           )
-        )
+        })
       )
 
       const oldStage = currentLead?.deal_stage || 'Not Set'
@@ -943,7 +968,7 @@ export default function DealNegotiationPlotModal({
       // Create timeline event
       try {
         const holdLabel = holdStatus === 'hold' ? 'Hold' : 'Strong Hold'
-        
+
         // Fetch project and block names for all units
         const unitDescriptions: string[] = []
         for (const unit of unitsData) {
@@ -962,7 +987,7 @@ export default function DealNegotiationPlotModal({
               console.error('Error fetching project name:', e)
             }
           }
-          
+
           let blockName: string | null = null
           if (unit.block_id) {
             try {
@@ -978,7 +1003,7 @@ export default function DealNegotiationPlotModal({
               console.error('Error fetching block name:', e)
             }
           }
-          
+
           // Format: Unit A-1 (Project Name, Section Name) or Unit A-1 (Project Name)
           let unitDesc = unit.plot_number
           if (blockName) {
@@ -988,7 +1013,7 @@ export default function DealNegotiationPlotModal({
           }
           unitDescriptions.push(unitDesc)
         }
-        
+
         const eventId = await timelineService.createTimelineEvent({
           lead_id: leadId,
           event_type: 'status_change',
@@ -1025,7 +1050,7 @@ export default function DealNegotiationPlotModal({
           try {
             // Create unit descriptions with project and block info for the note
             const unitNoteDescriptions = unitDescriptions.map(desc => `• ${desc}`)
-            
+
             await timelineService.addTimelineNote({
               event_id: eventId,
               content: [
@@ -1207,11 +1232,10 @@ export default function DealNegotiationPlotModal({
                         key={option.value}
                         type="button"
                         onClick={() => setHoldStatus(option.value)}
-                        className={`border rounded-lg p-3 text-left transition ${
-                          holdStatus === option.value
-                            ? 'border-primary bg-primary/5'
-                            : 'border-neutral-200 hover:border-primary'
-                        }`}
+                        className={`border rounded-lg p-3 text-left transition ${holdStatus === option.value
+                          ? 'border-primary bg-primary/5'
+                          : 'border-neutral-200 hover:border-primary'
+                          }`}
                       >
                         <div className="flex items-center justify-between mb-1">
                           <span className="font-semibold text-neutral-900">{option.label}</span>

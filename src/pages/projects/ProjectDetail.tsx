@@ -227,8 +227,29 @@ export default function ProjectDetail() {
 
     if (inventoryFilterState.holdBy.length > 0) {
       plots = plots.filter(plot => {
-        const value = plot.hold_by || ''
-        const match = inventoryFilterState.holdBy.includes(value)
+        const holdBy = plot.hold_by || ''
+        let match = false
+
+        if (Array.isArray(holdBy)) {
+          match = holdBy.some(h => inventoryFilterState.holdBy.includes(h))
+        } else if (typeof holdBy === 'string' && holdBy.trim().startsWith('[')) {
+          try {
+            const parsed = JSON.parse(holdBy)
+            if (Array.isArray(parsed)) {
+              match = parsed.some(h => {
+                const name = typeof h === 'string' ? h : (h as any).name || ''
+                return inventoryFilterState.holdBy.includes(name)
+              })
+            } else {
+              match = inventoryFilterState.holdBy.includes(holdBy)
+            }
+          } catch (e) {
+            match = inventoryFilterState.holdBy.includes(holdBy)
+          }
+        } else {
+          match = inventoryFilterState.holdBy.includes(String(holdBy))
+        }
+
         return inventoryFilterState.holdByOperator === 'exclude' ? !match : match
       })
     }
@@ -303,15 +324,20 @@ export default function ProjectDetail() {
   const handlePlotClick = (gridRow: number, gridCol: number) => {
     if (!project) return
 
-    // Find plot at this grid position within filtered context
-    const plot =
-      filteredPlots.find(p => p.grid_row === gridRow && p.grid_col === gridCol) || null
+    // Use unfiltered block-scoped plots to determine actual occupancy
+    const actualPlot =
+      blockScopedPlots.find(p => p.grid_row === gridRow && p.grid_col === gridCol) || null
+    const plot = actualPlot
+
+    // If filters hide this unit, log and treat as edit instead of create
+    if (!filteredPlots.find(p => p.grid_row === gridRow && p.grid_col === gridCol) && plot) {
+      console.warn('Selected cell contains an existing unit hidden by current filters. Opening unit for editing instead of create.', { gridRow, gridCol, plot_number: plot.plot_number })
+    }
 
     // If sold, open timeline directly (except for administrators who can edit)
     const shouldOpenTimeline = plot &&
       (plot.status === 'sold' || plot.status === 'registry') &&
       (profile?.role === 'organization' || profile?.role === 'manager');
-
     if (shouldOpenTimeline) {
       setTimelinePlot(plot);
       setShowTimelineModal(true);
@@ -1175,4 +1201,3 @@ export default function ProjectDetail() {
     </div>
   )
 }
-

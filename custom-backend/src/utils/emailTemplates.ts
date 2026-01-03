@@ -113,7 +113,9 @@ export const TEMPLATE_CONFIGS: Record<string, TemplateConfig> = {
 };
 
 function formatMetadata(metadata: Record<string, unknown>): string {
+  // Exclude ID fields and internal role keys from generic metadata rendering
   return Object.entries(metadata)
+    .filter(([key]) => !/_id$/.test(key) && key !== 'assigned_to_role')
     .map(([key, value]) => {
       const label = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
       return `<p style="color: #374151; line-height: 1.6; margin: ${Object.keys(metadata).indexOf(key) === 0 ? '10px' : '5px'} 0 0 0;"><strong>${label}:</strong> ${value}</p>`;
@@ -184,6 +186,11 @@ export function generateEmailTemplate(templateName: string, data: Record<string,
     footerText = 'This is an automated welcome email from Maxpine CRM.<br>If you have any questions or need assistance, please contact our support team.';
   }
 
+  // Replace administrator wording with organization for all non-welcome emails
+  if (templateName !== 'organization_welcome') {
+    footerText = footerText.replace(/administrator/gi, 'organization');
+  }
+
   return `
     <!DOCTYPE html>
     <html>
@@ -206,7 +213,24 @@ export function generateEmailTemplate(templateName: string, data: Record<string,
         <div style="background-color: ${config.bgColor}; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid ${config.borderColor};">
           <h3 style="color: #1f2937; margin-top: 0;">${data.title as string || config.heading}</h3>
           ${data.body ? `<p style="color: #374151; line-height: 1.6; margin-bottom: 0;">${data.body}</p>` : ''}
-          ${metadataSection}
+          ${templateName === 'lead_assigned' ? (() => {
+            // Render a tailored metadata block for lead assignment emails
+            const leadName = metadata.lead_name || data.title || '';
+            const leadPhone = metadata.lead_phone || '';
+            const assignedBy = metadata.assigned_by || metadata.created_by || '';
+            const assignedTo = (data.user_name as string) || metadata.assigned_to || '';
+            const orgName = metadata.organization_name || '';
+            const assignedAt = metadata.assignment_timestamp || metadata.assigned_timestamp || '';
+
+            return `
+              ${leadName ? `<p style="color: #374151; line-height: 1.6; margin: 10px 0 0 0;"><strong>Lead Name:</strong> ${leadName}</p>` : ''}
+              ${leadPhone ? `<p style="color: #374151; line-height: 1.6; margin: 5px 0 0 0;"><strong>Lead Phone:</strong> ${leadPhone}</p>` : ''}
+              ${assignedBy ? `<p style="color: #374151; line-height: 1.6; margin: 5px 0 0 0;"><strong>Assigned By:</strong> ${assignedBy}</p>` : ''}
+              ${assignedTo ? `<p style="color: #374151; line-height: 1.6; margin: 5px 0 0 0;"><strong>Assigned To:</strong> ${assignedTo}</p>` : ''}
+              ${orgName ? `<p style="color: #374151; line-height: 1.6; margin: 5px 0 0 0;"><strong>Organization:</strong> ${orgName}</p>` : ''}
+              ${assignedAt ? `<p style="color: #374151; line-height: 1.6; margin: 5px 0 0 0;"><strong>Assignment Timestamp:</strong> ${assignedAt}</p>` : ''}
+            `;
+          })() : metadataSection}
         </div>
         
         ${welcomeSection}

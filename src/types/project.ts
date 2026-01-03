@@ -1,5 +1,10 @@
-// Plot status enum matching database
 export type PlotStatus = 'available' | 'sold' | 'hold' | 'strong_hold' | 'registry'
+
+export interface HoldEntry {
+  name: string
+  till: string | null
+  lead_id?: string
+}
 
 // Project interface matching database schema
 export interface Project {
@@ -39,7 +44,7 @@ export interface Plot {
   status: PlotStatus
   sold_to: string | null
   sold_by: string | null
-  hold_by: string | null
+  hold_by: string | string[] | null
   hold_valid_till: string | null
   plot_size: string | null
   width: number | null
@@ -83,7 +88,7 @@ export interface CreatePlotData {
   block_id?: string
   sold_to?: string
   sold_by?: string
-  hold_by?: string | null
+  hold_by?: string | string[] | null
   hold_valid_till?: string | null
   plot_size?: string
   width?: number
@@ -100,7 +105,7 @@ export interface UpdatePlotData {
   block_id?: string
   sold_to?: string
   sold_by?: string
-  hold_by?: string | null
+  hold_by?: string | string[] | null
   hold_valid_till?: string | null
   plot_size?: string
   width?: number

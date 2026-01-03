@@ -7,13 +7,13 @@ interface QuotationExpiryMetadata {
   expiry_date: string
   selected_unit_ids?: string[]
   primary_unit_id?: string
-    units_on_hold?: Array<{
-      id: string
-      plot_number: string
-      status: string
-      hold_by: string
-      hold_valid_till?: string | null
-    }>
+  units_on_hold?: Array<{
+    id: string
+    plot_number: string
+    status: string
+    hold_by: string
+    hold_valid_till?: string | null
+  }>
   [key: string]: unknown
 }
 
@@ -253,8 +253,8 @@ export class QuotationExpiryService {
         return unit?.id
       }).filter(Boolean) as string[]
 
-      const remainingUnitIds = selectedUnitIds.filter(id => 
-        !releasedUnitIds.includes(id) && 
+      const remainingUnitIds = selectedUnitIds.filter(id =>
+        !releasedUnitIds.includes(id) &&
         !alreadyReleasedUnits.some(name => {
           const unit = unitsOnHold.find(u => u.plot_number === name)
           return unit?.id === id
@@ -282,13 +282,8 @@ export class QuotationExpiryService {
       // Determine new stage if all units are released
       let newStage: string | undefined
       if (allUnitsReleased && isQuotationStage) {
-        // Revert Quotation → Site Visit (if exists) or Qualified
-        const events = await timelineService.getLeadTimelineEvents(leadId)
-        const siteVisitEvent = events.find(e => 
-          e.title === 'Deal Stage Changed to Site Visit' ||
-          (e.metadata && typeof e.metadata === 'object' && 'new_stage' in e.metadata && e.metadata.new_stage === 'Site Visit')
-        )
-        newStage = siteVisitEvent ? 'Site Visit' : 'Qualified'
+        // Revert to Site Visit as requested
+        newStage = 'Site Visit'
       }
 
       // Update quotation if deal is in Quotation stage and units are being released
@@ -303,7 +298,7 @@ export class QuotationExpiryService {
               latestQuotation.id,
               releasedUnitIds
             )
-            
+
             // Update deal_value to match quotation total
             if (updatedQuotation.items.length > 0) {
               // Still has items, use new total
@@ -462,7 +457,7 @@ export class QuotationExpiryService {
         })
         description += ` Units released from hold: ${unitDescriptions.join(', ')}.`
       }
-      
+
       if (alreadyReleasedUnits.length > 0) {
         description += ` Units already available: ${alreadyReleasedUnits.join(', ')}.`
       }
@@ -470,7 +465,7 @@ export class QuotationExpiryService {
       if (alreadySoldUnits.length > 0) {
         description += ` Units already sold: ${alreadySoldUnits.join(', ')}.`
       }
-      
+
       if (failedUnits.length > 0) {
         description += ` Failed to release: ${failedUnits.join(', ')}.`
       }
