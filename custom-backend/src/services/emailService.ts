@@ -9,13 +9,6 @@ function getEnvVar(name: string): string {
   return process.env[`VITE_${name}`] || process.env[name] || '';
 }
 
-function withTimeout<T>(promise: Promise<T>, timeoutMs: number, errorMessage: string): Promise<T> {
-  const timeoutPromise = new Promise<never>((_, reject) =>
-    setTimeout(() => reject(new Error(errorMessage)), timeoutMs)
-  );
-  return Promise.race([promise, timeoutPromise]);
-}
-
 export class EmailService {
   private transporter: Transporter | null = null;
   private fromEmail: string;
@@ -33,7 +26,17 @@ export class EmailService {
       auth: {
         user: getEnvVar('SMTP_USER'),
         pass: getEnvVar('SMTP_PASS')
-      }
+      },
+      // Increased timeouts for production environments (e.g. Render/VPS)
+      // to prevent "Email sending timeout" during slow SMTP handshakes.
+      connectionTimeout: 20000, // 20 seconds
+      greetingTimeout: 20000,   // 20 seconds
+      socketTimeout: 60000,     // 60 seconds
+      
+      // Use connection pooling to reduce handshake overhead
+      pool: true,
+      maxConnections: 5,
+      maxMessages: 100
     };
   }
 
@@ -86,17 +89,22 @@ export class EmailService {
       attachments: message.attachments
     };
 
-    // sendMail will throw runtime errors if SMTP auth/connection fail.
-    // Wrap with timeout to avoid very long-hanging sends.
-    const info = await withTimeout(
-      transporter.sendMail(mailOptions),
-      30000,
-      'Email sending timeout'
-    );
+    // NON-BLOCKING: Send email in background to prevent request timeout.
+    // We do NOT await this promise, allowing the API request to complete immediately.
+    // Errors are logged but will not crash the request or propagate to the client.
+    transporter.sendMail(mailOptions)
+      .then((info) => {
+        console.log(`[EmailService] Email sent successfully: ${info.messageId}`);
+      })
+      .catch((error) => {
+        const recipient = Array.isArray(message.to) ? message.to.join(', ') : message.to;
+        console.error(`[EmailService] Failed to send email to ${recipient}:`, error);
+      });
 
+    // Return success immediately (optimistic response)
     return {
       success: true,
-      messageId: info.messageId,
+      messageId: `queued-${Date.now()}`,
       service: 'smtp'
     };
   }
