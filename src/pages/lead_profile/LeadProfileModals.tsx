@@ -9,6 +9,7 @@ import DealNegotiationPlotModal from '../../components/DealNegotiationPlotModal'
 import DealQualifiedModal from '../../components/DealQualifiedModal'
 import DealQuotationModal from '../../components/DealQuotationModal'
 import StatusChangeModal from '../../components/StatusChangeModal'
+import CallDescriptionModal from '../../components/CallDescriptionModal'
 import ReopenDealModal, { type ReopenRequest } from '../../components/ReopenDealModal'
 import { timelineService } from '../../services/timelineService'
 import type { Database } from '../../../supabase/types/database.types'
@@ -60,7 +61,11 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
         selectedNewAgent,
         setSelectedNewAgent,
         handleReassign,
-        assignedUser
+        assignedUser,
+        showCallDescriptionModal,
+        setShowCallDescriptionModal,
+        callDescriptionDetails,
+        setCallDescriptionDetails
     } = props
 
     const handleCallInit = useCallback(async () => {
@@ -104,30 +109,46 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                     0
                 )
 
-                // Set pending status change first (before showing Swal)
-                setPendingStatusChange({
-                    oldStatus: currentStatus,
-                    newStatus: newStatus
-                })
+                // Only show status change modal if lead is "Not Contacted"
+                // If already "Attempted to Contact" or "Contacted", just show success message
+                const shouldShowStatusChange = currentStatus === 'Not Contacted'
                 
-                console.log('[Call Init] Setting status change modal. Current:', currentStatus, 'New:', newStatus)
-                console.log('[Call Init] pendingStatusChange set')
+                if (shouldShowStatusChange) {
+                    // Set pending status change first (before showing Swal)
+                    setPendingStatusChange({
+                        oldStatus: currentStatus,
+                        newStatus: newStatus
+                    })
+                    
+                    console.log('[Call Init] Setting status change modal. Current:', currentStatus, 'New:', newStatus)
+                    console.log('[Call Init] pendingStatusChange set')
 
-                // Show brief success message and then open status change modal after it closes
-                await Swal.fire({
-                    title: 'Call Initiated',
-                    text: `Call initiated successfully! Call ID: ${result.callId}`,
-                    icon: 'success',
-                    timer: 1500,
-                    showConfirmButton: false,
-                    didClose: () => {
-                        // Open status change modal after Swal is fully closed
-                        setTimeout(() => {
-                            setShowStatusChangeModal(true)
-                            console.log('[Call Init] showStatusChangeModal set to true after Swal closed')
-                        }, 100)
-                    }
-                })
+                    // Show brief success message and then open status change modal after it closes
+                    await Swal.fire({
+                        title: 'Call Initiated',
+                        text: `Call initiated successfully! Call ID: ${result.callId}`,
+                        icon: 'success',
+                        timer: 1500,
+                        showConfirmButton: false,
+                        didClose: () => {
+                            // Open status change modal after Swal is fully closed
+                            setTimeout(() => {
+                                setShowStatusChangeModal(true)
+                                console.log('[Call Init] showStatusChangeModal set to true after Swal closed')
+                            }, 100)
+                        }
+                    })
+                } else {
+                    // Just show success message without status change modal
+                    console.log('[Call Init] Lead already contacted, skipping status change modal')
+                    await Swal.fire({
+                        title: 'Call Initiated',
+                        text: `Call initiated successfully! Call ID: ${result.callId}`,
+                        icon: 'success',
+                        timer: 2000,
+                        showConfirmButton: false
+                    })
+                }
             } else {
                 alert(result.message || 'Failed to initiate call')
             }
@@ -298,6 +319,7 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                     newStatus={pendingStatusChange.newStatus}
                     leadId={lead.id}
                     lead={lead}
+                    callDetails={pendingStatusChange.callDetails}
                 />
             )}
 
@@ -571,6 +593,25 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                     </div>
                 </div>
             )}
+
+            {/* Call Description Modal (for when lead is already "Contacted") */}
+            {showCallDescriptionModal && lead && callDescriptionDetails && (
+                <CallDescriptionModal
+                    isOpen={showCallDescriptionModal}
+                    onClose={() => {
+                        setShowCallDescriptionModal(false)
+                        setCallDescriptionDetails(null)
+                    }}
+                    onSuccess={async () => {
+                        await onRefreshLead()
+                        setShowCallDescriptionModal(false)
+                        setCallDescriptionDetails(null)
+                    }}
+                    leadId={lead.id}
+                    lead={lead}
+                    callDetails={callDescriptionDetails}
+                />
+            )}
         </>
     )
 }
@@ -602,14 +643,46 @@ type LeadProfileModalsProps = {
     hasInventoryFeature: boolean
     showStatusChangeModal: boolean
     setShowStatusChangeModal: React.Dispatch<React.SetStateAction<boolean>>
-    pendingStatusChange: { oldStatus: string; newStatus: string } | null
-    setPendingStatusChange: React.Dispatch<React.SetStateAction<{ oldStatus: string; newStatus: string } | null>>
+    pendingStatusChange: { 
+        oldStatus: string; 
+        newStatus: string;
+        callDetails?: {
+            call_status: string;
+            duration: number;
+            recording_url: string;
+            call_id?: string;
+        }
+    } | null
+    setPendingStatusChange: React.Dispatch<React.SetStateAction<{ 
+        oldStatus: string; 
+        newStatus: string;
+        callDetails?: {
+            call_status: string;
+            duration: number;
+            recording_url: string;
+            call_id?: string;
+        }
+    } | null>>
     showReopenDealModal: boolean
     setShowReopenDealModal: React.Dispatch<React.SetStateAction<boolean>>
     latestReopenRequest: ReopenRequest | null
     setLatestReopenRequest: React.Dispatch<React.SetStateAction<ReopenRequest | null>>
     showReassignModal: boolean
     setShowReassignModal: React.Dispatch<React.SetStateAction<boolean>>
+    showCallDescriptionModal: boolean
+    setShowCallDescriptionModal: React.Dispatch<React.SetStateAction<boolean>>
+    callDescriptionDetails: {
+        call_status: string;
+        duration: number;
+        recording_url: string;
+        call_id?: string;
+    } | null
+    setCallDescriptionDetails: React.Dispatch<React.SetStateAction<{
+        call_status: string;
+        duration: number;
+        recording_url: string;
+        call_id?: string;
+    } | null>>
     assignableUsers: AssignableUser[]
     loadingAssignableUsers: boolean
     selectedNewAgent: AssignableUser | null

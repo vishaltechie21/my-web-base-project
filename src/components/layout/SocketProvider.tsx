@@ -58,6 +58,40 @@ export function SocketProvider({ children }: SocketProviderProps) {
           }
         }
       });
+
+      // Listen for call completion events (when agent and lead had a conversation)
+      socketInstance.on('call-completed', (data: {
+        leadId: string;
+        agentId: string;
+        organizationId: string;
+        callId: string;
+        callStatus: string;
+        callDuration: number;
+        recordingUrl?: string | null;
+        timestamp: string;
+      }) => {
+        console.log('📞 [Socket] Received call-completed event:', data);
+        
+        // Only process if it's for the current user
+        if (profile && data.agentId === profile.id) {
+          console.log('✅ [Socket] Call-completed event is for current agent, dispatching custom event');
+          
+          // Dispatch custom event for lead profile page to listen
+          window.dispatchEvent(new CustomEvent('callCompleted', {
+            detail: {
+              leadId: data.leadId,
+              agentId: data.agentId,
+              callId: data.callId,
+              callStatus: data.callStatus,
+              callDuration: data.callDuration,
+              recordingUrl: data.recordingUrl,
+              timestamp: data.timestamp
+            }
+          }));
+        } else {
+          console.log('ℹ️ [Socket] Call-completed event is not for current agent, ignoring');
+        }
+      });
     }
 
     // Cleanup on unmount
@@ -67,6 +101,7 @@ export function SocketProvider({ children }: SocketProviderProps) {
         socketInstance.off('disconnect');
         socketInstance.off('connect_error');
         socketInstance.off('quotation-expired');
+        socketInstance.off('call-completed');
       }
     };
   }, [profile]);

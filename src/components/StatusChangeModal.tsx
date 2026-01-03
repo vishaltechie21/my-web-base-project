@@ -159,20 +159,7 @@ export default function StatusChangeModal({
       return
     }
 
-    if (activeNewStatus === 'Contacted' && !callStatus) {
-      await Swal.fire({
-        title: 'Call Status Required!',
-        text: 'Please select a call outcome status (Connected, Missed, etc.)',
-        icon: 'warning',
-        didOpen: () => {
-          const container = document.querySelector('.swal2-container') as HTMLElement
-          if (container) {
-            container.style.zIndex = '10000'
-          }
-        }
-      })
-      return
-    }
+    // Call status validation removed - no longer needed
 
     setIsSaving(true)
     try {
@@ -184,8 +171,7 @@ export default function StatusChangeModal({
         .from('leads')
         .update({
           status: activeNewStatus,
-          description: newDescription,
-          ...(activeNewStatus === 'Contacted' && callStatus ? { subsource: callStatus } : {})
+          description: newDescription
         })
         .eq('id', leadId)
 
@@ -198,8 +184,7 @@ export default function StatusChangeModal({
       const updatedLead = {
         ...lead,
         status: activeNewStatus,
-        description: newDescription,
-        ...(activeNewStatus === 'Contacted' && callStatus ? { subsource: callStatus } : {})
+        description: newDescription
       }
 
       // Create timeline event for status change with description
@@ -355,29 +340,7 @@ export default function StatusChangeModal({
             </div>
           </div>
 
-          {/* Call Status Dropdown for Contacted Status */}
-          {activeNewStatus === 'Contacted' && (
-            <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200 space-y-4">
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-3 flex items-center gap-2">
-                  <i className="fas fa-phone-alt text-primary"></i>
-                  <span>Call Status</span>
-                </label>
-                <select
-                  value={callStatus}
-                  onChange={(e) => setCallStatus(e.target.value)}
-                  className="w-full px-4 py-3 border-2 border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary transition-all duration-200 text-sm text-neutral-900 bg-white"
-                >
-                  <option value="">Select call outcome...</option>
-                  <option value="Connected">Connected</option>
-                  <option value="Non Connected">Non Connected</option>
-                  <option value="Missed">Missed</option>
-                  <option value="Answered">Answered</option>
-                </select>
-              </div>
-
-            </div>
-          )}
+          {/* Call Status dropdown removed as per requirement */}
 
           {/* Create Task Checkbox */}
           {activeNewStatus === 'Contacted' && onAddTask && (
