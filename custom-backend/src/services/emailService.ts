@@ -35,34 +35,27 @@ export class EmailService {
         pass: getEnvVar('SMTP_PASS')
       }
     };
-
-    this.initializeTransporter();
   }
 
-  private async initializeTransporter(): Promise<void> {
+  /*
+   * Important: Do NOT verify the SMTP connection during module import or
+   * application startup. Calling `transporter.verify()` at startup can
+   * block or introduce timeouts in long-running backend processes. The
+   * verification has therefore been removed from the constructor.
+   *
+   * Transporter is created lazily on the first send and reused thereafter
+   * (singleton per process). Any runtime SMTP errors will surface from
+   * `sendMail()` calls — this keeps startup fast and resilient.
+   */
+
+  private getOrCreateTransporter(): Transporter | null {
+    if (this.transporter) return this.transporter;
     if (!this.smtpConfig.auth.user || !this.smtpConfig.auth.pass) {
       console.warn('SMTP credentials not configured');
-      return;
+      return null;
     }
-
-    try {
-      this.transporter = nodemailer.createTransport(this.smtpConfig);
-
-      if (!this.transporter) {
-        throw new Error('Failed to create transporter');
-      }
-
-      console.log('🔄 Verifying SMTP connection...');
-      await withTimeout(
-        this.transporter.verify(),
-        30000,
-        'SMTP verification timeout (30 seconds)'
-      );
-      console.log('✅ SMTP connection verified successfully');
-    } catch (error) {
-      console.error('❌ SMTP verification failed:', error instanceof Error ? error.message : 'Unknown error');
-      console.warn('Email sending features may not work until SMTP is correctly configured.');
-    }
+    this.transporter = nodemailer.createTransport(this.smtpConfig);
+    return this.transporter;
   }
 
   async sendEmail(message: EmailMessage): Promise<EmailResponse> {
@@ -79,6 +72,11 @@ export class EmailService {
       throw new Error('Email service not configured. Please set SMTP_USER and SMTP_PASS environment variables.');
     }
 
+    const transporter = this.getOrCreateTransporter();
+    if (!transporter) {
+      throw new Error('Failed to create SMTP transporter');
+    }
+
     const mailOptions = {
       from: `"${this.fromName}" <${this.fromEmail}>`,
       to: Array.isArray(message.to) ? message.to.join(', ') : message.to,
@@ -88,8 +86,10 @@ export class EmailService {
       attachments: message.attachments
     };
 
+    // sendMail will throw runtime errors if SMTP auth/connection fail.
+    // Wrap with timeout to avoid very long-hanging sends.
     const info = await withTimeout(
-      this.transporter!.sendMail(mailOptions),
+      transporter.sendMail(mailOptions),
       30000,
       'Email sending timeout'
     );
@@ -119,7 +119,7 @@ export class EmailService {
   }
 
   isConfigured(): boolean {
-    return !!(this.smtpConfig.auth.user && this.smtpConfig.auth.pass && this.transporter);
+    return !!(this.smtpConfig.auth.user && this.smtpConfig.auth.pass);
   }
 
   getServiceStatus() {
@@ -137,10 +137,9 @@ export class EmailService {
 
   async testConnection(): Promise<boolean> {
     try {
-      if (!this.transporter) {
-        return false;
-      }
-      await this.transporter.verify();
+      const transporter = this.getOrCreateTransporter();
+      if (!transporter) return false;
+      await transporter.verify();
       return true;
     } catch (error) {
       console.error('SMTP connection test failed:', error);
