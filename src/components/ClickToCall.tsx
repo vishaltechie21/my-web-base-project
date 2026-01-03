@@ -108,8 +108,9 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
           const oldStatus = currentStatus || 'Not Contacted';
           const newStatus = 'Attempted to Contact';
 
-          // Only trigger if status is not already "Attempted to Contact"
-          if (oldStatus !== newStatus) {
+          // Only trigger if status is "Not Contacted" (or other initial states)
+          // Do NOT trigger if already "Contacted" or "Attempted to Contact"
+          if (oldStatus !== 'Contacted' && oldStatus !== 'Attempted to Contact') {
             console.log('[ClickToCall] Triggering status change modal. Old:', oldStatus, 'New:', newStatus);
             // Use setTimeout to ensure call success message is shown first
             setTimeout(() => {

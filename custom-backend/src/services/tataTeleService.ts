@@ -63,7 +63,7 @@ const normalizeTataTimestampToIso = (rawTimestamp?: string | null): string | nul
 export class TataTeleService {
   /** Map of callId -> timeout handle */
   private static cleanupTimers: Map<string, NodeJS.Timeout> = new Map();
-  
+
   /** Socket.IO instance for real-time events */
   private static io: any = null;
 
@@ -818,22 +818,22 @@ export class TataTeleService {
 
       // For outbound calls (clicktocall), find the lead_id from the existing call log
       let leadId: string | null = null;
-      
+
       if (callType === 'outbound') {
         console.log(`🔍 [Outbound Call] Looking for existing call log with call_id: ${callIdentifier}`);
-        
+
         // For outbound calls, we should have created a call log when the call was initiated
         // However, Tata Tele sends different identifiers in webhook (uuid) vs API response (ref_id)
         // So we need to search by multiple criteria: agent phone + lead phone + recent time
-        
+
         const agentPhone = payload.answered_agent_number || payload.caller_id_number;
         const leadPhone = payload.call_to_number;
         const normalizedStartTime = normalizeTataTimestampToIso(payload.start_stamp);
         const callTime = normalizedStartTime ? new Date(normalizedStartTime) : new Date();
         const fiveMinutesAgo = new Date(callTime.getTime() - 5 * 60 * 1000); // 5 minutes before call
-        
+
         console.log(`🔍 [Outbound Call] Searching by: agent_phone=${agentPhone}, lead_phone=${leadPhone}, time>=${fiveMinutesAgo.toISOString()}`);
-        
+
         // Try to find by exact call_id first
         let { data: existingOutboundCall, error: outboundCallError } = await supabase
           .from('call_logs')
@@ -841,11 +841,11 @@ export class TataTeleService {
           .eq('smartflo_call_id', callIdentifier)
           .eq('organization_id', organizationId)
           .single();
-        
+
         // If not found by call_id, search by agent phone + lead phone + recent time
         if (!existingOutboundCall && agentPhone && leadPhone) {
           console.log(`🔍 [Outbound Call] Call ID not found, searching by phone numbers and time...`);
-          
+
           const { data: recentCalls, error: recentCallError } = await supabase
             .from('call_logs')
             .select('lead_id, agent_id, id, smartflo_call_id, called_number')
@@ -854,15 +854,15 @@ export class TataTeleService {
             .gte('call_start_time', fiveMinutesAgo.toISOString())
             .order('call_start_time', { ascending: false })
             .limit(10);
-          
+
           if (recentCallError) {
             console.error('❌ [Outbound Call] Error searching recent calls:', recentCallError);
           } else if (recentCalls && recentCalls.length > 0) {
             console.log(`🔍 [Outbound Call] Found ${recentCalls.length} recent outbound calls, matching by phone...`);
-            
+
             // Clean phone numbers for comparison
             const cleanLeadPhone = LeadValidator.cleanPhone(leadPhone);
-            
+
             // Find matching call by phone numbers
             existingOutboundCall = recentCalls.find(call => {
               const cleanCalledNumber = LeadValidator.cleanPhone(call.called_number || '');
@@ -874,7 +874,7 @@ export class TataTeleService {
             }) || null;
           }
         }
-        
+
         if (outboundCallError && outboundCallError.code !== 'PGRST116') {
           console.error('❌ [Outbound Call] Error finding existing call log:', outboundCallError);
         } else if (existingOutboundCall) {
@@ -889,7 +889,7 @@ export class TataTeleService {
           console.log(`⚠️ [Outbound Call] No existing call log found for call_id: ${callIdentifier}`);
         }
       }
-      
+
       // For inbound calls, check if lead exists and create one if not
       if (callType === 'inbound') {
         // Handle customer_number_with_prefix (handle both variations including typo with space)
@@ -966,6 +966,7 @@ export class TataTeleService {
                   mobile: cleanedPhone,
                   organization_id: organizationId,
                   lead_source: 'Inbound Call',
+                  sub_source: callStatus ? (callStatus.charAt(0).toUpperCase() + callStatus.slice(1)) : 'Missed',
                   status: 'Contacted', // Set to "Contacted" since they actually called
                   priority: 'Normal' as const,
                   private: false,
@@ -1252,19 +1253,19 @@ export class TataTeleService {
       }
 
       // Handle call completion - clear agent's current_call_id for any end state
-      if (callStatus === 'completed' || callStatus === 'answered' || callStatus === 'failed' || 
+      if (callStatus === 'completed' || callStatus === 'answered' || callStatus === 'failed' ||
         callStatus === 'busy' || callStatus === 'no_answer' || callStatus === 'missed') {
         console.log(`🔄 Clearing current_call_id for ended call: ${callStatus}`);
-        
+
         // Emit socket event for call completion with conversation BEFORE clearing agent status
         // Only emit if call was answered/completed AND there was actual conversation (billsec > 0)
-        const hadConversation = (callStatus === 'answered' || callStatus === 'completed') && 
-                               (payload.billsec > 0 || callDuration > 0);
-        
+        const hadConversation = (callStatus === 'answered' || callStatus === 'completed') &&
+          (payload.billsec > 0 || callDuration > 0);
+
         if (hadConversation && leadId && agentId && this.io) {
           console.log(`📡 [Socket] Emitting call-completed event for lead ${leadId}, agent ${agentId}`);
           console.log(`📡 [Socket] Call details: status=${callStatus}, billsec=${payload.billsec}, duration=${callDuration}`);
-          
+
           this.io.emit('call-completed', {
             leadId,
             agentId,
@@ -1275,7 +1276,7 @@ export class TataTeleService {
             recordingUrl: payload.recording_url,
             timestamp: new Date().toISOString()
           });
-          
+
           console.log('✅ [Socket] call-completed event emitted successfully');
         } else {
           if (!hadConversation) {
@@ -1288,7 +1289,7 @@ export class TataTeleService {
             console.log('⚠️ [Socket] Skipping call-completed event: Socket.IO not initialized');
           }
         }
-        
+
         // Free up agent
         const { error: clearError } = await supabase
           .from('users')
