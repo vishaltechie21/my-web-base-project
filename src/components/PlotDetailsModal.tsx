@@ -283,30 +283,6 @@ export default function PlotDetailsModal({
     }
   }, [widthSide1, widthSide2, lengthSide1, lengthSide2, isIrregular])
 
-  // Automatically calculate Unit Size based on dimensions
-  useEffect(() => {
-    if (width && length) {
-      const w = parseFloat(width)
-      const l = parseFloat(length)
-      if (!isNaN(w) && !isNaN(l)) {
-        let area: number
-        if (plotSizeUnit === 'sq yd') {
-          // Formula: length * width / 9 (assuming dimensions in feet)
-          area = (w * l) / 9
-        } else if (plotSizeUnit === 'sq ft') {
-          // Formula: length * width
-          area = w * l
-        } else {
-          // For other units, we don't automatically override the size
-          return
-        }
-
-        const formattedArea = truncateToTwoDecimals(area)
-        setPlotSizeValue(formattedArea)
-      }
-    }
-  }, [width, length, plotSizeUnit, dimensionUnit])
-
   // Initialize form data when plot changes
   useEffect(() => {
     if (plot) {
