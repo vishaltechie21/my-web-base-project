@@ -9,7 +9,7 @@ import { supabase } from '../config/database.js';
 const API_VERSION = 'v20.0';
 const CLIENT_ID = process.env.META_ADS_CLIENT_ID || '';
 const CLIENT_SECRET = process.env.META_ADS_CLIENT_SECRET || '';
-const FRONTEND_URL = process.env.FRONTEND_URL || 'http://localhost:5173';
+const FRONTEND_URL = process.env.VITE_APP_URL || process.env.FRONTEND_URL || 'https://crm.maxpinetechnology.com';
 
 interface MetaTokenResponse {
     access_token: string;
@@ -64,11 +64,8 @@ export const handleMetaOAuthCallback = async (req: Request, res: Response) => {
 
         console.log('✅ Step 1: Received authorization code');
 
-        /* ============================
-           STEP 2: Exchange Code for USER ACCESS TOKEN (Backend Only!)
-        ============================ */
-
-        const redirectUri = `${req.protocol}://${req.get('host')}/api/integrations/meta/callback`;
+        // 2. Exchange Code for USER ACCESS TOKEN (Backend Only!)
+        const redirectUri = `${FRONTEND_URL}/api/integrations/meta/callback`;
 
         const tokenResponse = await fetch(
             `https://graph.facebook.com/${API_VERSION}/oauth/access_token`,
