@@ -36,8 +36,10 @@ export const getPlotTooltipContent = (
   }
 
   if (plot.price) content += `\nPrice: ₹${Number(plot.price).toLocaleString('en-IN')}`
-  if (plot.sold_to) content += `\nSold To: ${plot.sold_to}`
-  if (plot.sold_by) content += `\nSold By: ${plot.sold_by}`
+  if (plot.status === 'sold') {
+    if (plot.sold_to) content += `\nSold To: ${plot.sold_to}`
+    if (plot.sold_by) content += `\nSold By: ${plot.sold_by}`
+  }
 
   const holdInfo = quotationHoldInfoMap?.[plot.id]
   const holdExpiry = plot.hold_valid_till || holdInfo?.holdTill
