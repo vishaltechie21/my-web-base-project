@@ -52,9 +52,8 @@ export const handleMetaOAuthCallback = async (req: Request, res: Response) => {
             );
         }
 
-        // 3. Get user info from state/session (you may need to adjust this)
-        // For now, we'll expect organizationId in state
-        const organizationId = req.query.organization_id as string;
+        // 3. Get user info from state (which we set to organizationId)
+        const organizationId = (req.query.state || req.query.organization_id) as string;
 
         if (!organizationId) {
             return res.redirect(
@@ -65,7 +64,8 @@ export const handleMetaOAuthCallback = async (req: Request, res: Response) => {
         console.log('✅ Step 1: Received authorization code');
 
         // 2. Exchange Code for USER ACCESS TOKEN (Backend Only!)
-        const redirectUri = `${FRONTEND_URL}/api/integrations/meta/callback`;
+        // IMPORTANT: This MUST match the redirect_uri sent in the initial dialog
+        const redirectUri = `${FRONTEND_URL}/integrations/meta-ads/callback`;
 
         const tokenResponse = await fetch(
             `https://graph.facebook.com/${API_VERSION}/oauth/access_token`,
