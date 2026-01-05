@@ -90,6 +90,7 @@ export const handleMetaOAuthCallback = async (req: Request, res: Response) => {
         const userAccessToken = tokenData.access_token;
 
         console.log('✅ Step 2: Exchanged code for USER ACCESS TOKEN');
+        console.log('🔑 User Access Token:', userAccessToken);
 
         /* ============================
            STEP 3: VERIFY PERMISSIONS (Mandatory!)
