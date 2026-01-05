@@ -36,10 +36,11 @@ export default function MetaAdsCallback() {
 
       if (code && state) {
         console.log('📦 Received code from Meta, forwarding to backend...');
-        const backendBaseUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+
+        // Use VITE_BACKEND_URL if available, otherwise assume backend is on the same origin (production behavior)
+        const backendBaseUrl = import.meta.env.VITE_BACKEND_URL || window.location.origin;
 
         // Forward the code and state to our backend controller
-        // The backend will process everything and then redirect back here with status=success
         window.location.href = `${backendBaseUrl}/api/integrations/meta/callback?code=${code}&state=${state}`;
         return;
       }
