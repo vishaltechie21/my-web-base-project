@@ -151,12 +151,14 @@ export function UnitSelectionList({
       lines.push(`Hold Till: ${formatDatePreserveInput(unit.hold_valid_till)}`)
     }
 
-    if (unit.sold_to) {
-      lines.push(`Sold To: ${unit.sold_to}`)
-    }
+    if (unit.status === 'sold' || unit.status === 'registry') {
+      if (unit.sold_to) {
+        lines.push(`Sold To: ${unit.sold_to}`)
+      }
 
-    if (unit.sold_by) {
-      lines.push(`Sold By: ${unit.sold_by}`)
+      if (unit.sold_by) {
+        lines.push(`Sold By: ${unit.sold_by}`)
+      }
     }
 
     return lines
