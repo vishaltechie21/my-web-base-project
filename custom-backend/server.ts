@@ -48,6 +48,7 @@ import whatsappRoutes from './src/routes/whatsapp.js';
 import fcmPushRoutes from './src/routes/fcmPush.js';
 import facebookLeadAdsRoutes from './src/routes/facebookLeadAds.js';
 import metaFormsRoutes from './src/routes/metaForms.js';
+import metaOAuthRoutes from './src/routes/metaOAuth.js';
 import { FacebookLeadAdsWebhook } from './src/webhook/facebookLeadAdsWebhook.js';
 import notificationWebhookRoutes from './src/routes/notificationWebhook.js';
 import emailRoutes from './src/routes/email.js';
@@ -152,6 +153,7 @@ app.use('/api/whatsapp', whatsappRoutes);
 app.use('/api/fcm', fcmPushRoutes);
 app.use('/api/facebook-leadads', facebookLeadAdsRoutes);
 app.use('/api/meta-forms', metaFormsRoutes);
+app.use('/api/integrations/meta', metaOAuthRoutes); // Meta OAuth callback route
 app.use('/webhook/notification', notificationWebhookRoutes);
 app.use('/api/email', emailRoutes);
 app.use('/api/users', userRoutes);
@@ -506,7 +508,7 @@ server.listen(SERVER_CONFIG.PORT, () => {
 
   // Set Socket.IO instance for quotation expiry service
   QuotationExpiryService.setSocketIO(io);
-  
+
   // Initialize TataTeleService with Socket.IO for real-time call events
   TataTeleService.setSocketIO(io);
 

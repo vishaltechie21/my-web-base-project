@@ -48,121 +48,62 @@ interface MetaAdsTokenResponse {
 ============================ */
 
 const API_VERSION = 'v20.0';
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
 
 /* ============================
-   Meta Ads API Class
+   Meta Ads API Class (Frontend)
+   ✅ SECURE: No client_secret, no token exchange
+   ✅ Follows Meta's official OAuth best practices
 ============================ */
 
 class MetaAdsAPI {
   private clientId: string;
-  private clientSecret: string;
   private redirectUri: string;
   private configId: string;
 
   constructor() {
     this.clientId = import.meta.env.VITE_META_ADS_CLIENT_ID || '';
-    this.clientSecret = import.meta.env.VITE_META_ADS_CLIENT_SECRET || '';
-    this.redirectUri = `${window.location.origin}/integrations/meta-ads/callback`;
-    this.configId = '2151780328983072';
+    // ✅ REMOVED: client_secret (security violation - must stay on backend!)
+    this.redirectUri = `${BACKEND_URL}/api/integrations/meta/callback`;
+    this.configId = '2151780328983072'; // Hardcoded as requested
 
-    if (!this.clientId || !this.clientSecret || !this.configId) {
-      console.error('❌ Missing Meta credentials in .env');
+    if (!this.clientId || !this.configId) {
+      console.error('❌ Missing Meta Client ID in .env');
     }
   }
 
   /* ============================
-     Auth URL
+     ✅ STEP 1: Generate Auth URL (Frontend Only)
   ============================ */
 
-  generateAuthUrl(): string {
+  generateAuthUrl(organizationId: string): string {
     const params = new URLSearchParams({
       client_id: this.clientId,
       redirect_uri: this.redirectUri,
       config_id: this.configId,
-      // Added business_management — required for Business Manager-owned Pages
+      // ✅ REQUIRED SCOPES per Meta best practices
       scope: 'leads_retrieval,pages_show_list,pages_read_engagement,business_management',
       response_type: 'code',
       override_default_response_type: 'true',
+      // ✅ ADDED: auth_type=rerequest (required per guidelines)
+      auth_type: 'rerequest',
       state: this.generateState(),
+      // Pass organization_id to backend via query param
+      organization_id: organizationId,
     });
 
     return `https://www.facebook.com/${API_VERSION}/dialog/oauth?${params.toString()}`;
   }
 
   /* ============================
-     Token Exchange
+     ❌ REMOVED: Token Exchange Logic
+     Token exchange now happens ONLY on backend!
+     - exchangeCodeForTokens() → REMOVED (security violation)
+     - getLongLivedToken() → REMOVED (forbidden for leadgen)
   ============================ */
 
-  async exchangeCodeForTokens(code: string): Promise<MetaAdsTokenResponse> {
-    const response = await fetch(
-      `https://graph.facebook.com/${API_VERSION}/oauth/access_token`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          client_id: this.clientId,
-          client_secret: this.clientSecret,
-          redirect_uri: this.redirectUri,
-          code,
-        }),
-      }
-    );
-
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.error?.message || 'Token exchange failed');
-    }
-
-    return response.json();
-  }
-
-  async getLongLivedToken(shortLivedToken: string): Promise<MetaAdsTokenResponse> {
-    const response = await fetch(
-      `https://graph.facebook.com/${API_VERSION}/oauth/access_token?grant_type=fb_exchange_token&client_id=${this.clientId}&client_secret=${this.clientSecret}&fb_exchange_token=${shortLivedToken}`
-    );
-
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.error?.message || 'Long-lived token failed');
-    }
-
-    return response.json();
-  }
-
   /* ============================
-     Pages
-  ============================ */
-
-  async getPages(userAccessToken: string): Promise<MetaPage[]> {
-    const response = await fetch(
-      `https://graph.facebook.com/${API_VERSION}/me/accounts?fields=id,name,access_token,category&access_token=${userAccessToken}`
-    );
-
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.error?.message || 'Failed to fetch Pages');
-    }
-
-    const data = await response.json();
-
-    if (!data.data || data.data.length === 0) {
-      console.warn('⚠️ No Pages returned. Possible causes:');
-      console.warn('   - Pages are owned by Business Manager → ensure "business_management" permission is granted.');
-      console.warn('   - User has no admin Pages.');
-      console.warn('   - Token missing required permissions.');
-      return [];
-    }
-
-    return data.data.map((p: any) => ({
-      pageId: p.id,
-      pageName: p.name,
-      pageAccessToken: p.access_token,
-      category: p.category,
-    }));
-  }
-
-  /* ============================
-     Lead Forms
+     Lead Forms (Using PAGE tokens from backend)
   ============================ */
 
   async getLeadForms(
@@ -183,7 +124,7 @@ class MetaAdsAPI {
   }
 
   /* ============================
-     Leads (MAIN) - Enhanced with campaign & adset IDs
+     Leads (Using PAGE tokens from backend)
   ============================ */
 
   async getLeads(
@@ -196,7 +137,6 @@ class MetaAdsAPI {
     const allLeads: MetaAdsLead[] = [];
 
     for (const form of forms) {
-      // Added campaign_id and adset_id (adgroup_id) to fields
       const response = await fetch(
         `https://graph.facebook.com/${API_VERSION}/${form.id}/leads?fields=id,created_time,ad_id,adset_id,campaign_id,field_data&access_token=${pageAccessToken}`
       );
