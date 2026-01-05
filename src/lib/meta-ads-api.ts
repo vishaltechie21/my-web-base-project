@@ -79,7 +79,8 @@ class MetaAdsAPI {
       client_id: this.clientId,
       redirect_uri: this.redirectUri,
       config_id: this.configId,
-      scope: 'leads_retrieval,pages_show_list,pages_read_engagement',
+      // Added business_management — required for Business Manager-owned Pages
+      scope: 'leads_retrieval,pages_show_list,pages_read_engagement,business_management',
       response_type: 'code',
       override_default_response_type: 'true',
       state: this.generateState(),
@@ -144,14 +145,20 @@ class MetaAdsAPI {
 
     const data = await response.json();
 
-    return (
-      data.data?.map((p: any) => ({
-        pageId: p.id,
-        pageName: p.name,
-        pageAccessToken: p.access_token,
-        category: p.category,
-      })) || []
-    );
+    if (!data.data || data.data.length === 0) {
+      console.warn('⚠️ No Pages returned. Possible causes:');
+      console.warn('   - Pages are owned by Business Manager → ensure "business_management" permission is granted.');
+      console.warn('   - User has no admin Pages.');
+      console.warn('   - Token missing required permissions.');
+      return [];
+    }
+
+    return data.data.map((p: any) => ({
+      pageId: p.id,
+      pageName: p.name,
+      pageAccessToken: p.access_token,
+      category: p.category,
+    }));
   }
 
   /* ============================
@@ -166,14 +173,17 @@ class MetaAdsAPI {
       `https://graph.facebook.com/${API_VERSION}/${pageId}/leadgen_forms?fields=id,name&access_token=${pageAccessToken}`
     );
 
-    if (!response.ok) return [];
+    if (!response.ok) {
+      console.warn('Failed to fetch lead forms for page:', pageId);
+      return [];
+    }
 
     const data = await response.json();
     return data.data || [];
   }
 
   /* ============================
-     Leads (MAIN)
+     Leads (MAIN) - Enhanced with campaign & adset IDs
   ============================ */
 
   async getLeads(
@@ -186,11 +196,15 @@ class MetaAdsAPI {
     const allLeads: MetaAdsLead[] = [];
 
     for (const form of forms) {
+      // Added campaign_id and adset_id (adgroup_id) to fields
       const response = await fetch(
-        `https://graph.facebook.com/${API_VERSION}/${form.id}/leads?fields=id,created_time,ad_id,field_data&access_token=${pageAccessToken}`
+        `https://graph.facebook.com/${API_VERSION}/${form.id}/leads?fields=id,created_time,ad_id,adset_id,campaign_id,field_data&access_token=${pageAccessToken}`
       );
 
-      if (!response.ok) continue;
+      if (!response.ok) {
+        console.warn(`Failed to fetch leads for form ${form.id}`);
+        continue;
+      }
 
       const data = await response.json();
       const leads = data.data || [];
@@ -200,29 +214,30 @@ class MetaAdsAPI {
 
         (lead.field_data || []).forEach((f: MetaLeadFieldData) => {
           if (f.values?.length) {
-            fields[f.name.toLowerCase().replace(/\s+/g, '_')] = f.values[0];
+            const key = f.name.toLowerCase().replace(/\s+/g, '_');
+            fields[key] = f.values[0];
           }
         });
 
         const fullName = fields.full_name || '';
-        const [firstName, ...rest] = fullName.split(' ');
+        const [firstName = '', ...rest] = fullName.split(' ');
         const lastName = rest.join(' ');
 
         allLeads.push({
           leadId: lead.id,
-          campaignId: '',
-          adSetId: '',
+          campaignId: lead.campaign_id || '',
+          adSetId: lead.adset_id || '',
           adId: lead.ad_id || '',
           formId: form.id,
           firstName: firstName || fields.first_name || '',
           lastName: lastName || fields.last_name || '',
           email: fields.email || '',
           phone: fields.phone_number || fields.phone || '',
-          company: fields.company_name || '',
+          company: fields.company_name || fields.company || '',
           jobTitle: fields.job_title || '',
           country: fields.country || '',
           city: fields.city || '',
-          postalCode: fields.zip_code || '',
+          postalCode: fields.postal_code || fields.zip_code || '',
           conversionType: 'LEAD',
           conversionValue: 0,
           conversionCurrency: 'USD',
