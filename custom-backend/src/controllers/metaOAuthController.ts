@@ -106,9 +106,11 @@ export const handleMetaOAuthCallback = async (req: Request, res: Response) => {
         const permissionsData = await permissionsResponse.json();
         const permissions: MetaPermission[] = permissionsData.data || [];
 
+        console.log('🔍 Raw Permissions from Meta:', JSON.stringify(permissions, null, 2));
+
         // Check for required permissions
         const hasPagesList = permissions.some(
-            (p) => p.permission === 'pages_show_list' && p.status === 'granted'
+            (p) => (p.permission === 'pages_show_list' || p.permission === 'pages_read_engagement') && p.status === 'granted'
         );
         const hasPagesRead = permissions.some(
             (p) => p.permission === 'pages_read_engagement' && p.status === 'granted'
