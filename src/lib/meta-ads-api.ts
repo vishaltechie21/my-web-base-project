@@ -64,7 +64,7 @@ class MetaAdsAPI {
   constructor() {
     this.clientId = import.meta.env.VITE_META_ADS_CLIENT_ID || '';
     // ✅ REMOVED: client_secret (security violation - must stay on backend!)
-    this.redirectUri = `${BACKEND_URL}/api/integrations/meta/callback`;
+    this.redirectUri = `${window.location.origin}/api/integrations/meta/callback`;
     this.configId = '2151780328983072'; // Hardcoded as requested
 
     if (!this.clientId || !this.configId) {
