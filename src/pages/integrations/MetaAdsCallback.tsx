@@ -30,7 +30,21 @@ export default function MetaAdsCallback() {
 
   const handleBackendCallback = async () => {
     try {
-      // Check if backend redirected with status
+      // 1. Check if this is a direct redirect from Meta (contains 'code')
+      const code = searchParams.get('code');
+      const state = searchParams.get('state'); // This is our organizationId
+
+      if (code && state) {
+        console.log('📦 Received code from Meta, forwarding to backend...');
+        const backendBaseUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
+
+        // Forward the code and state to our backend controller
+        // The backend will process everything and then redirect back here with status=success
+        window.location.href = `${backendBaseUrl}/api/integrations/meta/callback?code=${code}&state=${state}`;
+        return;
+      }
+
+      // 2. Check if this is the final redirect back from our backend (contains 'status')
       const callbackStatus = searchParams.get('status');
       const oauthError = searchParams.get('error');
       const pageName = searchParams.get('page_name');
@@ -55,8 +69,10 @@ export default function MetaAdsCallback() {
           navigate('/integrations');
         }, 2000);
       } else {
-        // Still loading (shouldn't happen with backend redirect)
-        setStatus('loading');
+        // If we have neither code nor status, something is wrong
+        if (!code) {
+          throw new Error('No authorization code or status found');
+        }
       }
     } catch (err) {
       console.error('Meta OAuth Callback Error:', err);

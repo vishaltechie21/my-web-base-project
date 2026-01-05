@@ -58,22 +58,24 @@ const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
 
 class MetaAdsAPI {
   private clientId: string;
+  private clientSecret: string;
   private redirectUri: string;
   private configId: string;
 
   constructor() {
     this.clientId = import.meta.env.VITE_META_ADS_CLIENT_ID || '';
-    // ✅ REMOVED: client_secret (security violation - must stay on backend!)
-    this.redirectUri = `${window.location.origin}/api/integrations/meta/callback`;
-    this.configId = '2151780328983072'; // Hardcoded as requested
+    this.clientSecret = import.meta.env.VITE_META_ADS_CLIENT_SECRET || '';
+    // Use the frontend callback URL as requested
+    this.redirectUri = `${window.location.origin}/integrations/meta-ads/callback`;
+    this.configId = '2151780328983072';
 
-    if (!this.clientId || !this.configId) {
-      console.error('❌ Missing Meta Client ID in .env');
+    if (!this.clientId || !this.clientSecret || !this.configId) {
+      console.error('❌ Missing Meta credentials in .env');
     }
   }
 
   /* ============================
-     ✅ STEP 1: Generate Auth URL (Frontend Only)
+     ✅ STEP 1: Generate Auth URL
   ============================ */
 
   generateAuthUrl(organizationId: string): string {
@@ -81,26 +83,15 @@ class MetaAdsAPI {
       client_id: this.clientId,
       redirect_uri: this.redirectUri,
       config_id: this.configId,
-      // ✅ REQUIRED SCOPES per Meta best practices
       scope: 'leads_retrieval,pages_show_list,pages_read_engagement,business_management',
       response_type: 'code',
       override_default_response_type: 'true',
-      // ✅ ADDED: auth_type=rerequest (required per guidelines)
       auth_type: 'rerequest',
-      state: this.generateState(),
-      // Pass organization_id to backend via query param
-      organization_id: organizationId,
+      state: organizationId, // Pass orgId in state for retrieval in callback
     });
 
     return `https://www.facebook.com/${API_VERSION}/dialog/oauth?${params.toString()}`;
   }
-
-  /* ============================
-     ❌ REMOVED: Token Exchange Logic
-     Token exchange now happens ONLY on backend!
-     - exchangeCodeForTokens() → REMOVED (security violation)
-     - getLongLivedToken() → REMOVED (forbidden for leadgen)
-  ============================ */
 
   /* ============================
      Lead Forms (Using PAGE tokens from backend)
