@@ -16,12 +16,12 @@ export const getPlotTooltipContent = (
   quotationHoldInfoMap?: Record<string, QuotationHoldInfo>
 ): string => {
   if (!plot) return 'Click to add unit details'
-  
+
   let content = `Unit: ${plot.plot_number}\nStatus: ${STATUS_LABELS[plot.status]}`
   if (plot.unit_location) content += `\nLocation: ${plot.unit_location}`
   if (plot.unit_description) content += `\nDescription: ${plot.unit_description}`
   if (plot.plot_size) content += `\nSize: ${plot.plot_size}`
-  
+
   // Add dimensions if available (width × length)
   if (plot.width && plot.length && plot.dimension_unit) {
     const widthFormatted = Number(plot.width).toLocaleString('en-IN', {
@@ -34,33 +34,54 @@ export const getPlotTooltipContent = (
     })
     content += `\nDimensions: ${widthFormatted} ${plot.dimension_unit.toUpperCase()} × ${lengthFormatted} ${plot.dimension_unit.toUpperCase()}`
   }
-  
+
   if (plot.price) content += `\nPrice: ₹${Number(plot.price).toLocaleString('en-IN')}`
-  if (plot.sold_to) content += `\nSold To: ${plot.sold_to}`
-  if (plot.sold_by) content += `\nSold By: ${plot.sold_by}`
-  
+  if (plot.status === 'sold') {
+    if (plot.sold_to) content += `\nSold To: ${plot.sold_to}`
+    if (plot.sold_by) content += `\nSold By: ${plot.sold_by}`
+  }
+
   const holdInfo = quotationHoldInfoMap?.[plot.id]
   const holdExpiry = plot.hold_valid_till || holdInfo?.holdTill
   const holdDate = holdInfo?.holdDate
   const isHoldStatus = plot.status === 'hold' || plot.status === 'strong_hold'
   if (isHoldStatus) {
     if (plot.hold_by) {
-      content += `\nHold By: ${plot.hold_by}`
-    }
-    if (holdDate) {
-      content += `\nHold Date: ${formatDatePreserveInput(holdDate)}`
-    }
-    if (holdExpiry) {
-      const formattedExpiry = formatDatePreserveInput(holdExpiry)
-      content += `\nHold Till: ${formattedExpiry}`
+      let holdDisplay = ''
+      try {
+        // Try parsing as JSON array of objects
+        const holdByStr = typeof plot.hold_by === 'string' ? plot.hold_by : JSON.stringify(plot.hold_by)
+        if (holdByStr.trim().startsWith('[')) {
+          const holds = JSON.parse(holdByStr) as Array<{ name: string; till: string | null }>
+          holdDisplay = holds.map(h => {
+            const expiry = h.till ? formatDatePreserveInput(h.till) : 'No Expiry'
+            return `${h.name} (Till: ${expiry})`
+          }).join('\n')
+        } else {
+          // Legacy string or simple array
+          holdDisplay = Array.isArray(plot.hold_by) ? plot.hold_by.join(', ') : plot.hold_by
+        }
+      } catch (e) {
+        holdDisplay = Array.isArray(plot.hold_by) ? plot.hold_by.join(', ') : plot.hold_by
+      }
+      content += `\nHold Details:\n${holdDisplay}`
+    } else {
+      // Fallback if no hold_by but status is hold
+      if (holdDate) {
+        content += `\nHold Date: ${formatDatePreserveInput(holdDate)}`
+      }
+      if (holdExpiry) {
+        const formattedExpiry = formatDatePreserveInput(holdExpiry)
+        content += `\nHold Till: ${formattedExpiry}`
+      }
     }
   }
-  
+
   // Add note for sold plots that they're not editable
   if (plot.status === 'sold') {
     content += `\n\nNote: This unit is sold and cannot be edited`
   }
-  
+
   return content
 }
 

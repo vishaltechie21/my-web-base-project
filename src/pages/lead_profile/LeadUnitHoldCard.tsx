@@ -149,6 +149,36 @@ export default function LeadUnitHoldCard({
 
   const canRequestRelease = profile?.role === 'agent' && lead.assigned_to === profile?.id
 
+  const checkIsHolder = (holdBy: string | null | undefined, userName: string | undefined): boolean => {
+    if (!holdBy || !userName) return false
+    try {
+      const holdByStr = typeof holdBy === 'string' ? holdBy : JSON.stringify(holdBy)
+      if (holdByStr.trim().startsWith('[')) {
+        const holds = JSON.parse(holdByStr) as Array<{ name: string; till: string | null }>
+        return holds.some(h => h.name.toLowerCase() === userName.toLowerCase())
+      }
+      // Legacy string
+      return holdBy.split(',').map(s => s.trim().toLowerCase()).includes(userName.toLowerCase())
+    } catch {
+      // Fallback for simple string
+      return String(holdBy).split(',').map(s => s.trim().toLowerCase()).includes(userName.toLowerCase())
+    }
+  }
+
+  const visibleUnits = units.filter(unit => {
+    if (unit.status === 'sold') return true
+
+    // Hide available units from "Unit Holds" card as they are no longer held
+    if (unit.status === 'available') return false
+
+    if (unit.status === 'hold' || unit.status === 'strong_hold') {
+      return checkIsHolder(unit.holdBy, profile?.name)
+    }
+    return false
+  })
+
+  // Use visibleUnits instead of units for requestsByPlot map to keep it consistent? 
+  // Actually requestsByPlot keys off ID so it doesn't matter, but rendering loop should use visibleUnits.
   const requestsByPlot = requests.reduce<Record<string, UnitReleaseRequestWithRelations[]>>(
     (map, request) => {
       if (!map[request.plot_id]) {
@@ -164,8 +194,8 @@ export default function LeadUnitHoldCard({
     const statusStyle = STATUS_STYLES[unit.status]
     const unitRequests = requestsByPlot[unit.id] ?? []
     const hasPendingRequest = unitRequests.some(request => request.status === 'requested')
-    const disableRequestButton = !canRequestRelease || unit.status === 'available' || hasPendingRequest || unit.status === 'sold'
-    
+    const disableRequestButton = !canRequestRelease || hasPendingRequest || unit.status === 'sold'
+
     // Check if unit is sold - show sold price instead of quotation amount
     const isSold = unit.status === 'sold'
     const soldPrice = saleData.unitSoldPrices.get(unit.id)
@@ -188,16 +218,54 @@ export default function LeadUnitHoldCard({
           </div>
         </div>
         <div className="grid grid-cols-1 gap-2 text-sm text-neutral-600">
-          <p>
-            Hold By:{' '}
-            <span className="font-semibold text-neutral-800">{unit.holdBy || 'Not Assigned'}</span>
-          </p>
-          <p>
-            Hold Till:{' '}
-            <span className="font-semibold text-neutral-800">
-              {unit.holdValidTill ? formatDatePreserveInput(unit.holdValidTill) : 'Not Set'}
-            </span>
-          </p>
+          {(() => {
+            let displayHoldBy = unit.holdBy || 'Not Assigned'
+            let displayHoldTill = unit.holdValidTill
+
+            if (unit.holdBy) {
+              try {
+                const holdByStr = typeof unit.holdBy === 'string' ? unit.holdBy : JSON.stringify(unit.holdBy)
+                if (holdByStr.trim().startsWith('[')) {
+                  const holds = JSON.parse(holdByStr) as Array<{ name: string; till: string | null }>
+
+                  // If current user is logged in, try to find their specific hold
+                  if (profile?.name) {
+                    const myHold = holds.find(h => h.name.toLowerCase() === profile.name.toLowerCase())
+                    if (myHold) {
+                      displayHoldBy = myHold.name
+                      displayHoldTill = myHold.till
+                    } else {
+                      // If not holding, show all names (comma separated) to give context
+                      displayHoldBy = holds.map(h => h.name).join(', ')
+                      // holdValidTill stays as global max or we could show range? 
+                      // Let's stick to global or first? Global is safer.
+                    }
+                  } else {
+                    // No profile (e.g. admin view maybe?), show all
+                    displayHoldBy = holds.map(h => h.name).join(', ')
+                  }
+                }
+                // else legacy string - keep as is
+              } catch (e) {
+                // parsing failed, keep defaults
+              }
+            }
+
+            return (
+              <>
+                <p>
+                  Hold By:{' '}
+                  <span className="font-semibold text-neutral-800">{displayHoldBy}</span>
+                </p>
+                <p>
+                  Hold Till:{' '}
+                  <span className="font-semibold text-neutral-800">
+                    {displayHoldTill ? formatDatePreserveInput(displayHoldTill) : 'Not Set'}
+                  </span>
+                </p>
+              </>
+            )
+          })()}
           {/* Show sold price if unit is sold, otherwise show quotation amount */}
           {isSold && soldPrice !== undefined && (
             <p>
@@ -236,13 +304,12 @@ export default function LeadUnitHoldCard({
             type="button"
             onClick={() => onRequestRelease(unit)}
             disabled={disableRequestButton}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${
-              disableRequestButton
-                ? 'bg-neutral-100 text-neutral-400 cursor-not-allowed'
-                : 'bg-primary text-white hover:bg-primary-dark'
-            }`}
+            className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${disableRequestButton
+              ? 'bg-neutral-100 text-neutral-400 cursor-not-allowed'
+              : 'bg-primary text-white hover:bg-primary-dark'
+              }`}
           >
-            Request Release
+            {unit.status === 'available' ? 'Remove Unit' : 'Request Release'}
           </button>
         </div>
       </div>
@@ -263,12 +330,12 @@ export default function LeadUnitHoldCard({
           </div>
         )}
       </div>
-      {units.length === 0 ? (
+      {visibleUnits.length === 0 ? (
         <div className="text-center py-6 text-neutral-500 text-sm">
           This lead has no associated units yet.
         </div>
       ) : (
-        <div className="space-y-4">{units.map(renderUnitCard)}</div>
+        <div className="space-y-4">{visibleUnits.map(renderUnitCard)}</div>
       )}
       {!canRequestRelease && (
         <p className="mt-4 text-xs text-neutral-500">

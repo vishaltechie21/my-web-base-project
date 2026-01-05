@@ -129,7 +129,21 @@ export default function UnitReleaseRequestModal({
               <div className="grid grid-cols-2 gap-4 text-sm text-neutral-600 bg-neutral-50 rounded-lg p-3">
                 <div>
                   <p className="text-neutral-500">Currently Held By</p>
-                  <p className="font-semibold text-neutral-800">{unit.holdBy || 'Not Assigned'}</p>
+                  <p className="font-semibold text-neutral-800">
+                    {(() => {
+                      if (!unit.holdBy) return 'Not Assigned'
+                      try {
+                        const holdByStr = typeof unit.holdBy === 'string' ? unit.holdBy : JSON.stringify(unit.holdBy)
+                        if (holdByStr.trim().startsWith('[')) {
+                          const holds = JSON.parse(holdByStr) as Array<{ name: string; till: string | null }>
+                          return holds.map(h => h.name).join(', ')
+                        }
+                        return unit.holdBy // Legacy string
+                      } catch (e) {
+                        return unit.holdBy // Fallback
+                      }
+                    })()}
+                  </p>
                 </div>
                 <div>
                   <p className="text-neutral-500">Hold Status</p>
@@ -153,11 +167,10 @@ export default function UnitReleaseRequestModal({
             type="button"
             onClick={handleSubmit}
             disabled={submitting || !reason.trim()}
-            className={`px-5 py-2 rounded-lg text-white font-semibold transition-colors ${
-              submitting || !reason.trim()
+            className={`px-5 py-2 rounded-lg text-white font-semibold transition-colors ${submitting || !reason.trim()
                 ? 'bg-primary/70 cursor-not-allowed opacity-50'
                 : 'bg-primary hover:bg-primary-dark'
-            }`}
+              }`}
           >
             {submitting ? (
               <span className="flex items-center">

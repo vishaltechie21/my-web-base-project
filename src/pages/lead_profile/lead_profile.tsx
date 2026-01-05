@@ -28,6 +28,7 @@ import { countCharacters } from './leadProfileFormatting'
 import { formatDate } from '../../utils/dateFormat'
 import UnitReleaseRequestModal from '../../components/UnitReleaseRequestModal'
 import { unitReleaseRequestService } from '../../services/unitReleaseRequestService'
+import { ProjectService } from '../../services/projectService'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
 import { validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_COMPANY_LENGTH, MAX_ADDRESS_LENGTH, MAX_GENERAL_TEXT_LENGTH, MAX_TITLE_LENGTH, sanitizeTitleInput } from '../../utils/inputSanitizers'
 
@@ -691,6 +692,17 @@ export default function LeadProfile() {
 
                 if (error) {
                     throw error
+                }
+
+                const plots = (data ?? []) as any[]
+
+                // Trigger lazy cleanup for these plots
+                const cleanupPromises = ProjectService.cleanupExpiredHolds(plots)
+                if (cleanupPromises.length > 0) {
+                    // Wait for updates to complete to ensure UI consistency
+                    await Promise.all(cleanupPromises).catch(err => console.error('Error cleaning up expired holds:', err))
+                    // If any plot was modified (removed from lead), we should refresh the lead data
+                    void refreshLead()
                 }
 
                 const resolveName = (relation: unknown): string | null => {

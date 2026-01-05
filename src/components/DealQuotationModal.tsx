@@ -12,7 +12,7 @@ import { UnitSelectionList } from './UnitSelectionList'
 import { useFeatures } from './layout/FeatureProvider'
 import { formatDate } from '../utils/dateFormat'
 import { validateNotesInput, sanitizeNotesInput } from '../utils/inputSanitizers'
-import type { Project, ProjectWithPlots, Plot } from '../types/project'
+import type { Project, ProjectWithPlots, Plot, HoldEntry } from '../types/project'
 import type { Json } from '../../supabase/types/database.types'
 
 interface DealQuotationModalProps {
@@ -238,7 +238,7 @@ export default function DealQuotationModal({
 
     const unitsInCurrentProject = projectDetails.plots.filter(p => existingNegotiationUnits.has(p.id))
     const validUnits = unitsInCurrentProject.filter(u => u.status === 'hold' || u.status === 'strong_hold')
-    
+
     if (validUnits.length > 0) {
       // Use functional updates to avoid dependency on selectedUnitIds
       setSelectedUnitIds(prev => {
@@ -248,7 +248,7 @@ export default function DealQuotationModal({
         })
         return newSelectedIds
       })
-      
+
       setUnitPrices(prev => {
         const newPrices = new Map(prev)
         validUnits.forEach(unit => {
@@ -258,7 +258,7 @@ export default function DealQuotationModal({
         })
         return newPrices
       })
-      
+
       // Set section from first unit if available and no section is currently selected
       if (validUnits[0].block_id && !selectedSectionId) {
         setSelectedSectionId(validUnits[0].block_id)
@@ -348,14 +348,14 @@ export default function DealQuotationModal({
       const normalizedTerm = searchTerm.trim().toLowerCase()
       const matchesSearch = normalizedTerm
         ? (() => {
-            if (searchField === 'number') {
-              return plot.plot_number.toLowerCase().includes(normalizedTerm)
-            }
-            if (searchField === 'size') {
-              return (plot.plot_size || '').toLowerCase().includes(normalizedTerm)
-            }
-            return (plot.unit_location || '').toLowerCase().includes(normalizedTerm)
-          })()
+          if (searchField === 'number') {
+            return plot.plot_number.toLowerCase().includes(normalizedTerm)
+          }
+          if (searchField === 'size') {
+            return (plot.plot_size || '').toLowerCase().includes(normalizedTerm)
+          }
+          return (plot.unit_location || '').toLowerCase().includes(normalizedTerm)
+        })()
         : true
 
       // Administrators and organization users can see all units (except sold)
@@ -378,27 +378,33 @@ export default function DealQuotationModal({
       // Hide: Units held/sold by other agents (unless linked to user's leads)
 
       const isAvailable = plot.status === 'available'
+      const isHold = plot.status === 'hold' || plot.status === 'strong_hold'
       const isSelected = selectedUnitIds.has(plot.id)
       const isExistingNegotiationUnit = existingNegotiationUnits.has(plot.id) && keepExistingUnits
-      const isHeldByCurrentUser = (plot.status === 'hold' || plot.status === 'strong_hold') &&
+      const isHeldByCurrentUser = isHold &&
         plot.hold_by &&
-        plot.hold_by.trim() === currentUserName.trim()
+        (() => {
+          if (Array.isArray(plot.hold_by)) {
+            return plot.hold_by.map(s => s.toLowerCase()).includes(currentUserName.trim().toLowerCase())
+          }
+          return plot.hold_by.split(',').map(s => s.trim().toLowerCase()).includes(currentUserName.trim().toLowerCase())
+        })()
       const isLinkedToCurrentLead = isCurrentLeadAssignedToUser && leadPlotIds.has(plot.id)
       const isLinkedToUserLead = unitsLinkedToUserLeads.has(plot.id)
       const isSold = plot.status === 'sold'
 
       // Show unit if:
       // - Available, OR
+      // - On Hold (Any type), OR
       // - Already selected, OR
       // - Existing negotiation unit (if keeping), OR
-      // - Held by current user, OR
       // - Linked to current lead (if assigned to user), OR
       // - Linked to any lead assigned to current user
       // Hide if sold (unless it meets one of the above conditions)
       const shouldShow = isAvailable ||
+        isHold ||
         isSelected ||
         isExistingNegotiationUnit ||
-        isHeldByCurrentUser ||
         isLinkedToCurrentLead ||
         isLinkedToUserLead
 
@@ -434,9 +440,9 @@ export default function DealQuotationModal({
     const amountChanged = currentAmount !== initialValues.amount
     const expiryChanged = currentExpiryDate !== initialValues.expiryDate
     const notesChanged = currentNotes !== initialValues.notes
-    
+
     // Compare unit IDs (Set comparison)
-    const unitIdsChanged = 
+    const unitIdsChanged =
       currentUnitIds.size !== initialValues.unitIds.size ||
       Array.from(currentUnitIds).some(id => !initialValues.unitIds.has(id)) ||
       Array.from(initialValues.unitIds).some(id => !currentUnitIds.has(id))
@@ -446,19 +452,19 @@ export default function DealQuotationModal({
     // If a unit was added, it's considered a change
     // Only units that exist in both sets should be compared for price changes
     let unitPricesChanged = false
-    
+
     // Helper to normalize price strings for comparison
     const normalizePrice = (priceStr: string): number => {
       if (!priceStr || !priceStr.trim()) return 0
       const num = Number(priceStr.replace(/,/g, ''))
       return isNaN(num) ? 0 : num
     }
-    
+
     // Check if any currently selected unit has different price than initial
     for (const unitId of currentUnitIds) {
       const currentPriceStr = currentUnitPrices.get(unitId) || ''
       const initialPriceStr = initialValues.unitPrices.get(unitId) || ''
-      
+
       // If unit was in initial values, compare normalized prices
       if (initialValues.unitIds.has(unitId)) {
         const currentPriceNum = normalizePrice(currentPriceStr)
@@ -477,19 +483,19 @@ export default function DealQuotationModal({
         }
       }
     }
-    
+
     // Check if any initially selected unit was removed or has different price
     if (!unitPricesChanged) {
       for (const unitId of initialValues.unitIds) {
         const initialPriceStr = initialValues.unitPrices.get(unitId) || ''
         const currentPriceStr = currentUnitPrices.get(unitId) || ''
-        
+
         // If unit is no longer selected, it's a change
         if (!currentUnitIds.has(unitId)) {
           unitPricesChanged = true
           break
         }
-        
+
         // If unit is still selected, compare normalized prices
         const currentPriceNum = normalizePrice(currentPriceStr)
         const initialPriceNum = normalizePrice(initialPriceStr)
@@ -596,7 +602,7 @@ export default function DealQuotationModal({
     // For number input, check if it's a valid number
     // Remove decimal point and any minus signs for digit count validation
     const numericOnly = trimmedPrice.replace(/\./g, '').replace(/-/g, '').replace(/\s/g, '')
-    
+
     // Check if contains only digits (after removing decimal point)
     if (!/^\d+$/.test(numericOnly)) {
       return 'Only numbers are allowed'
@@ -622,7 +628,7 @@ export default function DealQuotationModal({
 
     // Remove decimal point and any minus signs for digit count validation
     const numericOnly = price.replace(/\./g, '').replace(/-/g, '').replace(/\s/g, '')
-    
+
     // Prevent input if it would exceed 10 digits (excluding decimal point)
     if (numericOnly.length > 10) {
       // Don't update the value, just set error
@@ -665,7 +671,7 @@ export default function DealQuotationModal({
       setQuotationAmount(initialValues.amount || '')
       setExpiryDate(initialValues.expiryDate || '')
       setNotes(initialValues.notes || '')
-      
+
       // Set unit prices from initial values (only if not already set)
       if (hasInventoryFeature && initialValues.unitPrices.size > 0) {
         setUnitPrices(prevPrices => {
@@ -715,7 +721,7 @@ export default function DealQuotationModal({
         // Check ALL units to find those that are still on hold (not released)
         const validUnitIds = new Set<string>()
         const validUnits: Plot[] = []
-        
+
         for (const plotId of normalizedPlotIds) {
           const { data: unitData } = await supabase
             .from('plots')
@@ -734,18 +740,18 @@ export default function DealQuotationModal({
           setExistingNegotiationUnits(validUnitIds)
           setExistingNegotiationUnitDetails(validUnits) // Store unit details for display
           setKeepExistingUnits(true) // Default to keeping all existing units
-          
+
           // Pre-select ALL existing negotiation units in the selectedUnitIds
           const newSelectedIds = new Set(selectedUnitIds)
           const newPrices = new Map(unitPrices)
-          
+
           validUnitIds.forEach(unitId => {
             newSelectedIds.add(unitId)
             if (!newPrices.has(unitId)) {
               newPrices.set(unitId, '')
             }
           })
-          
+
           setSelectedUnitIds(newSelectedIds)
           setUnitPrices(newPrices)
         } else {
@@ -858,7 +864,7 @@ export default function DealQuotationModal({
 
         if (quotationEvent?.metadata && typeof quotationEvent.metadata === 'object') {
           const metadata = quotationEvent.metadata as Record<string, unknown>
-          
+
           // Get project
           const projectName = metadata.project_name as string | undefined
           if (projectName && fetchedProjects) {
@@ -936,11 +942,11 @@ export default function DealQuotationModal({
       if (latestQuotationEvent && latestQuotationEvent.metadata && typeof latestQuotationEvent.metadata === 'object') {
         const metadata = latestQuotationEvent.metadata as Record<string, unknown>
         const previousUnitIds = metadata.selected_unit_ids as string[] | undefined
-        
+
         if (previousUnitIds && previousUnitIds.length > 0) {
           // Verify which units are still on hold (not released) before pre-selecting
           const validUnitIds: string[] = []
-          
+
           // Check status of each unit
           await Promise.all(
             previousUnitIds.map(async (unitId) => {
@@ -965,7 +971,7 @@ export default function DealQuotationModal({
           // Store previous unit IDs to track removals (store all, not just valid ones)
           const previousIdsSet = new Set(previousUnitIds)
           setPreviousUnitIds(previousIdsSet)
-          
+
           // Load quotation prices for these units
           const quotationPricesMap = new Map<string, number>()
           try {
@@ -981,7 +987,7 @@ export default function DealQuotationModal({
             console.error('Error loading quotation prices for units:', quotationError)
             // Continue without quotation prices
           }
-          
+
           // Store quotation prices in state for use in handleUnitToggle
           setQuotationPrices(quotationPricesMap)
 
@@ -1040,7 +1046,7 @@ export default function DealQuotationModal({
 
   const loadProjects = async () => {
     if (!profile) return
-    
+
     setLoadingProjects(true)
     try {
       const fetchedProjects = await ProjectService.getProjects(profile)
@@ -1191,7 +1197,7 @@ export default function DealQuotationModal({
         new Date(quotationDate).toISOString().split('T')[0]
       const formattedExpiryDate = expiryDate.includes('-') ? expiryDate :
         new Date(expiryDate).toISOString().split('T')[0]
-      
+
       if (formattedExpiryDate < formattedQuotationDate) {
         await Swal.fire({
           title: 'Invalid Expiry Date!',
@@ -1219,7 +1225,7 @@ export default function DealQuotationModal({
 
       const oldStage = currentLead?.deal_stage || 'Not Set'
       const oldProject = currentLead?.project_interested || null
-      
+
       const selectedProject = projects.find(p => p.id === selectedProjectId)
       if (!selectedProject) {
         throw new Error('Selected project not found')
@@ -1261,29 +1267,23 @@ export default function DealQuotationModal({
         // Remove from selected units if they were selected
         const newSelectedIds = new Set(selectedUnitIds)
         const newPrices = new Map(unitPrices)
-        
+
         existingNegotiationUnits.forEach(unitId => {
           newSelectedIds.delete(unitId)
           newPrices.delete(unitId)
         })
-        
+
         setSelectedUnitIds(newSelectedIds)
         setUnitPrices(newPrices)
 
-        // Release ALL existing negotiation units back to available
+        // Release ALL existing negotiation units back to available (or remove current user from hold)
+        // Release ALL existing negotiation units back to available (or remove current user from hold)
         const releasePromises = Array.from(existingNegotiationUnits).map(async (unitId) => {
           try {
-            const { error: releaseError } = await supabase
-              .from('plots')
-              .update({
-                status: 'available',
-                hold_by: null,
-                updated_at: new Date().toISOString()
-              })
-              .eq('id', unitId)
-
-            if (releaseError) {
-              console.error(`Error releasing existing negotiation unit ${unitId}:`, releaseError)
+            if (profile) {
+              await ProjectService.releaseUnitFromHold(unitId, profile, userName)
+            } else {
+              console.error('Cannot release unit: User profile not found')
             }
           } catch (releaseError) {
             console.error(`Error releasing existing negotiation unit ${unitId}:`, releaseError)
@@ -1301,7 +1301,7 @@ export default function DealQuotationModal({
           finalSelectedUnitIds.add(unitId)
         })
       }
-      
+
       // Release units that were previously selected but are now removed
       if (hasInventoryFeature && previousUnitIds.size > 0) {
         // Find units that were in previous selection but not in current selection
@@ -1323,32 +1323,20 @@ export default function DealQuotationModal({
 
           for (const unitId of unitsToRelease) {
             try {
-              // Check unit status before releasing (only release if on hold)
-              const { data: unitData } = await supabase
-                .from('plots')
-                .select('plot_number, status')
-                .eq('id', unitId)
-                .single()
+              if (profile) {
+                await ProjectService.releaseUnitFromHold(unitId, profile, userName)
 
-              if (unitData && (unitData.status === 'hold' || unitData.status === 'strong_hold')) {
-                const { error: releaseError } = await supabase
+                // Get unit number for success/fail logging (optional optimization to skip if not needed, but good for logs)
+                const { data: unitData } = await supabase
                   .from('plots')
-                  .update({
-                    status: 'available',
-                    hold_by: null,
-                    updated_at: new Date().toISOString()
-                  })
+                  .select('plot_number')
                   .eq('id', unitId)
+                  .single()
+                releasedUnits.push(unitData?.plot_number || unitId)
 
-                if (releaseError) {
-                  console.error(`Error releasing removed unit ${unitId}:`, releaseError)
-                  failedUnits.push(unitData.plot_number || unitId)
-                } else {
-                  releasedUnits.push(unitData.plot_number || unitId)
-                }
-              } else if (unitData && unitData.status === 'sold') {
-                // Unit already sold, don't try to release
-                console.log(`Unit ${unitData.plot_number} already sold, skipping release`)
+              } else {
+                console.error('User profile not found, cannot release unit')
+                failedUnits.push(unitId)
               }
             } catch (releaseError) {
               console.error(`Error processing unit ${unitId} for release:`, releaseError)
@@ -1364,7 +1352,7 @@ export default function DealQuotationModal({
           }
         }
       }
-      
+
       const selectedUnitIdsArray = Array.from(finalSelectedUnitIds)
       const primaryUnitId = selectedUnitIdsArray.length > 0 ? selectedUnitIdsArray[0] : null
 
@@ -1441,10 +1429,10 @@ export default function DealQuotationModal({
         // Skip validation for existing negotiation unit if we're keeping it
         const unitValidationErrors: string[] = []
         const validUnits: string[] = []
-        
+
         // Check for pending release requests for all units at once
         const pendingRequests = await unitReleaseRequestService.checkPendingReleaseRequests(selectedUnitIdsArray)
-        
+
         for (const unitId of selectedUnitIdsArray) {
           // Skip validation for existing negotiation units if keeping them
           if (existingNegotiationUnits.has(unitId) && keepExistingUnits) {
@@ -1462,7 +1450,7 @@ export default function DealQuotationModal({
             // Fetch latest unit data to check status
             const { data: unitData, error: unitFetchError } = await supabase
               .from('plots')
-              .select('plot_number, status, hold_by')
+              .select('plot_number, status, hold_by, price')
               .eq('id', unitId)
               .single()
 
@@ -1488,52 +1476,8 @@ export default function DealQuotationModal({
                 continue
               }
 
-              // Unit is on hold/strong_hold and not part of current deal
-              // Check if it's already linked to another deal
-              const { data: linkedLeads, error: linkedLeadsError } = await supabase
-                .from('leads')
-                .select('id, full_name, deal_stage')
-                .neq('id', leadId)
-                .or(`plot_id.eq.${unitId},primary_plot_id.eq.${unitId}`)
-
-              // Also check if unit is in plot_ids array for any other lead
-              // Only check if first query didn't find the unit in plot_id or primary_plot_id
-              if (!linkedLeadsError && linkedLeads && linkedLeads.length === 0) {
-                // Query for leads where unit might be in plot_ids array
-                // Note: Supabase doesn't support direct array containment queries, so we fetch and check in memory
-                const { data: leadsWithPlotIds, error: plotIdsError } = await supabase
-                  .from('leads')
-                  .select('id, full_name, deal_stage, plot_ids')
-                  .neq('id', leadId)
-                  .limit(1000) // Reasonable limit to prevent excessive data fetching
-
-                if (!plotIdsError && leadsWithPlotIds) {
-                  for (const lead of leadsWithPlotIds) {
-                    if (lead.plot_ids && Array.isArray(lead.plot_ids) && lead.plot_ids.includes(unitId)) {
-                      linkedLeads.push(lead)
-                      break
-                    }
-                  }
-                }
-              }
-
-              if (!linkedLeadsError && linkedLeads && linkedLeads.length > 0) {
-                // Unit is already linked to another deal
-                const linkedLead = linkedLeads[0]
-                const leadName = linkedLead.full_name || 'Another deal'
-                const dealStage = linkedLead.deal_stage || 'Unknown stage'
-                unitValidationErrors.push(
-                  `Unit ${unitData.plot_number}: Already on ${unitData.status === 'strong_hold' ? 'strong hold' : 'hold'} and linked to deal "${leadName}" (${dealStage})`
-                )
-                continue
-              }
-
-              // Unit is on hold/strong_hold but not linked to any deal
-              // Still prevent selection - unit must be available before it can be held for another deal
-              const holderInfo = unitData.hold_by ? ` (held by ${unitData.hold_by})` : ''
-              unitValidationErrors.push(
-                `Unit ${unitData.plot_number}: Already on ${unitData.status === 'strong_hold' ? 'strong hold' : 'hold'}${holderInfo}. Unit must be available before it can be held for another deal.`
-              )
+              // Allow taking over the hold unconditionally
+              validUnits.push(unitId)
               continue
             }
 
@@ -1605,14 +1549,63 @@ export default function DealQuotationModal({
 
         for (const unitId of validUnits) {
           try {
+            const priceStr = unitPrices.get(unitId)?.replace(/,/g, '')
+            const price = priceStr ? Number(priceStr) : undefined
+
+            // Fetch current hold details to update structure
+            const { data: currentUnit } = await supabase
+              .from('plots')
+              .select('hold_by')
+              .eq('id', unitId)
+              .single()
+            let holdEntries: HoldEntry[] = []
+
+            // Parse existing holds
+            if (currentUnit?.hold_by) {
+              const holdByStr = typeof currentUnit.hold_by === 'string' ? currentUnit.hold_by : JSON.stringify(currentUnit.hold_by)
+              if (holdByStr.trim().startsWith('[')) {
+                try {
+                  holdEntries = JSON.parse(holdByStr)
+                } catch (e) {
+                  holdEntries = []
+                }
+              } else if (typeof currentUnit.hold_by === 'string') {
+                const names = currentUnit.hold_by.split(',').map(s => s.trim()).filter(Boolean)
+                holdEntries = names.map(name => ({ name, till: null }))
+              } else if (Array.isArray(currentUnit.hold_by)) {
+                const names = currentUnit.hold_by as string[]
+                holdEntries = names.map(name => ({ name, till: null }))
+              }
+            }
+            // Update or add current user's hold
+            const newExpiry = formattedExpiryDate ? new Date(`${formattedExpiryDate}T00:00:00Z`).toISOString() : null
+            const existingIndex = holdEntries.findIndex(h => h.name.toLowerCase() === userName.toLowerCase())
+
+            if (existingIndex >= 0) {
+              holdEntries[existingIndex].till = newExpiry
+              holdEntries[existingIndex].lead_id = leadId
+            } else {
+              holdEntries.push({ name: userName, till: newExpiry, lead_id: leadId })
+            }
+
+            // Serialize back to string for storage
+            const newHoldBy = JSON.stringify(holdEntries)
+
             await ProjectService.updatePlot(
               unitId,
               {
                 status: 'hold',
-                hold_by: userName,
-                hold_valid_till: formattedExpiryDate
-                  ? new Date(`${formattedExpiryDate}T00:00:00Z`).toISOString()
-                  : null
+                hold_by: newHoldBy,
+                // hold_valid_till is now managed inside the JSON, but we can set it to the max expiry for backward compatibility or simple querying
+                // For now, let's leave it as is or update to match this specific hold's expiry? 
+                // Better to leave it or set to the latest date among all holds? 
+                // Let's set it to the latest date to prevent premature "global" expiry if logic relies on it.
+                hold_valid_till: holdEntries.reduce((max, h) => {
+                  if (!h.till) return max
+                  if (!max) return h.till
+                  return new Date(h.till) > new Date(max) ? h.till : max
+                }, null as string | null),
+                price: price
               },
               profile
             )
@@ -1637,7 +1630,7 @@ export default function DealQuotationModal({
       const finalDealValue = quotationId && hasInventoryFeature && selectedUnitIdsArray.length > 0
         ? Number(quotationAmount) // This should match quotation.total_amount
         : Number(quotationAmount)
-      
+
       const updatePayload: {
         deal_stage: string
         project_interested: string
@@ -1688,7 +1681,7 @@ export default function DealQuotationModal({
 
         // Check if this is an update to existing quotation
         const isUpdate = oldStage === 'Quotation'
-        
+
         // Get previous quotation values for comparison
         const previousExpiryDate = initialValues?.expiryDate || ''
         const previousAmount = initialValues?.amount || ''
@@ -1700,12 +1693,12 @@ export default function DealQuotationModal({
         const expiryDateChanged = formattedExpiryDate !== previousExpiryDate
         const amountChanged = quotationAmount !== previousAmount
         const notesChanged = notes.trim() !== previousNotes
-        
+
         // Check if units changed
         const unitsAdded = Array.from(selectedUnitIdsArray).filter(id => !previousUnitIds.has(id))
         const unitsRemoved = Array.from(previousUnitIds).filter(id => !selectedUnitIdsArray.includes(id))
         const unitsChanged = unitsAdded.length > 0 || unitsRemoved.length > 0
-        
+
         // Check if unit prices changed
         let unitPricesChanged = false
         if (!unitsChanged && selectedUnitIdsArray.length > 0) {
@@ -1725,7 +1718,7 @@ export default function DealQuotationModal({
 
         if (isUpdate) {
           // This is an update - create specific events for each change
-          
+
           if (expiryDateChanged) {
             const newExpiry = formattedExpiryDate ? formatDateForDescription(formattedExpiryDate) : 'Not Set'
             timelineEvents.push({
@@ -1766,14 +1759,14 @@ export default function DealQuotationModal({
           if (unitsChanged) {
             const unitNumbersAdded: string[] = []
             const unitNumbersRemoved: string[] = []
-            
+
             for (const unitId of unitsAdded) {
               const unit = projectDetails?.plots.find(p => p.id === unitId)
               if (unit) {
                 unitNumbersAdded.push(unit.plot_number)
               }
             }
-            
+
             for (const unitId of unitsRemoved) {
               const unit = projectDetails?.plots.find(p => p.id === unitId)
               if (unit) {
@@ -1870,10 +1863,10 @@ export default function DealQuotationModal({
                 // Fallback to projectDetails if not found
                 unit = projectDetails?.plots.find(p => p.id === unitId)
               }
-              
+
               if (unit) {
                 let unitDesc = unit.plot_number
-                
+
                 // Fetch project name
                 let projectName = selectedProject.name // Default to selected project
                 if (unit.project_id && unit.project_id !== selectedProjectId) {
@@ -1890,7 +1883,7 @@ export default function DealQuotationModal({
                     console.error('Error fetching project name:', e)
                   }
                 }
-                
+
                 // Fetch block/section name if available
                 let blockName: string | null = null
                 if (unit.block_id) {
@@ -1907,14 +1900,14 @@ export default function DealQuotationModal({
                     console.error('Error fetching block name:', e)
                   }
                 }
-                
+
                 // Format: Unit A-1 (Project Name, Section Name) or Unit A-1 (Project Name)
                 if (blockName) {
                   unitDesc = `${unit.plot_number} (${projectName}, ${blockName})`
                 } else {
                   unitDesc = `${unit.plot_number} (${projectName})`
                 }
-                
+
                 unitDescriptions.push(unitDesc)
               }
             }
@@ -2374,26 +2367,25 @@ export default function DealQuotationModal({
                             <div className="space-y-1">
                               <div className="flex items-center gap-1">
                                 <span className="text-xs text-neutral-600">₹</span>
-                              <NumberInput
-                                value={unitPrices.get(unit.id) || ''}
-                                onChange={(e) => handleUnitPriceChange(unit.id, e.target.value)}
-                                onBlur={(e) => {
-                                  // Validate on blur to ensure errors are shown even if user didn't type
-                                  const error = validateUnitPrice(e.target.value)
-                                  const newErrors = new Map(unitPriceErrors)
-                                  if (error) {
-                                    newErrors.set(unit.id, error)
-                                  } else {
-                                    newErrors.delete(unit.id)
-                                  }
-                                  setUnitPriceErrors(newErrors)
-                                }}
-                                placeholder="Enter price"
-                                className={`flex-1 px-2 py-1 text-xs border rounded focus:ring-1 focus:ring-primary focus:outline-none ${
-                                    unitPriceErrors.has(unit.id)
-                                      ? 'border-error focus:border-error focus:ring-error'
-                                      : 'border-primary/30 focus:border-primary'
-                                  }`}
+                                <NumberInput
+                                  value={unitPrices.get(unit.id) || ''}
+                                  onChange={(e) => handleUnitPriceChange(unit.id, e.target.value)}
+                                  onBlur={(e) => {
+                                    // Validate on blur to ensure errors are shown even if user didn't type
+                                    const error = validateUnitPrice(e.target.value)
+                                    const newErrors = new Map(unitPriceErrors)
+                                    if (error) {
+                                      newErrors.set(unit.id, error)
+                                    } else {
+                                      newErrors.delete(unit.id)
+                                    }
+                                    setUnitPriceErrors(newErrors)
+                                  }}
+                                  placeholder="Enter price"
+                                  className={`flex-1 px-2 py-1 text-xs border rounded focus:ring-1 focus:ring-primary focus:outline-none ${unitPriceErrors.has(unit.id)
+                                    ? 'border-error focus:border-error focus:ring-error'
+                                    : 'border-primary/30 focus:border-primary'
+                                    }`}
                                   min="0"
                                   step="0.01"
                                 />
@@ -2408,14 +2400,14 @@ export default function DealQuotationModal({
                         ))}
                       </div>
                       {selectedUnits.length > 0 && (
-                          <div className="mt-2 pt-2 border-t border-primary/20 text-xs">
-                            <div className="flex justify-between items-center">
-                              <span className="text-neutral-700 font-medium">Total:</span>
-                              <span className="text-primary font-semibold">
-                                ₹{quotationAmount && Number(quotationAmount) > 0 ? Number(quotationAmount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'}
-                              </span>
-                            </div>
+                        <div className="mt-2 pt-2 border-t border-primary/20 text-xs">
+                          <div className="flex justify-between items-center">
+                            <span className="text-neutral-700 font-medium">Total:</span>
+                            <span className="text-primary font-semibold">
+                              ₹{quotationAmount && Number(quotationAmount) > 0 ? Number(quotationAmount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'}
+                            </span>
                           </div>
+                        </div>
                       )}
                     </div>
                   )}
@@ -2536,9 +2528,8 @@ export default function DealQuotationModal({
               }}
               placeholder="Add any additional notes about the quotation..."
               rows={4}
-              className={`w-full px-4 py-2 border-2 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary resize-none ${
-                notesError ? 'border-error' : 'border-primary'
-              }`}
+              className={`w-full px-4 py-2 border-2 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary resize-none ${notesError ? 'border-error' : 'border-primary'
+                }`}
             />
             {notesError ? (
               <p className="mt-1 text-xs text-error">{notesError}</p>

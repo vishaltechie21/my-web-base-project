@@ -1,5 +1,6 @@
 import { useState, useEffect, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
+import { useSearchParams } from 'react-router-dom'
 import { useProfile } from '../hooks/useProfile'
 import { ProjectService } from '../services/projectService'
 import type { Plot, CreatePlotData, UpdatePlotData, PlotStatus } from '../types/project'
@@ -45,19 +46,26 @@ type DimensionUnit = (typeof DIMENSION_UNITS)[number]
 
 const AREA_TO_DIMENSION_UNIT: Record<UnitSizeUnit, DimensionUnit> = {
   'sq ft': 'ft',
-  'sq yd': 'yd',
+  'sq yd': 'ft', // Changed default to ft for SQ YD calculation
   'sq m': 'm',
   gaj: 'ft'
 }
 
 // Unit conversion factors to square feet
-const AREA_TOLERANCE_SQ_METERS = 1e-6
+const AREA_TOLERANCE_SQ_METERS = 0.01
 
 const AREA_UNIT_TO_SQ_METERS: Record<string, number> = {
   'sq ft': 0.09290304,
   'sq yd': 0.83612736,
   'sq m': 1,
   'gaj': 0.83612736
+}
+
+// Helper to truncate to 2 decimal places without rounding
+const truncateToTwoDecimals = (num: number): string => {
+  const factor = 100
+  const truncated = Math.floor(num * factor) / factor
+  return Number.isInteger(truncated) ? truncated.toString() : truncated.toFixed(2)
 }
 
 // Linear unit to meter conversion
@@ -78,6 +86,7 @@ export default function PlotDetailsModal({
   blockId
 }: PlotDetailsModalProps) {
   const { data: profile } = useProfile()
+  const [searchParams] = useSearchParams()
   const [formData, setFormData] = useState<{
     plot_number: string
     status: PlotStatus
@@ -196,10 +205,13 @@ export default function PlotDetailsModal({
         setUserSuggestions([])
         return
       }
+      const urlOrgId = searchParams.get('organization')
       const organizationScopeId =
         profile.role === 'organization'
           ? profile.id
-          : profile.organization_id ?? profile.parent_id
+          : profile.role === 'administrator'
+            ? (urlOrgId || profile.organization_id)
+            : profile.organization_id ?? profile.parent_id
 
       try {
         if (!organizationScopeId) {
@@ -232,7 +244,7 @@ export default function PlotDetailsModal({
     }
 
     void fetchOrganizationUsers()
-  }, [profile])
+  }, [profile, searchParams])
 
   // Keep dimension unit aligned with selected plot size unit
   useEffect(() => {
@@ -270,6 +282,30 @@ export default function PlotDetailsModal({
       }
     }
   }, [widthSide1, widthSide2, lengthSide1, lengthSide2, isIrregular])
+
+  // Automatically calculate Unit Size based on dimensions
+  useEffect(() => {
+    if (width && length) {
+      const w = parseFloat(width)
+      const l = parseFloat(length)
+      if (!isNaN(w) && !isNaN(l)) {
+        let area: number
+        if (plotSizeUnit === 'sq yd') {
+          // Formula: length * width / 9 (assuming dimensions in feet)
+          area = (w * l) / 9
+        } else if (plotSizeUnit === 'sq ft') {
+          // Formula: length * width
+          area = w * l
+        } else {
+          // For other units, we don't automatically override the size
+          return
+        }
+
+        const formattedArea = truncateToTwoDecimals(area)
+        setPlotSizeValue(formattedArea)
+      }
+    }
+  }, [width, length, plotSizeUnit, dimensionUnit])
 
   // Initialize form data when plot changes
   useEffect(() => {
@@ -395,10 +431,14 @@ export default function PlotDetailsModal({
     dimUnit: DimensionUnit,
     unitSizeUnit: UnitSizeUnit
   ): number => {
-    if (unitSizeUnit === 'sq yd' && dimUnit === 'yd') {
-      // If plot size unit is sq yd and dimension unit is yd, use (width * length) / 9
-      // Then convert to square meters for consistent comparison later
-      return (w * l) / 9 * AREA_UNIT_TO_SQ_METERS['sq yd']
+    if (unitSizeUnit === 'sq yd') {
+      // Regional formula: (Width * Length) / 9 = Square Yards
+      // This assumes dimensions are entered as values intended for this formula
+      return ((w * l) / 9) * AREA_UNIT_TO_SQ_METERS['sq yd']
+    }
+    if (unitSizeUnit === 'sq ft') {
+      // Regional formula: Width * Length = Square Feet
+      return (w * l) * AREA_UNIT_TO_SQ_METERS['sq ft']
     }
     const widthInMeters = w * (DIMENSION_TO_METERS[dimUnit] || 1)
     const lengthInMeters = l * (DIMENSION_TO_METERS[dimUnit] || 1)
@@ -543,7 +583,7 @@ export default function PlotDetailsModal({
             const plotSizeDisplay = convertSqMetersToUnit(plotSizeInSqMeters, plotSizeUnit)
             const differenceDisplay = convertSqMetersToUnit(difference, plotSizeUnit)
             const unitLabel = plotSizeUnit
-            newErrors.dimensions = `Width × Length (${areaDisplay.toFixed(2)} ${unitLabel}) does not equal Plot Size (${plotSizeDisplay.toFixed(2)} ${unitLabel}). Difference: ${differenceDisplay.toFixed(2)} ${unitLabel}`
+            newErrors.dimensions = `Width × Length (${truncateToTwoDecimals(areaDisplay)} ${unitLabel}) does not equal Plot Size (${truncateToTwoDecimals(plotSizeDisplay)} ${unitLabel}). Difference: ${truncateToTwoDecimals(differenceDisplay)} ${unitLabel}`
           }
         }
       }
@@ -997,16 +1037,50 @@ export default function PlotDetailsModal({
             </div>
 
             {isHoldStatus && (
-              <UserSuggestionInput
-                label="Hold By"
-                placeholder="Agent or salesperson name"
-                value={formData.hold_by}
-                onChange={(val) => updateField('hold_by', val)}
-                suggestions={userSuggestions}
-                disabled={submitting || isGeneralReadOnly}
-                error={errors.hold_by || (!isHoldByValid ? 'Please pick a user from your organization' : undefined)}
-                helperText="This overrides the hold owner set during deal stages."
-              />
+              isAdministrator ? (
+                <div className="space-y-1.5">
+                  <label className="block text-sm font-medium text-neutral-600">
+                    Hold By <span className="text-error">*</span>
+                  </label>
+                  <select
+                    value={formData.hold_by}
+                    onChange={(e) => updateField('hold_by', e.target.value)}
+                    disabled={submitting || isGeneralReadOnly}
+                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.hold_by || (!isHoldByValid && formData.hold_by)
+                      ? 'border-error focus:ring-error'
+                      : 'border-neutral-300 focus:ring-success'
+                      } ${isGeneralReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
+                    required={isHoldStatus}
+                  >
+                    <option value="">Select Agent</option>
+                    {userSuggestions.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                  {errors.hold_by && (
+                    <p className="text-error text-xs mt-1">{errors.hold_by}</p>
+                  )}
+                  {!isHoldByValid && formData.hold_by && !errors.hold_by && (
+                    <p className="text-error text-xs mt-1">Please pick a user from your organization</p>
+                  )}
+                  <p className="text-xs text-neutral-500 mt-1">
+                    This overrides the hold owner set during deal stages.
+                  </p>
+                </div>
+              ) : (
+                <UserSuggestionInput
+                  label="Hold By"
+                  placeholder="Agent or salesperson name"
+                  value={formData.hold_by}
+                  onChange={(val) => updateField('hold_by', val)}
+                  suggestions={userSuggestions}
+                  disabled={submitting || isGeneralReadOnly}
+                  error={errors.hold_by || (!isHoldByValid ? 'Please pick a user from your organization' : undefined)}
+                  helperText="This overrides the hold owner set during deal stages."
+                />
+              )
             )}
 
             {isHoldStatus && (
@@ -1062,16 +1136,50 @@ export default function PlotDetailsModal({
 
             {/* Sold By - Conditional */}
             {isSoldOrRegistry && (
-              <UserSuggestionInput
-                label="Sold By"
-                placeholder="Agent/Salesperson name"
-                value={formData.sold_by}
-                onChange={(val) => updateField('sold_by', val)}
-                suggestions={userSuggestions}
-                disabled={submitting || isSaleReadOnly}
-                error={errors.sold_by || (!isSoldByValid ? 'Please pick a user from your organization' : undefined)}
-                helperText="Select the agent responsible for closing this unit."
-              />
+              isAdministrator ? (
+                <div className="space-y-1.5">
+                  <label className="block text-sm font-medium text-neutral-600">
+                    Sold By <span className="text-error">*</span>
+                  </label>
+                  <select
+                    value={formData.sold_by}
+                    onChange={(e) => updateField('sold_by', e.target.value)}
+                    disabled={submitting || isSaleReadOnly}
+                    className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.sold_by || (!isSoldByValid && formData.sold_by)
+                      ? 'border-error focus:ring-error'
+                      : 'border-neutral-300 focus:ring-success'
+                      } ${isSaleReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
+                    required={isSoldOrRegistry}
+                  >
+                    <option value="">Select Agent</option>
+                    {userSuggestions.map((name) => (
+                      <option key={name} value={name}>
+                        {name}
+                      </option>
+                    ))}
+                  </select>
+                  {errors.sold_by && (
+                    <p className="text-error text-xs mt-1">{errors.sold_by}</p>
+                  )}
+                  {!isSoldByValid && formData.sold_by && !errors.sold_by && (
+                    <p className="text-error text-xs mt-1">Please pick a user from your organization</p>
+                  )}
+                  <p className="text-xs text-neutral-500 mt-1">
+                    Select the agent responsible for closing this unit.
+                  </p>
+                </div>
+              ) : (
+                <UserSuggestionInput
+                  label="Sold By"
+                  placeholder="Agent/Salesperson name"
+                  value={formData.sold_by}
+                  onChange={(val) => updateField('sold_by', val)}
+                  suggestions={userSuggestions}
+                  disabled={submitting || isSaleReadOnly}
+                  error={errors.sold_by || (!isSoldByValid ? 'Please pick a user from your organization' : undefined)}
+                  helperText="Select the agent responsible for closing this unit."
+                />
+              )
             )}
 
             {/* Unit Size */}
