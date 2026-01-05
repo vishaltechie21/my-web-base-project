@@ -36,7 +36,7 @@ export const getPlotTooltipContent = (
   }
 
   if (plot.price) content += `\nPrice: ₹${Number(plot.price).toLocaleString('en-IN')}`
-  if (plot.status === 'sold') {
+  if (plot.status === 'sold' || plot.status === 'registry') {
     if (plot.sold_to) content += `\nSold To: ${plot.sold_to}`
     if (plot.sold_by) content += `\nSold By: ${plot.sold_by}`
   }
