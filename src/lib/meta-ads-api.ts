@@ -82,16 +82,20 @@ class MetaAdsAPI {
     const params = new URLSearchParams({
       client_id: this.clientId,
       redirect_uri: this.redirectUri,
-      config_id: this.configId,
-      scope: 'leads_retrieval,pages_show_list,pages_read_engagement,business_management',
       response_type: 'code',
-      override_default_response_type: 'true',
       auth_type: 'rerequest',
-      state: organizationId, // Pass orgId in state for retrieval in callback
+      scope: [
+        'pages_show_list',
+        'pages_read_engagement',
+        'leads_retrieval',
+        'business_management',
+      ].join(','),
+      state: organizationId,
     });
 
-    return `https://www.facebook.com/${API_VERSION}/dialog/oauth?${params.toString()}`;
+    return `https://www.facebook.com/v20.0/dialog/oauth?${params.toString()}`;
   }
+
 
   /* ============================
      Lead Forms (Using PAGE tokens from backend)
