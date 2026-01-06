@@ -48,7 +48,9 @@ import whatsappRoutes from './src/routes/whatsapp.js';
 import fcmPushRoutes from './src/routes/fcmPush.js';
 import facebookLeadAdsRoutes from './src/routes/facebookLeadAds.js';
 import metaFormsRoutes from './src/routes/metaForms.js';
+import metaOAuthRoutes from './src/routes/metaOAuth.js';
 import { FacebookLeadAdsWebhook } from './src/webhook/facebookLeadAdsWebhook.js';
+import { WhatsAppWebhook } from './src/webhook/whatsappWebhook.js';
 import notificationWebhookRoutes from './src/routes/notificationWebhook.js';
 import emailRoutes from './src/routes/email.js';
 import tataTeleRoutes from './src/routes/tataTele.js';
@@ -126,8 +128,9 @@ app.get('/webhook', (req, res) => {
   const mode = req.query['hub.mode'];
   const token = req.query['hub.verify_token'];
   const challenge = req.query['hub.challenge'];
+  const VERIFY_TOKEN = process.env.FACEBOOK_VERIFY_TOKEN || 'test_webhook_token_123';
 
-  if (mode === 'subscribe' && token === 'test_webhook_token_123') {
+  if (mode === 'subscribe' && token === VERIFY_TOKEN) {
     res.status(200).send(challenge);
   } else {
     res.sendStatus(403);
@@ -135,7 +138,11 @@ app.get('/webhook', (req, res) => {
 });
 
 app.post('/webhook', (req, res) => {
-  FacebookLeadAdsWebhook.handleWebhook(req, res);
+  if (req.body.object === 'whatsapp_business_account') {
+    WhatsAppWebhook.handleWebhook(req, res);
+  } else {
+    FacebookLeadAdsWebhook.handleWebhook(req, res);
+  }
 });
 
 // Routes
@@ -152,6 +159,7 @@ app.use('/api/whatsapp', whatsappRoutes);
 app.use('/api/fcm', fcmPushRoutes);
 app.use('/api/facebook-leadads', facebookLeadAdsRoutes);
 app.use('/api/meta-forms', metaFormsRoutes);
+app.use('/api/integrations/meta', metaOAuthRoutes); // Meta OAuth callback route
 app.use('/webhook/notification', notificationWebhookRoutes);
 app.use('/api/email', emailRoutes);
 app.use('/api/users', userRoutes);
@@ -506,7 +514,7 @@ server.listen(SERVER_CONFIG.PORT, () => {
 
   // Set Socket.IO instance for quotation expiry service
   QuotationExpiryService.setSocketIO(io);
-  
+
   // Initialize TataTeleService with Socket.IO for real-time call events
   TataTeleService.setSocketIO(io);
 

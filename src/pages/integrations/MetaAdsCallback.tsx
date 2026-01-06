@@ -1,105 +1,82 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { supabase } from '../../../supabase/lib/supabase';
-import { useProfile } from '../../hooks/useProfile';
-import { metaAdsAPI } from '../../lib/meta-ads-api';
+
+/* ============================
+   Meta Ads OAuth Callback Page
+   ✅ SECURE: All OAuth processing happens on backend
+   Frontend just displays success/error from backend redirect
+============================ */
 
 export default function MetaAdsCallback() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { data: user, loading: profileLoading } = useProfile();
 
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
   const [error, setError] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    if (!profileLoading && user?.id) {
-      handleOAuthCallback();
-    } else if (!profileLoading && !user?.id) {
-      setError('User not authenticated');
-      setStatus('error');
-    }
-  }, [user, profileLoading]);
+    handleBackendCallback();
+  }, []);
 
-  const handleOAuthCallback = async () => {
+  /* ============================
+     Handle Backend OAuth Callback Result
+     Backend has already:
+     1. ✅ Exchanged code for user token
+     2. ✅ Verified permissions
+     3. ✅ Fetched pages
+     4. ✅ Stored page access tokens
+  ============================ */
+
+  const handleBackendCallback = async () => {
     try {
+      // 1. Check if this is a direct redirect from Meta (contains 'code')
       const code = searchParams.get('code');
+      const state = searchParams.get('state'); // This is our organizationId
+
+      if (code && state) {
+        console.log('📦 Received code from Meta, forwarding to backend...');
+
+        // Use VITE_BACKEND_URL if available, otherwise assume backend is on the same origin (production behavior)
+        const backendBaseUrl = import.meta.env.VITE_BACKEND_URL || window.location.origin;
+
+        // Forward the code and state to our backend controller
+        window.location.href = `${backendBaseUrl}/api/integrations/meta/callback?code=${code}&state=${state}`;
+        return;
+      }
+
+      // 2. Check if this is the final redirect back from our backend (contains 'status')
+      const callbackStatus = searchParams.get('status');
       const oauthError = searchParams.get('error');
+      const pageName = searchParams.get('page_name');
 
-      if (oauthError) throw new Error(oauthError);
-      if (!code) throw new Error('Authorization code not received');
-      if (!user?.id) throw new Error('User not authenticated');
-
-      /* ============================
-         Exchange Token
-      ============================ */
-
-      const shortLived = await metaAdsAPI.exchangeCodeForTokens(code);
-      const longLived = await metaAdsAPI.getLongLivedToken(shortLived.access_token);
-
-      /* ============================
-         Fetch Pages
-      ============================ */
-
-      const pages = await metaAdsAPI.getPages(longLived.access_token);
-      if (!pages.length) {
-        throw new Error('No Facebook Pages found or permission not granted');
+      if (oauthError || callbackStatus === 'error') {
+        throw new Error(oauthError || 'OAuth process failed');
       }
 
-      // For now auto-pick first page
-      const page = pages[0];
+      if (callbackStatus === 'success') {
+        setSuccessMessage(
+          pageName
+            ? `Successfully connected page: ${decodeURIComponent(pageName)}`
+            : 'Successfully connected to Meta!'
+        );
+        setStatus('success');
 
-      /* ============================
-         Save Page Config
-      ============================ */
+        // Clean up localStorage
+        localStorage.removeItem('pending_platform');
 
-      const organizationId = user.organization_id || user.id;
-
-      const { data: existingConfig } = await supabase
-        .from('meta_webhook_config')
-        .select('id')
-        .eq('organization_id', organizationId)
-        .eq('page_id', page.pageId)
-        .single();
-
-      const payload = {
-        organization_id: organizationId,
-        app_id: import.meta.env.VITE_META_ADS_CLIENT_ID || '',
-        app_secret: import.meta.env.VITE_META_ADS_CLIENT_SECRET || '',
-        page_id: page.pageId,
-        page_token: page.pageAccessToken,
-        updated_at: new Date().toISOString(),
-      };
-
-      let dbError;
-
-      if (existingConfig) {
-        const { error } = await supabase
-          .from('meta_webhook_config')
-          .update(payload)
-          .eq('id', existingConfig.id);
-        dbError = error;
+        // Redirect to integrations page after 2 seconds
+        setTimeout(() => {
+          navigate('/integrations');
+        }, 2000);
       } else {
-        const { error } = await supabase
-          .from('meta_webhook_config')
-          .insert(payload);
-        dbError = error;
+        // If we have neither code nor status, something is wrong
+        if (!code) {
+          throw new Error('No authorization code or status found');
+        }
       }
-
-      if (dbError) throw dbError;
-
-      setSuccessMessage(`Successfully connected page: ${page.pageName}`);
-      setStatus('success');
-
-      localStorage.removeItem('pending_platform');
-
-      setTimeout(() => {
-        navigate('/integrations');
-      }, 2000);
-
     } catch (err) {
-      console.error('Meta OAuth Error:', err);
+      console.error('Meta OAuth Callback Error:', err);
       setError(err instanceof Error ? err.message : 'Unknown error');
       setStatus('error');
     }
@@ -109,7 +86,7 @@ export default function MetaAdsCallback() {
      UI STATES
   ============================ */
 
-  if (status === 'loading' || profileLoading) {
+  if (status === 'loading') {
     return (
       <div className="min-h-screen bg-theme flex items-center justify-center">
         <div className="text-center">

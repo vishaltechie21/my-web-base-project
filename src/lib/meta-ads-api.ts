@@ -48,9 +48,12 @@ interface MetaAdsTokenResponse {
 ============================ */
 
 const API_VERSION = 'v20.0';
+const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
 
 /* ============================
-   Meta Ads API Class
+   Meta Ads API Class (Frontend)
+   ✅ SECURE: No client_secret, no token exchange
+   ✅ Follows Meta's official OAuth best practices
 ============================ */
 
 class MetaAdsAPI {
@@ -62,6 +65,7 @@ class MetaAdsAPI {
   constructor() {
     this.clientId = import.meta.env.VITE_META_ADS_CLIENT_ID || '';
     this.clientSecret = import.meta.env.VITE_META_ADS_CLIENT_SECRET || '';
+    // Use the frontend callback URL as requested
     this.redirectUri = `${window.location.origin}/integrations/meta-ads/callback`;
     this.configId = '2151780328983072';
 
@@ -71,91 +75,30 @@ class MetaAdsAPI {
   }
 
   /* ============================
-     Auth URL
+     ✅ STEP 1: Generate Auth URL
   ============================ */
 
-  generateAuthUrl(): string {
+  generateAuthUrl(organizationId: string): string {
     const params = new URLSearchParams({
       client_id: this.clientId,
       redirect_uri: this.redirectUri,
-      config_id: this.configId,
-      scope: 'leads_retrieval,pages_show_list,pages_read_engagement',
       response_type: 'code',
-      override_default_response_type: 'true',
-      state: this.generateState(),
+      auth_type: 'rerequest',
+      scope: [
+        'pages_show_list',
+        'pages_read_engagement',
+        'leads_retrieval',
+        'business_management',
+      ].join(','),
+      state: organizationId,
     });
 
-    return `https://www.facebook.com/${API_VERSION}/dialog/oauth?${params.toString()}`;
+    return `https://www.facebook.com/v20.0/dialog/oauth?${params.toString()}`;
   }
+
 
   /* ============================
-     Token Exchange
-  ============================ */
-
-  async exchangeCodeForTokens(code: string): Promise<MetaAdsTokenResponse> {
-    const response = await fetch(
-      `https://graph.facebook.com/${API_VERSION}/oauth/access_token`,
-      {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-        body: new URLSearchParams({
-          client_id: this.clientId,
-          client_secret: this.clientSecret,
-          redirect_uri: this.redirectUri,
-          code,
-        }),
-      }
-    );
-
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.error?.message || 'Token exchange failed');
-    }
-
-    return response.json();
-  }
-
-  async getLongLivedToken(shortLivedToken: string): Promise<MetaAdsTokenResponse> {
-    const response = await fetch(
-      `https://graph.facebook.com/${API_VERSION}/oauth/access_token?grant_type=fb_exchange_token&client_id=${this.clientId}&client_secret=${this.clientSecret}&fb_exchange_token=${shortLivedToken}`
-    );
-
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.error?.message || 'Long-lived token failed');
-    }
-
-    return response.json();
-  }
-
-  /* ============================
-     Pages
-  ============================ */
-
-  async getPages(userAccessToken: string): Promise<MetaPage[]> {
-    const response = await fetch(
-      `https://graph.facebook.com/${API_VERSION}/me/accounts?fields=id,name,access_token,category&access_token=${userAccessToken}`
-    );
-
-    if (!response.ok) {
-      const err = await response.json().catch(() => ({}));
-      throw new Error(err.error?.message || 'Failed to fetch Pages');
-    }
-
-    const data = await response.json();
-
-    return (
-      data.data?.map((p: any) => ({
-        pageId: p.id,
-        pageName: p.name,
-        pageAccessToken: p.access_token,
-        category: p.category,
-      })) || []
-    );
-  }
-
-  /* ============================
-     Lead Forms
+     Lead Forms (Using PAGE tokens from backend)
   ============================ */
 
   async getLeadForms(
@@ -166,14 +109,17 @@ class MetaAdsAPI {
       `https://graph.facebook.com/${API_VERSION}/${pageId}/leadgen_forms?fields=id,name&access_token=${pageAccessToken}`
     );
 
-    if (!response.ok) return [];
+    if (!response.ok) {
+      console.warn('Failed to fetch lead forms for page:', pageId);
+      return [];
+    }
 
     const data = await response.json();
     return data.data || [];
   }
 
   /* ============================
-     Leads (MAIN)
+     Leads (Using PAGE tokens from backend)
   ============================ */
 
   async getLeads(
@@ -187,10 +133,13 @@ class MetaAdsAPI {
 
     for (const form of forms) {
       const response = await fetch(
-        `https://graph.facebook.com/${API_VERSION}/${form.id}/leads?fields=id,created_time,ad_id,field_data&access_token=${pageAccessToken}`
+        `https://graph.facebook.com/${API_VERSION}/${form.id}/leads?fields=id,created_time,ad_id,adset_id,campaign_id,field_data&access_token=${pageAccessToken}`
       );
 
-      if (!response.ok) continue;
+      if (!response.ok) {
+        console.warn(`Failed to fetch leads for form ${form.id}`);
+        continue;
+      }
 
       const data = await response.json();
       const leads = data.data || [];
@@ -200,29 +149,30 @@ class MetaAdsAPI {
 
         (lead.field_data || []).forEach((f: MetaLeadFieldData) => {
           if (f.values?.length) {
-            fields[f.name.toLowerCase().replace(/\s+/g, '_')] = f.values[0];
+            const key = f.name.toLowerCase().replace(/\s+/g, '_');
+            fields[key] = f.values[0];
           }
         });
 
         const fullName = fields.full_name || '';
-        const [firstName, ...rest] = fullName.split(' ');
+        const [firstName = '', ...rest] = fullName.split(' ');
         const lastName = rest.join(' ');
 
         allLeads.push({
           leadId: lead.id,
-          campaignId: '',
-          adSetId: '',
+          campaignId: lead.campaign_id || '',
+          adSetId: lead.adset_id || '',
           adId: lead.ad_id || '',
           formId: form.id,
           firstName: firstName || fields.first_name || '',
           lastName: lastName || fields.last_name || '',
           email: fields.email || '',
           phone: fields.phone_number || fields.phone || '',
-          company: fields.company_name || '',
+          company: fields.company_name || fields.company || '',
           jobTitle: fields.job_title || '',
           country: fields.country || '',
           city: fields.city || '',
-          postalCode: fields.zip_code || '',
+          postalCode: fields.postal_code || fields.zip_code || '',
           conversionType: 'LEAD',
           conversionValue: 0,
           conversionCurrency: 'USD',

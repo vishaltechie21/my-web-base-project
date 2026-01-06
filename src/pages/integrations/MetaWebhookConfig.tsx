@@ -231,8 +231,13 @@ export default function MetaWebhookConfig() {
   };
 
   const handleFacebookLogin = () => {
+    const organizationId = user?.organization_id || user?.id;
+    if (!organizationId) {
+      setError('Organization ID not found');
+      return;
+    }
     localStorage.setItem('pending_platform', 'meta_leads');
-    window.location.href = metaAdsAPI.generateAuthUrl();
+    window.location.href = metaAdsAPI.generateAuthUrl(organizationId);
   };
 
   // Sync forms from Meta

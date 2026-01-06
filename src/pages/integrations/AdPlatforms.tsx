@@ -298,7 +298,13 @@ export default function AdPlatforms() {
             throw new Error('Meta Ads API is not configured. Please contact your administrator.');
           }
 
-          const authUrl = metaAdsAPI.generateAuthUrl();
+          // ✅ Pass organization_id to backend OAuth flow
+          const organizationId = user?.role === 'organization' ? user.id : user?.organization_id;
+          if (!organizationId) {
+            throw new Error('Organization ID not found');
+          }
+
+          const authUrl = metaAdsAPI.generateAuthUrl(organizationId);
           window.location.href = authUrl;
         } catch (err) {
           setError(err instanceof Error ? err.message : 'Failed to initiate Meta Ads connection');

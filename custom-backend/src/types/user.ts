@@ -1,4 +1,4 @@
-export type CrmRole = 'administrator' | 'organization' | 'hr' | 'manager' | 'agent' | 'other';
+export type CrmRole = 'administrator' | 'organization' | 'hr' | 'manager' | 'agent' | 'channel_partner' | 'other';
 
 export interface CrmUserProfile {
   id: string;
