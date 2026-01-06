@@ -12,19 +12,3 @@ services:
         value: 10000
       - key: RENDER_URL
         value: https://rushclick-crm-zzn8.onrender.com
-      - key: SMTP_HOST
-        value: smtp.gmail.com
-      - key: SMTP_PORT
-        value: 587
-      - key: SMTP_SECURE
-        value: false
-      - key: SMTP_USER
-        value: priya.rushclickmedia@gmail.com
-      - key: SMTP_PASS
-        value: pyqgsmswmfgnlumk
-      - key: EMAIL_FROM
-        value: priya.rushclickmedia@gmail.com
-      - key: EMAIL_FROM_NAME
-        value: Maxpine CRM
-      - key: EMAIL_SERVICE_PROVIDER
-        value: smtp
