@@ -535,8 +535,10 @@ export default function DealNegotiationPlotModal({
       // Check if unit was quoted for this deal
       const wasQuoted = quotationUnitIds.has(plot.id)
 
-      // Check if unit is currently on hold
-      const isOnHold = plot.status === 'hold' || plot.status === 'strong_hold'
+      // Status checks
+      const isRegularHold = plot.status === 'hold'
+      const isStrongHold = plot.status === 'strong_hold'
+      const isSold = plot.status === 'sold'
 
       // Check if unit is already selected (preserve selection)
       const isSelected = selectedUnitIds.has(plot.id)
@@ -544,14 +546,17 @@ export default function DealNegotiationPlotModal({
       // Check if unit is linked to current lead (backward compatibility)
       const isLinkedToCurrentLead = currentLeadPlotIds.has(plot.id)
 
-      // Show unit only if:
-      // - It was quoted for this deal AND is on hold, OR
-      // - It's already selected (preserve user selection), OR
-      // - It's linked to current lead (backward compatibility for existing deals)
-      const shouldShow = (wasQuoted && isOnHold) || isSelected || isLinkedToCurrentLead
+      // Base visibility criteria
+      const shouldShow = wasQuoted || isSelected || isLinkedToCurrentLead || isRegularHold
 
-      // Don't show sold units (unless they're already selected for some reason)
-      if (plot.status === 'sold' && !isSelected && !isLinkedToCurrentLead) {
+      // STRICT HIDE for Agents:
+      // 1. Hide sold units unless already selected or linked to this lead
+      if (isSold && !isSelected && !isLinkedToCurrentLead) {
+        return false
+      }
+
+      // 2. Hide strong hold units unless already selected or linked to this lead
+      if (isStrongHold && !isSelected && !isLinkedToCurrentLead) {
         return false
       }
 

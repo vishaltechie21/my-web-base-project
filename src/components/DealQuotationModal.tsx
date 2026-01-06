@@ -406,15 +406,16 @@ export default function DealQuotationModal({
       const isLinkedToCurrentLead = isCurrentLeadAssignedToUser && leadPlotIds.has(plot.id)
       const isLinkedToUserLead = unitsLinkedToUserLeads.has(plot.id)
       const isSold = plot.status === 'sold'
+      const isRegistry = plot.status === 'registry'
 
-      // Show unit if:
-      // - Available, OR
-      // - On Hold (Any type), OR
-      // - Already selected, OR
-      // - Existing negotiation unit (if keeping), OR
-      // - Linked to current lead (if assigned to user), OR
-      // - Linked to any lead assigned to current user
-      // Hide if sold (unless it meets one of the above conditions)
+      // STRICT HIDE for Agents:
+      // Always hide units that are already Sold, Registry, or on Strong Hold.
+      // These units cannot be part of a new quotation selection.
+      if (isSold || isRegistry || isStrongHold) {
+        return false
+      }
+
+      // Base visibility criteria for available/hold units
       const shouldShow = isAvailable ||
         isHold ||
         isSelected ||
@@ -423,12 +424,11 @@ export default function DealQuotationModal({
         isLinkedToUserLead ||
         isHeldByCurrentUser
 
-      // Don't show sold units unless they meet visibility criteria
-      if (isSold && !shouldShow) {
+      if (!shouldShow) {
         return false
       }
 
-      return matchesSection && matchesSearch && shouldShow
+      return matchesSection && matchesSearch
     })
   }, [projectDetails, selectedSectionId, searchTerm, searchField, selectedUnitIds, existingNegotiationUnits, keepExistingUnits, profile, leadAssignedTo, leadPlotIds, unitsLinkedToUserLeads])
 

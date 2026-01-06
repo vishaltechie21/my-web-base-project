@@ -149,19 +149,20 @@ export default function LeadUnitHoldCard({
 
   const canRequestRelease = profile?.role === 'agent' && lead.assigned_to === profile?.id
 
-  const checkIsHolder = (unit: LeadUnitSummary, userName: string | undefined): boolean => {
+  const checkIsHolder = (unit: LeadUnitSummary, userName: string | undefined, currentLeadId: string | undefined): boolean => {
     const holdBy = unit.holdBy
     if (!holdBy || !userName) return false
     try {
       const holdByStr = typeof holdBy === 'string' ? holdBy : JSON.stringify(holdBy)
       if (holdByStr.trim().startsWith('[')) {
-        const holds = JSON.parse(holdByStr) as Array<{ name: string; till: string | null; otp_verified?: boolean }>
+        const holds = JSON.parse(holdByStr) as Array<{ name: string; till: string | null; otp_verified?: boolean; lead_id?: string; leadId?: string }>
 
-        // For Strong Hold, strictly only show to the one who verified OTP
+        // For Strong Hold, strictly only show to the one who verified OTP FOR THIS LEAD
         if (unit.status === 'strong_hold') {
           return holds.some(h =>
             h.name.toLowerCase() === userName.toLowerCase() &&
-            h.otp_verified === true
+            h.otp_verified === true &&
+            (h.lead_id === currentLeadId || h.leadId === currentLeadId)
           )
         }
 
@@ -213,7 +214,7 @@ export default function LeadUnitHoldCard({
     const soldPrice = saleData.unitSoldPrices.get(unit.id)
     const quotationPrice = quotationData.unitPrices.get(unit.id)
     const quotationExpiry = quotationData.expiryDate
-    const isHolder = checkIsHolder(unit, profile?.name)
+    const isHolder = checkIsHolder(unit, profile?.name, lead.id)
     const isStrongHold = unit.status === 'strong_hold'
     const isExpired = quotationExpiry ? new Date(quotationExpiry) < new Date() : false
 
