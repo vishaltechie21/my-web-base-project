@@ -18,6 +18,8 @@ import {
   MAX_UNIT_DESCRIPTION_LENGTH,
   MAX_PRICE_LENGTH
 } from '../utils/inputSanitizers'
+import OtpVerificationModal from './OtpVerificationModal'
+import { API_BASE_URL } from '../api'
 
 interface PlotDetailsModalProps {
   isOpen: boolean
@@ -121,6 +123,9 @@ export default function PlotDetailsModal({
   const [errors, setErrors] = useState<Partial<Record<string, string>>>({})
   const [submitting, setSubmitting] = useState(false)
   const [userSuggestions, setUserSuggestions] = useState<string[]>([])
+  const [showOtpModal, setShowOtpModal] = useState(false)
+  const [isOtpVerifying, setIsOtpVerifying] = useState(false)
+  const [pendingSaveData, setPendingSaveData] = useState<any>(null)
 
   const defaultUserName = profile?.name ?? ''
   const [isHoldByValid, setIsHoldByValid] = useState(true)
@@ -671,13 +676,8 @@ export default function PlotDetailsModal({
     }
   }, [isOpen])
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-
-    if (!validateForm() || !profile) {
-      return
-    }
-
+  const executeSave = async (otpVerified = false) => {
+    if (!profile) return
     setSubmitting(true)
 
     try {
@@ -689,7 +689,6 @@ export default function PlotDetailsModal({
       const lengthValue = length.trim() ? Number(length) : undefined
       const unitLocationValue = unitLocation.trim()
       const unitDescriptionValue = unitDescription.trim() || undefined
-      // If plot size is in gaj, dimension unit must be ft (if dimensions are provided)
       const dimensionUnitValue = (widthValue && lengthValue)
         ? (plotSizeUnit === 'gaj' ? 'ft' : dimensionUnit)
         : undefined
@@ -704,8 +703,42 @@ export default function PlotDetailsModal({
           })()
           : null
 
+      // If OTP was verified, we need to ensure the hold entry is marked as verified
+      let finalHoldBy = holdByValue
+      if (otpVerified && isHoldStatus && holdByValue) {
+        let holdEntries: any[] = []
+        if (plot?.hold_by) {
+          try {
+            const holdByStr = typeof plot.hold_by === 'string' ? plot.hold_by : JSON.stringify(plot.hold_by)
+            if (holdByStr.trim().startsWith('[')) {
+              holdEntries = JSON.parse(holdByStr)
+            } else {
+              holdEntries = holdByValue.split(',').map(name => ({ name: name.trim(), till: holdValidTillIso }))
+            }
+          } catch (e) {
+            holdEntries = holdByValue.split(',').map(name => ({ name: name.trim(), till: holdValidTillIso }))
+          }
+        } else {
+          holdEntries = holdByValue.split(',').map(name => ({ name: name.trim(), till: holdValidTillIso }))
+        }
+
+        // Find or create entry for current user and mark as verified
+        const userName = profile.name || holdByValue
+        const existingIndex = holdEntries.findIndex(h => h.name.toLowerCase() === userName.toLowerCase())
+        if (existingIndex >= 0) {
+          holdEntries[existingIndex].otp_verified = true
+          holdEntries[existingIndex].till = holdValidTillIso
+        } else {
+          holdEntries.push({
+            name: userName,
+            till: holdValidTillIso,
+            otp_verified: true
+          })
+        }
+        finalHoldBy = JSON.stringify(holdEntries)
+      }
+
       if (plot) {
-        // Update existing plot
         const updateData: UpdatePlotData = {
           plot_number: formData.plot_number.trim(),
           unit_location: unitLocationValue,
@@ -713,7 +746,7 @@ export default function PlotDetailsModal({
           status: formData.status,
           sold_to: (formData.status === 'sold' || formData.status === 'registry') ? formData.sold_to.trim() : undefined,
           sold_by: (formData.status === 'sold' || formData.status === 'registry') ? formData.sold_by.trim() : undefined,
-          hold_by: holdByValue,
+          hold_by: finalHoldBy,
           hold_valid_till: holdValidTillIso,
           plot_size: plotSizeString,
           width: widthValue,
@@ -730,7 +763,6 @@ export default function PlotDetailsModal({
           confirmButtonText: 'OK'
         })
       } else {
-        // Create new plot
         const createData: CreatePlotData = {
           plot_number: formData.plot_number.trim(),
           grid_row: gridRow,
@@ -741,7 +773,7 @@ export default function PlotDetailsModal({
           block_id: blockId || undefined,
           sold_to: (formData.status === 'sold' || formData.status === 'registry') ? formData.sold_to.trim() : undefined,
           sold_by: (formData.status === 'sold' || formData.status === 'registry') ? formData.sold_by.trim() : undefined,
-          hold_by: holdByValue,
+          hold_by: finalHoldBy,
           hold_valid_till: holdValidTillIso,
           plot_size: plotSizeString,
           width: widthValue,
@@ -771,7 +803,110 @@ export default function PlotDetailsModal({
       })
     } finally {
       setSubmitting(false)
+      setPendingSaveData(null)
     }
+  }
+
+  const handleVerifyOtp = async (otpCode: string) => {
+    setIsOtpVerifying(true)
+    try {
+      // Find leadId if any
+      let leadId = 'manual'
+      if (plot?.hold_by) {
+        try {
+          const holdByStr = typeof plot.hold_by === 'string' ? plot.hold_by : JSON.stringify(plot.hold_by)
+          if (holdByStr.trim().startsWith('[')) {
+            const holds = JSON.parse(holdByStr)
+            const entryWithLead = holds.find((h: any) => h.lead_id)
+            if (entryWithLead) leadId = entryWithLead.lead_id
+          }
+        } catch (e) { }
+      }
+
+      const response = await fetch(`${API_BASE_URL}/api/otp/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          plotIds: [plot?.id || 'new-plot'],
+          leadId: leadId,
+          otpCode
+        })
+      })
+      const result = await response.json()
+      if (result.success) {
+        setShowOtpModal(false)
+        await executeSave(true)
+      } else {
+        await Swal.fire({
+          title: 'Verification Failed',
+          text: result.message || 'Invalid or expired OTP',
+          icon: 'error'
+        })
+      }
+    } catch (error: any) {
+      await Swal.fire({
+        title: 'Error',
+        text: 'Failed to verify OTP. Please try again.',
+        icon: 'error'
+      })
+    } finally {
+      setIsOtpVerifying(false)
+    }
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+
+    if (!validateForm() || !profile) {
+      return
+    }
+
+    // Trigger OTP for Strong Hold/Sold/Registry change
+    const otpStatuses = ['strong_hold', 'sold', 'registry']
+    if (otpStatuses.includes(formData.status) && (!plot || plot.status !== formData.status)) {
+      try {
+        setSubmitting(true)
+        let leadId = 'manual'
+        if (plot?.hold_by) {
+          try {
+            const holdByStr = typeof plot.hold_by === 'string' ? plot.hold_by : JSON.stringify(plot.hold_by)
+            if (holdByStr.trim().startsWith('[')) {
+              const holds = JSON.parse(holdByStr)
+              const entryWithLead = holds.find((h: any) => h.lead_id)
+              if (entryWithLead) leadId = entryWithLead.lead_id
+            }
+          } catch (e) { }
+        }
+
+        const response = await fetch(`${API_BASE_URL}/api/otp/generate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: profile.id,
+            plotIds: plot ? [plot.id] : ['new-plot'],
+            leadId: leadId,
+            action: formData.status
+          })
+        })
+        const result = await response.json()
+        if (result.success) {
+          setShowOtpModal(true)
+        } else {
+          throw new Error(result.message || 'Failed to generate OTP')
+        }
+      } catch (error: any) {
+        Swal.fire({
+          title: 'Error',
+          text: error.message || 'Failed to start OTP verification',
+          icon: 'error'
+        })
+      } finally {
+        setSubmitting(false)
+      }
+      return
+    }
+
+    await executeSave()
   }
 
   const handleDelete = async () => {
@@ -1645,6 +1780,16 @@ export default function PlotDetailsModal({
           plotId={plot.id}
           plotNumber={plot.plot_number || undefined}
           unitTitle={plot.plot_number || undefined}
+        />
+      )}
+      {showOtpModal && (
+        <OtpVerificationModal
+          isOpen={showOtpModal}
+          onClose={() => setShowOtpModal(false)}
+          onVerify={handleVerifyOtp}
+          onResend={() => handleSubmit({ preventDefault: () => { } } as any)}
+          loading={isOtpVerifying}
+          action={formData.status}
         />
       )}
     </>

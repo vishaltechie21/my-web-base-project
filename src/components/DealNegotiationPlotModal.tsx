@@ -10,6 +10,8 @@ import { UnitSelectionList } from './UnitSelectionList'
 import { formatDate } from '../utils/dateFormat'
 import type { Project, ProjectWithPlots, HoldEntry } from '../types/project'
 import type { CrmUserProfile } from '../types/user'
+import OtpVerificationModal from './OtpVerificationModal'
+import { API_BASE_URL } from '../api'
 
 const bringSwalToFront = () => {
   const container = document.querySelector('.swal2-container') as HTMLElement | null
@@ -107,6 +109,9 @@ export default function DealNegotiationPlotModal({
     holdByName: string
     holdExpiryDate: string
   } | null>(null)
+  const [showOtpModal, setShowOtpModal] = useState(false)
+  const [isOtpVerifying, setIsOtpVerifying] = useState(false)
+
 
   // Reset modal state when closed
   useEffect(() => {
@@ -630,15 +635,6 @@ export default function DealNegotiationPlotModal({
     const expiryDateObj = new Date(holdExpiryDate)
     expiryDateObj.setHours(0, 0, 0, 0)
 
-    if (expiryDateObj <= today) {
-      await Swal.fire({
-        title: 'Invalid Hold Expiry Date',
-        text: 'Hold expiry date must be a future date (after today).',
-        icon: 'warning'
-      })
-      return false
-    }
-
     return true
   }
 
@@ -648,6 +644,76 @@ export default function DealNegotiationPlotModal({
       return
     }
 
+    if (holdStatus === 'strong_hold') {
+      try {
+        setSaving(true)
+        const response = await fetch(`${API_BASE_URL}/api/otp/generate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: profile?.id,
+            plotIds: Array.from(selectedUnitIds),
+            leadId: leadId
+          })
+        })
+        const result = await response.json()
+        if (result.success) {
+          setShowOtpModal(true)
+        } else {
+          throw new Error(result.message || 'Failed to generate OTP')
+        }
+      } catch (error: any) {
+        Swal.fire({
+          title: 'Error',
+          text: error.message || 'Failed to start OTP verification',
+          icon: 'error'
+        })
+      } finally {
+        setSaving(false)
+      }
+      return
+    }
+
+    await executeSave()
+  }
+
+  const handleVerifyOtp = async (otpCode: string) => {
+    setIsOtpVerifying(true)
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/otp/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          plotIds: Array.from(selectedUnitIds),
+          leadId: leadId,
+          otpCode
+        })
+      })
+      const result = await response.json()
+      if (result.success) {
+        setShowOtpModal(false)
+        await executeSave(true)
+      } else {
+        await Swal.fire({
+          title: 'Verification Failed',
+          text: result.message || 'Invalid or expired OTP',
+          icon: 'error',
+          didOpen: bringSwalToFront
+        })
+      }
+    } catch (error: any) {
+      await Swal.fire({
+        title: 'Error',
+        text: 'Failed to verify OTP. Please try again.',
+        icon: 'error',
+        didOpen: bringSwalToFront
+      })
+    } finally {
+      setIsOtpVerifying(false)
+    }
+  }
+
+  const executeSave = async (otpVerified = false) => {
     setSaving(true)
     try {
       const selectedUnitIdsArray = Array.from(selectedUnitIds)
@@ -708,15 +774,12 @@ export default function DealNegotiationPlotModal({
             .or(`plot_id.eq.${unit.id},primary_plot_id.eq.${unit.id}`)
 
           // Also check if unit is in plot_ids array for any other lead
-          // Only check if first query didn't find the unit in plot_id or primary_plot_id
           if (!linkedLeadsError && linkedLeads && linkedLeads.length === 0) {
-            // Query for leads where unit might be in plot_ids array
-            // Note: Supabase doesn't support direct array containment queries, so we fetch and check in memory
             const { data: leadsWithPlotIds, error: plotIdsError } = await supabase
               .from('leads')
               .select('id, full_name, deal_stage, plot_ids')
               .neq('id', leadId)
-              .limit(1000) // Reasonable limit to prevent excessive data fetching
+              .limit(1000)
 
             if (!plotIdsError && leadsWithPlotIds) {
               for (const lead of leadsWithPlotIds) {
@@ -729,7 +792,6 @@ export default function DealNegotiationPlotModal({
           }
 
           if (!linkedLeadsError && linkedLeads && linkedLeads.length > 0) {
-            // Unit is already linked to another deal
             const linkedLead = linkedLeads[0]
             const leadName = linkedLead.full_name || 'Another deal'
             const dealStage = linkedLead.deal_stage || 'Unknown stage'
@@ -739,8 +801,6 @@ export default function DealNegotiationPlotModal({
             continue
           }
 
-          // Unit is on hold/strong_hold but not linked to any deal
-          // Still prevent selection - unit must be available before it can be held for another deal
           const holderInfo = unit.hold_by ? ` (held by ${unit.hold_by})` : ''
           heldByOthers.push(
             `${unit.plot_number}: Already on ${unit.status === 'strong_hold' ? 'strong hold' : 'hold'}${holderInfo}. Unit must be available before it can be held for another deal.`
@@ -790,14 +850,10 @@ export default function DealNegotiationPlotModal({
       }
 
       const holdBy = holdByName.trim()
-
-      // Format hold expiry date for database (ISO string with time)
-      // Use 00:00:00Z to avoid timezone conversion issues when displaying
       const formattedHoldExpiry = holdExpiryDate
         ? new Date(`${holdExpiryDate}T00:00:00Z`).toISOString()
         : null
 
-      // Update units using ProjectService to ensure timeline events are created
       if (!profile) {
         throw new Error('User profile not found')
       }
@@ -821,8 +877,16 @@ export default function DealNegotiationPlotModal({
           if (existingIndex >= 0) {
             holdEntries[existingIndex].till = formattedHoldExpiry
             holdEntries[existingIndex].lead_id = leadId
+            if (otpVerified) {
+              holdEntries[existingIndex].otp_verified = true
+            }
           } else {
-            holdEntries.push({ name: holdBy, till: formattedHoldExpiry, lead_id: leadId })
+            holdEntries.push({
+              name: holdBy,
+              till: formattedHoldExpiry,
+              lead_id: leadId,
+              otp_verified: otpVerified
+            })
           }
 
           return ProjectService.updatePlot(
@@ -1311,6 +1375,25 @@ export default function DealNegotiationPlotModal({
           </button>
         </div>
       </div>
+
+      <OtpVerificationModal
+        isOpen={showOtpModal}
+        onClose={() => setShowOtpModal(false)}
+        onVerify={handleVerifyOtp}
+        onResend={async () => {
+          await fetch(`${API_BASE_URL}/api/otp/generate`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              userId: profile?.id,
+              plotIds: Array.from(selectedUnitIds),
+              leadId: leadId
+            })
+          })
+        }}
+        phoneNumber={profile?.phone || ''}
+        loading={isOtpVerifying}
+      />
     </div>
   )
 }

@@ -4,6 +4,7 @@ export interface HoldEntry {
   name: string
   till: string | null
   lead_id?: string
+  otp_verified?: boolean
 }
 
 // Project interface matching database schema

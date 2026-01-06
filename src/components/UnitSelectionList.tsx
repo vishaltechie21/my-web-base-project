@@ -79,6 +79,22 @@ export function UnitSelectionList({
       minimumFractionDigits: value % 1 === 0 ? 0 : 2
     })
 
+  const getHoldByDisplay = (holdBy: any): string => {
+    if (!holdBy) return ''
+    try {
+      const holdByStr = typeof holdBy === 'string' ? holdBy : JSON.stringify(holdBy)
+      if (holdByStr.trim().startsWith('[')) {
+        const holds = JSON.parse(holdByStr)
+        if (Array.isArray(holds)) {
+          return holds.map((h: any) => typeof h === 'string' ? h : h.name).join(', ')
+        }
+      }
+      return holdByStr
+    } catch (e) {
+      return String(holdBy)
+    }
+  }
+
   const formatTooltipLines = (unit: Plot): string[] => {
     const lines: string[] = [
       `Unit: ${unit.plot_number}`,
@@ -223,7 +239,7 @@ export function UnitSelectionList({
         <div className="text-sm text-neutral-600 space-y-1">
           {unit.hold_by && !hidePriceInTooltip && (
             <p>
-              Hold By: <span className="font-semibold">{unit.hold_by}</span>
+              Hold By: <span className="font-semibold">{getHoldByDisplay(unit.hold_by)}</span>
             </p>
           )}
           {unit.plot_size && (

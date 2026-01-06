@@ -378,17 +378,31 @@ export default function DealQuotationModal({
       // Hide: Units held/sold by other agents (unless linked to user's leads)
 
       const isAvailable = plot.status === 'available'
-      const isHold = plot.status === 'hold' || plot.status === 'strong_hold'
+      const isHold = plot.status === 'hold'
+      const isStrongHold = plot.status === 'strong_hold'
       const isSelected = selectedUnitIds.has(plot.id)
       const isExistingNegotiationUnit = existingNegotiationUnits.has(plot.id) && keepExistingUnits
-      const isHeldByCurrentUser = isHold &&
+
+      const isHeldByCurrentUser = (isHold || isStrongHold) &&
         plot.hold_by &&
         (() => {
-          if (Array.isArray(plot.hold_by)) {
-            return plot.hold_by.map(s => s.toLowerCase()).includes(currentUserName.trim().toLowerCase())
+          try {
+            const holdByStr = typeof plot.hold_by === 'string' ? plot.hold_by : JSON.stringify(plot.hold_by)
+            if (holdByStr.trim().startsWith('[')) {
+              const holds = JSON.parse(holdByStr)
+              if (Array.isArray(holds)) {
+                return holds.some((h: any) => {
+                  const name = typeof h === 'string' ? h : h.name
+                  return name.toLowerCase() === currentUserName.trim().toLowerCase()
+                })
+              }
+            }
+            return holdByStr.split(',').map(s => s.trim().toLowerCase()).includes(currentUserName.trim().toLowerCase())
+          } catch (e) {
+            return String(plot.hold_by).split(',').map(s => s.trim().toLowerCase()).includes(currentUserName.trim().toLowerCase())
           }
-          return plot.hold_by.split(',').map(s => s.trim().toLowerCase()).includes(currentUserName.trim().toLowerCase())
         })()
+
       const isLinkedToCurrentLead = isCurrentLeadAssignedToUser && leadPlotIds.has(plot.id)
       const isLinkedToUserLead = unitsLinkedToUserLeads.has(plot.id)
       const isSold = plot.status === 'sold'
@@ -406,7 +420,8 @@ export default function DealQuotationModal({
         isSelected ||
         isExistingNegotiationUnit ||
         isLinkedToCurrentLead ||
-        isLinkedToUserLead
+        isLinkedToUserLead ||
+        isHeldByCurrentUser
 
       // Don't show sold units unless they meet visibility criteria
       if (isSold && !shouldShow) {

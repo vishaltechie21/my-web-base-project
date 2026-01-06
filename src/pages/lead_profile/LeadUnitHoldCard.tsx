@@ -149,12 +149,22 @@ export default function LeadUnitHoldCard({
 
   const canRequestRelease = profile?.role === 'agent' && lead.assigned_to === profile?.id
 
-  const checkIsHolder = (holdBy: string | null | undefined, userName: string | undefined): boolean => {
+  const checkIsHolder = (unit: LeadUnitSummary, userName: string | undefined): boolean => {
+    const holdBy = unit.holdBy
     if (!holdBy || !userName) return false
     try {
       const holdByStr = typeof holdBy === 'string' ? holdBy : JSON.stringify(holdBy)
       if (holdByStr.trim().startsWith('[')) {
-        const holds = JSON.parse(holdByStr) as Array<{ name: string; till: string | null }>
+        const holds = JSON.parse(holdByStr) as Array<{ name: string; till: string | null; otp_verified?: boolean }>
+
+        // For Strong Hold, strictly only show to the one who verified OTP
+        if (unit.status === 'strong_hold') {
+          return holds.some(h =>
+            h.name.toLowerCase() === userName.toLowerCase() &&
+            h.otp_verified === true
+          )
+        }
+
         return holds.some(h => h.name.toLowerCase() === userName.toLowerCase())
       }
       // Legacy string
@@ -171,8 +181,10 @@ export default function LeadUnitHoldCard({
     // Hide available units from "Unit Holds" card as they are no longer held
     if (unit.status === 'available') return false
 
+    // Show all held/strong_hold units associated with this lead to everyone who can view the lead profile
+    // This allows managers and other assigned agents to see the current hold status
     if (unit.status === 'hold' || unit.status === 'strong_hold') {
-      return checkIsHolder(unit.holdBy, profile?.name)
+      return true
     }
     return false
   })
@@ -201,7 +213,13 @@ export default function LeadUnitHoldCard({
     const soldPrice = saleData.unitSoldPrices.get(unit.id)
     const quotationPrice = quotationData.unitPrices.get(unit.id)
     const quotationExpiry = quotationData.expiryDate
+    const isHolder = checkIsHolder(unit, profile?.name)
+    const isStrongHold = unit.status === 'strong_hold'
     const isExpired = quotationExpiry ? new Date(quotationExpiry) < new Date() : false
+
+    // For "Strong Hold", only the agent who did the hold (otp_verified) should see the button
+    // For regular "Hold", also restrict to the holder to prevent cross-agent release requests
+    const shouldShowRequestButton = isHolder
 
     return (
       <div key={unit.id} className="border border-neutral-200 rounded-lg p-4 bg-white shadow-sm">
@@ -300,17 +318,19 @@ export default function LeadUnitHoldCard({
           </div>
         )}
         <div className="mt-4 flex justify-end">
-          <button
-            type="button"
-            onClick={() => onRequestRelease(unit)}
-            disabled={disableRequestButton}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${disableRequestButton
-              ? 'bg-neutral-100 text-neutral-400 cursor-not-allowed'
-              : 'bg-primary text-white hover:bg-primary-dark'
-              }`}
-          >
-            {unit.status === 'available' ? 'Remove Unit' : 'Request Release'}
-          </button>
+          {shouldShowRequestButton && (
+            <button
+              type="button"
+              onClick={() => onRequestRelease(unit)}
+              disabled={disableRequestButton}
+              className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${disableRequestButton
+                ? 'bg-neutral-100 text-neutral-400 cursor-not-allowed'
+                : 'bg-primary text-white hover:bg-primary-dark'
+                }`}
+            >
+              {unit.status === 'available' ? 'Remove Unit' : 'Request Release'}
+            </button>
+          )}
         </div>
       </div>
     )
