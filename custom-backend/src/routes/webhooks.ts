@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { GoogleAdsWebhook } from '../webhook/googleAdsWebhook.js';
 import { FacebookLeadAdsWebhook } from '../webhook/facebookLeadAdsWebhook.js';
 import { MetaAdsCampaignWebhook } from '../webhook/metaAdsCampaignWebhook.js';
+import { WhatsAppWebhook } from '../webhook/whatsappWebhook.js';
 import { TataTeleController } from '../controllers/tataTeleController.js';
 
 const router = Router();
@@ -27,5 +28,9 @@ router.post('/meta-ads/campaigns/test', MetaAdsCampaignWebhook.testWebhook.bind(
 router.post('/meta-ads/campaigns/check-tokens', MetaAdsCampaignWebhook.checkTokenExpiration.bind(MetaAdsCampaignWebhook));
 router.post('/meta-ads/campaigns', MetaAdsCampaignWebhook.handleWebhook.bind(MetaAdsCampaignWebhook));
 router.post('/meta-ads/campaigns/:organizationToken', MetaAdsCampaignWebhook.handleWebhookByOrganization.bind(MetaAdsCampaignWebhook));
+
+// WhatsApp Webhook routes
+router.get('/whatsapp', WhatsAppWebhook.verifyWebhook);
+router.post('/whatsapp', WhatsAppWebhook.handleWebhook);
 
 export default router;
