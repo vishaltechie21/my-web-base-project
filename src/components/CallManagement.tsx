@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '../../supabase/lib/supabase';
 import { useProfile } from '../hooks/useProfile';
@@ -48,6 +48,54 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const [selectedCall, setSelectedCall] = useState<TataTeleCallLog | null>(null);
   const [initiatingCall, setInitiatingCall] = useState(false);
   const [showOutcomeModal, setShowOutcomeModal] = useState(false);
+  const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const handlePlayAudio = (e: React.MouseEvent, callId: string, url: string) => {
+    e.stopPropagation();
+
+    if (playingAudioId === callId) {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+      setPlayingAudioId(null);
+    } else {
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+
+      const audio = new Audio(url);
+      audio.onended = () => {
+        setPlayingAudioId(null);
+        audioRef.current = null;
+      };
+
+      audio.onerror = () => {
+        console.error('Error playing audio');
+        setPlayingAudioId(null);
+        audioRef.current = null;
+        Swal.fire({
+          title: 'Playback Error',
+          text: 'Could not play the recording. The format might not be supported.',
+          icon: 'error',
+          toast: true,
+          position: 'top-end',
+          showConfirmButton: false,
+          timer: 3000
+        });
+      };
+
+      audio.play().catch(err => {
+        console.error('Error playing audio:', err);
+        setPlayingAudioId(null);
+        audioRef.current = null;
+      });
+
+      audioRef.current = audio;
+      setPlayingAudioId(callId);
+    }
+  };
 
   // Enhanced state for filtering and stats
   const [filters, setFilters] = useState<CallFilters>({
@@ -1289,11 +1337,21 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                               <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
                                 {call.tata_agent_name || call.users?.name || 'Unknown'}
                               </td>
+
                               <td className="px-6 py-4 whitespace-nowrap">
                                 {call.recording_url ? (
-                                  <i className="fas fa-volume-up text-success"></i>
+                                  <button
+                                    onClick={(e) => handlePlayAudio(e, call.id, call.recording_url!)}
+                                    className={`transition-colors duration-200 focus:outline-none ${playingAudioId === call.id
+                                      ? 'text-primary scale-110'
+                                      : 'text-success hover:text-success-dark hover:scale-110'
+                                      }`}
+                                    title={playingAudioId === call.id ? "Pause Recording" : "Play Recording"}
+                                  >
+                                    <i className={`fas ${playingAudioId === call.id ? 'fa-pause-circle' : 'fa-play-circle'} text-2xl`}></i>
+                                  </button>
                                 ) : (
-                                  <i className="fas fa-volume-mute text-neutral-400"></i>
+                                  <i className="fas fa-volume-mute text-neutral-300 text-xl" title="No recording available"></i>
                                 )}
                               </td>
                               <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
