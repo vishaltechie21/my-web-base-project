@@ -955,7 +955,8 @@ export default function DealClosedWonModal({
                 sold_by: soldBy.trim(),
                 hold_by: null,
                 hold_valid_till: null,
-                price: Number(amount)
+                price: Number(amount),
+                exclude_lead_id: leadId
               },
               profile
             )

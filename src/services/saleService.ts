@@ -145,7 +145,8 @@ export class SaleService {
                 sold_to: input.sold_to || undefined,
                 sold_by: input.sold_by || undefined,
                 hold_by: null,
-                hold_valid_till: null
+                hold_valid_till: null,
+                exclude_lead_id: input.lead_id
               },
               profile
             )

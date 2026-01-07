@@ -1189,12 +1189,16 @@ export class ProjectService {
       .eq('id', plotId)
       .single()
 
+    if (!currentUnit || (currentUnit.status !== 'hold' && currentUnit.status !== 'strong_hold')) {
+      return
+    }
+
     let newStatus = 'available'
     let newHoldBy: string | null = null
     let newHoldValidTill: string | null = null
     let shouldRelease = true
 
-    if (currentUnit?.hold_by) {
+    if (currentUnit.hold_by) {
       // Parse holds
       let holdEntries: HoldEntry[] = []
 
@@ -1219,7 +1223,6 @@ export class ProjectService {
 
       // Filter out the requester
       if (requesterName) {
-        const initialLength = holdEntries.length
         holdEntries = holdEntries.filter(
           h => h.name.toLowerCase() !== requesterName.trim().toLowerCase()
         )
@@ -1340,9 +1343,18 @@ export class ProjectService {
         }
       }
 
-      const updatePayload: UpdatePlotData = { ...data }
+      // Destructure exclude_lead_id and ensure it's not sent to Supabase
+      const { exclude_lead_id, ...supabasePayload } = { ...data } as UpdatePlotData & { exclude_lead_id?: string }
+      const updatePayload = { ...supabasePayload }
+
       if (updatePayload.unit_location !== undefined) {
         updatePayload.unit_location = updatePayload.unit_location.trim()
+      }
+
+      // Enforce clearing holds when unit is sold or registered
+      if (updatePayload.status === 'sold' || updatePayload.status === 'registry') {
+        updatePayload.hold_by = null
+        updatePayload.hold_valid_till = null
       }
 
       const { data: plotData, error } = await supabase
@@ -1359,6 +1371,76 @@ export class ProjectService {
 
       if (!plotData) {
         throw new Error('Failed to update plot')
+      }
+
+      // If unit is sold or registered, update other holders' leads to 'Site Visit'
+      const isSoldStatus = (data.status === 'sold' || data.status === 'registry') && previousStatus !== 'sold' && previousStatus !== 'registry'
+      if (isSoldStatus && previousHoldBy) {
+        // Parse holdBy to get lead IDs
+        let holdEntries: any[] = []
+        try {
+          const holdByStr = typeof previousHoldBy === 'string' ? previousHoldBy : JSON.stringify(previousHoldBy)
+          if (holdByStr.trim().startsWith('[')) {
+            holdEntries = JSON.parse(holdByStr)
+          } else if (typeof previousHoldBy === 'string') {
+            // Legacy comma separated - no lead IDs
+            holdEntries = []
+          } else if (Array.isArray(previousHoldBy)) {
+            // Array of names? No lead IDs
+            holdEntries = []
+          }
+        } catch (e) {
+          console.error('Error parsing hold_by for lead stage update:', e)
+        }
+
+        const leadIds = holdEntries
+          .map(h => typeof h === 'object' ? (h.lead_id || h.leadId) : null)
+          .filter(Boolean)
+          .filter(id => id !== exclude_lead_id) as string[]
+
+        if (leadIds.length > 0) {
+          // Update leads to 'Site Visit' stage
+          const { error: leadsError } = await supabase
+            .from('leads')
+            .update({
+              deal_stage: 'Site Visit',
+              plot_id: null,
+              primary_plot_id: null,
+              plot_ids: [],
+              updated_at: new Date().toISOString()
+            })
+            .in('id', leadIds)
+            .neq('deal_stage', 'Closed Won') // Safety check
+            .neq('deal_stage', 'Closed Lost') // Safety check
+
+          if (leadsError) {
+            console.error('Error updating holder leads to Site Visit:', leadsError)
+          } else {
+            // Create timeline events for each lead
+            for (const leadId of leadIds) {
+              try {
+                await timelineService.createTimelineEvent({
+                  lead_id: leadId,
+                  event_type: 'status_change',
+                  event_subtype: 'status_updated',
+                  title: 'Unit Sold to Someone Else',
+                  description: `Deal stage changed to Site Visit because unit ${plotData.plot_number} was sold to another customer.`,
+                  metadata: {
+                    old_stage: 'Unknown',
+                    new_stage: 'Site Visit',
+                    reason: 'unit_sold_to_other',
+                    plot_id: plotId,
+                    plot_number: plotData.plot_number
+                  },
+                  priority: 'normal',
+                  is_private: false
+                })
+              } catch (e) {
+                console.error(`Error creating timeline event for lead ${leadId}:`, e)
+              }
+            }
+          }
+        }
       }
 
       // Create timeline events for significant changes (Skip for administrators)

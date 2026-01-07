@@ -114,6 +114,7 @@ export interface UpdatePlotData {
   dimension_unit?: string
   price?: number
   updated_at?: string
+  exclude_lead_id?: string
 }
 
 // Block form data interfaces
