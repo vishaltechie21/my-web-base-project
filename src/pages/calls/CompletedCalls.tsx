@@ -5,6 +5,7 @@ import { useProfile } from '../../hooks/useProfile';
 import { useAuth } from '../../components/layout/auth-context';
 import { formatCallTime } from '../../utils/timeFormat';
 import { useDebounce } from '../../hooks/useDebounce';
+import { buildPhoneVariants } from '../../utils/phoneUtils';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
@@ -66,13 +67,13 @@ export default function CompletedCalls() {
     leadId: '',
     searchTerm: ''
   });
-  
+
   // Separate state for search input to allow instant UI update
   const [searchInput, setSearchInput] = useState('');
-  
+
   // Debounce the search term so it only updates after user stops typing
   const debouncedSearchTerm = useDebounce(searchInput, 500);
-  
+
   // Update the actual filter when debounced value changes
   useEffect(() => {
     setFilters(prev => {
@@ -80,9 +81,9 @@ export default function CompletedCalls() {
       return { ...prev, searchTerm: debouncedSearchTerm };
     });
     setCurrentPage(1);
-     
+
   }, [debouncedSearchTerm]);
-  
+
   const [callLimit, setCallLimit] = useState(5);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCallsCount, setTotalCallsCount] = useState(0);
@@ -104,7 +105,7 @@ export default function CompletedCalls() {
       return;
     }
 
-    if (user?.organization_token) {
+    if (user?.organization_token || user?.organization_token_inherited) {
       loadCompletedCalls();
     } else {
       setError('Organization token not found');
@@ -121,10 +122,10 @@ export default function CompletedCalls() {
 
   // Reload data whenever filters change
   useEffect(() => {
-    if (user?.organization_token && isAuthenticated && !loading) {
+    if ((user?.organization_token || user?.organization_token_inherited) && isAuthenticated && !loading) {
       loadCompletedCalls();
     }
-  }, [filters, callLimit, currentPage, user?.organization_token, isAuthenticated, zohoFilters]);
+  }, [filters, callLimit, currentPage, user?.organization_token, user?.organization_token_inherited, isAuthenticated, zohoFilters]);
 
   const loadAgents = async () => {
     try {
@@ -186,8 +187,22 @@ export default function CompletedCalls() {
 
       // Role-based visibility
       if (user?.role === 'agent') {
-        // Agent: only their own calls
-        query = query.eq('agent_id', user.id);
+        // Agent: Show only calls where their phone number (in any common format)
+        // matches caller_number or called_number, OR agent_id matches.
+        const variants = user.phone ? buildPhoneVariants(user.phone) : [];
+
+        if (variants.length > 0) {
+          const orParts: string[] = [];
+          variants.forEach((v) => {
+            orParts.push(`caller_number.ilike.%${v}%`);
+            orParts.push(`called_number.ilike.%${v}%`);
+          });
+          orParts.push(`agent_id.eq.${user.id}`);
+          query = query.or(orParts.join(','));
+        } else {
+          // If no phone, only show calls where agent_id matches
+          query = query.eq('agent_id', user.id);
+        }
       } else if (user?.role === 'manager') {
         // Manager: calls from agents under this manager
         const { data: teamAgents } = await supabase
@@ -404,7 +419,7 @@ export default function CompletedCalls() {
 
   const activeFilterDetails = useMemo(() => {
     const filterDetails: FilterDetail[] = [];
-    
+
     // Add search term if active
     if (filters.searchTerm && filters.searchTerm.trim()) {
       filterDetails.push({
@@ -412,7 +427,7 @@ export default function CompletedCalls() {
         subFilters: [filters.searchTerm.trim()],
       });
     }
-    
+
     // Add call type filter if not 'all'
     if (filters.callType !== 'all') {
       filterDetails.push({
@@ -420,7 +435,7 @@ export default function CompletedCalls() {
         subFilters: [filters.callType],
       });
     }
-    
+
     // Add agent filter if active
     if (filters.agentId) {
       filterDetails.push({
@@ -428,7 +443,7 @@ export default function CompletedCalls() {
         subFilters: [filters.agentId],
       });
     }
-    
+
     // Add lead filter if active
     if (filters.leadId) {
       filterDetails.push({
@@ -436,13 +451,13 @@ export default function CompletedCalls() {
         subFilters: [filters.leadId],
       });
     }
-    
+
     // Add Zoho filter details with sub-filters
     if (zohoFilters && zohoFilters.fieldFilters) {
       zohoFilters.fieldFilters.forEach((f: FieldFilter) => {
         let isActive = false;
         let subFilters: string[] = [];
-        
+
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0;
           if (isActive) {
@@ -476,7 +491,7 @@ export default function CompletedCalls() {
             subFilters = [f.value];
           }
         }
-        
+
         if (isActive) {
           filterDetails.push({
             name: f.label,
@@ -486,7 +501,7 @@ export default function CompletedCalls() {
         }
       });
     }
-    
+
     return filterDetails;
   }, [filters.searchTerm, filters.callType, filters.agentId, filters.leadId, zohoFilters]);
 
@@ -526,7 +541,7 @@ export default function CompletedCalls() {
     <div className="flex h-screen overflow-hidden">
       {/* Zoho-Style Filter Sidebar */}
       {showZohoFilters && (
-        <div 
+        <div
           className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-r-lg mr-5 transition-all duration-300 relative`}
           onMouseEnter={() => setIsFilterHovered(true)}
           onMouseLeave={() => setIsFilterHovered(false)}
@@ -628,7 +643,7 @@ export default function CompletedCalls() {
                         </span>
                       </div>
                     </div>
-                    
+
                     {/* Detailed Filter Information */}
                     {activeFilterDetails.length > 0 && (
                       <div className="ml-11 mt-2 space-y-2">
@@ -638,11 +653,10 @@ export default function CompletedCalls() {
                               <span className="text-primary font-semibold text-xs flex-shrink-0">
                                 {filter.name}
                                 {filter.operator && (
-                                  <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${
-                                    filter.operator === 'include' 
-                                      ? 'bg-success/20 text-success-dark' 
-                                      : 'bg-error/20 text-error-dark'
-                                  }`}>
+                                  <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${filter.operator === 'include'
+                                    ? 'bg-success/20 text-success-dark'
+                                    : 'bg-error/20 text-error-dark'
+                                    }`}>
                                     {filter.operator === 'include' ? 'Include' : 'Exclude'}
                                   </span>
                                 )}
@@ -650,7 +664,7 @@ export default function CompletedCalls() {
                               {filter.subFilters && filter.subFilters.length > 0 && (
                                 <div className="flex flex-wrap gap-1.5 flex-1">
                                   {filter.subFilters.map((subFilter, subIndex) => (
-                                    <span 
+                                    <span
                                       key={subIndex}
                                       className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
                                     >

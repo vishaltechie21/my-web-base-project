@@ -4,6 +4,7 @@ import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { useAuth } from '../../components/layout/auth-context';
 import { formatCallTime } from '../../utils/timeFormat';
+import { buildPhoneVariants } from '../../utils/phoneUtils';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
@@ -67,7 +68,7 @@ export default function MissedCalls() {
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null);
   const [isFilterCollapsed, setIsFilterCollapsed] = useState(false);
   const [isFilterHovered, setIsFilterHovered] = useState(false);
-  
+
   // Local search input state (doesn't trigger fetch)
   const [searchInput, setSearchInput] = useState('');
 
@@ -82,7 +83,7 @@ export default function MissedCalls() {
       return;
     }
 
-    if (user?.organization_token) {
+    if (user?.organization_token || user?.organization_token_inherited) {
       loadMissedCalls();
     } else {
       setError('Organization token not found');
@@ -92,10 +93,10 @@ export default function MissedCalls() {
 
   // Reload data whenever filters change
   useEffect(() => {
-    if (user?.organization_token && isAuthenticated) {
+    if ((user?.organization_token || user?.organization_token_inherited) && isAuthenticated) {
       loadMissedCalls();
     }
-  }, [filters, callLimit, currentPage, user?.organization_token, isAuthenticated, zohoFilters]);
+  }, [filters, callLimit, currentPage, user?.organization_token, user?.organization_token_inherited, isAuthenticated, zohoFilters]);
 
   const loadMissedCalls = async () => {
     try {
@@ -113,8 +114,22 @@ export default function MissedCalls() {
 
       // Role-based visibility
       if (user?.role === 'agent') {
-        // Agent: only their own calls
-        query = query.eq('agent_id', user.id);
+        // Agent: Show only calls where their phone number (in any common format)
+        // matches caller_number or called_number, OR agent_id matches.
+        const variants = user.phone ? buildPhoneVariants(user.phone) : [];
+
+        if (variants.length > 0) {
+          const orParts: string[] = [];
+          variants.forEach((v) => {
+            orParts.push(`caller_number.ilike.%${v}%`);
+            orParts.push(`called_number.ilike.%${v}%`);
+          });
+          orParts.push(`agent_id.eq.${user.id}`);
+          query = query.or(orParts.join(','));
+        } else {
+          // If no phone, only show calls where agent_id matches
+          query = query.eq('agent_id', user.id);
+        }
       } else if (user?.role === 'manager') {
         // Manager: calls from agents under this manager
         const { data: teamAgents } = await supabase
@@ -169,7 +184,7 @@ export default function MissedCalls() {
           if (filter.id === 'call_type' && filter.operator === 'include' && Array.isArray(filter.value) && filter.value.length > 0) {
             query = query.in('call_type', filter.value);
           }
-          
+
           // Caller number filter (text) - handle both include and exclude
           else if (filter.id === 'caller_number' && typeof filter.value === 'string' && filter.value) {
             if (filter.operator === 'exclude') {
@@ -178,7 +193,7 @@ export default function MissedCalls() {
               query = query.ilike('caller_number', `%${filter.value}%`);
             }
           }
-          
+
           // Called number filter (text) - handle both include and exclude
           else if (filter.id === 'called_number' && typeof filter.value === 'string' && filter.value) {
             if (filter.operator === 'exclude') {
@@ -187,7 +202,7 @@ export default function MissedCalls() {
               query = query.ilike('called_number', `%${filter.value}%`);
             }
           }
-          
+
           // Date range filter - handle both include and exclude
           else if (filter.id === 'date_range' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
             if (filter.operator === 'exclude') {
@@ -359,7 +374,7 @@ export default function MissedCalls() {
 
   const activeFilterDetails = useMemo(() => {
     const filterDetails: FilterDetail[] = [];
-    
+
     // Add search term if active
     if (filters.searchTerm && filters.searchTerm.trim()) {
       filterDetails.push({
@@ -367,7 +382,7 @@ export default function MissedCalls() {
         subFilters: [filters.searchTerm.trim()],
       });
     }
-    
+
     // Add call type filter if not 'all'
     if (filters.callType !== 'all') {
       filterDetails.push({
@@ -375,7 +390,7 @@ export default function MissedCalls() {
         subFilters: [filters.callType],
       });
     }
-    
+
     // Add agent filter if active
     if (filters.agentId) {
       filterDetails.push({
@@ -383,7 +398,7 @@ export default function MissedCalls() {
         subFilters: [filters.agentId],
       });
     }
-    
+
     // Add lead filter if active
     if (filters.leadId) {
       filterDetails.push({
@@ -391,13 +406,13 @@ export default function MissedCalls() {
         subFilters: [filters.leadId],
       });
     }
-    
+
     // Add Zoho filter details with sub-filters
     if (zohoFilters && zohoFilters.fieldFilters) {
       zohoFilters.fieldFilters.forEach((f: FieldFilter) => {
         let isActive = false;
         let subFilters: string[] = [];
-        
+
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0;
           if (isActive) {
@@ -431,7 +446,7 @@ export default function MissedCalls() {
             subFilters = [f.value];
           }
         }
-        
+
         if (isActive) {
           filterDetails.push({
             name: f.label,
@@ -441,7 +456,7 @@ export default function MissedCalls() {
         }
       });
     }
-    
+
     return filterDetails;
   }, [filters.searchTerm, filters.callType, filters.agentId, filters.leadId, zohoFilters]);
 
@@ -481,7 +496,7 @@ export default function MissedCalls() {
     <div className="flex h-screen overflow-hidden">
       {/* Zoho-Style Filter Sidebar */}
       {showZohoFilters && (
-        <div 
+        <div
           className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-r-lg mr-5 transition-all duration-300 relative`}
           onMouseEnter={() => setIsFilterHovered(true)}
           onMouseLeave={() => setIsFilterHovered(false)}
@@ -588,7 +603,7 @@ export default function MissedCalls() {
                         </span>
                       </div>
                     </div>
-                    
+
                     {/* Detailed Filter Information */}
                     {activeFilterDetails.length > 0 && (
                       <div className="ml-11 mt-2 space-y-2">
@@ -598,11 +613,10 @@ export default function MissedCalls() {
                               <span className="text-primary font-semibold text-xs flex-shrink-0">
                                 {filter.name}
                                 {filter.operator && (
-                                  <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${
-                                    filter.operator === 'include' 
-                                      ? 'bg-success/20 text-success-dark' 
-                                      : 'bg-error/20 text-error-dark'
-                                  }`}>
+                                  <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${filter.operator === 'include'
+                                    ? 'bg-success/20 text-success-dark'
+                                    : 'bg-error/20 text-error-dark'
+                                    }`}>
                                     {filter.operator === 'include' ? 'Include' : 'Exclude'}
                                   </span>
                                 )}
@@ -610,7 +624,7 @@ export default function MissedCalls() {
                               {filter.subFilters && filter.subFilters.length > 0 && (
                                 <div className="flex flex-wrap gap-1.5 flex-1">
                                   {filter.subFilters.map((subFilter, subIndex) => (
-                                    <span 
+                                    <span
                                       key={subIndex}
                                       className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
                                     >
