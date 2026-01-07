@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import { useProfile } from '../hooks/useProfile'
 import { ProjectService } from '../services/projectService'
+import { ProjectAgentService } from '../services/projectAgentService'
 import type { Plot, CreatePlotData, UpdatePlotData, PlotStatus } from '../types/project'
 import { NumberInput } from './NumberInput'
 import Swal from 'sweetalert2'
@@ -205,51 +206,41 @@ export default function PlotDetailsModal({
   }, [isOpen, hasFormChanges])
 
   useEffect(() => {
-    const fetchOrganizationUsers = async () => {
-      if (!profile) {
+    const fetchProjectAgents = async () => {
+      if (!profile || !projectId) {
         setUserSuggestions([])
         return
       }
-      const urlOrgId = searchParams.get('organization')
-      const organizationScopeId =
-        profile.role === 'organization'
-          ? profile.id
-          : profile.role === 'administrator'
-            ? (urlOrgId || profile.organization_id)
-            : profile.organization_id ?? profile.parent_id
 
       try {
-        if (!organizationScopeId) {
-          setUserSuggestions(profile.name ? [profile.name] : [])
-          return
-        }
-
-        const { data, error } = await supabase
-          .from('users')
-          .select('id, name, role, organization_id')
-          .eq('organization_id', organizationScopeId)
-          .eq('role', 'agent')
-          .order('name', { ascending: true })
-
-        if (error) {
-          throw error
-        }
+        const agents = await ProjectAgentService.getProjectAgentsWithDetails(projectId)
 
         const uniqueNames = new Set<string>()
-        data?.forEach(user => {
-          if (user?.name) {
-            uniqueNames.add(user.name)
+        agents.forEach(agent => {
+          if (agent.users?.name) {
+            uniqueNames.add(agent.users.name)
           }
         })
+
+        // Also add current user if they are an agent and not already in the list
+        if (profile.role === 'agent' && profile.name) {
+          uniqueNames.add(profile.name)
+        }
+
+        // If no agents found, fallback to minimum
+        if (uniqueNames.size === 0 && profile.name) {
+          uniqueNames.add(profile.name)
+        }
+
         setUserSuggestions(Array.from(uniqueNames))
-      } catch (fetchError) {
-        console.error('Error fetching organization users:', fetchError)
+      } catch (error) {
+        console.error('Error fetching project agents:', error)
         setUserSuggestions(profile.name ? [profile.name] : [])
       }
     }
 
-    void fetchOrganizationUsers()
-  }, [profile, searchParams])
+    void fetchProjectAgents()
+  }, [profile, projectId])
 
   // Keep dimension unit aligned with selected plot size unit
   useEffect(() => {
