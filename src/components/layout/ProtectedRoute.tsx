@@ -1,20 +1,58 @@
+import { useEffect, useState } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useAuth } from './auth-context'
+import { useProfile } from '../../hooks/useProfile'
+import { supabase } from '../../../supabase/lib/supabase'
+import Loader from '../Loader'
 
 export function ProtectedRoute({ children }: { children: React.ReactNode }) {
   const { isAuthenticated, loading } = useAuth()
+  const { data: profile, loading: profileLoading } = useProfile()
+  const [checkingOrg, setCheckingOrg] = useState(false)
+  const [orgSuspended, setOrgSuspended] = useState(false)
 
-  if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-neutral-50">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-error mx-auto mb-4"></div>
-          <p className="text-neutral-600">Loading...</p>
-        </div>
-      </div>
-    )
+  // Check organization status for managers and agents
+  useEffect(() => {
+    async function checkOrganizationStatus() {
+      if (!profile || profileLoading) {
+        return
+      }
+
+      // Only check for managers and agents
+      if ((profile.role === 'manager' || profile.role === 'agent') && profile.organization_id) {
+        setCheckingOrg(true)
+        try {
+          const { data: orgData, error: orgError } = await supabase
+            .from('users')
+            .select('status')
+            .eq('id', profile.organization_id)
+            .eq('role', 'organization')
+            .single()
+
+          if (!orgError && orgData && orgData.status === 'suspended') {
+            setOrgSuspended(true)
+            // Clear session and redirect to login
+            localStorage.removeItem('user_session')
+            window.dispatchEvent(new CustomEvent('sessionUpdated'))
+          }
+        } catch (error) {
+          console.error('Error checking organization status:', error)
+        } finally {
+          setCheckingOrg(false)
+        }
+      }
+    }
+
+    checkOrganizationStatus()
+  }, [profile, profileLoading])
+
+  if (loading || profileLoading || checkingOrg) {
+    return <Loader label="Loading session..." fullScreen />
   }
 
-  if (!isAuthenticated) return <Navigate to="/login" replace />
+  if (!isAuthenticated || orgSuspended) {
+    return <Navigate to="/login" replace />
+  }
+
   return <>{children}</>
 }

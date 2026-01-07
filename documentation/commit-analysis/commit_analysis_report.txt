@@ -1,0 +1,365 @@
+==================================================================================
+SECTION 1: COMMIT COUNT BY AUTHOR (All Variations)
+==================================================================================
+
+   355	Anish Pandey <anishpandey4576@gmail.com>
+   196	RitikNotiyal <notiyalritik402@gmail.com>
+   168	Lucky-gameChanger <ajay@rushclickmedia.com>
+   166	Priya saini <priya.rushclickmedia@gmail.com>
+   148	hrrushclick-boop <hr.rushclick@gmail.com>
+   118	Lucky-gameChanger <ajay@ruskclickmedia.com>
+    87	vishaltechie21 <developervishal8@gmail.com>
+    81	Priya saini <priyasaini.5694@gmail.com>
+    33	Ajay Khati <ajay@rushclickmedia.com>
+    30	Ritik Notiyal <notiyalritik402@gmail.com>
+    26	Anish Kumar Pandey <anishpandey4576@gmail.com>
+    25	aNquest <hr.rushclick@gmail.com>
+    24	ajaykhatidev <ajay@rushclickmedia.com>
+    17	Amanindia25 <amankumarsinghindia2004@gmail.com>
+     9	Ajay_Khati_Dev <ajaykhati532@gmail.com>
+     9	shubhamyadav0533-commits <shubhamyadav0533@gmail.com>
+     6	lj <lj@ljs-MacBook-Pro.local>
+     3	priyarushclickmedia-boop <priya.rushclickmedia@gmail.com>
+     2	Amit Verma <root.avanti@gmail.com>
+     1	aNquest-Media <hr.rushclick@gmail.com>
+
+
+==================================================================================
+SECTION 2: LINES OF CODE BY AUTHOR NAME VARIATIONS
+==================================================================================
+
+Format: Author Name | Email | Lines Added | Lines Removed | Net Lines
+----------------------------------------------------------------------------------
+Lucky-gameChanger              | ajay@rushclickmedia.com                  | Added:    40414 | Removed:    22893 | Net:    17521
+RitikNotiyal                   | notiyalritik402@gmail.com                | Added:    32662 | Removed:     7656 | Net:    25006
+Amanindia25                    | amankumarsinghindia2004@gmail.com        | Added:     3849 | Removed:     3074 | Net:      775
+vishaltechie21                 | developervishal8@gmail.com               | Added:    15492 | Removed:     2661 | Net:    12831
+ajaykhatidev                   | ajay@rushclickmedia.com                  | Added:    11451 | Removed:     2476 | Net:     8975
+shubhamyadav0533-commits       | shubhamyadav0533@gmail.com               | Added:     1693 | Removed:      218 | Net:     1475
+lj                             | lj@ljs-MacBook-Pro.local                 | Added:     1864 | Removed:      209 | Net:     1655
+Ajay_Khati_Dev                 | ajaykhati532@gmail.com                   | Added:      282 | Removed:      184 | Net:       98
+priyarushclickmedia-boop       | priya.rushclickmedia@gmail.com           | Added:       64 | Removed:       43 | Net:       21
+aNquest                        | hr.rushclick@gmail.com                   | Added:        5 | Removed:        5 | Net:        0
+Ritik Notiyal                  | notiyalritik402@gmail.com                | Added:     6395 | Removed:      759 | Net:     5636
+Priya saini                    | priyasaini.5694@gmail.com                | Added:    21961 | Removed:     7882 | Net:    14079
+Priya saini                    | priya.rushclickmedia@gmail.com           | Added:    21961 | Removed:     7882 | Net:    14079
+hrrushclick-boop               | hr.rushclick@gmail.com                   | Added:        0 | Removed:        0 | Net:        0
+Anish Pandey                   | anishpandey4576@gmail.com                | Added:    85480 | Removed:    33629 | Net:    51851
+Anish Kumar Pandey             | anishpandey4576@gmail.com                | Added:        0 | Removed:        0 | Net:        0
+Amit Verma                     | root.avanti@gmail.com                    | Added:     1742 | Removed:       74 | Net:     1668
+Ajay Khati                     | ajay@rushclickmedia.com                  | Added:     7423 | Removed:     2440 | Net:     4983
+
+
+==================================================================================
+SECTION 3: LINES OF CODE AGGREGATED BY EMAIL ADDRESS
+==================================================================================
+
+Format: Primary Name | Email | Lines Added | Lines Removed | Net Lines
+----------------------------------------------------------------------------------
+Lucky-gameChanger              | ajay@ruskclickmedia.com                  | Added:    27648 | Removed:    19925 | Net:     7723
+Amanindia25                    | amankumarsinghindia2004@gmail.com        | Added:     3849 | Removed:     3074 | Net:      775
+vishaltechie21                 | developervishal8@gmail.com               | Added:    15492 | Removed:     2661 | Net:    12831
+shubhamyadav0533-commits       | shubhamyadav0533@gmail.com               | Added:     1693 | Removed:      218 | Net:     1475
+lj                             | lj@ljs-MacBook-Pro.local                 | Added:     1864 | Removed:      209 | Net:     1655
+Ajay_Khati_Dev                 | ajaykhati532@gmail.com                   | Added:      282 | Removed:      184 | Net:       98
+aNquest                        | hr.rushclick@gmail.com                   | Added:        5 | Removed:        5 | Net:        0
+Ritik Notiyal                  | notiyalritik402@gmail.com                | Added:    39057 | Removed:     8415 | Net:    30642
+Priya saini                    | priyasaini.5694@gmail.com                | Added:     6957 | Removed:     1807 | Net:     5150
+Priya saini                    | priya.rushclickmedia@gmail.com           | Added:    15068 | Removed:     6118 | Net:     8950
+Anish Kumar Pandey             | anishpandey4576@gmail.com                | Added:    85480 | Removed:    33629 | Net:    51851
+Amit Verma                     | root.avanti@gmail.com                    | Added:     1742 | Removed:       74 | Net:     1668
+Ajay Khati                     | ajay@rushclickmedia.com                  | Added:    31640 | Removed:     7884 | Net:    23756
+
+
+==================================================================================
+SECTION 4: DETAILED BREAKDOWN BY EACH AUTHOR VARIATION
+==================================================================================
+
+----------------------------------------------------------------------------------
+Author Name: Ajay Khati
+Email: ajay@rushclickmedia.com
+Total Commits: 33
+  Lines Added:       7423
+  Lines Removed:     2440
+  Net Lines:         4983
+
+----------------------------------------------------------------------------------
+Author Name: Ajay_Khati_Dev
+Email: ajaykhati532@gmail.com
+Total Commits: 8
+  Lines Added:        282
+  Lines Removed:      184
+  Net Lines:           98
+
+----------------------------------------------------------------------------------
+Author Name: ajaykhatidev
+Email: ajay@rushclickmedia.com
+Total Commits: 20
+  Lines Added:      11451
+  Lines Removed:     2476
+  Net Lines:         8975
+
+----------------------------------------------------------------------------------
+Author Name: Amanindia25
+Email: amankumarsinghindia2004@gmail.com
+Total Commits: 6
+  Lines Added:       3849
+  Lines Removed:     3074
+  Net Lines:          775
+
+----------------------------------------------------------------------------------
+Author Name: Amit Verma
+Email: root.avanti@gmail.com
+Total Commits: 2
+  Lines Added:       1742
+  Lines Removed:       74
+  Net Lines:         1668
+
+----------------------------------------------------------------------------------
+Author Name: Anish Kumar Pandey
+Email: anishpandey4576@gmail.com
+Total Commits: 26
+  Lines Added:          0
+  Lines Removed:        0
+  Net Lines:            0
+
+----------------------------------------------------------------------------------
+Author Name: Anish Pandey
+Email: anishpandey4576@gmail.com
+Total Commits: 352
+  Lines Added:      85480
+  Lines Removed:    33629
+  Net Lines:        51851
+
+----------------------------------------------------------------------------------
+Author Name: aNquest
+Email: hr.rushclick@gmail.com
+Total Commits: 24
+  Lines Added:          5
+  Lines Removed:        5
+  Net Lines:            0
+
+----------------------------------------------------------------------------------
+Author Name: hrrushclick-boop
+Email: hr.rushclick@gmail.com
+Total Commits: 144
+  Lines Added:          0
+  Lines Removed:        0
+  Net Lines:            0
+
+----------------------------------------------------------------------------------
+Author Name: lj
+Email: lj@ljs-MacBook-Pro.local
+Total Commits: 6
+  Lines Added:       1864
+  Lines Removed:      209
+  Net Lines:         1655
+
+----------------------------------------------------------------------------------
+Author Name: Lucky-gameChanger
+Email: ajay@rushclickmedia.com
+Total Commits: 244
+  Lines Added:      40414
+  Lines Removed:    22893
+  Net Lines:        17521
+
+----------------------------------------------------------------------------------
+Author Name: Lucky-gameChanger
+Email: ajay@ruskclickmedia.com
+Total Commits: 244
+  Lines Added:      40414
+  Lines Removed:    22893
+  Net Lines:        17521
+
+----------------------------------------------------------------------------------
+Author Name: Priya saini
+Email: priya.rushclickmedia@gmail.com
+Total Commits: 183
+  Lines Added:      21961
+  Lines Removed:     7882
+  Net Lines:        14079
+
+----------------------------------------------------------------------------------
+Author Name: Priya saini
+Email: priyasaini.5694@gmail.com
+Total Commits: 183
+  Lines Added:      21961
+  Lines Removed:     7882
+  Net Lines:        14079
+
+----------------------------------------------------------------------------------
+Author Name: priyarushclickmedia-boop
+Email: priya.rushclickmedia@gmail.com
+Total Commits: 2
+  Lines Added:         64
+  Lines Removed:       43
+  Net Lines:           21
+
+----------------------------------------------------------------------------------
+Author Name: Ritik Notiyal
+Email: notiyalritik402@gmail.com
+Total Commits: 30
+  Lines Added:       6395
+  Lines Removed:      759
+  Net Lines:         5636
+
+----------------------------------------------------------------------------------
+Author Name: RitikNotiyal
+Email: notiyalritik402@gmail.com
+Total Commits: 173
+  Lines Added:      32662
+  Lines Removed:     7656
+  Net Lines:        25006
+
+----------------------------------------------------------------------------------
+Author Name: shubhamyadav0533-commits
+Email: shubhamyadav0533@gmail.com
+Total Commits: 9
+  Lines Added:       1693
+  Lines Removed:      218
+  Net Lines:         1475
+
+----------------------------------------------------------------------------------
+Author Name: vishaltechie21
+Email: developervishal8@gmail.com
+Total Commits: 79
+  Lines Added:      15492
+  Lines Removed:     2661
+  Net Lines:        12831
+
+
+
+==================================================================================
+SECTION 5: COMMIT STATISTICS SUMMARY
+==================================================================================
+
+Total Commits:     1504
+Total Authors:     17 (unique names)
+Total Emails:      13 (unique emails)
+Total Lines Added: 230777
+Total Lines Removed: 84203
+Net Lines:         146574
+
+
+==================================================================================
+SECTION 6: AUTHOR NAME VARIATIONS GROUPED BY EMAIL
+==================================================================================
+
+Email: ajay@rushclickmedia.com
+  Name Variations:
+    - Ajay Khati (33 commits)
+    - ajaykhatidev (20 commits)
+    - Lucky-gameChanger (244 commits)
+
+Email: ajay@ruskclickmedia.com
+  Name Variations:
+    - Lucky-gameChanger (244 commits)
+
+Email: ajaykhati532@gmail.com
+  Name Variations:
+    - Ajay_Khati_Dev (8 commits)
+
+Email: amankumarsinghindia2004@gmail.com
+  Name Variations:
+    - Amanindia25 (6 commits)
+
+Email: anishpandey4576@gmail.com
+  Name Variations:
+    - Anish Kumar Pandey (26 commits)
+    - Anish Pandey (352 commits)
+
+Email: developervishal8@gmail.com
+  Name Variations:
+    - vishaltechie21 (79 commits)
+
+Email: hr.rushclick@gmail.com
+  Name Variations:
+    - aNquest (24 commits)
+    - hrrushclick-boop (144 commits)
+
+Email: lj@ljs-MacBook-Pro.local
+  Name Variations:
+    - lj (6 commits)
+
+Email: notiyalritik402@gmail.com
+  Name Variations:
+    - Ritik Notiyal (30 commits)
+    - RitikNotiyal (173 commits)
+
+Email: priya.rushclickmedia@gmail.com
+  Name Variations:
+    - Priya saini (183 commits)
+    - priyarushclickmedia-boop (2 commits)
+
+Email: priyasaini.5694@gmail.com
+  Name Variations:
+    - Priya saini (183 commits)
+
+Email: root.avanti@gmail.com
+  Name Variations:
+    - Amit Verma (2 commits)
+
+Email: shubhamyadav0533@gmail.com
+  Name Variations:
+    - shubhamyadav0533-commits (9 commits)
+
+
+
+==================================================================================
+SECTION 7: RECENT COMMITS BY AUTHOR (Last 50 commits)
+==================================================================================
+
+dad9fa4 | Anish Pandey | anishpandey4576@gmail.com | 2025-11-29 | Merge branch 'dev' of https://github.com/hrrushclick-boop/RushClick_CRM into hrms/kpi
+8084aa3 | Anish Pandey | anishpandey4576@gmail.com | 2025-11-29 | Update company name references from Maxpine Media Pvt. Ltd. to Maxpine Technologies Pvt. Ltd. in Login, Privacy Policy, and Terms of Service pages.
+4a1fe6e | vishaltechie21 | developervishal8@gmail.com | 2025-11-29 | Merge branch 'dev' of https://github.com/aNquest-Media/RushClick_CRM into hrms/kpi
+f1c8a92 | vishaltechie21 | developervishal8@gmail.com | 2025-11-29 | Add performance routes and service integration
+46cdf09 | vishaltechie21 | developervishal8@gmail.com | 2025-11-29 | Update role permissions in HRMS routes to include 'manager' and 'agent'
+fc4052b | Anish Pandey | anishpandey4576@gmail.com | 2025-11-29 | Correct configuration for the maxpine.
+fdd6b61 | aNquest | hr.rushclick@gmail.com | 2025-11-28 | Merge pull request #241 from aNquest-Media/dev
+0f7d5e4 | Anish Pandey | anishpandey4576@gmail.com | 2025-11-28 | Merge branch 'main' of https://github.com/hrrushclick-boop/RushClick_CRM into dev
+2a09c08 | aNquest | hr.rushclick@gmail.com | 2025-11-28 | Merge pull request #240 from aNquest-Media/maxpine/hrms
+bc2e317 | aNquest | hr.rushclick@gmail.com | 2025-11-28 | Merge pull request #239 from aNquest-Media/feat/inventory-chart
+72a3032 | Anish Pandey | anishpandey4576@gmail.com | 2025-11-28 | update deploy.yml
+90e2c2d | RitikNotiyal | notiyalritik402@gmail.com | 2025-11-28 | Merge branch 'main' of https://github.com/aNquest-Media/RushClick_CRM into feat/inventory-chart
+845e15d | aNquest | hr.rushclick@gmail.com | 2025-11-28 | Merge pull request #238 from aNquest-Media/maxpine/hrms
+6c0ae0b | Anish Pandey | anishpandey4576@gmail.com | 2025-11-28 | Refactor date formatting in HRMS dashboard service
+7add827 | RitikNotiyal | notiyalritik402@gmail.com | 2025-11-28 | Merge branch 'main' of https://github.com/aNquest-Media/RushClick_CRM into feat/inventory-chart
+72ea640 | RitikNotiyal | notiyalritik402@gmail.com | 2025-11-28 | Refactor plot ID handling in UnitReleaseRequestService
+5df8b6f | RitikNotiyal | notiyalritik402@gmail.com | 2025-11-28 | Implement unit release request feature
+e1cff13 | aNquest | hr.rushclick@gmail.com | 2025-11-28 | Merge pull request #237 from aNquest-Media/maxpine/hrms
+e9d4046 | Ajay_Khati_Dev | ajaykhati532@gmail.com | 2025-11-28 | Merge branch 'maxpine/hrms' of https://github.com/aNquest-Media/RushClick_CRM into maxpine/hrms
+e88a532 | Ajay_Khati_Dev | ajaykhati532@gmail.com | 2025-11-28 | Refactor leave request handling to support manager role
+5abf415 | vishaltechie21 | developervishal8@gmail.com | 2025-11-28 | Add HRMS dashboard functionality for different user roles
+c158ce5 | aNquest | hr.rushclick@gmail.com | 2025-11-28 | Merge pull request #236 from aNquest-Media/main2
+b708924 | Anish Pandey | anishpandey4576@gmail.com | 2025-11-28 | feat: add git hooks installation and pre-commit checks
+4f3907b | aNquest | hr.rushclick@gmail.com | 2025-11-28 | Merge pull request #235 from aNquest-Media/main2
+ee7a2c9 | vishaltechie21 | developervishal8@gmail.com | 2025-11-28 | Add status update note column to HRMS tasks
+e9f3180 | vishaltechie21 | developervishal8@gmail.com | 2025-11-28 | Merge branch 'maxpine/hrms' of https://github.com/aNquest-Media/RushClick_CRM into maxpine/hrms
+b599d2b | Anish Pandey | anishpandey4576@gmail.com | 2025-11-28 | refactor: clean up CallHistory and ProjectDetail components
+8d763dd | Amanindia25 | amankumarsinghindia2004@gmail.com | 2025-11-28 | Add phone number support for managers and agents in user management
+497448e | vishaltechie21 | developervishal8@gmail.com | 2025-11-28 | Add status update note functionality to HRMS tasks
+2b70166 | Anish Pandey | anishpandey4576@gmail.com | 2025-11-28 | feat: implement HRMS features and enhance employee management
+14c5d42 | vishaltechie21 | developervishal8@gmail.com | 2025-11-28 | Enhance HRMS functionality by adding HR role management
+521a722 | vishaltechie21 | developervishal8@gmail.com | 2025-11-28 | Add HR role to CRM role enum
+09ce62e | Anish Pandey | anishpandey4576@gmail.com | 2025-11-28 | correct migration order
+5bce9df | Anish Pandey | anishpandey4576@gmail.com | 2025-11-28 | Merge branch 'maxpine-groups' of https://github.com/hrrushclick-boop/RushClick_CRM into maxpine/hrms
+66a7850 | Anish Pandey | anishpandey4576@gmail.com | 2025-11-28 | Enhance HRMS task management by implementing overdue task handling
+3c7147f | Ajay_Khati_Dev | ajaykhati532@gmail.com | 2025-11-28 | Merge branch 'maxpine-groups' of https://github.com/hrrushclick-boop/RushClick_CRM into maxpine-groups
+7d76f6a | Ajay_Khati_Dev | ajaykhati532@gmail.com | 2025-11-28 | Enhance multi-select filter functionality in FilterSlidebar
+5438ea4 | Anish Pandey | anishpandey4576@gmail.com | 2025-11-28 | permision fixes
+eac17f9 | aNquest | hr.rushclick@gmail.com | 2025-11-28 | Merge pull request #232 from aNquest-Media/feat/inventory-chart
+10a93da | RitikNotiyal | notiyalritik402@gmail.com | 2025-11-28 | Update package-lock.json to reflect project name change from rushclick-crm-backend to maxpine-crm-backend and remove unnecessary peer dependencies.
+dfe0d82 | RitikNotiyal | notiyalritik402@gmail.com | 2025-11-28 | Merge branch 'maxpine-groups' of https://github.com/aNquest-Media/RushClick_CRM into feat/inventory-chart
+db4985f | RitikNotiyal | notiyalritik402@gmail.com | 2025-11-28 | Refactor UnitSelectionList to integrate Tooltip component for enhanced unit information display
+aa1922a | aNquest | hr.rushclick@gmail.com | 2025-11-28 | Merge pull request #231 from aNquest-Media/maxpine/hrms
+22dd6ed | Anish Pandey | anishpandey4576@gmail.com | 2025-11-28 | Merge branch 'maxpine/hrms' of https://github.com/hrrushclick-boop/RushClick_CRM into maxpine/hrms
+d29957d | Anish Pandey | anishpandey4576@gmail.com | 2025-11-28 | Add HRMS task management features
+f17f251 | vishaltechie21 | developervishal8@gmail.com | 2025-11-28 | Merge branch 'maxpine/hrms' of https://github.com/aNquest-Media/RushClick_CRM into maxpine/hrms
+a094923 | vishaltechie21 | developervishal8@gmail.com | 2025-11-28 | Refactor HR management and enhance user creation process
+7166ef7 | RitikNotiyal | notiyalritik402@gmail.com | 2025-11-28 | Merge branch 'maxpine-groups' of https://github.com/aNquest-Media/RushClick_CRM into feat/inventory-chart
+b368e9c | RitikNotiyal | notiyalritik402@gmail.com | 2025-11-28 | Enhance unit management features and UI components
+7ae8290 | Amanindia25 | amankumarsinghindia2004@gmail.com | 2025-11-28 | Refactor time slot generation in DealSiteVisitModal and LeadProfileOverview
+
+==================================================================================
+END OF REPORT
+==================================================================================

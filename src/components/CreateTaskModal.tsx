@@ -6,6 +6,7 @@ import type { TaskType, TaskPriority, CreateTaskData } from '../types/timeline'
 import Swal from 'sweetalert2'
 import { useUnsavedChangesPrompt } from '../hooks/useUnsavedChangesPrompt'
 import { useNavigationGuard } from '../hooks/useNavigationGuard'
+import { validateInputLength, MAX_TITLE_LENGTH, MAX_GENERAL_TEXT_LENGTH } from '../utils/inputSanitizers'
 
 interface CreateTaskModalProps {
   isOpen: boolean
@@ -32,9 +33,6 @@ export default function CreateTaskModal({
   const [selectedTaskType, setSelectedTaskType] = useState<TaskType | null>(initialTaskType || null)
   const [isSubmitting, setIsSubmitting] = useState(false)
   const guardMessage = 'Please save or cancel the task before leaving this page.'
-
-  const shouldGuardNavigation =
-    Boolean(asPage && isOpen && profile?.role === 'agent' && step === 'form')
 
   const formRef = useRef<HTMLFormElement | null>(null)
   const pendingNavigationRef = useRef<{ to: To | number; options?: NavigateOptions } | null>(null)
@@ -89,7 +87,7 @@ export default function CreateTaskModal({
   const [formData, setFormData] = useState({
     task_subject: '',
     description: '',
-    task_priority: 'normal' as TaskPriority,
+    task_priority: '' as TaskPriority,
     meeting_date: '',
     meeting_time: '',
     due_date: '',
@@ -99,6 +97,37 @@ export default function CreateTaskModal({
   // Validation errors
   const [validationError, setValidationError] = useState<string | null>(null)
   const [taskSubjectError, setTaskSubjectError] = useState<string | null>(null)
+  const [descriptionError, setDescriptionError] = useState<string | null>(null)
+  const [meetingDateError, setMeetingDateError] = useState<string | null>(null)
+  const [meetingTimeError, setMeetingTimeError] = useState<string | null>(null)
+  const [dueDateError, setDueDateError] = useState<string | null>(null)
+  const [dueTimeError, setDueTimeError] = useState<string | null>(null)
+  const [taskPriorityError, setTaskPriorityError] = useState<string | null>(null)
+  
+  // Real-time current time state that updates every minute to keep time options fresh
+  const [currentTime, setCurrentTime] = useState(new Date())
+
+  // Update current time every minute to keep time options fresh
+  useEffect(() => {
+    const interval = setInterval(() => {
+      setCurrentTime(new Date())
+    }, 60000) // Update every minute
+
+    return () => clearInterval(interval)
+  }, [])
+
+  // Check if form has any input data
+  const hasFormData = Boolean(
+    formData.task_subject.trim() ||
+    formData.description.trim() ||
+    formData.meeting_date ||
+    formData.meeting_time ||
+    formData.due_date ||
+    formData.due_time
+  )
+
+  const shouldGuardNavigation =
+    Boolean(asPage && isOpen && step === 'form' && hasFormData && !isSubmitting)
 
   // Get today's date in YYYY-MM-DD format for min attribute
   const getTodayDate = () => {
@@ -115,6 +144,46 @@ export default function CreateTaskModal({
     const hours = String(now.getHours()).padStart(2, '0')
     const minutes = String(now.getMinutes()).padStart(2, '0')
     return `${hours}:${minutes}`
+  }
+
+  // Get minimum time (current time + 32 minutes) in HH:MM format
+  // Uses currentTime state to ensure real-time updates
+  const getMinimumTime = () => {
+    const now = currentTime
+    const minTime = new Date(now.getTime() + 32 * 60 * 1000) // Add 32 minutes
+    const hours = String(minTime.getHours()).padStart(2, '0')
+    const minutes = String(minTime.getMinutes()).padStart(2, '0')
+    return { hours: minTime.getHours(), minutes: minTime.getMinutes(), timeString: `${hours}:${minutes}` }
+  }
+  
+  // Get valid minutes for a given hour - shows minutes starting from 32 minutes from now
+  // Uses currentTime state for real-time updates
+  // The first option (32 minutes) will be accepted by validation
+  const getValidMinutes = (selectedHour: number, isToday: boolean, dateStr?: string) => {
+    // If it's not today (future date), all minutes are valid
+    if (!isToday) {
+      return Array.from({ length: 60 }, (_, i) => i)
+    }
+    
+    // For today (or when no date is selected, assume today), apply 32-minute minimum
+    const now = currentTime
+    const minTime32 = new Date(now.getTime() + 32 * 60 * 1000) // 32 minutes from now
+    const minHour = minTime32.getHours()
+    const minMinute = minTime32.getMinutes()
+    
+    // If selected hour is before minimum hour, no valid minutes
+    if (selectedHour < minHour) {
+      return []
+    }
+    
+    // If selected hour is after minimum hour, all minutes are valid
+    if (selectedHour > minHour) {
+      return Array.from({ length: 60 }, (_, i) => i)
+    }
+    
+    // If selected hour equals minimum hour, show minutes >= minMinute (32 minutes from now)
+    // This ensures the first option shown is always valid and accepted
+    return Array.from({ length: 60 - minMinute }, (_, i) => i + minMinute)
   }
 
   // Check if the selected due date is today
@@ -149,7 +218,7 @@ export default function CreateTaskModal({
       setFormData({
         task_subject: '',
         description: '',
-        task_priority: 'normal',
+        task_priority: '' as TaskPriority,
         meeting_date: '',
         meeting_time: '',
         due_date: '',
@@ -157,14 +226,19 @@ export default function CreateTaskModal({
       })
       setValidationError(null)
       setTaskSubjectError(null)
+      setDescriptionError(null)
+      setMeetingDateError(null)
+      setMeetingTimeError(null)
+      setDueDateError(null)
+      setDueTimeError(null)
     }
   }, [isOpen, asPage])
 
   useUnsavedChangesPrompt({
     active: shouldGuardNavigation,
-    message: guardMessage,
+    message: 'You have unsaved changes. What would you like to do?',
     confirmText: 'Save Task',
-    denyText: 'Discard Task',
+    denyText: 'Discard Changes',
     cancelText: 'Cancel',
     icon: 'warning',
     onConfirm: async (to, options) => {
@@ -176,11 +250,50 @@ export default function CreateTaskModal({
       return false
     },
     onDeny: async (to, options) => {
+      // Reset form
+      setFormData({
+        task_subject: '',
+        description: '',
+        task_priority: '' as TaskPriority,
+        meeting_date: '',
+        meeting_time: '',
+        due_date: '',
+        due_time: ''
+      })
+      setTaskSubjectError(null)
+      setDescriptionError(null)
+      setValidationError(null)
+      setMeetingDateError(null)
+      setMeetingTimeError(null)
+      setDueDateError(null)
+      setDueTimeError(null)
+      setTaskPriorityError(null)
       pendingNavigationRef.current = null
-      releaseAndNavigate(to, options)
+      
+      //  Navigate to task type selection page (2 steps back from form)
+      // User wants both browser back and page back to go 2 steps back (same place)
+      const targetPath = `/activities/new?leadId=${leadId}`
+     
+      // Navigate to task type page and replace current history entry
+      navigate(targetPath, { replace: true, ...options })
+
+
+
+      // so window.history.back() stays at task type page.
+      if (to === -1) {
+        // Use setTimeout to ensure navigation completes first
+        setTimeout(() => {
+          // Push task type page again so window.history.back() from here stays at task type page
+          window.history.pushState({ fromDiscard: true }, '', targetPath)
+        }, 50)
+      }
+
       return false
-    }
+    },
+    beforeUnload: true
   })
+
+  // Remove this useEffect - useUnsavedChangesPrompt handles the event dispatching
 
   // Handle escape key (only for modal, not page)
   useEffect(() => {
@@ -203,6 +316,9 @@ export default function CreateTaskModal({
     }
   }, [isOpen, onClose, asPage])
 
+  const handleTimeFocus = (e: any) => {
+    e.currentTarget.scrollIntoView({ block: 'center', behavior: 'smooth' })
+  }
   const taskTypes = [
     {
       type: 'call' as TaskType,
@@ -238,26 +354,76 @@ export default function CreateTaskModal({
   }
 
   const handleInputChange = (field: string, value: string) => {
-    // Clear validation error when user changes input
+    // Clear validation errors when user changes input
     if (validationError) {
       setValidationError(null)
     }
+    // Clear field-specific errors when user changes input
+    if (field === 'task_subject' && taskSubjectError) {
+      setTaskSubjectError(null)
+    }
+    if (field === 'description' && descriptionError) {
+      setDescriptionError(null)
+    }
+    if (field === 'meeting_date' && meetingDateError) {
+      setMeetingDateError(null)
+    }
+    if (field === 'meeting_time' && meetingTimeError) {
+      setMeetingTimeError(null)
+    }
+    if (field === 'due_date' && dueDateError) {
+      setDueDateError(null)
+    }
+    if (field === 'due_time' && dueTimeError) {
+      setDueTimeError(null)
+    }
+    if (field === 'task_priority' && taskPriorityError) {
+      setTaskPriorityError(null)
+    }
 
+    let sanitizedValue = value
+
+    // Sanitize task_subject: allow alphanumeric, spaces, and common punctuation
     if (field === 'task_subject') {
-      if (!value.trim()) {
+      sanitizedValue = value.replace(/[^A-Za-z0-9\s\-_.,!?()]/g, '')
+      // Limit to max length
+      if (sanitizedValue.length > MAX_TITLE_LENGTH) {
+        sanitizedValue = sanitizedValue.slice(0, MAX_TITLE_LENGTH)
+      }
+      
+      // Validate
+      if (!sanitizedValue.trim()) {
         setTaskSubjectError(null)
-      } else if (!TASK_SUBJECT_ALPHA_REGEX.test(value)) {
+      } else if (!TASK_SUBJECT_ALPHA_REGEX.test(sanitizedValue)) {
         setTaskSubjectError('Task subject must include at least one alphabetic character.')
       } else {
-        setTaskSubjectError(null)
+        // Check character limit
+        const lengthError = validateInputLength(sanitizedValue, 'title', MAX_TITLE_LENGTH)
+        setTaskSubjectError(lengthError)
       }
     }
+    
+    // Sanitize description: allow alphanumeric, spaces, and common punctuation
+    if (field === 'description') {
+      sanitizedValue = value.replace(/[^A-Za-z0-9\s\-_.,!?()\n]/g, '')
+      // Limit to max length
+      if (sanitizedValue.length > MAX_GENERAL_TEXT_LENGTH) {
+        sanitizedValue = sanitizedValue.slice(0, MAX_GENERAL_TEXT_LENGTH)
+      }
+      
+      // Validate character limit
+      const lengthError = validateInputLength(sanitizedValue, 'text', MAX_GENERAL_TEXT_LENGTH)
+      setDescriptionError(lengthError)
+    }
+    
+    // Use sanitized value for updates
+    const finalValue = field === 'task_subject' || field === 'description' ? sanitizedValue : value
 
     // Auto-sync due date/time with meeting date/time for meeting tasks
     if (selectedTaskType === 'meeting') {
       if (field === 'meeting_date') {
         // Validate meeting date first
-        const selectedDate = new Date(value)
+        const selectedDate = new Date(finalValue)
         const today = new Date()
         today.setHours(0, 0, 0, 0)
         selectedDate.setHours(0, 0, 0, 0)
@@ -273,50 +439,98 @@ export default function CreateTaskModal({
           const meetingDateTime = new Date(selectedDate)
           meetingDateTime.setHours(hours, minutes, 0, 0)
           const now = new Date()
+          
+          // Only apply 32-minute minimum if the selected date is today
+          const isToday = isMeetingTodaySelected()
+          if (isToday) {
+            const minTime = new Date(currentTime.getTime() + 32 * 60 * 1000) // Current time + 32 minutes
+            // Round to nearest minute to avoid millisecond precision issues
+            minTime.setSeconds(0, 0)
+            meetingDateTime.setSeconds(0, 0)
 
-          if (meetingDateTime < now) {
-            setValidationError('Meeting date and time cannot be in the past. Please select a future date and time.')
-            return
+            if (meetingDateTime < minTime) {
+              setMeetingTimeError('Meeting time must be at least 30 minutes from now.')
+              setValidationError('Meeting time must be at least 30 minutes from now.')
+              return
+            }
+          } else {
+            // For future dates, just check it's not in the past
+            if (meetingDateTime < now) {
+              setMeetingTimeError('Meeting time cannot be in the past.')
+              setValidationError('Meeting time cannot be in the past.')
+              return
+            }
           }
         }
 
         // Auto-sync due date to match meeting date
         setFormData(prev => ({
           ...prev,
-          meeting_date: value,
-          due_date: value
+          meeting_date: finalValue,
+          due_date: finalValue
         }))
         return
       }
 
       if (field === 'meeting_time') {
-        // Validate meeting time first
-        if (formData.meeting_date) {
-          const [hours, minutes] = value.split(':').map(Number)
-          const meetingDate = new Date(formData.meeting_date)
-          const meetingDateTime = new Date(meetingDate)
-          meetingDateTime.setHours(hours, minutes, 0, 0)
-          const now = new Date()
+        const [hours, minutes] = finalValue.split(':').map(Number)
+        const baseDate = formData.meeting_date ? new Date(formData.meeting_date) : new Date()
+        const meetingDateTime = new Date(baseDate)
+        meetingDateTime.setHours(hours, minutes, 0, 0)
+        const now = new Date()
+        
+        // Only apply 32-minute minimum if the selected date is today
+        const isToday = isMeetingTodaySelected() || (!formData.meeting_date)
+        if (isToday) {
+          const minTime = new Date(currentTime.getTime() + 32 * 60 * 1000) // Current time + 32 minutes
+          // Round to nearest minute to avoid millisecond precision issues
+          minTime.setSeconds(0, 0)
+          meetingDateTime.setSeconds(0, 0)
 
+          // Check if selected time is at least 32 minutes in the future
+          if (meetingDateTime < minTime) {
+            const minTimeObj = getMinimumTime()
+            const safeValue = minTimeObj.timeString
+            setMeetingTimeError('Meeting time must be at least 30 minutes from now.')
+            setValidationError(null)
+            setFormData(prev => ({
+              ...prev,
+              meeting_time: safeValue,
+              due_time: safeValue
+            }))
+            return
+          }
+        } else {
+          // For future dates, just check it's not in the past
           if (meetingDateTime < now) {
-            setValidationError('Meeting date and time cannot be in the past. Please select a future date and time.')
+            const minTimeObj = getMinimumTime()
+            const safeValue = minTimeObj.timeString
+            setMeetingTimeError('Meeting time cannot be in the past.')
+            setValidationError(null)
+            setFormData(prev => ({
+              ...prev,
+              meeting_time: safeValue,
+              due_time: safeValue
+            }))
             return
           }
         }
 
-        // Auto-sync due time to match meeting time
+        setMeetingTimeError(null)
+        setValidationError(null)
+
         setFormData(prev => ({
           ...prev,
-          meeting_time: value,
-          due_time: value
+          meeting_time: finalValue,
+          due_time: finalValue
         }))
         return
       }
     }
 
     // Validate due date if being set (for non-meeting tasks)
-    if (field === 'due_date' && value) {
-      const selectedDate = new Date(value)
+    if (field === 'due_date' && finalValue) {
+      const selectedDate = new Date(finalValue)
       const today = new Date()
       today.setHours(0, 0, 0, 0)
       selectedDate.setHours(0, 0, 0, 0)
@@ -340,23 +554,67 @@ export default function CreateTaskModal({
       }
     }
 
-    // Validate due time if being set and due_date exists (for non-meeting tasks)
-    if (field === 'due_time' && value && formData.due_date) {
-      const [hours, minutes] = value.split(':').map(Number)
-      const dueDate = new Date(formData.due_date)
-      const dueDateTime = new Date(dueDate)
-      dueDateTime.setHours(hours, minutes, 0, 0)
-      const now = new Date()
-
-      if (dueDateTime < now) {
-        setValidationError('Due date and time cannot be in the past. Please select a future date and time.')
-        return
+    if (field === 'due_time' && finalValue) {
+      const [hours, minutes] = finalValue.split(':').map(Number)
+      
+      // Properly create date object from date string (YYYY-MM-DD format)
+      let dueDateTime: Date
+      if (formData.due_date) {
+        // Parse the date string properly to avoid timezone issues
+        const [year, month, day] = formData.due_date.split('-').map(Number)
+        dueDateTime = new Date(year, month - 1, day, hours, minutes, 0, 0)
+      } else {
+        // If no date selected, use today
+        const now = new Date()
+        dueDateTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes, 0, 0)
       }
+      
+      // Only apply 32-minute minimum if the selected date is today
+      const isToday = isTodaySelected() || (!formData.due_date)
+      if (isToday) {
+        const minTime = new Date(currentTime.getTime() + 32 * 60 * 1000) // Current time + 32 minutes
+        // Round to nearest minute to avoid millisecond precision issues
+        minTime.setSeconds(0, 0)
+        dueDateTime.setSeconds(0, 0)
+
+        // Check if selected time is at least 32 minutes in the future (>= 32 minutes)
+        if (dueDateTime < minTime) {
+          const minTimeObj = getMinimumTime()
+          const safeValue = minTimeObj.timeString
+          setDueTimeError('Due time must be at least 30 minutes from now.')
+          setFormData(prev => ({
+            ...prev,
+            due_time: safeValue
+          }))
+          return
+        }
+      } else {
+        // For future dates, just check it's not in the past
+        if (dueDateTime < currentTime) {
+          const minTimeObj = getMinimumTime()
+          const safeValue = minTimeObj.timeString
+          setDueTimeError('Due time cannot be in the past.')
+          setFormData(prev => ({
+            ...prev,
+            due_time: safeValue
+          }))
+          return
+        }
+      }
+
+      setDueTimeError(null)
+      setValidationError(null)
+
+      setFormData(prev => ({
+        ...prev,
+        due_time: finalValue
+      }))
+      return
     }
 
     // Validate meeting date if being set (for meeting tasks - fallback validation)
-    if (field === 'meeting_date' && value) {
-      const selectedDate = new Date(value)
+    if (field === 'meeting_date' && finalValue) {
+      const selectedDate = new Date(finalValue)
       const today = new Date()
       today.setHours(0, 0, 0, 0)
       selectedDate.setHours(0, 0, 0, 0)
@@ -380,23 +638,35 @@ export default function CreateTaskModal({
       }
     }
 
-    // Validate meeting time if being set and meeting_date exists (for meeting tasks - fallback validation)
-    if (field === 'meeting_time' && value && formData.meeting_date) {
-      const [hours, minutes] = value.split(':').map(Number)
-      const meetingDate = new Date(formData.meeting_date)
-      const meetingDateTime = new Date(meetingDate)
+    if (field === 'meeting_time' && finalValue) {
+      const [hours, minutes] = finalValue.split(':').map(Number)
+      const baseDate = formData.meeting_date ? new Date(formData.meeting_date) : new Date()
+      const meetingDateTime = new Date(baseDate)
       meetingDateTime.setHours(hours, minutes, 0, 0)
       const now = new Date()
+      const minTime = new Date(currentTime.getTime() + 32 * 60 * 1000) // Current time + 32 minutes
+      // Round to nearest minute to avoid millisecond precision issues
+      minTime.setSeconds(0, 0)
+      meetingDateTime.setSeconds(0, 0)
 
-      if (meetingDateTime < now) {
-        setValidationError('Meeting date and time cannot be in the past. Please select a future date and time.')
+      if (meetingDateTime < minTime) {
+        const minTimeObj = getMinimumTime()
+        setMeetingTimeError('Meeting time must be at least 30 minutes from now.')
+        setValidationError(null)
+        setFormData(prev => ({
+          ...prev,
+          meeting_time: minTimeObj.timeString
+        }))
         return
       }
-    }
 
+      setMeetingTimeError(null)
+      setValidationError(null)
+    }
+    
     setFormData(prev => ({
       ...prev,
-      [field]: value
+      [field]: finalValue
     }))
   }
 
@@ -405,8 +675,73 @@ export default function CreateTaskModal({
 
     if (!selectedTaskType || !profile) return
 
-    if (!TASK_SUBJECT_ALPHA_REGEX.test(formData.task_subject)) {
+    // Clear all errors first
+    setTaskSubjectError(null)
+    setDescriptionError(null)
+    setMeetingDateError(null)
+    setMeetingTimeError(null)
+    setDueDateError(null)
+    setDueTimeError(null)
+    setValidationError(null)
+
+    // Validate required fields
+    let hasErrors = false
+
+    // Validate task subject (required)
+    if (!formData.task_subject.trim()) {
+      setTaskSubjectError('Task subject is required.')
+      hasErrors = true
+    } else if (!TASK_SUBJECT_ALPHA_REGEX.test(formData.task_subject)) {
       setTaskSubjectError('Task subject must include at least one alphabetic character.')
+      hasErrors = true
+    } else {
+      // Validate character limits
+      const subjectLengthError = validateInputLength(formData.task_subject, 'title', MAX_TITLE_LENGTH)
+      if (subjectLengthError) {
+        setTaskSubjectError(subjectLengthError)
+        hasErrors = true
+      }
+    }
+
+    // Validate description character limits
+    const descriptionLengthError = validateInputLength(formData.description, 'text', MAX_GENERAL_TEXT_LENGTH)
+    if (descriptionLengthError) {
+      setDescriptionError(descriptionLengthError)
+      hasErrors = true
+    }
+
+    // Validate meeting date and time (required for meeting tasks)
+    if (selectedTaskType === 'meeting') {
+      if (!formData.meeting_date) {
+        setMeetingDateError('Meeting date is required.')
+        hasErrors = true
+      }
+      if (!formData.meeting_time) {
+        setMeetingTimeError('Meeting time is required.')
+        hasErrors = true
+      }
+    }
+
+    // Validate due date and time (required for non-meeting tasks)
+    if (selectedTaskType !== 'meeting') {
+      if (!formData.due_date) {
+        setDueDateError('Due date is required.')
+        hasErrors = true
+      }
+      if (!formData.due_time) {
+        setDueTimeError('Due time is required.')
+        hasErrors = true
+      }
+    }
+
+    // Validate task priority (required)
+    if (!formData.task_priority || formData.task_priority.trim() === '') {
+      setTaskPriorityError('Task priority is required.')
+      hasErrors = true
+    }
+
+    if (hasErrors) {
+      setIsSubmitting(false)
       return
     }
 
@@ -425,7 +760,7 @@ export default function CreateTaskModal({
         meetingDate.setHours(0, 0, 0, 0)
 
         if (meetingDate < today) {
-          setValidationError('Meeting date cannot be in the past. Please select today or a future date.')
+          setMeetingDateError('Meeting date cannot be in the past. Please select today or a future date.')
           setIsSubmitting(false)
           return
         }
@@ -436,17 +771,33 @@ export default function CreateTaskModal({
           const meetingDateTime = new Date(meetingDate)
           meetingDateTime.setHours(hours, minutes, 0, 0)
           const now = new Date()
+          
+          // Only apply 32-minute minimum if the selected date is today
+          const isToday = isMeetingTodaySelected()
+          if (isToday) {
+            const minTime = new Date(currentTime.getTime() + 32 * 60 * 1000) // Current time + 32 minutes
+            // Round to nearest minute to avoid millisecond precision issues
+            minTime.setSeconds(0, 0)
+            meetingDateTime.setSeconds(0, 0)
 
-          if (meetingDateTime < now) {
-            setValidationError('Meeting date and time cannot be in the past. Please select a future date and time.')
-            setIsSubmitting(false)
-            return
+            if (meetingDateTime < minTime) {
+              setMeetingTimeError('Meeting time must be at least 30 minutes from now.')
+              setIsSubmitting(false)
+              return
+            }
+          } else {
+            // For future dates, just check it's not in the past
+            if (meetingDateTime < now) {
+              setMeetingTimeError('Meeting time cannot be in the past.')
+              setIsSubmitting(false)
+              return
+            }
           }
         }
       }
     }
 
-    // Validate due date is not in the past
+    // Validate due date/time is not in the past
     if (formData.due_date) {
       const dueDate = new Date(formData.due_date)
       const today = new Date()
@@ -454,23 +805,54 @@ export default function CreateTaskModal({
       dueDate.setHours(0, 0, 0, 0)
 
       if (dueDate < today) {
-        setValidationError('Due date cannot be in the past. Please select today or a future date.')
+        setDueDateError('Due date cannot be in the past. Please select today or a future date.')
         setIsSubmitting(false)
         return
       }
 
-      // If due_time is also set, validate the combined date and time
       if (formData.due_time) {
         const [hours, minutes] = formData.due_time.split(':').map(Number)
         const dueDateTime = new Date(dueDate)
         dueDateTime.setHours(hours, minutes, 0, 0)
         const now = new Date()
+        
+        // Only apply 32-minute minimum if the selected date is today
+        const isToday = isTodaySelected()
+        if (isToday) {
+          const minTime = new Date(currentTime.getTime() + 32 * 60 * 1000) // Current time + 32 minutes
+          // Round to nearest minute to avoid millisecond precision issues
+          minTime.setSeconds(0, 0)
+          dueDateTime.setSeconds(0, 0)
 
-        if (dueDateTime < now) {
-          setValidationError('Due date and time cannot be in the past. Please select a future date and time.')
-          setIsSubmitting(false)
-          return
+          if (dueDateTime < minTime) {
+            setDueTimeError('Due time must be at least 30 minutes from now.')
+            setIsSubmitting(false)
+            return
+          }
+        } else {
+          // For future dates, just check it's not in the past
+          if (dueDateTime < now) {
+            setDueTimeError('Due time cannot be in the past.')
+            setIsSubmitting(false)
+            return
+          }
         }
+      }
+    } else if (formData.due_time) {
+      const [hours, minutes] = formData.due_time.split(':').map(Number)
+      // Properly create date object - use today's date with selected time
+      const now = new Date()
+      const dueDateTime = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hours, minutes, 0, 0)
+      const minTime = new Date(currentTime.getTime() + 32 * 60 * 1000) // Current time + 32 minutes
+      // Round to nearest minute to avoid millisecond precision issues
+      minTime.setSeconds(0, 0)
+      dueDateTime.setSeconds(0, 0)
+      
+      // Check if selected time is at least 32 minutes in the future
+      if (dueDateTime < minTime) {
+        setDueTimeError('Due time must be at least 30 minutes from now.')
+        setIsSubmitting(false)
+        return
       }
     }
 
@@ -516,7 +898,13 @@ export default function CreateTaskModal({
       }
     } catch (error) {
       console.error('Error creating task:', error)
-      alert('Failed to create task. Please try again.')
+      const errorMessage = error instanceof Error ? error.message : 'Failed to create task. Please try again.'
+      await Swal.fire({
+        title: 'Error Creating Task',
+        text: errorMessage,
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
     } finally {
       setIsSubmitting(false)
     }
@@ -535,7 +923,8 @@ export default function CreateTaskModal({
     }
 
     if (asPage) {
-      await attemptNavigation(-1)
+      // Use attemptNavigation to trigger the guard if there are unsaved changes
+      await attemptNavigation(`/leads/profile/${leadId}`)
       return
     }
 
@@ -641,12 +1030,14 @@ export default function CreateTaskModal({
                     <div>
                       <label className="block text-sm font-medium text-neutral-700 mb-2">
                         Task Subject <span className="text-error">*</span>
+                        
                       </label>
                       <input
                         type="text"
                         value={formData.task_subject}
                         onChange={(e) => handleInputChange('task_subject', e.target.value)}
                         aria-invalid={taskSubjectError ? 'true' : 'false'}
+                        maxLength={MAX_TITLE_LENGTH}
                         className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-background-secondary text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors ${
                           taskSubjectError ? 'border-error focus:ring-error/40 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
                         }`}
@@ -676,18 +1067,26 @@ export default function CreateTaskModal({
                       {/* Task Priority */}
                       <div>
                         <label className="block text-sm font-medium text-neutral-700 mb-2">
-                          Task Priority
+                          Task Priority <span className="text-error">*</span>
                         </label>
                         <select
                           value={formData.task_priority}
                           onChange={(e) => handleInputChange('task_priority', e.target.value)}
-                          className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors cursor-pointer"
+                          aria-invalid={taskPriorityError ? 'true' : 'false'}
+                          className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 transition-colors cursor-pointer ${
+                            taskPriorityError ? 'border-error focus:ring-error/40 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
+                          }`}
+                          required
                         >
+                          <option value="">Select priority</option>
                           <option value="low">Low</option>
                           <option value="normal">Normal</option>
                           <option value="high">High</option>
                           <option value="urgent">Urgent</option>
                         </select>
+                        {taskPriorityError && (
+                          <p className="mt-1 text-sm text-error">{taskPriorityError}</p>
+                        )}
                       </div>
                     </div>
 
@@ -709,25 +1108,68 @@ export default function CreateTaskModal({
                               value={formData.meeting_date}
                               onChange={(e) => handleInputChange('meeting_date', e.target.value)}
                               min={getTodayDate()}
-                              className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                              aria-invalid={meetingDateError ? 'true' : 'false'}
+                              className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 transition-colors ${
+                                meetingDateError ? 'border-error focus:ring-error/40 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
+                              }`}
                               required
                             />
-                            {validationError && (
-                              <p className="mt-1 text-sm text-red-600">{validationError}</p>
+                            {meetingDateError && (
+                              <p className="mt-1 text-sm text-error">{meetingDateError}</p>
                             )}
                           </div>
                           <div>
                             <label className="block text-sm font-medium text-neutral-700 mb-2">
                               Meeting Time <span className="text-error">*</span>
                             </label>
-                            <input
-                              type="time"
-                              value={formData.meeting_time}
-                              onChange={(e) => handleInputChange('meeting_time', e.target.value)}
-                              min={isMeetingTodaySelected() ? getCurrentTime() : undefined}
-                              className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
-                              required
-                            />
+                            <div className="mt-1 grid grid-cols-2 gap-2">
+                              <select
+                                value={formData.meeting_time ? formData.meeting_time.split(':')[0] : (isMeetingTodaySelected() || !formData.meeting_date ? String(getMinimumTime().hours).padStart(2, '0') : '00')}
+                                onChange={(e) => {
+                                  const h = e.target.value
+                                  const minTime = getMinimumTime()
+                                  const minH = (!formData.meeting_date || isMeetingTodaySelected()) ? minTime.hours : 0
+                                  const minM = (!formData.meeting_date || isMeetingTodaySelected()) && Number(h) === minH ? minTime.minutes : 0
+                                  const m = formData.meeting_time ? formData.meeting_time.split(':')[1] : String(minM).padStart(2,'0')
+                                  const adjM = Number(m) < minM ? String(minM).padStart(2,'0') : m
+                                  handleInputChange('meeting_time', `${h}:${adjM}`)
+                                }}
+                                onFocus={handleTimeFocus}
+                                className="w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                                required
+                              >
+                                {(() => {
+                                  const minTime = getMinimumTime()
+                                  const start = (!formData.meeting_date || isMeetingTodaySelected()) ? minTime.hours : 0
+                                  const arr:number[] = []
+                                  for (let h = start; h < 24; h++) arr.push(h)
+                                  return arr.map(h => <option key={h} value={String(h).padStart(2,'0')}>{String(h).padStart(2,'0')}</option>)
+                                })()}
+                              </select>
+                              <select
+                                value={formData.meeting_time ? formData.meeting_time.split(':')[1] : (isMeetingTodaySelected() || !formData.meeting_date ? String(getMinimumTime().minutes).padStart(2, '0') : '00')}
+                                onChange={(e) => {
+                                  const m = e.target.value
+                                  const minTime = getMinimumTime()
+                                  const minH = (!formData.meeting_date || isMeetingTodaySelected()) ? minTime.hours : -1
+                                  const curH = formData.meeting_time ? Number(formData.meeting_time.split(':')[0]) : (minH >= 0 ? minH : 0)
+                                  const start = ((!formData.meeting_date || isMeetingTodaySelected()) && curH === minH) ? minTime.minutes : 0
+                                  const adjM = Number(m) < start ? String(start).padStart(2,'0') : m
+                                  const h = formData.meeting_time ? formData.meeting_time.split(':')[0] : String(curH).padStart(2,'0')
+                                  handleInputChange('meeting_time', `${h}:${adjM}`)
+                                }}
+                                onFocus={handleTimeFocus}
+                                className="w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                                required
+                              >
+                                {(() => {
+                                  const isToday = isMeetingTodaySelected() || !formData.meeting_date
+                                  const selectedHour = formData.meeting_time ? Number(formData.meeting_time.split(':')[0]) : (isToday ? getMinimumTime().hours : 0)
+                                  const validMinutes = getValidMinutes(selectedHour, isToday, formData.meeting_date)
+                                  return validMinutes.map(m => <option key={m} value={String(m).padStart(2,'0')}>{String(m).padStart(2,'0')}</option>)
+                                })()}
+                              </select>
+                            </div>
                             {validationError && (
                               <p className="mt-1 text-sm text-red-600">{validationError}</p>
                             )}
@@ -747,32 +1189,79 @@ export default function CreateTaskModal({
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                           <div>
                             <label className="block text-sm font-medium text-neutral-700 mb-2">
-                              Due Date <span className="text-neutral-500 text-xs">(Optional)</span>
+                              Due Date <span className="text-error">*</span>
                             </label>
                             <input
                               type="date"
                               value={formData.due_date}
                               onChange={(e) => handleInputChange('due_date', e.target.value)}
                               min={getTodayDate()}
-                              className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                              aria-invalid={dueDateError ? 'true' : 'false'}
+                              className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 transition-colors ${
+                                dueDateError ? 'border-error focus:ring-error/40 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
+                              }`}
+                              required
                             />
-                            {validationError && (
-                              <p className="mt-1 text-sm text-red-600">{validationError}</p>
+                            {dueDateError && (
+                              <p className="mt-1 text-sm text-error">{dueDateError}</p>
                             )}
                           </div>
                           <div>
                             <label className="block text-sm font-medium text-neutral-700 mb-2">
                               Due Time
                             </label>
-                            <input
-                              type="time"
-                              value={formData.due_time}
-                              onChange={(e) => handleInputChange('due_time', e.target.value)}
-                              min={isTodaySelected() ? getCurrentTime() : undefined}
-                              className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
-                            />
-                            {validationError && (
-                              <p className="mt-1 text-sm text-red-600">{validationError}</p>
+                            <div className="mt-1 grid grid-cols-2 gap-2">
+                              <select
+                                value={formData.due_time ? formData.due_time.split(':')[0] : (isTodaySelected() || !formData.due_date ? String(getMinimumTime().hours).padStart(2, '0') : '00')}
+                                onChange={(e) => {
+                                  const h = e.target.value
+                                  const minTime = getMinimumTime()
+                                  const minH = (!formData.due_date || isTodaySelected()) ? minTime.hours : 0
+                                  const minM = (!formData.due_date || isTodaySelected()) && Number(h) === minH ? minTime.minutes : 0
+                                  const m = formData.due_time ? formData.due_time.split(':')[1] : String(minM).padStart(2,'0')
+                                  const adjM = Number(m) < minM ? String(minM).padStart(2,'0') : m
+                                  handleInputChange('due_time', `${h}:${adjM}`)
+                                }}
+                                onFocus={handleTimeFocus}
+                                className={`w-full px-4 py-2.5 rounded-lg border bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 transition-colors ${
+                                  dueTimeError ? 'border-error focus:ring-error/40 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
+                                }`}
+                              >
+                                {(() => {
+                                  const minTime = getMinimumTime()
+                                  const start = (!formData.due_date || isTodaySelected()) ? minTime.hours : 0
+                                  const arr:number[] = []
+                                  for (let h = start; h < 24; h++) arr.push(h)
+                                  return arr.map(h => <option key={h} value={String(h).padStart(2,'0')}>{String(h).padStart(2,'0')}</option>)
+                                })()}
+                              </select>
+                              <select
+                                value={formData.due_time ? formData.due_time.split(':')[1] : (isTodaySelected() || !formData.due_date ? String(getMinimumTime().minutes).padStart(2, '0') : '00')}
+                                onChange={(e) => {
+                                  const m = e.target.value
+                                  const minTime = getMinimumTime()
+                                  const minH = (!formData.due_date || isTodaySelected()) ? minTime.hours : -1
+                                  const curH = formData.due_time ? Number(formData.due_time.split(':')[0]) : (minH >= 0 ? minH : 0)
+                                  const start = ((!formData.due_date || isTodaySelected()) && curH === minH) ? minTime.minutes : 0
+                                  const adjM = Number(m) < start ? String(start).padStart(2,'0') : m
+                                  const h = formData.due_time ? formData.due_time.split(':')[0] : String(curH).padStart(2,'0')
+                                  handleInputChange('due_time', `${h}:${adjM}`)
+                                }}
+                                onFocus={handleTimeFocus}
+                                className={`w-full px-4 py-2.5 rounded-lg border bg-background-secondary text-neutral-900 focus:outline-none focus:ring-2 transition-colors ${
+                                  dueTimeError ? 'border-error focus:ring-error/40 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
+                                }`}
+                              >
+                                {(() => {
+                                  const isToday = isTodaySelected() || !formData.due_date
+                                  const selectedHour = formData.due_time ? Number(formData.due_time.split(':')[0]) : (isToday ? getMinimumTime().hours : 0)
+                                  const validMinutes = getValidMinutes(selectedHour, isToday, formData.due_date)
+                                  return validMinutes.map(m => <option key={m} value={String(m).padStart(2,'0')}>{String(m).padStart(2,'0')}</option>)
+                                })()}
+                              </select>
+                            </div>
+                            {dueTimeError && (
+                              <p className="mt-1 text-sm text-error">{dueTimeError}</p>
                             )}
                           </div>
                         </div>
@@ -790,9 +1279,17 @@ export default function CreateTaskModal({
                         value={formData.description}
                         onChange={(e) => handleInputChange('description', e.target.value)}
                         rows={4}
-                        className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-background-secondary text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-none"
+                        maxLength={MAX_GENERAL_TEXT_LENGTH}
+                        className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-background-secondary text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 transition-colors resize-none break-words overflow-wrap-anywhere whitespace-pre-wrap ${
+                          descriptionError ? 'border-error focus:ring-error/40 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
+                        }`}
                         placeholder="Enter task description..."
+                        style={{ wordBreak: 'break-word', overflowWrap: 'break-word' }}
                       />
+                      {descriptionError &&   (
+                        <p className="mt-1 text-sm text-error">{descriptionError}</p>
+                      
+                      )}
                     </div>
 
                     {/* Actions */}
@@ -806,7 +1303,20 @@ export default function CreateTaskModal({
                       </button>
                       <button
                         type="submit"
-                        disabled={isSubmitting || !formData.task_subject.trim() || Boolean(taskSubjectError)}
+                        disabled={
+                          isSubmitting ||
+                          !formData.task_subject.trim() ||
+                          Boolean(taskSubjectError) ||
+                          Boolean(descriptionError) ||
+                          (selectedTaskType === 'meeting' && (!formData.meeting_date || !formData.meeting_time)) ||
+                          (selectedTaskType !== 'meeting' && (!formData.due_date || !formData.due_time)) ||
+                          !formData.task_priority ||
+                          Boolean(meetingDateError) ||
+                          Boolean(meetingTimeError) ||
+                          Boolean(dueDateError) ||
+                          Boolean(dueTimeError) ||
+                          Boolean(taskPriorityError)
+                        }
                         className="ml-auto px-6 py-2.5 bg-primary text-white rounded-lg hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2 font-medium"
                       >
                         {isSubmitting ? (
@@ -911,6 +1421,7 @@ export default function CreateTaskModal({
                     value={formData.task_subject}
                     onChange={(e) => handleInputChange('task_subject', e.target.value)}
                     aria-invalid={taskSubjectError ? 'true' : 'false'}
+                    maxLength={MAX_TITLE_LENGTH}
                     className={`w-full px-3 py-2 border rounded-lg focus:ring-2 transition-colors ${
                       taskSubjectError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-transparent'
                     }`}
@@ -938,18 +1449,26 @@ export default function CreateTaskModal({
                 {/* Task Priority */}
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-2">
-                    Task Priority
+                    Task Priority <span className="text-error">*</span>
                   </label>
                   <select
                     value={formData.task_priority}
                     onChange={(e) => handleInputChange('task_priority', e.target.value)}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+                    aria-invalid={taskPriorityError ? 'true' : 'false'}
+                    className={`w-full px-3 py-2 border rounded-lg focus:ring-2 transition-colors ${
+                      taskPriorityError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-transparent'
+                    }`}
+                    required
                   >
+                    <option value="">Select priority</option>
                     <option value="low">Low</option>
                     <option value="normal">Normal</option>
                     <option value="high">High</option>
                     <option value="urgent">Urgent</option>
                   </select>
+                  {taskPriorityError && (
+                    <p className="mt-1 text-sm text-error">{taskPriorityError}</p>
+                  )}
                 </div>
 
                 {/* Meeting Date and Time (only for meeting tasks) */}
@@ -967,24 +1486,68 @@ export default function CreateTaskModal({
                         className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
                         required
                       />
-                      {validationError && (
-                        <p className="mt-1 text-sm text-red-600">{validationError}</p>
+                      {meetingDateError && (
+                        <p className="mt-1 text-sm text-error">{meetingDateError}</p>
                       )}
                     </div>
                     <div>
                       <label className="block text-sm font-medium text-neutral-700 mb-2">
                         Meeting Time <span className="text-error">*</span>
                       </label>
-                      <input
-                        type="time"
-                        value={formData.meeting_time}
-                        onChange={(e) => handleInputChange('meeting_time', e.target.value)}
-                        min={isMeetingTodaySelected() ? getCurrentTime() : undefined}
-                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
-                        required
-                      />
-                      {validationError && (
-                        <p className="mt-1 text-sm text-red-600">{validationError}</p>
+                      <div className="grid grid-cols-2 gap-2">
+                        <select
+                          value={formData.meeting_time ? formData.meeting_time.split(':')[0] : (isMeetingTodaySelected() || !formData.meeting_date ? String(getMinimumTime().hours).padStart(2, '0') : '00')}
+                          onChange={(e) => {
+                            const h = e.target.value
+                            const minTime = getMinimumTime()
+                            const minH = (!formData.meeting_date || isMeetingTodaySelected()) ? minTime.hours : 0
+                            const minM = (!formData.meeting_date || isMeetingTodaySelected()) && Number(h) === minH ? minTime.minutes : 0
+                            const m = formData.meeting_time ? formData.meeting_time.split(':')[1] : String(minM).padStart(2,'0')
+                            const adjM = Number(m) < minM ? String(minM).padStart(2,'0') : m
+                            handleInputChange('meeting_time', `${h}:${adjM}`)
+                          }}
+                          onFocus={handleTimeFocus}
+                          className={`w-full px-3 py-2 border rounded-lg focus:ring-2 transition-colors ${
+                            meetingTimeError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-transparent'
+                          }`}
+                          required
+                        >
+                          {(() => {
+                            const minTime = getMinimumTime()
+                            const start = (!formData.meeting_date || isMeetingTodaySelected()) ? minTime.hours : 0
+                            const arr:number[] = []
+                            for (let h = start; h < 24; h++) arr.push(h)
+                            return arr.map(h => <option key={h} value={String(h).padStart(2,'0')}>{String(h).padStart(2,'0')}</option>)
+                          })()}
+                        </select>
+                        <select
+                          value={formData.meeting_time ? formData.meeting_time.split(':')[1] : (isMeetingTodaySelected() || !formData.meeting_date ? String(getMinimumTime().minutes).padStart(2, '0') : '00')}
+                          onChange={(e) => {
+                            const m = e.target.value
+                            const minTime = getMinimumTime()
+                            const minH = (!formData.meeting_date || isMeetingTodaySelected()) ? minTime.hours : -1
+                            const curH = formData.meeting_time ? Number(formData.meeting_time.split(':')[0]) : (minH >= 0 ? minH : 0)
+                            const start = ((!formData.meeting_date || isMeetingTodaySelected()) && curH === minH) ? minTime.minutes : 0
+                            const adjM = Number(m) < start ? String(start).padStart(2,'0') : m
+                            const h = formData.meeting_time ? formData.meeting_time.split(':')[0] : String(curH).padStart(2,'0')
+                            handleInputChange('meeting_time', `${h}:${adjM}`)
+                          }}
+                          onFocus={handleTimeFocus}
+                          className={`w-full px-3 py-2 border rounded-lg focus:ring-2 transition-colors ${
+                            meetingTimeError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-transparent'
+                          }`}
+                          required
+                        >
+                          {(() => {
+                            const isToday = isMeetingTodaySelected() || !formData.meeting_date
+                            const selectedHour = formData.meeting_time ? Number(formData.meeting_time.split(':')[0]) : (isToday ? getMinimumTime().hours : 0)
+                            const validMinutes = getValidMinutes(selectedHour, isToday, formData.meeting_date)
+                            return validMinutes.map(m => <option key={m} value={String(m).padStart(2,'0')}>{String(m).padStart(2,'0')}</option>)
+                          })()}
+                        </select>
+                      </div>
+                      {meetingTimeError && (
+                        <p className="mt-1 text-sm text-error">{meetingTimeError}</p>
                       )}
                     </div>
                   </>
@@ -1002,26 +1565,72 @@ export default function CreateTaskModal({
                         value={formData.due_date}
                         onChange={(e) => handleInputChange('due_date', e.target.value)}
                         min={getTodayDate()}
-                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
+                        aria-invalid={dueDateError ? 'true' : 'false'}
+                        className={`w-full px-3 py-2 border rounded-lg focus:ring-2 transition-colors ${
+                          dueDateError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-transparent'
+                        }`}
                       />
-                      {validationError && (
-                        <p className="mt-1 text-sm text-red-600">{validationError}</p>
+                      {dueDateError && (
+                        <p className="mt-1 text-sm text-error">{dueDateError}</p>
                       )}
                     </div>
 
                     <div>
                       <label className="block text-sm font-medium text-neutral-700 mb-2">
-                        Due Time 
+                        Due Time <span className="text-error">*</span>
                       </label>
-                      <input
-                        type="time"
-                        value={formData.due_time}
-                        onChange={(e) => handleInputChange('due_time', e.target.value)}
-                        min={isTodaySelected() ? getCurrentTime() : undefined}
-                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent"
-                      />
-                      {validationError && (
-                        <p className="mt-1 text-sm text-red-600">{validationError}</p>
+                      <div className="grid grid-cols-2 gap-2">
+                        <select
+                          value={formData.due_time ? formData.due_time.split(':')[0] : (isTodaySelected() || !formData.due_date ? String(getMinimumTime().hours).padStart(2, '0') : '00')}
+                          onChange={(e) => {
+                            const h = e.target.value
+                            const minTime = getMinimumTime()
+                            const minH = (!formData.due_date || isTodaySelected()) ? minTime.hours : 0
+                            const minM = (!formData.due_date || isTodaySelected()) && Number(h) === minH ? minTime.minutes : 0
+                            const m = formData.due_time ? formData.due_time.split(':')[1] : String(minM).padStart(2,'0')
+                            const adjM = Number(m) < minM ? String(minM).padStart(2,'0') : m
+                            handleInputChange('due_time', `${h}:${adjM}`)
+                          }}
+                          onFocus={handleTimeFocus}
+                          className={`w-full px-3 py-2 border rounded-lg focus:ring-2 transition-colors ${
+                            dueTimeError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-transparent'
+                          }`}
+                        >
+                          {(() => {
+                            const minTime = getMinimumTime()
+                            const start = (!formData.due_date || isTodaySelected()) ? minTime.hours : 0
+                            const arr:number[] = []
+                            for (let h = start; h < 24; h++) arr.push(h)
+                            return arr.map(h => <option key={h} value={String(h).padStart(2,'0')}>{String(h).padStart(2,'0')}</option>)
+                          })()}
+                        </select>
+                        <select
+                          value={formData.due_time ? formData.due_time.split(':')[1] : (isTodaySelected() || !formData.due_date ? String(getMinimumTime().minutes).padStart(2, '0') : '00')}
+                          onChange={(e) => {
+                            const m = e.target.value
+                            const minTime = getMinimumTime()
+                            const minH = (!formData.due_date || isTodaySelected()) ? minTime.hours : -1
+                            const curH = formData.due_time ? Number(formData.due_time.split(':')[0]) : (minH >= 0 ? minH : 0)
+                            const start = ((!formData.due_date || isTodaySelected()) && curH === minH) ? minTime.minutes : 0
+                            const adjM = Number(m) < start ? String(start).padStart(2,'0') : m
+                            const h = formData.due_time ? formData.due_time.split(':')[0] : String(curH).padStart(2,'0')
+                            handleInputChange('due_time', `${h}:${adjM}`)
+                          }}
+                          onFocus={handleTimeFocus}
+                          className={`w-full px-3 py-2 border rounded-lg focus:ring-2 transition-colors ${
+                            dueTimeError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-transparent'
+                          }`}
+                        >
+                          {(() => {
+                            const isToday = isTodaySelected() || !formData.due_date
+                            const selectedHour = formData.due_time ? Number(formData.due_time.split(':')[0]) : (isToday ? getMinimumTime().hours : 0)
+                            const validMinutes = getValidMinutes(selectedHour, isToday, formData.due_date)
+                            return validMinutes.map(m => <option key={m} value={String(m).padStart(2,'0')}>{String(m).padStart(2,'0')}</option>)
+                          })()}
+                        </select>
+                      </div>
+                      {dueTimeError && (
+                        <p className="mt-1 text-sm text-error">{dueTimeError}</p>
                       )}
                     </div>
                   </>
@@ -1036,9 +1645,16 @@ export default function CreateTaskModal({
                     value={formData.description}
                     onChange={(e) => handleInputChange('description', e.target.value)}
                     rows={3}
-                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent resize-none"
+                    maxLength={MAX_GENERAL_TEXT_LENGTH}
+                    className={`w-full px-3 py-2 border rounded-lg focus:ring-2 transition-colors resize-none break-words overflow-wrap-anywhere whitespace-pre-wrap ${
+                      descriptionError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-transparent'
+                    }`}
                     placeholder="Enter task description..."
+                    style={{ wordBreak: 'break-word', overflowWrap: 'break-word' }}
                   />
+                  {descriptionError && (
+                    <p className="mt-1 text-sm text-error">{descriptionError}</p>
+                  )}
                 </div>
 
                 {/* Actions */}
@@ -1052,7 +1668,7 @@ export default function CreateTaskModal({
                   </button>
                   <button
                     type="submit"
-                    disabled={isSubmitting || !formData.task_subject.trim() || Boolean(taskSubjectError)}
+                    disabled={isSubmitting || !formData.task_subject.trim() || Boolean(taskSubjectError) || Boolean(descriptionError)}
                     className="flex-1 px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
                   >
                     {isSubmitting ? (

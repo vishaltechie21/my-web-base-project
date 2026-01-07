@@ -1,5 +1,5 @@
 
--- Enhanced notification system for MaxPine CRM
+-- Enhanced notification system for Maxpine CRM
 -- Supports hierarchical user structure and lead management workflow
 
 do $$

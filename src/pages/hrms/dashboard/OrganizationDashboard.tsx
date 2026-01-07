@@ -1,28 +1,70 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { HrmsDashboardService, type OrganizationDashboardStats } from '../../../services/hrmsDashboardService'
 import { StatCard } from './components/StatCard'
+import Loader from '../../../components/Loader'
+import { useProfile } from '../../../hooks/useProfile'
+import { useHRMSOrganization } from '../../../hooks/useHRMSOrganization'
+import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
+import EmployeePerformanceWidget from '../../../components/hrms/EmployeePerformanceWidget'
+import AttendanceSummaryWidget from '../../../components/hrms/AttendanceSummaryWidget'
 
 export default function OrganizationDashboard() {
   const navigate = useNavigate()
+  const { data: profile, loading: profileLoading } = useProfile()
+  const { organizationId, loading: organizationLoading } = useHRMSOrganization()
   const [stats, setStats] = useState<OrganizationDashboardStats | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const loadedOrgIdRef = useRef<string | null | undefined>(undefined)
+
+  // Memoize navigation handlers to prevent unnecessary re-renders
+  const handleNavigateEmployees = useCallback(() => {
+    navigate('/hrms/employees')
+  }, [navigate])
+
+  const handleNavigateDocuments = useCallback(() => {
+    navigate('/hrms/ManageDocuments')
+  }, [navigate])
 
   useEffect(() => {
+    // Wait for hooks to finish loading
+    if (profileLoading || organizationLoading) {
+      return
+    }
+
+    // For administrators, organizationId might be undefined initially
+    // Wait until it's resolved (even if null)
+    if (profile?.role === 'administrator' && organizationId === undefined) {
+      return
+    }
+
+    // If we've already loaded for this organizationId, skip
+    if (loadedOrgIdRef.current === organizationId && stats !== null) {
+      return
+    }
+
     let isMounted = true
 
     const loadStats = async () => {
-      try {
+      // Mark as loading only if this is the initial load
+      if (loadedOrgIdRef.current === undefined) {
         setLoading(true)
-        const data = await HrmsDashboardService.getOrganizationDashboard()
+      }
+      setError(null)
+      
+      try {
+        const data = await HrmsDashboardService.getOrganizationDashboard(organizationId || undefined)
         if (isMounted) {
           setStats(data)
+          loadedOrgIdRef.current = organizationId
         }
       } catch (err) {
+        console.error('Error loading dashboard:', err)
         const message = err instanceof Error ? err.message : 'Failed to load dashboard'
         if (isMounted) {
           setError(message)
+          loadedOrgIdRef.current = organizationId
         }
       } finally {
         if (isMounted) {
@@ -36,19 +78,15 @@ export default function OrganizationDashboard() {
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [organizationId, profileLoading, organizationLoading])
 
-  if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="p-12 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-          </div>
-          <p className="text-neutral-600 text-lg">Loading organization dashboard...</p>
-        </div>
-      </div>
-    )
+  // Show loader during hooks loading OR during initial data fetch
+  // Don't show if we've already loaded (even if stats is null due to error)
+  const isHooksLoading = profileLoading || organizationLoading
+  const shouldShowLoader = isHooksLoading || (loading && loadedOrgIdRef.current === undefined)
+
+  if (shouldShowLoader) {
+    return <Loader />
   }
 
   if (!stats) {
@@ -79,7 +117,7 @@ export default function OrganizationDashboard() {
           value={stats.totalEmployees}
           icon="fas fa-users"
           variant="primary"
-          onClick={() => navigate('/hrms/employees')}
+          onClick={handleNavigateEmployees}
         />
         <StatCard
           title="Present Today"
@@ -128,14 +166,25 @@ export default function OrganizationDashboard() {
           value={stats.birthdaysThisMonth}
           icon="fas fa-birthday-cake"
           variant="info"
+          onClick={() => navigate('/hrms/employees?highlight=birthdays')}
         />
         <StatCard
           title="Contracts Expiring"
           value={stats.contractsExpiring}
           icon="fas fa-file-contract"
           variant="warning"
-          onClick={() => navigate('/hrms/documents')}
+          onClick={handleNavigateDocuments}
         />
+      </div>
+
+      {/* Widgets Section */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
+        <UpcomingBirthdaysWidget days={30} organizationId={organizationId} />
+        <EmployeePerformanceWidget organizationId={organizationId} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
+        <AttendanceSummaryWidget organizationId={organizationId} />
       </div>
     </div>
   )

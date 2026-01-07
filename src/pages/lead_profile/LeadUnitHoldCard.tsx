@@ -1,7 +1,10 @@
+import { useState, useEffect } from 'react'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
 import type { CrmUserProfile } from '../../types/user'
 import type { Database } from '../../../supabase/types/database.types'
-import { formatDate } from '../../utils/dateFormat'
+import { formatDate, formatDatePreserveInput } from '../../utils/dateFormat'
+import { QuotationService } from '../../services/quotationService'
+import { SaleService } from '../../services/saleService'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 
@@ -63,12 +66,119 @@ export default function LeadUnitHoldCard({
   loading,
   onRequestRelease
 }: LeadUnitHoldCardProps) {
+  const [quotationData, setQuotationData] = useState<{
+    unitPrices: Map<string, number> // Map<plotId, unitPrice>
+    expiryDate: string | null
+  }>({ unitPrices: new Map(), expiryDate: null })
+  const [saleData, setSaleData] = useState<{
+    unitSoldPrices: Map<string, number> // Map<plotId, soldPrice>
+  }>({ unitSoldPrices: new Map() })
+  const [loadingQuotation, setLoadingQuotation] = useState(false)
+  const [loadingSale, setLoadingSale] = useState(false)
+
+  useEffect(() => {
+    const loadQuotationData = async () => {
+      if (!hasInventoryFeature || !lead.id) return
+
+      setLoadingQuotation(true)
+      try {
+        const latestQuotation = await QuotationService.getLatestQuotation(lead.id)
+        if (latestQuotation && latestQuotation.items) {
+          // Map quotation items to unit prices
+          const unitPricesMap = new Map<string, number>()
+          latestQuotation.items.forEach(item => {
+            if (item.plot_id && item.unit_price) {
+              unitPricesMap.set(item.plot_id, Number(item.unit_price))
+            }
+          })
+          setQuotationData({
+            unitPrices: unitPricesMap,
+            expiryDate: latestQuotation.expiry_date
+          })
+        } else {
+          // No quotation found
+          setQuotationData({ unitPrices: new Map(), expiryDate: null })
+        }
+      } catch (error) {
+        console.error('Error loading quotation data:', error)
+        setQuotationData({ unitPrices: new Map(), expiryDate: null })
+      } finally {
+        setLoadingQuotation(false)
+      }
+    }
+
+    void loadQuotationData()
+  }, [lead.id, hasInventoryFeature])
+
+  useEffect(() => {
+    const loadSaleData = async () => {
+      if (!hasInventoryFeature || !lead.id) return
+
+      setLoadingSale(true)
+      try {
+        const leadSale = await SaleService.getLeadSale(lead.id)
+        if (leadSale && leadSale.items) {
+          // Map sale items to unit sold prices
+          const unitSoldPricesMap = new Map<string, number>()
+          leadSale.items.forEach(item => {
+            if (item.plot_id && item.sold_price) {
+              unitSoldPricesMap.set(item.plot_id, Number(item.sold_price))
+            }
+          })
+          setSaleData({
+            unitSoldPrices: unitSoldPricesMap
+          })
+        } else {
+          // No sale found
+          setSaleData({ unitSoldPrices: new Map() })
+        }
+      } catch (error) {
+        console.error('Error loading sale data:', error)
+        setSaleData({ unitSoldPrices: new Map() })
+      } finally {
+        setLoadingSale(false)
+      }
+    }
+
+    void loadSaleData()
+  }, [lead.id, hasInventoryFeature])
+
   if (!hasInventoryFeature) {
     return null
   }
 
   const canRequestRelease = profile?.role === 'agent' && lead.assigned_to === profile?.id
 
+  const checkIsHolder = (holdBy: string | null | undefined, userName: string | undefined): boolean => {
+    if (!holdBy || !userName) return false
+    try {
+      const holdByStr = typeof holdBy === 'string' ? holdBy : JSON.stringify(holdBy)
+      if (holdByStr.trim().startsWith('[')) {
+        const holds = JSON.parse(holdByStr) as Array<{ name: string; till: string | null }>
+        return holds.some(h => h.name.toLowerCase() === userName.toLowerCase())
+      }
+      // Legacy string
+      return holdBy.split(',').map(s => s.trim().toLowerCase()).includes(userName.toLowerCase())
+    } catch {
+      // Fallback for simple string
+      return String(holdBy).split(',').map(s => s.trim().toLowerCase()).includes(userName.toLowerCase())
+    }
+  }
+
+  const visibleUnits = units.filter(unit => {
+    if (unit.status === 'sold') return true
+
+    // Hide available units from "Unit Holds" card as they are no longer held
+    if (unit.status === 'available') return false
+
+    if (unit.status === 'hold' || unit.status === 'strong_hold') {
+      return checkIsHolder(unit.holdBy, profile?.name)
+    }
+    return false
+  })
+
+  // Use visibleUnits instead of units for requestsByPlot map to keep it consistent? 
+  // Actually requestsByPlot keys off ID so it doesn't matter, but rendering loop should use visibleUnits.
   const requestsByPlot = requests.reduce<Record<string, UnitReleaseRequestWithRelations[]>>(
     (map, request) => {
       if (!map[request.plot_id]) {
@@ -84,7 +194,14 @@ export default function LeadUnitHoldCard({
     const statusStyle = STATUS_STYLES[unit.status]
     const unitRequests = requestsByPlot[unit.id] ?? []
     const hasPendingRequest = unitRequests.some(request => request.status === 'requested')
-    const disableRequestButton = !canRequestRelease || unit.status === 'available' || hasPendingRequest
+    const disableRequestButton = !canRequestRelease || hasPendingRequest || unit.status === 'sold'
+
+    // Check if unit is sold - show sold price instead of quotation amount
+    const isSold = unit.status === 'sold'
+    const soldPrice = saleData.unitSoldPrices.get(unit.id)
+    const quotationPrice = quotationData.unitPrices.get(unit.id)
+    const quotationExpiry = quotationData.expiryDate
+    const isExpired = quotationExpiry ? new Date(quotationExpiry) < new Date() : false
 
     return (
       <div key={unit.id} className="border border-neutral-200 rounded-lg p-4 bg-white shadow-sm">
@@ -101,16 +218,81 @@ export default function LeadUnitHoldCard({
           </div>
         </div>
         <div className="grid grid-cols-1 gap-2 text-sm text-neutral-600">
-          <p>
-            Hold By:{' '}
-            <span className="font-semibold text-neutral-800">{unit.holdBy || 'Not Assigned'}</span>
-          </p>
-          <p>
-            Hold Till:{' '}
-            <span className="font-semibold text-neutral-800">
-              {unit.holdValidTill ? formatDate(unit.holdValidTill) : 'Not Set'}
-            </span>
-          </p>
+          {(() => {
+            let displayHoldBy = unit.holdBy || 'Not Assigned'
+            let displayHoldTill = unit.holdValidTill
+
+            if (unit.holdBy) {
+              try {
+                const holdByStr = typeof unit.holdBy === 'string' ? unit.holdBy : JSON.stringify(unit.holdBy)
+                if (holdByStr.trim().startsWith('[')) {
+                  const holds = JSON.parse(holdByStr) as Array<{ name: string; till: string | null }>
+
+                  // If current user is logged in, try to find their specific hold
+                  if (profile?.name) {
+                    const myHold = holds.find(h => h.name.toLowerCase() === profile.name.toLowerCase())
+                    if (myHold) {
+                      displayHoldBy = myHold.name
+                      displayHoldTill = myHold.till
+                    } else {
+                      // If not holding, show all names (comma separated) to give context
+                      displayHoldBy = holds.map(h => h.name).join(', ')
+                      // holdValidTill stays as global max or we could show range? 
+                      // Let's stick to global or first? Global is safer.
+                    }
+                  } else {
+                    // No profile (e.g. admin view maybe?), show all
+                    displayHoldBy = holds.map(h => h.name).join(', ')
+                  }
+                }
+                // else legacy string - keep as is
+              } catch (e) {
+                // parsing failed, keep defaults
+              }
+            }
+
+            return (
+              <>
+                <p>
+                  Hold By:{' '}
+                  <span className="font-semibold text-neutral-800">{displayHoldBy}</span>
+                </p>
+                <p>
+                  Hold Till:{' '}
+                  <span className="font-semibold text-neutral-800">
+                    {displayHoldTill ? formatDatePreserveInput(displayHoldTill) : 'Not Set'}
+                  </span>
+                </p>
+              </>
+            )
+          })()}
+          {/* Show sold price if unit is sold, otherwise show quotation amount */}
+          {isSold && soldPrice !== undefined && (
+            <p>
+              Sold Price:{' '}
+              <span className="font-semibold text-success">
+                ₹{soldPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+              </span>
+            </p>
+          )}
+          {!isSold && quotationPrice !== undefined && (
+            <>
+              <p>
+                Quotation Amount:{' '}
+                <span className="font-semibold text-primary">
+                  ₹{quotationPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                </span>
+              </p>
+              {quotationExpiry && (
+                <p className={isExpired ? 'text-error' : ''}>
+                  Quotation Expiry:{' '}
+                  <span className="font-semibold">
+                    {formatDatePreserveInput(quotationExpiry)} {isExpired && '(Expired)'}
+                  </span>
+                </p>
+              )}
+            </>
+          )}
         </div>
         {hasPendingRequest && (
           <div className="mt-3 rounded-lg bg-warning-light/60 border border-warning-light px-3 py-2 text-warning text-xs font-semibold">
@@ -122,13 +304,12 @@ export default function LeadUnitHoldCard({
             type="button"
             onClick={() => onRequestRelease(unit)}
             disabled={disableRequestButton}
-            className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${
-              disableRequestButton
-                ? 'bg-neutral-100 text-neutral-400 cursor-not-allowed'
-                : 'bg-primary text-white hover:bg-primary-dark'
-            }`}
+            className={`px-4 py-2 rounded-lg text-sm font-semibold transition ${disableRequestButton
+              ? 'bg-neutral-100 text-neutral-400 cursor-not-allowed'
+              : 'bg-primary text-white hover:bg-primary-dark'
+              }`}
           >
-            Request Release
+            {unit.status === 'available' ? 'Remove Unit' : 'Request Release'}
           </button>
         </div>
       </div>
@@ -149,12 +330,12 @@ export default function LeadUnitHoldCard({
           </div>
         )}
       </div>
-      {units.length === 0 ? (
+      {visibleUnits.length === 0 ? (
         <div className="text-center py-6 text-neutral-500 text-sm">
           This lead has no associated units yet.
         </div>
       ) : (
-        <div className="space-y-4">{units.map(renderUnitCard)}</div>
+        <div className="space-y-4">{visibleUnits.map(renderUnitCard)}</div>
       )}
       {!canRequestRelease && (
         <p className="mt-4 text-xs text-neutral-500">

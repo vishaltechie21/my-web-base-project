@@ -27,6 +27,27 @@ type RowDuplicateInfo = {
   emailDuplicate: DuplicateLeadInfo | null
 }
 
+type ValidationErrors = {
+  firstName?: string
+  leadSource?: string
+  email?: string
+  phone?: string
+  mobile?: string
+  street?: string
+  city?: string
+  state?: string
+  country?: string
+  postalCode?: string
+  isDeal?: string
+  title?: string
+  description?: string
+}
+
+type RowValidationInfo = {
+  rowIndex: number
+  errors: ValidationErrors
+}
+
 // Inline Duplicate Error Component
 function DuplicateLeadError({
   duplicateLead,
@@ -97,9 +118,37 @@ interface LeadsPreviewTableProps {
   data: Lead[]
   maxRows?: number
   duplicateErrors?: Map<number, RowDuplicateInfo>
+  validationErrors?: Map<number, RowValidationInfo>
 }
 
-export default function LeadsPreviewTable({ data, maxRows = 5, duplicateErrors }: LeadsPreviewTableProps) {
+// Helper function to get value from lead object with multiple possible column name variations
+function getLeadValue(lead: Record<string, unknown>, possibleKeys: string[]): string {
+  for (const key of possibleKeys) {
+    const value = lead[key]
+    if (value !== null && value !== undefined && String(value).trim() !== '') {
+      return String(value).trim()
+    }
+  }
+  return ''
+}
+
+// Inline Validation Error Component
+function ValidationError({ errors }: { errors: ValidationErrors }) {
+  const errorMessages = Object.values(errors).filter(Boolean)
+  if (errorMessages.length === 0) return null
+
+  return (
+    <div className="mt-1">
+      {errorMessages.map((error, idx) => (
+        <p key={idx} className="text-xs text-error" role="alert">
+          {error}
+        </p>
+      ))}
+    </div>
+  )
+}
+
+export default function LeadsPreviewTable({ data, maxRows = 5000, duplicateErrors, validationErrors }: LeadsPreviewTableProps) {
   if (!data || data.length === 0) {
     return null
   }
@@ -112,84 +161,128 @@ export default function LeadsPreviewTable({ data, maxRows = 5, duplicateErrors }
       <h3 className="text-lg font-semibold text-theme-primary mb-4">
         Preview Data ({data.length} records)
       </h3>
-      <div className="overflow-x-auto border border-neutral-200 rounded-lg">
+      <div className="overflow-x-auto max-h-[600px] overflow-y-auto border border-neutral-200 rounded-lg custom-scrollbar">
         <table className="min-w-max divide-y divide-neutral-200 table-auto">
           <thead className="bg-neutral-50">
             <tr>
-              <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider sticky left-0 bg-neutral-50 z-20 w-48">
+              <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider sticky left-0 top-0 bg-neutral-50 z-30 w-48 shadow-sm">
                 Name
               </th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+              <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider sticky top-0 bg-neutral-50 z-20 shadow-sm">
                 Email
               </th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+              <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider sticky top-0 bg-neutral-50 z-20 shadow-sm">
                 Phone
               </th>
-              <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+              <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider sticky top-0 bg-neutral-50 z-20 shadow-sm">
                 Priority
               </th>
-              {duplicateErrors && duplicateErrors.size > 0 && (
-                <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+              {(duplicateErrors && duplicateErrors.size > 0) || (validationErrors && validationErrors.size > 0) ? (
+                <th className="px-4 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider sticky top-0 bg-neutral-50 z-20 shadow-sm">
                   Status
                 </th>
-              )}
+              ) : null}
             </tr>
           </thead>
           <tbody className="bg-white divide-y divide-neutral-200">
             {displayData.map((lead, index) => {
-              const errorInfo = duplicateErrors?.get(index)
-              const hasError = errorInfo && (errorInfo.phoneDuplicate || errorInfo.emailDuplicate)
+              const duplicateInfo = duplicateErrors?.get(index)
+              const validationInfo = validationErrors?.get(index)
+              const hasDuplicateError = duplicateInfo && (duplicateInfo.phoneDuplicate || duplicateInfo.emailDuplicate)
+              const hasValidationError = validationInfo && Object.keys(validationInfo.errors).length > 0
+              const hasError = hasDuplicateError || hasValidationError
+
+              // Get name with multiple variations
+              const name = getLeadValue(lead, [
+                'Full Name', 'FULL NAME', 'full name', 'FullName', 'FULLNAME',
+                'Name', 'NAME', 'name', 'First Name', 'FIRST NAME', 'first name',
+                'FirstName', 'FIRSTNAME'
+              ])
+
+              // Get email with multiple variations
+              const email = getLeadValue(lead, [
+                'EMail', 'Email', 'EMAIL', 'email', 'E-Mail', 'E-MAIL', 'e-mail',
+                'Email Address', 'EMAIL ADDRESS', 'email address'
+              ])
+
+              // Get phone with multiple variations
+              const phone = getLeadValue(lead, [
+                'Phone', 'PHONE', 'phone', 'Mobile', 'MOBILE', 'mobile',
+                'Phone Number', 'PHONE NUMBER', 'phone number', 'PhoneNumber',
+                'Mobile Number', 'MOBILE NUMBER', 'mobile number', 'MobileNumber',
+                'Contact', 'CONTACT', 'contact'
+              ])
+
+              // Get priority with multiple variations
+              const priority = getLeadValue(lead, [
+                'Priority', 'PRIORITY', 'priority'
+              ])
 
               return (
                 <tr key={index} className={`hover:bg-neutral-50 ${hasError ? 'bg-error-light/10' : ''}`}>
                   <td className="px-4 py-3 text-sm text-theme-primary sticky left-0 bg-white z-10 w-48">
-                    {lead['Full Name']}
+                    {name || '-'}
                   </td>
                   <td className="px-4 py-3 text-sm text-theme-primary">
                     <div>
-                      {lead.EMail}
-                      {errorInfo?.emailDuplicate && (
+                      {email || '-'}
+                      {duplicateInfo?.emailDuplicate && (
                         <div className="mt-1">
-                          <DuplicateLeadError duplicateLead={errorInfo.emailDuplicate} duplicateType="email" />
+                          <DuplicateLeadError duplicateLead={duplicateInfo.emailDuplicate} duplicateType="email" />
                         </div>
+                      )}
+                      {validationInfo?.errors.email && (
+                        <ValidationError errors={{ email: validationInfo.errors.email }} />
                       )}
                     </div>
                   </td>
                   <td className="px-4 py-3 text-sm text-theme-primary">
                     <div>
-                      {lead.Phone}
-                      {errorInfo?.phoneDuplicate && (
+                      {phone || '-'}
+                      {duplicateInfo?.phoneDuplicate && (
                         <div className="mt-1">
-                          <DuplicateLeadError duplicateLead={errorInfo.phoneDuplicate} duplicateType="phone" />
+                          <DuplicateLeadError duplicateLead={duplicateInfo.phoneDuplicate} duplicateType="phone" />
                         </div>
+                      )}
+                      {validationInfo?.errors.phone && (
+                        <ValidationError errors={{ phone: validationInfo.errors.phone }} />
                       )}
                     </div>
                   </td>
                   <td className="px-4 py-3 text-sm">
-                    <span
-                      className={`px-2 py-1 text-xs rounded-full ${lead.Priority === 'High'
+                    {priority ? (
+                      <span
+                        className={`px-2 py-1 text-xs rounded-full ${priority === 'High' || priority === 'HIGH'
                           ? 'bg-error-light text-error-dark'
-                          : lead.Priority === 'Urgent'
+                          : priority === 'Urgent' || priority === 'URGENT'
                             ? 'bg-warning-light text-warning-dark'
                             : 'bg-primary-100 text-primary-dark'
-                        }`}
-                    >
-                      {lead.Priority}
-                    </span>
+                          }`}
+                      >
+                        {priority}
+                      </span>
+                    ) : (
+                      '-'
+                    )}
                   </td>
-                  {duplicateErrors && duplicateErrors.size > 0 && (
+                  {(duplicateErrors && duplicateErrors.size > 0) || (validationErrors && validationErrors.size > 0) ? (
                     <td className="px-4 py-3 text-sm">
                       {hasError ? (
                         <span className="px-2 py-1 text-xs rounded-full bg-error-light text-error-dark">
-                          Duplicate
+                          {hasDuplicateError && hasValidationError ? 'Invalid & Duplicate' : hasValidationError ? 'Invalid' : 'Duplicate'}
                         </span>
                       ) : (
                         <span className="px-2 py-1 text-xs rounded-full bg-success-light text-success-dark">
                           Valid
                         </span>
                       )}
+                      {hasValidationError && validationInfo && (
+                        <div className="mt-1">
+                          <ValidationError errors={validationInfo.errors} />
+                        </div>
+                      )}
                     </td>
-                  )}
+                  ) : null}
                 </tr>
               )
             })}

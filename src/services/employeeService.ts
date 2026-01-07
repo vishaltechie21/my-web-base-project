@@ -144,6 +144,7 @@ export class EmployeeService {
 
   /**
    * Get employees by organization with filters
+   * By default returns managers and agents; pass roles to include additional employee types.
    */
   async getEmployeesByOrganization(
     organizationId: string,
@@ -153,19 +154,36 @@ export class EmployeeService {
       employment_type?: EmploymentType
       employment_status?: EmploymentStatus
       search?: string
+      roles?: string[]
     }
   ): Promise<CrmUserProfile[]> {
     try {
-      // Check permissions
-      if (this.user.role === 'agent' || this.user.role === 'manager') {
-        throw new Error('You do not have permission to view all employees')
+      // Check permissions - agents cannot view employees
+      if (this.user.role === 'agent') {
+        throw new Error('You do not have permission to view employees')
       }
+
+      const roles = filters?.roles && filters.roles.length > 0 ? filters.roles : ['manager', 'agent']
 
       let query = supabase
         .from('users')
         .select('*')
-        .eq('organization_id', organizationId)
-        .in('role', ['manager', 'agent'])
+        .in('role', roles)
+
+      // For HR: only show employees assigned to them (hr_manager_id)
+      // This automatically filters by organization since hr_manager_id links to HR in same org
+      if (this.user.role === 'hr' && this.user.id) {
+        query = query.eq('hr_manager_id', this.user.id)
+      }
+      // For Manager: only show team members (agents who report to them)
+      // This automatically filters by organization since parent_id/reporting_manager_id links to manager in same org
+      else if (this.user.role === 'manager' && this.user.id) {
+        query = query.or(`reporting_manager_id.eq.${this.user.id},parent_id.eq.${this.user.id}`)
+      }
+      // For Organization and Administrator: filter by organization_id
+      else if (organizationId) {
+        query = query.eq('organization_id', organizationId)
+      }
 
       if (filters?.department) {
         query = query.eq('department', filters.department)

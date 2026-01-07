@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import { Navigate } from 'react-router-dom'
 import { useFeatures } from './FeatureProvider'
 import type { CRMFeature } from '../../types/user'
+import Loader from '../Loader'
 
 interface FeatureGuardProps {
   feature: CRMFeature
@@ -14,14 +15,7 @@ export function FeatureGuard({ feature, children, fallback, redirectTo = '/dashb
   const { hasFeature, isLoading } = useFeatures()
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-neutral-50">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-neutral-600">Loading...</p>
-        </div>
-      </div>
-    )
+    return <Loader label="Loading features..." fullScreen />
   }
 
   if (!hasFeature(feature)) {
@@ -52,14 +46,7 @@ export function MultiFeatureGuard({
   const { hasFeature, isLoading } = useFeatures()
 
   if (isLoading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-neutral-50">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto mb-4"></div>
-          <p className="text-neutral-600">Loading...</p>
-        </div>
-      </div>
-    )
+    return <Loader label="Loading features..." fullScreen />
   }
 
   const hasAccess = requireAll

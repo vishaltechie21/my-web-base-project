@@ -1,6 +1,6 @@
 import { Request, Response } from "express";
 import { supabase } from "../config/database.js";
-import { notifyNewLeadToOrganization } from "../services/notificationService.js";
+import { notifyNewLeadToOrganization, notifyAgentOfAssignment } from "../services/notificationService.js";
 import { LeadValidator } from "../utils/leadUtils.js";
 import { AssignmentService } from "../services/assignmentService.js";
 import { normalizeUrl, urlsMatch } from "../utils/urlUtils.js";
@@ -90,7 +90,7 @@ export class WebsiteLeadController {
 
       // Check for duplicate leads before inserting
       const duplicateCheckData = {
-        email: email,
+        // email: email,
         phone: phone,
         mobile: mobile,
         organization_id: organization.id
@@ -275,6 +275,21 @@ export class WebsiteLeadController {
               console.log("✅ Successfully updated lead with assigned user:", assignedUserId);
               // Update data object to reflect assignment
               data.assigned_to = assignedUserId;
+              // Notify the assigned agent so they receive email/push/in-app alerts
+              try {
+                await notifyAgentOfAssignment({
+                  agentId: assignedUserId,
+                  leadId: data.id,
+                  leadName: data.full_name || `${data.first_name || ''} ${data.last_name || ''}`.trim() || 'New Lead',
+                  organizationId: organization.id,
+                  organizationName: organization.name,
+                  leadEmail: data.email || null,
+                  leadPhone: data.phone || null,
+                  leadCompany: data.company || null
+                });
+              } catch (notifyErr) {
+                console.error('❌ Error notifying assigned agent:', notifyErr);
+              }
             }
           } else {
             console.log("⚠️ Assignment service returned null - no agent available for rule:", websiteRuleId);

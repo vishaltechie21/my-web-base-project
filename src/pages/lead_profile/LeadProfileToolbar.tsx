@@ -1,6 +1,7 @@
 import React from 'react'
 import type { Database } from '../../../supabase/types/database.types'
 import type { CrmUserProfile } from '../../types/user'
+import { useFeatures } from '../../components/layout/FeatureProvider'
 
 /**
  * Lead profile toolbar that groups task actions and the edit toggle.
@@ -17,8 +18,9 @@ export default function LeadProfileToolbar({
     onShowClosedTasks,
     onEditLead
 }: LeadProfileToolbarProps) {
+    const { hasFeature } = useFeatures()
     const isDealClosed = lead.is_deal === true && lead.deal_stage && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')
-    const hasTaskButtons = !isDealClosed
+    const hasTaskButtons = !isDealClosed && profile?.role !== 'administrator' && hasFeature('tasks')
     const hasEditButton = activeTab === 'overview' && !isDealClosed
 
     if (!hasTaskButtons && !hasEditButton) {

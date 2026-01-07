@@ -1,24 +1,53 @@
 import type { OrganizationPermission, CrmUserProfile } from '../types/user'
 import { supabase } from '../../supabase/lib/supabase'
 
+// Re-export OrganizationPermission for use in other modules
+export type { OrganizationPermission }
+
 // Permission descriptions for UI
 export const PERMISSION_DESCRIPTIONS: Record<OrganizationPermission, string> = {
+  transfer_agents: 'Transfer agents to a different manager',
   delete_managers: 'Delete managers from the organization',
   delete_agents: 'Delete agents from the organization',
   add_managers: 'Add managers to the organization',
   add_agents: 'Add agents to the organization',
+  create_employees: 'Create new employee profiles',
   view_employees: 'View employee information',
   edit_employees: 'Edit employee information',
   delete_employees: 'Delete employees from the organization',
-  manage_attendance: 'Manage employee attendance',
+  manage_attendance: 'Manage and mark employee attendance (including manual entries)',
   approve_leaves: 'Approve or reject leave requests',
   manage_performance: 'Manage employee performance and KPIs',
   manage_documents: 'Manage employee documents',
   manage_onboarding: 'Manage employee onboarding process',
   manage_offboarding: 'Manage employee offboarding process',
   configure_payroll: 'Configure payroll integrations',
-  configure_biometric: 'Configure biometric attendance devices'
+  configure_biometric: 'Configure biometric attendance devices',
+  manage_hr_tasks: 'Create, delete, and update HRMS tasks and statuses'
 }
+
+export const CORE_PERMISSIONS: OrganizationPermission[] = [
+  'add_managers',
+  'add_agents',
+  'delete_managers',
+  'delete_agents'
+]
+
+export const HRMS_PERMISSIONS: OrganizationPermission[] = [
+  'create_employees',
+  'view_employees',
+  'edit_employees',
+  'delete_employees',
+  'manage_attendance',
+  'approve_leaves',
+  'manage_performance',
+  'manage_documents',
+  'manage_onboarding',
+  'manage_offboarding',
+  'configure_payroll',
+  'configure_biometric',
+  'manage_hr_tasks'
+]
 
 // Cache for organization permissions to avoid repeated DB calls
 const organizationPermissionsCache = new Map<string, { permissions: OrganizationPermission[], timestamp: number }>()
@@ -76,11 +105,11 @@ export function clearAllPermissionCaches() {
 export async function hasPermission(user: CrmUserProfile | null, permission: OrganizationPermission): Promise<boolean> {
   if (!user) return false
 
-  // Administrator has all permissions
-  if (user.role === 'administrator') return true
+  // Administrator is read-only
+  if (user.role === 'administrator') return false
 
-  // Organization checks their own permissions
-  if (user.role === 'organization') {
+  // Organization and HR check their own permissions
+  if (user.role === 'organization' || user.role === 'hr') {
     return user.permissions?.includes(permission) ?? false
   }
 
@@ -98,11 +127,11 @@ export async function hasPermission(user: CrmUserProfile | null, permission: Org
 export function hasPermissionSync(user: CrmUserProfile | null, permission: OrganizationPermission, orgPermissions?: OrganizationPermission[]): boolean {
   if (!user) return false
 
-  // Administrator has all permissions
-  if (user.role === 'administrator') return true
+  // Administrator is read-only
+  if (user.role === 'administrator') return false
 
-  // Organization checks their own permissions
-  if (user.role === 'organization') {
+  // Organization and HR check their own permissions
+  if (user.role === 'organization' || user.role === 'hr') {
     return user.permissions?.includes(permission) ?? false
   }
 
@@ -130,13 +159,13 @@ export function hasPermissionSync(user: CrmUserProfile | null, permission: Organ
 export async function getUserPermissions(user: CrmUserProfile | null): Promise<OrganizationPermission[]> {
   if (!user) return []
 
-  // Administrator has all permissions
+  // Administrator is read-only
   if (user.role === 'administrator') {
-    return getAvailablePermissions()
+    return []
   }
 
-  // Organization gets permissions from their own record
-  if (user.role === 'organization') {
+  // Organization and HR get permissions from their own record
+  if (user.role === 'organization' || user.role === 'hr') {
     return user.permissions || []
   }
 
@@ -155,12 +184,7 @@ export function canPerformAction(user: CrmUserProfile | null, action: Organizati
 
 // Get available permissions for Organization
 export function getAvailablePermissions(): OrganizationPermission[] {
-  return [
-    'add_managers',
-    'add_agents',
-    'delete_managers',
-    'delete_agents'
-  ]
+  return [...CORE_PERMISSIONS, ...HRMS_PERMISSIONS]
 }
 
 // Validate permissions array

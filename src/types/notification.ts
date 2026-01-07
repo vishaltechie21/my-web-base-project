@@ -17,7 +17,8 @@ export type NotificationType =
   | 'leave_rejected'
   | 'attendance_missing'
   | 'onboarding_task_due'
-  | 'offboarding_task_due';
+  | 'offboarding_task_due'
+  | 'onboarding';
 
 export type NotificationPriority = 'low' | 'normal' | 'high' | 'urgent';
 

@@ -4,6 +4,7 @@ import { NotificationService } from '../services/notificationService';
 import { useAuth } from './layout/auth-context';
 import type { Notification } from '../types/notification';
 import { formatDistanceToNow, parseISO } from 'date-fns';
+import { useNavigationGuard } from '../hooks/useNavigationGuard';
 
 interface NotificationCentreProps {
   className?: string;
@@ -12,6 +13,7 @@ interface NotificationCentreProps {
 export function NotificationCentre({ className = '' }: NotificationCentreProps) {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const { attemptNavigation } = useNavigationGuard();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [isOpen, setIsOpen] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -90,8 +92,10 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
 
     // Navigate to lead profile if notification has a lead_id
     if (notification.lead_id) {
-      setIsOpen(false); // Close notification dropdown
-      navigate(`/leads/profile/${notification.lead_id}`);
+      const navigated = await attemptNavigation(`/leads/profile/${notification.lead_id}`);
+      if (navigated) {
+        setIsOpen(false);
+      }
     }
   };
 

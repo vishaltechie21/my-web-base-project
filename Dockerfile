@@ -2,10 +2,26 @@
 FROM node:20-alpine AS builder
 WORKDIR /app
 
+# Install Chromium and dependencies for Puppeteer
+RUN apk add --no-cache \
+    chromium \
+    nss \
+    freetype \
+    harfbuzz \
+    ca-certificates \
+    ttf-freefont \
+    nodejs \
+    npm
+
+# Tell Puppeteer to skip installing Chrome v. download and use the installed one
+ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
+ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
+
 # Build-time environment (so Vite can access VITE_* during build)
 ARG VITE_SUPABASE_URL
 ARG VITE_SUPABASE_ANON_KEY
 ARG VITE_APP_URL
+ARG VITE_API_BASE_URL
 ARG VITE_GOOGLE_ADS_CLIENT_ID
 ARG VITE_GOOGLE_ADS_CLIENT_SECRET
 ARG VITE_GOOGLE_ADS_DEVELOPER_TOKEN
@@ -25,6 +41,7 @@ ARG VITE_FIREBASE_APP_ID
 ENV VITE_SUPABASE_URL=${VITE_SUPABASE_URL}
 ENV VITE_SUPABASE_ANON_KEY=${VITE_SUPABASE_ANON_KEY}
 ENV VITE_APP_URL=${VITE_APP_URL}
+ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 ENV VITE_GOOGLE_ADS_CLIENT_ID=${VITE_GOOGLE_ADS_CLIENT_ID}
 ENV VITE_GOOGLE_ADS_CLIENT_SECRET=${VITE_GOOGLE_ADS_CLIENT_SECRET}
 ENV VITE_GOOGLE_ADS_DEVELOPER_TOKEN=${VITE_GOOGLE_ADS_DEVELOPER_TOKEN}

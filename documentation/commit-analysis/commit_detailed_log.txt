@@ -1,0 +1,2857 @@
+==================================================================================
+DETAILED COMMIT LOG BY AUTHOR - INDIVIDUAL COMMITS
+==================================================================================
+
+This file contains every commit with author details and line changes
+
+==================================================================================
+
+==================================================================================
+AUTHOR: Ajay Khati
+EMAIL: ajay@rushclickmedia.com
+TOTAL COMMITS: 33
+==================================================================================
+
+Commit: 65eae02
+Date: 2025-10-22 05:10:51
+Message: asfah
+
+43	6	custom-backend/server.ts
+
+Commit: 9f955ac
+Date: 2025-10-22 04:57:48
+Message: dsfa
+
+32	26	custom-backend/server.ts
+44	11	custom-backend/src/services/metaAdsService.ts
+4	1	custom-backend/src/webhook/facebookLeadAdsWebhook.ts
+
+Commit: c2a0aab
+Date: 2025-10-22 04:50:41
+Message: asdfhak
+
+5	5	custom-backend/src/webhook/facebookLeadAdsWebhook.ts
+403	139	src/pages/leads/Leads.tsx
+
+Commit: d0e0390
+Date: 2025-10-22 03:00:07
+Message: af
+
+36	0	custom-backend/src/webhook/facebookLeadAdsWebhook.ts
+
+Commit: 6bb2323
+Date: 2025-10-22 02:55:43
+Message: df
+
+2	2	custom-backend/server.ts
+2	2	custom-backend/src/webhook/metaAdsCampaignWebhook.ts
+
+Commit: 6673b73
+Date: 2025-10-22 02:52:42
+Message: dybi
+
+390	0	FACEBOOK_LEADS_COMPLETE_FLOW.md
+516	87	custom-backend/src/webhook/facebookLeadAdsWebhook.ts
+128	1	src/pages/integrations/Integrations.tsx
+262	118	src/pages/integrations/MetaWebhookConfig.tsx
+40	0	supabase/migrations/20251022081224_remove_app_id_secret_from_meta_webhook.sql
+29	0	supabase/migrations/20251022090918_add_app_id_secret_to_meta_webhook.sql
+
+Commit: 2dcaefd
+Date: 2025-10-22 00:51:04
+Message: meta weebhook
+
+6	0	src/App.tsx
+1	2	src/index.css
+45	0	src/pages/integrations/Integrations.tsx
+305	0	src/pages/integrations/MetaWebhookConfig.tsx
+139	403	src/pages/leads/Leads.tsx
+0	320	src/pages/organizations/AddOrganization.tsx
+57	0	supabase/migrations/20251022065930_create_meta_webhook_config_table.sql
+47	0	supabase/migrations/20251022074448_remove_extra_meta_webhook_columns.sql
+28	0	supabase/types/database.types.ts
+
+Commit: 5ae572e
+Date: 2025-10-21 23:20:29
+Message: resolve
+
+1	0	src/index.css
+365	9	src/pages/organizations/AddOrganization.tsx
+2	7	supabase/migrations/015_add_duplicate_checking_indexes.sql
+20	20	supabase/migrations/017_add_organization_hierarchy.sql
+25	25	supabase/migrations/020_disable_constraints.sql
+39	0	supabase/migrations/20250126_000001_add_meta_ads_manual_config.sql
+83	0	supabase/migrations/20251018064515_fix_role_constraints_for_new_naming.sql
+53	0	supabase/migrations/20251022050934_remove_old_role_enum_values.sql
+88	0	supabase/migrations/20251022055835_fix_corrupted_validation_function.sql
+59	61	supabase/types/database.types.ts
+
+Commit: 7816116
+Date: 2025-10-21 21:25:23
+Message: fix: resolve merge conflict in ImportLeads.tsx
+
+Commit: fbf5456
+Date: 2025-10-17 23:49:11
+Message: Merge branch 'dev' of https://github.com/hrrushclick-boop/RushClick_CRM into navigation
+
+Commit: 7d0b78e
+Date: 2025-10-17 23:41:34
+Message: Merge branch 'feat/production-setup' of https://github.com/hrrushclick-boop/RushClick_CRM into navigation
+
+Commit: b5bf3b1
+Date: 2025-10-17 23:06:40
+Message: Merge: Resolve conflicts in webhooks, server, services, and integrations
+
+Commit: dec1f3f
+Date: 2025-10-17 00:49:08
+Message: Merge branch 'merge' of https://github.com/hrrushclick-boop/RushClick_CRM into navigation
+
+Commit: 7228907
+Date: 2025-10-16 22:09:56
+Message: dfhaskdf
+
+2	1	custom-backend/src/services/keepAliveService.ts
+
+Commit: a447935
+Date: 2025-10-16 00:23:57
+Message: server never sleep
+
+95	9	custom-backend/server.ts
+1	1	custom-backend/src/services/keepAliveService.ts
+109	18	custom-backend/src/webhook/facebookLeadAdsWebhook.ts
+78	0	scripts/fix-skyline-lead.mjs
+
+Commit: 2676092
+Date: 2025-10-15 22:36:34
+Message: form name
+
+16	6	custom-backend/src/webhook/facebookLeadAdsWebhook.ts
+
+Commit: 4ce6a0f
+Date: 2025-10-15 05:06:58
+Message: xls
+
+135	14	src/pages/leads/ImportLeads.tsx
+
+Commit: 3a65e76
+Date: 2025-10-15 04:18:53
+Message: adsf
+
+8	0	custom-backend/server.ts
+
+Commit: 7ca04e3
+Date: 2025-10-15 04:11:59
+Message: adf
+
+71	1	custom-backend/server.ts
+
+Commit: b52ba65
+Date: 2025-10-15 03:42:56
+Message: logs
+
+86	34	custom-backend/server.ts
+17	7	custom-backend/src/services/activeFormsCacheService.ts
+32	17	custom-backend/src/webhook/facebookLeadAdsWebhook.ts
+
+Commit: f1edcf4
+Date: 2025-10-15 03:28:43
+Message: adfa
+
+52	5	custom-backend/server.ts
+
+Commit: 73984a6
+Date: 2025-10-15 03:25:13
+Message: tete
+
+23	4	custom-backend/server.ts
+169	0	custom-backend/src/services/activeFormsCacheService.ts
+86	40	custom-backend/src/webhook/facebookLeadAdsWebhook.ts
+
+Commit: c50a1b0
+Date: 2025-10-15 03:08:10
+Message: otp
+
+29	30	custom-backend/server.ts
+0	279	custom-backend/src/services/leadgenFormStatusService.ts
+0	332	custom-backend/src/services/optimizedCampaignMonitoringService.ts
+0	318	custom-backend/src/services/optimizedLeadFetchingService.ts
+0	45	supabase/migrations/20250122_000001_add_leadgen_form_status_tracking.sql
+
+Commit: 46aefb2
+Date: 2025-10-15 03:01:35
+Message: optimize
+
+18	1	custom-backend/server.ts
+279	0	custom-backend/src/services/leadgenFormStatusService.ts
+332	0	custom-backend/src/services/optimizedCampaignMonitoringService.ts
+318	0	custom-backend/src/services/optimizedLeadFetchingService.ts
+2	21	package-lock.json
+45	0	supabase/migrations/20250122_000001_add_leadgen_form_status_tracking.sql
+
+Commit: 3845673
+Date: 2025-10-14 22:57:17
+Message: Merge branch 'main' of https://github.com/hrrushclick-boop/RushClick_CRM into navigation
+
+Commit: 837d1de
+Date: 2025-10-14 06:16:21
+Message: Merge: Resolve Dashboard.tsx conflict and integrate pipeline analytics features
+
+Commit: 58c99a0
+Date: 2025-10-14 04:14:39
+Message: form name in industry
+
+20	1	custom-backend/src/webhook/facebookLeadAdsWebhook.ts
+
+Commit: 22d358d
+Date: 2025-10-14 02:48:25
+Message: type error
+
+3	2	custom-backend/src/webhook/facebookLeadAdsWebhook.ts
+
+Commit: e9194f0
+Date: 2025-10-14 02:41:10
+Message: changes
+
+
+--- Summary for Ajay Khati ---
+  Total Lines Added:       7423
+  Total Lines Removed:     2440
+  Net Lines:               4983
+
+
+==================================================================================
+AUTHOR: Ajay_Khati_Dev
+EMAIL: ajaykhati532@gmail.com
+TOTAL COMMITS: 8
+==================================================================================
+
+Commit: e9d4046
+Date: 2025-11-28 19:14:48
+Message: Merge branch 'maxpine/hrms' of https://github.com/aNquest-Media/RushClick_CRM into maxpine/hrms
+
+Commit: e88a532
+Date: 2025-11-28 19:14:22
+Message: Refactor leave request handling to support manager role
+
+20	9	src/pages/hrms/Leaves.tsx
+22	7	src/services/leaveService.ts
+
+Commit: 3c7147f
+Date: 2025-11-28 16:37:25
+Message: Merge branch 'maxpine-groups' of https://github.com/hrrushclick-boop/RushClick_CRM into maxpine-groups
+
+Commit: 7d76f6a
+Date: 2025-11-28 16:37:19
+Message: Enhance multi-select filter functionality in FilterSlidebar
+
+90	29	src/components/filters/FilterSlidebar.tsx
+
+Commit: 023be92
+Date: 2025-11-28 14:05:53
+Message: Remove Add Employee button from Employees component as per requirements
+
+1	9	src/pages/hrms/Employees.tsx
+
+Commit: cf3109b
+Date: 2025-11-28 13:45:40
+Message: Refactor error message handling in BiometricService sync result
+
+8	3	custom-backend/src/services/biometricService.ts
+6	1	custom-backend/src/services/payrollService.ts
+
+Commit: 6b1acfd
+Date: 2025-11-28 12:57:04
+Message: Add lead status constraints and multi-unit support
+
+37	37	supabase/migrations/{048_update_leads_status_constraint.sql => 061_update_leads_status_constraint.sql}
+38	38	supabase/migrations/{049_update_leads_status_constraint_add_qualified.sql => 062_update_leads_status_constraint_add_qualified.sql}
+49	49	supabase/migrations/{050_add_multi_unit_lead_support.sql => 063_add_multi_unit_lead_support.sql}
+
+Commit: b4aec5c
+Date: 2025-11-27 20:52:04
+Message: Refactor timeline change handling in ProjectService
+
+11	2	src/services/projectService.ts
+
+--- Summary for Ajay_Khati_Dev ---
+  Total Lines Added:        282
+  Total Lines Removed:      184
+  Net Lines:                 98
+
+
+==================================================================================
+AUTHOR: ajaykhatidev
+EMAIL: ajay@rushclickmedia.com
+TOTAL COMMITS: 20
+==================================================================================
+
+Commit: c4a749a
+Date: 2025-10-27 02:00:19
+Message: feat: Add socket implementation and meta forms setup
+
+-	-	.env
+5	1	custom-backend/render.yaml
+106	4	custom-backend/server.ts
+2	2	custom-backend/src/config/constants.ts
+227	48	custom-backend/src/services/facebookLeadsService.ts
+1	1	custom-backend/src/services/facebookScheduledService.ts
+4	4	custom-backend/src/services/googleAdsService.ts
+1	0	custom-backend/src/services/metaConfigService.ts
+2	1	custom-backend/src/services/notificationService.ts
+137	0	package-lock.json
+1	0	package.json
+6	3	src/App.tsx
+68	0	src/components/layout/SocketProvider.tsx
+80	0	src/lib/socket.ts
+1	3	supabase/migrations/031_create_meta_forms_table.sql
+60	0	supabase/migrations/032_complete_meta_forms_setup.sql
+16	0	supabase/migrations/034_add_platform_to_meta_config.sql
+
+Commit: dd3f1f4
+Date: 2025-10-26 22:38:30
+Message: remove the commit
+
+243	243	custom-backend/src/services/googleAdsService.ts
+353	353	custom-backend/src/webhook/googleAdsWebhook.ts
+
+Commit: 04dff26
+Date: 2025-10-26 22:36:04
+Message: comment the google ads
+
+353	353	custom-backend/src/webhook/googleAdsWebhook.ts
+
+Commit: 5d13ab4
+Date: 2025-10-26 22:32:20
+Message: af
+
+243	243	custom-backend/src/services/googleAdsService.ts
+
+Commit: 73521b3
+Date: 2025-10-26 22:27:09
+Message: google copied
+
+1	1	custom-backend/src/services/googleAdsService.ts
+
+Commit: b3c2020
+Date: 2025-10-26 22:16:25
+Message: meta to socket
+
+87	71	custom-backend/src/services/facebookLeadsService.ts
+
+Commit: e40059e
+Date: 2025-10-26 21:56:20
+Message: Merge branch 'main' of https://github.com/hrrushclick-boop/RushClick_CRM into meta/socket
+
+Commit: 952a1a5
+Date: 2025-10-26 02:33:52
+Message: dependency
+
+57	0	custom-backend/.env
+364	2	custom-backend/package-lock.json
+3	3	custom-backend/package.json
+
+Commit: 0cc3235
+Date: 2025-10-26 02:07:03
+Message: socket implemented
+
+208	0	DYNAMIC_META_CONFIG_IMPLEMENTATION.md
+306	0	META_CRM_IMPLEMENTATION_COMPLETE.md
+456	0	META_FORMS_API_README.md
+5	1	custom-backend/package.json
+290	1	custom-backend/server.ts
+33	0	custom-backend/src/controllers/facebookLeadAdsController.ts
+391	0	custom-backend/src/controllers/metaFormsController.ts
+1	0	custom-backend/src/routes/facebookLeadAds.ts
+22	0	custom-backend/src/routes/metaForms.ts
+376	0	custom-backend/src/services/facebookLeadsService.ts
+302	0	custom-backend/src/services/facebookScheduledService.ts
+99	0	custom-backend/src/services/metaAdsService.ts
+142	0	custom-backend/src/services/metaConfigService.ts
+285	0	custom-backend/src/services/metaFormsService.ts
+51	0	custom-backend/src/types/metaForms.ts
+12	16	custom-backend/src/webhook/facebookLeadAdsWebhook.ts
+99	0	src/lib/meta-ads-api.ts
+70	0	supabase/migrations/031_create_meta_forms_table.sql
+57	0	supabase/types/database.types.ts
+
+Commit: 309b95f
+Date: 2025-10-06 17:29:46
+Message: slider fix
+
+100	91	src/components/layout/SidebarNav.tsx
+
+Commit: a6da770
+Date: 2025-10-06 16:52:30
+Message: edit
+
+1	1	src/components/layout/AppLayout.tsx
+
+Commit: 07ba443
+Date: 2025-10-06 16:51:48
+Message: edit
+
+23	92	src/components/layout/AppLayout.tsx
+92	141	src/components/layout/SidebarNav.tsx
+324	0	tatus
+
+Commit: 7489e83
+Date: 2025-10-06 16:37:46
+Message: Resolve merge conflict: keep main branch changes for slider styling
+
+Commit: ca13de2
+Date: 2025-10-06 16:10:41
+Message: merge solve
+
+10	9	src/components/layout/AppLayout.tsx
+20	18	src/components/layout/SidebarNav.tsx
+
+Commit: e1ecd94
+Date: 2025-10-06 16:03:25
+Message: Resolve merge conflicts: keep sidebar auto-close and hover functionality
+
+Commit: e76c560
+Date: 2025-10-06 15:56:41
+Message: Add sidebar auto-close after login, edit lead functionality, and assign lead feature
+
+1	18	package-lock.json
+51	8	src/components/layout/AppLayout.tsx
+33	0	src/index.css
+493	1	src/pages/lead_profile/lead_profile.tsx
+585	15	src/pages/leads/Leads.tsx
+
+Commit: a28504e
+Date: 2025-10-06 14:44:49
+Message: Merge branch 'main' of https://github.com/hrrushclick-boop/RushClick_CRM into bugfix
+
+Commit: 92623be
+Date: 2025-10-06 14:44:30
+Message: ui
+
+11	0	package-lock.json
+1	0	package.json
+3	3	src/components/LeadsPreviewTable.tsx
+65	7	src/components/layout/AppLayout.tsx
+40	21	src/components/layout/SidebarNav.tsx
+13	10	src/pages/leads/Leads.tsx
+1406	0	src/pages/leads/LeadsTable.css
+936	158	src/pages/organizations/Organizations.tsx
+331	3	src/pages/organizations/SuperAdminManagement.tsx
+
+Commit: dd30ab1
+Date: 2025-10-04 17:14:17
+Message: ui issue fixed
+
+571	239	src/pages/organizations/AddOrganization.tsx
+254	133	src/pages/organizations/Organizations.tsx
+437	146	src/pages/organizations/SuperAdminManagement.tsx
+
+Commit: 3501ee1
+Date: 2025-10-04 16:06:56
+Message: fixed
+
+24	8	src/pages/organizations/AddOrganization.tsx
+
+--- Summary for ajaykhatidev ---
+  Total Lines Added:      11451
+  Total Lines Removed:     2476
+  Net Lines:               8975
+
+
+==================================================================================
+AUTHOR: Amanindia25
+EMAIL: amankumarsinghindia2004@gmail.com
+TOTAL COMMITS: 6
+==================================================================================
+
+Commit: 8d763dd
+Date: 2025-11-28 18:33:11
+Message: Add phone number support for managers and agents in user management
+
+102	14	custom-backend/src/controllers/userController.ts
+6	2	src/pages/organizations/AddOrganization.tsx
+6	1	src/pages/organizations/CreateManager.tsx
+204	13	src/pages/organizations/MyOrganization.tsx
+9	4	src/pages/organizations/OrganizationDetails.tsx
+13	5	src/pages/organizations/Organizations.tsx
+2	0	src/services/managerService.ts
+3	0	src/services/userService.ts
+
+Commit: 7ae8290
+Date: 2025-11-28 15:57:12
+Message: Refactor time slot generation in DealSiteVisitModal and LeadProfileOverview
+
+33	8	src/components/DealSiteVisitModal.tsx
+32	21	src/pages/lead_profile/LeadProfileOverview.tsx
+
+Commit: 76c67c6
+Date: 2025-11-12 12:23:35
+Message: feat(lead-profile): enhance lead profile data fetching and error handling
+
+104	91	src/pages/lead_profile/lead_profile.tsx
+
+Commit: 8e02bb2
+Date: 2025-11-11 16:52:36
+Message: feat(lead-profile): refactor lead profile components for improved maintainability
+
+98	0	src/components/Tooltip.tsx
+121	0	src/pages/lead_profile/LeadOwnerCard.tsx
+237	0	src/pages/lead_profile/LeadProfileCardHelpers.tsx
+196	0	src/pages/lead_profile/LeadProfileDealStages.tsx
+210	0	src/pages/lead_profile/LeadProfileEditableField.tsx
+457	0	src/pages/lead_profile/LeadProfileHeader.tsx
+538	0	src/pages/lead_profile/LeadProfileModals.tsx
+1011	0	src/pages/lead_profile/LeadProfileOverview.tsx
+111	0	src/pages/lead_profile/LeadProfileToolbar.tsx
+27	0	src/pages/lead_profile/leadProfileFormatting.ts
+112	0	src/pages/lead_profile/leadProfileTaskHandlers.ts
+23	0	src/pages/lead_profile/leadProfileWhatsappUtils.ts
+169	2901	src/pages/lead_profile/lead_profile.tsx
+
+Commit: 92b7825
+Date: 2025-11-08 14:44:51
+Message: fix(organizations): improve email validation using regex pattern
+
+6	4	src/pages/organizations/AddOrganization.tsx
+
+Commit: 2db064c
+Date: 2025-11-08 13:52:48
+Message: feat: add password visibility toggle in AddOrganization component
+
+19	10	src/pages/organizations/AddOrganization.tsx
+
+--- Summary for Amanindia25 ---
+  Total Lines Added:       3849
+  Total Lines Removed:     3074
+  Net Lines:                775
+
+
+==================================================================================
+AUTHOR: Amit Verma
+EMAIL: root.avanti@gmail.com
+TOTAL COMMITS: 2
+==================================================================================
+
+Commit: 3d636a4
+Date: 2025-10-04 15:03:34
+Message: Whatsapp API integration
+
+3	0	costume-backend/.env
+124	0	costume-backend/package-lock.json
+2	0	costume-backend/package.json
+16	1	costume-backend/server.ts
+93	0	costume-backend/src/controllers/whatsappController.ts
+14	0	costume-backend/src/routes/whatsapp.ts
+121	0	costume-backend/src/services/whatsappService.ts
+35	0	costume-backend/src/types/whatsapp.ts
+132	0	package-lock.json
+1	0	package.json
+5	0	src/App.tsx
+433	0	src/pages/lead_profile/lead_profile.tsx
+459	0	src/pages/lead_profile/lead_whatsapp.tsx
+12	4	src/pages/leads/Leads.tsx
+
+Commit: baea3cc
+Date: 2025-10-03 17:41:32
+Message: Website lead api
+
+1	0	.env
+6	0	costume-backend/server.ts
+57	0	costume-backend/src/controllers/websiteLeadController.ts
+55	0	costume-backend/src/controllers/xAdsController.ts
+9	0	costume-backend/src/routes/websiteLead.ts
+18	0	costume-backend/src/routes/xAds.ts
+1	0	costume-backend/src/webhook/googleAdsWebhook.ts
+0	13	package-lock.json
+6	3	src/lib/linkedin-ads-api.ts
+73	25	src/lib/x-ads-api.ts
+55	28	src/pages/integrations/Integrations.tsx
+11	0	supabase/migrations/20251004_000100_add_website_lead_columns.sql
+
+--- Summary for Amit Verma ---
+  Total Lines Added:       1742
+  Total Lines Removed:       74
+  Net Lines:               1668
+
+
+==================================================================================
+AUTHOR: Anish Kumar Pandey
+EMAIL: anishpandey4576@gmail.com
+TOTAL COMMITS: 26
+==================================================================================
+
+Commit: 4e7548e
+Date: 2025-11-03 14:50:38
+Message: Merge pull request #90 from aNquest/feature/msgbox
+
+Commit: 6a08928
+Date: 2025-11-03 12:22:57
+Message: Merge pull request #88 from hrrushclick-boop/feat/org-ui-fixes
+
+Commit: 86aba86
+Date: 2025-11-03 12:20:20
+Message: Merge pull request #89 from hrrushclick-boop/permision
+
+Commit: fcd01bd
+Date: 2025-10-31 17:38:11
+Message: Merge pull request #80 from hrrushclick-boop/feat/ui-fixes
+
+Commit: 6e2cb34
+Date: 2025-10-31 17:11:53
+Message: Merge pull request #79 from hrrushclick-boop/feat/payload
+
+Commit: 6d7d18a
+Date: 2025-10-29 15:05:32
+Message: Merge pull request #74 from hrrushclick-boop/dev
+
+Commit: 4198ccc
+Date: 2025-10-25 18:28:58
+Message: Merge pull request #53 from hrrushclick-boop/superadmin-fixes
+
+Commit: 204a6db
+Date: 2025-10-24 12:26:13
+Message: Merge pull request #44 from hrrushclick-boop/dev
+
+Commit: b388d34
+Date: 2025-10-24 12:23:52
+Message: Merge pull request #43 from hrrushclick-boop/feat/production-setup
+
+Commit: 95b2823
+Date: 2025-10-24 12:21:21
+Message: Merge pull request #41 from hrrushclick-boop/manager-fixes-priya
+
+Commit: 4663d9d
+Date: 2025-10-24 12:19:41
+Message: Merge branch 'dev' into manager-fixes-priya
+
+Commit: 344a26d
+Date: 2025-10-24 12:06:51
+Message: Merge pull request #42 from hrrushclick-boop/feat/production-setup
+
+Commit: 0639908
+Date: 2025-10-18 18:13:13
+Message: Merge pull request #40 from hrrushclick-boop/merge
+
+Commit: 9a2bd4d
+Date: 2025-10-18 18:11:29
+Message: Merge pull request #38 from hrrushclick-boop/superadmin-fixes
+
+Commit: ce5df50
+Date: 2025-10-18 12:08:37
+Message: Merge pull request #39 from hrrushclick-boop/feat/production-setup
+
+Commit: 815fbe8
+Date: 2025-10-14 23:17:30
+Message: Merge pull request #37 from hrrushclick-boop/merge
+
+Commit: b7d9c52
+Date: 2025-10-14 11:11:35
+Message: Merge pull request #35 from hrrushclick-boop/superadmin-fixes
+
+Commit: 739443b
+Date: 2025-10-14 11:10:58
+Message: Merge pull request #36 from hrrushclick-boop/agent-fixes-priya
+
+Commit: d4e3213
+Date: 2025-10-11 18:06:02
+Message: Merge pull request #33 from hrrushclick-boop/user-bug/fixes
+
+Commit: 8c31744
+Date: 2025-10-11 16:47:02
+Message: Merge pull request #31 from hrrushclick-boop/navigation
+
+Commit: 5e1116d
+Date: 2025-10-11 11:33:28
+Message: Merge pull request #28 from hrrushclick-boop/dev
+
+Commit: 8562360
+Date: 2025-10-06 17:57:09
+Message: Merge pull request #24 from hrrushclick-boop/temp2
+
+Commit: a39b90f
+Date: 2025-10-06 15:57:07
+Message: Merge pull request #21 from hrrushclick-boop/feat/refactop
+
+Commit: 26ed3c0
+Date: 2025-10-06 15:49:31
+Message: Merge pull request #20 from hrrushclick-boop/feat/refactop
+
+Commit: e5011d2
+Date: 2025-10-06 13:20:57
+Message: Merge pull request #19 from hrrushclick-boop/feat/refactop
+
+Commit: a426458
+Date: 2025-10-03 17:50:42
+Message: Merge pull request #16 from hrrushclick-boop/amit
+
+--- Summary for Anish Kumar Pandey ---
+  Total Lines Added:          0
+  Total Lines Removed:        0
+  Net Lines:                  0
+
+
+==================================================================================
+AUTHOR: Anish Pandey
+EMAIL: anishpandey4576@gmail.com
+TOTAL COMMITS: 352
+==================================================================================
+
+Commit: dad9fa4
+Date: 2025-11-29 12:21:17
+Message: Merge branch 'dev' of https://github.com/hrrushclick-boop/RushClick_CRM into hrms/kpi
+
+Commit: 8084aa3
+Date: 2025-11-29 12:18:04
+Message: Update company name references from Maxpine Media Pvt. Ltd. to Maxpine Technologies Pvt. Ltd. in Login, Privacy Policy, and Terms of Service pages.
+
+1	1	src/pages/auth/Login.tsx
+2	2	src/pages/auth/PrivacyPolicy.tsx
+2	2	src/pages/auth/TermsOfService.tsx
+
+Commit: fc4052b
+Date: 2025-11-29 11:16:50
+Message: Correct configuration for the maxpine.
+
+2	2	.cursor/rules/rules.mdc
+1	1	.env
+1	1	.env.development
+1	1	.env.production
+1	1	custom-backend/render.yaml
+3	3	custom-backend/server.ts
+1	1	documentation/ad-accounts-integration.md
+1	1	documentation/dashboard-system.md
+2	2	documentation/environment-setup.md
+1	1	documentation/fcm_notification_system.md
+1	1	documentation/feature-based-permissions.md
+1	1	documentation/linkedin-ads-setup.md
+1	1	documentation/meta-ads-setup.md
+1	1	documentation/whatsapp-api-integration.md
+1	1	documentation/x-ads-setup.md
+1	1	scripts/deployment/deploy-dev.sh
+1	1	scripts/deployment/deploy-prod.sh
+1	1	src/types/hrms.ts
+1	1	supabase/config.toml
+1	1	supabase/migrations/001_create_users_table.sql
+1	1	supabase/migrations/065_add_unit_location_to_plots.sql
+
+Commit: 0f7d5e4
+Date: 2025-11-28 19:48:22
+Message: Merge branch 'main' of https://github.com/hrrushclick-boop/RushClick_CRM into dev
+
+Commit: 72a3032
+Date: 2025-11-28 19:36:58
+Message: update deploy.yml
+
+1	1	.github/workflows/deploy.yml
+
+Commit: 6c0ae0b
+Date: 2025-11-28 19:29:13
+Message: Refactor date formatting in HRMS dashboard service
+
+2	2	custom-backend/src/services/hrmsDashboardService.ts
+
+Commit: b708924
+Date: 2025-11-28 19:07:18
+Message: feat: add git hooks installation and pre-commit checks
+
+38	0	scripts/install-git-hooks.sh
+70	0	scripts/pre-commit-check.sh
+
+Commit: b599d2b
+Date: 2025-11-28 18:35:03
+Message: refactor: clean up CallHistory and ProjectDetail components
+
+1	2	src/components/CallHistory.tsx
+0	43	src/pages/projects/ProjectDetail.tsx
+
+Commit: 2b70166
+Date: 2025-11-28 18:19:15
+Message: feat: implement HRMS features and enhance employee management
+
+Commit: 09ce62e
+Date: 2025-11-28 17:12:40
+Message: correct migration order
+
+0	0	supabase/migrations/{065_create_hrms_tasks_table.sql => 066_create_hrms_tasks_table.sql}
+
+Commit: 5bce9df
+Date: 2025-11-28 17:11:52
+Message: Merge branch 'maxpine-groups' of https://github.com/hrrushclick-boop/RushClick_CRM into maxpine/hrms
+
+Commit: 66a7850
+Date: 2025-11-28 17:10:02
+Message: Enhance HRMS task management by implementing overdue task handling
+
+53	3	src/services/hrmsTaskService.ts
+1	75	supabase/migrations/065_create_hrms_tasks_table.sql
+114	0	supabase/types/database.types.ts
+
+Commit: 5438ea4
+Date: 2025-11-28 16:29:38
+Message: permision fixes
+
+6	6	src/App.tsx
+
+Commit: 22dd6ed
+Date: 2025-11-28 16:06:50
+Message: Merge branch 'maxpine/hrms' of https://github.com/hrrushclick-boop/RushClick_CRM into maxpine/hrms
+
+Commit: d29957d
+Date: 2025-11-28 16:06:38
+Message: Add HRMS task management features
+
+2	2	custom-backend/src/controllers/hrController.ts
+8	0	src/App.tsx
+11	0	src/components/layout/HRMSSidebarNav.tsx
+842	0	src/pages/hrms/Tasks.tsx
+1	1	src/pages/organizations/hr/AssignHr.tsx
+1	1	src/services/hrManagementService.ts
+386	0	src/services/hrmsTaskService.ts
+126	0	src/services/performanceService.ts
+49	0	src/types/hrms.ts
+146	0	supabase/migrations/065_create_hrms_tasks_table.sql
+
+Commit: 1104276
+Date: 2025-11-28 15:41:54
+Message: Refactor plot updates in deal modals to use ProjectService
+
+34	25	src/components/DealClosedLostModal.tsx
+22	16	src/components/DealClosedWonModal.tsx
+28	21	src/components/DealNegotiationPlotModal.tsx
+27	25	src/components/DealQuotationModal.tsx
+
+Commit: d23d7bf
+Date: 2025-11-28 15:28:30
+Message: correct the hrms and crm mode
+
+3	3	src/App.tsx
+
+Commit: 36b720b
+Date: 2025-11-28 15:05:15
+Message: Implement role-based call filtering and enhance employee management features
+
+68	53	src/components/CallManagement.tsx
+48	5	src/components/filters/FilterSlidebar.tsx
+291	107	src/pages/hrms/Employees.tsx
+
+Commit: a9078cb
+Date: 2025-11-28 14:29:20
+Message: types generated
+
+5	9	supabase/types/database.types.ts
+
+Commit: 7d02f16
+Date: 2025-11-28 14:24:44
+Message: fix migration
+
+6	8	supabase/migrations/054_create_onboarding_offboarding_tables.sql
+
+Commit: 0f229a4
+Date: 2025-11-27 20:31:37
+Message: Enhance unit timeline functionality in ProjectService and UnitTimeline component
+
+37	4	src/components/UnitTimeline.tsx
+193	93	src/services/projectService.ts
+
+Commit: 1765372
+Date: 2025-11-27 20:25:52
+Message: Implement unit timeline feature for plots
+
+78	37	src/components/PlotDetailsModal.tsx
+332	0	src/components/UnitTimeline.tsx
+94	0	src/components/UnitTimelineModal.tsx
+2	8	src/pages/projects/ProjectDetail.tsx
+163	2	src/services/projectService.ts
+206	0	src/services/unitTimelineService.ts
+101	0	supabase/migrations/060_create_unit_timeline_tables.sql
+88	0	supabase/types/database.types.ts
+
+Commit: 0b96d66
+Date: 2025-11-27 16:43:59
+Message: Enhance document management features in HRMS
+
+52	12	src/components/filters/FilterSlidebar.tsx
+546	86	src/pages/hrms/Documents.tsx
+64	6	src/services/documentService.ts
+
+Commit: f90839a
+Date: 2025-11-27 16:34:09
+Message: updated types
+
+82	0	supabase/types/database.types.ts
+
+Commit: a8f5997
+Date: 2025-11-27 16:23:17
+Message: Merge branch 'maxpine/hrms' of https://github.com/hrrushclick-boop/RushClick_CRM into maxpine/hrms
+
+Commit: 42ffc04
+Date: 2025-11-27 16:22:58
+Message: Implement role-based access control for HRMS onboarding and offboarding
+
+6	2	src/App.tsx
+24	20	src/components/layout/HRMSSidebarNav.tsx
+15	0	src/pages/hrms/Offboarding.tsx
+15	0	src/pages/hrms/Onboarding.tsx
+
+Commit: 7a93b3b
+Date: 2025-11-27 15:52:18
+Message: Enhance attendance management features in HRMS
+
+--- Summary for Anish Pandey ---
+  Total Lines Added:      85480
+  Total Lines Removed:    33629
+  Net Lines:              51851
+
+
+==================================================================================
+AUTHOR: aNquest
+EMAIL: hr.rushclick@gmail.com
+TOTAL COMMITS: 24
+==================================================================================
+
+Commit: fdd6b61
+Date: 2025-11-28 20:00:12
+Message: Merge pull request #241 from aNquest-Media/dev
+
+Commit: 2a09c08
+Date: 2025-11-28 19:43:46
+Message: Merge pull request #240 from aNquest-Media/maxpine/hrms
+
+Commit: bc2e317
+Date: 2025-11-28 19:37:50
+Message: Merge pull request #239 from aNquest-Media/feat/inventory-chart
+
+Commit: 845e15d
+Date: 2025-11-28 19:30:38
+Message: Merge pull request #238 from aNquest-Media/maxpine/hrms
+
+Commit: e1cff13
+Date: 2025-11-28 19:16:30
+Message: Merge pull request #237 from aNquest-Media/maxpine/hrms
+
+Commit: c158ce5
+Date: 2025-11-28 19:09:42
+Message: Merge pull request #236 from aNquest-Media/main2
+
+Commit: 4f3907b
+Date: 2025-11-28 18:38:33
+Message: Merge pull request #235 from aNquest-Media/main2
+
+Commit: eac17f9
+Date: 2025-11-28 16:23:25
+Message: Merge pull request #232 from aNquest-Media/feat/inventory-chart
+
+Commit: aa1922a
+Date: 2025-11-28 16:10:32
+Message: Merge pull request #231 from aNquest-Media/maxpine/hrms
+
+Commit: 882c044
+Date: 2025-11-28 15:44:14
+Message: Merge pull request #230 from aNquest-Media/maxpine/hrms
+
+Commit: dc02b52
+Date: 2025-11-28 11:09:02
+Message: Merge pull request #228 from aNquest-Media/fix/inventory-fixes
+
+Commit: 24d82fb
+Date: 2025-11-28 11:08:33
+Message: Merge branch 'maxpine-groups' into fix/inventory-fixes
+
+Commit: e7d3def
+Date: 2025-11-27 20:39:58
+Message: Merge pull request #229 from aNquest-Media/maxpine/hrms
+
+Commit: 3cae5ae
+Date: 2025-11-27 16:29:27
+Message: Merge pull request #227 from aNquest-Media/fix/inventory-fixes
+
+Commit: 9e8bd58
+Date: 2025-11-24 18:28:08
+Message: Merge pull request #226 from aNquest-Media/dev
+
+Commit: d07fd51
+Date: 2025-11-24 18:14:14
+Message: Merge pull request #225 from aNquest-Media/dev
+
+Commit: 9d99a2c
+Date: 2025-11-24 18:13:30
+Message: Merge pull request #224 from aNquest-Media/fix/new-bugs
+
+Commit: 00a320f
+Date: 2025-11-24 15:36:09
+Message: Fix API_BASE_URL declaration syntax
+
+1	1	src/api.ts
+
+Commit: 7d45bb9
+Date: 2025-11-24 12:37:26
+Message: Update API base URL for production environment
+
+2	2	src/api.ts
+
+Commit: 79156c0
+Date: 2025-11-24 12:36:43
+Message: Update API base URL for production environment
+
+2	2	src/api.ts
+
+Commit: 9bcf452
+Date: 2025-11-22 12:49:07
+Message: Merge pull request #223 from aNquest-Media/dev
+
+Commit: 0f482f6
+Date: 2025-11-21 15:08:29
+Message: Merge pull request #221 from aNquest-Media/fix/new-bugs
+
+Commit: e37f286
+Date: 2025-11-19 19:08:55
+Message: Merge pull request #219 from aNquest-Media/fix/new-bugs
+
+Commit: 64d7ea0
+Date: 2025-11-19 19:06:21
+Message: Merge pull request #218 from aNquest-Media/dev
+
+--- Summary for aNquest ---
+  Total Lines Added:          5
+  Total Lines Removed:        5
+  Net Lines:                  0
+
+
+==================================================================================
+AUTHOR: hrrushclick-boop
+EMAIL: hr.rushclick@gmail.com
+TOTAL COMMITS: 144
+==================================================================================
+
+Commit: b335f4e
+Date: 2025-11-18 18:26:49
+Message: Merge pull request #210 from hrrushclick-boop/dev
+
+Commit: df6c325
+Date: 2025-11-18 18:25:20
+Message: Merge pull request #209 from hrrushclick-boop/fix/new-bugs
+
+Commit: 613a49f
+Date: 2025-11-18 17:48:48
+Message: Merge pull request #208 from hrrushclick-boop/dev
+
+Commit: 93e4a80
+Date: 2025-11-18 17:47:43
+Message: Merge pull request #207 from hrrushclick-boop/fix/new-bugs
+
+Commit: 7373a13
+Date: 2025-11-18 16:43:29
+Message: Merge pull request #206 from hrrushclick-boop/dev
+
+Commit: fde91b5
+Date: 2025-11-18 15:39:21
+Message: Merge pull request #205 from hrrushclick-boop/dev
+
+Commit: c8bdc80
+Date: 2025-11-18 15:38:14
+Message: Merge pull request #204 from hrrushclick-boop/fix/new-bugs
+
+Commit: aa89b2e
+Date: 2025-11-18 14:12:46
+Message: Merge pull request #203 from hrrushclick-boop/dev
+
+Commit: 5963693
+Date: 2025-11-18 14:11:54
+Message: Merge pull request #202 from hrrushclick-boop/fix/anquest-timelines
+
+Commit: 0fd1fd4
+Date: 2025-11-18 13:37:55
+Message: Merge pull request #201 from hrrushclick-boop/dev
+
+Commit: e0c48e8
+Date: 2025-11-18 13:18:32
+Message: Merge pull request #200 from hrrushclick-boop/dev
+
+Commit: 79454e9
+Date: 2025-11-18 13:04:36
+Message: Merge pull request #199 from hrrushclick-boop/dev
+
+Commit: 768738a
+Date: 2025-11-18 11:02:38
+Message: Merge pull request #197 from hrrushclick-boop/dev
+
+Commit: 061c0ad
+Date: 2025-11-17 14:41:00
+Message: Merge pull request #196 from hrrushclick-boop/fix/anquest-bugs
+
+Commit: 6b8b032
+Date: 2025-11-17 14:40:17
+Message: Merge pull request #195 from hrrushclick-boop/dev
+
+Commit: 07bf5ad
+Date: 2025-11-17 12:58:17
+Message: Merge pull request #194 from hrrushclick-boop/dev
+
+Commit: 22660dd
+Date: 2025-11-17 12:56:59
+Message: Merge pull request #193 from hrrushclick-boop/fix/anquest-bugs
+
+Commit: 32346d7
+Date: 2025-11-17 11:52:00
+Message: Merge pull request #192 from hrrushclick-boop/fix/anquest-bugs
+
+Commit: 575ce2c
+Date: 2025-11-15 19:53:42
+Message: Merge pull request #191 from hrrushclick-boop/dev
+
+Commit: a179990
+Date: 2025-11-15 18:39:51
+Message: Merge pull request #190 from hrrushclick-boop/dev
+
+Commit: 5c69dbc
+Date: 2025-11-15 18:29:25
+Message: Merge pull request #189 from hrrushclick-boop/fix/anquest-bugs
+
+Commit: 0a7c54d
+Date: 2025-11-15 14:10:07
+Message: Merge pull request #188 from hrrushclick-boop/dev
+
+Commit: 361ffb4
+Date: 2025-11-15 14:08:02
+Message: Merge pull request #187 from hrrushclick-boop/fix/anquest-bugs
+
+Commit: 42fd984
+Date: 2025-11-15 13:58:57
+Message: Merge pull request #186 from hrrushclick-boop/dev
+
+Commit: 6fd4377
+Date: 2025-11-15 13:49:23
+Message: Merge pull request #185 from hrrushclick-boop/fix/anquest-bugs
+
+Commit: e9d1f16
+Date: 2025-11-15 11:15:48
+Message: Merge pull request #184 from hrrushclick-boop/dev
+
+Commit: 8e743a1
+Date: 2025-11-15 11:15:13
+Message: Merge pull request #183 from hrrushclick-boop/fix/anquest-bugs
+
+Commit: 42b2a92
+Date: 2025-11-14 18:30:56
+Message: Merge branch 'maxpine-groups-dev-merge' into maxpine-groups
+
+Commit: c74199f
+Date: 2025-11-14 17:09:54
+Message: Merge pull request #181 from hrrushclick-boop/dev
+
+Commit: 19e4772
+Date: 2025-11-14 17:06:27
+Message: Merge pull request #180 from hrrushclick-boop/fix/anquest-bugs
+
+Commit: 568b1fd
+Date: 2025-11-14 16:35:19
+Message: Merge pull request #179 from hrrushclick-boop/dev
+
+Commit: ff42ae9
+Date: 2025-11-14 16:30:43
+Message: Merge pull request #178 from hrrushclick-boop/fix/anquest-bugs
+
+Commit: c12359b
+Date: 2025-11-14 16:23:44
+Message: Merge pull request #177 from hrrushclick-boop/dev
+
+Commit: 90a03e8
+Date: 2025-11-14 16:19:28
+Message: Merge pull request #176 from hrrushclick-boop/fix/anquest-bugs
+
+Commit: 232db89
+Date: 2025-11-14 16:00:59
+Message: Merge pull request #175 from hrrushclick-boop/maxpine-groups
+
+Commit: 55e863c
+Date: 2025-11-14 15:31:20
+Message: Merge pull request #174 from hrrushclick-boop/feat/inventory-manager
+
+Commit: aa6133a
+Date: 2025-11-14 11:57:19
+Message: Merge pull request #171 from hrrushclick-boop/maxpine-groups-dev-merge
+
+Commit: 571e6ab
+Date: 2025-11-13 17:50:41
+Message: Merge pull request #172 from hrrushclick-boop/feat/inventory-manager
+
+Commit: fa88090
+Date: 2025-11-12 12:29:26
+Message: Merge pull request #170 from hrrushclick-boop/fix/crm-bugs
+
+Commit: 88e60da
+Date: 2025-11-12 11:01:16
+Message: Merge pull request #169 from hrrushclick-boop/refactor/code
+
+Commit: fef639b
+Date: 2025-11-12 11:01:00
+Message: Merge branch 'maxpine-groups' into refactor/code
+
+Commit: e0f5b16
+Date: 2025-11-11 15:21:13
+Message: Merge pull request #168 from hrrushclick-boop/fix/crm-bugs
+
+Commit: 543eaeb
+Date: 2025-11-11 11:01:11
+Message: Merge pull request #164 from hrrushclick-boop/fix/crm-bugs
+
+Commit: 43ebdf4
+Date: 2025-11-10 19:06:15
+Message: Merge pull request #163 from hrrushclick-boop/dev
+
+Commit: 406499f
+Date: 2025-11-10 19:05:49
+Message: Merge pull request #162 from hrrushclick-boop/feature/msgbox
+
+Commit: b9b71c4
+Date: 2025-11-10 17:34:39
+Message: Merge pull request #161 from hrrushclick-boop/dev
+
+Commit: 2c2e219
+Date: 2025-11-10 17:24:02
+Message: Merge pull request #160 from hrrushclick-boop/dev
+
+Commit: 57402dc
+Date: 2025-11-10 14:21:28
+Message: Merge pull request #158 from hrrushclick-boop/ajay-dev
+
+Commit: ab6bf42
+Date: 2025-11-10 12:03:44
+Message: Merge pull request #157 from hrrushclick-boop/ui-fixes-priya
+
+Commit: 417333d
+Date: 2025-11-10 11:45:29
+Message: Merge pull request #154 from hrrushclick-boop/feature/msgbox
+
+
+--- Summary for hrrushclick-boop ---
+  Total Lines Added:          0
+  Total Lines Removed:        0
+  Net Lines:                  0
+
+
+==================================================================================
+AUTHOR: lj
+EMAIL: lj@ljs-MacBook-Pro.local
+TOTAL COMMITS: 6
+==================================================================================
+
+Commit: 67ae472
+Date: 2025-10-12 00:17:58
+Message: integrate sucess
+
+71	29	custom-backend/server.ts
+3	5	custom-backend/src/controllers/facebookLeadAdsController.ts
+4	4	custom-backend/src/controllers/websiteLeadController.ts
+3	3	custom-backend/src/controllers/whatsappController.ts
+2	2	custom-backend/src/controllers/xAdsController.ts
+21	6	custom-backend/src/services/metaAdsService.ts
+1	1	custom-backend/src/utils/leadUtils.ts
+71	39	custom-backend/src/webhook/facebookLeadAdsWebhook.ts
+21	4	documentation/facebook-leadads-setup.md
+27	5	src/lib/meta-ads-api.ts
+1	1	src/pages/dashboard/Dashboard.tsx
+0	2	src/pages/organizations/MyOrganization.tsx
+0	2	src/pages/profile/ProfileSettings.tsx
+0	3	src/services/dashboardConfigService.ts
+1	1	src/services/dashboardService.ts
+
+Commit: bcfe22c
+Date: 2025-10-11 23:15:19
+Message: meta integration
+
+26	7	custom-backend/server.ts
+82	0	custom-backend/src/controllers/facebookLeadAdsController.ts
+11	0	custom-backend/src/routes/facebookLeadAds.ts
+8	1	custom-backend/src/routes/webhooks.ts
+149	0	custom-backend/src/services/metaAdsService.ts
+31	0	custom-backend/src/types/metaAds.ts
+524	0	custom-backend/src/webhook/facebookLeadAdsWebhook.ts
+29	0	documentation/facebook-leadads-setup.md
+93	52	src/lib/meta-ads-api.ts
+
+Commit: 0751060
+Date: 2025-10-11 04:13:17
+Message: Merge branch 'merge' into navigation - resolved conflicts and added role guards
+
+Commit: 78aeed3
+Date: 2025-10-11 03:50:46
+Message: profil
+
+24	37	src/pages/profile/ProfileSettings.tsx
+
+Commit: 85de929
+Date: 2025-10-11 03:42:17
+Message: password change for adminstater
+
+2	0	src/App.tsx
+1	1	src/components/layout/ProfileDropdown.tsx
+644	0	src/pages/profile/ProfileSettings.tsx
+
+Commit: 92d94c8
+Date: 2025-10-11 03:20:35
+Message: navigition of deskbord
+
+14	4	src/pages/dashboard/Dashboard.tsx
+
+--- Summary for lj ---
+  Total Lines Added:       1864
+  Total Lines Removed:      209
+  Net Lines:               1655
+
+
+==================================================================================
+AUTHOR: Lucky-gameChanger
+EMAIL: ajay@rushclickmedia.com
+TOTAL COMMITS: 244
+==================================================================================
+
+Commit: 864ec06
+Date: 2025-11-24 18:26:12
+Message: Update application URLs and server configurations to use the new Render deployment URL
+
+7	11	README.md
+1	1	custom-backend/render.yaml
+1	1	custom-backend/src/services/keepAliveService.ts
+3	3	docker-compose.yml
+2	2	documentation/fcm_notification_system.md
+8	8	nginx.conf
+
+Commit: fe9b559
+Date: 2025-11-24 18:21:23
+Message: Update application URLs and configurations for deployment to new environment
+
+7	11	README.md
+1	1	custom-backend/render.yaml
+1	1	custom-backend/src/services/keepAliveService.ts
+3	3	docker-compose.yml
+2	2	documentation/fcm_notification_system.md
+8	8	nginx.conf
+
+Commit: 67b0734
+Date: 2025-11-24 18:00:27
+Message: Refactor InventoryListView in ProjectDetail to improve layout and responsiveness
+
+42	40	src/pages/projects/ProjectDetail.tsx
+
+Commit: 4ba12da
+Date: 2025-11-24 17:32:17
+Message: Fix newline at end of file in API_BASE_URL export
+
+1	1	src/api.ts
+
+Commit: 2616ff6
+Date: 2025-11-24 17:28:17
+Message: Merge branch 'maxpine-groups' of https://github.com/hrrushclick-boop/RushClick_CRM into maxpine-groups
+
+Commit: b72c2bb
+Date: 2025-11-24 17:22:15
+Message: feat(DealQuotationModal, PlotDetailsModal, ProjectDetail): enhance plot hold management features
+
+1	1	src/api.ts
+25	9	src/components/DealQuotationModal.tsx
+98	0	src/components/PlotDetailsModal.tsx
+664	119	src/pages/projects/ProjectDetail.tsx
+2	0	src/services/projectService.ts
+23	8	src/services/quotationExpiryService.ts
+6	2	src/types/project.ts
+79	0	supabase/migrations/046_modify_plots_grid_position_constraint_for_blocks.sql
+10	0	supabase/migrations/047_add_plot_hold_valid_till_column.sql
+
+Commit: e0e2902
+Date: 2025-11-22 12:44:36
+Message: feat(PlotDetailsModal, UnitSelectionList, ProjectDetail): enhance plot management with dimensions and unit conversions
+
+355	18	src/components/PlotDetailsModal.tsx
+18	2	src/components/UnitSelectionList.tsx
+14	0	src/pages/projects/ProjectDetail.tsx
+3	0	src/services/projectService.ts
+9	1	src/types/project.ts
+16	0	supabase/migrations/045_add_plot_dimensions.sql
+
+Commit: 32ee4b0
+Date: 2025-11-21 15:07:44
+Message: fix(DealQualifiedModal): remove unnecessary comment in JSX
+
+1	0	src/components/DealQualifiedModal.tsx
+
+Commit: 323fc62
+Date: 2025-11-21 15:01:17
+Message: Merge pull request #220 from aNquest-Media/fix/new-bugs
+
+Commit: 828277e
+Date: 2025-11-21 14:08:11
+Message: feat(DealModals): add quotation management features and improve project selection
+
+165	7	src/components/DealNegotiationPlotModal.tsx
+346	0	src/components/DealQualifiedModal.tsx
+1229	0	src/components/DealQuotationModal.tsx
+113	23	src/components/DealSiteVisitModal.tsx
+219	85	src/components/filters/FilterSlidebar.tsx
+15	0	src/pages/deals/Deals.tsx
+17	1	src/pages/lead_profile/LeadProfileDealStages.tsx
+38	1	src/pages/lead_profile/LeadProfileModals.tsx
+22	0	src/pages/lead_profile/lead_profile.tsx
+0	1	src/pages/projects/CreateProject.tsx
+0	1	src/pages/projects/EditProject.tsx
+322	49	src/pages/projects/ProjectDetail.tsx
+342	0	src/services/quotationExpiryService.ts
+
+Commit: 8b04296
+Date: 2025-11-19 11:44:14
+Message: refactor(integrations, profile): replace password input fields with PasswordInput component
+
+1	2	src/pages/integrations/MetaWebhookConfig.tsx
+2	2	src/pages/integrations/TataTeleConfig.tsx
+4	6	src/pages/profile/ProfileSettings.tsx
+
+Commit: d3d66a0
+Date: 2025-11-18 17:41:18
+Message: fix(AppLayout): update branding from RushClick CRM to Maxpine CRM
+
+4	4	src/components/layout/AppLayout.tsx
+
+Commit: eb1e38c
+Date: 2025-11-18 17:17:16
+Message: fix(CreateManager): correct input change handler formatting
+
+2	2	src/pages/organizations/CreateManager.tsx
+
+Commit: 786e5b6
+Date: 2025-11-18 17:12:37
+Message: feat(PasswordInput): introduce reusable password input component
+
+31	0	src/components/PasswordInput.tsx
+2	2	src/pages/integrations/MetaWebhookConfig.tsx
+1	1	src/pages/leads/CreateLeads.tsx
+16	26	src/pages/organizations/AddOrganization.tsx
+6	6	src/pages/organizations/CreateManager.tsx
+8	9	src/pages/organizations/MyOrganization.tsx
+32	27	src/pages/organizations/OrganizationDetails.tsx
+8	9	src/pages/organizations/Organizations.tsx
+1	0	src/utils/inputSanitizers.ts
+
+Commit: bd543e3
+Date: 2025-11-18 16:42:45
+Message: feat(CallHistory): enhance navigation and accessibility features
+
+29	1	src/components/CallHistory.tsx
+1	1	src/pages/lead_profile/LeadProfileHeader.tsx
+
+Commit: 328a829
+Date: 2025-11-18 16:21:04
+Message: refactor(CallHistory): streamline call detail navigation and enhance accessibility
+
+21	34	src/components/CallHistory.tsx
+
+Commit: 0901a60
+Date: 2025-11-18 16:13:33
+Message: feat(CallHistory): add call details navigation and improve button layout
+
+22	8	src/components/CallHistory.tsx
+
+Commit: ed2a8a2
+Date: 2025-11-18 16:03:29
+Message: feat(CallHistory, CallManagement): implement navigation to full call history
+
+26	0	src/components/CallHistory.tsx
+17	1	src/components/CallManagement.tsx
+35	36	src/pages/dashboard/Dashboard.tsx
+
+Commit: cff678a
+Date: 2025-11-18 15:26:11
+Message: feat(CreateLeads): implement input sanitization and validation for lead form fields
+
+116	15	src/pages/leads/CreateLeads.tsx
+1	1	src/pages/leads/Leads.tsx
+
+Commit: 9d7b643
+Date: 2025-11-18 14:31:19
+Message: fix(Leads): adjust column width for Subsources header in leads table
+
+1	1	src/pages/leads/Leads.tsx
+
+Commit: 97ad5b4
+Date: 2025-11-18 14:05:19
+Message: feat(Avatar, ProfileDropdown, AppLayout, Organizations, ProfileSettings): enhance profile image handling across components
+
+20	3	src/components/Avatar.tsx
+1	12	src/components/DealConversionModal.tsx
+106	25	src/components/layout/AppLayout.tsx
+20	7	src/components/layout/ProfileDropdown.tsx
+2	2	src/pages/lead_profile/LeadProfileHeader.tsx
+39	0	src/pages/lead_profile/lead_profile.tsx
+217	8	src/pages/organizations/AddOrganization.tsx
+1032	0	src/pages/organizations/CreateManager.tsx
+266	42	src/pages/organizations/MyOrganization.tsx
+400	189	src/pages/organizations/Organizations.tsx
+352	103	src/pages/profile/ProfileSettings.tsx
+4	0	src/services/userService.ts
+1	0	src/types/user.ts
+
+Commit: f485585
+Date: 2025-11-18 13:37:09
+Message: feat(LeadSourceStatsService): refine lead source categorization and update documentation
+
+5	4	src/services/leadSourceStatsService.ts
+
+Commit: 93a8fb4
+Date: 2025-11-18 13:17:39
+Message: feat(LeadSourceStatsService): update lead source categorization and ensure IVR Incoming is included
+
+5	3	src/services/leadSourceStatsService.ts
+
+Commit: 86cd5ef
+Date: 2025-11-18 13:02:22
+Message: feat(Leads): update assignable users logic and enhance lead assignment modal
+
+48	95	src/pages/leads/Leads.tsx
+
+--- Summary for Lucky-gameChanger ---
+  Total Lines Added:      40414
+  Total Lines Removed:    22893
+  Net Lines:              17521
+
+
+==================================================================================
+AUTHOR: Lucky-gameChanger
+EMAIL: ajay@ruskclickmedia.com
+TOTAL COMMITS: 244
+==================================================================================
+
+Commit: 864ec06
+Date: 2025-11-24 18:26:12
+Message: Update application URLs and server configurations to use the new Render deployment URL
+
+7	11	README.md
+1	1	custom-backend/render.yaml
+1	1	custom-backend/src/services/keepAliveService.ts
+3	3	docker-compose.yml
+2	2	documentation/fcm_notification_system.md
+8	8	nginx.conf
+
+Commit: fe9b559
+Date: 2025-11-24 18:21:23
+Message: Update application URLs and configurations for deployment to new environment
+
+7	11	README.md
+1	1	custom-backend/render.yaml
+1	1	custom-backend/src/services/keepAliveService.ts
+3	3	docker-compose.yml
+2	2	documentation/fcm_notification_system.md
+8	8	nginx.conf
+
+Commit: 67b0734
+Date: 2025-11-24 18:00:27
+Message: Refactor InventoryListView in ProjectDetail to improve layout and responsiveness
+
+42	40	src/pages/projects/ProjectDetail.tsx
+
+Commit: 4ba12da
+Date: 2025-11-24 17:32:17
+Message: Fix newline at end of file in API_BASE_URL export
+
+1	1	src/api.ts
+
+Commit: 2616ff6
+Date: 2025-11-24 17:28:17
+Message: Merge branch 'maxpine-groups' of https://github.com/hrrushclick-boop/RushClick_CRM into maxpine-groups
+
+Commit: b72c2bb
+Date: 2025-11-24 17:22:15
+Message: feat(DealQuotationModal, PlotDetailsModal, ProjectDetail): enhance plot hold management features
+
+1	1	src/api.ts
+25	9	src/components/DealQuotationModal.tsx
+98	0	src/components/PlotDetailsModal.tsx
+664	119	src/pages/projects/ProjectDetail.tsx
+2	0	src/services/projectService.ts
+23	8	src/services/quotationExpiryService.ts
+6	2	src/types/project.ts
+79	0	supabase/migrations/046_modify_plots_grid_position_constraint_for_blocks.sql
+10	0	supabase/migrations/047_add_plot_hold_valid_till_column.sql
+
+Commit: e0e2902
+Date: 2025-11-22 12:44:36
+Message: feat(PlotDetailsModal, UnitSelectionList, ProjectDetail): enhance plot management with dimensions and unit conversions
+
+355	18	src/components/PlotDetailsModal.tsx
+18	2	src/components/UnitSelectionList.tsx
+14	0	src/pages/projects/ProjectDetail.tsx
+3	0	src/services/projectService.ts
+9	1	src/types/project.ts
+16	0	supabase/migrations/045_add_plot_dimensions.sql
+
+Commit: 32ee4b0
+Date: 2025-11-21 15:07:44
+Message: fix(DealQualifiedModal): remove unnecessary comment in JSX
+
+1	0	src/components/DealQualifiedModal.tsx
+
+Commit: 323fc62
+Date: 2025-11-21 15:01:17
+Message: Merge pull request #220 from aNquest-Media/fix/new-bugs
+
+Commit: 828277e
+Date: 2025-11-21 14:08:11
+Message: feat(DealModals): add quotation management features and improve project selection
+
+165	7	src/components/DealNegotiationPlotModal.tsx
+346	0	src/components/DealQualifiedModal.tsx
+1229	0	src/components/DealQuotationModal.tsx
+113	23	src/components/DealSiteVisitModal.tsx
+219	85	src/components/filters/FilterSlidebar.tsx
+15	0	src/pages/deals/Deals.tsx
+17	1	src/pages/lead_profile/LeadProfileDealStages.tsx
+38	1	src/pages/lead_profile/LeadProfileModals.tsx
+22	0	src/pages/lead_profile/lead_profile.tsx
+0	1	src/pages/projects/CreateProject.tsx
+0	1	src/pages/projects/EditProject.tsx
+322	49	src/pages/projects/ProjectDetail.tsx
+342	0	src/services/quotationExpiryService.ts
+
+Commit: 8b04296
+Date: 2025-11-19 11:44:14
+Message: refactor(integrations, profile): replace password input fields with PasswordInput component
+
+1	2	src/pages/integrations/MetaWebhookConfig.tsx
+2	2	src/pages/integrations/TataTeleConfig.tsx
+4	6	src/pages/profile/ProfileSettings.tsx
+
+Commit: d3d66a0
+Date: 2025-11-18 17:41:18
+Message: fix(AppLayout): update branding from RushClick CRM to Maxpine CRM
+
+4	4	src/components/layout/AppLayout.tsx
+
+Commit: eb1e38c
+Date: 2025-11-18 17:17:16
+Message: fix(CreateManager): correct input change handler formatting
+
+2	2	src/pages/organizations/CreateManager.tsx
+
+Commit: 786e5b6
+Date: 2025-11-18 17:12:37
+Message: feat(PasswordInput): introduce reusable password input component
+
+31	0	src/components/PasswordInput.tsx
+2	2	src/pages/integrations/MetaWebhookConfig.tsx
+1	1	src/pages/leads/CreateLeads.tsx
+16	26	src/pages/organizations/AddOrganization.tsx
+6	6	src/pages/organizations/CreateManager.tsx
+8	9	src/pages/organizations/MyOrganization.tsx
+32	27	src/pages/organizations/OrganizationDetails.tsx
+8	9	src/pages/organizations/Organizations.tsx
+1	0	src/utils/inputSanitizers.ts
+
+Commit: bd543e3
+Date: 2025-11-18 16:42:45
+Message: feat(CallHistory): enhance navigation and accessibility features
+
+29	1	src/components/CallHistory.tsx
+1	1	src/pages/lead_profile/LeadProfileHeader.tsx
+
+Commit: 328a829
+Date: 2025-11-18 16:21:04
+Message: refactor(CallHistory): streamline call detail navigation and enhance accessibility
+
+21	34	src/components/CallHistory.tsx
+
+Commit: 0901a60
+Date: 2025-11-18 16:13:33
+Message: feat(CallHistory): add call details navigation and improve button layout
+
+22	8	src/components/CallHistory.tsx
+
+Commit: ed2a8a2
+Date: 2025-11-18 16:03:29
+Message: feat(CallHistory, CallManagement): implement navigation to full call history
+
+26	0	src/components/CallHistory.tsx
+17	1	src/components/CallManagement.tsx
+35	36	src/pages/dashboard/Dashboard.tsx
+
+Commit: cff678a
+Date: 2025-11-18 15:26:11
+Message: feat(CreateLeads): implement input sanitization and validation for lead form fields
+
+116	15	src/pages/leads/CreateLeads.tsx
+1	1	src/pages/leads/Leads.tsx
+
+Commit: 9d7b643
+Date: 2025-11-18 14:31:19
+Message: fix(Leads): adjust column width for Subsources header in leads table
+
+1	1	src/pages/leads/Leads.tsx
+
+Commit: 97ad5b4
+Date: 2025-11-18 14:05:19
+Message: feat(Avatar, ProfileDropdown, AppLayout, Organizations, ProfileSettings): enhance profile image handling across components
+
+20	3	src/components/Avatar.tsx
+1	12	src/components/DealConversionModal.tsx
+106	25	src/components/layout/AppLayout.tsx
+20	7	src/components/layout/ProfileDropdown.tsx
+2	2	src/pages/lead_profile/LeadProfileHeader.tsx
+39	0	src/pages/lead_profile/lead_profile.tsx
+217	8	src/pages/organizations/AddOrganization.tsx
+1032	0	src/pages/organizations/CreateManager.tsx
+266	42	src/pages/organizations/MyOrganization.tsx
+400	189	src/pages/organizations/Organizations.tsx
+352	103	src/pages/profile/ProfileSettings.tsx
+4	0	src/services/userService.ts
+1	0	src/types/user.ts
+
+Commit: f485585
+Date: 2025-11-18 13:37:09
+Message: feat(LeadSourceStatsService): refine lead source categorization and update documentation
+
+5	4	src/services/leadSourceStatsService.ts
+
+Commit: 93a8fb4
+Date: 2025-11-18 13:17:39
+Message: feat(LeadSourceStatsService): update lead source categorization and ensure IVR Incoming is included
+
+5	3	src/services/leadSourceStatsService.ts
+
+Commit: 86cd5ef
+Date: 2025-11-18 13:02:22
+Message: feat(Leads): update assignable users logic and enhance lead assignment modal
+
+48	95	src/pages/leads/Leads.tsx
+
+--- Summary for Lucky-gameChanger ---
+  Total Lines Added:      40414
+  Total Lines Removed:    22893
+  Net Lines:              17521
+
+
+==================================================================================
+AUTHOR: Priya saini
+EMAIL: priya.rushclickmedia@gmail.com
+TOTAL COMMITS: 183
+==================================================================================
+
+Commit: 9bc6c91
+Date: 2025-11-10 12:02:46
+Message: feat(SidebarNav): add "Reopen Requests" navigation item
+
+1	0	src/components/layout/SidebarNav.tsx
+
+Commit: 449353c
+Date: 2025-11-10 10:45:25
+Message: feat(ClickToCall): integrate SweetAlert for error handling and simplify success message display
+
+21	21	src/components/ClickToCall.tsx
+46	12	src/pages/dashboard/Dashboard.tsx
+
+Commit: e48876d
+Date: 2025-11-08 18:34:34
+Message: fix(leads): update mobile number validation to enforce 10-digit format
+
+10	11	src/pages/leads/CreateLeads.tsx
+73	3	src/pages/organizations/AddOrganization.tsx
+
+Commit: 35d5d99
+Date: 2025-11-08 17:21:03
+Message: feat: add agent deletion validation to ensure manager retains at least one agent
+
+42	0	src/pages/organizations/MyOrganization.tsx
+42	0	src/pages/organizations/OrganizationDetails.tsx
+
+Commit: dfe2e41
+Date: 2025-11-08 17:05:42
+Message: Merge branch 'ajay-dev' of https://github.com/hrrushclick-boop/RushClick_CRM into ui-fixes-priya
+
+Commit: 3224839
+Date: 2025-11-08 17:02:56
+Message: feat: add initial agent management during manager creation
+
+160	1	custom-backend/src/controllers/userController.ts
+123	73	src/pages/organizations/AddOrganization.tsx
+236	44	src/pages/organizations/MyOrganization.tsx
+238	46	src/pages/organizations/OrganizationDetails.tsx
+222	8	src/pages/organizations/Organizations.tsx
+15	0	src/services/userService.ts
+
+Commit: ced7e4e
+Date: 2025-11-08 16:53:59
+Message: Merge branch 'ajay-dev' of https://github.com/hrrushclick-boop/RushClick_CRM into ui-fixes-priya
+
+Commit: 6652715
+Date: 2025-11-08 15:46:54
+Message: feat: enhance TaskDetailsModal with improved error handling and lead assignment display
+
+144	75	src/components/TaskDetailsModal.tsx
+36	1	src/components/TimelineEvent.tsx
+3	2	src/components/layout/AppLayout.tsx
+8	17	src/pages/profile/ProfileSettings.tsx
+157	16	src/services/taskService.ts
+7	0	src/types/timeline.ts
+
+Commit: 8db044c
+Date: 2025-11-07 18:29:34
+Message: feat: add reopen deals functionality and UI enhancements
+
+5	0	src/App.tsx
+2	2	src/components/filters/FilterSlidebar.tsx
+1	0	src/components/layout/SidebarNav.tsx
+507	248	src/pages/deals/Deals.tsx
+
+Commit: 2c18a71
+Date: 2025-11-07 18:28:30
+Message: Merge branch 'ajay-dev' of https://github.com/hrrushclick-boop/RushClick_CRM into ui-fixes-agent/manager
+
+Commit: 550b983
+Date: 2025-11-07 16:29:23
+Message: feat: enhance ReopenDealModal and LeadProfile integration
+
+28	5	src/components/ReopenDealModal.tsx
+196	41	src/pages/lead_profile/lead_profile.tsx
+
+Commit: 5713739
+Date: 2025-11-07 13:58:35
+Message: chore: update production environment frontend URL to new deployment site
+
+1	1	.env.production
+
+Commit: 866ec11
+Date: 2025-11-07 13:45:33
+Message: chore: remove Netlify configuration file
+
+0	8	public/netlify.toml
+
+Commit: 53bae30
+Date: 2025-11-07 13:44:58
+Message: chore: add Netlify configuration file for deployment
+
+8	0	public/netlify.toml
+
+Commit: ad360b5
+Date: 2025-11-07 13:39:44
+Message: chore: update frontend URL in production environment configuration
+
+1	1	.env.production
+
+Commit: fece834
+Date: 2025-11-07 13:30:34
+Message: Merge branch 'ajay-dev' of https://github.com/hrrushclick-boop/RushClick_CRM into ui-fixes-agent/manager
+
+Commit: 306ecfb
+Date: 2025-11-07 13:24:33
+Message: feat: add ReopenDealModal component and integrate into LeadProfile
+
+571	0	src/components/ReopenDealModal.tsx
+264	112	src/pages/lead_profile/lead_profile.tsx
+58	20	src/services/notificationService.ts
+
+Commit: 2db3695
+Date: 2025-11-07 10:48:17
+Message: Merge branch 'ajay-dev' of https://github.com/hrrushclick-boop/RushClick_CRM into ui-fixes-agent/manager
+
+Commit: 3beb46b
+Date: 2025-11-06 19:09:12
+Message: Merge branch 'ajay-dev' of https://github.com/hrrushclick-boop/RushClick_CRM into ui-fixes-agent/manager
+
+Commit: 631083e
+Date: 2025-11-06 19:08:19
+Message: feat: enhance filter functionality and UI updates across components
+
+59	2	src/components/CallManagement.tsx
+54	5	src/components/filters/FilterSlidebar.tsx
+48	1	src/pages/activities/Activities.tsx
+57	2	src/pages/calls/CompletedCalls.tsx
+57	2	src/pages/calls/MissedCalls.tsx
+35	1	src/pages/deals/Deals.tsx
+29	39	src/pages/leads/CreateLeads.tsx
+46	1	src/pages/leads/Leads.tsx
+
+Commit: 055f6e7
+Date: 2025-11-06 13:58:08
+Message: feat: enhance CreateTaskModal UI and functionality
+
+272	212	src/components/CreateTaskModal.tsx
+9	11	src/pages/activities/Activities.tsx
+
+Commit: 9b0bcc2
+Date: 2025-11-06 11:38:30
+Message: feat: restrict call functionality to agent role across components
+
+20	18	src/components/CallManagement.tsx
+5	0	src/components/ClickToCall.tsx
+9	7	src/components/QuickActions.tsx
+1	1	src/pages/activities/Activities.tsx
+1	9	src/pages/calls/CompletedCalls.tsx
+1	9	src/pages/calls/MissedCalls.tsx
+1	1	src/pages/deals/Deals.tsx
+40	34	src/pages/lead_profile/lead_profile.tsx
+1	1	src/pages/leads/Leads.tsx
+
+Commit: 3873f02
+Date: 2025-11-05 18:59:23
+Message: refactor: remove lead owner details collapse functionality from LeadProfile component
+
+0	79	src/pages/lead_profile/lead_profile.tsx
+
+Commit: 81ed662
+Date: 2025-11-05 18:51:56
+Message: Merge branch 'main' of https://github.com/hrrushclick-boop/RushClick_CRM into ui-fixes
+
+Commit: 0b1680b
+Date: 2025-11-05 18:51:31
+Message: Merge branch 'dev' of https://github.com/hrrushclick-boop/RushClick_CRM into ui-fixes
+
+Commit: dbb811e
+Date: 2025-11-05 18:50:24
+Message: feat: enhance UI and functionality across various components
+
+21	2	package-lock.json
+13	6	src/components/CallManagement.tsx
+31	2	src/components/CreateTaskModal.tsx
+13	6	src/pages/activities/Activities.tsx
+13	6	src/pages/calls/CompletedCalls.tsx
+13	6	src/pages/calls/MissedCalls.tsx
+13	6	src/pages/deals/Deals.tsx
+51	44	src/pages/lead_profile/lead_profile.tsx
+2	7	src/pages/leads/CreateLeads.tsx
+22	15	src/pages/leads/Leads.tsx
+1	0	src/services/taskService.ts
+2	0	src/types/timeline.ts
+
+Commit: 7d14f38
+Date: 2025-11-05 12:32:56
+Message: Merge branch 'dev' of https://github.com/hrrushclick-boop/RushClick_CRM into feat/interaction
+
+Commit: 5ba1880
+Date: 2025-11-05 12:25:12
+Message: feat: enhance filter functionality and export capabilities across various components
+
+100	9	src/components/CallManagement.tsx
+62	29	src/components/filters/FilterSlidebar.tsx
+97	12	src/pages/activities/Activities.tsx
+101	10	src/pages/calls/CompletedCalls.tsx
+101	10	src/pages/calls/MissedCalls.tsx
+97	10	src/pages/deals/Deals.tsx
+
+--- Summary for Priya saini ---
+  Total Lines Added:      21961
+  Total Lines Removed:     7882
+  Net Lines:              14079
+
+
+==================================================================================
+AUTHOR: Priya saini
+EMAIL: priyasaini.5694@gmail.com
+TOTAL COMMITS: 183
+==================================================================================
+
+Commit: 9bc6c91
+Date: 2025-11-10 12:02:46
+Message: feat(SidebarNav): add "Reopen Requests" navigation item
+
+1	0	src/components/layout/SidebarNav.tsx
+
+Commit: 449353c
+Date: 2025-11-10 10:45:25
+Message: feat(ClickToCall): integrate SweetAlert for error handling and simplify success message display
+
+21	21	src/components/ClickToCall.tsx
+46	12	src/pages/dashboard/Dashboard.tsx
+
+Commit: e48876d
+Date: 2025-11-08 18:34:34
+Message: fix(leads): update mobile number validation to enforce 10-digit format
+
+10	11	src/pages/leads/CreateLeads.tsx
+73	3	src/pages/organizations/AddOrganization.tsx
+
+Commit: 35d5d99
+Date: 2025-11-08 17:21:03
+Message: feat: add agent deletion validation to ensure manager retains at least one agent
+
+42	0	src/pages/organizations/MyOrganization.tsx
+42	0	src/pages/organizations/OrganizationDetails.tsx
+
+Commit: dfe2e41
+Date: 2025-11-08 17:05:42
+Message: Merge branch 'ajay-dev' of https://github.com/hrrushclick-boop/RushClick_CRM into ui-fixes-priya
+
+Commit: 3224839
+Date: 2025-11-08 17:02:56
+Message: feat: add initial agent management during manager creation
+
+160	1	custom-backend/src/controllers/userController.ts
+123	73	src/pages/organizations/AddOrganization.tsx
+236	44	src/pages/organizations/MyOrganization.tsx
+238	46	src/pages/organizations/OrganizationDetails.tsx
+222	8	src/pages/organizations/Organizations.tsx
+15	0	src/services/userService.ts
+
+Commit: ced7e4e
+Date: 2025-11-08 16:53:59
+Message: Merge branch 'ajay-dev' of https://github.com/hrrushclick-boop/RushClick_CRM into ui-fixes-priya
+
+Commit: 6652715
+Date: 2025-11-08 15:46:54
+Message: feat: enhance TaskDetailsModal with improved error handling and lead assignment display
+
+144	75	src/components/TaskDetailsModal.tsx
+36	1	src/components/TimelineEvent.tsx
+3	2	src/components/layout/AppLayout.tsx
+8	17	src/pages/profile/ProfileSettings.tsx
+157	16	src/services/taskService.ts
+7	0	src/types/timeline.ts
+
+Commit: 8db044c
+Date: 2025-11-07 18:29:34
+Message: feat: add reopen deals functionality and UI enhancements
+
+5	0	src/App.tsx
+2	2	src/components/filters/FilterSlidebar.tsx
+1	0	src/components/layout/SidebarNav.tsx
+507	248	src/pages/deals/Deals.tsx
+
+Commit: 2c18a71
+Date: 2025-11-07 18:28:30
+Message: Merge branch 'ajay-dev' of https://github.com/hrrushclick-boop/RushClick_CRM into ui-fixes-agent/manager
+
+Commit: 550b983
+Date: 2025-11-07 16:29:23
+Message: feat: enhance ReopenDealModal and LeadProfile integration
+
+28	5	src/components/ReopenDealModal.tsx
+196	41	src/pages/lead_profile/lead_profile.tsx
+
+Commit: 5713739
+Date: 2025-11-07 13:58:35
+Message: chore: update production environment frontend URL to new deployment site
+
+1	1	.env.production
+
+Commit: 866ec11
+Date: 2025-11-07 13:45:33
+Message: chore: remove Netlify configuration file
+
+0	8	public/netlify.toml
+
+Commit: 53bae30
+Date: 2025-11-07 13:44:58
+Message: chore: add Netlify configuration file for deployment
+
+8	0	public/netlify.toml
+
+Commit: ad360b5
+Date: 2025-11-07 13:39:44
+Message: chore: update frontend URL in production environment configuration
+
+1	1	.env.production
+
+Commit: fece834
+Date: 2025-11-07 13:30:34
+Message: Merge branch 'ajay-dev' of https://github.com/hrrushclick-boop/RushClick_CRM into ui-fixes-agent/manager
+
+Commit: 306ecfb
+Date: 2025-11-07 13:24:33
+Message: feat: add ReopenDealModal component and integrate into LeadProfile
+
+571	0	src/components/ReopenDealModal.tsx
+264	112	src/pages/lead_profile/lead_profile.tsx
+58	20	src/services/notificationService.ts
+
+Commit: 2db3695
+Date: 2025-11-07 10:48:17
+Message: Merge branch 'ajay-dev' of https://github.com/hrrushclick-boop/RushClick_CRM into ui-fixes-agent/manager
+
+Commit: 3beb46b
+Date: 2025-11-06 19:09:12
+Message: Merge branch 'ajay-dev' of https://github.com/hrrushclick-boop/RushClick_CRM into ui-fixes-agent/manager
+
+Commit: 631083e
+Date: 2025-11-06 19:08:19
+Message: feat: enhance filter functionality and UI updates across components
+
+59	2	src/components/CallManagement.tsx
+54	5	src/components/filters/FilterSlidebar.tsx
+48	1	src/pages/activities/Activities.tsx
+57	2	src/pages/calls/CompletedCalls.tsx
+57	2	src/pages/calls/MissedCalls.tsx
+35	1	src/pages/deals/Deals.tsx
+29	39	src/pages/leads/CreateLeads.tsx
+46	1	src/pages/leads/Leads.tsx
+
+Commit: 055f6e7
+Date: 2025-11-06 13:58:08
+Message: feat: enhance CreateTaskModal UI and functionality
+
+272	212	src/components/CreateTaskModal.tsx
+9	11	src/pages/activities/Activities.tsx
+
+Commit: 9b0bcc2
+Date: 2025-11-06 11:38:30
+Message: feat: restrict call functionality to agent role across components
+
+20	18	src/components/CallManagement.tsx
+5	0	src/components/ClickToCall.tsx
+9	7	src/components/QuickActions.tsx
+1	1	src/pages/activities/Activities.tsx
+1	9	src/pages/calls/CompletedCalls.tsx
+1	9	src/pages/calls/MissedCalls.tsx
+1	1	src/pages/deals/Deals.tsx
+40	34	src/pages/lead_profile/lead_profile.tsx
+1	1	src/pages/leads/Leads.tsx
+
+Commit: 3873f02
+Date: 2025-11-05 18:59:23
+Message: refactor: remove lead owner details collapse functionality from LeadProfile component
+
+0	79	src/pages/lead_profile/lead_profile.tsx
+
+Commit: 81ed662
+Date: 2025-11-05 18:51:56
+Message: Merge branch 'main' of https://github.com/hrrushclick-boop/RushClick_CRM into ui-fixes
+
+Commit: 0b1680b
+Date: 2025-11-05 18:51:31
+Message: Merge branch 'dev' of https://github.com/hrrushclick-boop/RushClick_CRM into ui-fixes
+
+Commit: dbb811e
+Date: 2025-11-05 18:50:24
+Message: feat: enhance UI and functionality across various components
+
+21	2	package-lock.json
+13	6	src/components/CallManagement.tsx
+31	2	src/components/CreateTaskModal.tsx
+13	6	src/pages/activities/Activities.tsx
+13	6	src/pages/calls/CompletedCalls.tsx
+13	6	src/pages/calls/MissedCalls.tsx
+13	6	src/pages/deals/Deals.tsx
+51	44	src/pages/lead_profile/lead_profile.tsx
+2	7	src/pages/leads/CreateLeads.tsx
+22	15	src/pages/leads/Leads.tsx
+1	0	src/services/taskService.ts
+2	0	src/types/timeline.ts
+
+Commit: 7d14f38
+Date: 2025-11-05 12:32:56
+Message: Merge branch 'dev' of https://github.com/hrrushclick-boop/RushClick_CRM into feat/interaction
+
+Commit: 5ba1880
+Date: 2025-11-05 12:25:12
+Message: feat: enhance filter functionality and export capabilities across various components
+
+100	9	src/components/CallManagement.tsx
+62	29	src/components/filters/FilterSlidebar.tsx
+97	12	src/pages/activities/Activities.tsx
+101	10	src/pages/calls/CompletedCalls.tsx
+101	10	src/pages/calls/MissedCalls.tsx
+97	10	src/pages/deals/Deals.tsx
+
+--- Summary for Priya saini ---
+  Total Lines Added:      21961
+  Total Lines Removed:     7882
+  Net Lines:              14079
+
+
+==================================================================================
+AUTHOR: priyarushclickmedia-boop
+EMAIL: priya.rushclickmedia@gmail.com
+TOTAL COMMITS: 2
+==================================================================================
+
+Commit: e86c224
+Date: 2025-11-01 17:26:25
+Message: refactor: update sidebar navigation label and enhance rule card agent display
+
+1	1	src/components/layout/SidebarNav.tsx
+48	31	src/pages/lead-management/LeadManagement.tsx
+
+Commit: c0e70f6
+Date: 2025-11-01 12:48:50
+Message: feat: add message field to lead update and return updated data
+
+15	11	src/pages/lead_profile/lead_profile.tsx
+
+--- Summary for priyarushclickmedia-boop ---
+  Total Lines Added:         64
+  Total Lines Removed:       43
+  Net Lines:                 21
+
+
+==================================================================================
+AUTHOR: Ritik Notiyal
+EMAIL: notiyalritik402@gmail.com
+TOTAL COMMITS: 30
+==================================================================================
+
+Commit: 43f6373
+Date: 2025-11-22 12:46:57
+Message: Merge pull request #222 from aNquest-Media/fix/new-bugs
+
+Commit: c9b2641
+Date: 2025-11-19 19:05:20
+Message: Merge pull request #217 from aNquest-Media/fix/new-bugs
+
+Commit: f373468
+Date: 2025-11-19 18:44:53
+Message: Merge pull request #216 from aNquest-Media/dev
+
+Commit: 397d916
+Date: 2025-11-19 18:43:44
+Message: Merge pull request #215 from aNquest-Media/fix/new-bugs
+
+Commit: 40d5979
+Date: 2025-11-19 18:07:07
+Message: Merge pull request #214 from hrrushclick-boop/dev
+
+Commit: 63b351c
+Date: 2025-11-19 18:06:08
+Message: Merge pull request #213 from hrrushclick-boop/fix/new-bugs
+
+Commit: 5929d4a
+Date: 2025-11-19 16:51:15
+Message: Merge pull request #212 from hrrushclick-boop/dev
+
+Commit: 35ad5ac
+Date: 2025-11-19 16:49:50
+Message: Merge pull request #211 from hrrushclick-boop/fix/new-bugs
+
+Commit: adeb1c8
+Date: 2025-11-14 15:30:14
+Message: Merge branch 'maxpine-groups' into feat/inventory-manager
+
+Commit: af1566d
+Date: 2025-10-18 12:28:43
+Message: feat: implement advanced filtering system with new components and dynamic options
+
+8	0	package-lock.json
+1	0	package.json
+345	0	src/components/filters/AdvancedFilterPanel.tsx
+53	0	src/components/filters/DateRangePicker.tsx
+62	0	src/components/filters/FilterChips.tsx
+142	0	src/components/filters/FilterCondition.tsx
+72	0	src/components/filters/FilterPresets.tsx
+190	0	src/components/filters/FilterValueInput.tsx
+132	0	src/components/filters/MultiSelectDropdown.tsx
+174	0	src/components/filters/UserSelector.tsx
+92	0	src/hooks/useDebounce.ts
+72	0	src/hooks/useDynamicFilterOptions.ts
+154	15	src/pages/leads/Leads.tsx
+6	2	src/pages/user-management/Users.tsx
+214	0	src/services/filterOptionsService.ts
+89	0	src/types/filter.ts
+347	0	src/utils/filterConfig.ts
+680	0	src/utils/filterUtils.ts
+
+Commit: 2d0ff79
+Date: 2025-10-16 12:26:26
+Message: feat: enhance ImportLeads component with improved date parsing and user feedback
+
+244	73	src/pages/leads/ImportLeads.tsx
+
+Commit: 8737449
+Date: 2025-10-15 16:41:16
+Message: feat: enhance dashboard and leads functionality with new components and improved navigation
+
+87	2	src/pages/dashboard/Dashboard.tsx
+61	8	src/pages/leads/ImportLeads.tsx
+10	12	src/pages/leads/Leads.tsx
+55	1	src/services/dashboardService.ts
+
+Commit: ee1e238
+Date: 2025-10-15 14:04:23
+Message: Merge branch 'merge' of https://github.com/hrrushclick-boop/RushClick_CRM into superadmin-fixes
+
+Commit: f783c7f
+Date: 2025-10-15 14:00:34
+Message: feat: enhance ProfileSettings UI with improved notification and dark mode toggles
+
+2	21	package-lock.json
+80	31	src/pages/profile/ProfileSettings.tsx
+
+Commit: f3ee26a
+Date: 2025-10-15 10:38:20
+Message: Merge branch 'main' of https://github.com/hrrushclick-boop/RushClick_CRM into superadmin-fixes
+
+Commit: 472c26f
+Date: 2025-10-14 17:05:28
+Message: feat: update leads routing and enhance agent-specific lead management
+
+2	1	src/App.tsx
+248	121	src/pages/leads/Leads.tsx
+44	5	src/pages/organizations/MyOrganization.tsx
+18	1	src/pages/organizations/OrganizationDetails.tsx
+109	76	src/pages/user-management/Managers.tsx
+110	106	src/pages/user-management/Users.tsx
+
+Commit: 52b6c14
+Date: 2025-10-12 12:21:48
+Message: feat: implement keep-alive service for Render deployment
+
+Commit: 25212eb
+Date: 2025-10-12 12:20:26
+Message: feat: enhance lead visibility and assignment functionality
+
+172	36	src/pages/leads/Leads.tsx
+14	2	src/pages/organizations/MyOrganization.tsx
+
+Commit: c958182
+Date: 2025-10-11 16:44:56
+Message: style: enhance button interactivity and card hover effects
+
+10	10	src/pages/organizations/MyOrganization.tsx
+13	13	src/pages/organizations/OrganizationDetails.tsx
+
+Commit: a59dc6f
+Date: 2025-10-11 16:06:40
+Message: Merge branch 'merge' of https://github.com/hrrushclick-boop/RushClick_CRM into superadmin-fixes
+
+Commit: 092b904
+Date: 2025-10-11 16:06:12
+Message: feat: fetch agents for organization based on managers
+
+14	2	src/pages/organizations/MyOrganization.tsx
+14	2	src/pages/organizations/OrganizationDetails.tsx
+
+Commit: 64b1d00
+Date: 2025-10-11 15:38:32
+Message: Merge branch 'merge' of https://github.com/hrrushclick-boop/RushClick_CRM into superadmin-fixes
+
+Commit: 6800504
+Date: 2025-10-11 15:37:39
+Message: refactor: remove index.ts and update terminology for user roles
+
+Commit: 7267b70
+Date: 2025-10-11 15:37:02
+Message: feat: add My Team management page and update navigation
+
+7	1	src/App.tsx
+30	0	src/components/layout/SidebarNav.tsx
+121	3	src/pages/leads/Leads.tsx
+431	0	src/pages/manager/MyTeam.tsx
+208	188	src/pages/organizations/MyOrganization.tsx
+
+Commit: ce10449
+Date: 2025-10-11 12:54:51
+Message: feat: enhance dashboard analytics with custom date range and icon usage
+
+Commit: 83d20aa
+Date: 2025-10-11 12:54:07
+Message: chore: update routing and styling for organization roles
+
+Commit: 5c382b2
+Date: 2025-10-11 12:26:05
+Message: feat: add My Organization route and update SidebarNav for organization management
+
+16	2	src/App.tsx
+6	25	src/components/layout/SidebarNav.tsx
+1436	0	src/pages/organizations/MyOrganization.tsx
+
+Commit: 7e97bcf
+Date: 2025-10-11 11:49:57
+Message: Merge branch 'main' of https://github.com/hrrushclick-boop/RushClick_CRM into superadmin-fixes
+
+Commit: c4cab21
+Date: 2025-10-11 11:34:24
+Message: Merge branch 'main' of https://github.com/hrrushclick-boop/RushClick_CRM into superadmin-fixes
+
+Commit: f5b0a95
+Date: 2025-10-11 10:45:04
+Message: refactor: update user roles and permissions across the application
+
+--- Summary for Ritik Notiyal ---
+  Total Lines Added:       6395
+  Total Lines Removed:      759
+  Net Lines:               5636
+
+
+==================================================================================
+AUTHOR: RitikNotiyal
+EMAIL: notiyalritik402@gmail.com
+TOTAL COMMITS: 173
+==================================================================================
+
+Commit: 90e2c2d
+Date: 2025-11-28 19:31:22
+Message: Merge branch 'main' of https://github.com/aNquest-Media/RushClick_CRM into feat/inventory-chart
+
+Commit: 7add827
+Date: 2025-11-28 19:29:02
+Message: Merge branch 'main' of https://github.com/aNquest-Media/RushClick_CRM into feat/inventory-chart
+
+Commit: 72ea640
+Date: 2025-11-28 19:28:48
+Message: Refactor plot ID handling in UnitReleaseRequestService
+
+3	3	src/services/unitReleaseRequestService.ts
+
+Commit: 5df8b6f
+Date: 2025-11-28 19:28:27
+Message: Implement unit release request feature
+
+16	0	src/App.tsx
+179	0	src/components/UnitReleaseRequestModal.tsx
+40	3	src/components/UnitTimeline.tsx
+36	2	src/components/layout/SidebarNav.tsx
+147	0	src/pages/deals/AgentUnitReleaseRequests.tsx
+24	1	src/pages/lead_profile/LeadProfileOverview.tsx
+167	0	src/pages/lead_profile/LeadUnitHoldCard.tsx
+117	0	src/pages/lead_profile/lead_profile.tsx
+271	0	src/pages/manager/UnitReleaseRequests.tsx
+446	0	src/services/unitReleaseRequestService.ts
+4	1	src/services/unitTimelineService.ts
+69	0	src/types/unitRelease.ts
+51	0	supabase/migrations/068_create_unit_release_requests.sql
+26	0	supabase/migrations/070_update_unit_timeline_event_types.sql
+110	0	supabase/types/database.types.ts
+
+Commit: 10a93da
+Date: 2025-11-28 16:21:42
+Message: Update package-lock.json to reflect project name change from rushclick-crm-backend to maxpine-crm-backend and remove unnecessary peer dependencies.
+
+3	5	custom-backend/package-lock.json
+
+Commit: dfe0d82
+Date: 2025-11-28 16:17:43
+Message: Merge branch 'maxpine-groups' of https://github.com/aNquest-Media/RushClick_CRM into feat/inventory-chart
+
+Commit: db4985f
+Date: 2025-11-28 16:17:17
+Message: Refactor UnitSelectionList to integrate Tooltip component for enhanced unit information display
+
+1	1	src/components/Tooltip.tsx
+67	72	src/components/UnitSelectionList.tsx
+
+Commit: 7166ef7
+Date: 2025-11-28 15:59:15
+Message: Merge branch 'maxpine-groups' of https://github.com/aNquest-Media/RushClick_CRM into feat/inventory-chart
+
+Commit: b368e9c
+Date: 2025-11-28 15:58:08
+Message: Enhance unit management features and UI components
+
+2	21	package-lock.json
+56	50	src/components/DealQuotationModal.tsx
+56	14	src/components/PlotDetailsModal.tsx
+141	74	src/components/UnitSelectionList.tsx
+152	0	src/components/UnitStatusPieChart.tsx
+4	2	src/components/layout/SidebarNav.tsx
+146	114	src/pages/projects/ProjectDetail.tsx
+17	2	src/services/projectService.ts
+3	0	src/types/project.ts
+11	0	src/utils/dateFormat.ts
+9	0	supabase/migrations/065_add_unit_location_to_plots.sql
+
+Commit: 01e3843
+Date: 2025-11-27 19:17:37
+Message: Implement input validation and sanitization in LeadProfile and LeadProfileOverview
+
+4	2	src/pages/lead_profile/LeadProfileOverview.tsx
+136	5	src/pages/lead_profile/lead_profile.tsx
+0	48	src/pages/manager/MyTeam.tsx
+
+Commit: 16840ce
+Date: 2025-11-27 18:09:29
+Message: Enhance task subject validation in CreateTaskModal
+
+35	4	src/components/CreateTaskModal.tsx
+71	37	src/components/DealClosedLostModal.tsx
+269	132	src/components/DealClosedWonModal.tsx
+141	113	src/components/DealNegotiationPlotModal.tsx
+31	5	src/components/DealQuotationModal.tsx
+12	6	src/components/UnitSelectionList.tsx
+1	1	src/components/layout/SidebarNav.tsx
+39	8	src/pages/deals/Deals.tsx
+1	1	src/pages/lead_profile/LeadProfileHeader.tsx
+1	1	src/pages/lead_profile/LeadProfileOverview.tsx
+2	2	src/pages/leads/Leads.tsx
+38	3	src/pages/organizations/AddOrganization.tsx
+4	4	src/pages/organizations/MyOrganization.tsx
+12	12	src/pages/organizations/OrganizationDetails.tsx
+10	3	src/utils/features.ts
+37	0	supabase/migrations/048_update_leads_status_constraint.sql
+38	0	supabase/migrations/049_update_leads_status_constraint_add_qualified.sql
+49	0	supabase/migrations/050_add_multi_unit_lead_support.sql
+13	0	supabase/types/database.types.ts
+
+Commit: a6f44bf
+Date: 2025-11-27 14:28:08
+Message: Refactor deal modals to enhance validation and user experience
+
+73	70	src/components/DealClosedWonModal.tsx
+161	90	src/components/DealSiteVisitModal.tsx
+37	27	src/components/PlotDetailsModal.tsx
+1	1	src/pages/lead_profile/LeadProfileModals.tsx
+1	1	src/pages/lead_profile/lead_profile.tsx
+0	9	src/pages/leads/ImportLeads.tsx
+37	33	src/pages/projects/ProjectDetail.tsx
+
+Commit: 040e69c
+Date: 2025-11-26 15:56:21
+Message: Change the status description limit from 60 to 20 characters
+
+1	1	src/components/StatusChangeModal.tsx
+
+Commit: 60dcdaa
+Date: 2025-11-26 15:46:37
+Message: Refactor deal modals to improve validation and user experience
+
+31	26	src/components/DealClosedLostModal.tsx
+45	23	src/components/DealClosedWonModal.tsx
+29	42	src/components/DealSiteVisitModal.tsx
+33	0	src/utils/dealValue.ts
+
+Commit: cfd30a3
+Date: 2025-11-26 13:14:03
+Message: Implement date formatting utility across components for consistency
+
+2	1	src/components/DealQualifiedModal.tsx
+3	1	src/components/OrganizationsList.tsx
+1	1	src/components/PlotDetailsModal.tsx
+2	1	src/components/Timeline.tsx
+7	11	src/components/TimelineEvent.tsx
+2	1	src/components/filters/FilterSlidebar.tsx
+9	18	src/pages/activities/Activities.tsx
+3	2	src/pages/calls/CompletedCalls.tsx
+3	6	src/pages/dashboard/Dashboard.tsx
+3	2	src/pages/deals/Deals.tsx
+2	1	src/pages/integrations/WebsiteIntegrations.tsx
+3	10	src/pages/lead_profile/LeadProfileDealStages.tsx
+6	25	src/pages/lead_profile/LeadProfileOverview.tsx
+3	9	src/pages/lead_profile/lead_profile.tsx
+2	5	src/pages/organizations/MyOrganization.tsx
+2	6	src/pages/organizations/OrganizationDetails.tsx
+6	1	src/pages/projects/EditProject.tsx
+2	5	src/pages/projects/ProjectDetail.tsx
+2	1	src/pages/projects/Projects.tsx
+4	4	src/services/dashboardService.ts
+3	5	src/services/quotationExpiryService.ts
+28	0	src/utils/dateFormat.ts
+
+Commit: ee5f852
+Date: 2025-11-26 11:15:50
+Message: Refactor ProfileSettings component to remove account status handling
+
+3	28	src/pages/profile/ProfileSettings.tsx
+
+Commit: 339b165
+Date: 2025-11-25 19:13:56
+Message: feat(DealModals, CSS): enhance deal modals and styling for improved user experience
+
+37	0	src/components/DealClosedLostModal.tsx
+195	21	src/components/DealClosedWonModal.tsx
+76	5	src/components/DealSiteVisitModal.tsx
+251	80	src/components/PlotDetailsModal.tsx
+22	1	src/components/ReopenDealModal.tsx
+26	0	src/index.css
+48	27	src/pages/lead-management/LeadManagement.tsx
+6	2	src/pages/lead_profile/LeadProfileHeader.tsx
+3	1	src/pages/lead_profile/LeadProfileModals.tsx
+6	2	src/pages/lead_profile/lead_profile.tsx
+42	39	src/pages/leads/ImportLeads.tsx
+50	24	src/pages/leads/Leads.tsx
+71	10	src/pages/organizations/CreateManager.tsx
+1	1	src/pages/organizations/MyOrganization.tsx
+10	12	src/pages/profile/ProfileSettings.tsx
+22	2	src/pages/projects/CreateProject.tsx
+15	3	src/pages/projects/EditProject.tsx
+29	5	src/pages/projects/ProjectDetail.tsx
+7	3	src/pages/projects/Projects.tsx
+20	3	src/services/timelineService.ts
+
+Commit: 1eba1c1
+Date: 2025-11-24 18:12:09
+Message: refactor(ProjectDetail): improve inventory list layout and plot box dimensions
+
+42	40	src/pages/projects/ProjectDetail.tsx
+
+Commit: 33fd4c7
+Date: 2025-11-24 17:19:47
+Message: refactor: clean up API base URL definitions in api.ts
+
+0	8	src/api.ts
+
+
+--- Summary for RitikNotiyal ---
+  Total Lines Added:      32662
+  Total Lines Removed:     7656
+  Net Lines:              25006
+
+
+==================================================================================
+AUTHOR: shubhamyadav0533-commits
+EMAIL: shubhamyadav0533@gmail.com
+TOTAL COMMITS: 9
+==================================================================================
+
+Commit: 4494a54
+Date: 2025-11-27 18:57:36
+Message: Enhance attendance tracking logic in HRMS
+
+123	27	src/pages/hrms/Attendance.tsx
+
+Commit: d6dc97d
+Date: 2025-11-27 18:38:31
+Message: Implement attendance tracking features in HRMS
+
+950	93	src/pages/hrms/Attendance.tsx
+120	5	src/pages/hrms/Dashboard.tsx
+
+Commit: 3bb1dc4
+Date: 2025-11-27 17:43:26
+Message: Restrict visibility of Employees nav item based on user role
+
+12	10	src/components/layout/HRMSSidebarNav.tsx
+
+Commit: 15408d8
+Date: 2025-11-27 17:20:36
+Message: Enhance leave type validation and user feedback in HRMS
+
+179	16	src/pages/hrms/Leaves.tsx
+
+Commit: 1d07eb5
+Date: 2025-11-27 17:01:24
+Message: Implement swipe navigation for document viewing in HRMS
+
+100	6	src/pages/hrms/Documents.tsx
+
+Commit: 0d5b29c
+Date: 2025-11-27 16:46:10
+Message: Merge branch 'maxpine/hrms' of https://github.com/aNquest-Media/RushClick_CRM into maxpine/hrms
+
+Commit: 1ee0e47
+Date: 2025-11-27 16:46:05
+Message: Refactor AppLayout to simplify user greeting display
+
+2	22	src/components/layout/AppLayout.tsx
+
+Commit: eacad65
+Date: 2025-11-27 16:19:23
+Message: Enhance AppLayout to support organization profile integration
+
+106	10	src/components/layout/AppLayout.tsx
+
+Commit: f4e365e
+Date: 2025-11-27 15:28:51
+Message: Refactor HRMSSidebarNav to enhance integration section and improve state management
+
+23	4	package-lock.json
+78	25	src/components/layout/HRMSSidebarNav.tsx
+
+--- Summary for shubhamyadav0533-commits ---
+  Total Lines Added:       1693
+  Total Lines Removed:      218
+  Net Lines:               1475
+
+
+==================================================================================
+AUTHOR: vishaltechie21
+EMAIL: developervishal8@gmail.com
+TOTAL COMMITS: 79
+==================================================================================
+
+Commit: 4a1fe6e
+Date: 2025-11-29 12:09:49
+Message: Merge branch 'dev' of https://github.com/aNquest-Media/RushClick_CRM into hrms/kpi
+
+Commit: f1c8a92
+Date: 2025-11-29 12:09:19
+Message: Add performance routes and service integration
+
+2	0	custom-backend/server.ts
+161	0	custom-backend/src/controllers/performanceController.ts
+17	0	custom-backend/src/routes/performance.ts
+3	1	custom-backend/src/services/hrmsReminderService.ts
+575	0	custom-backend/src/services/taskKpiService.ts
+18	2	src/App.tsx
+121	0	src/pages/hrms/performance/MyPerformance.tsx
+281	0	src/pages/hrms/performance/OrganizationAnalytics.tsx
+85	0	src/services/performanceService.ts
+
+Commit: 46cdf09
+Date: 2025-11-29 11:18:38
+Message: Update role permissions in HRMS routes to include 'manager' and 'agent'
+
+2	2	src/App.tsx
+
+Commit: 5abf415
+Date: 2025-11-28 19:11:34
+Message: Add HRMS dashboard functionality for different user roles
+
+2	0	custom-backend/server.ts
+95	0	custom-backend/src/controllers/hrmsDashboardController.ts
+16	0	custom-backend/src/routes/hrmsDashboard.ts
+527	0	custom-backend/src/services/hrmsDashboardService.ts
+1	380	src/pages/hrms/Dashboard.tsx
+268	0	src/pages/hrms/dashboard/AgentDashboard.tsx
+40	0	src/pages/hrms/dashboard/DashboardRouter.tsx
+123	0	src/pages/hrms/dashboard/HrDashboard.tsx
+111	0	src/pages/hrms/dashboard/ManagerDashboard.tsx
+144	0	src/pages/hrms/dashboard/OrganizationDashboard.tsx
+47	0	src/pages/hrms/dashboard/components/StatCard.tsx
+141	0	src/services/hrmsDashboardService.ts
+
+Commit: ee7a2c9
+Date: 2025-11-28 18:36:36
+Message: Add status update note column to HRMS tasks
+
+0	0	supabase/migrations/{068_add_status_note_to_hrms_tasks.sql => 069_add_status_note_to_hrms_tasks.sql}
+
+Commit: e9f3180
+Date: 2025-11-28 18:35:58
+Message: Merge branch 'maxpine/hrms' of https://github.com/aNquest-Media/RushClick_CRM into maxpine/hrms
+
+Commit: 497448e
+Date: 2025-11-28 18:32:08
+Message: Add status update note functionality to HRMS tasks
+
+39	4	src/pages/hrms/Tasks.tsx
+14	1	src/services/hrmsTaskService.ts
+2	0	src/types/hrms.ts
+8	0	supabase/migrations/068_add_status_note_to_hrms_tasks.sql
+
+Commit: 14c5d42
+Date: 2025-11-28 17:58:02
+Message: Enhance HRMS functionality by adding HR role management
+
+8	8	src/components/layout/HRMSSidebarNav.tsx
+36	3	src/pages/hrms/Tasks.tsx
+76	9	src/services/hrmsTaskService.ts
+
+Commit: 521a722
+Date: 2025-11-28 17:12:57
+Message: Add HR role to CRM role enum
+
+1	0	supabase/migrations/067_add_hr_to_user.sql
+
+Commit: f17f251
+Date: 2025-11-28 16:04:33
+Message: Merge branch 'maxpine/hrms' of https://github.com/aNquest-Media/RushClick_CRM into maxpine/hrms
+
+Commit: a094923
+Date: 2025-11-28 15:59:47
+Message: Refactor HR management and enhance user creation process
+
+24	18	custom-backend/src/controllers/hrController.ts
+16	5	custom-backend/src/services/hrService.ts
+42	9	src/App.tsx
+5	8	src/api.ts
+3	4	src/components/layout/AppLayout.tsx
+53	24	src/components/layout/ModuleProvider.tsx
+20	0	src/components/layout/module-context.ts
+123	67	src/pages/organizations/hr/CreateHr.tsx
+66	4	src/services/hrManagementService.ts
+12	0	src/utils/features.ts
+
+Commit: aebb8f9
+Date: 2025-11-28 14:42:19
+Message: Merge branch 'maxpine/hrms' of https://github.com/aNquest-Media/RushClick_CRM into maxpine/hrms
+
+Commit: acfaa3c
+Date: 2025-11-28 14:40:09
+Message: Add HR management features
+
+2	0	custom-backend/server.ts
+224	0	custom-backend/src/controllers/hrController.ts
+21	0	custom-backend/src/routes/hr.ts
+361	0	custom-backend/src/services/hrService.ts
+81	11	src/App.tsx
+2	0	src/components/layout/AppLayout.tsx
+87	6	src/components/layout/HRMSSidebarNav.tsx
+1	1	src/components/layout/ModuleProvider.tsx
+190	0	src/pages/hr/HrAttendance.tsx
+157	0	src/pages/hr/HrEmployees.tsx
+257	0	src/pages/hr/HrLeaves.tsx
+233	0	src/pages/organizations/hr/AssignHr.tsx
+164	0	src/pages/organizations/hr/CreateHr.tsx
+228	0	src/pages/organizations/hr/HrList.tsx
+320	0	src/services/hrManagementService.ts
+1	1	src/types/user.ts
+20	0	supabase/migrations/064_add_hr_role_to_crm_role_enum.sql
+2	2	supabase/types/database.types.ts
+
+Commit: 6f48b61
+Date: 2025-11-27 18:43:46
+Message: Refactor SocketProvider and useProfile hooks to remove debug logs
+
+0	5	src/components/layout/SocketProvider.tsx
+0	5	src/hooks/useProfile.ts
+3	5	src/lib/socket.ts
+
+Commit: 137f9bd
+Date: 2025-11-27 18:32:45
+Message: Merge branch 'maxpine/hrms' of https://github.com/aNquest-Media/RushClick_CRM into maxpine/hrms
+
+Commit: 2493dea
+Date: 2025-11-27 18:32:34
+Message: Enhance leave balance display and metrics in HRMS
+
+58	31	src/pages/hrms/Leaves.tsx
+1	1	src/services/leaveBalanceService.ts
+33	0	src/utils/leaveBalanceMetrics.ts
+
+Commit: c504aba
+Date: 2025-11-27 17:40:51
+Message: Merge branch 'maxpine/hrms' of https://github.com/aNquest-Media/RushClick_CRM into maxpine/hrms
+
+Commit: 027d5e3
+Date: 2025-11-27 17:40:31
+Message: Enhance leave management functionality in HRMS
+
+338	26	src/pages/hrms/Leaves.tsx
+1	1	src/pages/hrms/leaves/LeaveApprovals.tsx
+4	3	src/services/leaveBalanceService.ts
+6	6	src/services/leaveRequestService.ts
+6	6	src/services/leaveService.ts
+75	0	supabase/migrations/059_initialize_leave_balances_for_existing_employees.sql
+
+Commit: 78893bb
+Date: 2025-11-27 16:47:17
+Message: Merge branch 'maxpine/hrms' of https://github.com/aNquest-Media/RushClick_CRM into maxpine/hrms
+
+Commit: 3a3153e
+Date: 2025-11-27 16:47:07
+Message: Enhance leave management functionality in HRMS
+
+409	19	src/pages/hrms/Leaves.tsx
+
+Commit: 6d9cc64
+Date: 2025-11-27 16:42:37
+Message: Add leave management features to HRMS
+
+24	0	src/App.tsx
+15	3	src/pages/hrms/EmployeeTimelineView.tsx
+362	0	src/pages/hrms/leaves/LeaveApply.tsx
+374	0	src/pages/hrms/leaves/LeaveApprovals.tsx
+251	0	src/pages/hrms/leaves/LeaveBalance.tsx
+449	0	src/pages/hrms/leaves/LeavePolicy.tsx
+414	0	src/services/leaveBalanceService.ts
+326	0	src/services/leavePolicyService.ts
+731	0	src/services/leaveRequestService.ts
+41	0	src/utils/leaveBalanceAutoInit.ts
+31	0	supabase/migrations/057_create_employee_timeline_tables.sql
+
+Commit: ce9454d
+Date: 2025-11-27 15:57:56
+Message: Refactor EmployeeProfile component to enhance structure and functionality
+
+Commit: 2c5954e
+Date: 2025-11-27 15:54:23
+Message: Refactor EmployeeProfile component to enhance structure and functionality
+
+91	334	src/pages/hrms/EmployeeProfile.tsx
+46	0	src/pages/hrms/EmployeeProfileHeader.tsx
+351	0	src/pages/hrms/EmployeeProfileOverview.tsx
+194	0	src/pages/hrms/EmployeeTimelineEvent.tsx
+205	0	src/pages/hrms/EmployeeTimelineView.tsx
+9	2	src/pages/hrms/Employees.tsx
+23	0	src/services/employeeService.ts
+177	0	src/services/employeeTimelineService.ts
+202	0	src/utils/employeeTimelineSync.ts
+47	0	src/utils/employeeTimelineUtils.ts
+85	0	supabase/migrations/057_create_employee_timeline_tables.sql
+
+--- Summary for vishaltechie21 ---
+  Total Lines Added:      15492
+  Total Lines Removed:     2661
+  Net Lines:              12831
+
+

@@ -1,13 +1,15 @@
-import React from 'react'
+import React, { useState } from 'react'
 import Swal from 'sweetalert2'
 import Tooltip from '../../components/Tooltip'
 import { timelineService } from '../../services/timelineService'
-import { createWhatsAppTimelineEvent, createEmailTimelineEvent } from '../../utils/timelineUtils'
+import { createWhatsAppTimelineEvent, createEmailTimelineEvent, createCallTimelineEvent } from '../../utils/timelineUtils'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
 import { getStatusColor, getStatusIcon } from './leadProfileFormatting'
 import type { Database } from '../../../supabase/types/database.types'
 import type { CrmUserProfile } from '../../types/user'
 import type { ReopenRequest } from '../../components/ReopenDealModal'
+import { useProfile } from '../../hooks/useProfile'
+import { tataTeleAPI } from '../../lib/tata-tele-api'
 
 /**
  * Lead profile header that encapsulates navigation, primary actions, and status management.
@@ -30,8 +32,20 @@ export default function LeadProfileHeader({
     onBack,
     onNavigateToWhatsapp,
     onInitiateStatusChange,
-    onToggleStatusChangeModal
+    onToggleStatusChangeModal,
+    onDelete
 }: LeadProfileHeaderProps) {
+    const { data: user } = useProfile()
+    const [isCalling, setIsCalling] = useState(false)
+
+    const showCallErrorAlert = (message: string) => {
+        void Swal.fire({
+            title: 'Call Unavailable',
+            text: message,
+            icon: 'error',
+            confirmButtonText: 'OK'
+        })
+    }
     const handleBackClick = () => {
         if (shouldBlockTopAction()) {
             return
@@ -39,16 +53,78 @@ export default function LeadProfileHeader({
         onBack()
     }
 
-    const handleCallClick = () => {
+    const handleCallClick = async () => {
         if (shouldBlockTopAction()) {
             return
         }
+
         const phoneNumber = lead.phone || lead.mobile
         if (!phoneNumber) {
-            alert('No phone number available for this lead')
+            showCallErrorAlert('No phone number available for this lead')
             return
         }
-        onToggleCallModal(true)
+
+        if (!user || user.role !== 'agent') {
+            showCallErrorAlert('Only agents can initiate calls')
+            return
+        }
+
+        const orgToken = user.organization_token || user.organization_token_inherited
+        if (!orgToken) {
+            showCallErrorAlert('Organization token not found')
+            return
+        }
+
+        const assignedAgentId = assignedUser?.id || null
+        if (!assignedAgentId) {
+            showCallErrorAlert('No agent assigned to this lead. Please assign an agent first.')
+            return
+        }
+
+        try {
+            setIsCalling(true)
+
+            const availableAgents = await tataTeleAPI.getAvailableAgents(orgToken)
+            const assignedAgent = availableAgents.find((a) => a.agent_id === assignedAgentId)
+
+            if (!assignedAgent) {
+                showCallErrorAlert('The assigned agent is not available. Please try again later or assign a different agent.')
+                return
+            }
+
+            const result = await tataTeleAPI.initiateCall({
+                organizationToken: orgToken,
+                leadId: lead.id,
+                phoneNumber,
+                agentId: assignedAgent.agent_id
+            })
+
+            if (result.success) {
+                await createCallTimelineEvent(
+                    lead.id,
+                    phoneNumber,
+                    'outbound',
+                    undefined,
+                    0
+                )
+
+                await Swal.fire({
+                    title: 'Call Initiated',
+                    text: result.callId
+                        ? `Call started successfully. Call ID: ${result.callId}`
+                        : 'Call started successfully.',
+                    icon: 'success',
+                    confirmButtonText: 'OK'
+                })
+            } else {
+                showCallErrorAlert(result.message || 'Failed to initiate call')
+            }
+        } catch (error) {
+            console.error('Error initiating call from header:', error)
+            showCallErrorAlert('Failed to initiate call')
+        } finally {
+            setIsCalling(false)
+        }
     }
 
     const handleWhatsappClick = async () => {
@@ -88,6 +164,13 @@ export default function LeadProfileHeader({
             return
         }
         onToggleReassignModal(true)
+    }
+
+    const handleDeleteClick = () => {
+        if (shouldBlockTopAction()) {
+            return
+        }
+        onDelete()
     }
 
     const handleOrganizationReopenClick = async () => {
@@ -326,18 +409,12 @@ export default function LeadProfileHeader({
                                     <i className="fas fa-redo"></i>
                                     Reopen Deal
                                 </button>
-                            ) : (profile?.role === 'agent' || profile?.role === 'manager') ? (
+                            ) : profile?.role === 'agent' ? (
                                 latestReopenRequest ? (
                                     <button
-                                        onClick={profile?.role === 'manager' ? undefined : handleAgentManagerReopenClick}
-                                        disabled={profile?.role === 'manager'}
-                                        className={`whitespace-nowrap px-4 py-2 bg-warning text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${
-                                            profile?.role === 'manager' 
-                                                ? 'opacity-60 cursor-not-allowed' 
-                                                : 'hover:bg-warning-dark cursor-pointer'
-                                        }`}
-                                        aria-disabled={profile?.role === 'manager'}
-                                        title={profile?.role === 'manager' ? 'A reopen request is pending from one of your agents. Only the organization can approve it.' : 'View your pending reopen request'}
+                                        onClick={handleAgentManagerReopenClick}
+                                        className="whitespace-nowrap px-4 py-2 bg-warning text-white rounded-lg hover:bg-warning-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer"
+                                        title="View your pending reopen request"
                                     >
                                         <i className="fas fa-clock"></i>
                                         Requested
@@ -360,12 +437,15 @@ export default function LeadProfileHeader({
                         <button
                             data-top-action-button="call"
                             onClick={handleCallClick}
-                            disabled={areTopActionsTemporarilyDisabled}
-                            aria-disabled={areTopActionsTemporarilyDisabled}
-                            className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-primary-dark cursor-pointer'}`}
+                            disabled={areTopActionsTemporarilyDisabled || isCalling}
+                            aria-disabled={areTopActionsTemporarilyDisabled || isCalling}
+                            className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled || isCalling
+                                ? 'opacity-60 cursor-not-allowed'
+                                : 'hover:bg-primary-dark cursor-pointer'
+                                }`}
                         >
                             <i className="fas fa-phone"></i>
-                            Call
+                            {isCalling ? 'Calling...' : 'Call'}
                         </button>
                     )}
 
@@ -439,6 +519,20 @@ export default function LeadProfileHeader({
                             </div>
                         </div>
                     )}
+
+                    {profile?.role === 'administrator' && (
+                        <button
+                            data-top-action-button="delete"
+                            onClick={handleDeleteClick}
+                            disabled={areTopActionsTemporarilyDisabled}
+                            aria-disabled={areTopActionsTemporarilyDisabled}
+                            className={`whitespace-nowrap px-4 py-2 bg-error text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-error-dark cursor-pointer'}`}
+                            title="Delete Lead"
+                        >
+                            <i className="fas fa-trash-alt"></i>
+                            Delete
+                        </button>
+                    )}
                 </div>
             </div>
         </div>
@@ -463,6 +557,7 @@ type LeadProfileHeaderProps = {
     onNavigateToWhatsapp: (phoneNumber: string) => void
     onInitiateStatusChange: (change: { oldStatus: string; newStatus: string }) => void
     onToggleStatusChangeModal: (open: boolean) => void
+    onDelete: () => void
 }
 
 type LeadRow = Database['public']['Tables']['leads']['Row']

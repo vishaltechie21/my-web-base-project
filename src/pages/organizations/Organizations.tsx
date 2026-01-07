@@ -13,10 +13,11 @@ import { OrganizationLeadStatusService } from '../../services/organizationLeadSt
 import { hasPermission } from '../../utils/permissions'
 import Swal from 'sweetalert2'
 import PasswordInput from '../../components/PasswordInput'
-import { sanitizeAlphabeticInput } from '../../utils/inputSanitizers'
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
+import OrganizationPasswordReset from '../../components/organizations/OrganizationPasswordReset'
 
-const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024
-const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 2MB or smaller.'
+const MAX_PROFILE_IMAGE_BYTES = 250 * 1024
+const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 250KB or smaller.'
 
 const readFileAsDataUrl = (file: File): Promise<string> => {
   return new Promise((resolve, reject) => {
@@ -53,11 +54,43 @@ export default function Organizations() {
   const [selectedOrganizationForFeatures, setSelectedOrganizationForFeatures] = useState<string | null>(null)
   const [selectedOrganizationForStatus, setSelectedOrganizationForStatus] = useState<string | null>(null)
   const [editingOrganization, setEditingOrganization] = useState<CrmUserProfile | null>(null)
+  const [statusUpdatingOrgId, setStatusUpdatingOrgId] = useState<string | null>(null)
+
+  // Derived counts with case-insensitive status matching
+  const activeOrganizationsCount = useMemo(
+    () => organizations.filter(org => (org.status ?? '').toLowerCase() === 'active').length,
+    [organizations]
+  )
+  const suspendedOrganizationsCount = useMemo(
+    () => organizations.filter(org => (org.status ?? '').toLowerCase() === 'suspended').length,
+    [organizations]
+  )
+
+  useEffect(() => {
+    const active = showEditModal || editingOrganization !== null
+    const detail = active
+      ? { disabled: true, message: 'Please save or cancel the organization edit before navigating away.' }
+      : { disabled: false }
+
+    window.dispatchEvent(
+      new CustomEvent('lead-profile-edit-state-change', {
+        detail
+      })
+    )
+
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('lead-profile-edit-state-change', {
+          detail: { disabled: false }
+        })
+      )
+    }
+  }, [showEditModal, editingOrganization])
 
   // Fetch organizations data
   const fetchOrganizations = async () => {
     if (!me || me.role !== 'administrator') return
-    
+
     setFetching(true)
     setError(null)
     try {
@@ -65,7 +98,6 @@ export default function Organizations() {
         .from('users')
         .select('*')
         .eq('role', 'organization')
-        .eq('parent_id', me.id)
         .order('created_at', { ascending: false })
       if (e1) throw e1
       const list = (sa as unknown as CrmUserProfile[]) ?? []
@@ -111,16 +143,28 @@ export default function Organizations() {
       // Fetch leads count for each organization
       if (list.length) {
         const orgIds = list.map((o) => o.id)
-        const { data: leadsRows, error: e4 } = await supabase
-          .from('leads')
-          .select('organization_id')
-          .in('organization_id', orgIds)
-        if (e4) throw e4
         const leadsCounts: Record<string, number> = {}
-        for (const r of (leadsRows as unknown as Array<{ organization_id: string | null }>) ?? []) {
-          const k = r.organization_id ?? ''
-          leadsCounts[k] = (leadsCounts[k] ?? 0) + 1
+
+        // Use count queries for each organization to bypass 1000 limit
+        const countPromises = orgIds.map(async (orgId) => {
+          const { count, error } = await supabase
+            .from('leads')
+            .select('id', { count: 'exact', head: true })
+            .eq('organization_id', orgId)
+
+          if (error) {
+            console.error(`Error fetching leads count for organization ${orgId}:`, error)
+            return { orgId, count: 0 }
+          }
+
+          return { orgId, count: count || 0 }
+        })
+
+        const results = await Promise.all(countPromises)
+        for (const result of results) {
+          leadsCounts[result.orgId] = result.count
         }
+
         setLeadsCountByOrg(leadsCounts)
       } else {
         setLeadsCountByOrg({})
@@ -169,11 +213,11 @@ export default function Organizations() {
         return
       }
 
-      const invalidPassword = sanitizedAgents.find(agent => agent.password.length < 8)
+      const invalidPassword = sanitizedAgents.find(agent => validatePasswordLength(agent.password) !== null)
       if (invalidPassword) {
         await Swal.fire({
           title: 'Add Agent Password',
-          text: 'Agent passwords must be at least 8 characters long.',
+          text: validatePasswordLength(invalidPassword.password) ?? 'Agent passwords must be between 8 and 16 characters.',
           icon: 'warning',
           confirmButtonText: 'OK'
         })
@@ -675,6 +719,11 @@ export default function Organizations() {
   }
 
   const handleToggleStatus = async (organizationId: string, currentStatus: string) => {
+    // Prevent multiple concurrent toggles for the same organization
+    if (statusUpdatingOrgId === organizationId) {
+      return
+    }
+
     const newStatus = currentStatus === 'active' ? 'suspended' : 'active'
     const organization = organizations.find(org => org.id === organizationId)
 
@@ -703,6 +752,8 @@ export default function Organizations() {
     })
 
     if (!result.isConfirmed) return
+
+    setStatusUpdatingOrgId(organizationId)
 
     try {
       const { error } = await supabase
@@ -756,6 +807,8 @@ export default function Organizations() {
         icon: 'error',
         confirmButtonText: 'OK'
       })
+    } finally {
+      setStatusUpdatingOrgId(prev => (prev === organizationId ? null : prev))
     }
   }
 
@@ -938,82 +991,15 @@ export default function Organizations() {
               <i className="fas fa-crown text-lg sm:text-2xl text-white"></i>
             </div>
             <div className="flex-1 min-w-0">
-              <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-neutral-900 truncate">Organization Management</h1>
-              <p className="mt-1 sm:mt-2 text-sm sm:text-base lg:text-lg text-neutral-600">Manage organizations and their administrative privileges</p>
+              <h1 className="text-xl sm:text-2xl lg:text-3xl font-bold text-neutral-900 truncate">My Organization</h1>
+              <p className="mt-1 sm:mt-2 text-sm sm:text-base lg:text-lg text-neutral-600">Manage organization and administrative privileges</p>
             </div>
           </div>
-          <div className="flex items-center space-x-2 sm:space-x-3">
-            <div className="rounded-lg sm:rounded-xl bg-white px-3 sm:px-4 py-2 shadow-sm ring-1 ring-neutral-200">
-              <div className="text-xs sm:text-sm font-medium text-neutral-900">{organizations.length} Organizations</div>
-              <div className="text-xs text-neutral-500">Total Active</div>
-            </div>
-          </div>
+        
         </div>
       </div>
 
-      {/* Stats Cards */}
-      <div className="mb-6 sm:mb-8 grid grid-cols-1 gap-4 sm:gap-6 sm:grid-cols-2 lg:grid-cols-4">
-        <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-neutral-200">
-          <div className="flex items-center">
-            <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-success-light">
-              <i className="fas fa-check-circle text-lg sm:text-xl text-success"></i>
-            </div>
-            <div className="ml-3 sm:ml-4">
-              <div className="text-xs sm:text-sm font-medium text-neutral-600">Active Organizations</div>
-              <div className="text-xl sm:text-2xl font-bold text-neutral-900">
-                {organizations.filter(org => org.status === 'active').length}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-neutral-200">
-          <div className="flex items-center">
-            <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-error-light">
-              <i className="fas fa-pause-circle text-lg sm:text-xl text-error"></i>
-            </div>
-            <div className="ml-3 sm:ml-4">
-              <div className="text-xs sm:text-sm font-medium text-neutral-600">Suspended Organizations</div>
-              <div className="text-xl sm:text-2xl font-bold text-neutral-900">
-                {organizations.filter(org => org.status === 'suspended').length}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-neutral-200">
-          <div className="flex items-center">
-            <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-primary-100">
-              <i className="fas fa-shield-alt text-lg sm:text-xl text-primary"></i>
-            </div>
-            <div className="ml-3 sm:ml-4">
-              <div className="text-xs sm:text-sm font-medium text-neutral-600">Total Permissions</div>
-              <div className="text-xl sm:text-2xl font-bold text-neutral-900">
-                {organizations.reduce((acc, org) => acc + ((org.permissions as OrganizationPermission[])?.length || 0), 0)}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <div className="rounded-xl sm:rounded-2xl bg-white p-4 sm:p-6 shadow-lg ring-1 ring-neutral-200">
-          <div className="flex items-center">
-            <div className="flex h-10 w-10 sm:h-12 sm:w-12 items-center justify-center rounded-lg sm:rounded-xl bg-primary-100">
-              <i className="fas fa-calendar-alt text-lg sm:text-xl text-primary"></i>
-            </div>
-            <div className="ml-3 sm:ml-4">
-              <div className="text-xs sm:text-sm font-medium text-neutral-600">This Month</div>
-              <div className="text-xl sm:text-2xl font-bold text-neutral-900">
-                {organizations.filter(org => {
-                  const created = new Date(org.created_at)
-                  const now = new Date()
-                  return created.getMonth() === now.getMonth() && created.getFullYear() === now.getFullYear()
-                }).length}
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
-
+     
 
       {/* Error Message */}
       {error && (
@@ -1069,6 +1055,7 @@ export default function Organizations() {
               userCountBySub={userCountBySub}
               leadsCount={leadsCountByOrg[org.id] ?? 0}
               attemptNavigation={attemptNavigation}
+              statusUpdatingOrgId={statusUpdatingOrgId}
               onCreateManager={() => {
                 setShowCreateManagerModal(true)
               }}
@@ -1195,6 +1182,7 @@ function OrganizationBox({
   userCountBySub,
   leadsCount,
   attemptNavigation,
+  statusUpdatingOrgId,
   onViewDetails,
   onEditOrganization,
   onToggleStatus,
@@ -1208,6 +1196,7 @@ function OrganizationBox({
   userCountBySub: Record<string, number>
   leadsCount: number
   attemptNavigation: (path: string) => Promise<boolean>
+  statusUpdatingOrgId: string | null
   onCreateManager: () => void
   onCreateUser: (manager: CrmUserProfile) => void
   onDeleteManager: (id: string, name: string) => void
@@ -1239,12 +1228,7 @@ function OrganizationBox({
               <p className="text-sm text-neutral-500">{org.email}</p>
             </div>
           </div>
-          <span className={`px-2 py-1 rounded-full text-xs font-medium ${org.status === 'active'
-            ? 'bg-success-light text-success-dark'
-            : 'bg-error-light text-error-dark'
-            }`}>
-            {org.status === 'active' ? 'Active' : 'Suspended'}
-          </span>
+          
         </div>
       </div>
 
@@ -1349,62 +1333,60 @@ function OrganizationBox({
         )}
 
         {/* Actions */}
-        <div className="flex space-x-2">
+        <div className="flex flex-wrap gap-2">
           <button
             onClick={() => onManagePermissions()}
-            className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
           >
             <i className="fas fa-cog mr-1"></i>
             Permissions
           </button>
           <button
             onClick={() => onManageFeatures()}
-            className="flex-1 px-3 py-2 text-xs font-medium text-success bg-success-light rounded-md hover:bg-success transition-colors cursor-pointer"
+            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-success bg-success-light rounded-md hover:bg-success transition-colors cursor-pointer"
           >
             <i className="fas fa-check-square mr-1"></i>
             Features
           </button>
-          <button
+          {/* <button
             onClick={() => onManageStatuses()}
-            className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
           >
             <i className="fas fa-tags mr-1"></i>
-            Status
-          </button>
+            Status KKK
+          </button> */}
           <button
             onClick={() => onEditOrganization()}
-            className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
           >
             <i className="fas fa-edit mr-1"></i>
             Edit
           </button>
-          <button
-            onClick={() => onToggleStatus()}
-            className={`flex-1 px-3 py-2 text-xs font-medium rounded-md transition-colors cursor-pointer ${org.status === 'active'
-              ? 'text-warning bg-warning-light hover:bg-warning-light'
-              : 'text-success bg-success-light hover:bg-success-light'
-              }`}
-          >
-            <i className={`fas ${org.status === 'active' ? 'fa-pause' : 'fa-play'} mr-1`}></i>
-            {org.status === 'active' ? 'Suspend' : 'Activate'}
-          </button>
+         
         </div>
 
-        <div className="flex space-x-2 mt-2">
+        <div className="flex flex-wrap gap-2 mt-2">
           <button
             onClick={() => onViewDetails()}
-            className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
           >
             <i className="fas fa-eye mr-1"></i>
             View Details
           </button>
           <button
+            onClick={() => { void attemptNavigation(`/projects?organization=${org.id}`) }}
+            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-success bg-success-light rounded-md hover:bg-success transition-colors cursor-pointer"
+          >
+            <i className="fas fa-warehouse mr-1"></i>
+            Inventory
+          </button>
+          {/* <button
             onClick={() => onDeleteOrganization()}
-            className="flex-1 px-3 py-2 text-xs font-medium text-error bg-error-light rounded-md hover:bg-error-light transition-colors cursor-pointer"
+            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-error bg-error-light rounded-md hover:bg-error-light transition-colors cursor-pointer"
           >
             <i className="fas fa-trash mr-1"></i>
             Delete
-          </button>
+          </button> */}
         </div>
       </div>
     </div>
@@ -1451,6 +1433,12 @@ function CreateManagerModal({
   const [loading, setLoading] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
   const [imageError, setImageError] = useState<string | null>(null)
+  const [managerNameError, setManagerNameError] = useState<string | null>(null)
+  const [agentNameErrors, setAgentNameErrors] = useState<Record<number, string | null>>({})
+  const [managerPasswordError, setManagerPasswordError] = useState<string | null>(null)
+  const [managerEmailError, setManagerEmailError] = useState<string | null>(null)
+  const [agentPasswordErrors, setAgentPasswordErrors] = useState<Record<number, string | null>>({})
+  const [agentEmailErrors, setAgentEmailErrors] = useState<Record<number, string | null>>({})
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1470,9 +1458,9 @@ function CreateManagerModal({
       return
     }
 
-    const invalidAgent = sanitizedAgents.find(agent => agent.password.length < 8)
+    const invalidAgent = sanitizedAgents.find(agent => validatePasswordLength(agent.password) !== null)
     if (invalidAgent) {
-      setFormError('Agent passwords must be at least 8 characters long.')
+      setFormError(validatePasswordLength(invalidAgent.password) ?? 'Agent passwords must be between 8 and 16 characters.')
       return
     }
 
@@ -1495,8 +1483,20 @@ function CreateManagerModal({
     }
   }
 
-  const handleInputChange = (field: string, value: string) => {
+  const handleInputChange = (field: string, value: string, originalValue?: string) => {
     setFormData(prev => ({ ...prev, [field]: value }))
+    if (field === 'name') {
+      const error = validateNameInput(value, originalValue)
+      setManagerNameError(error)
+    }
+    if (field === 'email') {
+      const error = validateInputLength(value, 'email')
+      setManagerEmailError(error)
+    }
+    if (field === 'password') {
+      const error = validatePasswordLength(value)
+      setManagerPasswordError(error)
+    }
   }
 
   const handleProfileImageChange = async (file?: File) => {
@@ -1521,7 +1521,7 @@ function CreateManagerModal({
     }
   }
 
-  const handleAgentChange = (index: number, field: 'name' | 'email' | 'password', value: string) => {
+  const handleAgentChange = (index: number, field: 'name' | 'email' | 'password', value: string, originalValue?: string) => {
     setAgents(prevAgents =>
       prevAgents.map((agent, agentIndex) => {
         if (agentIndex !== index) {
@@ -1530,6 +1530,18 @@ function CreateManagerModal({
         return { ...agent, [field]: value }
       })
     )
+    if (field === 'name') {
+      const error = validateNameInput(value, originalValue)
+      setAgentNameErrors(prev => ({ ...prev, [index]: error }))
+    }
+    if (field === 'email') {
+      const error = validateInputLength(value, 'email')
+      setAgentEmailErrors(prev => ({ ...prev, [index]: error }))
+    }
+    if (field === 'password') {
+      const error = validatePasswordLength(value)
+      setAgentPasswordErrors(prev => ({ ...prev, [index]: error }))
+    }
   }
 
   const handleAgentProfileImageChange = async (index: number, file?: File) => {
@@ -1640,11 +1652,24 @@ function CreateManagerModal({
                   type="text"
                   id="name"
                   value={formData.name}
-                  onChange={(e) => handleInputChange('name', sanitizeAlphabeticInput(e.target.value))}
-                  className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-success focus:border-success transition-colors duration-200"
+                  onChange={(e) => {
+                    const originalValue = e.target.value
+                    const sanitized = sanitizeAlphabeticInput(originalValue)
+                    handleInputChange('name', sanitized, originalValue)
+                  }}
+                  maxLength={MAX_NAME_LENGTH}
+                  className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${managerNameError
+                      ? 'border-error focus:ring-error focus:border-error'
+                      : 'border-neutral-300 focus:ring-success focus:border-success'
+                    }`}
                   placeholder="Enter manager name"
                   required
                 />
+                {managerNameError && (
+                  <p className="mt-1 text-xs text-error" role="alert">
+                    {managerNameError}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -1656,10 +1681,19 @@ function CreateManagerModal({
                   id="email"
                   value={formData.email}
                   onChange={(e) => handleInputChange('email', e.target.value)}
-                  className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-success focus:border-success transition-colors duration-200"
+                  maxLength={MAX_EMAIL_LENGTH}
+                  className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${managerEmailError
+                      ? 'border-error focus:ring-error focus:border-error'
+                      : 'border-neutral-300 focus:ring-success focus:border-success'
+                    }`}
                   placeholder="Enter email address"
                   required
                 />
+                {managerEmailError && (
+                  <p className="mt-1 text-xs text-error" role="alert">
+                    {managerEmailError}
+                  </p>
+                )}
               </div>
 
               <div>
@@ -1670,12 +1704,23 @@ function CreateManagerModal({
                   id="password"
                   value={formData.password}
                   onChange={(e) => handleInputChange('password', e.target.value)}
-                  className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-success focus:border-success transition-colors duration-200"
+                  minLength={MIN_PASSWORD_LENGTH}
+                  maxLength={MAX_PASSWORD_LENGTH}
+                  className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${managerPasswordError
+                      ? 'border-error focus:ring-error focus:border-error'
+                      : 'border-neutral-300 focus:ring-success focus:border-success'
+                    }`}
                   placeholder="Enter Password"
                   required
-                  minLength={6}
                 />
-                <p className="text-xs text-neutral-500 mt-1">Minimum 6 characters. Agent should change this on first login.</p>
+                {managerPasswordError && (
+                  <p className="mt-1 text-xs text-error" role="alert">
+                    {managerPasswordError}
+                  </p>
+                )}
+                <p className="text-xs text-neutral-500 mt-1">
+                  Password must be between {MIN_PASSWORD_LENGTH} and {MAX_PASSWORD_LENGTH} characters.
+                </p>
               </div>
 
               <div>
@@ -1696,7 +1741,7 @@ function CreateManagerModal({
                       Upload
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/jpg,image/png,image/webp"
                         className="hidden"
                         onChange={(event) => handleProfileImageChange(event.target.files?.[0])}
                       />
@@ -1711,7 +1756,7 @@ function CreateManagerModal({
                         Remove
                       </button>
                     )}
-                    <p className="text-xs text-neutral-500 w-full">Supports JPG or PNG up to 2MB.</p>
+                    <p className="text-xs text-neutral-500 w-full">Supports JPG, PNG, JPEG or WEBP up to 250KB.</p>
                     {imageError && <p className="text-xs text-error w-full">{imageError}</p>}
                   </div>
                 </div>
@@ -1778,11 +1823,24 @@ function CreateManagerModal({
                           <input
                             type="text"
                             value={agent.name}
-                            onChange={(event) => handleAgentChange(index, 'name', sanitizeAlphabeticInput(event.target.value))}
-                            className="w-full px-3 sm:px-4 py-2 sm:py-2.5 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                            onChange={(event) => {
+                              const originalValue = event.target.value
+                              const sanitized = sanitizeAlphabeticInput(originalValue)
+                              handleAgentChange(index, 'name', sanitized, originalValue)
+                            }}
+                            maxLength={MAX_NAME_LENGTH}
+                            className={`w-full px-3 sm:px-4 py-2 sm:py-2.5 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${agentNameErrors[index]
+                                ? 'border-error focus:ring-error focus:border-error'
+                                : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                              }`}
                             placeholder="Enter agent name"
                             required
                           />
+                          {agentNameErrors[index] && (
+                            <p className="mt-1 text-xs text-error" role="alert">
+                              {agentNameErrors[index]}
+                            </p>
+                          )}
                         </div>
 
                         <div className="sm:col-span-1">
@@ -1793,10 +1851,19 @@ function CreateManagerModal({
                             type="email"
                             value={agent.email}
                             onChange={(event) => handleAgentChange(index, 'email', event.target.value)}
-                            className="w-full px-3 sm:px-4 py-2 sm:py-2.5 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                            maxLength={MAX_EMAIL_LENGTH}
+                            className={`w-full px-3 sm:px-4 py-2 sm:py-2.5 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${agentEmailErrors[index]
+                                ? 'border-error focus:ring-error focus:border-error'
+                                : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                              }`}
                             placeholder="agent@example.com"
                             required
                           />
+                          {agentEmailErrors[index] && (
+                            <p className="mt-1 text-xs text-error" role="alert">
+                              {agentEmailErrors[index]}
+                            </p>
+                          )}
                         </div>
 
                         <div className="sm:col-span-2">
@@ -1806,11 +1873,20 @@ function CreateManagerModal({
                           <PasswordInput
                             value={agent.password}
                             onChange={(event) => handleAgentChange(index, 'password', event.target.value)}
-                            className="w-full px-3 sm:px-4 py-2 sm:py-2.5 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
-                            placeholder="At least 8 characters"
-                            minLength={8}
+                            minLength={MIN_PASSWORD_LENGTH}
+                            maxLength={MAX_PASSWORD_LENGTH}
+                            className={`w-full px-3 sm:px-4 py-2 sm:py-2.5 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${agentPasswordErrors[index]
+                                ? 'border-error focus:ring-error focus:border-error'
+                                : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                              }`}
+                            placeholder={`Between ${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} characters`}
                             required
                           />
+                          {agentPasswordErrors[index] && (
+                            <p className="mt-1 text-xs text-error" role="alert">
+                              {agentPasswordErrors[index]}
+                            </p>
+                          )}
                         </div>
 
                         <div className="sm:col-span-2">
@@ -1831,7 +1907,7 @@ function CreateManagerModal({
                                 Upload
                                 <input
                                   type="file"
-                                  accept="image/*"
+                                  accept="image/jpeg,image/jpg,image/png,image/webp"
                                   className="hidden"
                                   onChange={(event) => handleAgentProfileImageChange(index, event.target.files?.[0])}
                                 />
@@ -1933,6 +2009,9 @@ function CreateAgentModal({
   })
   const [loading, setLoading] = useState(false)
   const [imageError, setImageError] = useState<string | null>(null)
+  const [agentNameError, setAgentNameError] = useState<string | null>(null)
+  const [agentEmailError, setAgentEmailError] = useState<string | null>(null)
+  const [agentPasswordError, setAgentPasswordError] = useState<string | null>(null)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1954,8 +2033,20 @@ function CreateAgentModal({
     }
   }
 
-  const handleInputChange = (field: string, value: string) => {
+  const handleInputChange = (field: string, value: string, originalValue?: string) => {
     setFormData(prev => ({ ...prev, [field]: value }))
+    if (field === 'name') {
+      const error = validateNameInput(value, originalValue)
+      setAgentNameError(error)
+    }
+    if (field === 'email') {
+      const error = validateInputLength(value, 'email')
+      setAgentEmailError(error)
+    }
+    if (field === 'password') {
+      const error = validatePasswordLength(value)
+      setAgentPasswordError(error)
+    }
   }
 
   const handleProfileImageChange = async (file?: File) => {
@@ -2045,11 +2136,24 @@ function CreateAgentModal({
                 type="text"
                 id="agent-name"
                 value={formData.name}
-                onChange={(e) => handleInputChange('name', sanitizeAlphabeticInput(e.target.value))}
-                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                onChange={(e) => {
+                  const originalValue = e.target.value
+                  const sanitized = sanitizeAlphabeticInput(originalValue)
+                  handleInputChange('name', sanitized, originalValue)
+                }}
+                maxLength={MAX_NAME_LENGTH}
+                className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${agentNameError
+                    ? 'border-error focus:ring-error focus:border-error'
+                    : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                  }`}
                 placeholder="Enter agent name"
                 required
               />
+              {agentNameError && (
+                <p className="mt-1 text-xs text-error" role="alert">
+                  {agentNameError}
+                </p>
+              )}
             </div>
 
             <div>
@@ -2060,11 +2164,23 @@ function CreateAgentModal({
                 type="email"
                 id="agent-email"
                 value={formData.email}
-                onChange={(e) => handleInputChange('email', e.target.value)}
-                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                onChange={(e) => {
+                  const originalValue = e.target.value
+                  handleInputChange('email', originalValue, originalValue)
+                }}
+                maxLength={MAX_EMAIL_LENGTH}
+                className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${agentEmailError
+                    ? 'border-error focus:ring-error focus:border-error'
+                    : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                  }`}
                 placeholder="Enter email address"
                 required
               />
+              {agentEmailError && (
+                <p className="mt-1 text-xs text-error" role="alert">
+                  {agentEmailError}
+                </p>
+              )}
             </div>
 
             <div>
@@ -2074,13 +2190,27 @@ function CreateAgentModal({
               <PasswordInput
                 id="agent-password"
                 value={formData.password}
-                onChange={(e) => handleInputChange('password', e.target.value)}
-                className="w-full px-3 sm:px-4 py-2 sm:py-3 border border-neutral-300 rounded-lg sm:rounded-xl focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                onChange={(e) => {
+                  const originalValue = e.target.value
+                  handleInputChange('password', originalValue, originalValue)
+                }}
+                minLength={MIN_PASSWORD_LENGTH}
+                maxLength={MAX_PASSWORD_LENGTH}
+                className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${agentPasswordError
+                    ? 'border-error focus:ring-error focus:border-error'
+                    : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                  }`}
                 placeholder="Enter Password"
                 required
-                minLength={6}
               />
-              <p className="text-xs text-neutral-500 mt-1">Minimum 6 characters. Agent should change this on first login.</p>
+              {agentPasswordError && (
+                <p className="mt-1 text-xs text-error" role="alert">
+                  {agentPasswordError}
+                </p>
+              )}
+              <p className="text-xs text-neutral-500 mt-1">
+                Password must be between {MIN_PASSWORD_LENGTH} and {MAX_PASSWORD_LENGTH} characters.
+              </p>
             </div>
 
             <div>
@@ -2101,7 +2231,7 @@ function CreateAgentModal({
                     Upload
                     <input
                       type="file"
-                      accept="image/*"
+                      accept="image/jpeg,image/jpg,image/png,image/webp"
                       className="hidden"
                       onChange={(event) => handleProfileImageChange(event.target.files?.[0])}
                     />
@@ -2116,7 +2246,7 @@ function CreateAgentModal({
                       Remove
                     </button>
                   )}
-                  <p className="text-xs text-neutral-500 w-full">Supports JPG or PNG up to 2MB.</p>
+                  <p className="text-xs text-neutral-500 w-full">Supports JPG, PNG, JPEG or WEBP up to 250KB.</p>
                   {imageError && <p className="text-xs text-error w-full">{imageError}</p>}
                 </div>
               </div>
@@ -2240,7 +2370,7 @@ function PermissionManagementModal({
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold">Manage Permissions</h2>
-              <p className="text-primary-light">{organization.name}</p>
+              <p className="text-gray-50 text-base font-semibold mt-1">{organization.name}</p>
             </div>
             <button
               onClick={onClose}
@@ -2467,7 +2597,7 @@ function StatusManagementModal({
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold">Manage Lead Statuses</h2>
-              <p className="text-primary-light">{organization.name}</p>
+              <p className="text-gray-50 text-base font-semibold mt-1">{organization.name}</p>
             </div>
             <button
               onClick={onClose}
@@ -2557,6 +2687,7 @@ function EditOrganizationModal({
     setFormData(prev => ({ ...prev, [field]: value }))
   }
 
+
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
       {/* Backdrop */}
@@ -2626,6 +2757,8 @@ function EditOrganizationModal({
               <option value="suspended">Suspended</option>
             </select>
           </div>
+
+          <OrganizationPasswordReset organization={organization} />
 
           {/* Footer */}
           <div className="flex items-center justify-end space-x-3 pt-4">

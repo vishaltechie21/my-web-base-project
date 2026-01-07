@@ -5,6 +5,7 @@ import { timelineService } from '../services/timelineService'
 import { NotificationService } from '../services/notificationService'
 import type { CreateNotificationRequest } from '../types/notification'
 import type { Database, Json } from '../../supabase/types/database.types'
+import { validateInputLength, MAX_GENERAL_TEXT_LENGTH } from '../utils/inputSanitizers'
 
 type Lead = Database['public']['Tables']['leads']['Row']
 
@@ -40,12 +41,14 @@ export default function ReopenDealModal({
     const [reopenDescription, setReopenDescription] = useState('')
     const [reopenSelectedStage, setReopenSelectedStage] = useState<string>('Qualified')
     const [isReopening, setIsReopening] = useState(false)
+    const [descriptionError, setDescriptionError] = useState<string | null>(null)
 
     // Reset form when modal closes
     useEffect(() => {
         if (!isOpen) {
             setReopenDescription('')
             setReopenSelectedStage('Qualified')
+            setDescriptionError(null)
         }
     }, [isOpen])
 
@@ -66,7 +69,6 @@ export default function ReopenDealModal({
     const handleClose = () => {
         setReopenDescription('')
         setReopenSelectedStage('Qualified')
-        onLatestRequestChange(null)
         onClose()
     }
 
@@ -108,6 +110,26 @@ export default function ReopenDealModal({
                 }
             })
             return
+        }
+
+        // Validate description length
+        if (needsDescription && reopenDescription.trim()) {
+            const lengthError = validateInputLength(reopenDescription, 'text', MAX_GENERAL_TEXT_LENGTH)
+            if (lengthError) {
+                setDescriptionError(lengthError)
+                await Swal.fire({
+                    title: 'Description Too Long!',
+                    text: lengthError,
+                    icon: 'warning',
+                    didOpen: () => {
+                        const container = document.querySelector('.swal2-container') as HTMLElement
+                        if (container) {
+                            container.style.zIndex = '10000'
+                        }
+                    }
+                })
+                return
+            }
         }
 
         // Additional safety check: Ensure we have a valid lead ID
@@ -176,25 +198,38 @@ export default function ReopenDealModal({
                 }
 
                 // Create timeline event for the request
+                const metadata: Record<string, unknown> = {
+                    request_type: 'reopen_deal',
+                    requested_by: userName,
+                    requested_by_role: currentUserRole,
+                    requested_by_id: userId,
+                    requested_stage: reopenSelectedStage,
+                    reason: reopenDescription.trim(),
+                    current_stage: lead.deal_stage || 'Closed',
+                    status: 'pending',
+                    timestamp: new Date().toISOString()
+                }
+
                 const eventId = await timelineService.createTimelineEvent({
                     lead_id: lead.id,
                     event_type: 'status_change',
                     event_subtype: 'status_updated',
                     title: 'Deal Reopen Request',
                     description: `${userName} (${currentUserRole}) requested to reopen this deal. Reason: ${reopenDescription.trim()}. Requested stage: ${reopenSelectedStage}`,
-                    metadata: {
-                        request_type: 'reopen_deal',
-                        requested_by: userName,
-                        requested_by_role: currentUserRole,
-                        requested_by_id: userId,
-                        requested_stage: reopenSelectedStage,
-                        reason: reopenDescription.trim(),
-                        current_stage: lead.deal_stage || 'Closed',
-                        status: 'pending',
-                        timestamp: new Date().toISOString()
-                    },
+                    metadata: metadata as Json,
                     priority: 'high',
                     is_private: false
+                })
+
+                // Immediately reflect pending state in parent so header button updates
+                onLatestRequestChange({
+                    reason: reopenDescription.trim(),
+                    requested_stage: reopenSelectedStage,
+                    requested_by: userName,
+                    requested_by_id: userId || '',
+                    requested_by_role: currentUserRole,
+                    event_id: eventId || undefined,
+                    metadata
                 })
 
                 // Dispatch custom event to notify timeline components to refresh
@@ -461,9 +496,9 @@ export default function ReopenDealModal({
             />
 
             {/* Modal */}
-            <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-md mx-4">
+            <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-md mx-4 max-h-[90vh] flex flex-col">
                 {/* Header */}
-                <div className="flex items-center justify-between p-6 border-b border-neutral-200">
+                <div className="flex items-center justify-between p-6 border-b border-neutral-200 flex-shrink-0">
                     <h2 className="text-2xl font-semibold text-neutral-800">
                         {userRole === 'organization' ? 'Reopen Deal' : 'Request to Reopen Deal'}
                     </h2>
@@ -475,8 +510,8 @@ export default function ReopenDealModal({
                     </button>
                 </div>
 
-                {/* Content */}
-                <div className="p-6 space-y-6">
+                {/* Content - Scrollable */}
+                <div className="p-6 space-y-6 overflow-y-auto flex-1 min-h-0">
                     {/* Description/Reason Field */}
                     {userRole === 'organization' ? (
                         // Organization view: Show read-only request details if available, otherwise require description input
@@ -496,7 +531,11 @@ export default function ReopenDealModal({
                                         <label className="block text-xs font-semibold text-neutral-600 mb-1 uppercase tracking-wide">
                                             Reason for Reopening
                                         </label>
-                                        <p className="text-sm text-neutral-700 whitespace-pre-wrap">{latestReopenRequest.reason || 'No reason provided'}</p>
+                                        <div className="p-3 bg-white border border-neutral-200 rounded-lg min-h-[60px] max-h-[300px] overflow-y-auto scrollbar-thin">
+                                            <p className="text-sm text-neutral-700 whitespace-pre-wrap break-words overflow-wrap-anywhere leading-relaxed">
+                                                {latestReopenRequest.reason || 'No reason provided'}
+                                            </p>
+                                        </div>
                                     </div>
                                 </div>
                                 <p className="mt-2 text-xs text-neutral-500">
@@ -510,15 +549,32 @@ export default function ReopenDealModal({
                                 </label>
                                 <textarea
                                     value={reopenDescription}
-                                    onChange={(e) => setReopenDescription(e.target.value)}
+                                    onChange={(e) => {
+                                        const value = e.target.value
+                                        setReopenDescription(value)
+                                        const error = validateInputLength(value, 'text', MAX_GENERAL_TEXT_LENGTH)
+                                        setDescriptionError(error)
+                                    }}
                                     placeholder="Enter reason for reopening the deal..."
                                     rows={4}
-                                    className="w-full px-3 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary resize-none"
+                                    maxLength={MAX_GENERAL_TEXT_LENGTH}
+                                    className={`w-full px-3 py-2 border-2 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary resize-none ${
+                                        descriptionError
+                                            ? 'border-error focus:ring-error focus:border-error'
+                                            : 'border-primary'
+                                    }`}
                                     required
+                                    aria-invalid={Boolean(descriptionError)}
                                 />
-                                <p className="mt-1 text-xs text-neutral-500">
-                                    Please provide a brief explanation for why this deal should be reopened.
-                                </p>
+                                {descriptionError ? (
+                                    <p className="mt-1 text-xs text-error" role="alert">
+                                        {descriptionError}
+                                    </p>
+                                ) : (
+                                    <p className="mt-1 text-xs text-neutral-500">
+                                        Please provide a brief explanation for why this deal should be reopened. 
+                                    </p>
+                                )}
                             </div>
                         )
                     ) : (
@@ -544,7 +600,11 @@ export default function ReopenDealModal({
                                         <label className="block text-xs font-semibold text-neutral-600 mb-1 uppercase tracking-wide">
                                             Reason for Reopening
                                         </label>
-                                        <p className="text-sm text-neutral-700 whitespace-pre-wrap">{latestReopenRequest.reason || 'No reason provided'}</p>
+                                        <div className="p-3 bg-white border border-neutral-200 rounded-lg min-h-[60px] max-h-[300px] overflow-y-auto scrollbar-thin">
+                                            <p className="text-sm text-neutral-700 whitespace-pre-wrap break-words overflow-wrap-anywhere leading-relaxed">
+                                                {latestReopenRequest.reason || 'No reason provided'}
+                                            </p>
+                                        </div>
                                     </div>
                                 </div>
                                 <p className="mt-2 text-xs text-neutral-500">
@@ -559,15 +619,32 @@ export default function ReopenDealModal({
                                 </label>
                                 <textarea
                                     value={reopenDescription}
-                                    onChange={(e) => setReopenDescription(e.target.value)}
+                                    onChange={(e) => {
+                                        const value = e.target.value
+                                        setReopenDescription(value)
+                                        const error = validateInputLength(value, 'text', MAX_GENERAL_TEXT_LENGTH)
+                                        setDescriptionError(error)
+                                    }}
                                     placeholder="Enter reason for reopening the deal..."
                                     rows={4}
-                                    className="w-full px-3 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary resize-none"
+                                    maxLength={MAX_GENERAL_TEXT_LENGTH}
+                                    className={`w-full px-3 py-2 border-2 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary resize-none ${
+                                        descriptionError
+                                            ? 'border-error focus:ring-error focus:border-error'
+                                            : 'border-primary'
+                                    }`}
                                     required
+                                    aria-invalid={Boolean(descriptionError)}
                                 />
-                                <p className="mt-1 text-xs text-neutral-500">
-                                    Please provide a brief explanation for why this deal should be reopened.
-                                </p>
+                                {descriptionError ? (
+                                    <p className="mt-1 text-xs text-error" role="alert">
+                                        {descriptionError}
+                                    </p>
+                                ) : (
+                                    <p className="mt-1 text-xs text-neutral-500">
+                                        Please provide a brief explanation for why this deal should be reopened. 
+                                    </p>
+                                )}
                             </div>
                         )
                     )}
@@ -599,7 +676,7 @@ export default function ReopenDealModal({
                 </div>
 
                 {/* Footer */}
-                <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg">
+                <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg flex-shrink-0">
                     <button
                         onClick={handleClose}
                         disabled={isReopening}
@@ -613,7 +690,8 @@ export default function ReopenDealModal({
                             isReopening ||
                             (userRole !== 'organization' && latestReopenRequest !== null) ||
                             ((userRole !== 'organization' || (userRole === 'organization' && !latestReopenRequest)) && !reopenDescription.trim()) ||
-                            !reopenSelectedStage
+                            !reopenSelectedStage ||
+                            Boolean(descriptionError)
                         }
                         className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
                     >

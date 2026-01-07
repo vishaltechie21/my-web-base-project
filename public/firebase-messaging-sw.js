@@ -2,12 +2,12 @@ importScripts('https://www.gstatic.com/firebasejs/12.3.0/firebase-app-compat.js'
 importScripts('https://www.gstatic.com/firebasejs/12.3.0/firebase-messaging-compat.js');
 
 firebase.initializeApp({
-    apiKey: "AIzaSyBTWyQvUi2c8eeKDQR9JUez3Sd6UnWihos",
-    authDomain: "rushclick-f5035.firebaseapp.com",
-    projectId: "rushclick-f5035",
-    storageBucket: "rushclick-f5035.firebasestorage.app",
-    messagingSenderId: "749183492921",
-    appId: "1:749183492921:web:b7b042eb1b8db32ee17ee8"
+    apiKey: "%VITE_FIREBASE_API_KEY%",
+    authDomain: "%VITE_FIREBASE_AUTH_DOMAIN%",
+    projectId: "%VITE_FIREBASE_PROJECT_ID%",
+    storageBucket: "%VITE_FIREBASE_STORAGE_BUCKET%",
+    messagingSenderId: "%VITE_FIREBASE_MESSAGING_SENDER_ID%",
+    appId: "%VITE_FIREBASE_APP_ID%",
 });
 
 const messaging = firebase.messaging();

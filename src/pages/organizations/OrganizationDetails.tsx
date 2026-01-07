@@ -12,9 +12,23 @@ type Lead = Database['public']['Tables']['leads']['Row']
 import { UserService } from '../../services/userService'
 import { hashPassword } from '../../utils/hash'
 import { usePermissions } from '../../components/layout/permissions-context'
-import { sanitizeAlphabeticInput } from '../../utils/inputSanitizers'
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
+import Loader from '../../components/Loader'
+
+/**
+ * Sanitize email input - removes invalid characters and trims whitespace
+ * Allows: letters, numbers, @, ., -, _, +
+ */
+const sanitizeEmailInput = (value: string): string => {
+  // Remove invalid characters (keep only valid email characters)
+  const sanitized = value.replace(/[^A-Za-z0-9@._+-]/g, '')
+  // Limit to MAX_EMAIL_LENGTH
+  return sanitized.slice(0, MAX_EMAIL_LENGTH)
+}
+import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import PasswordInput from '../../components/PasswordInput'
 import { formatDate } from '../../utils/dateFormat'
+import OrganizationPasswordReset from '../../components/organizations/OrganizationPasswordReset'
 
 export default function OrganizationDetails() {
   const { id } = useParams<{ id: string }>()
@@ -110,7 +124,7 @@ export default function OrganizationDetails() {
   }
 
   const handleBack = () => {
-    navigate('/organizations')
+    navigate(getRoleBasedRoute('/organizations', profile?.role))
   }
 
   const handleViewAgents = async (manager: CrmUserProfile) => {
@@ -142,17 +156,25 @@ export default function OrganizationDetails() {
       const agentIds = agentList.map(agent => agent.id)
       if (agentIds.length === 0) return
 
-      const { data: leadCounts, error } = await supabase
-        .from('leads')
-        .select('assigned_to')
-        .in('assigned_to', agentIds)
+      // Use count queries for each agent to bypass 1000 limit
+      const countPromises = agentIds.map(async (agentId) => {
+        const { count, error } = await supabase
+          .from('leads')
+          .select('id', { count: 'exact', head: true })
+          .eq('assigned_to', agentId)
+        
+        if (error) {
+          console.error(`Error fetching leads count for agent ${agentId}:`, error)
+          return { agentId, count: 0 }
+        }
+        
+        return { agentId, count: count || 0 }
+      })
 
-      if (error) throw error
-
-      // Count leads per agent
+      const results = await Promise.all(countPromises)
       const counts: Record<string, number> = {}
-      agentIds.forEach(agentId => {
-        counts[agentId] = leadCounts?.filter(lead => lead.assigned_to === agentId).length || 0
+      results.forEach(result => {
+        counts[result.agentId] = result.count
       })
 
       setAgentLeadCounts(counts)
@@ -198,11 +220,11 @@ export default function OrganizationDetails() {
         return
       }
 
-      const invalidPassword = sanitizedAgents.find(agent => agent.password.length < 8)
+      const invalidPassword = sanitizedAgents.find(agent => validatePasswordLength(agent.password) !== null)
       if (invalidPassword) {
         await Swal.fire({
           title: 'Add Agent Password',
-          text: 'Agent passwords must be at least 8 characters long.',
+          text: validatePasswordLength(invalidPassword.password) ?? 'Agent passwords must be between 8 and 16 characters.',
           icon: 'warning',
           confirmButtonText: 'OK'
         })
@@ -620,11 +642,14 @@ export default function OrganizationDetails() {
         throw new Error('Failed to fetch new manager details')
       }
 
-      // Update all agents' parent_id to the new manager
+      // Update all agents' parent_id and reporting_manager_id to the new manager
       const agentIds = agentsToReassign.map(agent => agent.id)
       const { error: updateError } = await supabase
         .from('users')
-        .update({ parent_id: selectedManagerForReassign })
+        .update({ 
+          parent_id: selectedManagerForReassign,
+          reporting_manager_id: selectedManagerForReassign
+        })
         .in('id', agentIds)
 
       if (updateError) {
@@ -1057,14 +1082,7 @@ export default function OrganizationDetails() {
   }
 
   if (loading) {
-    return (
-      <div className="min-h-screen bg-neutral-100 flex items-center justify-center">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary mx-auto"></div>
-          <p className="mt-4 text-neutral-600">Loading organization details...</p>
-        </div>
-      </div>
-    )
+    return <Loader fullScreen label="Loading organization details..." />
   }
 
   if (error || !organization) {
@@ -1496,6 +1514,9 @@ function EditManagerModal({
     status: manager.status
   })
   const [loading, setLoading] = useState(false)
+  const [managerNameError, setManagerNameError] = useState<string | null>(null)
+  const [managerEmailError, setManagerEmailError] = useState<string | null>(null)
+  const [managerPasswordError, setManagerPasswordError] = useState<string | null>(null)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1510,6 +1531,18 @@ function EditManagerModal({
 
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }))
+    if (field === 'name') {
+      const error = validateNameInput(value)
+      setManagerNameError(error)
+    }
+    if (field === 'email') {
+      const error = validateInputLength(value, 'email')
+      setManagerEmailError(error)
+    }
+    if (field === 'password') {
+      const error = validatePasswordLength(value)
+      setManagerPasswordError(error)
+    }
   }
 
   return (
@@ -1550,9 +1583,19 @@ function EditManagerModal({
               type="text"
               value={formData.name}
               onChange={(e) => handleInputChange("name", sanitizeAlphabeticInput(e.target.value))}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              maxLength={MAX_NAME_LENGTH}
+              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+                managerNameError
+                  ? 'border-error focus:ring-error'
+                  : 'border-neutral-300 focus:ring-primary'
+              }`}
               required
             />
+            {managerNameError && (
+              <p className="mt-1 text-xs text-error" role="alert">
+                {managerNameError}
+              </p>
+            )}
           </div>
 
           <div>
@@ -1562,10 +1605,20 @@ function EditManagerModal({
             <input
               type="email"
               value={formData.email}
-              onChange={(e) => handleInputChange("email", e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              onChange={(e) => handleInputChange("email", sanitizeEmailInput(e.target.value))}
+              maxLength={MAX_EMAIL_LENGTH}
+              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+                managerEmailError
+                  ? 'border-error focus:ring-error'
+                  : 'border-neutral-300 focus:ring-primary'
+              }`}
               required
             />
+            {managerEmailError && (
+              <p className="mt-1 text-xs text-error" role="alert">
+                {managerEmailError}
+              </p>
+            )}
           </div>
 
           <div>
@@ -1581,6 +1634,8 @@ function EditManagerModal({
               <option value="suspended">Suspended</option>
             </select>
           </div>
+
+          <OrganizationPasswordReset organization={manager} />
 
           {/* Footer */}
           <div className="flex items-center justify-end space-x-3 pt-4">
@@ -1623,6 +1678,8 @@ function EditAgentModal({
     is_available_for_calls: agent.is_available_for_calls || false
   })
   const [loading, setLoading] = useState(false)
+  const [agentNameError, setAgentNameError] = useState<string | null>(null)
+  const [agentEmailError, setAgentEmailError] = useState<string | null>(null)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1637,6 +1694,10 @@ function EditAgentModal({
 
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }))
+    if (field === 'name') {
+      const error = validateNameInput(value)
+      setAgentNameError(error)
+    }
   }
 
   return (
@@ -1677,9 +1738,19 @@ function EditAgentModal({
               type="text"
               value={formData.name}
               onChange={(e) => handleInputChange("name", sanitizeAlphabeticInput(e.target.value))}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+              maxLength={MAX_NAME_LENGTH}
+              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+                agentNameError
+                  ? 'border-error focus:ring-error'
+                  : 'border-neutral-300 focus:ring-success'
+              }`}
               required
             />
+            {agentNameError && (
+              <p className="mt-1 text-xs text-error" role="alert">
+                {agentNameError}
+              </p>
+            )}
           </div>
 
           <div>
@@ -1689,10 +1760,20 @@ function EditAgentModal({
             <input
               type="email"
               value={formData.email}
-              onChange={(e) => handleInputChange("email", e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+              onChange={(e) => handleInputChange("email", sanitizeEmailInput(e.target.value))}
+              maxLength={MAX_EMAIL_LENGTH}
+              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+                agentEmailError
+                  ? 'border-error focus:ring-error'
+                  : 'border-neutral-300 focus:ring-success'
+              }`}
               required
             />
+            {agentEmailError && (
+              <p className="mt-1 text-xs text-error" role="alert">
+                {agentEmailError}
+              </p>
+            )}
           </div>
 
           <div>
@@ -1744,6 +1825,8 @@ function EditAgentModal({
             </p>
           </div>
 
+          <OrganizationPasswordReset organization={agent} />
+
           {/* Footer */}
           <div className="flex items-center justify-end space-x-3 pt-4">
             <button
@@ -1783,6 +1866,9 @@ function AddAgentModal({
     password: ''
   })
   const [loading, setLoading] = useState(false)
+  const [agentNameError, setAgentNameError] = useState<string | null>(null)
+  const [agentEmailError, setAgentEmailError] = useState<string | null>(null)
+  const [agentPasswordError, setAgentPasswordError] = useState<string | null>(null)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1797,6 +1883,14 @@ function AddAgentModal({
 
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }))
+    if (field === 'name') {
+      const error = validateNameInput(value)
+      setAgentNameError(error)
+    }
+    if (field === 'email') {
+      const error = validateInputLength(value, 'email')
+      setAgentEmailError(error)
+    }
   }
 
   return (
@@ -1840,9 +1934,19 @@ function AddAgentModal({
               type="text"
               value={formData.name}
               onChange={(e) => handleInputChange("name", sanitizeAlphabeticInput(e.target.value))}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              maxLength={MAX_NAME_LENGTH}
+              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+                agentNameError
+                  ? 'border-error focus:ring-error'
+                  : 'border-neutral-300 focus:ring-primary'
+              }`}
               required
             />
+            {agentNameError && (
+              <p className="mt-1 text-xs text-error" role="alert">
+                {agentNameError}
+              </p>
+            )}
           </div>
 
           <div>
@@ -1852,10 +1956,20 @@ function AddAgentModal({
             <input
               type="email"
               value={formData.email}
-              onChange={(e) => handleInputChange("email", e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              onChange={(e) => handleInputChange("email", sanitizeEmailInput(e.target.value))}
+              maxLength={MAX_EMAIL_LENGTH}
+              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+                agentEmailError
+                  ? 'border-error focus:ring-error'
+                  : 'border-neutral-300 focus:ring-primary'
+              }`}
               required
             />
+            {agentEmailError && (
+              <p className="mt-1 text-xs text-error" role="alert">
+                {agentEmailError}
+              </p>
+            )}
           </div>
 
           <div>
@@ -1865,9 +1979,20 @@ function AddAgentModal({
             <PasswordInput
               value={formData.password}
               onChange={(e) => handleInputChange("password", e.target.value)}
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              minLength={MIN_PASSWORD_LENGTH}
+              maxLength={MAX_PASSWORD_LENGTH}
+              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+                agentPasswordError
+                  ? 'border-error focus:ring-error'
+                  : 'border-neutral-300 focus:ring-primary'
+              }`}
               required
             />
+            {agentPasswordError && (
+              <p className="mt-1 text-xs text-error" role="alert">
+                {agentPasswordError}
+              </p>
+            )}
           </div>
 
           {/* Footer */}
@@ -1916,8 +2041,14 @@ function AddManagerModal({
   ])
   const [loading, setLoading] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
+  const [managerNameError, setManagerNameError] = useState<string | null>(null)
+  const [agentNameErrors, setAgentNameErrors] = useState<Record<number, string | null>>({})
+  const [managerEmailError, setManagerEmailError] = useState<string | null>(null)
+  const [managerPasswordError, setManagerPasswordError] = useState<string | null>(null)
+  const [agentEmailErrors, setAgentEmailErrors] = useState<Record<number, string | null>>({})
+  const [agentPasswordErrors, setAgentPasswordErrors] = useState<Record<number, string | null>>({})
 
-  const handleAgentChange = (index: number, field: 'name' | 'email' | 'password', value: string) => {
+  const handleAgentChange = (index: number, field: 'name' | 'email' | 'password', value: string, originalValue?: string) => {
     setAgents(prevAgents =>
       prevAgents.map((agent, agentIndex) => {
         if (agentIndex !== index) {
@@ -1926,6 +2057,18 @@ function AddManagerModal({
         return { ...agent, [field]: value }
       })
     )
+    if (field === 'name') {
+      const error = validateNameInput(value, originalValue)
+      setAgentNameErrors(prev => ({ ...prev, [index]: error }))
+    }
+    if (field === 'email') {
+      const error = validateInputLength(value, 'email')
+      setAgentEmailErrors(prev => ({ ...prev, [index]: error }))
+    }
+    if (field === 'password') {
+      const error = validatePasswordLength(value)
+      setAgentPasswordErrors(prev => ({ ...prev, [index]: error }))
+    }
   }
 
   const handleAddAgent = () => {
@@ -1962,9 +2105,9 @@ function AddManagerModal({
       return
     }
 
-    const invalidAgent = sanitizedAgents.find(agent => agent.password.length < 8)
+    const invalidAgent = sanitizedAgents.find(agent => validatePasswordLength(agent.password) !== null)
     if (invalidAgent) {
-      setFormError('Agent passwords must be at least 8 characters long.')
+      setFormError(validatePasswordLength(invalidAgent.password) ?? 'Agent passwords must be between 8 and 16 characters.')
       return
     }
 
@@ -1985,6 +2128,14 @@ function AddManagerModal({
 
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }))
+    if (field === 'email') {
+      const error = validateInputLength(value, 'email')
+      setManagerEmailError(error)
+    }
+    if (field === 'password') {
+      const error = validatePasswordLength(value)
+      setManagerPasswordError(error)
+    }
   }
 
   return (
@@ -2025,10 +2176,20 @@ function AddManagerModal({
               <input
                 type="text"
                 value={formData.name}
-                onChange={(e) => handleInputChange('name', e.target.value)}
-                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+                onChange={(e) => handleInputChange('name', sanitizeAlphabeticInput(e.target.value))}
+                maxLength={MAX_NAME_LENGTH}
+                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+                  managerNameError
+                    ? 'border-error focus:ring-error'
+                    : 'border-neutral-300 focus:ring-success'
+                }`}
                 required
               />
+              {managerNameError && (
+                <p className="mt-1 text-xs text-error" role="alert">
+                  {managerNameError}
+                </p>
+              )}
             </div>
 
             <div>
@@ -2038,10 +2199,20 @@ function AddManagerModal({
               <input
                 type="email"
                 value={formData.email}
-                onChange={(e) => handleInputChange('email', e.target.value)}
-                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+                onChange={(e) => handleInputChange('email', sanitizeEmailInput(e.target.value))}
+                maxLength={MAX_EMAIL_LENGTH}
+                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+                  managerEmailError
+                    ? 'border-error focus:ring-error'
+                    : 'border-neutral-300 focus:ring-success'
+                }`}
                 required
               />
+              {managerEmailError && (
+                <p className="mt-1 text-xs text-error" role="alert">
+                  {managerEmailError}
+                </p>
+              )}
             </div>
 
             <div>
@@ -2051,9 +2222,20 @@ function AddManagerModal({
               <PasswordInput
                 value={formData.password}
                 onChange={(e) => handleInputChange('password', e.target.value)}
-                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+              minLength={MIN_PASSWORD_LENGTH}
+                maxLength={MAX_PASSWORD_LENGTH}
+                className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+                  managerPasswordError
+                    ? 'border-error focus:ring-error'
+                    : 'border-neutral-300 focus:ring-success'
+                }`}
                 required
               />
+              {managerPasswordError && (
+                <p className="mt-1 text-xs text-error" role="alert">
+                  {managerPasswordError}
+                </p>
+              )}
             </div>
 
             <div className="space-y-4 pb-2">
@@ -2092,9 +2274,19 @@ function AddManagerModal({
                       type="text"
                       value={agent.name}
                       onChange={(event) => handleAgentChange(index, 'name', sanitizeAlphabeticInput(event.target.value))}
-                      className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+                      maxLength={MAX_NAME_LENGTH}
+                      className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+                        agentNameErrors[index]
+                          ? 'border-error focus:ring-error'
+                          : 'border-neutral-300 focus:ring-success'
+                      }`}
                       required
                     />
+                    {agentNameErrors[index] && (
+                      <p className="mt-1 text-xs text-error" role="alert">
+                        {agentNameErrors[index]}
+                      </p>
+                    )}
                   </div>
 
                   <div>
@@ -2104,23 +2296,34 @@ function AddManagerModal({
                     <input
                       type="email"
                       value={agent.email}
-                      onChange={(event) => handleAgentChange(index, 'email', event.target.value)}
-                      className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+                      onChange={(event) => handleAgentChange(index, 'email', sanitizeEmailInput(event.target.value))}
+                      maxLength={MAX_EMAIL_LENGTH}
+                      className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${
+                        agentEmailErrors[index]
+                          ? 'border-error focus:ring-error'
+                          : 'border-neutral-300 focus:ring-success'
+                      }`}
                       required
                     />
+                    {agentEmailErrors[index] && (
+                      <p className="mt-1 text-xs text-error" role="alert">
+                        {agentEmailErrors[index]}
+                      </p>
+                    )}
                   </div>
 
                   <div>
                     <label className="block text-sm font-medium text-neutral-600 mb-1">
-                    Password
+                      Password
                     </label>
                     <PasswordInput
                       value={agent.password}
                       onChange={(event) => handleAgentChange(index, 'password', event.target.value)}
+                      minLength={MIN_PASSWORD_LENGTH}
+                      maxLength={MAX_PASSWORD_LENGTH}
                       className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
-                    placeholder="At least 8 characters"
-                    minLength={8}
-                    required
+                      placeholder={`Between ${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} characters`}
+                      required
                     />
                   </div>
                 </div>

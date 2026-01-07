@@ -74,6 +74,18 @@ export default function LeaveApply() {
     void calculateDays()
   }, [formData.leave_type_id, profile])
 
+  // Check if the selected leave type is Sick Leave
+  const isSickLeave = () => {
+    if (!formData.leave_type_id) return false
+    const selectedType = leaveTypes.find(type => type.id === formData.leave_type_id)
+    return selectedType?.name?.toLowerCase() === 'sick leave'
+  }
+
+  // Get max date for date inputs (today for sick leave, no limit for others)
+  const getMaxDate = () => {
+    return isSickLeave() ? new Date().toISOString().split('T')[0] : ''
+  }
+
   // Calculate total days
   const calculateTotalDays = () => {
     if (!formData.start_date || !formData.end_date) return 0
@@ -87,9 +99,31 @@ export default function LeaveApply() {
   const totalDays = calculateTotalDays()
   const hasInsufficientBalance = availableDays !== null && totalDays > availableDays
 
+  // Check if form is valid for submission
+  const isFormValid = () => {
+    return (
+      formData.leave_type_id &&
+      formData.start_date &&
+      formData.end_date &&
+      formData.reason.trim() !== '' &&
+      !hasInsufficientBalance
+    )
+  }
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!profile) return
+    
+    // Validate reason
+    if (!formData.reason.trim()) {
+      await Swal.fire({
+        title: 'Error',
+        text: 'Please provide a reason for leave',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
 
     // Validation
     if (!formData.leave_type_id) {
@@ -100,6 +134,25 @@ export default function LeaveApply() {
         confirmButtonText: 'OK'
       })
       return
+    }
+
+    // Check if future dates are selected for Sick Leave
+    if (isSickLeave()) {
+      const today = new Date()
+      today.setHours(0, 0, 0, 0) // Reset time part to compare dates only
+      
+      const startDate = new Date(formData.start_date)
+      const endDate = new Date(formData.end_date)
+      
+      if (startDate > today || endDate > today) {
+        await Swal.fire({
+          title: 'Invalid Date',
+          text: 'Sick Leave cannot be requested for future dates',
+          icon: 'error',
+          confirmButtonText: 'OK'
+        })
+        return
+      }
     }
 
     if (!formData.start_date || !formData.end_date) {
@@ -182,7 +235,7 @@ export default function LeaveApply() {
           <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
             <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
           </div>
-          <p className="text-neutral-600 text-lg">Loading leave application form...</p>
+          <p className="text-neutral-600 text-lg">Loading leave application...</p>
         </div>
       </div>
     )
@@ -278,6 +331,7 @@ export default function LeaveApply() {
                   value={formData.start_date}
                   onChange={(e) => setFormData({ ...formData, start_date: e.target.value })}
                   min={new Date().toISOString().split('T')[0]}
+                  max={getMaxDate()}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
                   required
                 />
@@ -291,6 +345,7 @@ export default function LeaveApply() {
                   value={formData.end_date}
                   onChange={(e) => setFormData({ ...formData, end_date: e.target.value })}
                   min={formData.start_date || new Date().toISOString().split('T')[0]}
+                  max={getMaxDate()}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
                   required
                 />
@@ -333,12 +388,13 @@ export default function LeaveApply() {
               </button>
               <button
                 type="submit"
-                disabled={submitting || hasInsufficientBalance}
-                className={`px-4 py-2 rounded-lg transition-colors cursor-pointer ${
-                  submitting || hasInsufficientBalance
+                disabled={!isFormValid() || submitting}
+                className={`px-4 py-2 rounded-lg transition-colors ${
+                  !isFormValid() || submitting
                     ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
-                    : 'bg-primary text-white hover:bg-primary/90'
+                    : 'bg-primary text-white hover:bg-primary/90 cursor-pointer'
                 }`}
+                title={!formData.reason.trim() ? 'Please provide a reason for leave' : ''}
               >
                 {submitting ? (
                   <>

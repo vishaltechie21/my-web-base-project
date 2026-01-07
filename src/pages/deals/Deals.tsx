@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from 'react'
+import { useEffect, useState, useMemo, useRef } from 'react'
 import { useNavigate, useLocation } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
@@ -8,8 +8,9 @@ import { QuotationExpiryService } from '../../services/quotationExpiryService.ts
 import Swal from 'sweetalert2'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import Tooltip from '../../components/Tooltip'
-import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar'
+import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import { formatDate } from '../../utils/dateFormat'
+import DealSourceStats from '../../components/DealSourceStats'
 
 type ReopenRequestInfo = {
   eventId: string;
@@ -57,23 +58,36 @@ export default function Deals() {
   const [error, setError] = useState<string | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
   const [stageFilter, setStageFilter] = useState('all')
+  const [dealSourceFilter, setDealSourceFilter] = useState('all')
   const [itemsPerPage, setItemsPerPage] = useState(10)
   const [currentPage, setCurrentPage] = useState(1)
+  
+  // Deal counts by stage
+  const [totalDealsCount, setTotalDealsCount] = useState<number>(0)
+  const [qualifiedCount, setQualifiedCount] = useState<number>(0)
+  const [siteVisitCount, setSiteVisitCount] = useState<number>(0)
+  const [quotationCount, setQuotationCount] = useState<number>(0)
+  const [negotiationCount, setNegotiationCount] = useState<number>(0)
+  const [otherDealsCount, setOtherDealsCount] = useState<number>(0)
   
   // Filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
   const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
   const [isFilterHovered, setIsFilterHovered] = useState(false)
+  const zohoFilterPanelRef = useRef<ZohoStyleFilterPanelHandle | null>(null)
   
   // Performance optimization
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
 
-  // Determine view type based on route
+  // Determine view type based on route (supports role-based prefixes like /agent, /manager, /organization, /superadmin)
   const viewType = useMemo(() => {
-    if (location.pathname === '/deals/won') return 'won'
-    if (location.pathname === '/deals/lost') return 'lost'
-    if (location.pathname === '/deals/reopen') return 'reopen'
+    const path = location.pathname
+
+    if (path.endsWith('/deals/won')) return 'won'
+    if (path.endsWith('/deals/lost')) return 'lost'
+    if (path.endsWith('/deals/reopen') || path.endsWith('/deals/reopen-requests')) return 'reopen'
+
     return 'all'
   }, [location.pathname])
 
@@ -89,6 +103,7 @@ export default function Deals() {
   useEffect(() => {
     setZohoFilters(null)
     setSearchTerm('')
+    setDealSourceFilter('all')
     setCurrentPage(1)
     setShowZohoFilters(false) // Reset filter visibility when switching views
     setIsFilterCollapsed(false) // Reset collapse state
@@ -244,6 +259,15 @@ export default function Deals() {
 
           if (stageFilterValue) {
             query = query.eq('deal_stage', stageFilterValue)
+          } else if (stageFilter === 'Qualified') {
+            // Handle Qualified filter - include deals with Qualified stage or null deal_stage
+            query = query.or('deal_stage.eq.Qualified,deal_stage.is.null')
+          } else if (stageFilter !== 'all' && stageFilter !== 'Other') {
+            // Handle other stage filters
+            query = query.eq('deal_stage', stageFilter)
+          } else if (stageFilter === 'Other') {
+            // Handle Other filter - Closed Won or Closed Lost
+            query = query.in('deal_stage', ['Closed Won', 'Closed Lost'])
           }
 
           if (currentProfile.role === 'organization') {
@@ -310,6 +334,185 @@ export default function Deals() {
     return () => { isMounted = false }
   }, [profile?.id, profile?.role, profile?.organization_id, stageFilterValue, viewType])
 
+  // Fetch deal counts by stage (only for main deals view, not won/lost/reopen)
+  useEffect(() => {
+    let isMounted = true
+    ;(async () => {
+      if (!profile || viewType !== 'all') {
+        setTotalDealsCount(0)
+        setQualifiedCount(0)
+        setSiteVisitCount(0)
+        setQuotationCount(0)
+        setNegotiationCount(0)
+        setOtherDealsCount(0)
+        return
+      }
+
+      try {
+        // Build base query with role-based filtering
+        const buildBaseQuery = () => {
+          let query = supabase
+            .from('leads')
+            .select('id', { count: 'exact', head: true })
+            .eq('is_deal', true)
+
+          if (profile.role === 'organization') {
+            query = query.eq('organization_id', profile.id)
+          } else if (profile.role === 'manager') {
+            // Managers see deals assigned to their agents
+            // This will be handled separately
+          } else if (profile.role === 'agent') {
+            query = query.eq('assigned_to', profile.id)
+          }
+          // Administrators see all deals (no additional filter)
+
+          return query
+        }
+
+        // Fetch total deals count
+        const { count: totalCount, error: totalError } = await buildBaseQuery()
+
+        // Fetch Qualified count (including deals with null deal_stage, as they default to Qualified)
+        const { count: qualified, error: qualifiedError } = await buildBaseQuery()
+          .or('deal_stage.eq.Qualified,deal_stage.is.null')
+
+        // Fetch Site Visit count
+        const { count: siteVisit, error: siteVisitError } = await buildBaseQuery()
+          .eq('deal_stage', 'Site Visit')
+
+        // Fetch Quotation count
+        const { count: quotation, error: quotationError } = await buildBaseQuery()
+          .eq('deal_stage', 'Quotation')
+
+        // Fetch Negotiation count
+        const { count: negotiation, error: negotiationError } = await buildBaseQuery()
+          .eq('deal_stage', 'Negotiation')
+
+        // Fetch Other Deals count (Closed Won + Closed Lost)
+        const { count: otherDeals, error: otherDealsError } = await buildBaseQuery()
+          .in('deal_stage', ['Closed Won', 'Closed Lost'])
+
+        // Handle manager role separately
+        if (profile.role === 'manager') {
+          const { data: managerAgents, error: agentsError } = await supabase
+            .from('users')
+            .select('id')
+            .eq('parent_id', profile.id)
+            .eq('role', 'agent')
+
+          if (!agentsError && managerAgents) {
+            const agentIds = managerAgents.map(agent => agent.id)
+            const allowedAssignees = [profile.id, ...agentIds]
+
+            const { count: totalCountManager } = await supabase
+              .from('leads')
+              .select('id', { count: 'exact', head: true })
+              .eq('is_deal', true)
+              .in('assigned_to', allowedAssignees)
+
+            const { count: qualifiedManager } = await supabase
+              .from('leads')
+              .select('id', { count: 'exact', head: true })
+              .eq('is_deal', true)
+              .in('assigned_to', allowedAssignees)
+              .or('deal_stage.eq.Qualified,deal_stage.is.null')
+
+            const { count: siteVisitManager } = await supabase
+              .from('leads')
+              .select('id', { count: 'exact', head: true })
+              .eq('is_deal', true)
+              .in('assigned_to', allowedAssignees)
+              .eq('deal_stage', 'Site Visit')
+
+            const { count: quotationManager } = await supabase
+              .from('leads')
+              .select('id', { count: 'exact', head: true })
+              .eq('is_deal', true)
+              .in('assigned_to', allowedAssignees)
+              .eq('deal_stage', 'Quotation')
+
+            const { count: negotiationManager } = await supabase
+              .from('leads')
+              .select('id', { count: 'exact', head: true })
+              .eq('is_deal', true)
+              .in('assigned_to', allowedAssignees)
+              .eq('deal_stage', 'Negotiation')
+
+            const { count: otherDealsManager } = await supabase
+              .from('leads')
+              .select('id', { count: 'exact', head: true })
+              .eq('is_deal', true)
+              .in('assigned_to', allowedAssignees)
+              .in('deal_stage', ['Closed Won', 'Closed Lost'])
+
+            if (!isMounted) return
+            setTotalDealsCount(totalCountManager || 0)
+            setQualifiedCount(qualifiedManager || 0)
+            setSiteVisitCount(siteVisitManager || 0)
+            setQuotationCount(quotationManager || 0)
+            setNegotiationCount(negotiationManager || 0)
+            setOtherDealsCount(otherDealsManager || 0)
+            return
+          }
+        }
+
+        if (!isMounted) return
+
+        if (totalError) console.error('Error fetching total deals count:', totalError)
+        if (qualifiedError) console.error('Error fetching qualified count:', qualifiedError)
+        if (siteVisitError) console.error('Error fetching site visit count:', siteVisitError)
+        if (quotationError) console.error('Error fetching quotation count:', quotationError)
+        if (negotiationError) console.error('Error fetching negotiation count:', negotiationError)
+        if (otherDealsError) console.error('Error fetching other deals count:', otherDealsError)
+
+        setTotalDealsCount(totalCount || 0)
+        setQualifiedCount(qualified || 0)
+        setSiteVisitCount(siteVisit || 0)
+        setQuotationCount(quotation || 0)
+        setNegotiationCount(negotiation || 0)
+        setOtherDealsCount(otherDeals || 0)
+      } catch (error) {
+        console.error('Error fetching deal counts:', error)
+        if (isMounted) {
+          setTotalDealsCount(0)
+          setQualifiedCount(0)
+          setSiteVisitCount(0)
+          setQuotationCount(0)
+          setNegotiationCount(0)
+          setOtherDealsCount(0)
+        }
+      }
+    })()
+
+    return () => {
+      isMounted = false
+    }
+  }, [profile?.id, profile?.role, profile?.organization_id, viewType])
+
+  // Listen for quotation expiry events to refresh deals data
+  useEffect(() => {
+    const handleQuotationExpired = () => {
+      // Trigger a refresh by re-running the deals fetch
+      // The useEffect above will handle the actual refresh
+      if (profile?.id && profile?.role && profile?.organization_id) {
+        // Force re-render by updating a dependency or just re-check expired quotations
+        void QuotationExpiryService.checkAllExpiredQuotations().then((processedCount: number) => {
+          if (processedCount > 0) {
+            console.log(`Processed ${processedCount} expired quotation(s) - refreshing deals list`)
+            // The deals list will be refreshed automatically via Socket.IO event
+          }
+        }).catch((error: unknown) => {
+          console.error('Error checking expired quotations:', error)
+        })
+      }
+    }
+
+    window.addEventListener('quotationExpired', handleQuotationExpired)
+    return () => {
+      window.removeEventListener('quotationExpired', handleQuotationExpired)
+    }
+  }, [profile?.id, profile?.role, profile?.organization_id])
+
   // Filter rows based on search and stage
   const filteredRows = useMemo(() => {
     return rows.filter(row => {
@@ -336,81 +539,224 @@ export default function Deals() {
         ? row.reopenRequest?.requestedStage
         : row.deal_stage
 
-      const matchesStage = stageFilter === 'all' || stageToCompare === stageFilter
+      const matchesStage = stageFilter === 'all' 
+        ? true
+        : stageFilter === 'Other'
+          ? stageToCompare === 'Closed Won' || stageToCompare === 'Closed Lost'
+          : stageFilter === 'Qualified'
+            ? (stageToCompare === 'Qualified' || stageToCompare === null)
+            : stageToCompare === stageFilter
 
-      const basicFiltersMatch = matchesSearch && matchesStage
+      // Deal source filter
+      const leadSourceLower = row.lead_source?.toLowerCase() || ''
+      const adPlatformValue = row.ad_platform || ''
+      const matchesDealSource = dealSourceFilter === 'all' ||
+        (dealSourceFilter === 'Website' && adPlatformValue === 'website') ||
+        (dealSourceFilter === 'Google' && (
+          leadSourceLower.includes('google') ||
+          leadSourceLower.includes('ads')
+        )) ||
+        (dealSourceFilter === 'Meta' && (
+          leadSourceLower.includes('facebook') ||
+          leadSourceLower.includes('meta')
+        )) ||
+        (dealSourceFilter === 'Housing' && (
+          leadSourceLower.includes('housing.com') ||
+          leadSourceLower.includes('housing')
+        )) ||
+        (dealSourceFilter === 'Manual' && (
+          leadSourceLower === 'manual' ||
+          leadSourceLower === 'manual entry' ||
+          leadSourceLower === 'cold call' ||
+          leadSourceLower === 'external referral' ||
+          leadSourceLower === 'web research' ||
+          leadSourceLower.includes('manual')
+        )) ||
+        (dealSourceFilter === 'Import Lead' && (
+          leadSourceLower.includes('import') ||
+          leadSourceLower.includes('upload') ||
+          leadSourceLower.includes('excel') ||
+          leadSourceLower.includes('csv')
+        )) ||
+        (dealSourceFilter === 'Tata Tale' && (
+          leadSourceLower.includes('inbound') ||
+          leadSourceLower.includes('ivr')
+        )) ||
+        (dealSourceFilter === 'Other' && (
+          // Other includes Manual, Import Lead, and all deals that don't match the above categories
+          (adPlatformValue !== 'website' &&
+          !leadSourceLower.includes('google') &&
+          !leadSourceLower.includes('ads') &&
+          !leadSourceLower.includes('facebook') &&
+          !leadSourceLower.includes('meta') &&
+          !leadSourceLower.includes('inbound') &&
+          !leadSourceLower.includes('ivr') &&
+          !leadSourceLower.includes('housing.com') &&
+          !leadSourceLower.includes('housing')) ||
+          // Include Manual sources
+          (leadSourceLower === 'manual' ||
+          leadSourceLower === 'manual entry' ||
+          leadSourceLower === 'cold call' ||
+          leadSourceLower === 'external referral' ||
+          leadSourceLower === 'web research' ||
+          leadSourceLower.includes('manual')) ||
+          // Include Import Lead sources
+          (leadSourceLower.includes('import') ||
+          leadSourceLower.includes('upload') ||
+          leadSourceLower.includes('excel') ||
+          leadSourceLower.includes('csv'))
+        ))
+
+      const basicFiltersMatch = matchesSearch && matchesStage && matchesDealSource
 
       if (!basicFiltersMatch) {
         return false
       }
 
-      // Apply Zoho-style filters if active
+      // Apply Zoho-style filters if active (same logic pattern as Leads)
       if (zohoFilters && zohoFilters.fieldFilters?.length > 0) {
-        let zohoMatch = true
+        const isFilterActive = (f: FieldFilter): boolean => {
+          if (f.type === 'multiselect') {
+            return Array.isArray(f.value) && f.value.length > 0
+          }
+          if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+            return Boolean(f.value.from || f.value.to)
+          }
+          if (f.type === 'number') {
+            return typeof f.value === 'number' && f.value > 0
+          }
+          return Boolean(f.value)
+        }
 
-        // Apply field filters
-        zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
+        const includeFilters = zohoFilters.fieldFilters.filter((f: FieldFilter) =>
+          (f.operator === 'include' || !f.operator) && isFilterActive(f)
+        )
+        const excludeFilters = zohoFilters.fieldFilters.filter((f: FieldFilter) =>
+          f.operator === 'exclude' && isFilterActive(f)
+        )
+
+        const checkFilterMatch = (filter: FieldFilter): boolean => {
           const fieldValue = (row as Record<string, unknown>)[filter.field]
           let filterMatch = false
 
-          // Text filters
-          if (filter.type === 'text' && typeof filter.value === 'string' && filter.value) {
-            filterMatch = Boolean(fieldValue?.toString().toLowerCase().includes(filter.value.toLowerCase()))
+          if (filter.type === 'text' && typeof filter.value === 'string' && filter.value.trim()) {
+            if (!fieldValue && fieldValue !== 0) return false
+            const fieldStr = String(fieldValue).trim()
+            const filterStr = filter.value.trim()
+            if (!fieldStr || !filterStr) return false
+            filterMatch = fieldStr.toLowerCase().includes(filterStr.toLowerCase())
           }
-          
-          // Multi-select filters (e.g., deal_stage, lead_source)
           else if (filter.type === 'multiselect' && Array.isArray(filter.value) && filter.value.length > 0) {
-            // Special handling for deal_stage
+            const targetFieldValue = fieldValue
+            if (filter.field !== 'deal_stage' && (!targetFieldValue && targetFieldValue !== 0)) {
+              return false
+            }
             if (filter.field === 'deal_stage') {
-              filterMatch = filter.value.includes(String(fieldValue))
+              const stageValue = targetFieldValue === null || targetFieldValue === undefined ? 'Qualified' : String(targetFieldValue)
+              filterMatch = filter.value.includes(stageValue)
+            } else if (filter.field === 'lead_source') {
+              filterMatch = (filter.value as string[]).some((sourceValue: string) => {
+                const fieldStrLower = String(fieldValue ?? '').toLowerCase()
+                if (sourceValue === 'Website') {
+                  return row.ad_platform === 'website'
+                } else if (sourceValue === 'Google') {
+                  return fieldStrLower.includes('google') || fieldStrLower.includes('ads')
+                } else if (sourceValue === 'Meta') {
+                  return fieldStrLower.includes('facebook') || fieldStrLower.includes('meta')
+                } else if (sourceValue === 'Manual Entry') {
+                  return fieldStrLower === 'manual' ||
+                    fieldStrLower === 'manual entry' ||
+                    fieldStrLower === 'cold call' ||
+                    fieldStrLower === 'external referral' ||
+                    fieldStrLower === 'web research' ||
+                    fieldStrLower.includes('manual')
+                } else if (sourceValue === 'Excel Import') {
+                  return fieldStrLower.includes('import') ||
+                    fieldStrLower.includes('upload') ||
+                    fieldStrLower.includes('excel') ||
+                    fieldStrLower.includes('csv')
+                } else if (sourceValue === 'Tata Tale') {
+                  return fieldStrLower.includes('inbound') || fieldStrLower.includes('ivr')
+                } else if (sourceValue === 'Housing' || sourceValue === 'Housing.com') {
+                  return fieldStrLower.includes('housing.com') || fieldStrLower.includes('housing')
+                }
+                return String(fieldValue) === sourceValue
+              })
             } else {
-              filterMatch = filter.value.includes(String(fieldValue))
+              filterMatch = (filter.value as string[]).includes(String(targetFieldValue))
             }
           }
-          
-          // Date filters
-          else if (filter.type === 'date' && typeof filter.value === 'string' && filter.value) {
-            const rowDate = new Date(String(fieldValue)).toISOString().split('T')[0]
-            filterMatch = rowDate === filter.value
+          else if (filter.type === 'date' && typeof filter.value === 'string' && filter.value.trim()) {
+            if (!fieldValue) return false
+            try {
+              const rowDate = new Date(String(fieldValue)).toISOString().split('T')[0]
+              filterMatch = rowDate === filter.value.trim()
+            } catch {
+              return false
+            }
           }
-          
-          // Date range filters
           else if (filter.type === 'daterange' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
-            const rowDate = new Date(String(fieldValue))
-            filterMatch = true
-            
-            if (typeof filter.value.from === 'string' && filter.value.from) {
-              const fromDate = new Date(filter.value.from)
-              filterMatch = filterMatch && rowDate >= fromDate
-            }
-            
-            if (typeof filter.value.to === 'string' && filter.value.to) {
-              const toDate = new Date(filter.value.to)
-              toDate.setHours(23, 59, 59, 999)
-              filterMatch = filterMatch && rowDate <= toDate
+            if (!fieldValue) return false
+            try {
+              const rowDate = new Date(String(fieldValue))
+              filterMatch = true
+              if (typeof filter.value.from === 'string' && filter.value.from.trim()) {
+                const fromDate = new Date(filter.value.from.trim())
+                if (isNaN(fromDate.getTime())) return false
+                filterMatch = filterMatch && rowDate >= fromDate
+              }
+              if (typeof filter.value.to === 'string' && filter.value.to.trim()) {
+                const toDate = new Date(filter.value.to.trim())
+                if (isNaN(toDate.getTime())) return false
+                toDate.setHours(23, 59, 59, 999)
+                filterMatch = filterMatch && rowDate <= toDate
+              }
+            } catch {
+              return false
             }
           }
-          
-          // Number filters (e.g., deal_value)
-          else if (filter.type === 'number' && typeof filter.value === 'number' && filter.value > 0) {
-            const fieldNum = Number(fieldValue) || 0
-            filterMatch = fieldNum >= filter.value
+          else if (filter.type === 'number' && typeof filter.value === 'number' && !isNaN(filter.value)) {
+            if (!fieldValue && fieldValue !== 0) return false
+            const numValue = Number(fieldValue)
+            if (isNaN(numValue)) return false
+            filterMatch = numValue >= filter.value
           }
 
-          // Apply include/exclude logic
-          if (filter.operator === 'exclude') {
-            zohoMatch = zohoMatch && !filterMatch
-          } else {
-            zohoMatch = zohoMatch && filterMatch
-          }
+          return filterMatch
+        }
+
+        const filtersByField = new Map<string, FieldFilter[]>()
+        includeFilters.forEach((filter: FieldFilter) => {
+          if (!filtersByField.has(filter.field)) filtersByField.set(filter.field, [])
+          filtersByField.get(filter.field)!.push(filter)
         })
 
-        if (!zohoMatch) return false
+        let includeMatch = true
+        if (includeFilters.length > 0) {
+          includeMatch = Array.from(filtersByField.values()).every((fieldFilters: FieldFilter[]) => {
+            return fieldFilters.some((filter: FieldFilter) => checkFilterMatch(filter))
+          })
+        }
+
+        const excludeFiltersByField = new Map<string, FieldFilter[]>()
+        excludeFilters.forEach((filter: FieldFilter) => {
+          if (!excludeFiltersByField.has(filter.field)) excludeFiltersByField.set(filter.field, [])
+          excludeFiltersByField.get(filter.field)!.push(filter)
+        })
+
+        let excludeMatch = true
+        if (excludeFilters.length > 0) {
+          excludeMatch = !Array.from(excludeFiltersByField.values()).some((fieldFilters: FieldFilter[]) => {
+            return fieldFilters.some((filter: FieldFilter) => checkFilterMatch(filter))
+          })
+        }
+
+        if (!includeMatch || !excludeMatch) return false
       }
 
       return basicFiltersMatch
     })
-  }, [rows, debouncedSearchTerm, stageFilter, zohoFilters, viewType])
+  }, [rows, debouncedSearchTerm, stageFilter, dealSourceFilter, zohoFilters, viewType])
 
   // Count active Zoho filters
   const activeZohoFiltersCount = zohoFilters && zohoFilters.fieldFilters
@@ -428,42 +774,209 @@ export default function Deals() {
       }).length
     : 0
 
-  // Get active filter names for display
-  const activeFilterNames = useMemo(() => {
-    const filterNames: string[] = []
-    
-    // Add search term if active
+  // Get detailed active filter information for display
+  interface FilterDetail {
+    key: string
+    kind: 'search' | 'stage' | 'deal_source_basic' | 'zoho'
+    name: string
+    subFilters?: string[]
+    rawSubFilters?: string[]
+    operator?: 'include' | 'exclude'
+    zohoFilterId?: string
+    zohoFilterType?: FieldFilter['type']
+  }
+
+  const activeFilterDetails = useMemo(() => {
+    const filterDetails: FilterDetail[] = []
     if (searchTerm && searchTerm.trim()) {
-      filterNames.push('Search')
+      filterDetails.push({
+        key: 'search',
+        kind: 'search',
+        name: 'Search',
+        subFilters: [searchTerm.trim()]
+      })
     }
-    
-    // Add Zoho filter names
+    if (stageFilter && stageFilter !== 'all') {
+      filterDetails.push({
+        key: 'stage',
+        kind: 'stage',
+        name: 'Stage',
+        subFilters: [stageFilter]
+      })
+    } else if (stageFilterValue) {
+      filterDetails.push({
+        key: 'stage',
+        kind: 'stage',
+        name: 'Stage',
+        subFilters: [stageFilterValue]
+      })
+    }
+    // Add deal source filter only if Zoho lead_source is not active
+    const hasZohoLeadSourceFilter = Boolean(
+      zohoFilters?.fieldFilters?.some((f: FieldFilter) => f.id === 'lead_source' && f.type === 'multiselect' && Array.isArray(f.value) && f.value.length > 0)
+    )
+    if (dealSourceFilter && dealSourceFilter !== 'all' && !hasZohoLeadSourceFilter) {
+      filterDetails.push({
+        key: 'deal_source_basic',
+        kind: 'deal_source_basic',
+        name: 'Deal Source',
+        subFilters: [dealSourceFilter]
+      })
+    }
     if (zohoFilters && zohoFilters.fieldFilters) {
       zohoFilters.fieldFilters.forEach((f: FieldFilter) => {
         let isActive = false
-        
+        let subFilters: string[] = []
+        let rawSubFilters: string[] = []
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0
+          if (isActive) {
+            rawSubFilters = (f.value as string[]).map(v => String(v))
+            subFilters = rawSubFilters
+          }
         } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
           isActive = Boolean(f.value.from || f.value.to)
+          if (isActive) {
+            const dateParts: string[] = []
+            const rawDateParts: string[] = []
+            if (f.value.from) {
+              dateParts.push(`From: ${f.value.from}`)
+              rawDateParts.push('from')
+            }
+            if (f.value.to) {
+              dateParts.push(`To: ${f.value.to}`)
+              rawDateParts.push('to')
+            }
+            subFilters = dateParts
+            rawSubFilters = rawDateParts
+          }
         } else if (f.type === 'number') {
           isActive = typeof f.value === 'number' && f.value > 0
+          if (isActive && f.value !== null) {
+            subFilters = [f.value.toString()]
+            rawSubFilters = [f.value.toString()]
+          }
+        } else if (f.type === 'date') {
+          isActive = Boolean(f.value)
+          if (isActive && typeof f.value === 'string') {
+            subFilters = [f.value]
+            rawSubFilters = [f.value]
+          }
         } else {
           isActive = Boolean(f.value)
+          if (isActive && typeof f.value === 'string') {
+            subFilters = [f.value]
+            rawSubFilters = [f.value]
+          }
         }
-        
         if (isActive) {
-          filterNames.push(f.label)
+          filterDetails.push({
+            key: `zoho:${f.id}:${f.operator}:${f.type}`,
+            kind: 'zoho',
+            name: f.label,
+            subFilters: subFilters.length > 0 ? subFilters : undefined,
+            rawSubFilters: rawSubFilters.length > 0 ? rawSubFilters : undefined,
+            operator: f.operator,
+            zohoFilterId: f.id,
+            zohoFilterType: f.type
+          })
         }
       })
     }
-    
-    return filterNames
-  }, [searchTerm, zohoFilters])
+    return filterDetails
+  }, [searchTerm, stageFilter, stageFilterValue, dealSourceFilter, zohoFilters])
+
+  // Get active filter names for backward compatibility
+  const activeFilterNames = useMemo(() => {
+    return activeFilterDetails.map(f => f.name)
+  }, [activeFilterDetails])
+
+  const handleRemoveSingleFilter = (filter: FilterDetail, rawValue?: string) => {
+    if (filter.kind === 'search') {
+      setSearchTerm('')
+      return
+    }
+    if (filter.kind === 'stage') {
+      setStageFilter('all')
+      zohoFilterPanelRef.current?.syncDealStageFilter('all')
+      return
+    }
+    if (filter.kind === 'deal_source_basic') {
+      setDealSourceFilter('all')
+      return
+    }
+    if (filter.kind !== 'zoho' || !filter.zohoFilterId || !filter.zohoFilterType) return
+    setZohoFilters(prev => {
+      if (!prev) return prev
+      const nextFieldFilters = prev.fieldFilters.map(f => {
+        if (f.id !== filter.zohoFilterId) return f
+        if (filter.operator && f.operator !== filter.operator) return f
+        if (f.type !== filter.zohoFilterType) return f
+        if (f.type === 'multiselect') {
+          const current = Array.isArray(f.value) ? (f.value as string[]).map(v => String(v)) : []
+          const nextValues = rawValue ? current.filter(v => v !== rawValue) : []
+          return { ...f, value: nextValues, active: nextValues.length > 0 }
+        }
+        if (f.type === 'daterange') {
+          const current = (f.value && typeof f.value === 'object') ? (f.value as { from?: string; to?: string }) : { from: '', to: '' }
+          if (rawValue === 'from') {
+            const nextValue = { ...current, from: '' }
+            return { ...f, value: nextValue, active: Boolean(nextValue.to) }
+          }
+          if (rawValue === 'to') {
+            const nextValue = { ...current, to: '' }
+            return { ...f, value: nextValue, active: Boolean(nextValue.from) }
+          }
+          return { ...f, value: { from: '', to: '' }, active: false }
+        }
+        if (f.type === 'number') {
+          return { ...f, value: 0, active: false }
+        }
+        return { ...f, value: '', active: false }
+      })
+      if (filter.zohoFilterId === 'lead_source') {
+        const values = nextFieldFilters.find(ff => ff.id === 'lead_source' && ff.type === 'multiselect')
+        if (values && Array.isArray(values.value)) {
+          const v = (values.value as string[]).map(x => String(x))
+          if (v.length === 1) {
+            setDealSourceFilter(v[0])
+          } else if (v.length === 2) {
+            const s = new Set(v)
+            if (s.has('Manual Entry') && s.has('Excel Import')) {
+              setDealSourceFilter('Other')
+            } else {
+              setDealSourceFilter('all')
+            }
+          } else {
+            setDealSourceFilter('all')
+          }
+        } else {
+          setDealSourceFilter('all')
+        }
+      }
+      return { ...prev, fieldFilters: nextFieldFilters }
+    })
+  }
 
   // Zoho filter handlers
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters)
+    const leadSourceZohoFilter = filters.fieldFilters.find(f => f.id === 'lead_source' && f.type === 'multiselect')
+    if (leadSourceZohoFilter && Array.isArray(leadSourceZohoFilter.value)) {
+      const values = (leadSourceZohoFilter.value as string[]).map(v => String(v))
+      if (values.length === 1) {
+        setDealSourceFilter(values[0])
+      } else if (values.length === 2) {
+        const selected = new Set(values)
+        if (selected.has('Manual Entry') && selected.has('Excel Import')) {
+          setDealSourceFilter('Other')
+        } else {
+          setDealSourceFilter('all')
+        }
+      } else {
+        setDealSourceFilter('all')
+      }
+    }
     setCurrentPage(1) // Reset to first page when filters change
     setShowZohoFilters(false) // Hide filter sidebar after applying
   }
@@ -488,7 +1001,26 @@ export default function Deals() {
   }
 
   const handleClearAllFilters = () => {
-    handleClearZohoFilters()
+    // Clear all filter states
+    setZohoFilters(null)
+    setSearchTerm('')
+    setStageFilter('all')
+    setDealSourceFilter('all')
+    setCurrentPage(1)
+    
+    // Clear Zoho filters from localStorage
+    try {
+      const entityTypeKey = viewType === 'won'
+        ? 'deals-won'
+        : viewType === 'lost'
+        ? 'deals-lost'
+        : viewType === 'reopen'
+        ? 'deals-reopen'
+        : 'deals'
+      localStorage.removeItem(`filters-${entityTypeKey}`)
+    } catch (error) {
+      console.error('Failed to clear saved filters from localStorage:', error)
+    }
   }
 
   const handleExportFilteredResults = async (format: 'csv' | 'excel' | 'json') => {
@@ -501,7 +1033,7 @@ export default function Deals() {
             'Requested By': row.reopenRequest?.requestedBy || '',
             'Requester Role': row.reopenRequest?.requestedByRole || '',
             'Reason': row.reopenRequest?.reason || '',
-            'Requested On': row.reopenRequest?.requestedAt ? new Date(row.reopenRequest.requestedAt).toLocaleString() : '',
+            'Requested On': row.reopenRequest?.requestedAt ? formatDate(row.reopenRequest.requestedAt) : '',
             'Current Stage': row.deal_stage || '',
             'Assigned To': row.assigned_user?.name || ''
           }
@@ -511,6 +1043,8 @@ export default function Deals() {
           'Deal Name': row.full_name || `${row.first_name || ''} ${row.last_name || ''}`.trim(),
           'Email': row.email || '',
           'Phone': row.phone || '',
+          'Source': row.lead_source || (row.ad_platform === 'website' ? 'Website' : ''),
+          'Subsource': row.subsource || '',
           'Deal Stage': row.deal_stage || '',
           'Deal Value': row.deal_value || '',
           'Company': row.company || '',
@@ -568,6 +1102,42 @@ export default function Deals() {
     navigate(-1)
   }
 
+  const handleCardClick = (source: string) => {
+    // Toggle filter: if clicking the same source, clear it; otherwise set it
+    if (dealSourceFilter === source) {
+      setDealSourceFilter('all')
+    } else {
+      setDealSourceFilter(source)
+    }
+    zohoFilterPanelRef.current?.syncLeadSourceFilter(source)
+  }
+
+  const handleStageCardClick = (stage: string) => {
+    if (stageFilter === stage) {
+      setStageFilter('all')
+    } else {
+      setStageFilter(stage)
+    }
+    zohoFilterPanelRef.current?.syncDealStageFilter(stage)
+  }
+
+  useEffect(() => {
+    if (!showZohoFilters) return
+    if (!stageFilter || stageFilter === 'all') return
+    zohoFilterPanelRef.current?.syncDealStageFilter(stageFilter)
+  }, [showZohoFilters, stageFilter])
+
+  useEffect(() => {
+    if (!dealSourceFilter || dealSourceFilter === 'all') return
+    zohoFilterPanelRef.current?.syncLeadSourceFilter(dealSourceFilter)
+  }, [dealSourceFilter])
+
+  useEffect(() => {
+    if (!showZohoFilters) return
+    if (!dealSourceFilter || dealSourceFilter === 'all') return
+    zohoFilterPanelRef.current?.syncLeadSourceFilter(dealSourceFilter)
+  }, [showZohoFilters, dealSourceFilter])
+
   const getStageColor = (stage: string | null) => {
     switch (stage) {
       case 'Qualified':
@@ -597,15 +1167,16 @@ export default function Deals() {
   }, [viewType])
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex w-full min-h-0 overflow-x-hidden">
       {/* Filter Sidebar */}
       {showZohoFilters && (
         <div 
-          className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
+          className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
           onMouseEnter={() => setIsFilterHovered(true)}
           onMouseLeave={() => setIsFilterHovered(false)}
         >
           <ZohoStyleFilterPanel
+            ref={zohoFilterPanelRef}
             entityType={entityTypeForFilters as 'deals' | 'calls' | 'activities' | 'leads'}
             userRole={profile?.role || 'agent'}
             userId={profile?.id || ''}
@@ -620,7 +1191,7 @@ export default function Deals() {
       )}
 
       {/* Main Content */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 min-w-0 overflow-y-auto">
         <div className="mx-auto w-full max-w-7xl">
           {/* Header */}
           <div className="mb-8">
@@ -692,24 +1263,218 @@ export default function Deals() {
         </div>
 
         <div className="mx-auto w-full max-w-7xl">
-          {/* Results Summary */}
-          {(filteredRows.length !== rows.length || activeZohoFiltersCount > 0 || searchTerm) && (
-            <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
-              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          {/* Deal Stage Cards - Only show for main deals view */}
+          {viewType === 'all' && (
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-6">
+              {/* Total Deals */}
+              <div 
+                onClick={() => handleStageCardClick('all')}
+                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
+                  stageFilter === 'all' 
+                    ? 'border-2 border-primary bg-primary-50' 
+                    : 'border hover:border-primary'
+                }`}
+              >
                 <div className="flex items-center">
-                  <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
-                    <i className="fas fa-filter text-white text-sm"></i>
+                  <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
+                    <i className="fas fa-handshake text-primary text-lg"></i>
                   </div>
-                  <div>
-                    <span className="text-primary font-semibold text-sm block">
-                      Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
-                    </span>
-                    <span className="text-primary font-medium text-sm">
-                      Showing {filteredRows.length} of {rows.length} {viewType === 'reopen' ? 'requests' : 'deals'}
-                    </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-neutral-600 truncate">Total Deals</p>
+                    <p className="text-xl font-bold text-neutral-900">{totalDealsCount}</p>
                   </div>
                 </div>
-                <div className="flex items-center space-x-2">
+              </div>
+
+              {/* Qualified */}
+              <div 
+                onClick={() => handleStageCardClick('Qualified')}
+                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
+                  stageFilter === 'Qualified' 
+                    ? 'border-2 border-primary bg-primary-50' 
+                    : 'border hover:border-primary'
+                }`}
+              >
+                <div className="flex items-center">
+                  <div className="w-10 h-10 bg-success-light rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
+                    <i className="fas fa-check-circle text-success text-lg"></i>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-neutral-600 truncate">Qualified</p>
+                    <p className="text-xl font-bold text-neutral-900">{qualifiedCount}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Site Visit */}
+              <div 
+                onClick={() => handleStageCardClick('Site Visit')}
+                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
+                  stageFilter === 'Site Visit' 
+                    ? 'border-2 border-primary bg-primary-50' 
+                    : 'border hover:border-primary'
+                }`}
+              >
+                <div className="flex items-center">
+                  <div className="w-10 h-10 bg-info-light rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
+                    <i className="fas fa-map-marker-alt text-info text-lg"></i>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-neutral-600 truncate">Site Visits</p>
+                    <p className="text-xl font-bold text-neutral-900">{siteVisitCount}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Quotation */}
+              <div 
+                onClick={() => handleStageCardClick('Quotation')}
+                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
+                  stageFilter === 'Quotation' 
+                    ? 'border-2 border-primary bg-primary-50' 
+                    : 'border hover:border-primary'
+                }`}
+              >
+                <div className="flex items-center">
+                  <div className="w-10 h-10 bg-warning-light rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
+                    <i className="fas fa-file-invoice text-warning text-lg"></i>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-neutral-600 truncate">Quotation</p>
+                    <p className="text-xl font-bold text-neutral-900">{quotationCount}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Negotiation */}
+              <div 
+                onClick={() => handleStageCardClick('Negotiation')}
+                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
+                  stageFilter === 'Negotiation' 
+                    ? 'border-2 border-primary bg-primary-50' 
+                    : 'border hover:border-primary'
+                }`}
+              >
+                <div className="flex items-center">
+                  <div className="w-10 h-10 bg-success-light rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
+                    <i className="fas fa-handshake text-success text-lg"></i>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-neutral-600 truncate">Negotiation</p>
+                    <p className="text-xl font-bold text-neutral-900">{negotiationCount}</p>
+                  </div>
+                </div>
+              </div>
+
+              {/* Other Deals */}
+              <div 
+                onClick={() => handleStageCardClick('Other')}
+                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
+                  stageFilter === 'Other' 
+                    ? 'border-2 border-primary bg-primary-50' 
+                    : 'border hover:border-primary'
+                }`}
+              >
+                <div className="flex items-center">
+                  <div className="w-10 h-10 bg-neutral-50 rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
+                    <i className="fas fa-ellipsis-h text-neutral-600 text-lg"></i>
+                  </div>
+                  <div className="min-w-0 flex-1">
+                    <p className="text-xs font-medium text-neutral-600 truncate">Other Deals</p>
+                    <p className="text-xl font-bold text-neutral-900">{otherDealsCount}</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Deal Source Statistics - Only show for main deals view */}
+          {viewType === 'all' && (
+            <div className="mb-8">
+              <DealSourceStats
+                organizationId={
+                  profile?.role === 'organization' 
+                    ? profile?.id 
+                    : profile?.role === 'manager' || profile?.role === 'agent'
+                      ? profile?.organization_id || undefined
+                      : undefined
+                }
+                agentId={profile?.role === 'agent' ? profile?.id : undefined}
+                userRole={profile?.role}
+                onCardClick={handleCardClick}
+                activeFilter={dealSourceFilter === 'all' ? undefined : dealSourceFilter}
+              />
+            </div>
+          )}
+
+          {/* Results Summary */}
+          {(searchTerm || stageFilter !== 'all' || dealSourceFilter !== 'all' || activeZohoFiltersCount > 0 || Boolean(stageFilterValue) || (filteredRows.length !== rows.length)) && (
+            <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="flex-1">
+                  <div className="flex items-center mb-2">
+                    <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
+                      <i className="fas fa-filter text-white text-sm"></i>
+                    </div>
+                    <div className="flex-1">
+                      <span className="text-primary font-semibold text-sm block">
+                        Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
+                      </span>
+                      <span className="text-primary font-medium text-sm">
+                        Showing {filteredRows.length} of {rows.length} {viewType === 'reopen' ? 'requests' : 'deals'}
+                      </span>
+                    </div>
+                  </div>
+                  
+                  {/* Detailed Filter Information */}
+                  {activeFilterDetails.length > 0 && (
+                    <div className="ml-11 mt-2 space-y-2">
+                      {activeFilterDetails.map((filter, index) => (
+                        <div key={index} className="bg-white/60 rounded-md p-2 border border-primary/20">
+                          <div className="flex items-start gap-2">
+                            <span className="text-primary font-semibold text-xs flex-shrink-0">
+                              {filter.name}
+                              {filter.operator && (
+                                <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${
+                                  filter.operator === 'include' 
+                                    ? 'bg-success/20 text-success-dark' 
+                                    : 'bg-error/20 text-error-dark'
+                                }`}>
+                                  {filter.operator === 'include' ? 'Include' : 'Exclude'}
+                                </span>
+                              )}
+                            </span>
+                            {filter.subFilters && filter.subFilters.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5 flex-1">
+                                {filter.subFilters.map((subFilter, subIndex) => (
+                                  <span
+                                    key={subIndex}
+                                    className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
+                                  >
+                                    {subFilter}
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.preventDefault()
+                                        e.stopPropagation()
+                                        handleRemoveSingleFilter(filter, filter.rawSubFilters?.[subIndex] ?? subFilter)
+                                      }}
+                                      className="ml-1.5 text-primary/80 hover:text-primary transition-colors duration-200 cursor-pointer"
+                                      aria-label={`Remove ${filter.name} filter`}
+                                    >
+                                      <i className="fas fa-times text-[10px]"></i>
+                                    </button>
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="flex items-center space-x-2 sm:ml-4">
                   <button
                     onClick={() => handleExportFilteredResults('csv')}
                     className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
@@ -792,9 +1557,13 @@ export default function Deals() {
         ) : (
           <div>
             {/* Items per page selector */}
-            <div className="px-6 py-3 border-b border-neutral-200 bg-neutral-50 flex justify-between items-center">
+            <div className="px-6 py-3 bg-neutral-50 flex justify-between items-center">
               <span className="text-sm font-medium text-neutral-600">
-                Showing {startIndex + 1}-{Math.min(endIndex, totalItems)} of {totalItems} items
+                {totalItems === 0 ? (
+                  'Showing 0 of 0 items'
+                ) : (
+                  `Showing ${startIndex + 1}-${Math.min(endIndex, totalItems)} of ${totalItems} items`
+                )}
               </span>
               <div className="flex items-center space-x-2 bg-primary/5 px-4 py-2 rounded-lg">
                 <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
@@ -859,6 +1628,14 @@ export default function Deals() {
                     <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                       <i className="fas fa-phone mr-2"></i>
                       Phone
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                      <i className="fas fa-bullhorn mr-2"></i>
+                      Source
+                    </th>
+                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                      <i className="fas fa-sitemap mr-2"></i>
+                      Subsource
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                       <i className="fas fa-chart-line mr-2"></i>
@@ -936,7 +1713,7 @@ export default function Deals() {
                         </Tooltip>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap align-top text-sm text-neutral-900">
-                        {row.reopenRequest?.requestedAt ? new Date(row.reopenRequest.requestedAt).toLocaleString() : '-'}
+                        {row.reopenRequest?.requestedAt ? formatDate(row.reopenRequest.requestedAt) : '-'}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap align-top text-sm text-neutral-900">
                         {row.assigned_user?.name || 'Unassigned'}
@@ -965,7 +1742,7 @@ export default function Deals() {
                             }`}></i>
                           </div>
                           <div>
-                            <div className="text-sm font-semibold text-neutral-900">
+                            <div className="text-sm font-semibold text-neutral-900 w-xs truncate">
                               {row.full_name || `${row.first_name} ${row.last_name}` || 'Unknown'}
                             </div>
                           </div>
@@ -976,6 +1753,12 @@ export default function Deals() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
                         {row.phone || '-'}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
+                        {row.lead_source || (row.ad_platform === 'website' ? 'Website' : '-')}
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
+                        {row.subsource || '-'}
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStageColor(row.deal_stage)}`}>
@@ -1011,7 +1794,7 @@ export default function Deals() {
 
                   {/* Pagination Controls */}
                   {totalItems > 0 && (
-                    <div className="px-6 py-4 border-t border-neutral-200 bg-white">
+                    <div className="px-6 py-4 bg-white">
                       <div className="flex items-center justify-between">
                         <div className="flex items-center space-x-2">
                           <button

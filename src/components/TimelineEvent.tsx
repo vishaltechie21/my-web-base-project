@@ -232,20 +232,19 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
 
   const formatDetailedTime = (dateString: string) => {
     const date = new Date(dateString)
-    return date.toLocaleString('en-US', {
-      weekday: 'short',
-      month: 'short',
-      day: 'numeric',
-      year: 'numeric',
+    const formattedDate = formatDate(date)
+    const time = date.toLocaleTimeString('en-GB', {
       hour: '2-digit',
       minute: '2-digit',
       hour12: true
     })
+    const weekday = date.toLocaleDateString('en-GB', { weekday: 'short' })
+    return `${weekday}, ${formattedDate}, ${time}`
   }
 
   const formatTimeWithAMPM = (dateString: string) => {
     const date = new Date(dateString)
-    return date.toLocaleString('en-US', {
+    return date.toLocaleTimeString('en-GB', {
       hour: '2-digit',
       minute: '2-digit',
       hour12: true
@@ -422,6 +421,19 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
     }
   }
 
+  // Format dates in note content from YYYY-MM-DD to DD/MM/YYYY
+  const formatDatesInNoteContent = (content: string): string => {
+    if (!content) return content
+    
+    // Match YYYY-MM-DD format (standalone or followed by space, newline, colon, end of string, or T for datetime)
+    const datePattern = /(\d{4})-(\d{2})-(\d{2})(?=\s|$|\n|:|T|\.)/g
+    
+    return content.replace(datePattern, (match) => {
+      const [year, month, day] = match.split('-')
+      return `${day}/${month}/${year}`
+    })
+  }
+
   // Check if event has description changes in metadata
   const hasDescriptionChanges = event.metadata && typeof event.metadata === 'object' && 'old_description' in event.metadata && 'new_description' in event.metadata
 
@@ -488,7 +500,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
           {/* Description */}
           {event.description && !showDescriptionDiff && (
             <div className="mb-3">
-              <p className="text-sm text-gray-700 leading-relaxed inline">{event.description}</p>
+              <p className="text-sm text-gray-700 leading-relaxed inline break-words ">{formatDatesInNoteContent(event.description)}</p>
               {hasDescriptionChanges && onViewInteraction && (
                 <button
                   onClick={() => onViewInteraction(event.id)}
@@ -602,7 +614,7 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
                         {expandedNotes[note.id] ? (
                           <div className="mt-2 space-y-2">
                             <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-wrap">
-                              {note.content}
+                              {formatDatesInNoteContent(note.content)}
                             </p>
                             <button
                               type="button"

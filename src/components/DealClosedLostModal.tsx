@@ -1,8 +1,9 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
 import { ProjectService } from '../services/projectService'
+import { unitReleaseRequestService } from '../services/unitReleaseRequestService'
 import { NumberInput } from './NumberInput'
 import { useFeatures } from './layout/FeatureProvider'
 import { useProfile } from '../hooks/useProfile'
@@ -13,7 +14,9 @@ const bringSwalToFront = () => {
   const container = document.querySelector('.swal2-container') as HTMLElement | null
   if (container) {
     container.style.zIndex = '10001'
+    // demo 
   }
+
   const backdrop = document.querySelector('.swal2-backdrop-show') as HTMLElement | null
   if (backdrop) {
     backdrop.style.zIndex = '10000'
@@ -70,14 +73,67 @@ export default function DealClosedLostModal({
   const [lossReason, setLossReason] = useState('')
   const [customReason, setCustomReason] = useState('')
   const [isSaving, setIsSaving] = useState(false)
+  const [initialValues, setInitialValues] = useState<{
+    budget: string
+    lossReason: string
+    customReason: string
+  } | null>(null)
 
+  // Load initial values when modal opens
   useEffect(() => {
     if (isOpen) {
-      setBudget('')
-      setLossReason('')
-      setCustomReason('')
+      const loadInitials = async () => {
+        try {
+          const { data: currentLead } = await supabase
+            .from('leads')
+            .select('deal_value, deal_loss_reason, deal_stage')
+            .eq('id', leadId)
+            .single()
+
+          if (currentLead?.deal_stage === 'Closed Lost') {
+            setInitialValues({
+              budget: currentLead.deal_value ? String(currentLead.deal_value) : '',
+              lossReason: currentLead.deal_loss_reason || '',
+              customReason: ''
+            })
+            // Pre-fill form with existing values
+            setBudget(currentLead.deal_value ? String(currentLead.deal_value) : '')
+            setLossReason(currentLead.deal_loss_reason || '')
+            setCustomReason('')
+          } else {
+            setInitialValues({
+              budget: '',
+              lossReason: '',
+              customReason: ''
+            })
+            setBudget('')
+            setLossReason('')
+            setCustomReason('')
+          }
+        } catch (error) {
+          console.error('Error loading initial values:', error)
+          setInitialValues(null)
+          setBudget('')
+          setLossReason('')
+          setCustomReason('')
+        }
+      }
+      void loadInitials()
+    } else {
+      setInitialValues(null)
     }
-  }, [isOpen])
+  }, [isOpen, leadId])
+
+  // Check if values have changed from initial values
+  const hasValuesChanged = useMemo(() => {
+    if (!initialValues) return true // If no initial values, allow save
+
+    const budgetChanged = budget !== initialValues.budget
+    const reasonChanged = lossReason !== initialValues.lossReason
+    const customChanged = customReason.trim() !== initialValues.customReason.trim()
+
+    return budgetChanged || reasonChanged || customChanged
+  }, [initialValues, budget, lossReason, customReason])
 
   const handleSave = async () => {
     if (!budget || isNaN(Number(budget)) || Number(budget) <= 0) {
@@ -126,9 +182,19 @@ export default function DealClosedLostModal({
       // Get current deal data to track old stage
       const { data: currentLead } = await supabase
         .from('leads')
-        .select('deal_stage, plot_id, primary_plot_id, plot_ids')
+        .select('deal_stage, plot_id, primary_plot_id, plot_ids, assigned_to')
         .eq('id', leadId)
         .single()
+
+      let agentName = profile?.name
+      if (currentLead?.assigned_to) {
+        const { data: assignee } = await supabase
+          .from('users')
+          .select('name')
+          .eq('id', currentLead.assigned_to)
+          .single()
+        if (assignee?.name) agentName = assignee.name
+      }
 
       const oldStage = currentLead?.deal_stage || 'Not Set'
       const linkedPlotIds = normalizeLeadPlotIds(currentLead || undefined)
@@ -162,7 +228,7 @@ export default function DealClosedLostModal({
 
       if (error) throw error
 
-      const releasedUnitNumbers: string[] = []
+      const releasedUnitDescriptions: string[] = []
       if (hasInventoryFeature && linkedPlotIds.length > 0) {
         if (!profile) {
           throw new Error('User profile not found')
@@ -172,26 +238,60 @@ export default function DealClosedLostModal({
           try {
             const { data: plotRecord } = await supabase
               .from('plots')
-              .select('plot_number')
+              .select('plot_number, project_id, block_id')
               .eq('id', plotId)
               .single()
 
             // Update using ProjectService to ensure timeline events are created
-            await ProjectService.updatePlot(
+            await ProjectService.releaseUnitFromHold(
               plotId,
-              {
-                status: 'available',
-                sold_to: undefined,
-                sold_by: undefined,
-                hold_by: null,
-                hold_valid_till: null,
-                price: undefined
-              },
-              profile
+              profile,
+              agentName
             )
 
             if (plotRecord?.plot_number) {
-              releasedUnitNumbers.push(plotRecord.plot_number)
+              // Fetch project name
+              let projectName = 'Unknown Project'
+              if (plotRecord.project_id) {
+                try {
+                  const { data: projectData } = await supabase
+                    .from('projects')
+                    .select('name')
+                    .eq('id', plotRecord.project_id)
+                    .single()
+                  if (projectData?.name) {
+                    projectName = projectData.name
+                  }
+                } catch (e) {
+                  console.error('Error fetching project name:', e)
+                }
+              }
+
+              // Fetch block/section name if available
+              let blockName: string | null = null
+              if (plotRecord.block_id) {
+                try {
+                  const { data: blockData } = await supabase
+                    .from('blocks')
+                    .select('name')
+                    .eq('id', plotRecord.block_id)
+                    .single()
+                  if (blockData?.name) {
+                    blockName = blockData.name
+                  }
+                } catch (e) {
+                  console.error('Error fetching block name:', e)
+                }
+              }
+
+              // Format: Unit A-1 (Project Name, Section Name) or Unit A-1 (Project Name)
+              let unitDesc = plotRecord.plot_number
+              if (blockName) {
+                unitDesc = `${plotRecord.plot_number} (${projectName}, ${blockName})`
+              } else {
+                unitDesc = `${plotRecord.plot_number} (${projectName})`
+              }
+              releasedUnitDescriptions.push(unitDesc)
             }
           } catch (plotResetError) {
             console.error(`Error releasing unit ${plotId}:`, plotResetError)
@@ -226,7 +326,7 @@ export default function DealClosedLostModal({
           event_type: 'status_change',
           event_subtype: 'status_updated',
           title: 'Deal Closed Lost',
-          description: `Deal stage changed from "${oldStage}" to "Closed Lost" by ${userName}. Budget: ₹${Number(budget).toLocaleString('en-IN')}${releasedUnitNumbers.length > 0 ? `. Units ${releasedUnitNumbers.join(', ')} released back to availability.` : ''}`,
+          description: `Deal stage changed from "${oldStage}" to "Closed Lost" by ${userName}. Budget: ₹${Number(budget).toLocaleString('en-IN')}${releasedUnitDescriptions.length > 0 ? `. Units ${releasedUnitDescriptions.join(', ')} released back to availability.` : ''}`,
           metadata: {
             old_stage: oldStage,
             new_stage: 'Closed Lost',
@@ -235,7 +335,7 @@ export default function DealClosedLostModal({
             budget: Number(budget),
             loss_reason: finalReason,
             deal_end_date: new Date().toISOString().split('T')[0],
-            released_units: releasedUnitNumbers.length > 0 ? releasedUnitNumbers : undefined
+            released_units: releasedUnitDescriptions.length > 0 ? releasedUnitDescriptions : undefined
           },
           priority: 'normal',
           is_private: false
@@ -251,8 +351,8 @@ export default function DealClosedLostModal({
           try {
             let noteContent = `Deal closed as lost. Budget: ₹${Number(budget).toLocaleString('en-IN')}.`
             noteContent += `\n\nReason for loss: ${finalReason}`
-            if (releasedUnitNumbers.length > 0) {
-              noteContent += `\nUnits ${releasedUnitNumbers.join(', ')} have been released and marked as available.`
+            if (releasedUnitDescriptions.length > 0) {
+              noteContent += `\nUnits ${releasedUnitDescriptions.join(', ')} have been released and marked as available.`
             }
             await timelineService.addTimelineNote({
               event_id: eventId,
@@ -302,6 +402,20 @@ export default function DealClosedLostModal({
         }
       } catch (expireError) {
         console.error('Error expiring pending reopen requests:', expireError)
+      }
+
+      // Cancel any pending unit release requests for this lead
+      if (profile) {
+        try {
+          await unitReleaseRequestService.cancelPendingRequestsForLead(
+            leadId,
+            `Deal closed as lost. Reason: ${finalReason}`,
+            profile
+          )
+        } catch (cancelError) {
+          console.error('Error cancelling pending release requests:', cancelError)
+          // Don't throw - allow the deal update to succeed even if cancellation fails
+        }
       }
 
       // Close modal first, then show success message
@@ -484,7 +598,7 @@ export default function DealClosedLostModal({
           </button>
           <button
             onClick={handleSave}
-            disabled={isSaving || !budget || !lossReason || (showCustomReason && !customReason.trim())}
+            disabled={isSaving || !budget || !lossReason || (showCustomReason && !customReason.trim()) || !hasValuesChanged}
             className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
           >
             {isSaving ? (

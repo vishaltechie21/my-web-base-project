@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { unitReleaseRequestService } from '../../services/unitReleaseRequestService'
 import type { UnitReleaseRequestWithRelations } from '../../types/unitRelease'
+import { formatDate } from '../../utils/dateFormat'
 
 export default function AgentUnitReleaseRequests() {
   const { data: profile } = useProfile()
@@ -77,28 +78,40 @@ export default function AgentUnitReleaseRequests() {
           </div>
         ) : (
           <div className="space-y-4">
-            {pendingRequests.map(request => (
-              <div
-                key={request.id}
-                className="bg-white border border-neutral-200 rounded-xl p-4 shadow-sm"
-              >
-                <div className="flex items-center justify-between mb-2">
-                  <div>
-                    <p className="text-lg font-semibold text-neutral-900">
-                      {request.plot?.plot_number ?? request.plot_id}
-                    </p>
-                    <p className="text-sm text-neutral-500">
-                      Lead: {request.lead?.full_name ?? request.lead_id}
-                    </p>
+            {pendingRequests.map(request => {
+              const projectName = request.plot?.projects?.name ?? null
+              const blockName = request.plot?.blocks?.name ?? null
+              return (
+                <div
+                  key={request.id}
+                  className="bg-white border border-neutral-200 rounded-xl p-4 shadow-sm"
+                >
+                  <div className="flex items-center justify-between mb-2">
+                    <div>
+                      <p className="text-lg font-semibold text-neutral-900">
+                        {request.plot?.plot_number ?? request.plot_id}
+                      </p>
+                      <div className="flex flex-col gap-0.5 mt-1">
+                        {projectName && (
+                          <p className="text-sm font-medium text-neutral-700">Project: {projectName}</p>
+                        )}
+                        {blockName && (
+                          <p className="text-sm text-neutral-600">Block/Section: {blockName}</p>
+                        )}
+                        <p className="text-sm text-neutral-500">
+                          Lead: {request.lead?.full_name ?? request.lead_id}
+                        </p>
+                      </div>
+                    </div>
+                    <span className="text-sm text-warning font-semibold">Pending</span>
                   </div>
-                  <span className="text-sm text-warning font-semibold">Pending</span>
+                  <p className="text-neutral-700">{request.reason}</p>
+                  <p className="text-xs text-neutral-500 mt-2">
+                    Requested on {`${formatDate(request.requested_at)} ${new Date(request.requested_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`}
+                  </p>
                 </div>
-                <p className="text-neutral-700">{request.reason}</p>
-                <p className="text-xs text-neutral-500 mt-2">
-                  Requested on {new Date(request.requested_at).toLocaleString()}
-                </p>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </section>
@@ -114,30 +127,47 @@ export default function AgentUnitReleaseRequests() {
           </div>
         ) : (
           <div className="space-y-3">
-            {historyRequests.map(request => (
-              <div
-                key={request.id}
-                className="bg-white border border-neutral-200 rounded-xl p-4 flex items-center justify-between"
-              >
-                <div>
-                  <p className="font-semibold text-neutral-900">
-                    {request.plot?.plot_number ?? request.plot_id}
-                  </p>
-                  <p className="text-sm text-neutral-500">
-                    {request.status === 'approved' ? 'Approved' : 'Rejected'} •{' '}
-                    {request.lead?.full_name ?? request.lead_id}
-                  </p>
-                  {request.decision_notes && (
-                    <p className="text-sm text-neutral-600 mt-1">
-                      Notes: {request.decision_notes}
+            {historyRequests.map(request => {
+              const projectName = request.plot?.projects?.name ?? null
+              const blockName = request.plot?.blocks?.name ?? null
+              return (
+                <div
+                  key={request.id}
+                  className="bg-white border border-neutral-200 rounded-xl p-4 flex items-center justify-between"
+                >
+                  <div>
+                    <p className="font-semibold text-neutral-900">
+                      {request.plot?.plot_number ?? request.plot_id}
                     </p>
-                  )}
+                    <div className="flex flex-col gap-0.5 mt-1">
+                      {projectName && (
+                        <p className="text-xs text-neutral-600">Project: {projectName}</p>
+                      )}
+                      {blockName && (
+                        <p className="text-xs text-neutral-600">Block/Section: {blockName}</p>
+                      )}
+                      <p className="text-sm text-neutral-500">
+                        {request.status === 'approved' ? 'Approved' : 'Rejected'} •{' '}
+                        {request.lead?.full_name ?? request.lead_id}
+                      </p>
+                      {request.decision_notes && (
+                        <p className="text-sm text-neutral-600 mt-1">
+                          Notes: {request.decision_notes}
+                        </p>
+                      )}
+                    </div>
+                  </div>
+                  <div className="text-right text-xs text-neutral-500">
+                    <div>
+                      {(() => {
+                        const baseDate = request.decided_at ?? request.requested_at
+                        return `${formatDate(baseDate)} ${new Date(baseDate).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}`
+                      })()}
+                    </div>
+                  </div>
                 </div>
-                <div className="text-right text-xs text-neutral-500">
-                  <div>{new Date(request.decided_at ?? request.requested_at).toLocaleString()}</div>
-                </div>
-              </div>
-            ))}
+              )
+            })}
           </div>
         )}
       </section>

@@ -1,14 +1,17 @@
+# Docker Compose for Production Deployment on Digital Ocean VPS
+# Usage: docker-compose --env-file .env.production up -d --build
+
 services:
   web:
     build:
       context: .
       dockerfile: Dockerfile
       args:
-        # Pass Vite envs at build time
+        # Pass Vite envs at build time (loaded from .env.production)
         VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
         VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY}
-        VITE_APP_URL: ${VITE_APP_URL:-https://rushclick-crm-zzn8.onrender.com}
-        # Additional environment variables for production
+        VITE_APP_URL: ${VITE_APP_URL}
+        VITE_API_BASE_URL: ${VITE_API_BASE_URL:-}
         VITE_GOOGLE_ADS_CLIENT_ID: ${VITE_GOOGLE_ADS_CLIENT_ID}
         VITE_GOOGLE_ADS_CLIENT_SECRET: ${VITE_GOOGLE_ADS_CLIENT_SECRET}
         VITE_GOOGLE_ADS_DEVELOPER_TOKEN: ${VITE_GOOGLE_ADS_DEVELOPER_TOKEN}
@@ -24,35 +27,59 @@ services:
         VITE_FIREBASE_STORAGE_BUCKET: ${VITE_FIREBASE_STORAGE_BUCKET}
         VITE_FIREBASE_MESSAGING_SENDER_ID: ${VITE_FIREBASE_MESSAGING_SENDER_ID}
         VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID}
-    image: rushclick-crm:latest
-    container_name: rushclick-crm
+    image: maxpine-crm:latest
+    container_name: maxpine-crm-web
     ports:
       - "80:80"
       - "443:443"
     restart: unless-stopped
-    environment:
-      # Not required at runtime for static SPA, but kept for reference
-      VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
-      VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY}
-      VITE_APP_URL: ${VITE_APP_URL:-https://rushclick-crm-zzn8.onrender.com}
+    depends_on:
+      - webhook
+    volumes:
+      # Mount SSL certificates directory
+      - /root/ssl-certs/fullchain.pem:/etc/nginx/ssl/fullchain.pem:ro
+      - /root/ssl-certs/privkey.pem:/etc/nginx/ssl/privkey.pem:ro
+    networks:
+      - maxpine-network
 
   webhook:
     build:
       context: .
       dockerfile: Dockerfile
       target: builder
-    image: rushclick-webhook:latest
-    container_name: rushclick-webhook
-    ports:
-      - "3001:3001"
+    image: maxpine-crm-backend:latest
+    container_name: maxpine-crm-backend
+    # Backend runs internally on port 3001, exposed only to web container via Docker network
+    expose:
+      - "3001"
     restart: unless-stopped
+    # Load all environment variables from .env.production file
+    env_file:
+      - .env.production
     environment:
-      SUPABASE_URL: ${SUPABASE_URL}
-      SUPABASE_SERVICE_ROLE_KEY: ${SUPABASE_SERVICE_ROLE_KEY}
+      # Docker-specific overrides (not in .env.production)
       NODE_ENV: production
       PORT: 3001
-      CORS_ORIGIN: ${CORS_ORIGIN:-https://rushclick-crm-zzn8.onrender.com}
-    depends_on:
-      - web
+      # Map VITE_ prefixed env vars to backend expected names (if not already set)
+      # Backend checks both VITE_ and non-VITE_ versions, so mapping ensures compatibility
+      CORS_ORIGIN: ${CORS_ORIGIN:-${VITE_APP_URL}}
+      SMTP_HOST: ${SMTP_HOST:-${VITE_SMTP_HOST}}
+      SMTP_PORT: ${SMTP_PORT:-${VITE_SMTP_PORT}}
+      SMTP_USER: ${SMTP_USER:-${VITE_SMTP_USER}}
+      SMTP_PASS: ${SMTP_PASS:-${VITE_SMTP_PASS}}
+      SMTP_SECURE: ${SMTP_SECURE:-false}
+      EMAIL_FROM: ${EMAIL_FROM:-${VITE_EMAIL_FROM}}
+      EMAIL_FROM_NAME: ${EMAIL_FROM_NAME:-${VITE_EMAIL_FROM_NAME}}
+      EMAIL_SERVICE_PROVIDER: ${EMAIL_SERVICE_PROVIDER:-${VITE_EMAIL_SERVICE_PROVIDER}}
+      DEFAULT_COUNTRY_CODE: ${DEFAULT_COUNTRY_CODE:-${VITE_DEFAULT_COUNTRY_CODE}}
+      FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-${VITE_FIREBASE_PROJECT_ID}}
+      FIREBASE_PRIVATE_KEY: ${FIREBASE_PRIVATE_KEY:-${VITE_FIREBASE_PRIVATE_KEY}}
+      FIREBASE_CLIENT_EMAIL: ${FIREBASE_CLIENT_EMAIL:-${VITE_FIREBASE_CLIENT_EMAIL}}
+    networks:
+      - maxpine-network
     command: ["node", "custom-backend/dist/server.js"]
+
+networks:
+  maxpine-network:
+    driver: bridge
 

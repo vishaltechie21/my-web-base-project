@@ -5,12 +5,23 @@ import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { googleAdsAPI } from '../../lib/google-ads-api';
 
+interface GoogleAdsAccount {
+  customerId: string;
+  descriptiveName: string;
+  currencyCode: string;
+  timeZone: string;
+  manager: boolean;
+}
+
 export default function GoogleAdsCallback() {
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
   const { data: user, loading: profileLoading } = useProfile();
-  const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
+  const [status, setStatus] = useState<'loading' | 'success' | 'error' | 'selecting'>('loading');
   const [error, setError] = useState<string | null>(null);
+  const [availableAccounts, setAvailableAccounts] = useState<GoogleAdsAccount[]>([]);
+  const [selectedAccountId, setSelectedAccountId] = useState<string | null>(null);
+  const [accessToken, setAccessToken] = useState<string | null>(null);
 
   useEffect(() => {
     // Only process OAuth callback when user profile is loaded
@@ -127,6 +138,17 @@ export default function GoogleAdsCallback() {
         if (backendResponse.ok) {
           const result = await backendResponse.json();
           console.log('✅ Backend successfully fetched account details:', result);
+          
+          // Check if multiple accounts require selection
+          if (result.requiresSelection && result.accounts && result.accounts.length > 1) {
+            console.log(`📊 Multiple accounts found (${result.accounts.length}), showing selection UI`);
+            setAvailableAccounts(result.accounts);
+            setAccessToken(tokens.access_token);
+            setStatus('selecting');
+            return; // Don't redirect yet, wait for user selection
+          }
+          
+          // Single account or already selected
           setStatus('success');
         } else {
           const error = await backendResponse.json();
@@ -170,6 +192,51 @@ export default function GoogleAdsCallback() {
     );
   }
 
+  const handleAccountSelection = async () => {
+    if (!selectedAccountId || !accessToken || !user?.id) {
+      setError('Please select an account');
+      return;
+    }
+
+    try {
+      setStatus('loading');
+      
+      // Call backend to connect the selected account
+      const backendResponse = await fetch(`${API_BASE_URL}/api/google-ads/fetch-accounts`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          accessToken: accessToken,
+          userId: user.id,
+          selectedCustomerId: selectedAccountId
+        })
+      });
+
+      if (backendResponse.ok) {
+        const result = await backendResponse.json();
+        console.log('✅ Backend successfully connected selected account:', result);
+        setStatus('success');
+        
+        // Clean up and redirect
+        localStorage.removeItem('pending_rule_id');
+        localStorage.removeItem('pending_platform');
+        
+        setTimeout(() => {
+          navigate('/integrations');
+        }, 2000);
+      } else {
+        const error = await backendResponse.json();
+        throw new Error(`Backend error: ${error.error}`);
+      }
+    } catch (err) {
+      console.error('❌ Failed to connect selected account:', err);
+      setError(err instanceof Error ? err.message : 'Failed to connect selected account');
+      setStatus('error');
+    }
+  };
+
   if (status === 'error') {
     return (
       <div className="min-h-screen bg-theme flex items-center justify-center">
@@ -186,6 +253,83 @@ export default function GoogleAdsCallback() {
             >
               Back to Integrations
             </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (status === 'selecting') {
+    return (
+      <div className="min-h-screen bg-theme flex items-center justify-center p-4">
+        <div className="max-w-2xl w-full">
+          <div className="bg-background-secondary border border rounded-lg p-6 shadow-lg">
+            <div className="text-primary text-4xl mb-4 text-center">
+              <i className="fas fa-building"></i>
+            </div>
+            <h2 className="text-2xl font-semibold text-neutral-800 mb-2 text-center">
+              Select Google Ads Account
+            </h2>
+            <p className="text-neutral-600 mb-6 text-center">
+              We found {availableAccounts.length} Google Ads account(s). Please select the one you want to connect:
+            </p>
+            
+            <div className="space-y-3 mb-6">
+              {availableAccounts.map((account) => (
+                <div
+                  key={account.customerId}
+                  onClick={() => setSelectedAccountId(account.customerId)}
+                  className={`p-4 border-2 rounded-lg cursor-pointer transition-all ${
+                    selectedAccountId === account.customerId
+                      ? 'border-primary bg-primary bg-opacity-10'
+                      : 'border-neutral-300 hover:border-primary hover:bg-neutral-50'
+                  }`}
+                >
+                  <div className="flex items-center justify-between">
+                    <div className="flex-1">
+                      <h3 className="font-semibold text-neutral-800">
+                        {account.descriptiveName}
+                      </h3>
+                      <p className="text-sm text-neutral-600">
+                        Account ID: {account.customerId}
+                      </p>
+                      {account.currencyCode && (
+                        <p className="text-sm text-neutral-500">
+                          Currency: {account.currencyCode} • Timezone: {account.timeZone}
+                        </p>
+                      )}
+                    </div>
+                    <div className="ml-4">
+                      {selectedAccountId === account.customerId ? (
+                        <i className="fas fa-check-circle text-primary text-2xl"></i>
+                      ) : (
+                        <i className="far fa-circle text-neutral-400 text-2xl"></i>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            <div className="flex gap-4">
+              <button
+                onClick={() => navigate('/integrations')}
+                className="flex-1 bg-neutral-200 text-neutral-800 px-4 py-2 rounded-md hover:bg-neutral-300"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleAccountSelection}
+                disabled={!selectedAccountId}
+                className={`flex-1 px-4 py-2 rounded-md ${
+                  selectedAccountId
+                    ? 'bg-primary text-white hover:bg-primary-dark'
+                    : 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
+                }`}
+              >
+                Connect Selected Account
+              </button>
+            </div>
           </div>
         </div>
       </div>

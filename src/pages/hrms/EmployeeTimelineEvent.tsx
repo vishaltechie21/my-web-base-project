@@ -4,7 +4,7 @@ import { formatDate } from '../../utils/dateFormat'
 interface EmployeeTimelineEventProps {
   event: {
     id: string
-    type: 'created' | 'joined' | 'attendance' | 'leave' | 'kpi' | 'appraisal' | 'document'
+    type: 'created' | 'joined' | 'attendance' | 'leave' | 'kpi' | 'appraisal' | 'document' | 'task_assigned' | 'task_completed'
     title: string
     description: string
     date: string
@@ -96,6 +96,10 @@ export default function EmployeeTimelineEvent({
         return 'fa-star'
       case 'document':
         return 'fa-file-alt'
+      case 'task_assigned':
+        return 'fa-clipboard-list'
+      case 'task_completed':
+        return 'fa-check-double'
       default:
         return 'fa-circle'
     }
@@ -117,6 +121,10 @@ export default function EmployeeTimelineEvent({
         return 'text-primary'
       case 'document':
         return 'text-gray-500'
+      case 'task_assigned':
+        return 'text-primary'
+      case 'task_completed':
+        return 'text-success'
       default:
         return 'text-gray-500'
     }
@@ -138,6 +146,10 @@ export default function EmployeeTimelineEvent({
         return 'bg-primary-light'
       case 'document':
         return 'bg-gray-100'
+      case 'task_assigned':
+        return 'bg-primary-light'
+      case 'task_completed':
+        return 'bg-success-light'
       default:
         return 'bg-gray-100'
     }
@@ -183,7 +195,7 @@ export default function EmployeeTimelineEvent({
           {/* Description */}
           {event.description && (
             <div className="mb-3">
-              <p className="text-sm text-gray-700 leading-relaxed inline">{event.description}</p>
+              <p className="text-sm text-gray-700 leading-relaxed inline break-words ">{event.description}</p>
             </div>
           )}
         </div>

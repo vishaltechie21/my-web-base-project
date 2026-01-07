@@ -32,7 +32,7 @@ interface ManagerStats {
   onLeave: number;
   pendingTeamLeaveRequests: number;
   upcomingAppraisals: number;
-  birthdaysThisMonth: number;
+  totalTasks: number;
 }
 
 interface AttendanceSnapshot {
@@ -129,7 +129,7 @@ export class HrmsDashboardService {
 
   static async getManagerDashboard(managerId: string): Promise<{ stats: ManagerStats }> {
     const teamMemberIds = await this.getManagerTeamIds(managerId);
-    const stats = await this.buildManagerStats(teamMemberIds);
+    const stats = await this.buildManagerStats(teamMemberIds, managerId);
     return { stats };
   }
 
@@ -149,23 +149,45 @@ export class HrmsDashboardService {
   }
 
   private static async getOrganizationEmployeeIds(organizationId: string): Promise<string[]> {
+    // Get all employees - don't filter by status in query, filter in code to handle NULL values
     const { data, error } = await supabase
       .from(USERS_TABLE)
-      .select('id')
+      .select('id, status')
       .eq('organization_id', organizationId)
-      .in('role', ['manager', 'agent']);
+      .in('role', ['manager', 'agent', 'hr', 'other']);
 
     if (error) {
+      console.error('Error fetching organization employees:', error);
       throw new Error(error.message || 'Failed to load organization employees');
     }
 
-    return (data ?? []).map((row) => row.id as string);
+    if (!data || data.length === 0) {
+      console.log(`No employees found for organization ${organizationId}`);
+      return [];
+    }
+
+    console.log(`Found ${data.length} employees for organization ${organizationId}`);
+    
+    // Filter to only include active employees (status='active' or status is NULL/undefined)
+    // Match the logic from Employees page: !emp.status || emp.status === 'active'
+    const activeEmployees = data
+      .filter((row: { id: string; status: string | null | undefined }) => {
+        const status = row.status;
+        // Treat NULL, undefined, empty string, or 'active' as active
+        const isActive = !status || status === 'active' || status === '';
+        return isActive;
+      })
+      .map((row: { id: string }) => row.id);
+
+    console.log(`Filtered to ${activeEmployees.length} active employees out of ${data.length} total`);
+    return activeEmployees;
   }
 
   private static async getHrEmployeeIds(hrId: string): Promise<string[]> {
+    // Get all employees first, then filter by active status (including NULL as active)
     const { data, error } = await supabase
       .from(USERS_TABLE)
-      .select('id')
+      .select('id, status')
       .eq('hr_manager_id', hrId)
       .in('role', ['manager', 'agent']);
 
@@ -173,13 +195,17 @@ export class HrmsDashboardService {
       throw new Error(error.message || 'Failed to load HR assigned employees');
     }
 
-    return (data ?? []).map((row) => row.id as string);
+    // Filter to only include active employees (status='active' or status is NULL)
+    return (data ?? [])
+      .filter((row) => !row.status || row.status === 'active')
+      .map((row) => row.id as string);
   }
 
   private static async getManagerTeamIds(managerId: string): Promise<string[]> {
+    // Get all team members first, then filter by active status (including NULL as active)
     const { data, error } = await supabase
       .from(USERS_TABLE)
-      .select('id')
+      .select('id, status')
       .eq('reporting_manager_id', managerId)
       .eq('role', 'agent');
 
@@ -187,7 +213,10 @@ export class HrmsDashboardService {
       throw new Error(error.message || 'Failed to load team members');
     }
 
-    return (data ?? []).map((row) => row.id as string);
+    // Filter to only include active employees (status='active' or status is NULL)
+    return (data ?? [])
+      .filter((row) => !row.status || row.status === 'active')
+      .map((row) => row.id as string);
   }
 
   private static async countPresentToday(userIds: string[]): Promise<number> {
@@ -196,12 +225,14 @@ export class HrmsDashboardService {
     }
 
     const today = this.getTodayDate();
+
+    // Treat both full-day present and half-day as "present" for dashboard purposes
     const { error, count } = await supabase
       .from(ATTENDANCE_TABLE)
       .select('id', { count: 'exact', head: true })
       .in('user_id', userIds)
       .eq('date', today)
-      .eq('status', 'present' as AttendanceStatus);
+      .in('status', ['present', 'half_day'] as AttendanceStatus[]);
 
     if (error) {
       throw new Error(error.message || 'Failed to load attendance stats');
@@ -417,19 +448,19 @@ export class HrmsDashboardService {
     };
   }
 
-  private static async buildManagerStats(teamMemberIds: string[]): Promise<ManagerStats> {
+  private static async buildManagerStats(teamMemberIds: string[], managerId: string): Promise<ManagerStats> {
     const [
       presentToday,
       onLeave,
       pendingTeamLeaveRequests,
       upcomingAppraisals,
-      birthdaysThisMonth,
+      totalTasks,
     ] = await Promise.all([
       this.countPresentToday(teamMemberIds),
       this.countEmployeesOnLeave(teamMemberIds),
       this.countPendingLeaveRequests(teamMemberIds),
       this.countUpcomingAppraisals(teamMemberIds),
-      this.countBirthdaysThisMonth(teamMemberIds),
+      this.countManagerTasks(teamMemberIds, managerId),
     ]);
 
     return {
@@ -438,8 +469,54 @@ export class HrmsDashboardService {
       onLeave,
       pendingTeamLeaveRequests,
       upcomingAppraisals,
-      birthdaysThisMonth,
+      totalTasks,
     };
+  }
+
+  private static async countManagerTasks(teamMemberIds: string[], managerId: string): Promise<number> {
+    // Count tasks assigned to manager, team members, or created by manager
+    // Get team members using both reporting_manager_id and parent_id
+    const { data: allTeamMembers } = await supabase
+      .from(USERS_TABLE)
+      .select('id')
+      .or(`reporting_manager_id.eq.${managerId},parent_id.eq.${managerId}`)
+      .eq('role', 'agent');
+
+    const allTeamMemberIds = (allTeamMembers || []).map((m: { id: string }) => m.id);
+    const allIds = [managerId, ...allTeamMemberIds];
+    
+    // Combine unique task IDs (avoid double counting)
+    const taskIds = new Set<string>();
+    
+    // Get tasks assigned to manager or team members
+    if (allIds.length > 0) {
+      const { data: assignedTasks, error: assignedError } = await supabase
+        .from(HRMS_TASKS_TABLE)
+        .select('id')
+        .in('assigned_to', allIds)
+        .in('status', ['pending', 'in_progress']);
+
+      if (assignedError) {
+        console.error('Error counting assigned tasks:', assignedError);
+      } else if (assignedTasks) {
+        assignedTasks.forEach((task: { id: string }) => taskIds.add(task.id));
+      }
+    }
+
+    // Get tasks created by manager (including those already counted above - Set will dedupe)
+    const { data: createdTasks, error: createdError } = await supabase
+      .from(HRMS_TASKS_TABLE)
+      .select('id')
+      .eq('assigned_by', managerId)
+      .in('status', ['pending', 'in_progress']);
+
+    if (createdError) {
+      console.error('Error counting created tasks:', createdError);
+    } else if (createdTasks) {
+      createdTasks.forEach((task: { id: string }) => taskIds.add(task.id));
+    }
+
+    return taskIds.size;
   }
 
   private static async buildAgentData(agentId: string): Promise<AgentDashboardData> {

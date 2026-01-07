@@ -48,7 +48,7 @@ export default function EmployeeTimelineView({
         // Get employee data to create initial event
         const employeeService = new EmployeeService(profile)
         const employee = await employeeService.getEmployeeById(employeeId)
-        
+
         if (employee && employee.created_at) {
           // Create employee created event
           await createEmployeeTimelineEvent(profile, {
@@ -81,10 +81,10 @@ export default function EmployeeTimelineView({
     try {
       setLoading(true)
       setError(null)
-      
+
       // Sync initial events if needed (one-time sync)
       await syncInitialEvents()
-      
+
       const service = new EmployeeTimelineService(profile)
       const timelineEvents = await service.getEmployeeTimelineEvents(employeeId)
       setEvents(timelineEvents)
@@ -115,7 +115,8 @@ export default function EmployeeTimelineView({
     }
   }, [employeeId])
 
-  const mapEventType = (eventType: string): 'created' | 'joined' | 'attendance' | 'leave' | 'kpi' | 'appraisal' | 'document' => {
+  const mapEventType = (event: EmployeeTimelineEventRow): 'created' | 'joined' | 'attendance' | 'leave' | 'kpi' | 'appraisal' | 'document' | 'task_assigned' | 'task_completed' => {
+    const eventType = event.event_type
     if (eventType.startsWith('attendance_')) return 'attendance'
     if (eventType.startsWith('leave_')) return 'leave'
     if (eventType.startsWith('kpi_')) return 'kpi'
@@ -123,19 +124,24 @@ export default function EmployeeTimelineView({
     if (eventType.startsWith('document_')) return 'document'
     if (eventType === 'employee_created') return 'created'
     if (eventType === 'employee_joined') return 'joined'
+    if (eventType === 'task_assigned') return 'task_assigned'
+    if (eventType === 'task_completed') return 'task_completed'
+    if (eventType === 'status_change' && event.event_subtype === 'task_completed') return 'task_completed'
+    if (eventType === 'assignment') {
+      if (event.title.toLowerCase().includes('completed')) return 'task_completed'
+      return 'task_assigned'
+    }
     return 'created'
   }
 
   if (loading) {
     return (
-      <div className="bg-white rounded-lg shadow-sm border border-gray-200">
-        <div className="p-6">
-          <div className="flex items-center justify-center py-12">
-            <div className="flex items-center space-x-3">
-              <i className="fas fa-spinner fa-spin text-primary text-xl"></i>
-              <span className="text-gray-600">Loading timeline...</span>
-            </div>
+      <div className="mx-auto w-full max-w-7xl p-6">
+        <div className="p-12 text-center">
+          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
+            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
           </div>
+          <p className="text-neutral-600 text-lg">Loading timeline...</p>
         </div>
       </div>
     )
@@ -200,7 +206,7 @@ export default function EmployeeTimelineView({
                 key={event.id}
                 event={{
                   id: event.id,
-                  type: mapEventType(event.event_type),
+                  type: mapEventType(event),
                   title: event.title,
                   description: event.description || '',
                   date: event.event_date || event.created_at || new Date().toISOString(),

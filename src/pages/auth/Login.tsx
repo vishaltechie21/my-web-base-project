@@ -3,6 +3,7 @@ import { useState, useRef } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../../components/layout/auth-context'
 import { supabase } from '../../../supabase/lib/supabase'
+import { validatePasswordLength, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
 
 export default function Login() {
   const { signInWithPassword } = useAuth()
@@ -15,6 +16,7 @@ export default function Login() {
   const [userExists, setUserExists] = useState<boolean | null>(null)
   const [emailFocused, setEmailFocused] = useState(false)
   const [passwordFocused, setPasswordFocused] = useState(false)
+  const [passwordError, setPasswordError] = useState<string | null>(null)
   const passwordInputRef = useRef<HTMLInputElement | null>(null)
 
   // Debounced checkUser
@@ -65,8 +67,9 @@ export default function Login() {
       return
     }
     // Small delay to ensure session event is dispatched and processed before navigation
+    // Navigate to root which will redirect to role-based dashboard
     setTimeout(() => {
-      navigate('/dashboard', { replace: true })
+      navigate('/', { replace: true })
     }, 100)
   }
 
@@ -78,13 +81,13 @@ export default function Login() {
           {/* Logo and Header */}
           <div className="mb-10">
             <div className="flex items-center mb-10">
-              <img src="/logo.png" alt="MaxPine CRM" className="w-16 h-16 object-contain mr-2" />
-              <span className="text-2xl font-bold text-neutral-900 leading-none"> MaxPine CRM</span>
+              <img src="/logo.png" alt="Maxpine CRM" className="w-16 h-16 object-contain mr-2" />
+              <span className="text-2xl font-bold text-neutral-900 leading-none"> Maxpine CRM</span>
             </div>
             
             
-            <h1 className="text-3xl font-bold text-neutral-900 mb-2">Sign in to MaxPine CRM</h1>
-            <p className="text-neutral-600 text-lg">to access MaxPine CRM</p>
+            <h1 className="text-3xl font-bold text-neutral-900 mb-2">Sign in to Maxpine CRM</h1>
+            <p className="text-neutral-600 text-lg">to access Maxpine CRM</p>
             
             <div className="mt-4 flex items-center space-x-2">
               <div className="w-12 h-1 bg-primary rounded-full"></div>
@@ -183,13 +186,22 @@ export default function Login() {
                   type={showPassword ? 'text' : 'password'}
                   autoComplete="current-password"
                   required
-                  className="w-full px-4 py-4 pr-12 border border-neutral-300 rounded-lg text-neutral-900 placeholder-transparent focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200"
                   placeholder="Password"
                   value={password}
-                  onChange={(e) => setPassword(e.target.value)}
+                  onChange={(e) => {
+                    const value = e.target.value
+                    setPassword(value)
+                    const error = validatePasswordLength(value)
+                    setPasswordError(error)
+                  }}
+                  minLength={MIN_PASSWORD_LENGTH}
+                  maxLength={MAX_PASSWORD_LENGTH}
                   onFocus={() => setPasswordFocused(true)}
                   onBlur={() => setPasswordFocused(false)}
                   ref={passwordInputRef}
+                  className={`w-full px-4 py-4 pr-12 border rounded-lg text-neutral-900 placeholder-transparent focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200 ${
+                    passwordError ? 'border-error focus:ring-error' : 'border-neutral-300'
+                  }`}
                 />
                 <label 
                   htmlFor="password"
@@ -201,6 +213,11 @@ export default function Login() {
                 >
                   Password
                 </label>
+                {passwordError && (
+                  <p className="mt-1 text-xs text-error absolute -bottom-5 left-0" role="alert">
+                    {passwordError}
+                  </p>
+                )}
                 
                 <button
                   type="button"
@@ -311,7 +328,7 @@ export default function Login() {
                     <div className="w-3 h-3 bg-warning rounded-full"></div>
                     <div className="w-3 h-3 bg-success rounded-full"></div>
                   </div>
-                  <div className="text-xs text-neutral-400 font-medium">MaxPine CRM </div>
+                  <div className="text-xs text-neutral-400 font-medium">Maxpine CRM </div>
                 </div>
                 
                 {/* Mock Dashboard Content */}
@@ -378,7 +395,7 @@ export default function Login() {
         {/* Enhanced Copyright */}
         <div className="absolute bottom-8 left-8 right-8 text-center">
           <p className="text-sm text-neutral-500 mb-2">
-            © 2025, MaxPine Media Pvt. Ltd. All Rights Reserved.
+            © 2025, Maxpine Technologies Pvt. Ltd. All Rights Reserved.
           </p>
         </div>
       </div>

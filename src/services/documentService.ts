@@ -6,7 +6,27 @@ export class DocumentService {
   constructor(private user: CrmUserProfile) {}
 
   /**
-   * Upload document to Supabase Storage and create metadata record
+   * Convert file to base64 string
+   */
+  private async fileToBase64(file: File): Promise<string> {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader()
+      reader.onload = () => {
+        if (typeof reader.result === 'string') {
+          // Remove data URL prefix (e.g., "data:image/png;base64,")
+          const base64 = reader.result.split(',')[1]
+          resolve(base64)
+        } else {
+          reject(new Error('Failed to convert file to base64'))
+        }
+      }
+      reader.onerror = () => reject(new Error('Error reading file'))
+      reader.readAsDataURL(file)
+    })
+  }
+
+  /**
+   * Upload document as base64 to database
    */
   async uploadDocument(
     userId: string,
@@ -24,49 +44,46 @@ export class DocumentService {
       if (this.user.role === 'agent' && this.user.id !== userId) {
         throw new Error('You can only upload documents for yourself')
       } else if (this.user.role === 'manager') {
-        // Manager can only upload for their team members
-        const { data: teamMember } = await supabase
-          .from('users')
-          .select('id')
-          .eq('id', userId)
-          .eq('parent_id', this.user.id)
-          .eq('role', 'agent')
-          .single()
-        
-        if (!teamMember) {
-          throw new Error('You can only upload documents for your team members')
+        // Manager can upload for themselves or their team members
+        if (this.user.id === userId) {
+          // Manager uploading for themselves - allow it
+        } else {
+          // Manager uploading for someone else - check if it's a team member
+          const { data: teamMember } = await supabase
+            .from('users')
+            .select('id')
+            .eq('id', userId)
+            .eq('parent_id', this.user.id)
+            .eq('role', 'agent')
+            .single()
+          
+          if (!teamMember) {
+            throw new Error('You can only upload documents for your team members')
+          }
         }
       }
 
-      // Generate unique file path
-      const fileExt = file.name.split('.').pop()
-      const fileName = `${userId}/${documentType}/${Date.now()}.${fileExt}`
-      const filePath = `hrms-documents/${fileName}`
-
-      // Upload to Supabase Storage
-      const { data: uploadData, error: uploadError } = await supabase.storage
-        .from('hrms-documents')
-        .upload(filePath, file, {
-          cacheControl: '3600',
-          upsert: false
-        })
-
-      if (uploadError) {
-        console.error('Error uploading file:', uploadError)
-        throw new Error(`Failed to upload document: ${uploadError.message}`)
+      // Validate file size (limit to 10MB for base64 storage)
+      const maxSize = 10 * 1024 * 1024 // 10MB
+      if (file.size > maxSize) {
+        throw new Error('File size exceeds 10MB limit. Please use a smaller file.')
       }
 
-      // Create document record
+      // Convert file to base64
+      const fileData = await this.fileToBase64(file)
+
+      // Create document record with base64 data
       const { data: document, error: dbError } = await supabase
         .from('hrms_documents')
         .insert({
           user_id: userId,
           document_type: documentType,
           title: metadata?.title || file.name,
-          file_path: filePath,
+          file_path: null, // Not using storage anymore
           file_name: file.name,
           file_size: file.size,
           mime_type: file.type,
+          file_data: fileData,
           uploaded_by: this.user.id,
           is_confidential: metadata?.is_confidential || false,
           expiry_date: metadata?.expiry_date || null,
@@ -76,8 +93,6 @@ export class DocumentService {
         .single()
 
       if (dbError) {
-        // Clean up uploaded file if DB insert fails
-        await supabase.storage.from('hrms-documents').remove([filePath])
         console.error('Error creating document record:', dbError)
         throw new Error(`Failed to create document record: ${dbError.message}`)
       }
@@ -103,9 +118,9 @@ export class DocumentService {
           throw new Error('You can only view your own documents')
         }
       } else if (this.user.role === 'manager') {
-        // Manager can only view documents for their team
+        // Manager can view documents for their team and themselves
         if (Array.isArray(userId)) {
-          // Check if all user IDs are in manager's team
+          // Check if all user IDs are in manager's team or are the manager themselves
           const { data: teamMembers } = await supabase
             .from('users')
             .select('id')
@@ -114,24 +129,67 @@ export class DocumentService {
             .in('id', userId)
           
           const teamMemberIds = teamMembers?.map(m => m.id) || []
-          const invalidIds = userId.filter(id => !teamMemberIds.includes(id))
+          // Allow manager's own ID
+          const allowedIds = [...teamMemberIds, this.user.id]
+          const invalidIds = userId.filter(id => !allowedIds.includes(id))
           if (invalidIds.length > 0) {
-            throw new Error('You can only view documents for your team members')
+            throw new Error('You can only view documents for your team members or yourself')
           }
         } else {
-          // Check if single user is in manager's team
-          const { data: teamMember } = await supabase
+          // Check if single user is in manager's team or is the manager themselves
+          if (userId === this.user.id) {
+            // Manager viewing their own documents - allowed
+          } else {
+            const { data: teamMember } = await supabase
+              .from('users')
+              .select('id')
+              .eq('id', userId)
+              .eq('parent_id', this.user.id)
+              .eq('role', 'agent')
+              .single()
+            
+            if (!teamMember) {
+              throw new Error('You can only view documents for your team members or yourself')
+            }
+          }
+        }
+      } else if (this.user.role === 'organization' || this.user.role === 'hr') {
+        // Organization and HR can view documents for their organization's employees
+        const organizationId = this.user.role === 'organization' ? this.user.id : this.user.organization_id
+        
+        if (!organizationId) {
+          throw new Error('Organization ID not found')
+        }
+
+        if (Array.isArray(userId)) {
+          // Verify all user IDs belong to the organization
+          const { data: orgUsers } = await supabase
+            .from('users')
+            .select('id')
+            .eq('organization_id', organizationId)
+            .in('id', userId)
+          
+          const orgUserIds = orgUsers?.map(u => u.id) || []
+          const invalidIds = userId.filter(id => !orgUserIds.includes(id))
+          if (invalidIds.length > 0) {
+            throw new Error('You can only view documents for your organization employees')
+          }
+        } else {
+          // Verify single user belongs to the organization
+          const { data: orgUser } = await supabase
             .from('users')
             .select('id')
             .eq('id', userId)
-            .eq('parent_id', this.user.id)
-            .eq('role', 'agent')
+            .eq('organization_id', organizationId)
             .single()
           
-          if (!teamMember) {
-            throw new Error('You can only view documents for your team members')
+          if (!orgUser) {
+            throw new Error('You can only view documents for your organization employees')
           }
         }
+      } else if (this.user.role === 'administrator') {
+        // Administrator can view all documents - no restrictions
+        // Allow access to any user IDs
       }
 
       let query = supabase
@@ -196,14 +254,16 @@ export class DocumentService {
         throw new Error('Managers cannot delete documents')
       }
 
-      // Delete from storage
-      const { error: storageError } = await supabase.storage
-        .from('hrms-documents')
-        .remove([document.file_path])
+      // Delete from storage if file_path exists (for backward compatibility)
+      if (document.file_path) {
+        const { error: storageError } = await supabase.storage
+          .from('hrms-documents')
+          .remove([document.file_path])
 
-      if (storageError) {
-        console.error('Error deleting file from storage:', storageError)
-        // Continue with DB deletion even if storage deletion fails
+        if (storageError) {
+          console.error('Error deleting file from storage:', storageError)
+          // Continue with DB deletion even if storage deletion fails
+        }
       }
 
       // Delete from database
@@ -223,9 +283,9 @@ export class DocumentService {
   }
 
   /**
-   * Get document download URL
+   * Get document data URL (for base64 documents)
    */
-  async getDocumentUrl(documentId: string): Promise<string> {
+  async getDocumentDataUrl(documentId: string): Promise<string> {
     try {
       // Get document
       const { data: document, error: fetchError } = await supabase
@@ -243,19 +303,28 @@ export class DocumentService {
         throw new Error('You do not have permission to access this document')
       }
 
-      // Get signed URL (valid for 1 hour)
-      const { data: urlData, error: urlError } = await supabase.storage
-        .from('hrms-documents')
-        .createSignedUrl(document.file_path, 3600)
-
-      if (urlError || !urlData) {
-        console.error('Error generating document URL:', urlError)
-        throw new Error('Failed to generate document URL')
+      // If document has base64 data, return data URL
+      if (document.file_data) {
+        return `data:${document.mime_type};base64,${document.file_data}`
       }
 
-      return urlData.signedUrl
+      // Fallback to storage URL if file_path exists (for backward compatibility)
+      if (document.file_path) {
+        const { data: urlData, error: urlError } = await supabase.storage
+          .from('hrms-documents')
+          .createSignedUrl(document.file_path, 3600)
+
+        if (urlError || !urlData) {
+          console.error('Error generating document URL:', urlError)
+          throw new Error('Failed to generate document URL')
+        }
+
+        return urlData.signedUrl
+      }
+
+      throw new Error('Document has no file data')
     } catch (error) {
-      console.error('Error in getDocumentUrl:', error)
+      console.error('Error in getDocumentDataUrl:', error)
       throw error
     }
   }
@@ -265,9 +334,16 @@ export class DocumentService {
    */
   async downloadDocument(documentId: string): Promise<Blob> {
     try {
-      const url = await this.getDocumentUrl(documentId)
+      const dataUrl = await this.getDocumentDataUrl(documentId)
 
-      const response = await fetch(url)
+      // If it's a data URL (base64), convert to blob
+      if (dataUrl.startsWith('data:')) {
+        const response = await fetch(dataUrl)
+        return await response.blob()
+      }
+
+      // Otherwise, fetch from URL
+      const response = await fetch(dataUrl)
       if (!response.ok) {
         throw new Error('Failed to download document')
       }

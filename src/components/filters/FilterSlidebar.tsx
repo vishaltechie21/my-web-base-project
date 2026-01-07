@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef } from 'react'
+import React, { useState, useEffect, useRef, forwardRef, useImperativeHandle } from 'react'
 import { supabase } from '../../../supabase/lib/supabase'
 import { NumberInput } from '../NumberInput'
 import { formatDate } from '../../utils/dateFormat'
@@ -15,12 +15,18 @@ export interface FieldFilter {
   disableOperatorToggle?: boolean
 }
 
+
 export interface ZohoFilterData {
   fieldFilters: FieldFilter[]
 }
 
+export interface ZohoStyleFilterPanelHandle {
+  syncDealStageFilter: (stage: string) => void
+  syncLeadSourceFilter: (source: string) => void
+}
+
 interface ZohoStyleFilterPanelProps {
-  entityType: 'leads' | 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed' | 'activities' | 'activities-closed' | 'deals' | 'deals-won' | 'deals-lost' | 'deals-reopen' | 'inventory' | 'attendance' | 'documents' | 'employees'
+  entityType: 'leads' | 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed' | 'activities' | 'activities-closed' | 'deals' | 'deals-won' | 'deals-lost' | 'deals-reopen' | 'inventory' | 'attendance' | 'documents' | 'employees' | 'teams'
   userRole: string
   userId: string
   organizationId?: string
@@ -34,7 +40,7 @@ interface ZohoStyleFilterPanelProps {
   onInventoryScopeChange?: (scope: 'grid' | 'list') => void
 }
 
-export default function ZohoStyleFilterPanel({
+const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFilterPanelProps>(({
   entityType,
   userRole,
   userId,
@@ -46,8 +52,8 @@ export default function ZohoStyleFilterPanel({
   isCollapsed = false,
   onClose,
   inventoryScope = 'grid',
-  onInventoryScopeChange
-}: ZohoStyleFilterPanelProps) {
+  onInventoryScopeChange,
+}, ref) => {
   const [searchTerm, setSearchTerm] = useState('')
   const [organizations, setOrganizations] = useState<Array<{ id: string, name: string }>>([])
   const [agents, setAgents] = useState<Array<{ id: string, name: string, manager_id: string, manager_name: string }>>([])
@@ -91,14 +97,15 @@ export default function ZohoStyleFilterPanel({
   }
 
   // Normalize entity type for filter logic (variant types use same filters as their base types)
-  const normalizedEntityType = entityType === 'deals-won' || entityType === 'deals-lost' || entityType === 'deals-reopen'
-    ? 'deals' 
-    : entityType === 'activities-closed' 
-    ? 'activities' 
-    : entityType === 'calls-all' || entityType === 'calls-missed' || entityType === 'calls-completed'
-    ? 'calls'
-    : entityType
-
+  const normalizedEntityType: ZohoStyleFilterPanelProps['entityType'] =
+    entityType === 'deals-won' || entityType === 'deals-lost' || entityType === 'deals-reopen'
+      ? 'deals'
+      : entityType === 'activities-closed'
+        ? 'activities'
+        : entityType === 'calls-all' || entityType === 'calls-missed' || entityType === 'calls-completed'
+          ? 'calls'
+          : entityType
+const isTeamsEntity = normalizedEntityType === 'teams'
   // Function to merge saved filters with new filter structure
   const mergeSavedFilters = (newFilters: FieldFilter[]): FieldFilter[] => {
     const savedFilters = localStorage.getItem(filterStorageKey)
@@ -126,8 +133,8 @@ export default function ZohoStyleFilterPanel({
               ? newFilter.operator
               : (savedFilter.operator || newFilter.operator),
             // Update options if they're different (for dynamic options like agents, organizations)
-            options: newFilter.options && newFilter.options.length > 0 
-              ? newFilter.options 
+            options: newFilter.options && newFilter.options.length > 0
+              ? newFilter.options
               : savedFilter.options || newFilter.options
           }
         }
@@ -311,7 +318,7 @@ export default function ZohoStyleFilterPanel({
 
   // Fetch employees for attendance, documents, and employees pages
   useEffect(() => {
-    if ((normalizedEntityType === 'attendance' || normalizedEntityType === 'documents' || normalizedEntityType === 'employees') && organizationId) {
+    if ((normalizedEntityType === 'attendance' || normalizedEntityType === 'documents' || normalizedEntityType === 'employees' || normalizedEntityType === 'teams') && organizationId) {
       const fetchEmployees = async () => {
         try {
           let query = supabase
@@ -521,12 +528,12 @@ export default function ZohoStyleFilterPanel({
         const soldToSet = new Set<string>()
         const holdBySet = new Set<string>()
 
-        ;(data || []).forEach(item => {
-          if (item.plot_size) sizeSet.add(item.plot_size)
-          if (item.sold_by) soldBySet.add(item.sold_by)
-          if (item.sold_to) soldToSet.add(item.sold_to)
-          if (item.hold_by) holdBySet.add(item.hold_by)
-        })
+          ; (data || []).forEach(item => {
+            if (item.plot_size) sizeSet.add(item.plot_size)
+            if (item.sold_by) soldBySet.add(item.sold_by)
+            if (item.sold_to) soldToSet.add(item.sold_to)
+            if (item.hold_by) holdBySet.add(item.hold_by)
+          })
 
         const sortStrings = (values: Set<string>) => Array.from(values).sort((a, b) => a.localeCompare(b))
 
@@ -590,7 +597,7 @@ export default function ZohoStyleFilterPanel({
           type: 'multiselect',
           operator: 'include',
           value: [],
-          options: ['Website', 'Google', 'Meta', 'Chat', 'Import Lead', 'IVR Incoming'],
+          options: ['Website', 'Google', 'Meta', 'Manual Entry', 'Excel Import', 'Tata Tale', 'Housing.com'],
           active: false
         },
         {
@@ -600,6 +607,16 @@ export default function ZohoStyleFilterPanel({
           type: 'text',
           operator: 'include',
           value: '',
+          active: false
+        },
+        {
+          id: 'assignment_status',
+          field: 'assignment_status',
+          label: 'Assign / Unassign',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['Assigned', 'Unassigned'],
           active: false
         },
         {
@@ -712,6 +729,46 @@ export default function ZohoStyleFilterPanel({
       }
 
       return baseFilters
+    } else if (normalizedEntityType === 'teams') {
+      return [
+        {
+          id: 'name',
+          field: 'name',
+          label: 'Name',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'email',
+          field: 'email',
+          label: 'Email',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'phone',
+          field: 'phone',
+          label: 'Phone',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'status',
+          field: 'status',
+          label: 'Status',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['active', 'suspended'],
+          active: false
+        }
+      ]
     } else if (normalizedEntityType === 'calls') {
       return [
         {
@@ -1041,14 +1098,14 @@ export default function ZohoStyleFilterPanel({
     } else if (normalizedEntityType === 'inventory') {
       const filters: FieldFilter[] = [
         {
-        id: 'plot_status',
-        field: 'status',
-        label: 'Unit Status',
-        type: 'multiselect',
-        operator: 'include',
-        value: [],
-        options: ['Available', 'Hold', 'Strong Hold', 'Sold'],
-        active: false
+          id: 'plot_status',
+          field: 'status',
+          label: 'Unit Status',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['Available', 'Hold', 'Strong Hold', 'Sold', 'Registry'],
+          active: false
         },
         {
           id: 'plot_size',
@@ -1088,6 +1145,15 @@ export default function ZohoStyleFilterPanel({
           operator: 'include',
           value: [],
           options: holdByOptions,
+          active: false
+        },
+        {
+          id: 'unit_description',
+          field: 'unit_description',
+          label: 'Description',
+          type: 'text',
+          operator: 'include',
+          value: '',
           active: false
         }
       ]
@@ -1169,12 +1235,12 @@ export default function ZohoStyleFilterPanel({
         }
       ]
       return filters
-    } else if (normalizedEntityType === 'employees') {
+    } else if (normalizedEntityType === 'employees' || normalizedEntityType === 'teams') {
       const filters: FieldFilter[] = [
         {
           id: 'id',
           field: 'id',
-          label: 'Employee',
+         label: isTeamsEntity ? 'Team Member' : 'Employee',
           type: 'multiselect',
           operator: 'include',
           value: [],
@@ -1225,7 +1291,6 @@ export default function ZohoStyleFilterPanel({
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [organizations, userRole, normalizedEntityType])
 
   // Update fieldFilters when agents or managers are loaded for organization users
@@ -1235,7 +1300,6 @@ export default function ZohoStyleFilterPanel({
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agents, managers, userRole, normalizedEntityType])
 
   // Update fieldFilters when agents are loaded for manager users
@@ -1245,7 +1309,6 @@ export default function ZohoStyleFilterPanel({
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agents, userRole, normalizedEntityType])
 
   // Update fieldFilters when subsources or formNames are loaded
@@ -1255,7 +1318,6 @@ export default function ZohoStyleFilterPanel({
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [subsources, formNames, normalizedEntityType])
 
   // Update fieldFilters when agents are loaded for calls
@@ -1267,7 +1329,6 @@ export default function ZohoStyleFilterPanel({
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [agents, entityType])
 
   // Update filters when inventory-specific data loads
@@ -1288,13 +1349,46 @@ export default function ZohoStyleFilterPanel({
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectBlocks, plotSizes, normalizedEntityType])
 
   // Filter search results
   const filteredFieldFilters = fieldFilters.filter(filter =>
     filter.label.toLowerCase().includes(searchTerm.toLowerCase())
   )
+
+  // Expose methods via ref
+  useImperativeHandle(ref, () => ({
+    syncDealStageFilter: (stage: string) => {
+      setFieldFilters(prev =>
+        prev.map(filter => {
+          if (filter.id === 'deal_stage') {
+            const value = stage === 'all' ? [] : [stage]
+            return {
+              ...filter,
+              value,
+              active: value.length > 0
+            }
+          }
+          return filter
+        })
+      )
+    },
+    syncLeadSourceFilter: (source: string) => {
+      setFieldFilters(prev =>
+        prev.map(filter => {
+          if (filter.id === 'lead_source') {
+            const value = source === 'all' ? [] : [source]
+            return {
+              ...filter,
+              value,
+              active: value.length > 0
+            }
+          }
+          return filter
+        })
+      )
+    }
+  }))
 
   // Update field filter
   const updateFieldFilter = (filterId: string, updates: Partial<FieldFilter>) => {
@@ -1539,7 +1633,7 @@ export default function ZohoStyleFilterPanel({
     }
 
     onClearFilters()
-    
+
     // Close the sidebar when resetting filters
     if (onClose) {
       onClose()
@@ -1552,7 +1646,7 @@ export default function ZohoStyleFilterPanel({
 
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as HTMLElement
-      
+
       // Check if click is on the filter toggle button or its children
       let element = target
       while (element) {
@@ -1561,12 +1655,12 @@ export default function ZohoStyleFilterPanel({
         }
         element = element.parentElement as HTMLElement
       }
-      
+
       // Check if click is inside the sidebar component
       if (sidebarRef.current && sidebarRef.current.contains(target as Node)) {
         return
       }
-      
+
       // Check if click is inside the wrapper div (parent of sidebar)
       // The wrapper div is a sibling of the main content, so we need to check parent elements
       element = target
@@ -1580,7 +1674,7 @@ export default function ZohoStyleFilterPanel({
         }
         element = element.parentElement as HTMLElement
       }
-      
+
       // Click is outside both the sidebar and its wrapper, so close it
       onClose()
     }
@@ -1631,9 +1725,9 @@ export default function ZohoStyleFilterPanel({
   }
 
   return (
-    <div ref={sidebarRef} className="h-full flex flex-col bg-background-secondary shadow-sm">
+    <div ref={sidebarRef} className="flex flex-col bg-background-secondary shadow-sm max-h-screen">
       {/* Header */}
-      <div className="p-4 border-b border-neutral-200">
+      <div className="p-4 border-b border-neutral-200 flex-shrink-0">
         <div className="flex items-center justify-between mb-3">
           <h2 className="text-lg font-bold text-neutral-800 flex items-center">
             <i className="fas fa-filter text-primary mr-2"></i>
@@ -1662,7 +1756,7 @@ export default function ZohoStyleFilterPanel({
       </div>
 
       {/* Scrollable Filter Content */}
-      <div className="flex-1 overflow-y-auto">
+      <div className="overflow-y-auto" style={{ maxHeight: 'calc(100vh - 350px)' }}>
         {filteredFieldFilters.length === 0 ? (
           <div className="px-4 py-12 text-center">
             <i className="fas fa-search text-neutral-300 text-3xl mb-3"></i>
@@ -1684,9 +1778,8 @@ export default function ZohoStyleFilterPanel({
                 <div className="inline-flex rounded-lg border border-neutral-200 overflow-hidden">
                   <button
                     type="button"
-                    className={`px-4 py-2 text-xs font-semibold transition-colors duration-200 ${
-                      blockScopeMode === 'all' ? 'bg-primary text-white' : 'text-neutral-600 hover:bg-neutral-100'
-                    }`}
+                    className={`px-4 py-2 text-xs font-semibold transition-colors duration-200 ${blockScopeMode === 'all' ? 'bg-primary text-white' : 'text-neutral-600 hover:bg-neutral-100'
+                      }`}
                     onClick={() => handleBlockScopeChange('all')}
                   >
                     <i className="fas fa-layer-group mr-2"></i>
@@ -1694,9 +1787,8 @@ export default function ZohoStyleFilterPanel({
                   </button>
                   <button
                     type="button"
-                    className={`px-4 py-2 text-xs font-semibold transition-colors duration-200 ${
-                      blockScopeMode === 'specific' ? 'bg-primary text-white' : 'text-neutral-600 hover:bg-neutral-100'
-                    }`}
+                    className={`px-4 py-2 text-xs font-semibold transition-colors duration-200 ${blockScopeMode === 'specific' ? 'bg-primary text-white' : 'text-neutral-600 hover:bg-neutral-100'
+                      }`}
                     onClick={() => handleBlockScopeChange('specific')}
                   >
                     <i className="fas fa-th-large mr-2"></i>
@@ -1944,7 +2036,7 @@ export default function ZohoStyleFilterPanel({
       </div>
 
       {/* Footer Actions */}
-      <div className="p-4 border-t border-neutral-200 bg-background-secondary space-y-2">
+      <div className="p-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0">
         {activeFiltersCount > 0 && (
           <div className="bg-info/10 border border-info/20 rounded-lg p-2 mb-2">
             <div className="flex items-center justify-between text-xs">
@@ -1973,7 +2065,7 @@ export default function ZohoStyleFilterPanel({
 
         <button
           onClick={handleClearAllFilters}
-          className="w-full bg-neutral-100 text-neutral-700 py-2 rounded-lg font-medium hover:bg-neutral-200 transition-colors duration-200 flex items-center justify-center text-sm"
+          className="w-full bg-neutral-100 text-neutral-700 py-2 rounded-lg font-medium hover:bg-neutral-200 transition-colors duration-200 flex items-center justify-center text-sm mt-1"
         >
           <i className="fas fa-redo mr-2"></i>
           Reset All Filters
@@ -1981,4 +2073,8 @@ export default function ZohoStyleFilterPanel({
       </div>
     </div>
   )
-}
+})
+
+ZohoStyleFilterPanel.displayName = 'ZohoStyleFilterPanel'
+
+export default ZohoStyleFilterPanel

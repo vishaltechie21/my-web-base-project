@@ -1,6 +1,6 @@
 # FCM Push Notification System Documentation
 
-This document provides complete information about the FCM (Firebase Cloud Messaging) push notification system implemented in RushClick CRM.
+This document provides complete information about the FCM (Firebase Cloud Messaging) push notification system implemented in Maxpine CRM.
 
 ## 🎯 System Overview
 

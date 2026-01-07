@@ -1,4 +1,4 @@
-// HRMS TypeScript types for RushClick CRM
+// HRMS TypeScript types for Maxpine CRM
 
 // Employee Profile Extensions
 export interface EmployeeProfile {
@@ -115,6 +115,27 @@ export interface LeaveCalendarDay {
   leave_requests: LeaveRequest[]
   is_holiday?: boolean
   holiday_name?: string
+}
+
+export interface Holiday {
+  id: string
+  organization_id: string
+  name: string
+  date: string // date
+  description: string | null
+  is_recurring: boolean
+  created_by: string
+  created_at: string
+  updated_at: string
+  // Joined data
+  created_by_user?: { id: string; name: string; email: string }
+}
+
+export interface CreateHolidayData {
+  name: string
+  date: string
+  description?: string
+  is_recurring?: boolean
 }
 
 // Performance Management
@@ -245,10 +266,11 @@ export interface HRMSDocument {
   user_id: string
   document_type: DocumentType
   title: string
-  file_path: string
+  file_path: string | null // Optional if file_data is used
   file_name: string
   file_size: number
   mime_type: string
+  file_data: string | null // Base64 encoded file data
   uploaded_by: string
   is_confidential: boolean
   expiry_date: string | null // date
@@ -287,6 +309,26 @@ export interface OnboardingChecklist {
   updated_at: string
 }
 
+export interface OnboardingUserInfo {
+  id: string
+  name: string
+  email: string
+  phone?: string | null
+  department?: string | null
+  designation?: string | null
+  role?: string | null
+  profile_type?: ProfileType | null
+  date_of_joining?: string | null
+  resume_path?: string | null
+  source?: OnboardingSource | null
+}
+
+export interface OnboardingAssignedHr {
+  id: string
+  name: string
+  email: string
+}
+
 export interface EmployeeOnboarding {
   id: string
   user_id: string
@@ -295,13 +337,13 @@ export interface EmployeeOnboarding {
   started_at: string
   completed_at: string | null
   assigned_hr_id: string
-  progress: Record<string, { completed: boolean; completed_at?: string; completed_by?: string }>
+  progress: Record<string, { completed: boolean; completed_at?: string | null; completed_by?: string | null }>
   created_at: string
   updated_at: string
   // Joined data
   checklist_template?: OnboardingChecklist
-  user?: { id: string; name: string; email: string }
-  assigned_hr?: { id: string; name: string; email: string }
+  user?: OnboardingUserInfo
+  assigned_hr?: OnboardingAssignedHr
 }
 
 export interface OffboardingChecklist {
@@ -324,16 +366,78 @@ export interface EmployeeOffboarding {
   started_at: string
   completed_at: string | null
   assigned_hr_id: string
-  progress: Record<string, { completed: boolean; completed_at?: string; completed_by?: string }>
+  progress: Record<string, { completed: boolean; completed_at?: string | null; completed_by?: string | null }>
   created_at: string
   updated_at: string
   // Joined data
   checklist_template?: OffboardingChecklist
   user?: { id: string; name: string; email: string }
-  assigned_hr?: { id: string; name: string; email: string }
+  assigned_hr?: { id: string; name: string; email: string } | null
 }
 
-export type OnboardingStatus = 'pending' | 'in_progress' | 'completed'
+export type OnboardingStatus = 'pending' | 'in_progress' | 'completed' | 'rejected'
+
+export type OnboardingSource = 'walk-in' | 'referral' | 'portal'
+
+export type ProfileType = 'site_manager' | 'engineer' | 'accountant' | 'receptionist' | 'it'
+
+export interface CreateOnboardingData {
+  name: string
+  email: string
+  phone?: string
+  resume?: File
+  department: string
+  employment_type: EmploymentType
+  salary?: number
+  hr_manager_id: string
+  reporting_manager_id?: string
+  date_of_joining: string
+   date_of_birth?: string
+  address?: string
+  aadhaar?: string
+  pan?: string
+  bank_account?: string
+  bank_ifsc?: string
+  emergency_contact_name?: string
+  emergency_contact_phone?: string
+  emergency_contact_relation?: string
+  source?: OnboardingSource
+  role?: 'agent' | 'manager' | 'other'
+  profile_type?: ProfileType
+}
+
+export interface OnboardingDashboardStats {
+  total: number
+  pending: number
+  in_progress: number
+  completed: number
+  rejected: number
+}
+
+export interface OnboardingListItem extends EmployeeOnboarding {
+  employee_name?: string
+  employee_email?: string
+  employee_phone?: string
+  department?: string
+  designation?: string
+  date_of_joining?: string
+}
+
+export interface OffboardingListItem extends EmployeeOffboarding {
+  user?: {
+    id: string
+    name: string
+    email: string
+    department?: string | null
+    designation?: string | null
+    organization_id?: string | null
+  }
+  assigned_hr?: {
+    id: string
+    name: string
+    email: string
+  } | null
+}
 
 // Payroll Integration
 export interface PayrollConfig {
