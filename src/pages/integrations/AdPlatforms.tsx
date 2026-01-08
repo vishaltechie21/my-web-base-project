@@ -285,35 +285,7 @@ export default function AdPlatforms() {
   };
 
   const handleLinkMetaAds = () => {
-    setSelectedPlatform({
-      name: 'Meta Ads',
-      icon: 'meta-ads-logo',
-      handler: async () => {
-        setIsLinking(true);
-        setLinkingPlatform('meta_ads');
-        setError(null);
-
-        try {
-          if (!import.meta.env.VITE_META_ADS_CLIENT_ID) {
-            throw new Error('Meta Ads API is not configured. Please contact your administrator.');
-          }
-
-          // ✅ Pass organization_id to backend OAuth flow
-          const organizationId = user?.role === 'organization' ? user.id : user?.organization_id;
-          if (!organizationId) {
-            throw new Error('Organization ID not found');
-          }
-
-          const authUrl = metaAdsAPI.generateAuthUrl(organizationId);
-          window.location.href = authUrl;
-        } catch (err) {
-          setError(err instanceof Error ? err.message : 'Failed to initiate Meta Ads connection');
-          setIsLinking(false);
-          setLinkingPlatform(null);
-        }
-      }
-    });
-    setShowRuleModal(true);
+    navigate('/integrations/meta-ads/manual');
   };
 
   const handleLinkLinkedInAds = () => {
@@ -1007,6 +979,7 @@ export default function AdPlatforms() {
           } : null}
         />
       )}
+
     </div>
   );
 }

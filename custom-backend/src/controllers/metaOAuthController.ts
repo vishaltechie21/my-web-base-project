@@ -263,7 +263,7 @@ export const verifyTokenPermissions = async (req: Request, res: Response) => {
 
 export const saveManualConfig = async (req: Request, res: Response) => {
     try {
-        const { organization_id, page_id, page_token, page_name } = req.body;
+        const { organization_id, page_id, page_token, page_name, user_id } = req.body;
 
         if (!organization_id || !page_id || !page_token) {
             return res.status(400).json({
@@ -306,6 +306,41 @@ export const saveManualConfig = async (req: Request, res: Response) => {
                 .single();
             if (error) throw error;
             dbConfig = data;
+        }
+
+        // ✅ ALSO Save to ad_accounts for Frontend UI Display
+        if (user_id) {
+            const { data: existingAdAccount } = await supabase
+                .from('ad_accounts')
+                .select('id')
+                .eq('user_id', user_id)
+                .eq('platform', 'meta_ads')
+                .eq('account_id', page_id)
+                .maybeSingle();
+
+            const adAccountPayload = {
+                user_id,
+                platform: 'meta_ads',
+                account_id: page_id,
+                account_name: page_name || `Page ${page_id}`,
+                access_token: page_token,
+                is_active: true,
+                created_at: new Date().toISOString(),
+                last_sync_at: new Date().toISOString()
+            };
+
+            if (existingAdAccount) {
+                await supabase
+                    .from('ad_accounts')
+                    .update(adAccountPayload)
+                    .eq('id', existingAdAccount.id);
+            } else {
+                await supabase
+                    .from('ad_accounts')
+                    .insert(adAccountPayload);
+            }
+
+            console.log('✅ Also saved manual config to ad_accounts for UI');
         }
 
         return res.json({

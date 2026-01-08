@@ -520,8 +520,8 @@ export default function PlatformConfigModal({
   const platformIcon = platformName === 'Housing.com'
     ? 'housing-logo'
     : platformName === '99acres'
-    ? '99acres-logo'
-    : 'fas fa-building';
+      ? '99acres-logo'
+      : 'fas fa-building';
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[1050] p-4">
@@ -836,7 +836,7 @@ export default function PlatformConfigModal({
               ) : (
                 <>
                   <i className="fas fa-save mr-2"></i>
-                  Save Configuration
+                  Sync Forms
                 </>
               )}
             </button>
