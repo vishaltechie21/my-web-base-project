@@ -534,10 +534,12 @@ export default function PlotDetailsModal({
       }
     }
 
-    // Validate price (mandatory)
-    const priceError = validatePrice(formData.price, true)
-    if (priceError) {
-      newErrors.price = priceError
+    // Validate price (mandatory for non-organization managers)
+    if (profile?.role !== 'organization') {
+      const priceError = validatePrice(formData.price, true)
+      if (priceError) {
+        newErrors.price = priceError
+      }
     }
 
     // Validate dimensions and plot size (only if unit size is NOT "gaj")
@@ -1530,48 +1532,50 @@ export default function PlotDetailsModal({
                 )}
               </div>
             </div>
-            <div>
-              <label className="block text-sm font-medium text-neutral-600 mb-1">
-                Price <span className="text-error">*</span>
-              </label>
-              <div className="relative">
-                <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-600 font-medium">
-                  ₹
-                </span>
-                <NumberInput
-                  value={formData.price}
-                  onChange={(e) => updateField('price', e.target.value)}
-                  onBlur={(e) => {
-                    const error = validatePrice(e.target.value, true)
-                    if (error) {
-                      setErrors(prev => ({ ...prev, price: error }))
-                    } else if (errors.price) {
-                      setErrors(prev => ({ ...prev, price: undefined }))
-                    }
-                  }}
-                  className={`w-full pl-8 pr-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.price
-                    ? 'border-error focus:ring-error'
-                    : 'border-neutral-300 focus:ring-success'
-                    } ${isGeneralReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
-                  placeholder="0.00"
-                  min="0"
-                  step="0.01"
-                  required
-                  disabled={submitting || isGeneralReadOnly}
-                />
+            {profile?.role !== 'organization' && (
+              <div>
+                <label className="block text-sm font-medium text-neutral-600 mb-1">
+                  Price <span className="text-error">*</span>
+                </label>
+                <div className="relative">
+                  <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-600 font-medium">
+                    ₹
+                  </span>
+                  <NumberInput
+                    value={formData.price}
+                    onChange={(e) => updateField('price', e.target.value)}
+                    onBlur={(e) => {
+                      const error = validatePrice(e.target.value, true)
+                      if (error) {
+                        setErrors(prev => ({ ...prev, price: error }))
+                      } else if (errors.price) {
+                        setErrors(prev => ({ ...prev, price: undefined }))
+                      }
+                    }}
+                    className={`w-full pl-8 pr-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.price
+                      ? 'border-error focus:ring-error'
+                      : 'border-neutral-300 focus:ring-success'
+                      } ${isGeneralReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
+                    placeholder="0.00"
+                    min="0"
+                    step="0.01"
+                    required
+                    disabled={submitting || isGeneralReadOnly}
+                  />
+                </div>
+                {errors.price && (
+                  <p className="text-error text-xs mt-1">{errors.price}</p>
+                )}
+                {formData.price && !errors.price && (
+                  <p className="text-neutral-500 text-xs mt-1">
+                    {Number(formData.price).toLocaleString('en-IN', {
+                      minimumFractionDigits: 2,
+                      maximumFractionDigits: 2
+                    })}
+                  </p>
+                )}
               </div>
-              {errors.price && (
-                <p className="text-error text-xs mt-1">{errors.price}</p>
-              )}
-              {formData.price && !errors.price && (
-                <p className="text-neutral-500 text-xs mt-1">
-                  {Number(formData.price).toLocaleString('en-IN', {
-                    minimumFractionDigits: 2,
-                    maximumFractionDigits: 2
-                  })}
-                </p>
-              )}
-            </div>
+            )}
             {isEffectivelyReadOnly && (
               <div className="bg-warning-light border border-warning rounded-lg p-3">
                 <div className="flex items-center gap-2">

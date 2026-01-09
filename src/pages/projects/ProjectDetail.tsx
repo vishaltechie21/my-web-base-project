@@ -715,8 +715,8 @@ export default function ProjectDetail() {
   }, [project, profile, fetchProject])
 
   const getPlotTooltip = useCallback((plot: Plot | null): string => {
-    return getPlotTooltipContent(plot, quotationHoldInfoMap)
-  }, [quotationHoldInfoMap])
+    return getPlotTooltipContent(plot, quotationHoldInfoMap, profile?.role)
+  }, [quotationHoldInfoMap, profile?.role])
 
   const isPlotEditable = (plot: Plot | null): boolean => {
     if (profile?.role === 'administrator') return true
@@ -1142,9 +1142,10 @@ export default function ProjectDetail() {
                 onSelectEmptySlot={handleEmptySlotSelection}
                 blockNameMap={blockNameMap}
                 blocks={project.blocks}
-                getPlotTooltipContent={getPlotTooltip}
-                isPlotEditable={isPlotEditable}
-              />
+          getPlotTooltipContent={getPlotTooltip}
+          isPlotEditable={isPlotEditable}
+          userRole={profile?.role}
+        />
             </>
           )}
         </div>
