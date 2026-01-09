@@ -12,6 +12,7 @@ type InventoryListViewProps = {
   blocks?: Array<{ id: string; name: string; grid_rows: number; grid_cols: number; number_of_plots: number }>
   getPlotTooltipContent?: (plot: Plot | null) => string
   isPlotEditable?: (plot: Plot | null) => boolean
+  userRole?: string
 }
 
 /**
@@ -25,7 +26,8 @@ const InventoryListView = memo(function InventoryListView({
   blockNameMap,
   blocks,
   getPlotTooltipContent,
-  isPlotEditable
+  isPlotEditable,
+  userRole
 }: InventoryListViewProps) {
   const hasPlots = plots.length > 0
   const normalizedBlocks = blocks ?? []
@@ -242,7 +244,9 @@ const InventoryListView = memo(function InventoryListView({
                         </span>
                       </td>
                       <td className="py-3 pr-4 text-neutral-700">{plot.plot_size || '—'}</td>
-                      <td className="py-3 pr-4 text-neutral-700">{formatCurrency(plot.price)}</td>
+                      <td className="py-3 pr-4 text-neutral-700">
+                        {userRole === 'organization' ? '—' : formatCurrency(plot.price)}
+                      </td>
                       <td className="py-3 pr-4 text-neutral-700">
                         {plot.sold_to || plot.hold_by || '—'}
                       </td>
