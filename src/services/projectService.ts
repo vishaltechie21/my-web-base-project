@@ -17,6 +17,7 @@ import type {
 import { unitTimelineService } from './unitTimelineService'
 import { timelineService } from './timelineService'
 import { unitReleaseRequestService } from './unitReleaseRequestService'
+import { NotificationService } from './notificationService'
 
 type TimelineChangeType = 'status' | 'hold_released' | 'hold_assigned' | 'hold_reassigned' | 'price' | 'sold' | 'other'
 type TimelineChangeData = Record<string, Json | undefined>
@@ -1355,6 +1356,25 @@ export class ProjectService {
       if (updatePayload.status === 'sold' || updatePayload.status === 'registry') {
         updatePayload.hold_by = null
         updatePayload.hold_valid_till = null
+      } else if (updatePayload.status === 'strong_hold') {
+        // For strong hold, ensure only the verified winner remains in hold_by
+        try {
+          const currentHoldBy = updatePayload.hold_by || plot.hold_by
+          const holdByStr = typeof currentHoldBy === 'string' ? currentHoldBy : JSON.stringify(currentHoldBy)
+
+          if (holdByStr && holdByStr.trim().startsWith('[')) {
+            const holdEntries = JSON.parse(holdByStr) as HoldEntry[]
+            const verifiedEntry = holdEntries.find(h => h.otp_verified === true)
+            if (verifiedEntry) {
+              updatePayload.hold_by = JSON.stringify([verifiedEntry])
+              if (verifiedEntry.till) {
+                updatePayload.hold_valid_till = verifiedEntry.till
+              }
+            }
+          }
+        } catch (e) {
+          console.error('Error filtering hold_by for strong hold update:', e)
+        }
       }
 
       const { data: plotData, error } = await supabase
@@ -1373,72 +1393,148 @@ export class ProjectService {
         throw new Error('Failed to update plot')
       }
 
-      // If unit is sold or registered, update other holders' leads to 'Site Visit'
-      const isSoldStatus = (data.status === 'sold' || data.status === 'registry') && previousStatus !== 'sold' && previousStatus !== 'registry'
-      if (isSoldStatus && previousHoldBy) {
+      // If unit is sold, registered, or put on strong hold, update other holders' leads to 'Site Visit'
+      const isSoldOrRegistryStatus = (data.status === 'sold' || data.status === 'registry') && previousStatus !== 'sold' && previousStatus !== 'registry'
+      const isStrongHoldStatus = data.status === 'strong_hold' && previousStatus !== 'strong_hold'
+      const isTransitionToExclusive = isSoldOrRegistryStatus || isStrongHoldStatus
+
+      if (isTransitionToExclusive && previousHoldBy) {
         // Parse holdBy to get lead IDs
         let holdEntries: any[] = []
         try {
           const holdByStr = typeof previousHoldBy === 'string' ? previousHoldBy : JSON.stringify(previousHoldBy)
           if (holdByStr.trim().startsWith('[')) {
             holdEntries = JSON.parse(holdByStr)
-          } else if (typeof previousHoldBy === 'string') {
-            // Legacy comma separated - no lead IDs
-            holdEntries = []
-          } else if (Array.isArray(previousHoldBy)) {
-            // Array of names? No lead IDs
-            holdEntries = []
           }
         } catch (e) {
           console.error('Error parsing hold_by for lead stage update:', e)
         }
 
-        const leadIds = holdEntries
+        // Identify the winner (for Strong Hold, it's the one who just got it; for Sold, everyone is a loser)
+        let winningLeadId: string | null = null
+        if (isStrongHoldStatus && data.hold_by) {
+          try {
+            const newHoldByStr = typeof data.hold_by === 'string' ? data.hold_by : JSON.stringify(data.hold_by)
+            if (newHoldByStr.trim().startsWith('[')) {
+              const newHoldEntries = JSON.parse(newHoldByStr) as HoldEntry[]
+              const verified = newHoldEntries.find(h => h.otp_verified === true)
+              if (verified) winningLeadId = verified.lead_id || null
+            }
+          } catch (e) {
+            console.error('Error parsing new hold_by for winner identification:', e)
+          }
+        }
+
+        // If we still don't have a winner from the payload, check the database (plotData)
+        if (isStrongHoldStatus && !winningLeadId && plotData.hold_by) {
+          try {
+            const plotHoldByStr = typeof plotData.hold_by === 'string' ? plotData.hold_by : JSON.stringify(plotData.hold_by)
+            if (plotHoldByStr.trim().startsWith('[')) {
+              const plotHoldEntries = JSON.parse(plotHoldByStr) as HoldEntry[]
+              const verified = plotHoldEntries.find(h => h.otp_verified === true)
+              if (verified) winningLeadId = verified.lead_id || null
+            }
+          } catch (e) { }
+        }
+
+        const losers = holdEntries
+          .filter(h => {
+            const leadId = typeof h === 'object' ? (h.lead_id || h.leadId) : null
+            return leadId && leadId !== exclude_lead_id && leadId !== winningLeadId
+          })
+
+        const leadIds = losers
           .map(h => typeof h === 'object' ? (h.lead_id || h.leadId) : null)
-          .filter(Boolean)
-          .filter(id => id !== exclude_lead_id) as string[]
+          .filter(Boolean) as string[]
 
         if (leadIds.length > 0) {
-          // Update leads to 'Site Visit' stage
+          // Update leads to 'Site Visit' stage and clear unit associations
           const { error: leadsError } = await supabase
             .from('leads')
             .update({
               deal_stage: 'Site Visit',
               plot_id: null,
               primary_plot_id: null,
-              plot_ids: [],
+              plot_ids: [], // Clear all plot associations for better visibility management
               updated_at: new Date().toISOString()
             })
             .in('id', leadIds)
-            .neq('deal_stage', 'Closed Won') // Safety check
-            .neq('deal_stage', 'Closed Lost') // Safety check
+            .neq('deal_stage', 'Closed Won')
+            .neq('deal_stage', 'Closed Lost')
 
           if (leadsError) {
-            console.error('Error updating holder leads to Site Visit:', leadsError)
+            console.error('Error updating loser leads to Site Visit:', leadsError)
           } else {
-            // Create timeline events for each lead
-            for (const leadId of leadIds) {
+            // Create timeline events and send notifications for losers
+            for (const loser of losers) {
+              const leadId = loser.lead_id || loser.leadId
+              const agentId = loser.agent_id || loser.agentId
+
               try {
+                // Determine reason for loss
+                const lossReason = isStrongHoldStatus ? 'another customer put unit on Strong Hold' : 'unit was sold to another customer'
+                const lossTitle = isStrongHoldStatus ? 'Unit Put on Strong Hold by Another' : 'Unit Sold to Someone Else'
+
                 await timelineService.createTimelineEvent({
                   lead_id: leadId,
                   event_type: 'status_change',
                   event_subtype: 'status_updated',
-                  title: 'Unit Sold to Someone Else',
-                  description: `Deal stage changed to Site Visit because unit ${plotData.plot_number} was sold to another customer.`,
+                  title: lossTitle,
+                  description: `Deal stage changed to Site Visit because unit ${plotData.plot_number} ${lossReason}.`,
                   metadata: {
                     old_stage: 'Unknown',
                     new_stage: 'Site Visit',
-                    reason: 'unit_sold_to_other',
+                    reason: isStrongHoldStatus ? 'unit_strong_hold_to_other' : 'unit_sold_to_other',
                     plot_id: plotId,
                     plot_number: plotData.plot_number
                   },
-                  priority: 'normal',
+                  priority: 'high',
                   is_private: false
                 })
+
+                // Send notification to the agent who lost the unit
+                // We need to find the agent_id. If not in hold entry, we might need to fetch lead
+                let targetAgentId = agentId
+                if (!targetAgentId) {
+                  const { data: leadData } = await supabase.from('leads').select('assigned_to').eq('id', leadId).single()
+                  targetAgentId = leadData?.assigned_to
+                }
+
+                if (targetAgentId) {
+                  await NotificationService.createNotification({
+                    user_id: targetAgentId,
+                    title: `Unit ${plotData.plot_number} ${isStrongHoldStatus ? 'on Strong Hold' : 'Sold'}`,
+                    body: `You have lost the hold on unit ${plotData.plot_number} for your lead as it was ${isStrongHoldStatus ? 'placed on Strong Hold' : 'sold'} to another customer. Deal stage updated to Site Visit.`,
+                    type: 'system',
+                    priority: 'high',
+                    lead_id: leadId,
+                    organization_id: plot.organization_id || user.organization_id
+                  })
+                }
               } catch (e) {
-                console.error(`Error creating timeline event for lead ${leadId}:`, e)
+                console.error(`Error processing loss for lead ${leadId}:`, e)
               }
             }
+          }
+        }
+
+        // Notification for the Winner (Strong Hold only)
+        if (isStrongHoldStatus && winningLeadId) {
+          try {
+            const { data: winnerLead } = await supabase.from('leads').select('assigned_to').eq('id', winningLeadId).single()
+            if (winnerLead?.assigned_to) {
+              await NotificationService.createNotification({
+                user_id: winnerLead.assigned_to,
+                title: `Strong Hold Successful: Unit ${plotData.plot_number}`,
+                body: `Congratulations! Unit ${plotData.plot_number} has been successfully placed on Strong Hold for your customer.`,
+                type: 'system',
+                priority: 'normal',
+                lead_id: winningLeadId,
+                organization_id: plot.organization_id || user.organization_id
+              })
+            }
+          } catch (e) {
+            console.error('Error sending success notification to winner:', e)
           }
         }
       }

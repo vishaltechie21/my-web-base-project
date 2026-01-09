@@ -9,6 +9,7 @@ export type NotificationType =
   | 'integration_sync'
   | 'task_reminder'
   | 'message'
+  | 'system'
   | 'birthday_reminder'
   | 'appraisal_due'
   | 'contract_renewal'
