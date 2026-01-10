@@ -67,7 +67,7 @@ const PlotBox = memo(function PlotBox({
           border
           ${isEditable
             ? 'cursor-pointer hover:scale-[1.02] hover:z-10 hover:ring-2 hover:ring-primary/40'
-            : 'cursor-pointer opacity-75'
+            : 'cursor-not-allowed opacity-75'
           }
           ${isEmpty
             ? 'bg-neutral-50 border-neutral-200 hover:bg-neutral-100'
@@ -76,7 +76,7 @@ const PlotBox = memo(function PlotBox({
               : 'bg-white border-neutral-200'
           }
         `}
-        title={!isEditable ? 'Sold unit — click to view timeline' : undefined}
+        title={undefined}
         style={{
           width: PLOT_BOX_SIZE_PX,
           height: PLOT_BOX_SIZE_PX

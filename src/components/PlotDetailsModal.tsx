@@ -1703,7 +1703,7 @@ export default function PlotDetailsModal({
                 <div className="flex items-center gap-2">
                   <i className="fas fa-info-circle text-warning"></i>
                   <p className="text-sm text-neutral-700">
-                    This unit is sold and cannot be edited. You can view the timeline to see its complete history.
+                    This unit is sold and cannot be edited.{isAdministrator && " You can view the timeline to see its complete history."}
                   </p>
                 </div>
               </div>
@@ -1713,7 +1713,7 @@ export default function PlotDetailsModal({
           {/* Footer */}
           <div className="flex items-center justify-between space-x-3 px-6 py-4 border-t border-neutral-200">
             <div className="flex items-center space-x-3">
-              {plot && (
+              {plot && isAdministrator && (
                 <button
                   type="button"
                   onClick={() => setShowTimelineModal(true)}
