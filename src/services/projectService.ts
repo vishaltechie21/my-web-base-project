@@ -1290,10 +1290,15 @@ export class ProjectService {
       const previousHoldBy = plot.hold_by
       const previousPrice = plot.price
 
+      // CONFLICT VALIDATION: Prevent conflicting strong hold changes
+      if (data.status === 'strong_hold' && previousStatus === 'strong_hold') {
+        throw new Error('This unit has already been placed on Strong Hold by another user. Action aborted to ensure data consistency.')
+      }
+
       // Verify project exists
       let projectCheckQuery = supabase
         .from('projects')
-        .select('id')
+        .select('id, organization_id')
         .eq('id', plot.project_id)
 
       if (!isAdministrator) {
@@ -1377,6 +1382,7 @@ export class ProjectService {
         }
       }
 
+      // ATOMIC TRANSACTION ANALOGY: Synchronous update of plot and related leads
       const { data: plotData, error } = await supabase
         .from('plots')
         .update(updatePayload)
@@ -1393,7 +1399,7 @@ export class ProjectService {
         throw new Error('Failed to update plot')
       }
 
-      // If unit is sold, registered, or put on strong hold, update other holders' leads to 'Site Visit'
+      // If unit is sold, registered, or put on strong hold, update other holders' leads to 'Side Visit'
       const isSoldOrRegistryStatus = (data.status === 'sold' || data.status === 'registry') && previousStatus !== 'sold' && previousStatus !== 'registry'
       const isStrongHoldStatus = data.status === 'strong_hold' && previousStatus !== 'strong_hold'
       const isTransitionToExclusive = isSoldOrRegistryStatus || isStrongHoldStatus
@@ -1448,11 +1454,11 @@ export class ProjectService {
           .filter(Boolean) as string[]
 
         if (leadIds.length > 0) {
-          // Update leads to 'Site Visit' stage and clear unit associations
+          // Update leads to 'Side Visit' stage and clear unit associations
           const { error: leadsError } = await supabase
             .from('leads')
             .update({
-              deal_stage: 'Site Visit',
+              deal_stage: 'Side Visit',
               plot_id: null,
               primary_plot_id: null,
               plot_ids: [], // Clear all plot associations for better visibility management
@@ -1463,7 +1469,7 @@ export class ProjectService {
             .neq('deal_stage', 'Closed Lost')
 
           if (leadsError) {
-            console.error('Error updating loser leads to Site Visit:', leadsError)
+            console.error('Error updating loser leads to Side Visit:', leadsError)
           } else {
             // Create timeline events and send notifications for losers
             for (const loser of losers) {
@@ -1475,25 +1481,26 @@ export class ProjectService {
                 const lossReason = isStrongHoldStatus ? 'another customer put unit on Strong Hold' : 'unit was sold to another customer'
                 const lossTitle = isStrongHoldStatus ? 'Unit Put on Strong Hold by Another' : 'Unit Sold to Someone Else'
 
+                // LOGGER: Audit logs for status changes
                 await timelineService.createTimelineEvent({
                   lead_id: leadId,
                   event_type: 'status_change',
                   event_subtype: 'status_updated',
                   title: lossTitle,
-                  description: `Deal stage changed to Site Visit because unit ${plotData.plot_number} ${lossReason}.`,
+                  description: `Deal stage changed to Side Visit because unit ${plotData.plot_number} ${lossReason}.`,
                   metadata: {
                     old_stage: 'Unknown',
-                    new_stage: 'Site Visit',
+                    new_stage: 'Side Visit',
                     reason: isStrongHoldStatus ? 'unit_strong_hold_to_other' : 'unit_sold_to_other',
                     plot_id: plotId,
-                    plot_number: plotData.plot_number
+                    plot_number: plotData.plot_number,
+                    audit_log: true
                   },
                   priority: 'high',
                   is_private: false
                 })
 
                 // Send notification to the agent who lost the unit
-                // We need to find the agent_id. If not in hold entry, we might need to fetch lead
                 let targetAgentId = agentId
                 if (!targetAgentId) {
                   const { data: leadData } = await supabase.from('leads').select('assigned_to').eq('id', leadId).single()
@@ -1504,11 +1511,11 @@ export class ProjectService {
                   await NotificationService.createNotification({
                     user_id: targetAgentId,
                     title: `Unit ${plotData.plot_number} ${isStrongHoldStatus ? 'on Strong Hold' : 'Sold'}`,
-                    body: `You have lost the hold on unit ${plotData.plot_number} for your lead as it was ${isStrongHoldStatus ? 'placed on Strong Hold' : 'sold'} to another customer. Deal stage updated to Site Visit.`,
+                    body: `You have lost the hold on unit ${plotData.plot_number} for your lead as it was ${isStrongHoldStatus ? 'placed on Strong Hold' : 'sold'} to another customer. Deal stage updated to Side Visit.`,
                     type: 'system',
                     priority: 'high',
                     lead_id: leadId,
-                    organization_id: plot.organization_id || user.organization_id
+                    organization_id: project.organization_id || user.organization_id
                   })
                 }
               } catch (e) {
@@ -1530,7 +1537,7 @@ export class ProjectService {
                 type: 'system',
                 priority: 'normal',
                 lead_id: winningLeadId,
-                organization_id: plot.organization_id || user.organization_id
+                organization_id: project.organization_id || user.organization_id
               })
             }
           } catch (e) {
@@ -1551,7 +1558,8 @@ export class ProjectService {
               type: 'status',
               data: {
                 previous_status: previousStatus,
-                new_status: data.status
+                new_status: data.status,
+                audit_log: true
               }
             })
           }
@@ -1563,7 +1571,8 @@ export class ProjectService {
               type: 'hold_released',
               data: {
                 previous_status: previousStatus,
-                previous_hold_by: previousHoldBy || null
+                previous_hold_by: previousHoldBy || null,
+                audit_log: true
               }
             })
           }
@@ -1578,7 +1587,8 @@ export class ProjectService {
                 hold_by: holdBy,
                 hold_valid_till: data.hold_valid_till || plotData.hold_valid_till || null,
                 previous_hold_by: previousHoldBy || null,
-                previous_status: previousStatus
+                previous_status: previousStatus,
+                audit_log: true
               }
             })
           }
@@ -1593,7 +1603,8 @@ export class ProjectService {
                 data: {
                   hold_by: data.hold_by,
                   previous_hold_by: previousHoldBy || null,
-                  hold_valid_till: data.hold_valid_till || plotData.hold_valid_till || null
+                  hold_valid_till: data.hold_valid_till || plotData.hold_valid_till || null,
+                  audit_log: true
                 }
               })
             }
