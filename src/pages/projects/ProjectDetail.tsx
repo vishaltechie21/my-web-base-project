@@ -1148,6 +1148,7 @@ export default function ProjectDetail() {
                 blocks={project.blocks}
                 getPlotTooltipContent={getPlotTooltip}
                 isPlotEditable={isPlotEditable}
+                userRole={profile?.role}
               />
             </>
           )}
