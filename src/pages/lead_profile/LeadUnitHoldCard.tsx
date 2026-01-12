@@ -27,6 +27,14 @@ const STATUS_STYLES: Record<
   strong_hold: {
     badge: 'bg-chart-purple text-white',
     text: 'text-chart-purple'
+  },
+  registry: {
+    badge: 'bg-info text-white',
+    text: 'text-info'
+  },
+  resell: {
+    badge: 'bg-teal-600 text-white',
+    text: 'text-teal-600'
   }
 }
 
@@ -34,7 +42,9 @@ const STATUS_LABELS: Record<LeadUnitSummary['status'], string> = {
   available: 'Available',
   sold: 'Sold',
   hold: 'Hold',
-  strong_hold: 'Strong Hold'
+  strong_hold: 'Strong Hold',
+  registry: 'Registry',
+  resell: 'Resell'
 }
 
 interface LeadUnitHoldCardProps {

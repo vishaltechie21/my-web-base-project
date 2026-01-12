@@ -168,8 +168,8 @@ export default function UnitReleaseRequestModal({
             onClick={handleSubmit}
             disabled={submitting || !reason.trim()}
             className={`px-5 py-2 rounded-lg text-white font-semibold transition-colors ${submitting || !reason.trim()
-                ? 'bg-primary/70 cursor-not-allowed opacity-50'
-                : 'bg-primary hover:bg-primary-dark'
+              ? 'bg-primary/70 cursor-not-allowed opacity-50'
+              : 'bg-primary hover:bg-primary-dark'
               }`}
           >
             {submitting ? (
@@ -192,6 +192,8 @@ const STATUS_LABELS: Record<LeadUnitSummary['status'], string> = {
   available: 'Available',
   sold: 'Sold',
   hold: 'Hold',
-  strong_hold: 'Strong Hold'
+  strong_hold: 'Strong Hold',
+  registry: 'Registry',
+  resell: 'Resell'
 }
 

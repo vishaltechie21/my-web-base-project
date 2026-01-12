@@ -48,6 +48,12 @@ const STATUS_STYLES: Record<
     text: 'text-info',
     border: 'border-info',
     dot: 'bg-info'
+  },
+  resell: {
+    badge: 'bg-teal-600 text-white',
+    text: 'text-teal-600',
+    border: 'border-teal-600',
+    dot: 'bg-teal-600'
   }
 }
 
@@ -56,7 +62,8 @@ const STATUS_LABELS: Record<Plot['status'], string> = {
   hold: 'Hold',
   strong_hold: 'Strong Hold',
   sold: 'Sold',
-  registry: 'Registry'
+  registry: 'Registry',
+  resell: 'Resell'
 }
 
 export function UnitSelectionList({
