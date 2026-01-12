@@ -800,6 +800,16 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           active: false
         },
         {
+          id: 'has_recording',
+          field: 'recording_url',
+          label: 'Has Recording',
+          type: 'select',
+          operator: 'include',
+          value: '',
+          options: ['Yes', 'No'],
+          active: false
+        },
+        {
           id: 'date_range',
           field: 'created_at',
           label: 'Date Range',
@@ -1889,6 +1899,24 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
                         }
                         className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200"
                       />
+                    )}
+
+                    {/* Select Input */}
+                    {filter.type === 'select' && (
+                      <select
+                        value={typeof filter.value === 'string' ? filter.value : ''}
+                        onChange={(e) =>
+                          updateFieldFilter(filter.id, { value: e.target.value })
+                        }
+                        className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200"
+                      >
+                        <option value="">Select...</option>
+                        {filter.options?.map(option => (
+                          <option key={option} value={option}>
+                            {option}
+                          </option>
+                        ))}
+                      </select>
                     )}
 
                     {/* Multi-Select with Checkboxes */}
