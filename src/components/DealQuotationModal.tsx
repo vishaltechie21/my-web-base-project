@@ -407,6 +407,7 @@ export default function DealQuotationModal({
       const isLinkedToUserLead = unitsLinkedToUserLeads.has(plot.id)
       const isSold = plot.status === 'sold'
       const isRegistry = plot.status === 'registry'
+      const isResell = plot.status === 'resell'
 
       // STRICT HIDE for Agents:
       // Always hide units that are already Sold, Registry, or on Strong Hold.
@@ -418,6 +419,7 @@ export default function DealQuotationModal({
       // Base visibility criteria for available/hold units
       const shouldShow = isAvailable ||
         isHold ||
+        isResell ||
         isSelected ||
         isExistingNegotiationUnit ||
         isLinkedToCurrentLead ||

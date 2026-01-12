@@ -202,6 +202,7 @@ export function UnitSelectionList({
       unit.status === 'available' ||
       unit.status === 'hold' ||
       unit.status === 'strong_hold' ||
+      unit.status === 'resell' ||
       (isMultiple && isSelected) ||
       (allowedUnitIds && allowedUnitIds.has(unit.id)) ||
       (currentHoldByName && (() => {
