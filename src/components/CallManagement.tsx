@@ -856,6 +856,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       navigate(`/agent/calls/${call.id}`);
     } else if (user?.role === 'manager') {
       navigate(`/manager/calls/${call.id}`);
+    } else if (user?.role === 'other') {
+      navigate(`/hrms/recordings/${call.id}`);
     } else {
       navigate(`/calls/${call.id}`);
     }
