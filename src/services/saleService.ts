@@ -52,7 +52,7 @@ export class SaleService {
    */
   static async createSale(input: CreateSaleInput, profile: CrmUserProfile): Promise<SaleWithItems> {
     let saleData: Sale | null = null
-    
+
     try {
       // Validate input
       this.validateSaleInput(input)
@@ -61,7 +61,7 @@ export class SaleService {
       // This prevents creating a sale for units that have pending release requests
       const plotIds = input.items.map(item => item.plot_id)
       const pendingRequests = await unitReleaseRequestService.checkPendingReleaseRequests(plotIds)
-      
+
       if (pendingRequests.size > 0) {
         const affectedUnits = Array.from(pendingRequests.values())
           .map(req => `${req.plot_number} (${req.reason})`)
@@ -71,8 +71,8 @@ export class SaleService {
         )
       }
 
-      // Calculate total amount
-      const totalAmount = this.calculateTotalAmount(input.items)
+      // Calculate total amount (use provided override or calculate from items)
+      const totalAmount = input.total_amount !== undefined ? input.total_amount : this.calculateTotalAmount(input.items)
 
       // Set sale date (default to today)
       const saleDate = input.sale_date || new Date().toISOString().split('T')[0]
@@ -145,7 +145,8 @@ export class SaleService {
                 sold_to: input.sold_to || undefined,
                 sold_by: input.sold_by || undefined,
                 hold_by: null,
-                hold_valid_till: null
+                hold_valid_till: null,
+                exclude_lead_id: input.lead_id
               },
               profile
             )
@@ -156,7 +157,7 @@ export class SaleService {
               await supabase.from('sale_items').delete().eq('sale_id', saleData.id)
               await supabase.from('sales').delete().eq('id', saleData.id)
             }
-            
+
             const errorMessage = plotError instanceof Error ? plotError.message : `Failed to update plot ${item.plot_id}`
             throw new Error(`Cannot complete sale: ${errorMessage}`)
           }
