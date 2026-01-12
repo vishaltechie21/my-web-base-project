@@ -1475,12 +1475,15 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                               <td className="px-6 py-4 whitespace-nowrap">
                                 {call.recording_url ? (
                                   <button
+                                    disabled={!call.call_duration || call.call_duration === 0}
                                     onClick={(e) => handlePlayAudio(e, call.id, call.recording_url!)}
-                                    className={`transition-colors duration-200 focus:outline-none ${playingAudioId === call.id
-                                      ? 'text-primary scale-110'
-                                      : 'text-success hover:text-success-dark hover:scale-110'
+                                    className={`transition-colors duration-200 focus:outline-none ${(!call.call_duration || call.call_duration === 0)
+                                        ? 'text-success opacity-50 cursor-not-allowed'
+                                        : playingAudioId === call.id
+                                          ? 'text-primary scale-110'
+                                          : 'text-success hover:text-success-dark hover:scale-110'
                                       }`}
-                                    title={playingAudioId === call.id ? "Pause Recording" : "Play Recording"}
+                                    title={(!call.call_duration || call.call_duration === 0) ? "No recording (0s duration)" : (playingAudioId === call.id ? "Pause Recording" : "Play Recording")}
                                   >
                                     <i className={`fas ${playingAudioId === call.id ? 'fa-pause-circle' : 'fa-play-circle'} text-2xl`}></i>
                                   </button>

@@ -851,7 +851,8 @@ export default function CallDetails() {
 
 
       {/* Raw Webhook JSON for Verification */}
-      {callDetails.webhook_metadata && (
+      {/* comment by anish */}
+      {/* {callDetails.webhook_metadata && (
         <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
           <details className="group">
             <summary className="cursor-pointer text-lg font-semibold text-neutral-700 hover:text-primary transition-colors flex items-center">
@@ -866,7 +867,7 @@ export default function CallDetails() {
             </div>
           </details>
         </div>
-      )}
+      )} */}
     </div>
   );
 }
