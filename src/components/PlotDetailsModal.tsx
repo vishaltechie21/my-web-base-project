@@ -38,7 +38,8 @@ const PLOT_STATUSES: Array<{ value: PlotStatus; label: string }> = [
   { value: 'hold', label: 'Hold' },
   { value: 'strong_hold', label: 'Strong Hold' },
   { value: 'sold', label: 'Sold' },
-  { value: 'registry', label: 'Registry' }
+  { value: 'registry', label: 'Registry' },
+  { value: 'resell', label: 'Resell' }
 ]
 
 const UNIT_SIZE_UNITS = ['sq ft', 'sq yd', 'sq m', 'gaj'] as const
@@ -735,8 +736,12 @@ export default function PlotDetailsModal({
           unit_location: unitLocationValue,
           unit_description: unitDescriptionValue,
           status: formData.status,
-          sold_to: (formData.status === 'sold' || formData.status === 'registry') ? formData.sold_to.trim() : undefined,
-          sold_by: (formData.status === 'sold' || formData.status === 'registry') ? formData.sold_by.trim() : undefined,
+          sold_to: (formData.status === 'sold' || formData.status === 'registry')
+            ? formData.sold_to.trim()
+            : (formData.status === 'available' || formData.status === 'resell' ? null : undefined),
+          sold_by: (formData.status === 'sold' || formData.status === 'registry')
+            ? formData.sold_by.trim()
+            : (formData.status === 'available' || formData.status === 'resell' ? null : undefined),
           hold_by: finalHoldBy,
           hold_valid_till: holdValidTillIso,
           plot_size: plotSizeString,
@@ -982,7 +987,18 @@ export default function PlotDetailsModal({
       {/* Modal */}
       <div className="relative bg-white rounded-lg shadow-xl max-w-3xl w-full transform transition-all">
         {/* Header */}
-        <div className="bg-gradient-success px-6 py-4 text-white">
+        <div
+          className="px-6 py-4 text-white rounded-t-lg"
+          style={{
+            background: formData.status === 'resell'
+              ? 'linear-gradient(to right, #0d9488, #0f766e)' // Teal gradient for Resell
+              : formData.status === 'sold' || formData.status === 'registry'
+                ? 'linear-gradient(to right, var(--color-error), #b91c1c)' // Red gradient for Sold
+                : formData.status === 'hold' || formData.status === 'strong_hold'
+                  ? 'linear-gradient(to right, var(--color-warning), #d97706)' // Orange/Yellow for Hold
+                  : 'linear-gradient(to right, var(--color-success), #15803d)' // Green for Available
+          }}
+        >
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold">
@@ -1151,7 +1167,18 @@ export default function PlotDetailsModal({
                 required
                 disabled={submitting || isGeneralReadOnly}
               >
-                {PLOT_STATUSES.map((status) => (
+                {PLOT_STATUSES.filter(status => {
+                  if (status.value === 'resell') {
+                    // Always show if it's the current status to avoid confusion
+                    if (formData.status === 'resell') return true
+                    // Only show for administrators
+                    if (profile?.role !== 'administrator') return false
+                    // AND only if the unit was previously Sold or Registered
+                    const wasSoldOrRegistered = plot?.status === 'sold' || plot?.status === 'registry'
+                    return wasSoldOrRegistered
+                  }
+                  return true
+                }).map((status) => (
                   <option key={status.value} value={status.value}>
                     {status.label}
                   </option>
@@ -1658,7 +1685,7 @@ export default function PlotDetailsModal({
             </div>
             <div>
               <label className="block text-sm font-medium text-neutral-600 mb-1">
-                Price <span className="text-error">*</span>
+                {formData.status === 'resell' ? 'Resell Price' : 'Price'} <span className="text-error">*</span>
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-600 font-medium">
