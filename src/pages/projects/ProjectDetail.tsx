@@ -329,19 +329,16 @@ export default function ProjectDetail() {
       blockScopedPlots.find(p => p.grid_row === gridRow && p.grid_col === gridCol) || null
     const plot = actualPlot
 
+    // Check if unit is sold or registry and user is not an administrator
+    const isSoldOrRegistry = plot?.status === 'sold' || plot?.status === 'registry'
+    const isAdministrator = profile?.role === 'administrator'
+    if (plot && isSoldOrRegistry && !isAdministrator) {
+      return
+    }
+
     // If filters hide this unit, log and treat as edit instead of create
     if (!filteredPlots.find(p => p.grid_row === gridRow && p.grid_col === gridCol) && plot) {
       console.warn('Selected cell contains an existing unit hidden by current filters. Opening unit for editing instead of create.', { gridRow, gridCol, plot_number: plot.plot_number })
-    }
-
-    // If sold, open timeline directly (except for administrators who can edit)
-    const shouldOpenTimeline = plot &&
-      (plot.status === 'sold' || plot.status === 'registry') &&
-      (profile?.role === 'organization' || profile?.role === 'manager');
-    if (shouldOpenTimeline) {
-      setTimelinePlot(plot);
-      setShowTimelineModal(true);
-      return;
     }
 
     // Determine blockId:
@@ -372,14 +369,13 @@ export default function ProjectDetail() {
   }
 
   const handlePlotRowClick = (plot: Plot) => {
-    const shouldOpenTimeline = (plot.status === 'sold' || plot.status === 'registry') &&
-      (profile?.role === 'organization' || profile?.role === 'manager');
-
-    if (shouldOpenTimeline) {
-      setTimelinePlot(plot);
-      setShowTimelineModal(true);
-      return;
+    // Check if unit is sold or registry and user is not an administrator
+    const isSoldOrRegistry = plot.status === 'sold' || plot.status === 'registry'
+    const isAdministrator = profile?.role === 'administrator'
+    if (isSoldOrRegistry && !isAdministrator) {
+      return
     }
+
     setSelectedPlot({ plot, gridRow: plot.grid_row ?? 0, gridCol: plot.grid_col ?? 0, blockId: plot.block_id ?? null })
     setShowPlotModal(true)
   }
@@ -715,13 +711,19 @@ export default function ProjectDetail() {
   }, [project, profile, fetchProject])
 
   const getPlotTooltip = useCallback((plot: Plot | null): string => {
-    return getPlotTooltipContent(plot, quotationHoldInfoMap, profile?.role)
-  }, [quotationHoldInfoMap, profile?.role])
+    if (!plot) return ''
+    const isSoldOrRegistry = plot.status === 'sold' || plot.status === 'registry'
+    const isAdministrator = profile?.role === 'administrator'
+    if (isSoldOrRegistry && !isAdministrator) {
+      return ''
+    }
+    return getPlotTooltipContent(plot, quotationHoldInfoMap)
+  }, [profile, quotationHoldInfoMap])
 
   const isPlotEditable = (plot: Plot | null): boolean => {
     if (profile?.role === 'administrator') return true
     if (!plot) return true
-    return plot.status !== 'sold'
+    return plot.status !== 'sold' && plot.status !== 'registry'
   }
 
   // Calculate total slots for current view context
@@ -748,7 +750,8 @@ export default function ProjectDetail() {
       hold: 0,
       strong_hold: 0,
       sold: 0,
-      registry: 0
+      registry: 0,
+      resell: 0
     }
 
     // Count actual plots by status
@@ -758,6 +761,7 @@ export default function ProjectDetail() {
       else if (plot.status === 'strong_hold') summary.strong_hold++
       else if (plot.status === 'sold') summary.sold++
       else if (plot.status === 'registry') summary.registry++
+      else if (plot.status === 'resell') summary.resell++
     })
 
     // Calculate empty units = total slots - actual plots
@@ -788,7 +792,7 @@ export default function ProjectDetail() {
   const totalBoxes = baseGridDimensions.total
 
   const pieChartSegments = useMemo(() => {
-    const primarySegments = (['empty', 'available', 'sold', 'hold', 'strong_hold', 'registry'] as const).map((status) => ({
+    const primarySegments = (['empty', 'available', 'sold', 'hold', 'strong_hold', 'registry', 'resell'] as const).map((status) => ({
       key: status,
       label: STATUS_LABELS[status],
       value: statusSummary[status] || 0,
@@ -1142,10 +1146,10 @@ export default function ProjectDetail() {
                 onSelectEmptySlot={handleEmptySlotSelection}
                 blockNameMap={blockNameMap}
                 blocks={project.blocks}
-          getPlotTooltipContent={getPlotTooltip}
-          isPlotEditable={isPlotEditable}
-          userRole={profile?.role}
-        />
+                getPlotTooltipContent={getPlotTooltip}
+                isPlotEditable={isPlotEditable}
+                userRole={profile?.role}
+              />
             </>
           )}
         </div>

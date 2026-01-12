@@ -1,9 +1,10 @@
-export type PlotStatus = 'available' | 'sold' | 'hold' | 'strong_hold' | 'registry'
+export type PlotStatus = 'available' | 'sold' | 'hold' | 'strong_hold' | 'registry' | 'resell'
 
 export interface HoldEntry {
   name: string
   till: string | null
   lead_id?: string
+  otp_verified?: boolean
 }
 
 // Project interface matching database schema
@@ -86,8 +87,8 @@ export interface CreatePlotData {
   unit_location: string
   unit_description?: string
   block_id?: string
-  sold_to?: string
-  sold_by?: string
+  sold_to?: string | null
+  sold_by?: string | null
   hold_by?: string | string[] | null
   hold_valid_till?: string | null
   plot_size?: string
@@ -103,8 +104,8 @@ export interface UpdatePlotData {
   unit_description?: string
   status?: PlotStatus
   block_id?: string
-  sold_to?: string
-  sold_by?: string
+  sold_to?: string | null
+  sold_by?: string | null
   hold_by?: string | string[] | null
   hold_valid_till?: string | null
   plot_size?: string
@@ -113,6 +114,7 @@ export interface UpdatePlotData {
   dimension_unit?: string
   price?: number
   updated_at?: string
+  exclude_lead_id?: string
 }
 
 // Block form data interfaces

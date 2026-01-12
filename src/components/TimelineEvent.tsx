@@ -424,10 +424,10 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
   // Format dates in note content from YYYY-MM-DD to DD/MM/YYYY
   const formatDatesInNoteContent = (content: string): string => {
     if (!content) return content
-    
+
     // Match YYYY-MM-DD format (standalone or followed by space, newline, colon, end of string, or T for datetime)
     const datePattern = /(\d{4})-(\d{2})-(\d{2})(?=\s|$|\n|:|T|\.)/g
-    
+
     return content.replace(datePattern, (match) => {
       const [year, month, day] = match.split('-')
       return `${day}/${month}/${year}`
@@ -577,21 +577,21 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
                         <textarea
                           value={editNoteContent}
                           onChange={(e) => setEditNoteContent(e.target.value)}
-                        className="w-full p-2 border border-gray-300 rounded-md text-sm resize-none focus:ring-2 focus:ring-primary focus:border-primary disabled:opacity-50"
+                          className="w-full p-2 border border-gray-300 rounded-md text-sm resize-none focus:ring-2 focus:ring-primary focus:border-primary disabled:opacity-50"
                           rows={3}
-                        disabled={guardBlocksTimeline}
+                          disabled={guardBlocksTimeline}
                         />
                         <div className="flex items-center justify-end space-x-2 mt-2">
                           <button
                             onClick={handleCancelEdit}
-                          className="px-3 py-1 text-sm text-gray-600 hover:text-gray-800 transition-colors disabled:opacity-50"
-                          disabled={isUpdatingNote || guardBlocksTimeline}
+                            className="px-3 py-1 text-sm text-gray-600 hover:text-gray-800 transition-colors disabled:opacity-50"
+                            disabled={isUpdatingNote || guardBlocksTimeline}
                           >
                             Cancel
                           </button>
                           <button
                             onClick={() => handleUpdateNote(note.id)}
-                          disabled={!editNoteContent.trim() || isUpdatingNote || guardBlocksTimeline}
+                            disabled={!editNoteContent.trim() || isUpdatingNote || guardBlocksTimeline}
                             className="px-3 py-1 text-sm bg-primary text-white rounded-md hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
                           >
                             {isUpdatingNote ? (
@@ -726,8 +726,8 @@ export default function TimelineEvent({ event, className = '', onNoteAdded, onNo
             {/* Priority */}
             {event.priority && event.priority !== 'normal' && (
               <div className={`flex items-center ${event.priority === 'high' ? 'text-error' :
-                  event.priority === 'urgent' ? 'text-error' :
-                    event.priority === 'low' ? 'text-gray-500' : 'text-gray-500'
+                event.priority === 'urgent' ? 'text-error' :
+                  event.priority === 'low' ? 'text-gray-500' : 'text-gray-500'
                 }`}>
                 <i className="fas fa-exclamation-circle mr-1"></i>
                 <span className="font-medium">{event.priority}</span>

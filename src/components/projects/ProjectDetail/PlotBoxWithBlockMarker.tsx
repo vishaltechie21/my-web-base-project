@@ -83,9 +83,9 @@ const PlotBoxWithBlockMarker = memo(function PlotBoxWithBlockMarker({
         title={
           isEmpty
             ? `${blockColor.name} • Empty slot`
-            : !isEditable
-              ? 'This unit is sold and cannot be edited'
-              : (blockNameMap[plot?.block_id || ''] || blockColor.name)
+            : isEditable
+              ? (blockNameMap[plot?.block_id || ''] || blockColor.name)
+              : undefined
         }
         style={{
           width: '60px',

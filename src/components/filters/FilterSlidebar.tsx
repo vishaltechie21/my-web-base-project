@@ -105,7 +105,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         : entityType === 'calls-all' || entityType === 'calls-missed' || entityType === 'calls-completed'
           ? 'calls'
           : entityType
-const isTeamsEntity = normalizedEntityType === 'teams'
+  const isTeamsEntity = normalizedEntityType === 'teams'
   // Function to merge saved filters with new filter structure
   const mergeSavedFilters = (newFilters: FieldFilter[]): FieldFilter[] => {
     const savedFilters = localStorage.getItem(filterStorageKey)
@@ -1104,7 +1104,7 @@ const isTeamsEntity = normalizedEntityType === 'teams'
           type: 'multiselect',
           operator: 'include',
           value: [],
-          options: ['Available', 'Hold', 'Strong Hold', 'Sold', 'Registry'],
+          options: ['Available', 'Hold', 'Strong Hold', 'Sold', 'Registry', 'Resell'],
           active: false
         },
         {
@@ -1240,7 +1240,7 @@ const isTeamsEntity = normalizedEntityType === 'teams'
         {
           id: 'id',
           field: 'id',
-         label: isTeamsEntity ? 'Team Member' : 'Employee',
+          label: isTeamsEntity ? 'Team Member' : 'Employee',
           type: 'multiselect',
           operator: 'include',
           value: [],
