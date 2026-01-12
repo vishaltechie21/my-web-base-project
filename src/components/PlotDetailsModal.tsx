@@ -859,7 +859,9 @@ export default function PlotDetailsModal({
 
     // Trigger OTP for Strong Hold/Sold/Registry change
     const otpStatuses = ['strong_hold', 'sold', 'registry']
-    if (otpStatuses.includes(formData.status) && (!plot || plot.status !== formData.status)) {
+    const isResellTransition = formData.status === 'resell' && (plot?.status === 'sold' || plot?.status === 'registry')
+
+    if ((otpStatuses.includes(formData.status) || isResellTransition) && (!plot || plot.status !== formData.status)) {
       try {
         setSubmitting(true)
         let leadId = 'manual'
