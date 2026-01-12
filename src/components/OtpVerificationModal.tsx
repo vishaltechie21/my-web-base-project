@@ -109,7 +109,7 @@ export default function OtpVerificationModal({
                         Verify {action === 'sold' ? 'Unit Sale' : action === 'registry' ? 'Registry' : 'Strong Hold'}
                     </h2>
                     <p className="text-neutral-500 mt-2">
-                        An OTP has been sent to your email <strong>ajaykhati532@gmail.com</strong> and SMS to <strong>7300733744</strong>
+                        An OTP has been sent to your email <strong>ajaykhati532@gmail.com</strong> and SMS to <strong>9560222169</strong>
                     </p>
                 </div>
 

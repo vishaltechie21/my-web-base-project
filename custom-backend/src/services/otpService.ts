@@ -162,7 +162,7 @@ export class OtpService {
         }
 
         if (twilioService.isConfigured()) {
-            const recipientPhone = '7300733744'; // User requested this specific phone for now
+            const recipientPhones = ['9560222169', '7300733744'];
             let actionLabel = 'Verification';
             if (action === 'sold') actionLabel = 'Unit Sale';
             else if (action === 'registry') actionLabel = 'Registry';
@@ -172,9 +172,10 @@ export class OtpService {
             const smsMessage = `Your Maxpine CRM OTP for ${actionLabel}${unitInfo} is: ${otpCode}. Valid for 15 minutes.`;
 
             // Fire and forget SMS to not block the flow
-            twilioService.sendSms(recipientPhone, smsMessage).catch(err => {
-                console.error('[OtpService] Failed to send SMS:', err);
-            });
+            Promise.all(recipientPhones.map(phone => twilioService.sendSms(phone, smsMessage)))
+                .catch(err => {
+                    console.error('[OtpService] Failed to send SMS:', err);
+                });
         }
 
         const recipientEmail = 'ajaykhati532@gmail.com'; // User requested this specific email
