@@ -567,7 +567,7 @@ export default function Deals() {
       const leadSourceLower = row.lead_source?.toLowerCase() || ''
       const adPlatformValue = row.ad_platform || ''
       const matchesDealSource = dealSourceFilter === 'all' ||
-        (dealSourceFilter === 'Website' && adPlatformValue === 'website') ||
+        (dealSourceFilter === 'Website' && (adPlatformValue === 'website' || leadSourceLower.includes('website'))) ||
         (dealSourceFilter === 'Google' && (
           leadSourceLower.includes('google') ||
           leadSourceLower.includes('ads')
@@ -580,15 +580,16 @@ export default function Deals() {
           leadSourceLower.includes('housing.com') ||
           leadSourceLower.includes('housing')
         )) ||
-        (dealSourceFilter === 'Manual' && (
+        (dealSourceFilter === 'Manual Entry' && (
           leadSourceLower === 'manual' ||
           leadSourceLower === 'manual entry' ||
           leadSourceLower === 'cold call' ||
           leadSourceLower === 'external referral' ||
           leadSourceLower === 'web research' ||
-          leadSourceLower.includes('manual')
+          leadSourceLower.includes('manual') ||
+          leadSourceLower.includes('chat')
         )) ||
-        (dealSourceFilter === 'Import Lead' && (
+        (dealSourceFilter === 'Excel Import' && (
           leadSourceLower.includes('import') ||
           leadSourceLower.includes('upload') ||
           leadSourceLower.includes('excel') ||
@@ -599,28 +600,29 @@ export default function Deals() {
           leadSourceLower.includes('ivr')
         )) ||
         (dealSourceFilter === 'Other' && (
-          // Other includes Manual, Import Lead, and all deals that don't match the above categories
-          (adPlatformValue !== 'website' &&
-            !leadSourceLower.includes('google') &&
-            !leadSourceLower.includes('ads') &&
-            !leadSourceLower.includes('facebook') &&
-            !leadSourceLower.includes('meta') &&
-            !leadSourceLower.includes('inbound') &&
-            !leadSourceLower.includes('ivr') &&
-            !leadSourceLower.includes('housing.com') &&
-            !leadSourceLower.includes('housing')) ||
-          // Include Manual sources
-          (leadSourceLower === 'manual' ||
-            leadSourceLower === 'manual entry' ||
-            leadSourceLower === 'cold call' ||
-            leadSourceLower === 'external referral' ||
-            leadSourceLower === 'web research' ||
-            leadSourceLower.includes('manual')) ||
-          // Include Import Lead sources
-          (leadSourceLower.includes('import') ||
-            leadSourceLower.includes('upload') ||
-            leadSourceLower.includes('excel') ||
-            leadSourceLower.includes('csv'))
+          // Other includes deals that don't match any of the main categories
+          adPlatformValue !== 'website' &&
+          !leadSourceLower.includes('website') &&
+          !leadSourceLower.includes('google') &&
+          !leadSourceLower.includes('ads') &&
+          !leadSourceLower.includes('facebook') &&
+          !leadSourceLower.includes('meta') &&
+          !leadSourceLower.includes('inbound') &&
+          !leadSourceLower.includes('ivr') &&
+          !leadSourceLower.includes('housing.com') &&
+          !leadSourceLower.includes('housing') &&
+          // Exclude Manual Entry sources
+          !leadSourceLower.includes('manual') &&
+          leadSourceLower !== 'manual entry' &&
+          leadSourceLower !== 'cold call' &&
+          leadSourceLower !== 'external referral' &&
+          leadSourceLower !== 'web research' &&
+          !leadSourceLower.includes('chat') &&
+          // Exclude Excel Import sources
+          !leadSourceLower.includes('import') &&
+          !leadSourceLower.includes('upload') &&
+          !leadSourceLower.includes('excel') &&
+          !leadSourceLower.includes('csv')
         ))
 
       const basicFiltersMatch = matchesSearch && matchesStage && matchesDealSource

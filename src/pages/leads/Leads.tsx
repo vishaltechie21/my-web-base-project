@@ -684,17 +684,29 @@ export default function Leads() {
               query = query.or('lead_source.ilike.%facebook%,lead_source.ilike.%meta%')
             } else if (leadSourceFilter === 'Manual Entry') {
               query = query.or('lead_source.ilike.%chat%,lead_source.ilike.%manual%,lead_source.eq.Manual Entry,lead_source.eq.Cold Call,lead_source.eq.External Referral,lead_source.eq.Web Research')
+            } else if (leadSourceFilter === 'Excel Import') {
+              query = query.or('lead_source.ilike.%excel import%,lead_source.ilike.%import%,lead_source.ilike.%excel%,lead_source.ilike.%csv%,lead_source.ilike.%upload%')
             } else if (leadSourceFilter === 'Other') {
-              // Other includes Manual, Import Lead, and all other sources
-              // Use OR to include Manual and Import Lead sources
-              query = query.or('lead_source.ilike.%chat%,lead_source.ilike.%manual%,lead_source.eq.Manual Entry,lead_source.eq.Manual,lead_source.eq.Cold Call,lead_source.eq.External Referral,lead_source.eq.Web Research,lead_source.ilike.%excel import%,lead_source.ilike.%import%,lead_source.ilike.%excel%,lead_source.ilike.%csv%,lead_source.ilike.%upload%')
-              // Exclude main categories
+              // Other excludes all main categories, manual entry, and excel import
               query = query.neq('ad_platform', 'website')
               query = query.not('lead_source', 'eq', 'Google')
               query = query.not('lead_source', 'eq', 'Meta')
               query = query.not('lead_source', 'ilike', '%ivr%')
               query = query.not('lead_source', 'ilike', '%inbound%')
               query = query.not('lead_source', 'ilike', '%housing%')
+              // Exclude Manual Entry
+              query = query.not('lead_source', 'ilike', '%manual%')
+              query = query.not('lead_source', 'eq', 'Manual Entry')
+              query = query.not('lead_source', 'eq', 'Cold Call')
+              query = query.not('lead_source', 'eq', 'External Referral')
+              query = query.not('lead_source', 'eq', 'Web Research')
+              query = query.not('lead_source', 'ilike', '%chat%')
+              // Exclude Excel Import
+              query = query.not('lead_source', 'ilike', '%excel import%')
+              query = query.not('lead_source', 'ilike', '%import%')
+              query = query.not('lead_source', 'ilike', '%excel%')
+              query = query.not('lead_source', 'ilike', '%csv%')
+              query = query.not('lead_source', 'ilike', '%upload%')
             } else if (leadSourceFilter === 'Tata Tale') {
               query = query.or('lead_source.ilike.%inbound%,lead_source.ilike.%ivr%')
             } else if (leadSourceFilter === 'Housing' || leadSourceFilter === 'Housing.com') {
@@ -908,28 +920,28 @@ export default function Leads() {
           )
         )) ||
         (leadSourceFilter === 'Other' && (
-          // Other includes Manual, Import Lead, and all leads that don't match the above categories
-          (adPlatformValue !== 'website' &&
-            !leadSourceLower.includes('google') &&
-            !leadSourceLower.includes('ads') &&
-            !leadSourceLower.includes('facebook') &&
-            !leadSourceLower.includes('meta') &&
-            !leadSourceLower.includes('inbound') &&
-            !leadSourceLower.includes('ivr') &&
-            !leadSourceLower.includes('housing.com') &&
-            !leadSourceLower.includes('housing')) ||
-          // Include Manual sources
-          (leadSourceLower === 'manual' ||
-            leadSourceLower === 'manual entry' ||
-            leadSourceLower === 'cold call' ||
-            leadSourceLower === 'external referral' ||
-            leadSourceLower === 'web research' ||
-            leadSourceLower.includes('manual')) ||
-          // Include Import Lead sources
-          (leadSourceLower.includes('import') ||
-            leadSourceLower.includes('upload') ||
-            leadSourceLower.includes('excel') ||
-            leadSourceLower.includes('csv'))
+          // Other includes leads that don't match any of the main categories
+          adPlatformValue !== 'website' &&
+          !leadSourceLower.includes('google') &&
+          !leadSourceLower.includes('ads') &&
+          !leadSourceLower.includes('facebook') &&
+          !leadSourceLower.includes('meta') &&
+          !leadSourceLower.includes('inbound') &&
+          !leadSourceLower.includes('ivr') &&
+          !leadSourceLower.includes('housing.com') &&
+          !leadSourceLower.includes('housing') &&
+          // Exclude Manual Entry sources
+          !leadSourceLower.includes('manual') &&
+          leadSourceLower !== 'manual entry' &&
+          leadSourceLower !== 'cold call' &&
+          leadSourceLower !== 'external referral' &&
+          leadSourceLower !== 'web research' &&
+          !leadSourceLower.includes('chat') &&
+          // Exclude Excel Import sources
+          !leadSourceLower.includes('import') &&
+          !leadSourceLower.includes('upload') &&
+          !leadSourceLower.includes('excel') &&
+          !leadSourceLower.includes('csv')
         ))
 
       const basicFiltersMatch = matchesSearch && matchesStatus && matchesOrganization && matchesLeadSource
