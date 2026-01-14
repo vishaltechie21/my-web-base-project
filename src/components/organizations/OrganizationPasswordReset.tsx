@@ -54,7 +54,13 @@ export default function OrganizationPasswordReset({ organization, className }: P
         })
       }
 
-      await Swal.fire({ title: 'Password Reset', text: 'Organization password has been updated.', icon: 'success', confirmButtonText: 'OK' })
+      const successMessage = organization.role === 'agent' 
+        ? 'Agent password is updated' 
+        : organization.role === 'manager'
+        ? 'Manager password is updated'
+        : 'Organization password has been updated.'
+
+      await Swal.fire({ title: 'Password Reset', text: successMessage, icon: 'success', confirmButtonText: 'OK' })
       setPassword('')
       setError(null)
     } catch (err) {
