@@ -118,6 +118,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const [teamOpen, setTeamOpen] = useState(false)
   const [inventoryOpen, setInventoryOpen] = useState(false)
   const [orgOpen, setOrgOpen] = useState(false)
+  const [independentOpen, setIndependentOpen] = useState(false)
   // Auto-expand sections based on current route
   useEffect(() => {
     const pathname = location.pathname
@@ -212,7 +213,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     onNavigate?.()
   }
 
-  type SectionKey = 'leads' | 'deals' | 'calls' | 'tasks' | 'integrations' | 'whatsapp' | 'rules' | 'team' | 'inventory' | 'org'
+  type SectionKey = 'leads' | 'deals' | 'calls' | 'tasks' | 'integrations' | 'whatsapp' | 'rules' | 'team' | 'inventory' | 'org' | 'independent'
 
   const toggleSection = (section: SectionKey) => {
     setLeadsOpen((prev) => (section === 'leads' ? !prev : false))
@@ -226,6 +227,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     setTeamOpen((prev) => (section === 'team' ? !prev : false))
     setInventoryOpen((prev) => (section === 'inventory' ? !prev : false))
     setOrgOpen((prev) => (section === 'org' ? !prev : false))
+    setIndependentOpen((prev) => (section === 'independent' ? !prev : false))
   }
 
   return (
@@ -495,6 +497,41 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               <NavItem to={getRoleBasedRoute('/organizations', profile?.role)} icon={<i className="fas fa-building" aria-hidden></i>} label="My Organizations" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               <NavItem to={getRoleBasedRoute('/organizations/tokens', profile?.role)} icon={<i className="fas fa-key" aria-hidden></i>} label="Integration Tokens" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               {/* Temporarily hide analytics for administrators until feature is ready */}
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* Independent Team Section - For administrator and organization */}
+      {(profile?.role === 'administrator' || profile?.role === 'organization') && (
+        <div>
+          <SectionHeader
+            title="Independent Team"
+            icon={<i className="fas fa-users"></i>}
+            isOpen={independentOpen}
+            onClick={() => toggleSection('independent')}
+            collapsed={collapsed}
+            disabled={navigationGuard.disabled}
+            onDisabledAttempt={handleDisabledNavigationAttempt}
+          />
+          {!collapsed && independentOpen && (
+            <div className="mt-2 space-y-2 pl-6">
+              <NavItem
+                to={getRoleBasedRoute('/channel-partners', profile?.role)}
+                icon={<i className="fas fa-handshake" aria-hidden></i>}
+                label="Manage Channel Partner"
+                onClick={onNavigate}
+                collapsed={collapsed}
+                {...guardProps}
+              />
+              <NavItem
+                to={getRoleBasedRoute('/independent-team', profile?.role)}
+                icon={<i className="fas fa-user-friends" aria-hidden></i>}
+                label="Manage Independent Team"
+                onClick={onNavigate}
+                collapsed={collapsed}
+                {...guardProps}
+              />
             </div>
           )}
         </div>
