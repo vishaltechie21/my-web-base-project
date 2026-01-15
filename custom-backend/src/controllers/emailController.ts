@@ -27,7 +27,7 @@ export class EmailController {
         console.log('❌ Email service not configured');
         res.status(500).json({
           success: false,
-          error: 'Email service not configured. Please set SMTP_USER and SMTP_PASS environment variables.'
+          error: 'Email service not configured. Please set SENDGRID_API_KEY environment variable.'
         });
         return;
       }
@@ -85,7 +85,7 @@ export class EmailController {
         console.log('❌ Email service not configured');
         res.status(500).json({
           success: false,
-          error: 'Email service not configured. Please set SMTP_USER and SMTP_PASS environment variables.'
+          error: 'Email service not configured. Please set SENDGRID_API_KEY environment variable.'
         });
         return;
       }
@@ -132,8 +132,8 @@ export class EmailController {
           ...status,
           connectionTest,
           message: status.configured 
-            ? `Email service is ready with SMTP (${status.smtpHost}:${status.smtpPort})`
-            : 'Email service not configured. Set SMTP_USER and SMTP_PASS environment variables.'
+            ? `Email service is ready with SendGrid (${status.fromEmail})`
+            : 'Email service not configured. Set SENDGRID_API_KEY environment variable.'
         }
       });
 
@@ -158,8 +158,8 @@ export class EmailController {
         data: {
           connected: isConnected,
           message: isConnected 
-            ? 'SMTP connection test successful'
-            : 'SMTP connection test failed. Check your credentials and network connection.'
+            ? 'SendGrid configuration is valid'
+            : 'SendGrid test failed. Check your SENDGRID_API_KEY and verified sender.'
         }
       });
 
@@ -167,7 +167,7 @@ export class EmailController {
       console.error('Error in testConnection:', error);
       res.status(500).json({
         success: false,
-        error: 'Failed to test SMTP connection'
+        error: 'Failed to test SendGrid connection'
       });
     }
   }

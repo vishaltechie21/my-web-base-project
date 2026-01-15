@@ -10,6 +10,24 @@ export default function UnitReleaseRequests() {
   const [recentDecisions, setRecentDecisions] = useState<UnitReleaseRequestWithRelations[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [processingAction, setProcessingAction] = useState<{ requestId: string; action: 'approve' | 'reject' } | null>(null)
+
+  const parseRequestReason = (reasonString: string) => {
+    const extensionRegex = /^\[EXTENSION\|Date:(.*?)\|Amount:(.*?)\]\s*(.*)$/
+    const match = reasonString.match(extensionRegex)
+    if (match) {
+      return {
+        type: 'extension',
+        date: match[1],
+        amount: match[2],
+        reason: match[3]
+      }
+    }
+    return {
+      type: 'release',
+      reason: reasonString
+    }
+  }
 
   const loadRequests = useCallback(async () => {
     if (!profile?.id) return
@@ -21,8 +39,13 @@ export default function UnitReleaseRequests() {
         unitReleaseRequestService.getManagerPendingRequests(profile.id),
         unitReleaseRequestService.getManagerRecentDecisions(profile.id)
       ])
-      setPendingRequests(pending)
-      setRecentDecisions(history)
+
+      // Filter out extension requests for both lists
+      const filteredPending = pending.filter(req => parseRequestReason(req.reason).type !== 'extension')
+      const filteredHistory = history.filter(req => parseRequestReason(req.reason).type !== 'extension')
+
+      setPendingRequests(filteredPending)
+      setRecentDecisions(filteredHistory)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load release requests')
     } finally {
@@ -39,6 +62,11 @@ export default function UnitReleaseRequests() {
     action: 'approve' | 'reject'
   ) => {
     if (!profile) return
+
+    // Prevent processing if already processing this request (any action)
+    if (processingAction?.requestId === request.id) {
+      return
+    }
 
     if (action === 'approve') {
       const result = await Swal.fire({
@@ -63,6 +91,9 @@ export default function UnitReleaseRequests() {
       if (!result.isConfirmed) {
         return
       }
+
+      // Set processing state
+      setProcessingAction({ requestId: request.id, action: 'approve' })
 
       try {
         await unitReleaseRequestService.decideReleaseRequest(
@@ -89,6 +120,9 @@ export default function UnitReleaseRequests() {
           text: err instanceof Error ? err.message : 'Unable to approve release request.',
           icon: 'error'
         })
+      } finally {
+        // Clear processing state
+        setProcessingAction(null)
       }
       return
     }
@@ -107,6 +141,9 @@ export default function UnitReleaseRequests() {
     if (!rejection.isConfirmed) {
       return
     }
+
+    // Set processing state
+    setProcessingAction({ requestId: request.id, action: 'reject' })
 
     try {
       await unitReleaseRequestService.decideReleaseRequest(
@@ -130,6 +167,9 @@ export default function UnitReleaseRequests() {
         text: err instanceof Error ? err.message : 'Unable to reject this request.',
         icon: 'error'
       })
+    } finally {
+      // Clear processing state
+      setProcessingAction(null)
     }
   }
 
@@ -137,6 +177,9 @@ export default function UnitReleaseRequests() {
     const unitName = request.plot?.plot_number ?? request.plot_id
     const agentName = request.requested_by_user?.name ?? 'Agent'
     const leadName = request.lead?.full_name ?? request.lead_id
+    const projectName = request.plot?.projects?.name ?? null
+    const blockName = request.plot?.blocks?.name ?? null
+    const requestDetails = parseRequestReason(request.reason)
 
     return (
       <div
@@ -146,15 +189,31 @@ export default function UnitReleaseRequests() {
         <div className="flex items-center justify-between">
           <div>
             <h3 className="text-lg font-semibold text-neutral-900">{unitName}</h3>
-            <p className="text-sm text-neutral-500">Lead: {leadName}</p>
+            <div className="flex flex-col gap-1 mt-1">
+              {projectName && (
+                <p className="text-sm font-medium text-neutral-700">Project: {projectName}</p>
+              )}
+              {blockName && (
+                <p className="text-sm text-neutral-600">Block/Section: {blockName}</p>
+              )}
+              <p className="text-sm text-neutral-500">Lead: {leadName}</p>
+            </div>
           </div>
           <span className="text-xs text-neutral-500">
             {new Date(request.requested_at).toLocaleString()}
           </span>
         </div>
         <div className="text-sm text-neutral-700">
-          <p className="font-medium text-neutral-800 mb-1">Reason</p>
-          <p>{request.reason}</p>
+          <p className="font-medium text-neutral-800 mb-1">
+            {requestDetails.type === 'extension' ? 'Extension Request' : 'Reason'}
+          </p>
+          {requestDetails.type === 'extension' && (
+            <div className="mb-2 p-2 bg-blue-50 rounded border border-blue-100">
+              <p><strong>New Valid Till:</strong> {new Date(requestDetails.date as string).toLocaleDateString()}</p>
+              <p><strong>Extension Amount:</strong> {requestDetails.amount}</p>
+            </div>
+          )}
+          <p>{requestDetails.reason}</p>
         </div>
         <div className="flex items-center justify-between text-sm text-neutral-600">
           <p>
@@ -170,19 +229,35 @@ export default function UnitReleaseRequests() {
           <button
             type="button"
             onClick={() => handleDecision(request, 'approve')}
-            className="px-4 py-2 bg-success text-white rounded-lg text-sm font-semibold hover:bg-success-dark transition"
+            disabled={processingAction?.requestId === request.id}
+            className="px-4 py-2 bg-success text-white rounded-lg text-sm font-semibold hover:bg-success-dark transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
           >
-            Approve
+            {processingAction?.requestId === request.id && processingAction?.action === 'approve' ? (
+              <>
+                <i className="fas fa-spinner fa-spin"></i>
+                Processing...
+              </>
+            ) : (
+              'Approve'
+            )}
           </button>
           <button
             type="button"
             onClick={() => handleDecision(request, 'reject')}
-            className="px-4 py-2 bg-error text-white rounded-lg text-sm font-semibold hover:bg-error-dark transition"
+            disabled={processingAction?.requestId === request.id}
+            className="px-4 py-2 bg-error text-white rounded-lg text-sm font-semibold hover:bg-error-dark transition disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
           >
-            Reject
+            {processingAction?.requestId === request.id && processingAction?.action === 'reject' ? (
+              <>
+                <i className="fas fa-spinner fa-spin"></i>
+                Processing...
+              </>
+            ) : (
+              'Reject'
+            )}
           </button>
         </div>
-      </div>
+      </div >
     )
   }
 
@@ -252,10 +327,18 @@ export default function UnitReleaseRequests() {
                   <p className="font-semibold text-neutral-900">
                     {decision.plot?.plot_number ?? decision.plot_id}
                   </p>
-                  <p className="text-sm text-neutral-500">
-                    {decision.status === 'approved' ? 'Approved' : 'Rejected'} •{' '}
-                    {decision.requested_by_user?.name ?? 'Agent'}
-                  </p>
+                  <div className="flex flex-col gap-0.5 mt-1">
+                    {decision.plot?.projects?.name && (
+                      <p className="text-xs text-neutral-600">Project: {decision.plot.projects.name}</p>
+                    )}
+                    {decision.plot?.blocks?.name && (
+                      <p className="text-xs text-neutral-600">Block/Section: {decision.plot.blocks.name}</p>
+                    )}
+                    <p className="text-sm text-neutral-500">
+                      {decision.status === 'approved' ? 'Approved' : 'Rejected'} •{' '}
+                      {decision.requested_by_user?.name ?? 'Agent'}
+                    </p>
+                  </div>
                 </div>
                 <p className="text-xs text-neutral-500">
                   {decision.decided_at ? new Date(decision.decided_at).toLocaleString() : 'Awaiting'}

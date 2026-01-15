@@ -15,12 +15,13 @@ export const FEATURE_DESCRIPTIONS: Record<CRMFeature, string> = {
   team_management: 'Manage managers and agents in your team',
   assignment_rules: 'Configure automated lead assignment rules',
   inventory_management: 'Manage real estate projects and plot inventory',
-  hrms: 'Complete HRMS with employee management, attendance, leaves, performance, and payroll'
+  hrms: 'Complete HRMS with employee management, attendance, leaves, performance, and payroll',
+  organizations_management: 'Create and manage organizations under administrator (Administrator-only)'
 }
 
 // Feature icons for UI
 export const FEATURE_ICONS: Record<CRMFeature, string> = {
-  leads: 'fas fa-users',
+  leads: 'fas fa-chart-bar',
   deals: 'fas fa-handshake',
   calling: 'fas fa-phone',
   tasks: 'fas fa-tasks',
@@ -29,7 +30,8 @@ export const FEATURE_ICONS: Record<CRMFeature, string> = {
   team_management: 'fas fa-users-cog',
   assignment_rules: 'fas fa-sitemap',
   inventory_management: 'fas fa-warehouse',
-  hrms: 'fas fa-user-tie'
+  hrms: 'fas fa-user-tie',
+  organizations_management: 'fas fa-building'
 }
 
 // Cache for organization features to avoid repeated DB calls
@@ -88,8 +90,13 @@ export function clearAllFeatureCaches() {
 export async function hasFeature(user: CrmUserProfile | null, feature: CRMFeature): Promise<boolean> {
   if (!user) return false
 
-  // Administrator has all features
+  // Administrator checks features from their profile if set, otherwise gets all features (except blocked ones)
   if (user.role === 'administrator') {
+    // If administrator has specific features set in DB, use those
+    if (user.features && user.features.length > 0) {
+      return user.features.includes(feature)
+    }
+    // Legacy behavior: if no features set, give all features except blocked ones
     return !ADMIN_BLOCKED_FEATURES.includes(feature)
   }
 
@@ -122,8 +129,13 @@ export async function hasFeature(user: CrmUserProfile | null, feature: CRMFeatur
 export function hasFeatureSync(user: CrmUserProfile | null, feature: CRMFeature, orgFeatures?: CRMFeature[]): boolean {
   if (!user) return false
 
-  // Administrator has all features
+  // Administrator checks features from their profile if set, otherwise gets all features (except blocked ones)
   if (user.role === 'administrator') {
+    // If administrator has specific features set in DB, use those
+    if (user.features && user.features.length > 0) {
+      return user.features.includes(feature)
+    }
+    // Legacy behavior: if no features set, give all features except blocked ones
     return !ADMIN_BLOCKED_FEATURES.includes(feature)
   }
 
@@ -172,8 +184,13 @@ export function hasFeatureSync(user: CrmUserProfile | null, feature: CRMFeature,
 export async function getUserFeatures(user: CrmUserProfile | null): Promise<CRMFeature[]> {
   if (!user) return []
 
-  // Administrator has all features
+  // Administrator: check features from their profile if set, otherwise use all features (except blocked ones)
   if (user.role === 'administrator') {
+    // If administrator has specific features set in DB, use those
+    if (user.features && user.features.length > 0) {
+      return user.features
+    }
+    // Legacy behavior: if no features set, give all features except blocked ones
     return getAvailableFeatures().filter(feature => !ADMIN_BLOCKED_FEATURES.includes(feature))
   }
 
@@ -218,7 +235,8 @@ export function getAvailableFeatures(): CRMFeature[] {
     'team_management',
     'assignment_rules',
     'inventory_management',
-    'hrms'
+    'hrms',
+    'organizations_management'
   ]
 }
 

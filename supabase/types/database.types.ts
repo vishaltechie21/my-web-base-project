@@ -304,6 +304,7 @@ export type Database = {
           is_active: boolean | null
           is_default: boolean | null
           organization_id: string
+          project_id: string | null
           rule_name: string
           updated_at: string
         }
@@ -315,6 +316,7 @@ export type Database = {
           is_active?: boolean | null
           is_default?: boolean | null
           organization_id: string
+          project_id?: string | null
           rule_name: string
           updated_at?: string
         }
@@ -326,6 +328,7 @@ export type Database = {
           is_active?: boolean | null
           is_default?: boolean | null
           organization_id?: string
+          project_id?: string | null
           rule_name?: string
           updated_at?: string
         }
@@ -335,6 +338,13 @@ export type Database = {
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "assignment_rules_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
             referencedColumns: ["id"]
           },
         ]
@@ -564,6 +574,7 @@ export type Database = {
           tata_agent_id: string | null
           tata_agent_name: string | null
           tata_agent_number: string | null
+          webhook_metadata: Json | null
         }
         Insert: {
           agent_id?: string | null
@@ -586,6 +597,7 @@ export type Database = {
           tata_agent_id?: string | null
           tata_agent_name?: string | null
           tata_agent_number?: string | null
+          webhook_metadata?: Json | null
         }
         Update: {
           agent_id?: string | null
@@ -608,6 +620,7 @@ export type Database = {
           tata_agent_id?: string | null
           tata_agent_name?: string | null
           tata_agent_number?: string | null
+          webhook_metadata?: Json | null
         }
         Relationships: [
           {
@@ -913,6 +926,114 @@ export type Database = {
           },
         ]
       }
+      holidays: {
+        Row: {
+          created_at: string
+          created_by: string
+          date: string
+          description: string | null
+          id: string
+          is_recurring: boolean
+          name: string
+          organization_id: string
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          date: string
+          description?: string | null
+          id?: string
+          is_recurring?: boolean
+          name: string
+          organization_id: string
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          date?: string
+          description?: string | null
+          id?: string
+          is_recurring?: boolean
+          name?: string
+          organization_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "holidays_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "holidays_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      housing_configs: {
+        Row: {
+          created_at: string
+          encryption_key: string
+          id: string
+          is_active: boolean | null
+          organization_id: string
+          organization_token: string
+          platform_name: string
+          platform_url: string
+          profile_id: string
+          rule_id: string | null
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          encryption_key: string
+          id?: string
+          is_active?: boolean | null
+          organization_id: string
+          organization_token: string
+          platform_name: string
+          platform_url: string
+          profile_id: string
+          rule_id?: string | null
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          encryption_key?: string
+          id?: string
+          is_active?: boolean | null
+          organization_id?: string
+          organization_token?: string
+          platform_name?: string
+          platform_url?: string
+          profile_id?: string
+          rule_id?: string | null
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "housing_configs_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "housing_configs_rule_id_fkey"
+            columns: ["rule_id"]
+            isOneToOne: false
+            referencedRelation: "assignment_rules"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       hrms_documents: {
         Row: {
           created_at: string
@@ -1144,7 +1265,6 @@ export type Database = {
           advertised_phone_number: string | null
           area_in_yards: string | null
           assigned_to: string | null
-          bot_enabled: boolean | null
           call_count: number | null
           city: string | null
           company: string | null
@@ -1178,7 +1298,7 @@ export type Database = {
           organization_id: string | null
           phone: string | null
           plot_id: string | null
-          plot_ids: string[] | null
+          plot_ids: string[]
           postal_code: string | null
           primary_plot_id: string | null
           priority: Database["public"]["Enums"]["crm_lead_priority"] | null
@@ -1210,7 +1330,6 @@ export type Database = {
           advertised_phone_number?: string | null
           area_in_yards?: string | null
           assigned_to?: string | null
-          bot_enabled?: boolean | null
           call_count?: number | null
           city?: string | null
           company?: string | null
@@ -1244,7 +1363,7 @@ export type Database = {
           organization_id?: string | null
           phone?: string | null
           plot_id?: string | null
-          plot_ids?: string[] | null
+          plot_ids?: string[]
           postal_code?: string | null
           primary_plot_id?: string | null
           priority?: Database["public"]["Enums"]["crm_lead_priority"] | null
@@ -1276,7 +1395,6 @@ export type Database = {
           advertised_phone_number?: string | null
           area_in_yards?: string | null
           assigned_to?: string | null
-          bot_enabled?: boolean | null
           call_count?: number | null
           city?: string | null
           company?: string | null
@@ -1310,7 +1428,7 @@ export type Database = {
           organization_id?: string | null
           phone?: string | null
           plot_id?: string | null
-          plot_ids?: string[] | null
+          plot_ids?: string[]
           postal_code?: string | null
           primary_plot_id?: string | null
           priority?: Database["public"]["Enums"]["crm_lead_priority"] | null
@@ -1348,6 +1466,13 @@ export type Database = {
           {
             foreignKeyName: "leads_plot_id_fkey"
             columns: ["plot_id"]
+            isOneToOne: false
+            referencedRelation: "plots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "leads_primary_plot_id_fkey"
+            columns: ["primary_plot_id"]
             isOneToOne: false
             referencedRelation: "plots"
             referencedColumns: ["id"]
@@ -1579,8 +1704,8 @@ export type Database = {
       }
       meta_webhook_config: {
         Row: {
-          app_id: string | null
-          app_secret: string | null
+          app_id: string
+          app_secret: string
           created_at: string | null
           id: string
           organization_id: string | null
@@ -1589,8 +1714,8 @@ export type Database = {
           updated_at: string | null
         }
         Insert: {
-          app_id?: string | null
-          app_secret?: string | null
+          app_id: string
+          app_secret: string
           created_at?: string | null
           id?: string
           organization_id?: string | null
@@ -1599,8 +1724,8 @@ export type Database = {
           updated_at?: string | null
         }
         Update: {
-          app_id?: string | null
-          app_secret?: string | null
+          app_id?: string
+          app_secret?: string
           created_at?: string | null
           id?: string
           organization_id?: string | null
@@ -1947,6 +2072,7 @@ export type Database = {
           sold_by: string | null
           sold_to: string | null
           status: Database["public"]["Enums"]["plot_status"]
+          unit_description: string | null
           unit_location: string | null
           updated_at: string
           width: number | null
@@ -1968,6 +2094,7 @@ export type Database = {
           sold_by?: string | null
           sold_to?: string | null
           status?: Database["public"]["Enums"]["plot_status"]
+          unit_description?: string | null
           unit_location?: string | null
           updated_at?: string
           width?: number | null
@@ -1989,6 +2116,7 @@ export type Database = {
           sold_by?: string | null
           sold_to?: string | null
           status?: Database["public"]["Enums"]["plot_status"]
+          unit_description?: string | null
           unit_location?: string | null
           updated_at?: string
           width?: number | null
@@ -2003,6 +2131,48 @@ export type Database = {
           },
           {
             foreignKeyName: "plots_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      project_agents: {
+        Row: {
+          agent_id: string
+          created_at: string
+          id: string
+          is_active: boolean | null
+          project_id: string
+          updated_at: string
+        }
+        Insert: {
+          agent_id: string
+          created_at?: string
+          id?: string
+          is_active?: boolean | null
+          project_id: string
+          updated_at?: string
+        }
+        Update: {
+          agent_id?: string
+          created_at?: string
+          id?: string
+          is_active?: boolean | null
+          project_id?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "project_agents_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "project_agents_project_id_fkey"
             columns: ["project_id"]
             isOneToOne: false
             referencedRelation: "projects"
@@ -2047,6 +2217,233 @@ export type Database = {
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quotation_items: {
+        Row: {
+          created_at: string
+          discount_amount: number
+          id: string
+          item_order: number
+          line_total: number
+          plot_id: string
+          quantity: number
+          quotation_id: string
+          unit_price: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          discount_amount?: number
+          id?: string
+          item_order?: number
+          line_total: number
+          plot_id: string
+          quantity?: number
+          quotation_id: string
+          unit_price: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          discount_amount?: number
+          id?: string
+          item_order?: number
+          line_total?: number
+          plot_id?: string
+          quantity?: number
+          quotation_id?: string
+          unit_price?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quotation_items_plot_id_fkey"
+            columns: ["plot_id"]
+            isOneToOne: false
+            referencedRelation: "plots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotation_items_quotation_id_fkey"
+            columns: ["quotation_id"]
+            isOneToOne: false
+            referencedRelation: "quotations"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      quotations: {
+        Row: {
+          created_at: string
+          created_by: string
+          expiry_date: string | null
+          id: string
+          lead_id: string
+          notes: string | null
+          project_id: string
+          quotation_date: string
+          quotation_number: string | null
+          total_amount: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          expiry_date?: string | null
+          id?: string
+          lead_id: string
+          notes?: string | null
+          project_id: string
+          quotation_date?: string
+          quotation_number?: string | null
+          total_amount: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          expiry_date?: string | null
+          id?: string
+          lead_id?: string
+          notes?: string | null
+          project_id?: string
+          quotation_date?: string
+          quotation_number?: string | null
+          total_amount?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "quotations_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotations_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "quotations_project_id_fkey"
+            columns: ["project_id"]
+            isOneToOne: false
+            referencedRelation: "projects"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sale_items: {
+        Row: {
+          created_at: string
+          id: string
+          item_order: number
+          plot_id: string
+          sale_id: string
+          sold_price: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          id?: string
+          item_order?: number
+          plot_id: string
+          sale_id: string
+          sold_price: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          item_order?: number
+          plot_id?: string
+          sale_id?: string
+          sold_price?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sale_items_plot_id_fkey"
+            columns: ["plot_id"]
+            isOneToOne: false
+            referencedRelation: "plots"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sale_items_sale_id_fkey"
+            columns: ["sale_id"]
+            isOneToOne: false
+            referencedRelation: "sales"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      sales: {
+        Row: {
+          created_at: string
+          created_by: string
+          id: string
+          lead_id: string
+          notes: string | null
+          quotation_id: string | null
+          sale_date: string
+          sold_by: string | null
+          sold_to: string | null
+          total_amount: number
+          updated_at: string
+        }
+        Insert: {
+          created_at?: string
+          created_by: string
+          id?: string
+          lead_id: string
+          notes?: string | null
+          quotation_id?: string | null
+          sale_date?: string
+          sold_by?: string | null
+          sold_to?: string | null
+          total_amount: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          created_by?: string
+          id?: string
+          lead_id?: string
+          notes?: string | null
+          quotation_id?: string | null
+          sale_date?: string
+          sold_by?: string | null
+          sold_to?: string | null
+          total_amount?: number
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "sales_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "sales_quotation_id_fkey"
+            columns: ["quotation_id"]
+            isOneToOne: false
+            referencedRelation: "quotations"
             referencedColumns: ["id"]
           },
         ]
@@ -2407,7 +2804,7 @@ export type Database = {
           pincode: string | null
           preferences: Json | null
           profile_image: string | null
-          profile_type: string | null
+          profile_type: Database["public"]["Enums"]["profile_type"] | null
           reporting_manager_id: string | null
           resume_path: string | null
           role: Database["public"]["Enums"]["crm_role"]
@@ -2467,7 +2864,7 @@ export type Database = {
           pincode?: string | null
           preferences?: Json | null
           profile_image?: string | null
-          profile_type?: string | null
+          profile_type?: Database["public"]["Enums"]["profile_type"] | null
           reporting_manager_id?: string | null
           resume_path?: string | null
           role?: Database["public"]["Enums"]["crm_role"]
@@ -2527,7 +2924,7 @@ export type Database = {
           pincode?: string | null
           preferences?: Json | null
           profile_image?: string | null
-          profile_type?: string | null
+          profile_type?: Database["public"]["Enums"]["profile_type"] | null
           reporting_manager_id?: string | null
           resume_path?: string | null
           role?: Database["public"]["Enums"]["crm_role"]
@@ -2661,11 +3058,16 @@ export type Database = {
         | "message"
       crm_role:
         | "administrator"
+        | "super_admin"
+        | "sub_admin"
+        | "user"
         | "organization"
         | "manager"
         | "agent"
         | "hr"
         | "other"
+        | "channel_partner"
+        | "independent_agent"
       crm_user_status: "active" | "inactive" | "suspended"
       employment_status: "active" | "on_leave" | "terminated" | "resigned"
       employment_type: "full_time" | "part_time" | "contract" | "intern"
@@ -2689,7 +3091,19 @@ export type Database = {
       onboarding_status: "pending" | "in_progress" | "completed" | "rejected"
       payroll_sync_status: "success" | "failed" | "partial"
       payroll_sync_type: "salary" | "incentive" | "attendance" | "full"
-      plot_status: "available" | "sold" | "hold" | "strong_hold"
+      plot_status:
+        | "available"
+        | "sold"
+        | "hold"
+        | "strong_hold"
+        | "registry"
+        | "resell"
+      profile_type:
+        | "site_manager"
+        | "engineer"
+        | "accountant"
+        | "receptionist"
+        | "it"
       task_status: "open" | "closed"
       task_type: "call" | "meeting" | "email"
       unit_release_request_status:
@@ -2852,11 +3266,16 @@ export const Constants = {
       ],
       crm_role: [
         "administrator",
+        "super_admin",
+        "sub_admin",
+        "user",
         "organization",
         "manager",
         "agent",
         "hr",
         "other",
+        "channel_partner",
+        "independent_agent",
       ],
       crm_user_status: ["active", "inactive", "suspended"],
       employment_status: ["active", "on_leave", "terminated", "resigned"],
@@ -2883,7 +3302,21 @@ export const Constants = {
       onboarding_status: ["pending", "in_progress", "completed", "rejected"],
       payroll_sync_status: ["success", "failed", "partial"],
       payroll_sync_type: ["salary", "incentive", "attendance", "full"],
-      plot_status: ["available", "sold", "hold", "strong_hold"],
+      plot_status: [
+        "available",
+        "sold",
+        "hold",
+        "strong_hold",
+        "registry",
+        "resell",
+      ],
+      profile_type: [
+        "site_manager",
+        "engineer",
+        "accountant",
+        "receptionist",
+        "it",
+      ],
       task_status: ["open", "closed"],
       task_type: ["call", "meeting", "email"],
       unit_release_request_status: [

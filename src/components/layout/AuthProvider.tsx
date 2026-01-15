@@ -15,6 +15,31 @@ type UnifiedSession = {
   permissions?: string[]
 }
 
+// Helper function to check if organization is suspended
+async function isOrganizationSuspended(organizationId: string | null): Promise<boolean> {
+  if (!organizationId) {
+    return false
+  }
+
+  try {
+    const { data: orgData, error: orgError } = await supabase
+      .from('users')
+      .select('status')
+      .eq('id', organizationId)
+      .eq('role', 'organization')
+      .single()
+
+    if (orgError || !orgData) {
+      return false
+    }
+
+    return orgData.status === 'suspended'
+  } catch (error) {
+    console.error('Error checking organization status:', error)
+    return false
+  }
+}
+
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<UnifiedSession | null>(null)
   const [loading, setLoading] = useState(true)
@@ -35,7 +60,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
             // Validate session by checking if user still exists in database
             const { data: userData, error: userError } = await supabase
               .from('users')
-              .select('id, email, name, role, status, permissions')
+              .select('id, email, name, role, status, permissions, organization_id')
               .eq('id', parsed.user_id)
               .eq('email', parsed.email)
               .single()
@@ -55,6 +80,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
                 setSession(null)
               }
             } else {
+              // Check if organization is suspended for managers and agents
+              if ((userData.role === 'manager' || userData.role === 'agent') && userData.organization_id) {
+                const orgSuspended = await isOrganizationSuspended(userData.organization_id)
+                if (orgSuspended) {
+                  // Organization is suspended - clear session
+                  console.warn('Organization is suspended, clearing session')
+                  localStorage.removeItem('user_session')
+                  if (isMounted) {
+                    setSession(null)
+                  }
+                  return
+                }
+              }
+
               // Valid session - update with fresh data
               const validSession: UnifiedSession = {
                 user_id: userData.id,
@@ -144,7 +183,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           // Get user from users table
           const { data: userData, error: userError } = await supabase
             .from('users')
-            .select('id, email, name, password_hash, role, status, permissions')
+            .select('id, email, name, password_hash, role, status, permissions, organization_id')
             .eq('email', email)
             .single()
 
@@ -158,6 +197,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
               return { error: 'Your account has been suspended. Please contact your administrator.' }
             }
             return { error: 'Account is inactive' }
+          }
+
+          // Check if organization is suspended for managers and agents
+          if ((userData.role === 'manager' || userData.role === 'agent') && userData.organization_id) {
+            const orgSuspended = await isOrganizationSuspended(userData.organization_id)
+            if (orgSuspended) {
+              return { error: 'Your organization has been suspended. Please contact your administrator.' }
+            }
           }
 
           // Verify password using our hash utility

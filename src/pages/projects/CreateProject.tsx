@@ -1,15 +1,19 @@
-import { useState, useEffect, useRef } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useState, useEffect, useRef, useCallback } from 'react'
+import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { ProjectService } from '../../services/projectService'
+import { ProjectAgentService } from '../../services/projectAgentService'
+import { RuleManagementService } from '../../services/ruleManagementService'
 import type { CreateProjectData, CreateBlockData } from '../../types/project'
+import type { Agent } from '../../types/assignment'
 import { NumberInput } from '../../components/NumberInput'
 import Swal from 'sweetalert2'
 
 export default function CreateProject() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const { data: profile, loading: profileLoading } = useProfile()
   const { attemptNavigation } = useNavigationGuard('Please save or cancel the project before navigating away.')
   const [formData, setFormData] = useState<CreateProjectData>({
@@ -35,10 +39,33 @@ export default function CreateProject() {
   const [hasFormChanges, setHasFormChanges] = useState(false)
   const pendingNavigationRef = useRef<{ to: string; options?: any } | null>(null)
 
+  // State for agent assignments
+  const [availableAgents, setAvailableAgents] = useState<Agent[]>([])
+  const [assignedAgentIds, setAssignedAgentIds] = useState<string[]>([])
+  const [loadingAgents, setLoadingAgents] = useState(false)
+  const [protectedAgentIds, setProtectedAgentIds] = useState<Set<string>>(new Set())
+  const [lockedAgentIds, setLockedAgentIds] = useState<Set<string>>(new Set()) // Agents that were saved with THIS project and are permanently locked
+
   const totalBlockPlots = blocks.reduce((sum, block) => sum + block.number_of_plots, 0)
   const remainingPlots = Math.max(formData.number_of_plots - totalBlockPlots, 0)
   const hasBlocks = blocks.length > 0
   const isBlockAllocationValid = !hasBlocks || totalBlockPlots === formData.number_of_plots
+
+  // Helper function to get back navigation URL with organization parameter preserved
+  const getBackNavigationUrl = useCallback(() => {
+    // Check if organization param exists in current URL
+    const organizationParam = searchParams.get('organization')
+
+    // If we're an administrator and have organization param, preserve it
+    if (profile?.role === 'administrator') {
+      if (organizationParam) {
+        return `/projects?organization=${organizationParam}`
+      }
+    }
+
+    // For non-administrators, just go back to projects
+    return '/projects'
+  }, [searchParams, profile])
 
   // Calculate grid dimensions for projects without blocks (same logic as ProjectDetail)
   const calculateGridDimensions = (numPlots: number): { rows: number; cols: number } => {
@@ -47,6 +74,37 @@ export default function CreateProject() {
     const cols = Math.ceil(numPlots / rows)
     return { rows, cols }
   }
+
+  const loadAgents = useCallback(async () => {
+    if (!profile?.organization_id) return
+
+    try {
+      setLoadingAgents(true)
+      // Load available agents
+      const agents = await RuleManagementService.getAvailableAgents(profile.organization_id)
+      setAvailableAgents(agents)
+
+      // Check which agents are protected (assigned via rules or projects)
+      const protectedSet = new Set<string>()
+      for (const agent of agents) {
+        const protectionStatus = await ProjectAgentService.isAgentProtected(agent.id)
+        if (protectionStatus.isProtected) {
+          protectedSet.add(agent.id)
+        }
+      }
+      setProtectedAgentIds(protectedSet)
+    } catch (error) {
+      console.error('Error loading agents:', error)
+    } finally {
+      setLoadingAgents(false)
+    }
+  }, [profile?.organization_id])
+
+  useEffect(() => {
+    if (!profileLoading && profile) {
+      loadAgents()
+    }
+  }, [profile, profileLoading, loadAgents])
 
   // Auto-calculate grid dimensions for blocks when number_of_plots changes
   const handleBlockNumberPlotsChange = (value: number) => {
@@ -62,7 +120,7 @@ export default function CreateProject() {
         const isInsufficient = currentCapacity < value
         const extraPercentage = currentCapacity > 0 && value > 0 ? ((currentCapacity - value) / value) * 100 : 0
         const isMuchLarger = extraPercentage > 50
-        
+
         // Always update if grid is insufficient, much larger, or not properly set
         if (isInsufficient || isMuchLarger || !prev.grid_rows || !prev.grid_cols || prev.grid_rows === 0 || prev.grid_cols === 0) {
           return {
@@ -91,19 +149,183 @@ export default function CreateProject() {
 
   useEffect(() => {
     if (profile && profile.role !== 'organization') {
-      navigate('/projects')
+      navigate(getBackNavigationUrl())
     }
-  }, [profile, navigate])
+  }, [profile, navigate, getBackNavigationUrl])
+
+  // Sanitization functions
+  const MAX_PROJECT_NAME_LENGTH = 50
+  const MAX_DESCRIPTION_LENGTH = 100
+  const MAX_BLOCK_NAME_LENGTH = 30
+  const MAX_ADDRESS_LENGTH = 200
+  const MAX_PLOTS = 3000
+  const MAX_UNIT_SERIES_LENGTH = 10
+
+  /**
+   * Sanitize project name - must contain at least one alphabet, max 50 characters
+   */
+  const sanitizeProjectName = (value: string): string => {
+    // Allow alphanumeric and common project name characters (spaces, hyphens, etc.)
+    const sanitized = value.replace(/[^A-Za-z0-9\s\-_]/g, '')
+    return sanitized.slice(0, MAX_PROJECT_NAME_LENGTH)
+  }
+
+  /**
+   * Sanitize description - max 100 characters
+   */
+  const sanitizeDescription = (value: string): string => {
+    return value.slice(0, MAX_DESCRIPTION_LENGTH)
+  }
+
+  /**
+   * Sanitize project address - alphanumeric with address characters, max 200 chars
+   */
+  const sanitizeProjectAddress = (value: string): string => {
+    // Allow alphanumeric and common address characters and enforce max length
+    return value.replace(/[^A-Za-z0-9\s,./#-]/g, '').slice(0, MAX_ADDRESS_LENGTH)
+  }
+
+  /**
+   * Sanitize block name - must contain at least one alphabet, max 30 characters
+   */
+  const sanitizeBlockName = (value: string): string => {
+    // Allow alphanumeric and common block name characters
+    const sanitized = value.replace(/[^A-Za-z0-9\s\-_]/g, '')
+    return sanitized.slice(0, MAX_BLOCK_NAME_LENGTH)
+  }
+
+  /**
+   * Sanitize unit series - alphanumeric with separators, max length enforced
+   */
+  const sanitizeUnitSeries = (value: string): string => {
+    // Allow alphanumeric characters and common separators (hyphen, underscore, space)
+    // Remove only special characters that might cause issues
+    return value.replace(/[^a-zA-Z0-9\s\-_]/g, '').slice(0, MAX_UNIT_SERIES_LENGTH)
+  }
+
+  /**
+   * Validate project name - must contain at least one alphabet
+   */
+  const validateProjectName = (value: string): string | null => {
+    const trimmed = value.trim()
+    if (!trimmed) {
+      return 'Project name is required'
+    }
+    if (!/[A-Za-z]/.test(trimmed)) {
+      return 'Project name must contain at least one letter'
+    }
+    if (value.length >= MAX_PROJECT_NAME_LENGTH) {
+      return `You have reached the maximum character limit for the project name (${MAX_PROJECT_NAME_LENGTH} characters)`
+    }
+    return null
+  }
+
+  /**
+   * Validate description - max 100 characters
+   */
+  const validateDescription = (value: string): string | null => {
+    if (value.length >= MAX_DESCRIPTION_LENGTH) {
+      return `You have reached the maximum character limit for the description (${MAX_DESCRIPTION_LENGTH} characters)`
+    }
+    return null
+  }
+
+  /**
+   * Validate project address - must contain at least one alphabet
+   */
+  const validateProjectAddress = (value: string): string | null => {
+    const trimmed = value.trim()
+    if (!trimmed) {
+      return 'Project address is required'
+    }
+    if (!/[A-Za-z]/.test(trimmed)) {
+      return 'Project address must contain at least one letter (alphabetic character). Numbers only are not allowed.'
+    }
+    if (value.length >= MAX_ADDRESS_LENGTH) {
+      return `You have reached the maximum character limit for the address (${MAX_ADDRESS_LENGTH} characters)`
+    }
+    return null
+  }
+
+  /**
+   * Validate block name - must contain at least one alphabet
+   */
+  const validateBlockName = (value: string): string | null => {
+    const trimmed = value.trim()
+    if (!trimmed) {
+      return 'Section name is required'
+    }
+    if (!/[A-Za-z]/.test(trimmed)) {
+      return 'Section name must contain at least one letter'
+    }
+    if (value.length >= MAX_BLOCK_NAME_LENGTH) {
+      return `You have reached the maximum character limit for the section name (${MAX_BLOCK_NAME_LENGTH} characters)`
+    }
+    return null
+  }
 
   const updateField = (field: keyof CreateProjectData, value: string | number) => {
-    setFormData(prev => ({ ...prev, [field]: value }))
+    let sanitizedValue: string | number = value
+
+    // Apply sanitization based on field type
+    if (typeof value === 'string') {
+      if (field === 'name') {
+        sanitizedValue = sanitizeProjectName(value)
+
+        // Immediate validation for max length
+        if (sanitizedValue.length >= MAX_PROJECT_NAME_LENGTH) {
+          setErrors(prev => ({ ...prev, name: `You have reached the maximum character limit for the project name (${MAX_PROJECT_NAME_LENGTH} characters)` }))
+        } else if (errors.name) {
+          // Clear error if below limit (other validations handle on blur)
+          setErrors(prev => {
+            const newErrors = { ...prev }
+            delete newErrors.name
+            return newErrors
+          })
+        }
+      } else if (field === 'description') {
+        sanitizedValue = sanitizeDescription(value)
+
+        // Immediate validation for max length
+        if (sanitizedValue.length >= MAX_DESCRIPTION_LENGTH) {
+          setErrors(prev => ({ ...prev, description: `You have reached the maximum character limit for the description (${MAX_DESCRIPTION_LENGTH} characters)` }))
+        } else if (errors.description) {
+          setErrors(prev => {
+            const newErrors = { ...prev }
+            delete newErrors.description
+            return newErrors
+          })
+        }
+      } else if (field === 'address') {
+        sanitizedValue = sanitizeProjectAddress(value)
+
+        // Immediate validation for max length
+        if (sanitizedValue.length >= MAX_ADDRESS_LENGTH) {
+          setErrors(prev => ({ ...prev, address: `You have reached the maximum character limit for the address (${MAX_ADDRESS_LENGTH} characters)` }))
+        } else if (errors.address) {
+          setErrors(prev => {
+            const newErrors = { ...prev }
+            delete newErrors.address
+            return newErrors
+          })
+        }
+      }
+    }
+
+    setFormData(prev => ({ ...prev, [field]: sanitizedValue }))
     if (!hasFormChanges) {
       setHasFormChanges(true)
     }
-    // Clear error when user starts typing
-    if (errors[field]) {
-      setErrors(prev => ({ ...prev, [field]: undefined }))
-    }
+    // Note: We no longer universally active-clear errors here to support the specific limit logic above
+    // But for fields NOT handled above or for general safety, we might want to be careful.
+    // The previous logic was:
+    // if (errors[field]) { setErrors(prev => ({ ...prev, [field]: undefined })) }
+    // We replaced this with specific handling per field above for the string fields which have limits.
+    // Number input handles its own errros in its onChange handler in the JSX.
+
+    // For safety, if it's NOT one of the fields we just handled with specific logic, currently only 'number_of_plots' remains which is handled in JSX.
+    // So we are safe. 
+
     // Reset formSubmitted flag when user makes changes
     if (formSubmitted) {
       setFormSubmitted(false)
@@ -113,25 +335,30 @@ export default function CreateProject() {
   const validateForm = (): boolean => {
     const newErrors: Partial<Record<keyof CreateProjectData, string>> = {}
 
-    if (!formData.name.trim()) {
-      newErrors.name = 'Project name is required'
+    // Validate project name
+    const nameError = validateProjectName(formData.name)
+    if (nameError) {
+      newErrors.name = nameError
     }
 
-    if (!formData.address.trim()) {
-      newErrors.address = 'Project address is required'
-    } else {
-      // Validate that address contains at least one alphabetic character
-      // Allow alphanumeric or alphabetic only, but reject pure numbers
-      const hasAlphabetic = /[a-zA-Z]/.test(formData.address.trim())
-      const isOnlyNumbers = /^[\d\s.,-]+$/.test(formData.address.trim())
-      
-      if (!hasAlphabetic || isOnlyNumbers) {
-        newErrors.address = 'Project address must contain at least one letter (alphabetic character). Numbers only are not allowed.'
+    // Validate description
+    if (formData.description) {
+      const descError = validateDescription(formData.description)
+      if (descError) {
+        newErrors.description = descError
       }
     }
 
-    if (!formData.number_of_plots || formData.number_of_plots < 1 || formData.number_of_plots === 0) {
+    // Validate project address
+    const addressError = validateProjectAddress(formData.address)
+    if (addressError) {
+      newErrors.address = addressError
+    }
+
+    if (!formData.number_of_plots || formData.number_of_plots < 1) {
       newErrors.number_of_plots = 'Number of units must be at least 1'
+    } else if (formData.number_of_plots > MAX_PLOTS) {
+      newErrors.number_of_plots = `Number of units cannot exceed ${MAX_PLOTS}`
     }
 
     if (hasBlocks) {
@@ -151,6 +378,26 @@ export default function CreateProject() {
     const hasBlockAllocationError = hasBlocks && totalBlockPlots !== formData.number_of_plots
     return !hasFormErrors && !hasBlockAllocationError
   }
+
+  useEffect(() => {
+    const detail = hasFormChanges
+      ? { disabled: true, message: 'Please save or cancel the project before navigating away.' }
+      : { disabled: false }
+
+    window.dispatchEvent(
+      new CustomEvent('lead-profile-edit-state-change', {
+        detail
+      })
+    )
+
+    return () => {
+      window.dispatchEvent(
+        new CustomEvent('lead-profile-edit-state-change', {
+          detail: { disabled: false }
+        })
+      )
+    }
+  }, [hasFormChanges])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -183,6 +430,25 @@ export default function CreateProject() {
         profile
       )
 
+      // Save agent assignments
+      if (assignedAgentIds.length > 0) {
+        try {
+          await ProjectAgentService.assignAgentsToProject(project.id, assignedAgentIds, profile)
+
+          // Lock all saved agents after successful save
+          setLockedAgentIds(new Set(assignedAgentIds))
+        } catch (error) {
+          console.error('Error saving agent assignments:', error)
+          // Don't throw - project was created successfully, agent assignment can be retried
+          void Swal.fire({
+            title: 'Warning',
+            html: 'Project created successfully, but there was an issue saving agent assignments. You can assign agents later from the project edit page.',
+            icon: 'warning',
+            confirmButtonText: 'OK'
+          })
+        }
+      }
+
       setFormSubmitted(true)
       setHasFormChanges(false)
 
@@ -199,7 +465,12 @@ export default function CreateProject() {
         pendingNavigationRef.current = null
         navigate(to)
       } else {
-        navigate(`/projects/${project.id}`)
+        const organizationId = searchParams.get('organization')
+        if (profile?.role === 'administrator' && organizationId) {
+          navigate(`/projects/${project.id}?organization=${organizationId}`)
+        } else {
+          navigate(`/projects/${project.id}`)
+        }
       }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to create project'
@@ -240,7 +511,8 @@ export default function CreateProject() {
       formData.address.trim() !== '' ||
       formData.number_of_plots > 0 ||
       hasBlocks ||
-      blockFormHasChanges
+      blockFormHasChanges ||
+      assignedAgentIds.length > 0
     )
   }
 
@@ -276,19 +548,54 @@ export default function CreateProject() {
       setFormSubmitted(false)
       setHasFormChanges(false)
       pendingNavigationRef.current = null
-      navigate(typeof to === 'string' ? to : '/projects', options)
+      const targetUrl = typeof to === 'string' ? to : getBackNavigationUrl()
+      navigate(targetUrl, options)
       return false
     }
   })
 
   const handleBlockFieldChange = (field: keyof CreateBlockData, value: string | number) => {
-    setBlockForm(prev => ({ ...prev, [field]: value }))
+    let sanitizedValue: string | number = value
+
+    // Apply sanitization for block name
+    if (field === 'name' && typeof value === 'string') {
+      sanitizedValue = sanitizeBlockName(value)
+
+      // Immediate validation for max length
+      if (sanitizedValue.length >= MAX_BLOCK_NAME_LENGTH) {
+        setBlockFormErrors(prev => ({ ...prev, name: `You have reached the maximum character limit for the section name (${MAX_BLOCK_NAME_LENGTH} characters)` }))
+      } else if (blockFormErrors.name) {
+        setBlockFormErrors(prev => {
+          const newErrors = { ...prev }
+          delete newErrors.name
+          return newErrors
+        })
+      }
+
+    } else if (field === 'plot_number_series_start' && typeof value === 'string') {
+      sanitizedValue = sanitizeUnitSeries(value)
+      // Immediate validation for max length
+      if (sanitizedValue.length >= MAX_UNIT_SERIES_LENGTH) {
+        setBlockFormErrors(prev => ({ ...prev, plot_number_series_start: `You have reached the maximum character limit for the unit series (${MAX_UNIT_SERIES_LENGTH} characters)` }))
+      } else if (blockFormErrors.plot_number_series_start) {
+        setBlockFormErrors(prev => {
+          const newErrors = { ...prev }
+          delete newErrors.plot_number_series_start
+          return newErrors
+        })
+      }
+    } else {
+      // For other fields (numbers), clear errors on change if they exist
+      if (blockFormErrors[field]) {
+        setBlockFormErrors(prev => ({ ...prev, [field]: undefined }))
+      }
+    }
+
+    setBlockForm(prev => ({ ...prev, [field]: sanitizedValue }))
     if (!hasFormChanges) {
       setHasFormChanges(true)
     }
-    if (blockFormErrors[field]) {
-      setBlockFormErrors(prev => ({ ...prev, [field]: undefined }))
-    }
+
     if (blockSectionError) {
       setBlockSectionError(null)
     }
@@ -297,12 +604,16 @@ export default function CreateProject() {
   const validateBlockForm = () => {
     const newErrors: Partial<Record<keyof CreateBlockData, string>> = {}
 
-    if (!blockForm.name.trim()) {
-      newErrors.name = 'Section name is required'
+    // Validate block name
+    const blockNameError = validateBlockName(blockForm.name)
+    if (blockNameError) {
+      newErrors.name = blockNameError
     }
 
     if (!blockForm.number_of_plots || blockForm.number_of_plots < 1) {
       newErrors.number_of_plots = 'Number of units must be at least 1'
+    } else if (blockForm.number_of_plots > MAX_PLOTS) {
+      newErrors.number_of_plots = `Number of units cannot exceed ${MAX_PLOTS}`
     }
 
     if (!blockForm.grid_rows || blockForm.grid_rows < 1) {
@@ -326,6 +637,10 @@ export default function CreateProject() {
           newErrors.grid_rows = `Grid is ${Math.round(extraPercentage)}% larger than needed. Suggested: ${suggested.rows}×${suggested.cols}`
         }
       }
+    }
+
+    if (blockForm.plot_number_series_start && blockForm.plot_number_series_start.length >= MAX_UNIT_SERIES_LENGTH) {
+      newErrors.plot_number_series_start = `You have reached the maximum character limit for the unit series (${MAX_UNIT_SERIES_LENGTH} characters)`
     }
 
     if (blocks.some(block => block.name.toLowerCase() === blockForm.name.trim().toLowerCase())) {
@@ -369,6 +684,29 @@ export default function CreateProject() {
     resetBlockForm()
     setBlockSectionError(null)
     setShowBlockForm(true)
+  }
+
+  const handleAddBlockAndClose = () => {
+    if (!validateBlockForm()) {
+      return
+    }
+    if (!hasFormChanges) {
+      setHasFormChanges(true)
+    }
+
+    const newBlock: CreateBlockData = {
+      name: blockForm.name.trim(),
+      number_of_plots: blockForm.number_of_plots,
+      grid_rows: blockForm.grid_rows,
+      grid_cols: blockForm.grid_cols,
+      plot_number_series_start: blockForm.plot_number_series_start?.trim() || undefined
+    }
+
+    const updatedBlocks = [...blocks, newBlock]
+    setBlocks(updatedBlocks)
+    resetBlockForm()
+    setBlockSectionError(null)
+    setShowBlockForm(false)
   }
 
   const handleRemoveBlock = (index: number) => {
@@ -466,8 +804,21 @@ export default function CreateProject() {
                     type="text"
                     value={formData.name}
                     onChange={(e) => updateField('name', e.target.value)}
+                    onBlur={(e) => {
+                      const error = validateProjectName(e.target.value)
+                      if (error) {
+                        setErrors(prev => ({ ...prev, name: error }))
+                      } else {
+                        setErrors(prev => {
+                          const newErrors = { ...prev }
+                          delete newErrors.name
+                          return newErrors
+                        })
+                      }
+                    }}
+                    maxLength={MAX_PROJECT_NAME_LENGTH}
                     placeholder="e.g., Green Valley Residency"
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.name ? 'border-error focus:ring-error/20' : ''}`}
+                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${errors.name ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
                     aria-invalid={!!errors.name}
                     aria-describedby={errors.name ? 'name-error' : undefined}
                     required
@@ -475,6 +826,11 @@ export default function CreateProject() {
                   {errors.name && (
                     <p id="name-error" className="text-xs text-error mt-1" role="alert">
                       {errors.name}
+                    </p>
+                  )}
+                  {!errors.name && (
+                    <p className="text-xs text-neutral-500 mt-1">
+                      Must contain at least one letter. Max {MAX_PROJECT_NAME_LENGTH} characters.
                     </p>
                   )}
                 </div>
@@ -488,10 +844,35 @@ export default function CreateProject() {
                     id="description"
                     value={formData.description || ''}
                     onChange={(e) => updateField('description', e.target.value)}
+                    onBlur={(e) => {
+                      const error = validateDescription(e.target.value)
+                      if (error) {
+                        setErrors(prev => ({ ...prev, description: error }))
+                      } else {
+                        setErrors(prev => {
+                          const newErrors = { ...prev }
+                          delete newErrors.description
+                          return newErrors
+                        })
+                      }
+                    }}
+                    maxLength={MAX_DESCRIPTION_LENGTH}
                     placeholder="Enter project description (optional)"
                     rows={4}
-                    className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-none"
+                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-none ${errors.description ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
+                    aria-invalid={!!errors.description}
+                    aria-describedby={errors.description ? 'description-error' : undefined}
                   />
+                  {errors.description && (
+                    <p id="description-error" className="text-xs text-error mt-1" role="alert">
+                      {errors.description}
+                    </p>
+                  )}
+                  {!errors.description && formData.description && (
+                    <p className="text-xs text-neutral-500 mt-1">
+                      {formData.description.length}/{MAX_DESCRIPTION_LENGTH} characters
+                    </p>
+                  )}
                 </div>
 
                 {/* Address */}
@@ -503,9 +884,22 @@ export default function CreateProject() {
                     id="address"
                     value={formData.address}
                     onChange={(e) => updateField('address', e.target.value)}
+                    onBlur={(e) => {
+                      const error = validateProjectAddress(e.target.value)
+                      if (error) {
+                        setErrors(prev => ({ ...prev, address: error }))
+                      } else {
+                        setErrors(prev => {
+                          const newErrors = { ...prev }
+                          delete newErrors.address
+                          return newErrors
+                        })
+                      }
+                    }}
+                    maxLength={MAX_ADDRESS_LENGTH}
                     placeholder="e.g., 123 Main Street, City, State, ZIP"
                     rows={3}
-                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-none ${errors.address ? 'border-error focus:ring-error/20' : ''}`}
+                    className={`mt-1 w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors resize-none ${errors.address ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
                     aria-invalid={!!errors.address}
                     aria-describedby={errors.address ? 'address-error' : undefined}
                     required
@@ -515,9 +909,11 @@ export default function CreateProject() {
                       {errors.address}
                     </p>
                   )}
-                  <p className="text-xs text-neutral-500 mt-1">
-                    Enter a proper address with street name, city, state, and ZIP code
-                  </p>
+                  {!errors.address && formData.address.length < MAX_ADDRESS_LENGTH && (
+                    <p className="text-xs text-neutral-500 mt-1">
+                      Enter a proper address with street name, city, state, and ZIP code
+                    </p>
+                  )}
                 </div>
 
                 {/* Number of Units */}
@@ -538,11 +934,42 @@ export default function CreateProject() {
                       if (inputValue === '') {
                         updateField('number_of_plots', 0)
                       } else {
-                        const numValue = parseInt(inputValue, 10)
-                        // Allow 0 and positive numbers
-                        if (!isNaN(numValue) && numValue >= 0) {
-                          updateField('number_of_plots', numValue)
+                        // Limit to 4 characters first (since 9999 is max)
+                        if (inputValue.length > 4) {
+                          return
                         }
+                        const numValue = parseInt(inputValue, 10)
+                        // Allow 0 and positive numbers, but strictly enforce MAX_PLOTS
+                        if (!isNaN(numValue) && numValue >= 0) {
+                          if (numValue <= MAX_PLOTS) {
+                            updateField('number_of_plots', numValue)
+                            // Show error if limit reached
+                            if (numValue === MAX_PLOTS) {
+                              setErrors(prev => ({ ...prev, number_of_plots: `You have reached the maximum limit (${MAX_PLOTS})` }))
+                            } else {
+                              // Clear error if below limit
+                              setErrors(prev => {
+                                const newErrors = { ...prev }
+                                delete newErrors.number_of_plots
+                                return newErrors
+                              })
+                            }
+                          }
+                        }
+                      }
+                    }}
+                    onBlur={(e) => {
+                      const val = parseInt(e.target.value, 10)
+                      if (!isNaN(val) && val < 1) {
+                        setErrors(prev => ({ ...prev, number_of_plots: 'Number of units must be at least 1' }))
+                      } else if (!isNaN(val) && val === MAX_PLOTS) {
+                        setErrors(prev => ({ ...prev, number_of_plots: `You have reached the maximum limit (${MAX_PLOTS})` }))
+                      } else {
+                        setErrors(prev => {
+                          const newErrors = { ...prev }
+                          delete newErrors.number_of_plots
+                          return newErrors
+                        })
                       }
                     }}
                     min={0}
@@ -614,11 +1041,35 @@ export default function CreateProject() {
                           type="text"
                           value={blockForm.name}
                           onChange={(e) => handleBlockFieldChange('name', e.target.value)}
+                          onBlur={(e) => {
+                            const error = validateBlockName(e.target.value)
+                            if (error) {
+                              setBlockFormErrors(prev => ({ ...prev, name: error }))
+                            } else {
+                              setBlockFormErrors(prev => {
+                                const newErrors = { ...prev }
+                                delete newErrors.name
+                                return newErrors
+                              })
+                            }
+                          }}
+                          maxLength={MAX_BLOCK_NAME_LENGTH}
                           className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors.name ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
                           placeholder="e.g., Tower A"
                           disabled={!formData.number_of_plots}
+                          aria-invalid={!!blockFormErrors.name}
+                          aria-describedby={blockFormErrors.name ? 'block-name-error' : undefined}
                         />
-                        {blockFormErrors.name && <p className="text-xs text-error mt-1">{blockFormErrors.name}</p>}
+                        {blockFormErrors.name && (
+                          <p id="block-name-error" className="text-xs text-error mt-1" role="alert">
+                            {blockFormErrors.name}
+                          </p>
+                        )}
+                        {!blockFormErrors.name && (
+                          <p className="text-xs text-neutral-500 mt-1">
+                            Must contain at least one letter. Max {MAX_BLOCK_NAME_LENGTH} characters.
+                          </p>
+                        )}
                       </div>
 
                       <div>
@@ -628,10 +1079,47 @@ export default function CreateProject() {
                         <NumberInput
                           value={blockForm.number_of_plots || ''}
                           min={0}
-                          onChange={(e) => handleBlockNumberPlotsChange(Number(e.target.value))}
+                          onChange={(e) => {
+                            let inputValue = e.target.value
+                            // Limit to 4 characters first
+                            if (inputValue.length > 4) {
+                              inputValue = inputValue.slice(0, 4)
+                            }
+                            const val = Number(inputValue)
+                            if (!isNaN(val) && val >= 0) {
+                              if (val <= MAX_PLOTS) {
+                                handleBlockNumberPlotsChange(val)
+                                // Show error if limit reached
+                                if (val === MAX_PLOTS) {
+                                  setBlockFormErrors(prev => ({ ...prev, number_of_plots: `You have reached the maximum limit (${MAX_PLOTS})` }))
+                                } else {
+                                  // Clear error if below limit
+                                  setBlockFormErrors(prev => {
+                                    const newErrors = { ...prev }
+                                    delete newErrors.number_of_plots
+                                    return newErrors
+                                  })
+                                }
+                              }
+                            }
+                          }}
                           className={`w-full px-4 py-2.5 rounded-lg border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors ${blockFormErrors.number_of_plots ? 'border-error focus:ring-error/20' : 'border-neutral-300'}`}
                           placeholder="e.g., 10"
                           disabled={!formData.number_of_plots}
+                          onBlur={(e) => {
+                            const val = parseInt(e.target.value, 10)
+                            if (!isNaN(val) && val < 1) {
+                              setBlockFormErrors(prev => ({ ...prev, number_of_plots: 'Number of units must be at least 1' }))
+                            } else if (!isNaN(val) && val === MAX_PLOTS) {
+                              setBlockFormErrors(prev => ({ ...prev, number_of_plots: `You have reached the maximum limit (${MAX_PLOTS})` }))
+                            } else {
+                              setBlockFormErrors(prev => {
+                                const newErrors = { ...prev }
+                                delete newErrors.number_of_plots
+                                return newErrors
+                              })
+                            }
+                          }}
                         />
                         {blockFormErrors.number_of_plots && <p className="text-xs text-error mt-1">{blockFormErrors.number_of_plots}</p>}
                       </div>
@@ -707,36 +1195,34 @@ export default function CreateProject() {
                         {blockFormErrors.grid_cols && <p className="text-xs text-error mt-1">{blockFormErrors.grid_cols}</p>}
                       </div>
 
-                      <div className="md:col-span-2">
-                        <label className="block text-sm font-medium text-neutral-700 mb-1">
-                          Unit Number Series Starts From
-                        </label>
-                        <input
-                          type="text"
-                          value={blockForm.plot_number_series_start || ''}
-                          onChange={(e) => handleBlockFieldChange('plot_number_series_start', e.target.value)}
-                          className="w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
-                          placeholder="e.g., A-1, B-101"
-                          disabled={!formData.number_of_plots}
-                        />
-                      </div>
-
                       <div className="md:col-span-2 flex flex-wrap gap-3">
                         <button
                           type="button"
-                          onClick={handleAddBlock}
-                          className="px-5 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors duration-200 cursor-pointer disabled:opacity-50"
-                          disabled={!formData.number_of_plots}
+                          onClick={handleAddBlockAndClose}
+                          className="px-5 py-2 bg-success text-white rounded-lg hover:bg-success-dark focus:outline-none focus:ring-2 focus:ring-success focus:ring-offset-2 transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          disabled={!formData.number_of_plots || formData.number_of_plots < 1}
                         >
-                          <i className="fas fa-plus mr-2"></i>
-                          Add Section
+                          <i className="fas fa-save mr-2"></i>
+                          Save & Close
                         </button>
                         <button
                           type="button"
-                          onClick={resetBlockForm}
-                          className="px-5 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 transition-colors duration-200 cursor-pointer"
+                          onClick={handleAddBlock}
+                          className="px-5 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary focus:ring-offset-2 transition-colors duration-200 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
+                          disabled={!formData.number_of_plots || formData.number_of_plots < 1}
                         >
-                          Reset
+                          <i className="fas fa-plus mr-2"></i>
+                          Save & Add Another
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            resetBlockForm()
+                            setShowBlockForm(false)
+                          }}
+                          className="px-5 py-2 bg-neutral-100 text-neutral-700 rounded-lg hover:bg-neutral-200 focus:outline-none focus:ring-2 focus:ring-neutral-500 focus:ring-offset-2 transition-colors duration-200 cursor-pointer"
+                        >
+                          Cancel
                         </button>
                       </div>
                     </div>
@@ -751,7 +1237,6 @@ export default function CreateProject() {
                               <h4 className="text-base font-semibold text-neutral-900">{block.name}</h4>
                               <p className="text-sm text-neutral-600">
                                 {block.number_of_plots} units • Grid {block.grid_rows}×{block.grid_cols}
-                                {block.plot_number_series_start ? ` • Series starts from ${block.plot_number_series_start}` : ''}
                               </p>
                             </div>
                             <button
@@ -768,6 +1253,103 @@ export default function CreateProject() {
                     </div>
                   )}
                 </div>
+              </div>
+
+              {/* Assigned Agents Section */}
+              <div className="mt-8 pt-6 border-t border-neutral-200">
+                <div className="mb-4">
+                  <h3 className="text-lg font-semibold text-neutral-900 flex items-center mb-1">
+                    <i className="fas fa-users text-primary mr-3"></i>
+                    Assigned Agents
+                  </h3>
+                  <p className="text-sm text-neutral-600 ml-8">
+                    Select agents who can view and select this project in deal stages. Agents can also be assigned via assignment rules.
+                  </p>
+                </div>
+
+                {loadingAgents ? (
+                  <div className="flex items-center justify-center py-8">
+                    <div className="animate-spin rounded-full h-8 w-8 border-2 border-primary-200 border-t-primary"></div>
+                    <span className="ml-3 text-sm text-neutral-600">Loading agents...</span>
+                  </div>
+                ) : (
+                  <div className="border border-neutral-300 rounded-lg bg-neutral-50 p-4 max-h-64 overflow-y-auto">
+                    {availableAgents.length === 0 ? (
+                      <p className="text-center text-neutral-500 py-4 text-sm">
+                        No agents available in your organization
+                      </p>
+                    ) : (
+                      <div className="space-y-3">
+                        {availableAgents.map((agent) => (
+                          <label
+                            key={agent.id}
+                            className="flex items-center space-x-3 p-3 hover:bg-white rounded-lg cursor-pointer transition-colors"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={assignedAgentIds.includes(agent.id)}
+                              disabled={lockedAgentIds.has(agent.id) && assignedAgentIds.includes(agent.id)}
+                              onChange={async (e) => {
+                                if (e.target.checked) {
+                                  setAssignedAgentIds(prev => [...prev, agent.id])
+                                  setHasFormChanges(true)
+                                } else {
+                                  // Prevent deselection if agent is locked (was saved with this project)
+                                  if (lockedAgentIds.has(agent.id)) {
+                                    await Swal.fire({
+                                      title: 'Cannot Remove Agent',
+                                      text: 'This agent was saved with this project and cannot be removed. Agents are permanently locked after saving.',
+                                      icon: 'warning',
+                                      confirmButtonText: 'OK'
+                                    })
+                                    return
+                                  }
+
+                                  // Allow free deselection before saving (no protection check here)
+                                  setAssignedAgentIds(prev => prev.filter(id => id !== agent.id))
+                                  setHasFormChanges(true)
+                                }
+                              }}
+                              className="h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <div className="text-sm font-medium text-neutral-900 truncate">
+                                <i className="fas fa-user mr-2 text-info"></i>
+                                {agent.name}
+                                {lockedAgentIds.has(agent.id) && (
+                                  <span className="ml-2 text-xs text-primary" title="This agent was saved with this project and is permanently locked">
+                                    <i className="fas fa-lock"></i>
+                                  </span>
+                                )}
+                              </div>
+                              <div className="text-xs text-neutral-500 truncate">{agent.email}</div>
+                            </div>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {assignedAgentIds.length > 0 && (
+                  <div className="mt-4 bg-primary-50 p-4 rounded-lg border border-primary-200">
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <h4 className="text-sm font-medium text-primary-900">Assignment Summary</h4>
+                        <div className="mt-1 text-xs text-primary-700">
+                          <p className="font-medium">{assignedAgentIds.length} agent{assignedAgentIds.length !== 1 ? 's' : ''} will be assigned to this project</p>
+                          <p className="mt-1">These agents will be able to see and select this project in deal stages.</p>
+                        </div>
+                      </div>
+                      <div className="text-right">
+                        <div className="text-lg font-bold text-primary-900">
+                          {assignedAgentIds.length}
+                        </div>
+                        <div className="text-xs text-primary-600">Agents</div>
+                      </div>
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Form Actions */}

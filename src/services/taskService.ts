@@ -31,6 +31,23 @@ interface TimelineTaskRow {
 export class TaskService {
   static async createTask(taskData: CreateTaskData): Promise<string> {
     try {
+      // Validate that the lead exists in the database
+      if (taskData.lead_id) {
+        const { data: leadData, error: leadError } = await supabase
+          .from('leads')
+          .select('id')
+          .eq('id', taskData.lead_id)
+          .single()
+
+        if (leadError || !leadData) {
+          // If it's a PGRST116 error (not found), provide a clearer error message
+          if (leadError?.code === 'PGRST116') {
+            throw new Error(`Cannot create task: Lead with ID "${taskData.lead_id}" does not exist. Please ensure the lead is saved before creating a task.`)
+          }
+          throw new Error(`Failed to validate lead: ${leadError?.message || 'Lead not found'}`)
+        }
+      }
+
       // Prepare task metadata
       const taskMetadata: TaskMetadata = {
         task_type: taskData.task_type,
@@ -67,6 +84,13 @@ export class TaskService {
 
       if (error) {
         console.error('Error creating task:', error)
+        // Provide more specific error messages for common issues
+        if (error.code === '23503') {
+          // Foreign key constraint violation
+          if (error.message.includes('lead_id_fkey')) {
+            throw new Error(`Cannot create task: The lead associated with this task does not exist. Please ensure the lead is saved before creating a task.`)
+          }
+        }
         throw new Error(`Failed to create task: ${error.message}`)
       }
 
@@ -185,12 +209,11 @@ export class TaskService {
             .eq('role', 'agent')
 
           const agentIds = teamMembers?.map(agent => agent.id) || []
-          if (agentIds.length > 0) {
-            query = query.in('agent_id', agentIds)
-          } else {
-            // No agents under this manager
-            return []
-          }
+
+          // Include manager's own ID so they can see their own tasks
+          const allTargetIds = [...agentIds, userId]
+
+          query = query.in('agent_id', allTargetIds)
           break
         }
         case 'agent':
@@ -313,7 +336,7 @@ export class TaskService {
         // Check if task has a due date/time
         const dueDate = existingMetadata.due_date && existingMetadata.due_date.trim() ? existingMetadata.due_date.trim() : null
         const dueTime = existingMetadata.due_time && existingMetadata.due_time.trim() ? existingMetadata.due_time.trim() : null
-        
+
         let canClose = false
         let errorMessage = ''
 
@@ -322,7 +345,7 @@ export class TaskService {
           try {
             // Combine due_date and due_time (if provided) to create a due datetime
             let dueDateTime: Date
-            
+
             if (dueTime) {
               // Parse due_time (format: HH:MM)
               const [hours, minutes] = dueTime.split(':').map(Number)
@@ -335,7 +358,7 @@ export class TaskService {
             }
 
             const now = new Date()
-            
+
             // If due time has passed, allow closing
             if (now >= dueDateTime) {
               canClose = true
@@ -345,9 +368,9 @@ export class TaskService {
               if (hoursSinceCreation >= 12) {
                 canClose = true
               } else {
-                const dueDateStr = dueDateTime.toLocaleString('en-US', { 
-                  dateStyle: 'short', 
-                  timeStyle: 'short' 
+                const dueDateStr = dueDateTime.toLocaleString('en-US', {
+                  dateStyle: 'short',
+                  timeStyle: 'short'
                 })
                 errorMessage = `Task cannot be closed yet. The due time (${dueDateStr}) has not passed, and the task must be at least 12 hours old.`
               }

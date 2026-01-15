@@ -4,7 +4,7 @@ import type { Json } from '../../supabase/types/database.types'
 
 export interface CreateEmployeeTimelineEventData {
   employee_id: string
-  event_type: 'employee_created' | 'employee_joined' | 'status_change' | 'attendance_checkin' | 'attendance_checkout' | 'attendance_absent' | 'attendance_on_leave' | 'leave_request' | 'leave_approved' | 'leave_rejected' | 'leave_cancelled' | 'kpi_created' | 'kpi_updated' | 'kpi_completed' | 'appraisal_created' | 'appraisal_completed' | 'document_uploaded' | 'document_expired' | 'document_renewed' | 'profile_updated' | 'onboarding_completed' | 'offboarding_initiated' | 'offboarding_completed' | 'assignment' | 'note'
+  event_type: 'employee_created' | 'employee_joined' | 'status_change' | 'attendance_checkin' | 'attendance_checkout' | 'attendance_absent' | 'attendance_on_leave' | 'leave_request' | 'leave_approved' | 'leave_rejected' | 'leave_cancelled' | 'kpi_created' | 'kpi_updated' | 'kpi_completed' | 'appraisal_created' | 'appraisal_completed' | 'document_uploaded' | 'document_expired' | 'document_renewed' | 'profile_updated' | 'onboarding_completed' | 'offboarding_initiated' | 'offboarding_completed' | 'assignment' | 'note' | 'task_assigned' | 'task_completed'
   event_subtype?: string
   title: string
   description?: string

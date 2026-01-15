@@ -91,8 +91,8 @@ export const TEMPLATE_CONFIGS: Record<string, TemplateConfig> = {
     buttonText: 'View Dashboard'
   },
   organization_welcome: {
-    title: 'Welcome to MaxPine CRM',
-    heading: 'Welcome to MaxPine CRM!',
+    title: 'Welcome to Maxpine CRM',
+    heading: 'Welcome to Maxpine CRM!',
     primaryColor: '#059669',
     bgColor: '#f0fdf4',
     borderColor: '#059669',
@@ -101,7 +101,7 @@ export const TEMPLATE_CONFIGS: Record<string, TemplateConfig> = {
     buttonText: 'Access Your Dashboard'
   },
   default: {
-    title: 'MaxPine CRM Notification',
+    title: 'Maxpine CRM Notification',
     heading: 'Notification',
     primaryColor: '#2563eb',
     bgColor: '#f8fafc',
@@ -113,7 +113,9 @@ export const TEMPLATE_CONFIGS: Record<string, TemplateConfig> = {
 };
 
 function formatMetadata(metadata: Record<string, unknown>): string {
+  // Exclude ID fields and internal role keys from generic metadata rendering
   return Object.entries(metadata)
+    .filter(([key]) => !/_id$/.test(key) && key !== 'assigned_to_role')
     .map(([key, value]) => {
       const label = key.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
       return `<p style="color: #374151; line-height: 1.6; margin: ${Object.keys(metadata).indexOf(key) === 0 ? '10px' : '5px'} 0 0 0;"><strong>${label}:</strong> ${value}</p>`;
@@ -127,7 +129,7 @@ function getEnvVar(name: string): string {
 
 export function generateEmailTemplate(templateName: string, data: Record<string, unknown>): string {
   const config: TemplateConfig = (TEMPLATE_CONFIGS[templateName] ?? TEMPLATE_CONFIGS.default) as TemplateConfig;
-  const baseUrl = getEnvVar('FRONTEND_URL');
+  const baseUrl = getEnvVar('APP_URL');
   const metadata = (data.metadata as Record<string, unknown>) || {};
   const hasMetadata = Object.keys(metadata).length > 0;
 
@@ -176,12 +178,17 @@ export function generateEmailTemplate(templateName: string, data: Record<string,
   } else if (templateName === 'task_reminder') {
     introText = 'This is a reminder for an important task:';
   } else if (templateName === 'organization_welcome') {
-    introText = "Welcome to MaxPine CRM! We're excited to have you on board.";
+    introText = "Welcome to Maxpine CRM! We're excited to have you on board.";
   }
 
-  let footerText = 'This is an automated notification from MaxPine CRM.<br>If you have any questions, please contact your administrator.';
+  let footerText = 'This is an automated notification from Maxpine CRM.<br>If you have any questions, please contact your administrator.';
   if (templateName === 'organization_welcome') {
-    footerText = 'This is an automated welcome email from MaxPine CRM.<br>If you have any questions or need assistance, please contact our support team.';
+    footerText = 'This is an automated welcome email from Maxpine CRM.<br>If you have any questions or need assistance, please contact our support team.';
+  }
+
+  // Replace administrator wording with organization for all non-welcome emails
+  if (templateName !== 'organization_welcome') {
+    footerText = footerText.replace(/administrator/gi, 'organization');
   }
 
   return `
@@ -195,7 +202,7 @@ export function generateEmailTemplate(templateName: string, data: Record<string,
     <body style="margin: 0; padding: 0; font-family: Arial, sans-serif; background-color: #f8fafc;">
       <div style="max-width: 600px; margin: 0 auto; background-color: white; padding: 20px;">
         <div style="text-align: center; margin-bottom: 30px;">
-          <h1 style="color: #2563eb; margin: 0;">MaxPine CRM</h1>
+          <h1 style="color: #2563eb; margin: 0;">Maxpine CRM</h1>
         </div>
         
         <h2 style="color: ${config.borderColor}; margin-bottom: 20px;">${config.heading}</h2>
@@ -206,7 +213,24 @@ export function generateEmailTemplate(templateName: string, data: Record<string,
         <div style="background-color: ${config.bgColor}; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid ${config.borderColor};">
           <h3 style="color: #1f2937; margin-top: 0;">${data.title as string || config.heading}</h3>
           ${data.body ? `<p style="color: #374151; line-height: 1.6; margin-bottom: 0;">${data.body}</p>` : ''}
-          ${metadataSection}
+          ${templateName === 'lead_assigned' ? (() => {
+            // Render a tailored metadata block for lead assignment emails
+            const leadName = metadata.lead_name || data.title || '';
+            const leadPhone = metadata.lead_phone || '';
+            const assignedBy = metadata.assigned_by || metadata.created_by || '';
+            const assignedTo = (data.user_name as string) || metadata.assigned_to || '';
+            const orgName = metadata.organization_name || '';
+            const assignedAt = metadata.assignment_timestamp || metadata.assigned_timestamp || '';
+
+            return `
+              ${leadName ? `<p style="color: #374151; line-height: 1.6; margin: 10px 0 0 0;"><strong>Lead Name:</strong> ${leadName}</p>` : ''}
+              ${leadPhone ? `<p style="color: #374151; line-height: 1.6; margin: 5px 0 0 0;"><strong>Lead Phone:</strong> ${leadPhone}</p>` : ''}
+              ${assignedBy ? `<p style="color: #374151; line-height: 1.6; margin: 5px 0 0 0;"><strong>Assigned By:</strong> ${assignedBy}</p>` : ''}
+              ${assignedTo ? `<p style="color: #374151; line-height: 1.6; margin: 5px 0 0 0;"><strong>Assigned To:</strong> ${assignedTo}</p>` : ''}
+              ${orgName ? `<p style="color: #374151; line-height: 1.6; margin: 5px 0 0 0;"><strong>Organization:</strong> ${orgName}</p>` : ''}
+              ${assignedAt ? `<p style="color: #374151; line-height: 1.6; margin: 5px 0 0 0;"><strong>Assignment Timestamp:</strong> ${assignedAt}</p>` : ''}
+            `;
+          })() : metadataSection}
         </div>
         
         ${welcomeSection}

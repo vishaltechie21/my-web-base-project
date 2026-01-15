@@ -2,79 +2,91 @@ import { useEffect, useState } from 'react'
 import { supabase } from '../../../supabase/lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import type { CrmUserProfile } from '../../types/user'
+import { useNavigate } from 'react-router-dom'
+
 import Swal from 'sweetalert2'
 
 
 
 
 export default function MyTeam() {
-  const { data: profile } = useProfile()
-  const [agents, setAgents] = useState<CrmUserProfile[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [agentLeadCounts, setAgentLeadCounts] = useState<Record<string, number>>({})
- 
+    const { data: profile } = useProfile()
+    const [agents, setAgents] = useState<CrmUserProfile[]>([])
+    const [loading, setLoading] = useState(true)
+    const [error, setError] = useState<string | null>(null)
+    const [agentLeadCounts, setAgentLeadCounts] = useState<Record<string, number>>({})
+    const navigate = useNavigate()
 
-  useEffect(() => {
-    let isMounted = true
 
-    async function loadAgents() {
-      try {
-        if (!profile?.id) return
 
-        // Get all agents under this manager
-        const { data: agentData, error: agentError } = await supabase
-          .from('users')
-          .select('*')
-          .eq('parent_id', profile.id)
-          .eq('role', 'agent')
-          .order('created_at', { ascending: false })
 
-        if (agentError) throw agentError
+    const handleViewLeads = (agent: CrmUserProfile) => {
+        navigate(`/leads/agent/${agent.id}`)
+    }
 
-        if (isMounted) {
-          setAgents(agentData as CrmUserProfile[] ?? [])
-          setError(null)
 
-          // Fetch lead counts for each agent (exclude deals)
-          if (agentData && agentData.length > 0) {
-            const agentIds = agentData.map(agent => agent.id)
-            const { data: leadsData, error: leadsError } = await supabase
-              .from('leads')
-              .select('assigned_to')
-              .in('assigned_to', agentIds)
 
-            if (!leadsError && leadsData) {
-              // Count leads per agent
-              const counts: Record<string, number> = {}
-              leadsData.forEach(lead => {
-                if (lead.assigned_to) {
-                  counts[lead.assigned_to] = (counts[lead.assigned_to] || 0) + 1
+
+    useEffect(() => {
+        let isMounted = true
+
+        async function loadAgents() {
+            try {
+                if (!profile?.id) return
+
+                // Get all agents under this manager
+                const { data: agentData, error: agentError } = await supabase
+                    .from('users')
+                    .select('*')
+                    .eq('parent_id', profile.id)
+                    .eq('role', 'agent')
+                    .order('created_at', { ascending: false })
+
+                if (agentError) throw agentError
+
+                if (isMounted) {
+                    setAgents(agentData as CrmUserProfile[] ?? [])
+                    setError(null)
+
+                    // Fetch lead counts for each agent (exclude deals)
+                    if (agentData && agentData.length > 0) {
+                        const agentIds = agentData.map(agent => agent.id)
+                        const { data: leadsData, error: leadsError } = await supabase
+                            .from('leads')
+                            .select('assigned_to')
+                            .in('assigned_to', agentIds)
+
+                        if (!leadsError && leadsData) {
+                            // Count leads per agent
+                            const counts: Record<string, number> = {}
+                            leadsData.forEach(lead => {
+                                if (lead.assigned_to) {
+                                    counts[lead.assigned_to] = (counts[lead.assigned_to] || 0) + 1
+                                }
+                            })
+                            setAgentLeadCounts(counts)
+                        }
+                    }
                 }
-              })
-              setAgentLeadCounts(counts)
+            } catch (e) {
+                if (isMounted) {
+                    console.error('Error loading agents:', e)
+                    setError(e instanceof Error ? e.message : 'Failed to load agents')
+                }
+            } finally {
+                if (isMounted) {
+                    setLoading(false)
+                }
             }
-          }
         }
-      } catch (e) {
-        if (isMounted) {
-          console.error('Error loading agents:', e)
-          setError(e instanceof Error ? e.message : 'Failed to load agents')
-        }
-      } finally {
-        if (isMounted) {
-          setLoading(false)
-        }
-      }
-    }
 
 
-    loadAgents()
+        loadAgents()
 
-    return () => {
-      isMounted = false
-    }
-  }, [profile?.id])
+        return () => {
+            isMounted = false
+        }
+    }, [profile?.id])
 
     const handleEditAgent = (agent: CrmUserProfile) => {
         Swal.fire({
@@ -233,7 +245,7 @@ export default function MyTeam() {
                 </div>
             </div>
 
-   
+
 
             {/* Agents Grid */}
             {agents.length === 0 ? (
@@ -245,13 +257,18 @@ export default function MyTeam() {
             ) : (
                 <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
                     {agents.map((agent) => (
-                        <div key={agent.id} className="bg-white rounded-lg shadow-lg border overflow-hidden">
+                        <div
+                            key={agent.id}
+                            onClick={() => handleViewLeads(agent)}
+                            className="bg-white rounded-lg shadow-lg border overflow-hidden cursor-pointer hover:shadow-xl transition"
+                        >
                             {/* Agent Header */}
                             <div className="p-6">
                                 <div className="flex items-center justify-between mb-4">
                                     <div className="flex items-center">
                                         <div className="w-12 h-12 bg-success-light rounded-full flex items-center justify-center">
-                                            <i className="fas fa-user text-success text-lg"></i>
+                                            {agent.profile_image ? <img src={agent.profile_image} alt={agent.name} className="w-12 h-12 rounded-full" /> : <i className="fas fa-user text-success text-lg"></i>}
+
                                         </div>
                                         <div className="ml-4">
                                             <h3 className="text-lg font-semibold text-neutral-900">{agent.name}</h3>
@@ -259,15 +276,15 @@ export default function MyTeam() {
                                         </div>
                                     </div>
                                     <span className={`px-3 py-1 text-xs font-medium rounded-full ${agent.status === 'active'
-                                            ? 'bg-success-light text-success'
-                                            : 'bg-error-light text-error'
+                                        ? 'bg-success-light text-success'
+                                        : 'bg-error-light text-error'
                                         }`}>
                                         {agent.status}
                                     </span>
                                 </div>
 
                                 {/* Agent Stats */}
-                                <div className="bg-neutral-100 rounded-lg p-4 mb-4">
+                                <div className="bg-neutral-100 rounded-lg p-4 ">
                                     <div className="text-center">
                                         <div className="text-2xl font-bold text-neutral-900">{agentLeadCounts[agent.id] || 0}</div>
                                         <div className="text-sm text-neutral-600">Leads</div>
@@ -275,22 +292,36 @@ export default function MyTeam() {
                                 </div>
 
                                 {/* Action Buttons */}
-                                <div className="flex space-x-2">
-                                    <button
-                                        onClick={() => handleEditAgent(agent)}
-                                        className="flex-1 bg-primary-100 text-primary px-3 py-2 rounded-md text-sm font-medium hover:bg-primary-200 transition-colors duration-200 flex items-center justify-center"
-                                    >
-                                        <i className="fas fa-pen-to-square mr-2"></i>
-                                        Edit
-                                    </button>
-                                    <button
-                                        onClick={() => handleAssignLead(agent)}
-                                        className="flex-1 bg-warning-light text-warning px-3 py-2 rounded-md text-sm font-medium hover:bg-warning-light/80 transition-colors duration-200 flex items-center justify-center"
-                                    >
-                                        <i className="fas fa-list-check mr-2"></i>
-                                        Assign Lead
-                                    </button>
+                                <div className='flex flex-col '>
+                                   
+
+                                    <div  onClick={(e) => {
+                                                e.stopPropagation()
+                                                handleViewLeads(agent)
+                                            }} className="inline-flex items-center justify-center py-3 text-sm text-primary group-hover:text-primary-dark transition-colors duration-200">
+                                        <i className="fas fa-eye mr-2"></i>
+                                        <span className="font-medium">Click to view leads</span>
+                                        <i className="fas fa-arrow-right ml-2"></i>
+                                    </div>
+
+                                    <div className="flex space-x-2">
+                                        <button
+                                            onClick={() => handleEditAgent(agent)}
+                                            className="flex-1 bg-primary-100 text-primary px-3 py-2 rounded-md text-sm font-medium hover:bg-primary-200 transition-colors duration-200 flex items-center justify-center"
+                                        >
+                                            <i className="fas fa-pen-to-square mr-2"></i>
+                                            Edit
+                                        </button>
+                                        <button
+                                            onClick={() => handleAssignLead(agent)}
+                                            className="flex-1 bg-warning-light text-warning px-3 py-2 rounded-md text-sm font-medium hover:bg-warning-light/80 transition-colors duration-200 flex items-center justify-center"
+                                        >
+                                            <i className="fas fa-list-check mr-2"></i>
+                                            Assign Lead
+                                        </button>
+                                    </div>
                                 </div>
+
                             </div>
                         </div>
                     ))}

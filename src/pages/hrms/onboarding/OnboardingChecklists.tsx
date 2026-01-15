@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useProfile } from '../../../hooks/useProfile'
 import { OnboardingService } from '../../../services/onboardingService'
 import type { ChecklistItem, OnboardingChecklist } from '../../../types/hrms'
+import Loader from '../../../components/Loader'
 
 type ChecklistItemDraft = Omit<ChecklistItem, 'description'> & {
   description?: string
@@ -206,7 +207,7 @@ export default function OnboardingChecklists() {
                   value={itemDraft.description}
                   onChange={(event) => setItemDraft((prev) => ({ ...prev, description: event.target.value }))}
                   rows={2}
-                  className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary outline-none text-neutral-900"
+                  className=" resize-none w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary outline-none text-neutral-900"
                 />
               </div>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
@@ -308,10 +309,7 @@ export default function OnboardingChecklists() {
           </div>
 
           {loading ? (
-            <div className="py-12 text-center text-neutral-600">
-              <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-              <p className="mt-2">Loading employees...</p>
-            </div>
+            <Loader embedded />
           ) : checklists.length === 0 ? (
             <div className="py-12 text-center text-neutral-600">
               <p className="text-lg font-semibold text-neutral-800 mb-2">No checklists yet</p>

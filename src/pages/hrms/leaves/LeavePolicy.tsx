@@ -4,6 +4,7 @@ import { LeavePolicyService } from '../../../services/leavePolicyService'
 import { RoleGuard } from '../../../components/layout/RoleGuard'
 import type { LeaveType } from '../../../types/hrms'
 import Swal from 'sweetalert2'
+import Loader from '../../../components/Loader'
 
 export default function LeavePolicy() {
   const { data: profile } = useProfile()
@@ -200,16 +201,7 @@ export default function LeavePolicy() {
   }
 
   if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="p-12 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-          </div>
-          <p className="text-neutral-600 text-lg">Loading employees...</p>
-        </div>
-      </div>
-    )
+    return <Loader />
   }
 
   return (
@@ -433,7 +425,12 @@ export default function LeavePolicy() {
                   </button>
                   <button
                     type="submit"
-                    className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors cursor-pointer"
+                    disabled={!formData.name.trim() || formData.max_days_per_year <= 0}
+                    className={`px-4 py-2 rounded-lg transition-colors ${
+                      !formData.name.trim() || formData.max_days_per_year <= 0
+                        ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
+                        : 'bg-primary text-white hover:bg-primary/90 cursor-pointer'
+                    }`}
                   >
                     {editingType ? 'Update' : 'Create'}
                   </button>

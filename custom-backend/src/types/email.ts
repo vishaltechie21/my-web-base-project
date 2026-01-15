@@ -27,23 +27,5 @@ export interface EmailError {
   };
 }
 
-export interface SMTPConfig {
-  host: string;
-  port: number;
-  secure: boolean;
-  auth: {
-    user: string;
-    pass: string;
-  };
-  connectionTimeout?: number;
-  greetingTimeout?: number;
-  socketTimeout?: number;
-  pool?: boolean;
-  maxConnections?: number;
-  maxMessages?: number;
-  rateDelta?: number;
-  rateLimit?: number;
-}
-
 
 

@@ -34,7 +34,7 @@ export default function TermsOfService() {
             </h2>
           </div>
           <p className="text-neutral-600 leading-relaxed mb-4">
-            By accessing and using MaxPine CRM ("the Service"), you agree to be bound by these terms.
+            By accessing and using Maxpine CRM ("the Service"), you agree to be bound by these terms.
             If you do not agree, you may not use the Service.
           </p>
           <p className="text-neutral-600">This is a legally binding agreement between you and Maxpine Technologies Pvt. Ltd.</p>

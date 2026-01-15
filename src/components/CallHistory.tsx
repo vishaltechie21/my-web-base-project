@@ -1,10 +1,11 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import type { KeyboardEvent, MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../hooks/useProfile';
 import { tataTeleAPI } from '../lib/tata-tele-api';
 import type { TataTeleCallLog } from '../lib/tata-tele-api';
 import { formatDateTime } from '../utils/timeFormat';
+import Loader from './Loader';
 
 interface CallHistoryProps {
   leadId: string;
@@ -14,27 +15,23 @@ interface CallHistoryProps {
 }
 
 export default function CallHistory({ leadId, leadPhone, leadMobile, className = '' }: CallHistoryProps) {
-  const { data: user } = useProfile();
+  const { data: user, loading: profileLoading } = useProfile();
   const [callLogs, setCallLogs] = useState<TataTeleCallLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [playingRecordingId, setPlayingRecordingId] = useState<string | null>(null);
   const navigate = useNavigate();
-
-  useEffect(() => {
-    if (user?.organization_token) {
-      loadCallHistory();
-    }
-  }, [user?.organization_token, leadId, leadPhone, leadMobile]);
-
-  const normalizePhoneNumber = (phone: string | null | undefined): string => {
-    if (!phone) return '';
-    // Remove all non-digit characters
-    return phone.replace(/\D/g, '');
-  };
 
   const handleNavigateToCallDetails = (callId: string) => {
     if (!callId) return;
+
+    if (user?.role === 'agent') {
+      navigate(`/agent/calls/${callId}`);
+    } else if (user?.role === 'manager') {
+      navigate(`/manager/calls/${callId}`);
+    } else {
     navigate(`/calls/${callId}`);
+    }
   };
 
   const handleCardKeyDown = (event: KeyboardEvent<HTMLDivElement>, callId: string) => {
@@ -44,16 +41,31 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
     }
   };
 
-  const handleRecordingLinkClick = (event: MouseEvent<HTMLAnchorElement>) => {
+  const handlePlayRecording = (event: MouseEvent<HTMLButtonElement>, callId: string) => {
     event.stopPropagation();
+    setPlayingRecordingId(playingRecordingId === callId ? null : callId);
   };
 
-  const loadCallHistory = async () => {
+  const normalizePhoneNumber = useCallback((phone: string | null | undefined): string => {
+    if (!phone) return '';
+    // Remove all non-digit characters
+    return phone.replace(/\D/g, '');
+  }, []);
+
+  const loadCallHistory = useCallback(async () => {
+    // Use organization_token or inherited token for agents
+    const orgToken = user?.organization_token || (user as unknown as { organization_token_inherited?: string })?.organization_token_inherited;
+    
+    if (!orgToken) {
+      setLoading(false);
+      return;
+    }
+
     try {
       setLoading(true);
       setError(null);
 
-      const logs = await tataTeleAPI.getCallLogs(user!.organization_token!, 500);
+      const logs = await tataTeleAPI.getCallLogs(orgToken, 500);
 
       console.log(`📞 [CallHistory] Loaded ${logs.length} total calls for lead ${leadId}`);
 
@@ -105,7 +117,22 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
     } finally {
       setLoading(false);
     }
-  };
+  }, [user?.organization_token, leadId, leadPhone, leadMobile, normalizePhoneNumber]);
+
+  useEffect(() => {
+    // Wait for profile to finish loading
+    if (profileLoading) {
+      return;
+    }
+
+    const orgToken = user?.organization_token || (user as unknown as { organization_token_inherited?: string })?.organization_token_inherited;
+    if (orgToken) {
+      loadCallHistory();
+    } else {
+      // If no organization token, stop loading and show no data
+      setLoading(false);
+    }
+  }, [profileLoading, user, loadCallHistory]);
 
   const handleViewCallDetails = (call: TataTeleCallLog) => {
     navigate(`/calls/${call.id}`);
@@ -147,16 +174,7 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
   };
 
   if (loading) {
-    return (
-      <div className={`space-y-3 ${className}`}>
-        <h3 className="text-lg font-semibold text-neutral-800">Call History</h3>
-        <div className="animate-pulse space-y-2">
-          {[1, 2, 3].map((i) => (
-            <div key={i} className="bg-neutral-200 h-16 rounded"></div>
-          ))}
-        </div>
-      </div>
-    );
+    return <Loader embedded label="Loading call data..." />
   }
 
   return (
@@ -216,23 +234,23 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
                 </div>
               </div>
 
-              <div className="grid grid-cols-2 gap-4 text-sm">
-                <div>
+              <div className="flex flex-wrap gap-x-6 gap-y-1 text-sm mt-2">
+                <div className="flex items-center">
                   <span className="text-neutral-500">Duration:</span>
-                  <span className="ml-2 font-medium">{tataTeleAPI.formatCallDuration(call.call_duration)}</span>
+                  <span className="ml-1 font-medium">{tataTeleAPI.formatCallDuration(call.call_duration)}</span>
                 </div>
-                <div>
+                <div className="flex items-center">
                   <span className="text-neutral-500">Phone:</span>
-                  <span className="ml-2 font-medium">
+                  <span className="ml-1 font-medium truncate max-w-[120px]">
                     {call.call_type === 'inbound' ? call.caller_number : call.called_number}
                   </span>
                 </div>
               </div>
 
               {call.call_outcome && (
-                <div className="mt-2">
+                <div className="mt-2 flex items-center">
                   <span className="text-neutral-500 text-sm">Outcome:</span>
-                  <span className={`ml-2 inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${tataTeleAPI.getCallOutcomeColor(call.call_outcome)}`}>
+                  <span className={`ml-2 inline-flex items-center px-2 py-0.5 rounded-full text-xs font-medium ${tataTeleAPI.getCallOutcomeColor(call.call_outcome)}`}>
                     {call.call_outcome}
                   </span>
                 </div>
@@ -241,22 +259,34 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
               {call.notes && (
                 <div className="mt-2">
                   <span className="text-neutral-500 text-sm">Notes:</span>
-                  <p className="text-sm text-neutral-700 mt-1">{call.notes}</p>
+                  <p className="text-sm text-neutral-700 mt-1 line-clamp-2">{call.notes}</p>
                 </div>
               )}
 
               {call.recording_url && (
-                <div className="mt-2">
-                  <a
-                    href={call.recording_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    onClick={handleRecordingLinkClick}
-                    className="text-primary hover:text-primary-dark text-sm cursor-pointer"
+                <div className="mt-3" onClick={(e) => e.stopPropagation()}>
+                  <button
+                    type="button"
+                    onClick={(e) => handlePlayRecording(e, call.id)}
+                    className="inline-flex items-center text-primary hover:text-primary-dark text-sm font-medium"
                   >
-                    <i className="fas fa-play mr-1"></i>
-                    Listen to Recording
-                  </a>
+                    <i className={`fas ${playingRecordingId === call.id ? 'fa-pause' : 'fa-play'} mr-1`}></i>
+                    {playingRecordingId === call.id ? 'Pause' : 'Play Recording'}
+                  </button>
+                  {playingRecordingId === call.id && (
+                    <div className="mt-2">
+                      <audio
+                        controls
+                        autoPlay
+                        className="w-full h-10"
+                        onEnded={() => setPlayingRecordingId(null)}
+                      >
+                        <source src={call.recording_url} type="audio/mpeg" />
+                        <source src={call.recording_url} type="audio/wav" />
+                        Your browser does not support the audio element.
+                      </audio>
+                    </div>
+                  )}
                 </div>
               )}
             </div>

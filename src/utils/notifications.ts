@@ -2,7 +2,7 @@ import { NotificationService } from '../services/notificationService'
 import type { CreateNotificationRequest } from '../types/notification'
 
 /**
- * Comprehensive notification utilities for MaxPine CRM
+ * Comprehensive notification utilities for Maxpine CRM
  * Handles all types of notifications: lead assignments, new leads, bulk imports, etc.
  */
 
@@ -79,6 +79,14 @@ export interface OrganizationWelcomeData {
   organizationEmail: string
   createdByUserId: string
   createdByUserName: string
+}
+
+export interface BulkAssignmentData {
+  userId: string
+  userName: string
+  leadCount: number
+  organizationId: string
+  assignedByUserName: string
 }
 
 // ============================================================================
@@ -163,6 +171,34 @@ export async function sendLeadAssignmentNotifications(assignmentData: LeadAssign
   // Send notification to the organization (if different from assigned user)
   if (assignmentData.organizationId && assignmentData.organizationId !== assignmentData.assignedToUserId) {
     await notifyOrganizationLeadAssignment(assignmentData)
+  }
+}
+
+/**
+ * Send bulk assignment notification to a user
+ */
+export async function notifyBulkAssignment(data: BulkAssignmentData): Promise<void> {
+  try {
+    const notificationRequest: CreateNotificationRequest = {
+      user_id: data.userId,
+      title: 'New Leads Assigned',
+      body: `You have been assigned ${data.leadCount} new leads by ${data.assignedByUserName}`,
+      type: 'lead_assigned',
+      priority: 'normal',
+      channels: ['in_app', 'push', 'email'],
+      organization_id: data.organizationId,
+      action_type: 'bulk_assignment',
+      metadata: {
+        count: data.leadCount,
+        assigned_by: data.assignedByUserName,
+        assignment_timestamp: new Date().toISOString()
+      }
+    }
+
+    await NotificationService.createNotification(notificationRequest)
+    console.log(`✅ Bulk assignment notification sent to ${data.userName}`)
+  } catch (error) {
+    console.error('❌ Failed to send bulk assignment notification:', error)
   }
 }
 
@@ -348,7 +384,7 @@ export async function notifyNewUserWelcome(userData: UserCreationData): Promise<
   try {
     const notificationRequest: CreateNotificationRequest = {
       user_id: userData.userId,
-      title: 'Welcome to MaxPine CRM',
+      title: 'Welcome to Maxpine CRM',
       body: `Welcome ${userData.userName}! Your ${userData.userRole} account has been created successfully.`,
       type: 'user_created',
       priority: 'normal',
@@ -425,7 +461,7 @@ export async function notifyOrganizationWelcome(welcomeData: OrganizationWelcome
   try {
     const notificationRequest: CreateNotificationRequest = {
       user_id: welcomeData.organizationId,
-      title: 'Welcome to MaxPine CRM',
+      title: 'Welcome to Maxpine CRM',
       body: `Welcome ${welcomeData.organizationName}! Your organization account has been created successfully.`,
       type: 'user_created',
       priority: 'normal',

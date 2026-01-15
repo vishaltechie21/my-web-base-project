@@ -17,21 +17,31 @@ const VARIANT_MAP: Record<Required<StatCardProps>['variant'], string> = {
 export function StatCard({ title, value, icon, variant = 'primary', onClick }: StatCardProps) {
   const colorClass = VARIANT_MAP[variant] || VARIANT_MAP.primary
 
+  const handleClick = (e: React.MouseEvent) => {
+    if (!onClick) return
+    e.preventDefault()
+    e.stopPropagation()
+    onClick()
+  }
+
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    if (!onClick) return
+    if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault()
+      event.stopPropagation()
+      onClick()
+    }
+  }
+
   return (
     <div
       className={`bg-background-secondary p-6 rounded-lg shadow-lg border ${
         onClick ? 'cursor-pointer hover:shadow-xl transition-shadow' : ''
       }`}
-      onClick={onClick}
+      onClick={handleClick}
       role={onClick ? 'button' : undefined}
       tabIndex={onClick ? 0 : undefined}
-      onKeyDown={(event) => {
-        if (!onClick) return
-        if (event.key === 'Enter' || event.key === ' ') {
-          event.preventDefault()
-          onClick()
-        }
-      }}
+      onKeyDown={handleKeyDown}
     >
       <div className="flex items-center justify-between mb-4">
         <div className={`${colorClass} w-12 h-12 rounded-lg flex items-center justify-center`}>

@@ -6,6 +6,7 @@ import { RoleGuard } from '../../../components/layout/RoleGuard'
 import type { LeaveBalance, LeaveRequest } from '../../../types/hrms'
 import { formatDate } from '../../../utils/dateFormat'
 import { useNavigate } from 'react-router-dom'
+import Loader from '../../../components/Loader'
 
 export default function LeaveBalance() {
   const { data: profile } = useProfile()
@@ -48,16 +49,7 @@ export default function LeaveBalance() {
   }, [profile, year])
 
   if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="p-12 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-          </div>
-          <p className="text-neutral-600 text-lg">Loading employees...</p>
-        </div>
-      </div>
-    )
+    return <Loader />
   }
 
   return (
@@ -126,7 +118,10 @@ export default function LeaveBalance() {
                 return (
                   <div key={balance.id} className="border border-neutral-200 rounded-lg p-4 bg-white">
                     <div className="flex items-start justify-between mb-3">
-                      <h3 className="text-lg font-semibold text-neutral-900">
+                      <h3
+                        className="text-lg font-semibold text-neutral-900 truncate pr-2"
+                        title={balance.leave_type?.name}
+                      >
                         {balance.leave_type?.name || 'Leave'}
                       </h3>
                       <div className="text-right">
@@ -143,13 +138,12 @@ export default function LeaveBalance() {
                       </div>
                       <div className="w-full bg-neutral-200 rounded-full h-2">
                         <div
-                          className={`h-2 rounded-full transition-all ${
-                            utilizationPercent >= 90
+                          className={`h-2 rounded-full transition-all ${utilizationPercent >= 90
                               ? 'bg-error'
                               : utilizationPercent >= 70
-                              ? 'bg-warning'
-                              : 'bg-success'
-                          }`}
+                                ? 'bg-warning'
+                                : 'bg-success'
+                            }`}
                           style={{ width: `${Math.min(utilizationPercent, 100)}%` }}
                         ></div>
                       </div>
@@ -173,9 +167,8 @@ export default function LeaveBalance() {
                       )}
                       <div className="flex justify-between pt-2 border-t border-neutral-200">
                         <span className="font-medium text-neutral-700">Available:</span>
-                        <span className={`font-bold ${
-                          balance.available_days > 0 ? 'text-success' : 'text-error'
-                        }`}>
+                        <span className={`font-bold ${balance.available_days > 0 ? 'text-success' : 'text-error'
+                          }`}>
                           {balance.available_days}
                         </span>
                       </div>
@@ -210,15 +203,14 @@ export default function LeaveBalance() {
                           {request.leave_type?.name || 'Leave'}
                         </h4>
                         <span
-                          className={`px-2 py-1 rounded text-xs font-medium ${
-                            request.status === 'approved'
+                          className={`px-2 py-1 rounded text-xs font-medium ${request.status === 'approved'
                               ? 'bg-success/10 text-success'
                               : request.status === 'rejected'
-                              ? 'bg-error/10 text-error'
-                              : request.status === 'cancelled'
-                              ? 'bg-neutral-200 text-neutral-600'
-                              : 'bg-warning/10 text-warning'
-                          }`}
+                                ? 'bg-error/10 text-error'
+                                : request.status === 'cancelled'
+                                  ? 'bg-neutral-200 text-neutral-600'
+                                  : 'bg-warning/10 text-warning'
+                            }`}
                         >
                           {request.status}
                         </span>

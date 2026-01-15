@@ -10,11 +10,13 @@ import { supabase } from '../../../supabase/lib/supabase'
 import { FEATURE_DESCRIPTIONS } from '../../utils/features'
 import { clearOrganizationFeaturesCache } from '../../utils/features'
 import Swal from 'sweetalert2'
-import type { EmployeeProfile, AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument } from '../../types/hrms'
+import type { EmployeeProfile, AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument, EmploymentStatus, EmployeeFormData } from '../../types/hrms'
 import type { CrmUserProfile, CRMFeature } from '../../types/user'
 import EmployeeProfileHeader from './EmployeeProfileHeader'
 import EmployeeProfileOverview from './EmployeeProfileOverview'
 import EmployeeTimelineView from './EmployeeTimelineView'
+import Loader from '../../components/Loader'
+import EditEmployeeModal from './EditEmployeeModal'
 
 export default function EmployeeProfile() {
   const { id } = useParams<{ id: string }>()
@@ -30,6 +32,7 @@ export default function EmployeeProfile() {
   const [appraisals, setAppraisals] = useState<Appraisal[]>([])
   const [documents, setDocuments] = useState<HRMSDocument[]>([])
   const [showFeatureModal, setShowFeatureModal] = useState(false)
+  const [showEditModal, setShowEditModal] = useState(false)
 
   useEffect(() => {
     if (!id || !profile) return
@@ -112,16 +115,42 @@ export default function EmployeeProfile() {
   }, [id, profile])
 
   if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="p-12 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-          </div>
-          <p className="text-neutral-600 text-lg">Loading employees...</p>
-        </div>
-      </div>
-    )
+    return <Loader />
+  }
+
+  const handleUpdateEmployeeProfile = async (formData: EmployeeFormData) => {
+    if (!profile || !employee) return
+
+    try {
+      const employeeService = new EmployeeService(profile)
+
+      // Update employee profile (includes basic info in users table)
+      await employeeService.updateEmployeeProfile(employee.id, formData as any)
+
+      // Reload data
+      const updatedEmp = await employeeService.getEmployeeById(employee.id)
+      const updatedProfile = await employeeService.getEmployeeProfile(employee.id)
+
+      if (updatedEmp) setEmployee(updatedEmp)
+      if (updatedProfile) setEmployeeData(updatedProfile)
+
+      await Swal.fire({
+        title: 'Success',
+        text: 'Employee profile updated successfully',
+        icon: 'success',
+        timer: 1500,
+        showConfirmButton: false
+      })
+
+    } catch (error) {
+      console.error('Error updating profile:', error)
+      await Swal.fire({
+        title: 'Error',
+        text: error instanceof Error ? error.message : 'Failed to update profile',
+        icon: 'error'
+      })
+      throw error
+    }
   }
 
   if (!employee) {
@@ -146,6 +175,7 @@ export default function EmployeeProfile() {
       <EmployeeProfileHeader
         employee={employee}
         onBack={() => navigate('/hrms/employees')}
+        onEdit={(profile?.role === 'organization' || profile?.role === 'administrator') ? () => setShowEditModal(true) : undefined}
       />
 
       {/* Tab Navigation */}
@@ -154,22 +184,20 @@ export default function EmployeeProfile() {
           <nav className="-mb-px flex space-x-8">
             <button
               onClick={() => setActiveTab('overview')}
-              className={`py-2 px-1 border-b-2 font-medium text-sm ${
-                activeTab === 'overview'
-                  ? 'border-primary text-primary cursor-pointer'
-                  : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
-              }`}
+              className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'overview'
+                ? 'border-primary text-primary cursor-pointer'
+                : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
+                }`}
             >
               <i className="fas fa-user mr-2"></i>
               Overview
             </button>
             <button
               onClick={() => setActiveTab('timeline')}
-              className={`py-2 px-1 border-b-2 font-medium text-sm ${
-                activeTab === 'timeline'
-                  ? 'border-primary text-primary cursor-pointer'
-                  : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
-              }`}
+              className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'timeline'
+                ? 'border-primary text-primary cursor-pointer'
+                : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
+                }`}
             >
               <i className="fas fa-history mr-2"></i>
               Timeline
@@ -190,6 +218,94 @@ export default function EmployeeProfile() {
           documents={documents}
           onManageFeatures={() => setShowFeatureModal(true)}
           canManageFeatures={profile?.role === 'organization' || profile?.role === 'administrator'}
+          canChangeStatus={profile?.role === 'organization'}
+          onChangeStatus={async () => {
+            if (!profile || profile.role !== 'organization') {
+              return
+            }
+
+            const { value: newStatus, isDismissed } = await Swal.fire({
+              title: 'Change Employee Status',
+              input: 'select',
+              inputOptions: {
+                active: 'Active',
+                inactive: 'Inactive',
+                suspended: 'Suspended',
+                terminated: 'Terminated'
+              },
+              inputValue: employee.status || 'active',
+              showCancelButton: true,
+              confirmButtonText: 'Update Status',
+              cancelButtonText: 'Cancel'
+            })
+
+            if (isDismissed || !newStatus) {
+              return
+            }
+
+            try {
+              // Map status values correctly:
+              // - status field uses crm_user_status enum: 'active', 'inactive', 'suspended'
+              // - employment_status field uses employment_status enum: 'active', 'on_leave', 'terminated', 'resigned'
+
+              let statusValue: 'active' | 'inactive' | 'suspended' = 'active'
+              let employmentStatusValue: 'active' | 'on_leave' | 'terminated' | 'resigned' = 'active'
+
+
+              if (newStatus === 'terminated') {
+                // For terminated, set status to 'inactive' and employment_status to 'terminated'
+                statusValue = 'inactive'
+                employmentStatusValue = 'terminated'
+              } else if (newStatus === 'suspended') {
+                // For suspended, set status to 'suspended' and employment_status to 'active' (still employed)
+                statusValue = 'suspended'
+                employmentStatusValue = 'active'
+              } else {
+                // For active/inactive, use the same value for both
+                statusValue = (newStatus === 'inactive' ? 'inactive' : 'active') as 'active' | 'inactive' | 'suspended'
+                employmentStatusValue = (newStatus === 'inactive' ? 'resigned' : 'active') as EmploymentStatus
+              }
+
+              const { error } = await supabase
+                .from('users')
+                .update({
+                  status: statusValue,
+                  employment_status: employmentStatusValue,
+                  updated_at: new Date().toISOString()
+                })
+                .eq('id', employee.id)
+
+              if (error) {
+                console.error('Error updating employee status:', error)
+                throw error
+              }
+
+              // Update local state with the correct values
+              setEmployee((prev) => (prev ? { ...prev, status: statusValue as 'active' | 'inactive' | 'suspended' } : prev))
+              setEmployeeData((prev) =>
+                prev
+                  ? {
+                    ...prev,
+                    employment_status: employmentStatusValue as 'active' | 'on_leave' | 'terminated' | 'resigned'
+                  }
+                  : prev
+              )
+
+              await Swal.fire({
+                title: 'Success',
+                text: 'Employee status updated successfully.',
+                icon: 'success',
+                confirmButtonText: 'OK'
+              })
+            } catch (error) {
+              await Swal.fire({
+                title: 'Error',
+                text: error instanceof Error ? error.message : 'Failed to update employee status',
+                icon: 'error',
+                confirmButtonText: 'OK'
+              })
+            }
+          }}
         />
       ) : (
         /* Timeline Tab */
@@ -211,6 +327,16 @@ export default function EmployeeProfile() {
               setEmployee(emp)
             }
           }}
+        />
+      )}
+
+      {/* Edit Employee Modal */}
+      {showEditModal && employee && (
+        <EditEmployeeModal
+          employee={employee}
+          employeeData={employeeData}
+          onClose={() => setShowEditModal(false)}
+          onUpdate={handleUpdateEmployeeProfile}
         />
       )}
     </div>
@@ -296,9 +422,9 @@ function EmployeeFeatureManagementModal({
 
   // Only show HRMS and CRM-related features for "other" role
   const availableFeatures = employee.role === 'other'
-    ? (Object.keys(FEATURE_DESCRIPTIONS) as CRMFeature[]).filter(f => 
-        f === 'hrms' || f === 'leads' || f === 'deals' || f === 'tasks' || f === 'calling'
-      )
+    ? (Object.keys(FEATURE_DESCRIPTIONS) as CRMFeature[]).filter(f =>
+      f === 'hrms' || f === 'leads' || f === 'deals' || f === 'tasks' || f === 'calling'
+    )
     : (Object.keys(FEATURE_DESCRIPTIONS) as CRMFeature[])
 
   return (
@@ -337,7 +463,7 @@ function EmployeeFeatureManagementModal({
         <div className="p-6 overflow-y-auto flex-1 min-h-0">
           <div className="mb-4">
             <p className="text-sm text-neutral-600">
-              {employee.role === 'other' 
+              {employee.role === 'other'
                 ? 'Grant access to features for this employee. HRMS is always included by default.'
                 : 'Select features to grant access to this employee.'}
             </p>

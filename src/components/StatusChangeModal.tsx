@@ -14,6 +14,13 @@ interface StatusChangeModalProps {
   newStatus: string
   leadId: string
   lead: LeadRow
+  onAddTask?: () => void
+  callDetails?: {
+    call_status: string
+    duration: string | number
+    recording_url: string
+    [key: string]: any
+  }
 }
 
 const MIN_DESCRIPTION_LENGTH = 20
@@ -64,30 +71,83 @@ export default function StatusChangeModal({
   oldStatus,
   newStatus,
   leadId,
-  lead
+  lead,
+  onAddTask,
+  callDetails
 }: StatusChangeModalProps) {
   const [description, setDescription] = useState('')
+  const [callStatus, setCallStatus] = useState('')
   const [isSaving, setIsSaving] = useState(false)
-  const [characterCount, setCharacterCount] = useState(0)
+  const [createTask, setCreateTask] = useState(false)
+  const [activeNewStatus, setActiveNewStatus] = useState(newStatus)
+
+  useEffect(() => {
+    if (callDetails) {
+      console.log('📞 StatusChangeModal received callDetails:', callDetails)
+      const status = callDetails.call_status?.toLowerCase()
+
+      if (status === 'answered' || status === 'completed') {
+        setActiveNewStatus('Contacted')
+        setCallStatus('Connected')
+      } else if (status === 'missed' || status === 'noanswer' || status === 'no_answer') {
+        setActiveNewStatus('Contacted')
+        setCallStatus('Missed')
+      } else if (status === 'busy') {
+        setActiveNewStatus('Contacted')
+        setCallStatus('Non Connected')
+      }
+    }
+  }, [callDetails])
 
   useEffect(() => {
     if (isOpen) {
       setDescription('')
-      setCharacterCount(0)
+      if (!callDetails) {
+        setCallStatus('')
+        setActiveNewStatus(newStatus)
+      }
     }
-  }, [isOpen])
+  }, [isOpen, newStatus, callDetails])
 
   const handleDescriptionChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
     const value = e.target.value
     setDescription(value)
-    setCharacterCount(value.length)
   }
 
+  // Validate description: must have trimmed length >= MIN_DESCRIPTION_LENGTH and contain actual text
+  const validateDescription = (value: string): { isValid: boolean; error?: string } => {
+    const trimmed = value.trim()
+
+    // Check if trimmed length is sufficient
+    if (trimmed.length < MIN_DESCRIPTION_LENGTH) {
+      return {
+        isValid: false,
+        error: `Please provide at least ${MIN_DESCRIPTION_LENGTH} characters for the status change description.`
+      }
+    }
+
+    // Check if contains actual alphabetic characters (not just spaces, numbers, or special chars)
+    if (!/[A-Za-z]/.test(trimmed)) {
+      return {
+        isValid: false,
+        error: 'Description must contain at least one letter. Spaces, numbers, and special characters alone are not sufficient.'
+      }
+    }
+
+    return { isValid: true }
+  }
+
+  /* End of validateDescription */
+
+  /* End of validateDescription */
+
   const handleSave = async () => {
-    if (description.trim().length < MIN_DESCRIPTION_LENGTH) {
+    const validation = validateDescription(description)
+
+    if (!validation.isValid) {
       await Swal.fire({
-        title: 'Description Too Short!',
-        text: `Please provide at least ${MIN_DESCRIPTION_LENGTH} characters for the status change description.`,
+        title: 'Invalid Description!',
+        text: validation.error,
         icon: 'warning',
         didOpen: () => {
           const container = document.querySelector('.swal2-container') as HTMLElement
@@ -99,6 +159,8 @@ export default function StatusChangeModal({
       return
     }
 
+    // Call status validation removed - no longer needed
+
     setIsSaving(true)
     try {
       const oldDescription = lead.description || ''
@@ -108,7 +170,7 @@ export default function StatusChangeModal({
       const { error } = await supabase
         .from('leads')
         .update({
-          status: newStatus,
+          status: activeNewStatus,
           description: newDescription
         })
         .eq('id', leadId)
@@ -121,7 +183,7 @@ export default function StatusChangeModal({
       // Update local state
       const updatedLead = {
         ...lead,
-        status: newStatus,
+        status: activeNewStatus,
         description: newDescription
       }
 
@@ -135,8 +197,20 @@ export default function StatusChangeModal({
         newDataForTimeline
       )
 
-      // Close modal first, then show success message
+
+      // Close modal first
       onClose()
+      onSuccess()
+
+      // Handle Task Creation if checked
+      if (createTask && onAddTask) {
+        // Small delay to allow modal to close smoothly
+        setTimeout(() => {
+          onAddTask()
+        }, 100)
+      }
+
+
       onSuccess()
 
       // Use setTimeout to ensure modal is fully closed before showing SweetAlert
@@ -179,7 +253,6 @@ export default function StatusChangeModal({
 
   const handleCancel = () => {
     setDescription('')
-    setCharacterCount(0)
     onClose()
   }
 
@@ -202,8 +275,12 @@ export default function StatusChangeModal({
 
   if (!isOpen) return null
 
-  const isDescriptionValid = description.trim().length >= MIN_DESCRIPTION_LENGTH
-  const remainingChars = Math.max(0, MIN_DESCRIPTION_LENGTH - characterCount)
+  // Calculate trimmed length and validation status
+  const trimmedDescription = description.trim()
+  const trimmedLength = trimmedDescription.length
+  const hasActualText = /[A-Za-z]/.test(trimmedDescription)
+  const isDescriptionValid = trimmedLength >= MIN_DESCRIPTION_LENGTH && hasActualText
+  const remainingChars = Math.max(0, MIN_DESCRIPTION_LENGTH - trimmedLength)
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
@@ -255,13 +332,33 @@ export default function StatusChangeModal({
               {/* New Status Badge */}
               <div className="flex-1 text-right">
                 <p className="text-xs font-medium text-neutral-600 mb-2">To</p>
-                <div className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 ${getStatusColor(newStatus)} font-semibold ml-auto`}>
-                  <i className={`fas ${getStatusIcon(newStatus)} text-sm`}></i>
-                  <span className="text-sm">{newStatus}</span>
+                <div className={`inline-flex items-center gap-2 px-4 py-2.5 rounded-lg border-2 ${getStatusColor(activeNewStatus)} font-semibold ml-auto`}>
+                  <i className={`fas ${getStatusIcon(activeNewStatus)} text-sm`}></i>
+                  <span className="text-sm">{activeNewStatus}</span>
                 </div>
               </div>
             </div>
           </div>
+
+          {/* Call Status dropdown removed as per requirement */}
+
+          {/* Create Task Checkbox */}
+          {activeNewStatus === 'Contacted' && onAddTask && (
+            <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
+              <label className="flex items-center space-x-3 cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={createTask}
+                  onChange={(e) => setCreateTask(e.target.checked)}
+                  className="form-checkbox h-5 w-5 text-primary rounded border-neutral-300 focus:ring-primary transition duration-150 ease-in-out"
+                />
+                <div>
+                  <span className="text-sm font-medium text-neutral-800">Create Follow-up Task</span>
+                  <p className="text-xs text-neutral-500">Schedule a follow-up activity for this lead</p>
+                </div>
+              </label>
+            </div>
+          )}
 
           {/* Description Field */}
           <div>
@@ -276,13 +373,13 @@ export default function StatusChangeModal({
                 onChange={handleDescriptionChange}
                 placeholder="Provide a detailed explanation for this status change. Describe what happened, why the status changed, and any relevant context..."
                 rows={6}
-                className={`w-full px-4 py-3 pr-12 border-2 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary resize-none text-sm text-neutral-900 placeholder-neutral-400 transition-all duration-200 ${characterCount < MIN_DESCRIPTION_LENGTH
-                    ? 'border-neutral-300'
-                    : 'border-success-light'
+                className={`w-full px-4 py-3 pr-12 border-2 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary resize-none text-sm text-neutral-900 placeholder-neutral-400 transition-all duration-200 ${!isDescriptionValid
+                  ? 'border-neutral-300'
+                  : 'border-success-light'
                   }`}
               />
               <div className="absolute right-3 top-3">
-                {characterCount >= MIN_DESCRIPTION_LENGTH ? (
+                {isDescriptionValid ? (
                   <i className="fas fa-check-circle text-success text-lg"></i>
                 ) : (
                   <i className="fas fa-exclamation-circle text-error text-lg"></i>
@@ -293,11 +390,14 @@ export default function StatusChangeModal({
             {/* Character Counter and Validation */}
             <div className="mt-3 flex items-center justify-between">
               <div className="flex items-center gap-2">
-                {characterCount < MIN_DESCRIPTION_LENGTH ? (
+                {!isDescriptionValid ? (
                   <>
                     <i className="fas fa-info-circle text-error text-xs"></i>
                     <span className="text-xs font-medium text-error">
-                      {remainingChars} more {remainingChars === 1 ? 'character' : 'characters'} required
+                      {!hasActualText && trimmedLength >= MIN_DESCRIPTION_LENGTH
+                        ? 'Description must contain actual text, not just spaces or special characters'
+                        : `${remainingChars} more ${remainingChars === 1 ? 'character' : 'characters'} required`
+                      }
                     </span>
                   </>
                 ) : (
@@ -307,20 +407,20 @@ export default function StatusChangeModal({
                   </>
                 )}
               </div>
-              <div className={`text-xs font-semibold px-2 py-1 rounded ${characterCount >= MIN_DESCRIPTION_LENGTH
-                  ? 'bg-success-light text-success-dark'
-                  : 'bg-error-light text-error-dark'
+              <div className={`text-xs font-semibold px-2 py-1 rounded ${isDescriptionValid
+                ? 'bg-success-light text-success-dark'
+                : 'bg-error-light text-error-dark'
                 }`}>
-                {characterCount} / {MIN_DESCRIPTION_LENGTH}
+                {trimmedLength} / {MIN_DESCRIPTION_LENGTH}
               </div>
             </div>
 
             {/* Progress Bar */}
             <div className="mt-2 h-1.5 bg-neutral-200 rounded-full overflow-hidden">
               <div
-                className={`h-full transition-all duration-300 ${characterCount >= MIN_DESCRIPTION_LENGTH ? 'bg-success' : 'bg-error'
+                className={`h-full transition-all duration-300 ${isDescriptionValid ? 'bg-success' : 'bg-error'
                   }`}
-                style={{ width: `${Math.min(100, (characterCount / MIN_DESCRIPTION_LENGTH) * 100)}%` }}
+                style={{ width: `${Math.min(100, (trimmedLength / MIN_DESCRIPTION_LENGTH) * 100)}%` }}
               ></div>
             </div>
           </div>
@@ -336,6 +436,7 @@ export default function StatusChangeModal({
             <i className="fas fa-times"></i>
             Cancel
           </button>
+
           <button
             onClick={handleSave}
             disabled={isSaving || !isDescriptionValid}
@@ -355,6 +456,6 @@ export default function StatusChangeModal({
           </button>
         </div>
       </div>
-    </div>
+    </div >
   )
 }

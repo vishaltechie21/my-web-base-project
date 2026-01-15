@@ -5,6 +5,7 @@ import { useProfile } from '../../hooks/useProfile';
 import { useAuth } from '../../components/layout/auth-context';
 import { formatCallTime } from '../../utils/timeFormat';
 import { useDebounce } from '../../hooks/useDebounce';
+import { buildPhoneVariants } from '../../utils/phoneUtils';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
@@ -66,13 +67,13 @@ export default function CompletedCalls() {
     leadId: '',
     searchTerm: ''
   });
-  
+
   // Separate state for search input to allow instant UI update
   const [searchInput, setSearchInput] = useState('');
-  
+
   // Debounce the search term so it only updates after user stops typing
   const debouncedSearchTerm = useDebounce(searchInput, 500);
-  
+
   // Update the actual filter when debounced value changes
   useEffect(() => {
     setFilters(prev => {
@@ -80,9 +81,9 @@ export default function CompletedCalls() {
       return { ...prev, searchTerm: debouncedSearchTerm };
     });
     setCurrentPage(1);
-     
+
   }, [debouncedSearchTerm]);
-  
+
   const [callLimit, setCallLimit] = useState(5);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCallsCount, setTotalCallsCount] = useState(0);
@@ -104,7 +105,7 @@ export default function CompletedCalls() {
       return;
     }
 
-    if (user?.organization_token) {
+    if (user?.organization_token || user?.organization_token_inherited) {
       loadCompletedCalls();
     } else {
       setError('Organization token not found');
@@ -121,11 +122,10 @@ export default function CompletedCalls() {
 
   // Reload data whenever filters change
   useEffect(() => {
-    if (user?.organization_token && isAuthenticated && !loading) {
+    if ((user?.organization_token || user?.organization_token_inherited) && isAuthenticated && !loading) {
       loadCompletedCalls();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filters, callLimit, currentPage, user?.organization_token, isAuthenticated, zohoFilters]);
+  }, [filters, callLimit, currentPage, user?.organization_token, user?.organization_token_inherited, isAuthenticated, zohoFilters]);
 
   const loadAgents = async () => {
     try {
@@ -176,12 +176,49 @@ export default function CompletedCalls() {
       setLoading(true);
       setError(null);
 
-      // Build query with filters - filter for completed/answered status
+      // Build base query with filters - filter for completed/answered status
+      const organizationId = user?.organization_id || user?.id;
+
       let query = supabase
         .from('call_logs')
         .select('*', { count: 'exact' })
-        .eq('organization_id', user?.organization_id || user?.id)
+        .eq('organization_id', organizationId)
         .in('call_status', ['completed', 'answered']);
+
+      // Role-based visibility
+      if (user?.role === 'agent') {
+        // Agent: Show only calls where their phone number (in any common format)
+        // matches caller_number or called_number, OR agent_id matches.
+        const variants = user.phone ? buildPhoneVariants(user.phone) : [];
+
+        if (variants.length > 0) {
+          const orParts: string[] = [];
+          variants.forEach((v) => {
+            orParts.push(`caller_number.ilike.%${v}%`);
+            orParts.push(`called_number.ilike.%${v}%`);
+          });
+          orParts.push(`agent_id.eq.${user.id}`);
+          query = query.or(orParts.join(','));
+        } else {
+          // If no phone, only show calls where agent_id matches
+          query = query.eq('agent_id', user.id);
+        }
+      } else if (user?.role === 'manager') {
+        // Manager: calls from agents under this manager
+        const { data: teamAgents } = await supabase
+          .from('users')
+          .select('id')
+          .eq('parent_id', user.id)
+          .eq('role', 'agent');
+
+        const agentIds = (teamAgents || []).map(a => a.id);
+        if (agentIds.length > 0) {
+          query = query.in('agent_id', agentIds);
+        } else {
+          // No team agents → no calls
+          query = query.eq('id', 'no-matching-calls-manager-no-agents');
+        }
+      }
 
       // Apply date range filter
       if (filters.dateRange.start) {
@@ -373,53 +410,105 @@ export default function CompletedCalls() {
     }).length
     : 0;
 
-  // Get active filter names for display
-  const activeFilterNames = useMemo(() => {
-    const filterNames: string[] = [];
-    
+  // Get detailed active filter information for display
+  interface FilterDetail {
+    name: string;
+    subFilters?: string[];
+    operator?: 'include' | 'exclude';
+  }
+
+  const activeFilterDetails = useMemo(() => {
+    const filterDetails: FilterDetail[] = [];
+
     // Add search term if active
     if (filters.searchTerm && filters.searchTerm.trim()) {
-      filterNames.push('Search');
+      filterDetails.push({
+        name: 'Search',
+        subFilters: [filters.searchTerm.trim()],
+      });
     }
-    
+
     // Add call type filter if not 'all'
     if (filters.callType !== 'all') {
-      filterNames.push('Call Type');
+      filterDetails.push({
+        name: 'Call Type',
+        subFilters: [filters.callType],
+      });
     }
-    
+
     // Add agent filter if active
     if (filters.agentId) {
-      filterNames.push('Agent');
+      filterDetails.push({
+        name: 'Agent',
+        subFilters: [filters.agentId],
+      });
     }
-    
+
     // Add lead filter if active
     if (filters.leadId) {
-      filterNames.push('Lead');
+      filterDetails.push({
+        name: 'Lead',
+        subFilters: [filters.leadId],
+      });
     }
-    
-    // Add Zoho filter names
+
+    // Add Zoho filter details with sub-filters
     if (zohoFilters && zohoFilters.fieldFilters) {
       zohoFilters.fieldFilters.forEach((f: FieldFilter) => {
         let isActive = false;
-        
+        let subFilters: string[] = [];
+
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0;
+          if (isActive) {
+            subFilters = f.value as string[];
+          }
         } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
           isActive = Boolean(f.value.from || f.value.to);
+          if (isActive) {
+            const dateParts: string[] = [];
+            if (f.value.from) {
+              dateParts.push(`From: ${f.value.from}`);
+            }
+            if (f.value.to) {
+              dateParts.push(`To: ${f.value.to}`);
+            }
+            subFilters = dateParts;
+          }
         } else if (f.type === 'number') {
           isActive = typeof f.value === 'number' && f.value > 0;
+          if (isActive && f.value !== null) {
+            subFilters = [f.value.toString()];
+          }
+        } else if (f.type === 'date') {
+          isActive = Boolean(f.value);
+          if (isActive && typeof f.value === 'string') {
+            subFilters = [f.value];
+          }
         } else {
           isActive = Boolean(f.value);
+          if (isActive && typeof f.value === 'string') {
+            subFilters = [f.value];
+          }
         }
-        
+
         if (isActive) {
-          filterNames.push(f.label);
+          filterDetails.push({
+            name: f.label,
+            subFilters: subFilters.length > 0 ? subFilters : undefined,
+            operator: f.operator,
+          });
         }
       });
     }
-    
-    return filterNames;
+
+    return filterDetails;
   }, [filters.searchTerm, filters.callType, filters.agentId, filters.leadId, zohoFilters]);
+
+  // Get active filter names for backward compatibility
+  const activeFilterNames = useMemo(() => {
+    return activeFilterDetails.map(f => f.name);
+  }, [activeFilterDetails]);
 
   // Pagination functions
   const goToFirstPage = () => setCurrentPage(1);
@@ -429,7 +518,7 @@ export default function CompletedCalls() {
 
   // Calculate pagination info
   const totalPages = Math.ceil(totalCallsCount / callLimit);
-  const startIndex = (currentPage - 1) * callLimit + 1;
+  const startIndex = (currentPage - 1) * callLimit;
   const endIndex = Math.min(currentPage * callLimit, totalCallsCount);
 
   if (profileLoading || authLoading || loading) {
@@ -452,7 +541,7 @@ export default function CompletedCalls() {
     <div className="flex h-screen overflow-hidden">
       {/* Zoho-Style Filter Sidebar */}
       {showZohoFilters && (
-        <div 
+        <div
           className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-r-lg mr-5 transition-all duration-300 relative`}
           onMouseEnter={() => setIsFilterHovered(true)}
           onMouseLeave={() => setIsFilterHovered(false)}
@@ -540,20 +629,57 @@ export default function CompletedCalls() {
             {(activeZohoFiltersCount > 0 || filters.searchTerm || filters.callType !== 'all' || filters.agentId || filters.leadId) && (
               <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <div className="flex items-center">
-                    <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
-                      <i className="fas fa-filter text-white text-sm"></i>
+                  <div className="flex-1">
+                    <div className="flex items-center mb-2">
+                      <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
+                        <i className="fas fa-filter text-white text-sm"></i>
+                      </div>
+                      <div className="flex-1">
+                        <span className="text-primary font-semibold text-sm block">
+                          Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
+                        </span>
+                        <span className="text-primary font-medium text-sm">
+                          Showing {totalCallsCount} completed calls
+                        </span>
+                      </div>
                     </div>
-                    <div>
-                      <span className="text-primary font-semibold text-sm block">
-                        Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
-                      </span>
-                      <span className="text-primary font-medium text-sm">
-                        Showing {totalCallsCount} completed calls
-                      </span>
-                    </div>
+
+                    {/* Detailed Filter Information */}
+                    {activeFilterDetails.length > 0 && (
+                      <div className="ml-11 mt-2 space-y-2">
+                        {activeFilterDetails.map((filter, index) => (
+                          <div key={index} className="bg-white/60 rounded-md p-2 border border-primary/20">
+                            <div className="flex items-start gap-2">
+                              <span className="text-primary font-semibold text-xs flex-shrink-0">
+                                {filter.name}
+                                {filter.operator && (
+                                  <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${filter.operator === 'include'
+                                    ? 'bg-success/20 text-success-dark'
+                                    : 'bg-error/20 text-error-dark'
+                                    }`}>
+                                    {filter.operator === 'include' ? 'Include' : 'Exclude'}
+                                  </span>
+                                )}
+                              </span>
+                              {filter.subFilters && filter.subFilters.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5 flex-1">
+                                  {filter.subFilters.map((subFilter, subIndex) => (
+                                    <span
+                                      key={subIndex}
+                                      className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
+                                    >
+                                      {subFilter}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  <div className="flex items-center space-x-2">
+                  <div className="flex items-center space-x-2 sm:ml-4">
                     <button
                       onClick={() => handleExportFilteredResults('csv')}
                       className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
@@ -644,6 +770,9 @@ export default function CompletedCalls() {
                             Date & Time
                           </th>
                           <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                            Direction
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
                             Duration
                           </th>
                           <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
@@ -681,6 +810,11 @@ export default function CompletedCalls() {
                               </div>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
+                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-info/10 text-info">
+                                {call.call_type === 'inbound' ? 'Inbound' : 'Outbound'}
+                              </span>
+                            </td>
+                            <td className="px-6 py-4 whitespace-nowrap">
                               <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success/10 text-success">
                                 {formatDuration(call.call_duration)}
                               </span>
@@ -690,7 +824,15 @@ export default function CompletedCalls() {
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                               <button
-                                onClick={() => navigate(`/calls/${call.id}`)}
+                                onClick={() => {
+                                  if (user?.role === 'agent') {
+                                    navigate(`/agent/calls/${call.id}`);
+                                  } else if (user?.role === 'manager') {
+                                    navigate(`/manager/calls/${call.id}`);
+                                  } else {
+                                    navigate(`/calls/${call.id}`);
+                                  }
+                                }}
                                 className="text-primary hover:text-primary-dark"
                               >
                                 <i className="fas fa-eye mr-1"></i>

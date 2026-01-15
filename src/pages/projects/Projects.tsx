@@ -1,23 +1,41 @@
 import { useState, useEffect } from 'react'
-import { useNavigate } from 'react-router-dom'
+import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { ProjectService } from '../../services/projectService'
+import { ProjectAgentService } from '../../services/projectAgentService'
 import type { Project } from '../../types/project'
 import Swal from 'sweetalert2'
 import { formatDate } from '../../utils/dateFormat'
 
+interface ProjectAgent {
+  id: string
+  agent_id: string
+  is_active: boolean
+  users: {
+    id: string
+    name: string
+    email: string
+  }
+}
+
+interface ProjectWithAgents extends Project {
+  agents?: ProjectAgent[]
+}
+
 export default function Projects() {
   const navigate = useNavigate()
+  const location = useLocation()
   const { data: profile, loading: profileLoading } = useProfile()
-  const [projects, setProjects] = useState<Project[]>([])
+  const [projects, setProjects] = useState<ProjectWithAgents[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
+  const [searchParams] = useSearchParams()
 
   useEffect(() => {
     if (profile && !profileLoading) {
       fetchProjects()
     }
-  }, [profile, profileLoading])
+  }, [profile, profileLoading, searchParams])
 
   const fetchProjects = async () => {
     if (!profile) return
@@ -25,8 +43,32 @@ export default function Projects() {
     try {
       setLoading(true)
       setError(null)
-      const data = await ProjectService.getProjects(profile)
-      setProjects(data)
+      const organizationId = searchParams.get('organization')
+
+      let data: Project[]
+      if (profile.role === 'administrator') {
+        if (!organizationId) {
+          throw new Error('Organization ID not found')
+        }
+        data = await ProjectService.getProjectsForOrganizationId(organizationId)
+      } else {
+        data = await ProjectService.getProjects(profile)
+      }
+
+      // Fetch agents for each project
+      const projectsWithAgents = await Promise.all(
+        data.map(async (project) => {
+          try {
+            const agents = await ProjectAgentService.getProjectAgentsWithDetails(project.id)
+            return { ...project, agents }
+          } catch (err) {
+            console.error(`Error fetching agents for project ${project.id}:`, err)
+            return { ...project, agents: [] }
+          }
+        })
+      )
+
+      setProjects(projectsWithAgents)
     } catch (err) {
       const errorMessage = err instanceof Error ? err.message : 'Failed to fetch projects'
       setError(errorMessage)
@@ -46,7 +88,12 @@ export default function Projects() {
   }
 
   const handleProjectClick = (projectId: string) => {
-    navigate(`/projects/${projectId}`)
+    const organizationId = searchParams.get('organization')
+    if (profile?.role === 'administrator' && organizationId) {
+      navigate(`/projects/${projectId}?organization=${organizationId}`)
+    } else {
+      navigate(`/projects/${projectId}`)
+    }
   }
 
   const handleDeleteProject = async (project: Project, event?: React.MouseEvent) => {
@@ -87,6 +134,30 @@ export default function Projects() {
     }
   }
 
+  const handleBack = () => {
+    // For administrators coming from organizations page, go back to organizations
+    if (profile?.role === 'administrator' && searchParams.get('organization')) {
+      navigate('/organizations')
+    } else {
+      // Check if we came from ProjectDetail page via location state
+      // This prevents navigation loops when going back from ProjectDetail
+      const state = location.state as { fromProjectDetail?: boolean } | null
+
+      if (state?.fromProjectDetail) {
+        // If we came from ProjectDetail, navigate to dashboard instead of going back
+        // This prevents the loop: ProjectDetail -> Projects -> ProjectDetail -> ...
+        const rolePrefix = profile?.role === 'agent' ? '/agent' :
+          profile?.role === 'manager' ? '/manager' :
+            profile?.role === 'organization' ? '/organization' :
+              profile?.role === 'administrator' ? '/superadmin' : '/dashboard'
+        navigate(`${rolePrefix}/dashboard`)
+      } else {
+        // For normal navigation, use browser back
+        navigate(-1)
+      }
+    }
+  }
+
   if (profileLoading || loading) {
     return (
       <div className="mx-auto w-full max-w-7xl">
@@ -119,6 +190,14 @@ export default function Projects() {
         {/* Header Section */}
         <div className="mb-8">
           <div className="flex items-center mb-4">
+            <button
+              type="button"
+              onClick={handleBack}
+              className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
+              title="Go back"
+            >
+              <i className="fas fa-arrow-left text-xl"></i>
+            </button>
             <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
               <i className="fas fa-warehouse text-white text-xl"></i>
             </div>
@@ -151,6 +230,14 @@ export default function Projects() {
       <div className="mb-8">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center">
+            <button
+              type="button"
+              onClick={handleBack}
+              className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
+              title="Go back"
+            >
+              <i className="fas fa-arrow-left text-xl"></i>
+            </button>
             <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
               <i className="fas fa-warehouse text-white text-xl"></i>
             </div>
@@ -244,10 +331,38 @@ export default function Projects() {
                 </div>
               </div>
 
+              {/* Assigned Agents Section */}
+              {project.agents && project.agents.length > 0 && (
+                <div className="mt-4 pt-4 border-t border-neutral-200">
+                  <div className="mb-2">
+                    <h4 className="text-xs font-medium text-neutral-700 mb-2 flex items-center">
+                      <i className="fas fa-users text-primary text-xs mr-1.5"></i>
+                      Assigned Agents ({project.agents.length})
+                    </h4>
+                    <div className="flex flex-wrap gap-2">
+                      {project.agents.slice(0, 5).map((agent) => (
+                        <div
+                          key={agent.id}
+                          className="h-7 px-2 py-1 bg-white text-neutral-700 text-xs rounded border border-neutral-300 flex items-center justify-center overflow-hidden shadow-sm min-w-0"
+                          title={agent.users.name}
+                        >
+                          <span className="truncate">{agent.users.name}</span>
+                        </div>
+                      ))}
+                      {project.agents.length > 5 && (
+                        <div className="h-7 px-2 py-1 bg-neutral-100 text-neutral-600 text-xs rounded border border-neutral-300 flex items-center justify-center">
+                          +{project.agents.length - 5} more
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
+
               <div className="mt-4 pt-4 border-t border-neutral-200">
                 <div className="flex items-center justify-between text-xs text-neutral-500">
                   <span>Created {formatDate(project.created_at)}</span>
-                  <div className="flex items-center gap-3">
+                  {/* <div className="flex items-center gap-3">
                     {profile?.role === 'organization' && (
                       <button
                         type="button"
@@ -259,7 +374,7 @@ export default function Projects() {
                       </button>
                     )}
                     <i className="fas fa-chevron-right text-neutral-400"></i>
-                  </div>
+                  </div> */}
                 </div>
               </div>
             </div>

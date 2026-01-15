@@ -79,8 +79,8 @@ export default function TataTeleConfig() {
       setSuccess(null);
 
       // Validate required fields
-      if (!formData.smartflo_api_key || !formData.smartflo_api_secret || 
-          !formData.smartflo_account_id || !formData.smartflo_phone_number) {
+      if (!formData.smartflo_api_key || !formData.smartflo_api_secret ||
+        !formData.smartflo_account_id || !formData.smartflo_phone_number) {
         setError('Please fill in all required fields');
         return;
       }
@@ -377,14 +377,14 @@ export default function TataTeleConfig() {
               )}
             </button>
 
-            <button
+            {/* <button
               onClick={handleTestConnection}
               disabled={!formData.smartflo_api_key || !formData.smartflo_api_secret}
               className="bg-info text-white py-3 px-6 rounded-lg font-semibold hover:bg-info-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center transition-colors duration-200 cursor-pointer"
             >
               <i className="fas fa-plug mr-2"></i>
               Test Connection
-            </button>
+            </button> */}
           </div>
 
           {config && (

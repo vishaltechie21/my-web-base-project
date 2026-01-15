@@ -27,13 +27,13 @@ export class MetaConfigService {
       console.error('Error fetching Meta webhook config:', error);
       throw new Error(error.message);
     }
-    
+
     // Trim whitespace from page_id and page_token
     if (data) {
       data.page_id = data.page_id?.trim() || '';
       data.page_token = data.page_token?.trim() || '';
     }
-    
+
     return data as MetaWebhookConfig | null;
   }
 
@@ -152,7 +152,6 @@ export class MetaConfigService {
           id,
           form_id,
           form_name,
-          platform,
           status,
           webhook_url,
           settings

@@ -45,6 +45,7 @@ export interface TataTeleCall {
 
 export interface TataTeleWebhookPayload {
   uuid: string;
+  ref_id?: string; // Alternative call identifier used by Click-to-Call API
   call_to_number: string;
   caller_id_number: string;
   start_stamp: string;
@@ -55,13 +56,20 @@ export interface TataTeleWebhookPayload {
   digits_dialed: string;
   direction: 'inbound' | 'outbound';
   duration: number;
-  answered_agent: string | null;
+  answered_agent: { // Corrected type for answered_agent
+    id: string;
+    name: string;
+    number: string;
+    agent_number: string;
+    time: number;
+  } | null;
   answered_agent_name: string | null;
   answered_agent_number: string | null;
   missed_agent: string | null;
   call_flow: string;
   broadcast_lead_fields: string | null;
   recording_url: string | null;
+  recording_name?: string | null; // Recording file name
   call_status: string;
   call_id: string;
   outbound_sec: number;
@@ -70,7 +78,8 @@ export interface TataTeleWebhookPayload {
   billing_circle: string;
   call_connected: boolean;
   aws_call_recording_identifier: string | null;
-  customer_number_with_prefix: string;
+  customer_number_with_prefix?: string; // Handle both variations
+  'customer_no_with_prefix '?: string; // Handle typo with space in webhook config
   campaign_name: string | null;
   campaign_id: string | null;
   customer_ring_time: number;

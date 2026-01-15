@@ -1,6 +1,6 @@
 import { API_BASE_URL } from '../api'
 import { supabase } from '../../supabase/lib/supabase'
-import type { CrmRole } from '../types/user'
+import type { CrmRole, OrganizationPermission } from '../types/user'
 import { hashPassword } from '../utils/hash'
 
 export interface HrUser {
@@ -12,6 +12,7 @@ export interface HrUser {
   organization_id: string
   created_at: string
   updated_at: string
+  permissions?: OrganizationPermission[]
 }
 
 export interface HrEmployee extends HrUser {
@@ -70,6 +71,7 @@ interface CreateHrPayload {
   name: string
   email: string
   password?: string
+  permissions?: OrganizationPermission[]
 }
 
 interface LeaveStatusPayload {
@@ -95,6 +97,7 @@ type UserRow = {
   department?: string | null
   designation?: string | null
   hr_manager_id?: string | null
+  permissions?: OrganizationPermission[] | null
 }
 
 type JsonValue = string | number | boolean | null | JsonValue[] | { [key: string]: JsonValue }
@@ -108,7 +111,7 @@ interface ApiResponse<T> {
 export class HrManagementService {
   private static readonly BASE_URL = `${API_BASE_URL}/api/hr`
   private static readonly USER_FIELDS =
-    'id,name,email,role,status,organization_id,created_at,updated_at,department,designation,hr_manager_id'
+    'id,name,email,role,status,organization_id,created_at,updated_at,department,designation,hr_manager_id,permissions'
 
   private static getAuthHeaders(): HeadersInit {
     const savedSession = localStorage.getItem('user_session')
@@ -167,7 +170,8 @@ export class HrManagementService {
       updated_at: row.updated_at,
       department: row.department ?? null,
       designation: row.designation ?? null,
-      hr_manager_id: row.hr_manager_id ?? null
+      hr_manager_id: row.hr_manager_id ?? null,
+      permissions: row.permissions ?? undefined
     }
   }
 
@@ -269,6 +273,7 @@ export class HrManagementService {
         parent_id: organizationId,
         organization_id: organizationId,
         status: 'active',
+        permissions: payload.permissions || [],
         created_at: new Date().toISOString(),
         updated_at: new Date().toISOString()
       })
@@ -301,6 +306,73 @@ export class HrManagementService {
     }
 
     return (data ?? []).map((row) => this.mapUserRow(row as UserRow))
+  }
+
+  static async updateHrPermissions(hrId: string, permissions: OrganizationPermission[]): Promise<HrUser> {
+    const { organizationId, role } = this.getSessionContext()
+
+    if (!organizationId || role !== 'organization') {
+      throw new Error('Only organization accounts can update HR permissions')
+    }
+
+    try {
+      const response = await this.request<{ hr: HrUser }>(`/users/${hrId}/permissions`, {
+        method: 'PUT',
+        body: JSON.stringify({ permissions })
+      })
+      return response.hr
+    } catch (error) {
+      // Fallback to Supabase if backend doesn't support it
+      const message = error instanceof Error ? error.message : ''
+      const shouldFallback = /cannot\s+put/i.test(message) || /404/.test(message)
+      if (!shouldFallback) {
+        throw error instanceof Error ? error : new Error('Failed to update HR permissions')
+      }
+      return this.updateHrPermissionsViaSupabase(hrId, permissions)
+    }
+  }
+
+  private static async updateHrPermissionsViaSupabase(
+    hrId: string,
+    permissions: OrganizationPermission[]
+  ): Promise<HrUser> {
+    const { organizationId, role } = this.getSessionContext()
+
+    if (!organizationId || role !== 'organization') {
+      throw new Error('Only organization accounts can update HR permissions')
+    }
+
+    // Verify HR belongs to organization
+    const { data: hrData, error: fetchError } = await supabase
+      .from('users')
+      .select('id, organization_id, role')
+      .eq('id', hrId)
+      .eq('role', 'hr')
+      .single()
+
+    if (fetchError || !hrData) {
+      throw new Error('HR user not found')
+    }
+
+    if (hrData.organization_id !== organizationId) {
+      throw new Error('HR user does not belong to this organization')
+    }
+
+    const { data, error } = await supabase
+      .from('users')
+      .update({
+        permissions,
+        updated_at: new Date().toISOString()
+      })
+      .eq('id', hrId)
+      .select(this.USER_FIELDS)
+      .single()
+
+    if (error) {
+      throw new Error(error.message)
+    }
+
+    return this.mapUserRow(data as UserRow)
   }
 
   static async assignEmployee(employeeId: string, hrId: string): Promise<void> {

@@ -10,6 +10,10 @@ import { formatCallTime } from '../utils/timeFormat';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from './filters/FilterSlidebar';
 import type { ZohoFilterData, FieldFilter } from './filters/FilterSlidebar';
+import { buildPhoneVariants } from '../utils/phoneUtils';
+import Loader from './Loader';
+
+
 
 interface CallManagementProps {
   organizationToken?: string;
@@ -21,7 +25,7 @@ interface CallFilters {
     end: string;
   };
   callType: 'all' | 'inbound' | 'outbound';
-  callStatus: 'all' | 'completed' | 'missed' | 'failed' | 'no_answer';
+  callStatus: 'all' | 'completed' | 'missed' | 'failed' | 'no_answer' | 'other';
   agentId: string;
   leadId: string;
   searchTerm: string;
@@ -32,9 +36,18 @@ interface CallStats {
   availableAgents: number;
   completedCalls: number;
   missedCalls: number;
+  otherCalls: number;
   callsByDay: { [key: string]: number };
   callsByAgent: { [key: string]: number };
 }
+
+// Minimal shape used for statistics aggregation
+type CallLogStatsRow = {
+  call_status: string | null;
+  call_duration: number | null;
+  created_at: string;
+  users?: { name?: string } | null;
+};
 
 export default function CallManagement({ organizationToken }: CallManagementProps) {
   const { data: user, loading: profileLoading } = useProfile();
@@ -66,6 +79,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     availableAgents: 0,
     completedCalls: 0,
     missedCalls: 0,
+    otherCalls: 0,
     callsByDay: {},
     callsByAgent: {}
   });
@@ -130,7 +144,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     if (orgToken && isAuthenticated) {
       loadCallData();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [filters, callLimit, currentPage, orgToken, isAuthenticated, zohoFilters]);
 
   const loadCallData = async () => {
@@ -172,11 +185,18 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
       // Apply role-based filtering
       if (user?.role === 'agent') {
-        // Agent: Show only calls where their phone number matches caller_number or called_number, OR agent_id matches
-        if (user.phone) {
-          // Normalize phone number (remove non-digits for comparison)
-          const normalizedPhone = user.phone.replace(/\D/g, '');
-          query = query.or(`caller_number.ilike.%${normalizedPhone}%,called_number.ilike.%${normalizedPhone}%,agent_id.eq.${user.id}`);
+        // Agent: Show only calls where their phone number (in any common format)
+        // matches caller_number or called_number, OR agent_id matches.
+        const variants = buildPhoneVariants(user.phone);
+
+        if (variants.length > 0) {
+          const orParts: string[] = [];
+          variants.forEach((v) => {
+            orParts.push(`caller_number.ilike.%${v}%`);
+            orParts.push(`called_number.ilike.%${v}%`);
+          });
+          orParts.push(`agent_id.eq.${user.id}`);
+          query = query.or(orParts.join(','));
         } else {
           // If no phone, only show calls where agent_id matches
           query = query.eq('agent_id', user.id);
@@ -185,13 +205,31 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         // Manager: Show calls from agents under this manager
         const { data: teamAgents } = await supabase
           .from('users')
-          .select('id')
+          .select('id, phone')
           .eq('parent_id', user.id)
           .eq('role', 'agent');
-        
+
         if (teamAgents && teamAgents.length > 0) {
-          const agentIds = teamAgents.map(a => a.id);
-          query = query.in('agent_id', agentIds);
+          const agentIds = teamAgents.map(a => a.id as string);
+          const orParts: string[] = [];
+
+          // Match by agent_id for any team agent
+          agentIds.forEach(agentId => {
+            orParts.push(`agent_id.eq.${agentId}`);
+          });
+
+          // Also match by each agent's phone variants in caller/called numbers
+          teamAgents.forEach(agent => {
+            const variants = buildPhoneVariants((agent as { phone?: string | null }).phone);
+            variants.forEach(v => {
+              orParts.push(`caller_number.ilike.%${v}%`);
+              orParts.push(`called_number.ilike.%${v}%`);
+            });
+          });
+
+          if (orParts.length > 0) {
+            query = query.or(orParts.join(','));
+          }
         } else {
           // No agents under this manager, return empty result
           query = query.eq('id', 'no-matching-calls-manager-no-agents');
@@ -217,6 +255,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         if (filters.callStatus === 'completed') {
           // Include both 'completed' and 'answered' status for completed filter
           query = query.in('call_status', ['completed', 'answered']);
+        } else if (filters.callStatus === 'other') {
+          // Other = everything except completed/answered/missed
+          query = query.not('call_status', 'in', '("completed","answered","missed")');
         } else {
           query = query.eq('call_status', filters.callStatus);
         }
@@ -357,142 +398,175 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     try {
       console.log('📊 Loading statistics data (all-time calls)...');
 
-      // Build query for ALL-TIME statistics (no date filter)
-      let statsQuery = supabase
-        .from('call_logs')
-        .select(`
-          call_status,
-          call_duration,
-          created_at,
-          users!call_logs_agent_id_fkey(name)
-        `, { count: 'exact' })
-        .eq('organization_id', user?.organization_id || user?.id);
+      // Pre-compute manager agent filters so we can reuse across multiple count queries
+      let managerAgentIds: string[] = [];
+      let managerPhoneVariants: string[] = [];
 
-      // Apply role-based filtering (same as loadCallDataFromDatabase)
-      if (user?.role === 'agent') {
-        // Agent: Show only calls where their phone number matches caller_number or called_number, OR agent_id matches
-        if (user.phone) {
-          // Normalize phone number (remove non-digits for comparison)
-          const normalizedPhone = user.phone.replace(/\D/g, '');
-          statsQuery = statsQuery.or(`caller_number.ilike.%${normalizedPhone}%,called_number.ilike.%${normalizedPhone}%,agent_id.eq.${user.id}`);
-        } else {
-          // If no phone, only show calls where agent_id matches
-          statsQuery = statsQuery.eq('agent_id', user.id);
-        }
-      } else if (user?.role === 'manager') {
-        // Manager: Show calls from agents under this manager
+      if (user?.role === 'manager') {
         const { data: teamAgents } = await supabase
           .from('users')
-          .select('id')
+          .select('id, phone')
           .eq('parent_id', user.id)
           .eq('role', 'agent');
-        
+
         if (teamAgents && teamAgents.length > 0) {
-          const agentIds = teamAgents.map(a => a.id);
-          statsQuery = statsQuery.in('agent_id', agentIds);
-        } else {
-          // No agents under this manager, return empty result
-          statsQuery = statsQuery.eq('id', 'no-matching-calls-manager-no-agents');
+          managerAgentIds = teamAgents.map(a => a.id as string);
+          teamAgents.forEach(agent => {
+            const variants = buildPhoneVariants((agent as { phone?: string | null }).phone);
+            managerPhoneVariants.push(...variants);
+          });
         }
       }
-      // Organization role: See all calls (no additional filter needed)
 
-      // Apply other filters (call type, agent, lead, search) but NOT date filter
-      if (filters.callType !== 'all') {
-        statsQuery = statsQuery.eq('call_type', filters.callType);
-      }
+      // Helper to build a stats query with all the role/field filters (no date filter)
+      const buildStatsQuery = (selectFields: string, head: boolean = false) => {
+        let query = supabase
+          .from('call_logs')
+          .select(selectFields, { count: 'exact', head })
+          .eq('organization_id', user?.organization_id || user?.id);
 
-      // Don't apply call status filter to stats - we want to calculate completed/missed from filtered data
-      // Note: We're NOT applying date filters here - showing all-time data
-      if (filters.agentId) {
-        statsQuery = statsQuery.eq('agent_id', filters.agentId);
-      }
-      if (filters.leadId) {
-        statsQuery = statsQuery.eq('lead_id', filters.leadId);
-      }
-      if (filters.searchTerm) {
-        statsQuery = statsQuery.or(`caller_number.ilike.%${filters.searchTerm}%,called_number.ilike.%${filters.searchTerm}%`);
-      }
+        // Apply role-based filtering (same as loadCallDataFromDatabase)
+        if (user?.role === 'agent') {
+          const variants = buildPhoneVariants(user.phone);
 
-      // Apply Zoho filters (but NOT date range filter - we want all-time stats)
-      if (zohoFilters && zohoFilters.fieldFilters) {
-        zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
-          if (!filter.active) return;
+          if (variants.length > 0) {
+            const orParts: string[] = [];
+            variants.forEach((v) => {
+              orParts.push(`caller_number.ilike.%${v}%`);
+              orParts.push(`called_number.ilike.%${v}%`);
+            });
+            orParts.push(`agent_id.eq.${user.id}`);
+            query = query.or(orParts.join(','));
+          } else {
+            // If no phone, only show calls where agent_id matches
+            query = query.eq('agent_id', user.id);
+          }
+        } else if (user?.role === 'manager') {
+          const orParts: string[] = [];
 
-          // Call type filter (multiselect) - handle both include and exclude
-          if (filter.id === 'call_type' && Array.isArray(filter.value) && filter.value.length > 0) {
-            if (filter.operator === 'exclude') {
-              // Get all call types except the excluded ones
-              const allCallTypes = ['inbound', 'outbound']
-              const excludedTypes = filter.value
-              const includedTypes = allCallTypes.filter(t => !excludedTypes.includes(t))
-              if (includedTypes.length > 0) {
-                statsQuery = statsQuery.in('call_type', includedTypes)
+          // Match by agent_id for any team agent
+          managerAgentIds.forEach(agentId => {
+            orParts.push(`agent_id.eq.${agentId}`);
+          });
+
+          // Also match by each agent's phone variants in caller/called numbers
+          managerPhoneVariants.forEach(v => {
+            orParts.push(`caller_number.ilike.%${v}%`);
+            orParts.push(`called_number.ilike.%${v}%`);
+          });
+
+          if (orParts.length > 0) {
+            query = query.or(orParts.join(','));
+          } else {
+            // No agents under this manager, return empty result
+            query = query.eq('id', 'no-matching-calls-manager-no-agents');
+          }
+        }
+        // Organization role: See all calls (no additional filter needed)
+
+        // Apply other filters (call type, agent, lead, search) but NOT date filter
+        if (filters.callType !== 'all') {
+          query = query.eq('call_type', filters.callType);
+        }
+
+        // Don't apply call status filter to stats - we want to calculate completed/missed from filtered data
+        // Note: We're NOT applying date filters here - showing all-time data
+        if (filters.agentId) {
+          query = query.eq('agent_id', filters.agentId);
+        }
+        if (filters.leadId) {
+          query = query.eq('lead_id', filters.leadId);
+        }
+        if (filters.searchTerm) {
+          query = query.or(`caller_number.ilike.%${filters.searchTerm}%,called_number.ilike.%${filters.searchTerm}%`);
+        }
+
+        // Apply Zoho filters (but NOT date range filter - we want all-time stats)
+        if (zohoFilters && zohoFilters.fieldFilters) {
+          zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
+            if (!filter.active) return;
+
+            // Call type filter (multiselect) - handle both include and exclude
+            if (filter.id === 'call_type' && Array.isArray(filter.value) && filter.value.length > 0) {
+              if (filter.operator === 'exclude') {
+                // Get all call types except the excluded ones
+                const allCallTypes = ['inbound', 'outbound']
+                const excludedTypes = filter.value
+                const includedTypes = allCallTypes.filter(t => !excludedTypes.includes(t))
+                if (includedTypes.length > 0) {
+                  query = query.in('call_type', includedTypes)
+                } else {
+                  // If all types are excluded, return no results
+                  query = query.eq('id', 'no-matching-calls-exclude-all')
+                }
               } else {
-                // If all types are excluded, return no results
-                statsQuery = statsQuery.eq('id', 'no-matching-calls-exclude-all')
+                query = query.in('call_type', filter.value)
               }
-            } else {
-              statsQuery = statsQuery.in('call_type', filter.value)
             }
-          }
 
-          // Caller number filter (text) - handle both include and exclude
-          else if (filter.id === 'caller_number' && typeof filter.value === 'string' && filter.value) {
-            if (filter.operator === 'exclude') {
-              statsQuery = statsQuery.not('caller_number', 'ilike', `%${filter.value}%`);
-            } else {
-              statsQuery = statsQuery.ilike('caller_number', `%${filter.value}%`);
+            // Caller number filter (text) - handle both include and exclude
+            else if (filter.id === 'caller_number' && typeof filter.value === 'string' && filter.value) {
+              if (filter.operator === 'exclude') {
+                query = query.not('caller_number', 'ilike', `%${filter.value}%`);
+              } else {
+                query = query.ilike('caller_number', `%${filter.value}%`);
+              }
             }
-          }
 
-          // Called number filter (text) - handle both include and exclude
-          else if (filter.id === 'called_number' && typeof filter.value === 'string' && filter.value) {
-            if (filter.operator === 'exclude') {
-              statsQuery = statsQuery.not('called_number', 'ilike', `%${filter.value}%`);
-            } else {
-              statsQuery = statsQuery.ilike('called_number', `%${filter.value}%`);
+            // Called number filter (text) - handle both include and exclude
+            else if (filter.id === 'called_number' && typeof filter.value === 'string' && filter.value) {
+              if (filter.operator === 'exclude') {
+                query = query.not('called_number', 'ilike', `%${filter.value}%`);
+              } else {
+                query = query.ilike('called_number', `%${filter.value}%`);
+              }
             }
-          }
 
-          // NOTE: We're NOT applying date_range filter here - we want all-time statistics
-        });
-      }
+            // NOTE: We're NOT applying date_range filter here - we want all-time statistics
+          });
+        }
 
-      const { data: allCalls, error, count: allTimeTotalCalls } = await statsQuery;
+        return query;
+      };
+
+      // Get accurate counts using head-only queries (avoids 1000 row limit)
+      const totalCountResult = await buildStatsQuery('id', true);
+      const completedCountResult = await buildStatsQuery('id', true).in('call_status', ['completed', 'answered']);
+      const missedCountResult = await buildStatsQuery('id', true).eq('call_status', 'missed');
+      const otherCountResult = await buildStatsQuery('id', true).not('call_status', 'in', '("completed","answered","missed")');
+
+      const totalCalls = totalCountResult.count || 0;
+      const completedCalls = completedCountResult.count || 0;
+      const missedCalls = missedCountResult.count || 0;
+      const otherCalls = otherCountResult.count || 0;
+
+      // Fetch sample data (with fields) for charts/tables - limit high to reduce truncation
+      const { data: allCalls, error } = await buildStatsQuery(`
+        call_status,
+        call_duration,
+        created_at,
+        users!call_logs_agent_id_fkey(name)
+      `).limit(5000);
 
       if (error) {
         console.error('❌ Statistics query error:', error);
         return;
       }
 
-      console.log('📊 All-time statistics data loaded:', allCalls?.length || 0, 'calls');
+      const calls = (allCalls || []) as unknown as CallLogStatsRow[];
 
-      // Use all-time total calls count for the "Total Calls" card
-      // This shows all calls ever received (with role-based filtering, but no date filter)
-      const totalCalls = allTimeTotalCalls || 0;
-
-      // Calculate completed and missed calls
-      let completedCalls = 0;
-      let missedCalls = 0;
-      allCalls?.forEach(call => {
-        if (call.call_status === 'completed' || call.call_status === 'answered') {
-          completedCalls++;
-        } else if (call.call_status === 'missed') {
-          missedCalls++;
-        }
-      });
+      console.log('📊 All-time statistics data loaded:', calls.length, 'calls');
 
       // Calculate calls by day
       const callsByDay: { [key: string]: number } = {};
-      allCalls?.forEach(call => {
+      calls.forEach(call => {
         const date = new Date(call.created_at).toISOString().split('T')[0];
         callsByDay[date] = (callsByDay[date] || 0) + 1;
       });
 
       // Calculate calls by agent
       const callsByAgent: { [key: string]: number } = {};
-      allCalls?.forEach(call => {
+      calls.forEach(call => {
         const users = call.users as { name?: string } | null;
         const agentName = users?.name || 'Unknown';
         callsByAgent[agentName] = (callsByAgent[agentName] || 0) + 1;
@@ -513,6 +587,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         availableAgents: availableAgentsCount,
         completedCalls,
         missedCalls,
+        otherCalls,
         callsByDay,
         callsByAgent
       };
@@ -648,58 +723,114 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     }).length
     : 0;
 
-  // Get active filter names for display
-  const activeFilterNames = useMemo(() => {
-    const filterNames: string[] = [];
-    
+  // Get detailed active filter information for display
+  interface FilterDetail {
+    name: string;
+    subFilters?: string[];
+    operator?: 'include' | 'exclude';
+  }
+
+  const activeFilterDetails = useMemo(() => {
+    const filterDetails: FilterDetail[] = [];
+
     // Add search term if active
     if (filters.searchTerm && filters.searchTerm.trim()) {
-      filterNames.push('Search');
+      filterDetails.push({
+        name: 'Search',
+        subFilters: [filters.searchTerm.trim()],
+      });
     }
-    
+
     // Add call type filter if not 'all'
     if (filters.callType !== 'all') {
-      filterNames.push('Call Type');
+      filterDetails.push({
+        name: 'Call Type',
+        subFilters: [filters.callType],
+      });
     }
-    
+
     // Add call status filter if not 'all'
     if (filters.callStatus !== 'all') {
-      filterNames.push('Call Status');
+      filterDetails.push({
+        name: 'Call Status',
+        subFilters: [filters.callStatus],
+      });
     }
-    
+
     // Add agent filter if active
     if (filters.agentId) {
-      filterNames.push('Agent');
+      const agentName = availableAgents.find(a => a.agent_id === filters.agentId)?.agent_name || filters.agentId;
+      filterDetails.push({
+        name: 'Agent',
+        subFilters: [agentName],
+      });
     }
-    
+
     // Add lead filter if active
     if (filters.leadId) {
-      filterNames.push('Lead');
+      filterDetails.push({
+        name: 'Lead',
+        subFilters: [filters.leadId],
+      });
     }
-    
-    // Add Zoho filter names
+
+    // Add Zoho filter details with sub-filters
     if (zohoFilters && zohoFilters.fieldFilters) {
       zohoFilters.fieldFilters.forEach((f: FieldFilter) => {
         let isActive = false;
-        
+        let subFilters: string[] = [];
+
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0;
+          if (isActive) {
+            subFilters = f.value as string[];
+          }
         } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
           isActive = Boolean(f.value.from || f.value.to);
+          if (isActive) {
+            const dateParts: string[] = [];
+            if (f.value.from) {
+              dateParts.push(`From: ${f.value.from}`);
+            }
+            if (f.value.to) {
+              dateParts.push(`To: ${f.value.to}`);
+            }
+            subFilters = dateParts;
+          }
         } else if (f.type === 'number') {
           isActive = typeof f.value === 'number' && f.value > 0;
+          if (isActive && f.value !== null) {
+            subFilters = [f.value.toString()];
+          }
+        } else if (f.type === 'date') {
+          isActive = Boolean(f.value);
+          if (isActive && typeof f.value === 'string') {
+            subFilters = [f.value];
+          }
         } else {
           isActive = Boolean(f.value);
+          if (isActive && typeof f.value === 'string') {
+            subFilters = [f.value];
+          }
         }
-        
+
         if (isActive) {
-          filterNames.push(f.label);
+          filterDetails.push({
+            name: f.label,
+            subFilters: subFilters.length > 0 ? subFilters : undefined,
+            operator: f.operator,
+          });
         }
       });
     }
-    
-    return filterNames;
-  }, [filters.searchTerm, filters.callType, filters.callStatus, filters.agentId, filters.leadId, zohoFilters]);
+
+    return filterDetails;
+  }, [filters.searchTerm, filters.callType, filters.callStatus, filters.agentId, filters.leadId, availableAgents, zohoFilters]);
+
+  // Get active filter names for backward compatibility
+  const activeFilterNames = useMemo(() => {
+    return activeFilterDetails.map(f => f.name);
+  }, [activeFilterDetails]);
 
   // Pagination functions
   const goToFirstPage = () => setCurrentPage(1);
@@ -709,7 +840,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
   // Calculate pagination info
   const totalPages = Math.ceil(totalCallsCount / callLimit);
-  const startIndex = (currentPage - 1) * callLimit + 1;
+  const startIndex = (currentPage - 1) * callLimit;
   const endIndex = Math.min(currentPage * callLimit, totalCallsCount);
 
   const formatDuration = (seconds: number) => {
@@ -719,58 +850,15 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     return mins > 0 ? `${mins}m ${secs}s` : `${secs}s`;
   };
 
-  const handleMakeCallClick = async () => {
-    try {
-      console.log('🚀 [CallManagement] handleMakeCallClick called');
-      setInitiatingCall(true);
-      setError(null);
-
-      console.log('🔍 [CallManagement] Available agents:', availableAgents);
-      console.log('🔍 [CallManagement] Organization token:', orgToken);
-
-      if (availableAgents.length === 0) {
-        console.error('❌ [CallManagement] No available agents');
-        setError('No available agents to make the call');
-        return;
-      }
-
-      // Get phone number from the form (you'll need to add state for this)
-      const phoneNumber = '9852208695'; // For now, using the pre-filled number
-
-      // Use the first available agent
-      const agent = availableAgents[0];
-      console.log('👤 [CallManagement] Selected agent:', agent);
-
-      console.log('📞 [CallManagement] Calling tataTeleAPI.initiateCall with:', {
-        organizationToken: orgToken,
-        phoneNumber,
-        agentId: agent.agent_id
-      });
-
-      const result = await tataTeleAPI.initiateCall({
-        organizationToken: orgToken!,
-        phoneNumber,
-        agentId: agent.agent_id
-      });
-
-      if (result.success) {
-        console.log('Call initiated successfully:', result);
-        // Refresh call logs
-        await loadCallData();
-      } else {
-        setError(result.message || 'Failed to initiate call');
-      }
-    } catch (err) {
-      console.error('❌ Error initiating call:', err);
-      setError('Failed to initiate call');
-    } finally {
-      setInitiatingCall(false);
-    }
-  };
-
   const handleCallDetails = (call: TataTeleCallLog) => {
     setSelectedCall(call);
-    navigate(`/calls/${call.id}`);
+    if (user?.role === 'agent') {
+      navigate(`/agent/calls/${call.id}`);
+    } else if (user?.role === 'manager') {
+      navigate(`/manager/calls/${call.id}`);
+    } else {
+      navigate(`/calls/${call.id}`);
+    }
   };
 
   const handleUpdateOutcome = (call: TataTeleCallLog) => {
@@ -779,21 +867,14 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   };
 
   if (loading) {
-    return (
-      <div className="min-h-screen flex items-center justify-center bg-neutral-50">
-        <div className="text-center">
-          <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-error mx-auto mb-4"></div>
-          <p className="text-neutral-600">Loading call data...</p>
-        </div>
-      </div>
-    );
+    return <Loader embedded />
   }
 
   return (
     <div className="flex h-screen overflow-hidden">
       {/* Zoho-Style Filter Sidebar */}
       {showZohoFilters && (
-        <div 
+        <div
           className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-r-lg mr-5 transition-all duration-300 relative`}
           onMouseEnter={() => setIsFilterHovered(true)}
           onMouseLeave={() => setIsFilterHovered(false)}
@@ -868,25 +949,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                     </span>
                   )}
                 </button>
-                {user?.role === 'agent' && (
-                  <button
-                    onClick={handleMakeCallClick}
-                    disabled={initiatingCall || availableAgents.length === 0}
-                    className="px-6 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
-                  >
-                    {initiatingCall ? (
-                      <>
-                        <i className="fas fa-spinner fa-spin mr-2"></i>
-                        Initiating...
-                      </>
-                    ) : (
-                      <>
-                        <i className="fas fa-phone mr-2"></i>
-                        Make Call
-                      </>
-                    )}
-                  </button>
-                )}
               </div>
             </div>
           </div>
@@ -982,7 +1044,10 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           )}
 
           {/* Stats Cards */}
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
+          <div
+            className={`grid grid-cols-1 md:grid-cols-2 ${user?.role === 'agent' ? 'lg:grid-cols-4' : 'lg:grid-cols-5'
+              } gap-6 mb-8`}
+          >
             <div
               className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'total-calls'
                 ? 'border-primary ring-2 ring-primary-200 shadow-xl'
@@ -1028,6 +1093,28 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             </div>
 
             <div
+              className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'other-calls'
+                ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+                : 'hover:shadow-xl hover:border-primary-200'
+                }`}
+              onClick={() => {
+                setActiveCard('other-calls');
+                // Filter list to show all non-completed/non-missed calls
+                handleFilterChange('callStatus', 'other');
+              }}
+            >
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-warning/10 rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-play-circle text-xl text-warning"></i>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-neutral-600">Other Calls</p>
+                  <p className="text-2xl font-bold text-neutral-900">{stats.otherCalls}</p>
+                </div>
+              </div>
+            </div>
+
+            <div
               className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'missed-calls'
                 ? 'border-primary ring-2 ring-primary-200 shadow-xl'
                 : 'hover:shadow-xl hover:border-primary-200'
@@ -1049,27 +1136,29 @@ export default function CallManagement({ organizationToken }: CallManagementProp
               </div>
             </div>
 
-            <div
-              className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'available-agents'
-                ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-                : 'hover:shadow-xl hover:border-primary-200'
-                }`}
-              onClick={() => {
-                setActiveCard('available-agents');
-                // Toggle showing available agents
-                setShowAvailableAgents(!showAvailableAgents);
-              }}
-            >
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-users text-xl text-info"></i>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">Available Agents</p>
-                  <p className="text-2xl font-bold text-neutral-900">{stats.availableAgents}</p>
+            {user?.role !== 'agent' && (
+              <div
+                className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'available-agents'
+                  ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+                  : 'hover:shadow-xl hover:border-primary-200'
+                  }`}
+                onClick={() => {
+                  setActiveCard('available-agents');
+                  // Toggle showing available agents
+                  setShowAvailableAgents(!showAvailableAgents);
+                }}
+              >
+                <div className="flex items-center">
+                  <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center mr-4">
+                    <i className="fas fa-users text-xl text-info"></i>
+                  </div>
+                  <div>
+                    <p className="text-sm font-medium text-neutral-600">Available Agents</p>
+                    <p className="text-2xl font-bold text-neutral-900">{stats.availableAgents}</p>
+                  </div>
                 </div>
               </div>
-            </div>
+            )}
 
           </div>
 
@@ -1085,20 +1174,57 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           {(activeZohoFiltersCount > 0 || filters.searchTerm || filters.callType !== 'all' || filters.callStatus !== 'all' || filters.agentId || filters.leadId) && (
             <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                <div className="flex items-center">
-                  <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
-                    <i className="fas fa-filter text-white text-sm"></i>
+                <div className="flex-1">
+                  <div className="flex items-center mb-2">
+                    <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
+                      <i className="fas fa-filter text-white text-sm"></i>
+                    </div>
+                    <div className="flex-1">
+                      <span className="text-primary font-semibold text-sm block">
+                        Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
+                      </span>
+                      <span className="text-primary font-medium text-sm">
+                        Showing {totalCallsCount} calls
+                      </span>
+                    </div>
                   </div>
-                  <div>
-                    <span className="text-primary font-semibold text-sm block">
-                      Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
-                    </span>
-                    <span className="text-primary font-medium text-sm">
-                      Showing {totalCallsCount} calls
-                    </span>
-                  </div>
+
+                  {/* Detailed Filter Information */}
+                  {activeFilterDetails.length > 0 && (
+                    <div className="ml-11 mt-2 space-y-2">
+                      {activeFilterDetails.map((filter, index) => (
+                        <div key={index} className="bg-white/60 rounded-md p-2 border border-primary/20">
+                          <div className="flex items-start gap-2">
+                            <span className="text-primary font-semibold text-xs flex-shrink-0">
+                              {filter.name}
+                              {filter.operator && (
+                                <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${filter.operator === 'include'
+                                  ? 'bg-success/20 text-success-dark'
+                                  : 'bg-error/20 text-error-dark'
+                                  }`}>
+                                  {filter.operator === 'include' ? 'Include' : 'Exclude'}
+                                </span>
+                              )}
+                            </span>
+                            {filter.subFilters && filter.subFilters.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5 flex-1">
+                                {filter.subFilters.map((subFilter, subIndex) => (
+                                  <span
+                                    key={subIndex}
+                                    className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
+                                  >
+                                    {subFilter}
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
                 </div>
-                <div className="flex items-center space-x-2">
+                <div className="flex items-center space-x-2 sm:ml-4">
                   <button
                     onClick={() => handleExportFilteredResults('csv')}
                     className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
@@ -1214,6 +1340,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                           Time
                         </th>
                         <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          Direction
+                        </th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
                           Status
                         </th>
                         <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
@@ -1266,6 +1395,11 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                               <td className="px-6 py-4 whitespace-nowrap">
                                 <div className="text-sm text-neutral-900">{callTime.time}</div>
                                 <div className="text-xs text-neutral-400">{callTime.relative}</div>
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-info/10 text-info">
+                                  {call.call_type === 'inbound' ? 'Inbound' : 'Outbound'}
+                                </span>
                               </td>
                               <td className="px-6 py-4 whitespace-nowrap">
                                 <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${call.call_status === 'completed'

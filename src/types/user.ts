@@ -5,6 +5,8 @@ export type OrganizationPermission =
   | 'delete_agents'
   | 'add_managers'
   | 'add_agents'
+  | 'create_employees'
+  | 'transfer_agents'
   | 'view_employees'
   | 'edit_employees'
   | 'delete_employees'
@@ -16,6 +18,7 @@ export type OrganizationPermission =
   | 'manage_offboarding'
   | 'configure_payroll'
   | 'configure_biometric'
+  | 'manage_hr_tasks'
 
 export type CRMFeature =
   | 'leads'              // Lead Management Module
@@ -28,6 +31,7 @@ export type CRMFeature =
   | 'assignment_rules'   // Assignment Rules Module
   | 'inventory_management' // Inventory Management Module
   | 'hrms'               // Human Resource Management System Module
+  | 'organizations_management' // Organizations Management Module (Administrator-only)
 
 export interface CrmUserProfile {
   id: string

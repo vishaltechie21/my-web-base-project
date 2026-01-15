@@ -11,9 +11,13 @@ import type {
   CreatePlotData,
   UpdatePlotData,
   CreateBlockData,
-  UpdateBlockData
+  UpdateBlockData,
+  HoldEntry
 } from '../types/project'
 import { unitTimelineService } from './unitTimelineService'
+import { timelineService } from './timelineService'
+import { unitReleaseRequestService } from './unitReleaseRequestService'
+import { NotificationService } from './notificationService'
 
 type TimelineChangeType = 'status' | 'hold_released' | 'hold_assigned' | 'hold_reassigned' | 'price' | 'sold' | 'other'
 type TimelineChangeData = Record<string, Json | undefined>
@@ -101,19 +105,66 @@ export class ProjectService {
   }
 
   /**
-   * Get all projects for an organization
+   * Get all projects for an organization based on logged-in user
+   * For agents: Only returns projects assigned to them via project_agents table
+   * For organizations/managers: Returns all organization projects
    */
   static async getProjects(user: CrmUserProfile): Promise<Project[]> {
     try {
-      const organizationId = this.getOrganizationId(user)
-      if (!organizationId) {
+      const isAdministrator = user.role === 'administrator'
+      const organizationId = !isAdministrator ? this.getOrganizationId(user) : null
+
+      if (!isAdministrator && !organizationId) {
         throw new Error('Organization ID not found')
       }
 
-      const { data, error } = await supabase
+      // If user is an agent, filter by assigned projects
+      if (user.role === 'agent') {
+        // First get project IDs assigned to this agent
+        const { data: assignments, error: assignmentsError } = await supabase
+          .from('project_agents')
+          .select('project_id')
+          .eq('agent_id', user.id)
+          .eq('is_active', true)
+
+        if (assignmentsError) {
+          console.error('Error fetching project assignments:', assignmentsError)
+          throw new Error(`Failed to fetch project assignments: ${assignmentsError.message}`)
+        }
+
+        const projectIds = (assignments || []).map(a => a.project_id)
+
+        // If no assignments, return empty array
+        if (projectIds.length === 0) {
+          return []
+        }
+
+        // Get projects for these IDs that belong to the organization
+        const { data, error } = await supabase
+          .from('projects')
+          .select('*')
+          .eq('organization_id', organizationId)
+          .in('id', projectIds)
+          .order('created_at', { ascending: false })
+
+        if (error) {
+          console.error('Error fetching projects for agent:', error)
+          throw new Error(`Failed to fetch projects: ${error.message}`)
+        }
+
+        return (data as Project[]) || []
+      }
+
+      // For organizations/managers/administrators
+      let query = supabase
         .from('projects')
         .select('*')
-        .eq('organization_id', organizationId)
+
+      if (!isAdministrator) {
+        query = query.eq('organization_id', organizationId)
+      }
+
+      const { data, error } = await query
         .order('created_at', { ascending: false })
 
       if (error) {
@@ -129,22 +180,53 @@ export class ProjectService {
   }
 
   /**
-   * Get a single project with all its plots
+   * Get all projects for a specific organization ID
+   * Used by administrators when viewing inventory for an organization
    */
-  static async getProject(projectId: string, user: CrmUserProfile): Promise<ProjectWithPlots> {
+  static async getProjectsForOrganizationId(organizationId: string): Promise<Project[]> {
     try {
-      const organizationId = this.getOrganizationId(user)
       if (!organizationId) {
         throw new Error('Organization ID not found')
       }
 
-      // Fetch project
-      const { data: projectData, error: projectError } = await supabase
+      const { data, error } = await supabase
+        .from('projects')
+        .select('*')
+        .eq('organization_id', organizationId)
+        .order('created_at', { ascending: false })
+
+      if (error) {
+        console.error('Error fetching projects for organization:', error)
+        throw new Error(`Failed to fetch projects: ${error.message}`)
+      }
+
+      return (data as Project[]) || []
+    } catch (error) {
+      console.error('Error in getProjectsForOrganizationId:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Get a single project with all its plots
+   */
+  static async getProject(projectId: string, user: CrmUserProfile): Promise<ProjectWithPlots> {
+    try {
+      // Administrators can view any project's inventory irrespective of organization
+      let projectQuery = supabase
         .from('projects')
         .select('*')
         .eq('id', projectId)
-        .eq('organization_id', organizationId)
-        .single()
+
+      if (user.role !== 'administrator') {
+        const organizationId = this.getOrganizationId(user)
+        if (!organizationId) {
+          throw new Error('Organization ID not found')
+        }
+        projectQuery = projectQuery.eq('organization_id', organizationId)
+      }
+
+      const { data: projectData, error: projectError } = await projectQuery.single()
 
       if (projectError) {
         console.error('Error fetching project:', projectError)
@@ -155,16 +237,40 @@ export class ProjectService {
         throw new Error('Project not found')
       }
 
-      // Fetch plots for this project
-      const { data: plotsData, error: plotsError } = await supabase
-        .from('plots')
-        .select('*')
-        .eq('project_id', projectId)
-        .order('created_at', { ascending: true })
+      // Fetch plots for this project - use pagination to handle large datasets
+      // Supabase has a default limit of 1000 rows, so we need to fetch in batches
+      let allPlots: Plot[] = []
+      let hasMore = true
+      let offset = 0
+      const batchSize = 1000
 
-      if (plotsError) {
-        console.error('Error fetching plots:', plotsError)
-        throw new Error(`Failed to fetch plots: ${plotsError.message}`)
+      while (hasMore) {
+        const { data: plotsBatch, error: plotsError } = await supabase
+          .from('plots')
+          .select('*')
+          .eq('project_id', projectId)
+          .order('created_at', { ascending: true })
+          .range(offset, offset + batchSize - 1)
+
+        if (plotsError) {
+          console.error('Error fetching plots:', plotsError)
+          throw new Error(`Failed to fetch plots: ${plotsError.message}`)
+        }
+
+        if (plotsBatch && plotsBatch.length > 0) {
+          allPlots = [...allPlots, ...(plotsBatch as Plot[])]
+          offset += batchSize
+          hasMore = plotsBatch.length === batchSize
+        } else {
+          hasMore = false
+        }
+      }
+
+      const plotsData = allPlots
+
+      const cleanupPromises = this.cleanupExpiredHolds(plotsData)
+      if (cleanupPromises.length > 0) {
+        Promise.all(cleanupPromises).catch(err => console.error('Error cleaning up expired holds:', err))
       }
 
       // Fetch blocks for this project (empty array for backward compatibility)
@@ -192,18 +298,83 @@ export class ProjectService {
   }
 
   /**
+   * Get overdue strong hold units for the current user
+   */
+  static async getOverdueUnits(user: CrmUserProfile): Promise<any[]> {
+    try {
+      const isAdministrator = user.role === 'administrator'
+      const organizationId = !isAdministrator ? this.getOrganizationId(user) : null
+
+      if (!isAdministrator && !organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      const now = new Date().toISOString()
+      let query
+
+      // If agent, filter by hold_by. Logic checks if the user is holding it (by ID or Name).
+      if (user.role === 'agent') {
+        const nameFilter = user.name ? `,hold_by.eq."${user.name}"` : '';
+        query = supabase
+          .from('plots')
+          .select(`
+            *,
+            projects (id, name),
+            blocks (id, name),
+            leads:leads!plot_id (id, full_name, deal_stage)
+          `)
+          .eq('status', 'strong_hold')
+          .lt('hold_valid_till', now)
+          .or(`hold_by.eq.${user.id}${nameFilter}`)
+      } else {
+        // For manager/organization/administrator, fetch overdue strong holds
+        query = supabase
+          .from('plots')
+          .select(`
+            *,
+            projects!inner (id, name, organization_id),
+            blocks (id, name),
+            leads:leads!plot_id (id, full_name, deal_stage)
+          `)
+          .eq('status', 'strong_hold')
+          .lt('hold_valid_till', now)
+
+        if (!isAdministrator) {
+          query = query.eq('projects.organization_id', organizationId)
+        }
+      }
+
+      const { data, error } = await query
+
+      if (error) {
+        console.error('Error fetching overdue units query:', error)
+        throw new Error(`Failed to fetch overdue units: ${error.message}`)
+      }
+
+      return data || []
+    } catch (error) {
+      console.error('Error in getOverdueUnits:', error)
+      throw error
+    }
+  }
+
+  /**
    * Create a new project (no plots initialized - grid starts empty)
    */
   static async createProject(data: CreateProjectData, user: CrmUserProfile): Promise<Project> {
     try {
-      const organizationId = this.getOrganizationId(user)
+      const isAdministrator = user.role === 'administrator'
+      // If administrator, should we require an organization_id in the payload?
+      // For now, let's assume administrators can only create projects if they are in an organization context
+      const organizationId = !isAdministrator ? this.getOrganizationId(user) : (data as any).organization_id
+
       if (!organizationId) {
-        throw new Error('Organization ID not found')
+        throw new Error('Organization ID not found. Administrators must provide an organization_id.')
       }
 
-      // Only organizations can create projects
-      if (user.role !== 'organization') {
-        throw new Error('Only organizations can create projects')
+      // Only organizations and administrators can create projects
+      if (user.role !== 'organization' && !isAdministrator) {
+        throw new Error('Only organizations and administrators can create projects')
       }
 
       // Validate number_of_plots
@@ -261,14 +432,16 @@ export class ProjectService {
     user: CrmUserProfile
   ): Promise<Project> {
     try {
-      const organizationId = this.getOrganizationId(user)
-      if (!organizationId) {
+      const isAdministrator = user.role === 'administrator'
+      const organizationId = !isAdministrator ? this.getOrganizationId(user) : null
+
+      if (!isAdministrator && !organizationId) {
         throw new Error('Organization ID not found')
       }
 
-      // Only organizations can update projects
-      if (user.role !== 'organization') {
-        throw new Error('Only organizations can update projects')
+      // Only organizations and administrators can update projects
+      if (user.role !== 'organization' && !isAdministrator) {
+        throw new Error('Only organizations and administrators can update projects')
       }
 
       // Validate number_of_plots if it's being updated
@@ -276,23 +449,32 @@ export class ProjectService {
         throw new Error('Number of plots must be at least 1')
       }
 
-      // Verify project belongs to organization
-      const { data: existingProject } = await supabase
+      // Verify project exists
+      let projectCheckQuery = supabase
         .from('projects')
         .select('id')
         .eq('id', projectId)
-        .eq('organization_id', organizationId)
-        .single()
+
+      if (!isAdministrator) {
+        projectCheckQuery = projectCheckQuery.eq('organization_id', organizationId)
+      }
+
+      const { data: existingProject } = await projectCheckQuery.single()
 
       if (!existingProject) {
         throw new Error('Project not found or access denied')
       }
 
-      const { data: projectData, error } = await supabase
+      const updateQuery = supabase
         .from('projects')
         .update(data)
         .eq('id', projectId)
-        .eq('organization_id', organizationId)
+
+      if (!isAdministrator) {
+        updateQuery.eq('organization_id', organizationId)
+      }
+
+      const { data: projectData, error } = await updateQuery
         .select()
         .single()
 
@@ -317,27 +499,95 @@ export class ProjectService {
    */
   static async deleteProject(projectId: string, user: CrmUserProfile): Promise<void> {
     try {
-      const organizationId = this.getOrganizationId(user)
-      if (!organizationId) {
+      const isAdministrator = user.role === 'administrator'
+      const organizationId = !isAdministrator ? this.getOrganizationId(user) : null
+
+      if (!isAdministrator && !organizationId) {
         throw new Error('Organization ID not found')
       }
 
-      if (user.role !== 'organization') {
-        throw new Error('Only organizations can delete projects')
+      if (user.role !== 'organization' && !isAdministrator) {
+        throw new Error('Only organizations and administrators can delete projects')
       }
 
-      const { data: existingProject } = await supabase
+      let projectCheckQuery = supabase
         .from('projects')
         .select('id')
         .eq('id', projectId)
-        .eq('organization_id', organizationId)
-        .single()
+
+      if (!isAdministrator) {
+        projectCheckQuery = projectCheckQuery.eq('organization_id', organizationId)
+      }
+
+      const { data: existingProject } = await projectCheckQuery.single()
 
       if (!existingProject) {
         throw new Error('Project not found or access denied')
       }
 
-      // Delete plots linked to project
+      // Get all plot IDs for this project
+      const { data: projectPlots, error: plotsFetchError } = await supabase
+        .from('plots')
+        .select('id')
+        .eq('project_id', projectId)
+
+      if (plotsFetchError) {
+        console.error('Error fetching project plots:', plotsFetchError)
+        throw new Error(`Failed to fetch project plots: ${plotsFetchError.message}`)
+      }
+
+      if (projectPlots && projectPlots.length > 0) {
+        // Filter out any null/undefined values and ensure we have valid UUIDs
+        const plotIds = projectPlots
+          .map(p => p?.id)
+          .filter((id): id is string => Boolean(id && typeof id === 'string'))
+
+        if (plotIds.length === 0) {
+          console.warn('No valid plot IDs found for deletion')
+        } else {
+          // First, delete quotation_items that reference these plots
+          // Check if there are any quotation items first to avoid unnecessary queries
+          const { data: existingQuotationItems } = await supabase
+            .from('quotation_items')
+            .select('id')
+            .in('plot_id', plotIds)
+            .limit(1)
+
+          if (existingQuotationItems && existingQuotationItems.length > 0) {
+            const { error: quotationItemsError } = await supabase
+              .from('quotation_items')
+              .delete()
+              .in('plot_id', plotIds)
+
+            if (quotationItemsError) {
+              console.error('Error deleting quotation items:', quotationItemsError)
+              throw new Error(`Failed to delete quotation items: ${quotationItemsError.message}`)
+            }
+          }
+
+          // Also delete sale_items that reference these plots
+          // Check if there are any sale items first
+          const { data: existingSaleItems } = await supabase
+            .from('sale_items')
+            .select('id')
+            .in('plot_id', plotIds)
+            .limit(1)
+
+          if (existingSaleItems && existingSaleItems.length > 0) {
+            const { error: saleItemsError } = await supabase
+              .from('sale_items')
+              .delete()
+              .in('plot_id', plotIds)
+
+            if (saleItemsError) {
+              console.error('Error deleting sale items:', saleItemsError)
+              throw new Error(`Failed to delete sale items: ${saleItemsError.message}`)
+            }
+          }
+        }
+      }
+
+      // Now delete plots linked to project
       const { error: plotsError } = await supabase
         .from('plots')
         .delete()
@@ -359,11 +609,16 @@ export class ProjectService {
         throw new Error(`Failed to delete project blocks: ${blocksError.message}`)
       }
 
-      const { error: projectError } = await supabase
+      const deleteProjectQuery = supabase
         .from('projects')
         .delete()
         .eq('id', projectId)
-        .eq('organization_id', organizationId)
+
+      if (!isAdministrator) {
+        deleteProjectQuery.eq('organization_id', organizationId)
+      }
+
+      const { error: projectError } = await deleteProjectQuery
 
       if (projectError) {
         console.error('Error deleting project:', projectError)
@@ -380,18 +635,24 @@ export class ProjectService {
    */
   static async getBlocks(projectId: string, user: CrmUserProfile): Promise<Block[]> {
     try {
-      const organizationId = this.getOrganizationId(user)
-      if (!organizationId) {
+      const isAdministrator = user.role === 'administrator'
+      const organizationId = !isAdministrator ? this.getOrganizationId(user) : null
+
+      if (!isAdministrator && !organizationId) {
         throw new Error('Organization ID not found')
       }
 
-      // Verify project belongs to organization
-      const { data: project } = await supabase
+      // Verify project exists
+      let projectCheckQuery = supabase
         .from('projects')
         .select('id')
         .eq('id', projectId)
-        .eq('organization_id', organizationId)
-        .single()
+
+      if (!isAdministrator) {
+        projectCheckQuery = projectCheckQuery.eq('organization_id', organizationId)
+      }
+
+      const { data: project } = await projectCheckQuery.single()
 
       if (!project) {
         throw new Error('Project not found or access denied')
@@ -424,23 +685,29 @@ export class ProjectService {
     user: CrmUserProfile
   ): Promise<Block> {
     try {
-      const organizationId = this.getOrganizationId(user)
-      if (!organizationId) {
+      const isAdministrator = user.role === 'administrator'
+      const organizationId = !isAdministrator ? this.getOrganizationId(user) : null
+
+      if (!isAdministrator && !organizationId) {
         throw new Error('Organization ID not found')
       }
 
-      // Only organizations can create blocks
-      if (user.role !== 'organization') {
-        throw new Error('Only organizations can create blocks')
+      // Only organizations and administrators can create blocks
+      if (user.role !== 'organization' && !isAdministrator) {
+        throw new Error('Only organizations and administrators can create blocks')
       }
 
-      // Verify project belongs to organization and get total plots
-      const { data: project } = await supabase
+      // Verify project exists and get total plots
+      let projectCheckQuery = supabase
         .from('projects')
         .select('id, number_of_plots')
         .eq('id', projectId)
-        .eq('organization_id', organizationId)
-        .single()
+
+      if (!isAdministrator) {
+        projectCheckQuery = projectCheckQuery.eq('organization_id', organizationId)
+      }
+
+      const { data: project } = await projectCheckQuery.single()
 
       if (!project) {
         throw new Error('Project not found or access denied')
@@ -474,7 +741,7 @@ export class ProjectService {
         .select('id')
         .eq('project_id', projectId)
         .eq('name', data.name.trim())
-        .single()
+        .maybeSingle()
 
       if (existingBlock) {
         throw new Error(`Block name "${data.name}" already exists in this project`)
@@ -535,14 +802,16 @@ export class ProjectService {
     user: CrmUserProfile
   ): Promise<Block> {
     try {
-      const organizationId = this.getOrganizationId(user)
-      if (!organizationId) {
+      const isAdministrator = user.role === 'administrator'
+      const organizationId = !isAdministrator ? this.getOrganizationId(user) : null
+
+      if (!isAdministrator && !organizationId) {
         throw new Error('Organization ID not found')
       }
 
-      // Only organizations can update blocks
-      if (user.role !== 'organization') {
-        throw new Error('Only organizations can update blocks')
+      // Only organizations and administrators can update blocks
+      if (user.role !== 'organization' && !isAdministrator) {
+        throw new Error('Only organizations and administrators can update blocks')
       }
 
       // Verify block exists and get project_id
@@ -556,13 +825,17 @@ export class ProjectService {
         throw new Error('Block not found')
       }
 
-      // Verify project belongs to organization and get total plots
-      const { data: project } = await supabase
+      // Verify project exists and get total plots
+      let projectCheckQuery = supabase
         .from('projects')
         .select('id, number_of_plots')
         .eq('id', block.project_id)
-        .eq('organization_id', organizationId)
-        .single()
+
+      if (!isAdministrator) {
+        projectCheckQuery = projectCheckQuery.eq('organization_id', organizationId)
+      }
+
+      const { data: project } = await projectCheckQuery.single()
 
       if (!project) {
         throw new Error('Access denied')
@@ -601,7 +874,7 @@ export class ProjectService {
           .eq('project_id', block.project_id)
           .eq('name', data.name.trim())
           .neq('id', blockId)
-          .single()
+          .maybeSingle()
 
         if (existingBlock) {
           throw new Error(`Block name "${data.name}" already exists in this project`)
@@ -613,6 +886,9 @@ export class ProjectService {
         if (data.number_of_plots < 1) {
           throw new Error('Number of plots must be at least 1')
         }
+
+        // (Restriction removed) Allow decreasing number of units for existing blocks
+        // if (data.number_of_plots < block.number_of_plots) { ... }
 
         // Get all blocks for this project
         const { data: allBlocks } = await supabase
@@ -679,6 +955,75 @@ export class ProjectService {
   }
 
   /**
+   * Delete a block
+   */
+  static async deleteBlock(blockId: string, user: CrmUserProfile): Promise<void> {
+    try {
+      const isAdministrator = user.role === 'administrator'
+      const organizationId = !isAdministrator ? this.getOrganizationId(user) : null
+
+      if (!isAdministrator && !organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      // Only organizations and administrators can delete blocks
+      if (user.role !== 'organization' && !isAdministrator) {
+        throw new Error('Only organizations and administrators can delete blocks')
+      }
+
+      // Verify block exists and get project_id
+      const { data: block } = await supabase
+        .from('blocks')
+        .select('project_id')
+        .eq('id', blockId)
+        .single()
+
+      if (!block) {
+        throw new Error('Block not found')
+      }
+
+      // Verify project exists
+      let projectCheckQuery = supabase
+        .from('projects')
+        .select('id')
+        .eq('id', block.project_id)
+
+      if (!isAdministrator) {
+        projectCheckQuery = projectCheckQuery.eq('organization_id', organizationId)
+      }
+
+      const { data: project } = await projectCheckQuery.single()
+
+      if (!project) {
+        throw new Error('Access denied')
+      }
+
+      // Check if block has any plots (including temporary ones)
+      const { count } = await supabase
+        .from('plots')
+        .select('*', { count: 'exact', head: true })
+        .eq('block_id', blockId)
+
+      if (count && count > 0) {
+        throw new Error('Cannot delete block. It likely contains units. Remove all units from the block first.')
+      }
+
+      const { error } = await supabase
+        .from('blocks')
+        .delete()
+        .eq('id', blockId)
+
+      if (error) {
+        console.error('Error deleting block:', error)
+        throw new Error(`Failed to delete block: ${error.message}`)
+      }
+    } catch (error) {
+      console.error('Error in deleteBlock:', error)
+      throw error
+    }
+  }
+
+  /**
    * Create a new plot at specific grid position
    */
   static async createPlot(
@@ -687,18 +1032,24 @@ export class ProjectService {
     user: CrmUserProfile
   ): Promise<Plot> {
     try {
-      const organizationId = this.getOrganizationId(user)
-      if (!organizationId) {
+      const isAdministrator = user.role === 'administrator'
+      const organizationId = !isAdministrator ? this.getOrganizationId(user) : null
+
+      if (!isAdministrator && !organizationId) {
         throw new Error('Organization ID not found')
       }
 
-      // Verify project belongs to organization
-      const { data: project } = await supabase
+      // Verify project exists
+      let projectCheckQuery = supabase
         .from('projects')
         .select('id, number_of_plots')
         .eq('id', projectId)
-        .eq('organization_id', organizationId)
-        .single()
+
+      if (!isAdministrator) {
+        projectCheckQuery = projectCheckQuery.eq('organization_id', organizationId)
+      }
+
+      const { data: project } = await projectCheckQuery.single()
 
       if (!project) {
         throw new Error('Project not found or access denied')
@@ -706,6 +1057,16 @@ export class ProjectService {
 
       // If block_id is provided, validate it belongs to the project and check grid bounds
       if (data.block_id) {
+        // First check if project has any blocks
+        const { count: blockCount } = await supabase
+          .from('blocks')
+          .select('*', { count: 'exact', head: true })
+          .eq('project_id', projectId)
+
+        if (blockCount === 0) {
+          throw new Error('This project has no blocks. Units cannot be assigned to blocks.')
+        }
+
         const { data: block } = await supabase
           .from('blocks')
           .select('id, grid_rows, grid_cols, number_of_plots')
@@ -728,19 +1089,6 @@ export class ProjectService {
         if (cellIndex >= block.number_of_plots) {
           throw new Error(`Grid position (${data.grid_row}, ${data.grid_col}) is beyond the allowed ${block.number_of_plots} plots for this block`)
         }
-
-        // Check if grid position is already occupied in this block
-        const { data: existingPosition } = await supabase
-          .from('plots')
-          .select('id')
-          .eq('block_id', data.block_id)
-          .eq('grid_row', data.grid_row)
-          .eq('grid_col', data.grid_col)
-          .single()
-
-        if (existingPosition) {
-          throw new Error('This grid position is already occupied in this block')
-        }
       } else {
         // For plots without blocks, validate against calculated grid bounds
         const gridDimensions = this.calculateGridDimensions(project.number_of_plots)
@@ -755,38 +1103,13 @@ export class ProjectService {
           throw new Error(`Grid position (${data.grid_row}, ${data.grid_col}) is beyond the allowed ${project.number_of_plots} plots`)
         }
 
-        // Check if grid position is already occupied (for plots without blocks)
-        const { data: existingPosition } = await supabase
-          .from('plots')
-          .select('id')
-          .eq('project_id', projectId)
-          .is('block_id', null)
-          .eq('grid_row', data.grid_row)
-          .eq('grid_col', data.grid_col)
-          .single()
-
-        if (existingPosition) {
-          throw new Error('This grid position is already occupied')
-        }
+        // Skip pre-checks for duplicate grid position when block_id is null
       }
 
-      // Check if plot number already exists in this project
-      const { data: existingPlotNumber, error: existingNumberError } = await supabase
-        .from('plots')
-        .select('id')
-        .eq('project_id', projectId)
-        .ilike('plot_number', data.plot_number.replace(/[%_]/g, '\\$&'))
-        .maybeSingle()
-
-      if (existingNumberError && existingNumberError.code !== 'PGRST116') {
-        throw existingNumberError
-      }
-
-      if (existingPlotNumber) {
-        throw new Error(`Plot number "${data.plot_number}" already exists in this project`)
-      }
+      // Skip pre-checks for duplicate plot number as requested
 
       const sanitizedLocation = data.unit_location?.trim() || null
+      const sanitizedDescription = data.unit_description?.trim() || null
 
       const { data: plotData, error } = await supabase
         .from('plots')
@@ -798,6 +1121,7 @@ export class ProjectService {
           grid_col: data.grid_col,
           status: data.status,
           unit_location: sanitizedLocation,
+          unit_description: sanitizedDescription,
           sold_to: data.sold_to || null,
           sold_by: data.sold_by || null,
           hold_by: data.hold_by || null,
@@ -814,15 +1138,6 @@ export class ProjectService {
 
       if (error) {
         console.error('Error creating plot:', error)
-        if (error.message?.includes('duplicate key') || error.message?.includes('unique constraint')) {
-          if (error.message?.includes('plots_project_id_grid_row_grid_col_key')) {
-            throw new Error('This grid position is already occupied. Please select a different position or refresh the page to see the current plot.')
-          } else if (error.message?.includes('plot_number')) {
-            throw new Error(`Plot number "${data.plot_number}" already exists in this project. Please use a different plot number.`)
-          } else {
-            throw new Error('A plot already exists at this position. Please select a different position or refresh the page.')
-          }
-        }
         throw new Error(`Failed to create plot: ${error.message}`)
       }
 
@@ -858,6 +1173,91 @@ export class ProjectService {
   }
 
   /**
+   * Release a unit from hold for a specific user.
+   * Logic:
+   * 1. Fetches current hold status.
+   * 2. Removes the specified user from the hold list.
+   * 3. If no other holders remain, sets status to 'available'.
+   * 4. If other holders remain, keeps status as 'hold' and updates the list.
+   */
+  static async releaseUnitFromHold(plotId: string, profile: CrmUserProfile, requesterName?: string) {
+    // Fetch current unit details to handle multi-hold release
+    const { data: currentUnit } = await supabase
+      .from('plots')
+      .select('hold_by, status, hold_valid_till')
+      .eq('id', plotId)
+      .single()
+
+    if (!currentUnit || (currentUnit.status !== 'hold' && currentUnit.status !== 'strong_hold')) {
+      return
+    }
+
+    let newStatus = 'available'
+    let newHoldBy: string | null = null
+    let newHoldValidTill: string | null = null
+    let shouldRelease = true
+
+    if (currentUnit.hold_by) {
+      // Parse holds
+      let holdEntries: HoldEntry[] = []
+
+      try {
+        const holdByStr = typeof currentUnit.hold_by === 'string' ? currentUnit.hold_by : JSON.stringify(currentUnit.hold_by)
+        if (holdByStr.trim().startsWith('[')) {
+          holdEntries = JSON.parse(holdByStr)
+        } else if (typeof currentUnit.hold_by === 'string') {
+          // Legacy comma separated
+          const names = currentUnit.hold_by.split(',').map(s => s.trim()).filter(Boolean)
+          holdEntries = names.map(name => ({ name, till: null }))
+        } else if (Array.isArray(currentUnit.hold_by)) {
+          const names = currentUnit.hold_by as string[]
+          holdEntries = names.map(name => ({ name, till: null }))
+        }
+      } catch (e) {
+        // If parsing fails, treat as simple string/array
+        const str = String(currentUnit.hold_by)
+        const names = str.split(',').map(s => s.trim()).filter(Boolean)
+        holdEntries = names.map(name => ({ name, till: null }))
+      }
+
+      // Filter out the requester
+      if (requesterName) {
+        holdEntries = holdEntries.filter(
+          h => h.name.toLowerCase() !== requesterName.trim().toLowerCase()
+        )
+
+        // If we removed someone, and there are still people left, keep it on hold
+        if (holdEntries.length > 0) {
+          shouldRelease = false
+          newStatus = currentUnit.status // Keep existing status (hold/strong_hold)
+          newHoldBy = JSON.stringify(holdEntries)
+
+          // Recalculate global hold_valid_till
+          const latestExpiry = holdEntries.reduce((max, h) => {
+            if (!h.till) return max
+            if (!max) return h.till
+            return new Date(h.till) > new Date(max) ? h.till : max
+          }, null as string | null)
+          newHoldValidTill = latestExpiry
+        }
+      } else {
+        // Fallback: if no requester name provided, full release
+        shouldRelease = true
+      }
+    }
+
+    await this.updatePlot(
+      plotId,
+      {
+        status: shouldRelease ? 'available' : (newStatus as any),
+        hold_by: shouldRelease ? null : newHoldBy,
+        hold_valid_till: shouldRelease ? null : newHoldValidTill
+      },
+      profile
+    )
+  }
+
+  /**
    * Update plot details
    */
   static async updatePlot(
@@ -866,8 +1266,10 @@ export class ProjectService {
     user: CrmUserProfile
   ): Promise<Plot> {
     try {
-      const organizationId = this.getOrganizationId(user)
-      if (!organizationId) {
+      const isAdministrator = user.role === 'administrator'
+      const organizationId = !isAdministrator ? this.getOrganizationId(user) : null
+
+      if (!isAdministrator && !organizationId) {
         throw new Error('Organization ID not found')
       }
 
@@ -886,42 +1288,99 @@ export class ProjectService {
       const previousHoldBy = plot.hold_by
       const previousPrice = plot.price
 
-      // Verify project belongs to organization
-      const { data: project } = await supabase
+      // CONFLICT VALIDATION: Prevent conflicting strong hold changes
+      if (data.status === 'strong_hold' && previousStatus === 'strong_hold') {
+        throw new Error('This unit has already been placed on Strong Hold by another user. Action aborted to ensure data consistency.')
+      }
+
+      // Verify project exists
+      let projectCheckQuery = supabase
         .from('projects')
-        .select('id')
+        .select('id, organization_id')
         .eq('id', plot.project_id)
-        .eq('organization_id', organizationId)
-        .single()
+
+      if (!isAdministrator) {
+        projectCheckQuery = projectCheckQuery.eq('organization_id', organizationId)
+      }
+
+      const { data: project } = await projectCheckQuery.single()
 
       if (!project) {
         throw new Error('Access denied')
       }
 
-      // If updating plot_number, check for uniqueness
+      // If updating plot_number, check for uniqueness within the same block (or null block)
       if (data.plot_number) {
-        const { data: existingPlotNumber, error: existingNumberError } = await supabase
+        let existingPlotNumberQuery = supabase
           .from('plots')
           .select('id')
           .eq('project_id', plot.project_id)
           .ilike('plot_number', data.plot_number.replace(/[%_]/g, '\\$&'))
           .neq('id', plotId)
+
+        if (plot.block_id) {
+          existingPlotNumberQuery = existingPlotNumberQuery.eq('block_id', plot.block_id)
+        } else {
+          existingPlotNumberQuery = existingPlotNumberQuery.is('block_id', null)
+        }
+
+        const { data: existingPlotNumber, error: existingNumberError } = await existingPlotNumberQuery
           .maybeSingle()
 
         if (existingNumberError && existingNumberError.code !== 'PGRST116') {
-            throw existingNumberError
+          throw existingNumberError
         }
 
         if (existingPlotNumber) {
-          throw new Error(`Plot number "${data.plot_number}" already exists in this project`)
+          throw new Error(`Plot number "${data.plot_number}" already exists in this block`)
         }
       }
 
-      const updatePayload: UpdatePlotData = { ...data }
+      // Check for pending release requests if status is being changed
+      if (data.status && data.status !== previousStatus) {
+        const pendingRequests = await unitReleaseRequestService.checkPendingReleaseRequests([plotId])
+        if (pendingRequests.has(plotId)) {
+          const request = pendingRequests.get(plotId)!
+          throw new Error(
+            `Cannot change status: Unit ${request.plot_number} has a pending release request. Reason: ${request.reason}`
+          )
+        }
+      }
+
+      // Destructure exclude_lead_id and ensure it's not sent to Supabase
+      const { exclude_lead_id, ...supabasePayload } = { ...data } as UpdatePlotData & { exclude_lead_id?: string }
+      const updatePayload = { ...supabasePayload }
+
       if (updatePayload.unit_location !== undefined) {
         updatePayload.unit_location = updatePayload.unit_location.trim()
       }
 
+      // Enforce clearing holds when unit is sold, registered, available, or resell
+      if (['sold', 'registry', 'available', 'resell'].includes(updatePayload.status as string)) {
+        updatePayload.hold_by = null
+        updatePayload.hold_valid_till = null
+      } else if (updatePayload.status === 'strong_hold') {
+        // For strong hold, ensure only the verified winner remains in hold_by
+        try {
+          const currentHoldBy = updatePayload.hold_by || plot.hold_by
+          const holdByStr = typeof currentHoldBy === 'string' ? currentHoldBy : JSON.stringify(currentHoldBy)
+
+          if (holdByStr && holdByStr.trim().startsWith('[')) {
+            const holdEntries = JSON.parse(holdByStr) as HoldEntry[]
+            const verifiedEntry = holdEntries.find(h => h.otp_verified === true)
+            if (verifiedEntry) {
+              updatePayload.hold_by = JSON.stringify([verifiedEntry])
+              if (verifiedEntry.till) {
+                updatePayload.hold_valid_till = verifiedEntry.till
+              }
+            }
+          }
+        } catch (e) {
+          console.error('Error filtering hold_by for strong hold update:', e)
+        }
+      }
+
+      // ATOMIC TRANSACTION ANALOGY: Synchronous update of plot and related leads
       const { data: plotData, error } = await supabase
         .from('plots')
         .update(updatePayload)
@@ -938,6 +1397,153 @@ export class ProjectService {
         throw new Error('Failed to update plot')
       }
 
+      // If unit is sold, registered, or put on strong hold, update other holders' leads to 'Side Visit'
+      const isSoldOrRegistryStatus = (data.status === 'sold' || data.status === 'registry') && previousStatus !== 'sold' && previousStatus !== 'registry'
+      const isStrongHoldStatus = data.status === 'strong_hold' && previousStatus !== 'strong_hold'
+      const isTransitionToExclusive = isSoldOrRegistryStatus || isStrongHoldStatus
+
+      if (isTransitionToExclusive && previousHoldBy) {
+        // Parse holdBy to get lead IDs
+        let holdEntries: any[] = []
+        try {
+          const holdByStr = typeof previousHoldBy === 'string' ? previousHoldBy : JSON.stringify(previousHoldBy)
+          if (holdByStr.trim().startsWith('[')) {
+            holdEntries = JSON.parse(holdByStr)
+          }
+        } catch (e) {
+          console.error('Error parsing hold_by for lead stage update:', e)
+        }
+
+        // Identify the winner (for Strong Hold, it's the one who just got it; for Sold, everyone is a loser)
+        let winningLeadId: string | null = null
+        if (isStrongHoldStatus && data.hold_by) {
+          try {
+            const newHoldByStr = typeof data.hold_by === 'string' ? data.hold_by : JSON.stringify(data.hold_by)
+            if (newHoldByStr.trim().startsWith('[')) {
+              const newHoldEntries = JSON.parse(newHoldByStr) as HoldEntry[]
+              const verified = newHoldEntries.find(h => h.otp_verified === true)
+              if (verified) winningLeadId = verified.lead_id || null
+            }
+          } catch (e) {
+            console.error('Error parsing new hold_by for winner identification:', e)
+          }
+        }
+
+        // If we still don't have a winner from the payload, check the database (plotData)
+        if (isStrongHoldStatus && !winningLeadId && plotData.hold_by) {
+          try {
+            const plotHoldByStr = typeof plotData.hold_by === 'string' ? plotData.hold_by : JSON.stringify(plotData.hold_by)
+            if (plotHoldByStr.trim().startsWith('[')) {
+              const plotHoldEntries = JSON.parse(plotHoldByStr) as HoldEntry[]
+              const verified = plotHoldEntries.find(h => h.otp_verified === true)
+              if (verified) winningLeadId = verified.lead_id || null
+            }
+          } catch (e) { }
+        }
+
+        const losers = holdEntries
+          .filter(h => {
+            const leadId = typeof h === 'object' ? (h.lead_id || h.leadId) : null
+            return leadId && leadId !== exclude_lead_id && leadId !== winningLeadId
+          })
+
+        const leadIds = losers
+          .map(h => typeof h === 'object' ? (h.lead_id || h.leadId) : null)
+          .filter(Boolean) as string[]
+
+        if (leadIds.length > 0) {
+          // Update leads to 'Side Visit' stage and clear unit associations
+          const { error: leadsError } = await supabase
+            .from('leads')
+            .update({
+              deal_stage: 'Side Visit',
+              plot_id: null,
+              primary_plot_id: null,
+              plot_ids: [], // Clear all plot associations for better visibility management
+              updated_at: new Date().toISOString()
+            })
+            .in('id', leadIds)
+            .neq('deal_stage', 'Closed Won')
+            .neq('deal_stage', 'Closed Lost')
+
+          if (leadsError) {
+            console.error('Error updating loser leads to Side Visit:', leadsError)
+          } else {
+            // Create timeline events and send notifications for losers
+            for (const loser of losers) {
+              const leadId = loser.lead_id || loser.leadId
+              const agentId = loser.agent_id || loser.agentId
+
+              try {
+                // Determine reason for loss
+                const lossReason = isStrongHoldStatus ? 'another customer put unit on Strong Hold' : 'unit was sold to another customer'
+                const lossTitle = isStrongHoldStatus ? 'Unit Put on Strong Hold by Another' : 'Unit Sold to Someone Else'
+
+                // LOGGER: Audit logs for status changes
+                await timelineService.createTimelineEvent({
+                  lead_id: leadId,
+                  event_type: 'status_change',
+                  event_subtype: 'status_updated',
+                  title: lossTitle,
+                  description: `Deal stage changed to Side Visit because unit ${plotData.plot_number} ${lossReason}.`,
+                  metadata: {
+                    old_stage: 'Unknown',
+                    new_stage: 'Side Visit',
+                    reason: isStrongHoldStatus ? 'unit_strong_hold_to_other' : 'unit_sold_to_other',
+                    plot_id: plotId,
+                    plot_number: plotData.plot_number,
+                    audit_log: true
+                  },
+                  priority: 'high',
+                  is_private: false
+                })
+
+                // Send notification to the agent who lost the unit
+                let targetAgentId = agentId
+                if (!targetAgentId) {
+                  const { data: leadData } = await supabase.from('leads').select('assigned_to').eq('id', leadId).single()
+                  targetAgentId = leadData?.assigned_to
+                }
+
+                if (targetAgentId) {
+                  await NotificationService.createNotification({
+                    user_id: targetAgentId,
+                    title: `Unit ${plotData.plot_number} ${isStrongHoldStatus ? 'on Strong Hold' : 'Sold'}`,
+                    body: `You have lost the hold on unit ${plotData.plot_number} for your lead as it was ${isStrongHoldStatus ? 'placed on Strong Hold' : 'sold'} to another customer. Deal stage updated to Side Visit.`,
+                    type: 'system',
+                    priority: 'high',
+                    lead_id: leadId,
+                    organization_id: project.organization_id || user.organization_id
+                  })
+                }
+              } catch (e) {
+                console.error(`Error processing loss for lead ${leadId}:`, e)
+              }
+            }
+          }
+        }
+
+        // Notification for the Winner (Strong Hold only)
+        if (isStrongHoldStatus && winningLeadId) {
+          try {
+            const { data: winnerLead } = await supabase.from('leads').select('assigned_to').eq('id', winningLeadId).single()
+            if (winnerLead?.assigned_to) {
+              await NotificationService.createNotification({
+                user_id: winnerLead.assigned_to,
+                title: `Strong Hold Successful: Unit ${plotData.plot_number}`,
+                body: `Congratulations! Unit ${plotData.plot_number} has been successfully placed on Strong Hold for your customer.`,
+                type: 'system',
+                priority: 'normal',
+                lead_id: winningLeadId,
+                organization_id: project.organization_id || user.organization_id
+              })
+            }
+          } catch (e) {
+            console.error('Error sending success notification to winner:', e)
+          }
+        }
+      }
+
       // Create timeline events for significant changes
       try {
         const changes: TimelineChange[] = []
@@ -949,7 +1555,8 @@ export class ProjectService {
             type: 'status',
             data: {
               previous_status: previousStatus,
-              new_status: data.status
+              new_status: data.status,
+              audit_log: true
             }
           })
         }
@@ -961,7 +1568,8 @@ export class ProjectService {
             type: 'hold_released',
             data: {
               previous_status: previousStatus,
-              previous_hold_by: previousHoldBy || null
+              previous_hold_by: previousHoldBy || null,
+              audit_log: true
             }
           })
         }
@@ -976,7 +1584,8 @@ export class ProjectService {
               hold_by: holdBy,
               hold_valid_till: data.hold_valid_till || plotData.hold_valid_till || null,
               previous_hold_by: previousHoldBy || null,
-              previous_status: previousStatus
+              previous_status: previousStatus,
+              audit_log: true
             }
           })
         }
@@ -991,7 +1600,8 @@ export class ProjectService {
               data: {
                 hold_by: data.hold_by,
                 previous_hold_by: previousHoldBy || null,
-                hold_valid_till: data.hold_valid_till || plotData.hold_valid_till || null
+                hold_valid_till: data.hold_valid_till || plotData.hold_valid_till || null,
+                audit_log: true
               }
             })
           }
@@ -1060,12 +1670,15 @@ export class ProjectService {
               combinedMetadata.previous_status = change.data.previous_status
               combinedMetadata.previous_hold_by = change.data.previous_hold_by
             } else if (change.type === 'hold_assigned') {
-              changeDescriptions.push(`Unit put on ${data.status === 'strong_hold' ? 'strong hold' : 'hold'} by ${change.data.hold_by}`)
+              const holderNames = this.formatHoldByForTimeline(change.data.hold_by)
+              changeDescriptions.push(`Unit put on ${data.status === 'strong_hold' ? 'strong hold' : 'hold'} by ${holderNames}`)
               combinedMetadata.hold_by = change.data.hold_by
               combinedMetadata.hold_valid_till = change.data.hold_valid_till
               combinedMetadata.previous_hold_by = change.data.previous_hold_by
             } else if (change.type === 'hold_reassigned') {
-              changeDescriptions.push(`Hold reassigned from ${change.data.previous_hold_by || 'unassigned'} to ${change.data.hold_by}`)
+              const prevHolders = this.formatHoldByForTimeline(change.data.previous_hold_by)
+              const currentHolders = this.formatHoldByForTimeline(change.data.hold_by)
+              changeDescriptions.push(`Hold reassigned from ${prevHolders || 'unassigned'} to ${currentHolders}`)
               combinedMetadata.hold_by = change.data.hold_by
               combinedMetadata.previous_hold_by = change.data.previous_hold_by
               combinedMetadata.hold_valid_till = change.data.hold_valid_till
@@ -1117,22 +1730,25 @@ export class ProjectService {
               })
             )
           } else if (change.type === 'hold_assigned') {
+            const holderNames = this.formatHoldByForTimeline(change.data.hold_by)
             timelineEvents.push(
               unitTimelineService.createUnitTimelineEvent({
                 plot_id: plotId,
                 event_type: 'hold_assigned',
                 title: 'Unit Put on Hold',
-                description: `Unit was put on ${data.status === 'strong_hold' ? 'strong hold' : 'hold'} by ${change.data.hold_by}${change.data.hold_valid_till ? ` until ${new Date(String(change.data.hold_valid_till)).toLocaleDateString()}` : ''}`,
+                description: `Unit was put on ${data.status === 'strong_hold' ? 'strong hold' : 'hold'} by ${holderNames}${change.data.hold_valid_till ? ` until ${new Date(String(change.data.hold_valid_till)).toLocaleDateString()}` : ''}`,
                 metadata: change.data
               })
             )
           } else if (change.type === 'hold_reassigned') {
+            const prevHolders = this.formatHoldByForTimeline(change.data.previous_hold_by)
+            const currentHolders = this.formatHoldByForTimeline(change.data.hold_by)
             timelineEvents.push(
               unitTimelineService.createUnitTimelineEvent({
                 plot_id: plotId,
                 event_type: 'hold_assigned',
                 title: 'Hold Reassigned',
-                description: `Unit hold was reassigned from ${change.data.previous_hold_by || 'unassigned'} to ${change.data.hold_by}`,
+                description: `Unit hold was reassigned from ${prevHolders || 'unassigned'} to ${currentHolders}`,
                 metadata: change.data
               })
             )
@@ -1192,16 +1808,96 @@ export class ProjectService {
    * Delete a plot
    */
   static async deletePlot(plotId: string, user: CrmUserProfile): Promise<void> {
+    // Unit deletion is disabled
+    throw new Error('Unit deletion is disabled')
+  }
+
+  /**
+   * Delete all plots for a project (with safety checks)
+   */
+  static async deletePlotsByProjectId(
+    projectId: string,
+    user: CrmUserProfile
+  ): Promise<void> {
     try {
-      const organizationId = this.getOrganizationId(user)
-      if (!organizationId) {
+      const isAdministrator = user.role === 'administrator'
+      const organizationId = !isAdministrator ? this.getOrganizationId(user) : null
+
+      if (!isAdministrator && !organizationId) {
         throw new Error('Organization ID not found')
       }
 
-      // Verify plot exists and get project_id
+      // Verify project exists
+      let projectCheckQuery = supabase
+        .from('projects')
+        .select('id')
+        .eq('id', projectId)
+
+      if (!isAdministrator) {
+        projectCheckQuery = projectCheckQuery.eq('organization_id', organizationId)
+      }
+
+      const { data: project } = await projectCheckQuery.single()
+
+      if (!project) {
+        throw new Error('Project not found or access denied')
+      }
+
+      // Check for sold or hold plots before deletion
+      const { data: protectedPlots } = await supabase
+        .from('plots')
+        .select('id, plot_number, status')
+        .eq('project_id', projectId)
+        .in('status', ['sold', 'hold', 'strong_hold'])
+
+      if (protectedPlots && protectedPlots.length > 0) {
+        const soldCount = protectedPlots.filter(p => p.status === 'sold').length
+        const holdCount = protectedPlots.filter(p => p.status === 'hold' || p.status === 'strong_hold').length
+
+        throw new Error(
+          `Cannot delete plots: ${soldCount} plot${soldCount !== 1 ? 's are' : ' is'} sold and ${holdCount} plot${holdCount !== 1 ? 's are' : ' is'} on hold. ` +
+          'Please release or handle these plots before clearing all plots.'
+        )
+      }
+
+      // Delete all plots for this project
+      const { error } = await supabase
+        .from('plots')
+        .delete()
+        .eq('project_id', projectId)
+
+      if (error) {
+        console.error('Error deleting plots:', error)
+        throw new Error(`Failed to delete plots: ${error.message}`)
+      }
+    } catch (error) {
+      console.error('Error in deletePlotsByProjectId:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Reassign a plot to a block with new grid position
+   */
+  static async reassignPlotToBlock(
+    plotId: string,
+    blockId: string | null,
+    newGridRow: number,
+    newGridCol: number,
+    user: CrmUserProfile
+  ): Promise<Plot> {
+    try {
+      const isAdministrator = user.role === 'administrator'
+      const organizationId = !isAdministrator ? this.getOrganizationId(user) : null
+
+      if (!isAdministrator && !organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      // Get plot and verify ownership
       const { data: plot } = await supabase
         .from('plots')
-        .select('project_id')
+        .select('project_id, block_id')
         .eq('id', plotId)
         .single()
 
@@ -1209,29 +1905,217 @@ export class ProjectService {
         throw new Error('Plot not found')
       }
 
-      // Verify project belongs to organization
-      const { data: project } = await supabase
+      // Verify project exists
+      let projectCheckQuery = supabase
         .from('projects')
         .select('id')
         .eq('id', plot.project_id)
-        .eq('organization_id', organizationId)
-        .single()
+
+      if (!isAdministrator) {
+        projectCheckQuery = projectCheckQuery.eq('organization_id', organizationId)
+      }
+
+      const { data: project } = await projectCheckQuery.single()
 
       if (!project) {
         throw new Error('Access denied')
       }
 
-      const { error } = await supabase
+      // If assigning to a block, validate block and grid position
+      if (blockId) {
+        // First check if project has any blocks
+        const { count: blockCount } = await supabase
+          .from('blocks')
+          .select('*', { count: 'exact', head: true })
+          .eq('project_id', plot.project_id)
+
+        if (blockCount === 0) {
+          throw new Error('This project has no blocks. Units cannot be assigned to blocks.')
+        }
+
+        const { data: block } = await supabase
+          .from('blocks')
+          .select('id, grid_rows, grid_cols, number_of_plots, project_id')
+          .eq('id', blockId)
+          .eq('project_id', plot.project_id)
+          .single()
+
+        if (!block) {
+          throw new Error('Block not found or does not belong to this project')
+        }
+
+        // Validate grid position is within block bounds
+        if (newGridRow >= block.grid_rows || newGridCol >= block.grid_cols) {
+          throw new Error(`Grid position (${newGridRow}, ${newGridCol}) is out of block bounds (${block.grid_rows}×${block.grid_cols})`)
+        }
+
+        // Validate that the grid position maps to a valid cell index (within number_of_plots)
+        const cellIndex = newGridRow * block.grid_cols + newGridCol
+        if (cellIndex >= block.number_of_plots) {
+          throw new Error(`Grid position (${newGridRow}, ${newGridCol}) is beyond the allowed ${block.number_of_plots} plots for this block`)
+        }
+
+        // Check if grid position is already occupied in this block
+        const { data: existingPosition } = await supabase
+          .from('plots')
+          .select('id')
+          .eq('block_id', blockId)
+          .eq('grid_row', newGridRow)
+          .eq('grid_col', newGridCol)
+          .neq('id', plotId) // Exclude current plot
+          .single()
+
+        if (existingPosition) {
+          throw new Error(`Grid position (${newGridRow}, ${newGridCol}) is already occupied in this block`)
+        }
+      } else {
+        // If unassigning (blockId is null), validate grid position against project-level grid
+        // Check if grid position is already occupied at project level
+        const { data: existingPosition } = await supabase
+          .from('plots')
+          .select('id')
+          .eq('project_id', plot.project_id)
+          .is('block_id', null)
+          .eq('grid_row', newGridRow)
+          .eq('grid_col', newGridCol)
+          .neq('id', plotId) // Exclude current plot
+          .single()
+
+        if (existingPosition) {
+          throw new Error(`Grid position (${newGridRow}, ${newGridCol}) is already occupied at project level`)
+        }
+      }
+
+      // Update plot
+      const { data: updatedPlot, error } = await supabase
         .from('plots')
-        .delete()
+        .update({
+          block_id: blockId,
+          grid_row: newGridRow,
+          grid_col: newGridCol,
+          updated_at: new Date().toISOString()
+        })
         .eq('id', plotId)
+        .select()
+        .single()
 
       if (error) {
-        console.error('Error deleting plot:', error)
-        throw new Error(`Failed to delete plot: ${error.message}`)
+        console.error('Error reassigning plot:', error)
+        throw new Error(`Failed to reassign plot: ${error.message}`)
       }
+
+      if (!updatedPlot) {
+        throw new Error('Failed to reassign plot')
+      }
+
+      return updatedPlot as Plot
     } catch (error) {
-      console.error('Error in deletePlot:', error)
+      console.error('Error in reassignPlotToBlock:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Bulk reassign multiple plots to blocks
+   */
+  static async bulkReassignPlotsToBlocks(
+    reassignments: Array<{
+      plotId: string
+      blockId: string | null
+      newGridRow: number
+      newGridCol: number
+    }>,
+    user: CrmUserProfile
+  ): Promise<Plot[]> {
+    try {
+      // Reassign plots sequentially to handle dependencies and conflicts
+      const results: Plot[] = []
+      const errors: Array<{ plotId: string; error: string }> = []
+
+      for (const reassignment of reassignments) {
+        try {
+          const updatedPlot = await this.reassignPlotToBlock(
+            reassignment.plotId,
+            reassignment.blockId,
+            reassignment.newGridRow,
+            reassignment.newGridCol,
+            user
+          )
+          results.push(updatedPlot)
+        } catch (error) {
+          const errorMessage = error instanceof Error ? error.message : 'Unknown error'
+          errors.push({ plotId: reassignment.plotId, error: errorMessage })
+        }
+      }
+
+      if (errors.length > 0) {
+        const errorMessages = errors.map(e => `Plot ${e.plotId}: ${e.error}`).join('; ')
+        throw new Error(`Some plots failed to reassign: ${errorMessages}`)
+      }
+
+      return results
+    } catch (error) {
+      console.error('Error in bulkReassignPlotsToBlocks:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Automatically assign unassigned units to a newly created block
+   */
+  static async autoAssignUnitsToBlock(
+    blockId: string,
+    blockData: { number_of_plots: number; grid_rows: number; grid_cols: number },
+    projectId: string,
+    user: CrmUserProfile
+  ): Promise<number> {
+    try {
+      const isAdministrator = user.role === 'administrator'
+      const organizationId = !isAdministrator ? this.getOrganizationId(user) : null
+
+      if (!isAdministrator && !organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      // Get all unassigned plots for this project (block_id = null)
+      const { data: unassignedPlots, error: fetchError } = await supabase
+        .from('plots')
+        .select('id, grid_row, grid_col')
+        .eq('project_id', projectId)
+        .is('block_id', null)
+        .order('plot_number', { ascending: true })
+        .limit(blockData.number_of_plots)
+
+      if (fetchError) {
+        throw new Error(`Failed to fetch unassigned plots: ${fetchError.message}`)
+      }
+
+      if (!unassignedPlots || unassignedPlots.length === 0) {
+        // No unassigned plots to assign
+        return 0
+      }
+
+      // Calculate grid positions within the block
+      const plotsToAssign = unassignedPlots.slice(0, blockData.number_of_plots)
+      const reassignments = plotsToAssign.map((plot, index) => {
+        const row = Math.floor(index / blockData.grid_cols)
+        const col = index % blockData.grid_cols
+        return {
+          plotId: plot.id,
+          blockId,
+          newGridRow: row,
+          newGridCol: col
+        }
+      })
+
+      // Assign plots to the block
+      if (reassignments.length > 0) {
+        await this.bulkReassignPlotsToBlocks(reassignments, user)
+      }
+
+      return reassignments.length
+    } catch (error) {
+      console.error('Error in autoAssignUnitsToBlock:', error)
       throw error
     }
   }
@@ -1246,18 +2130,24 @@ export class ProjectService {
     user: CrmUserProfile
   ): Promise<Plot | null> {
     try {
-      const organizationId = this.getOrganizationId(user)
-      if (!organizationId) {
+      const isAdministrator = user.role === 'administrator'
+      const organizationId = !isAdministrator ? this.getOrganizationId(user) : null
+
+      if (!isAdministrator && !organizationId) {
         throw new Error('Organization ID not found')
       }
 
-      // Verify project belongs to organization
-      const { data: project } = await supabase
+      // Verify project exists
+      let projectCheckQuery = supabase
         .from('projects')
         .select('id')
         .eq('id', projectId)
-        .eq('organization_id', organizationId)
-        .single()
+
+      if (!isAdministrator) {
+        projectCheckQuery = projectCheckQuery.eq('organization_id', organizationId)
+      }
+
+      const { data: project } = await projectCheckQuery.single()
 
       if (!project) {
         throw new Error('Project not found or access denied')
@@ -1286,5 +2176,218 @@ export class ProjectService {
       throw error
     }
   }
-}
+  /**
+   * Cleans up expired holds for a list of plots.
+   * Modifies plot objects in place and returns an array of update promises.
+   */
+  static cleanupExpiredHolds(plots: Plot[]): PromiseLike<any>[] {
+    const now = new Date()
+    const updatesPromises: PromiseLike<any>[] = []
 
+    plots.forEach(plot => {
+      let isModified = false
+      let newHoldBy: any = plot.hold_by
+      let newStatus = plot.status
+      let newHoldValidTill = plot.hold_valid_till
+      const expiredLeadIds: string[] = []
+
+      if ((plot.status === 'hold' || plot.status === 'strong_hold') && plot.hold_by) {
+        try {
+          const holdByStr = typeof plot.hold_by === 'string' ? plot.hold_by : JSON.stringify(plot.hold_by)
+          if (holdByStr.trim().startsWith('[')) {
+            const holds = JSON.parse(holdByStr) as HoldEntry[]
+
+            const validHolds = holds.filter(h => {
+              const isExpired = h.till && new Date(h.till) <= now
+              if (isExpired && h.lead_id) {
+                expiredLeadIds.push(h.lead_id)
+              }
+              return !isExpired
+            })
+
+            if (validHolds.length !== holds.length) {
+              isModified = true
+              if (validHolds.length === 0) {
+                newStatus = 'available'
+                newHoldBy = null
+                newHoldValidTill = null
+              } else {
+                newHoldBy = JSON.stringify(validHolds)
+                newHoldValidTill = validHolds.reduce((max, h) => {
+                  if (!h.till) return max
+                  if (!max) return h.till
+                  return new Date(h.till) > new Date(max) ? h.till : max
+                }, null as string | null)
+              }
+            }
+          } else if (plot.hold_valid_till && new Date(plot.hold_valid_till) <= now) {
+            isModified = true
+            newStatus = 'available'
+            newHoldBy = null
+            newHoldValidTill = null
+
+            // For legacy holds, we need to find which leads were holding this plot
+            updatesPromises.push(this.removePlotFromAllLeads(plot.id))
+          }
+        } catch (e) {
+          if (plot.hold_valid_till && new Date(plot.hold_valid_till) <= now) {
+            isModified = true
+            newStatus = 'available'
+            newHoldBy = null
+            newHoldValidTill = null
+            updatesPromises.push(this.removePlotFromAllLeads(plot.id))
+          }
+        }
+      }
+
+      if (isModified) {
+        plot.status = newStatus as any
+        plot.hold_by = newHoldBy
+        plot.hold_valid_till = newHoldValidTill
+
+        updatesPromises.push(
+          supabase.from('plots').update({
+            status: newStatus,
+            hold_by: newHoldBy,
+            hold_valid_till: newHoldValidTill,
+            updated_at: new Date().toISOString()
+          }).eq('id', plot.id).then()
+        )
+
+        expiredLeadIds.forEach(leadId => {
+          updatesPromises.push(this.removePlotFromLeadInternal(leadId, plot.id))
+        })
+      }
+    })
+
+    return updatesPromises
+  }
+
+  /**
+   * Finds all leads associated with a plot and removes the plot from them.
+   * Useful for legacy holds where we don't have lead_id stored in the hold record.
+   */
+  static async removePlotFromAllLeads(plotId: string): Promise<void> {
+    try {
+      // Find leads where this plot is assigned
+      const { data: leads, error } = await supabase
+        .from('leads')
+        .select('id, plot_ids, plot_id, primary_plot_id')
+        .or(`plot_id.eq.${plotId},primary_plot_id.eq.${plotId},plot_ids.cs.["${plotId}"]`)
+
+      if (error) throw error
+
+      if (leads && leads.length > 0) {
+        await Promise.all(leads.map(lead => this.removePlotFromLeadInternal(lead.id, plotId)))
+      }
+    } catch (error) {
+      console.error('Error in removePlotFromAllLeads:', error)
+    }
+  }
+
+  /**
+   * Internal helper to remove a plot from a lead when it's released or hold expires.
+   */
+  private static async removePlotFromLeadInternal(leadId: string, plotId: string): Promise<void> {
+    try {
+      // Fetch lead to get current plot IDs and stage
+      const { data: lead, error: fetchError } = await supabase
+        .from('leads')
+        .select('plot_id, primary_plot_id, plot_ids, deal_stage')
+        .eq('id', leadId)
+        .single()
+
+      if (fetchError || !lead) return
+
+      const existingIds = Array.isArray(lead.plot_ids) ? (lead.plot_ids as string[]) : []
+      const nextIds = existingIds.filter(id => id !== plotId)
+
+      const finalPlotId = lead.plot_id === plotId ? (nextIds[0] ?? null) : lead.plot_id
+      const finalPrimaryPlotId = lead.primary_plot_id === plotId ? (nextIds[0] ?? null) : lead.primary_plot_id
+
+      const allUnitsReleased = nextIds.length === 0 && !finalPlotId && !finalPrimaryPlotId
+      const isNegotiationOrQuotation = lead.deal_stage === 'Negotiation' || lead.deal_stage === 'Quotation'
+
+      const updatePayload: any = {
+        plot_ids: nextIds,
+        plot_id: finalPlotId,
+        primary_plot_id: finalPrimaryPlotId
+      }
+
+      if (allUnitsReleased && isNegotiationOrQuotation) {
+        // Determine new stage if all units are released
+        const oldStage = lead.deal_stage
+        const newStage = 'Site Visit' // Hardcode 'Site Visit' as requested
+        updatePayload.deal_stage = newStage
+
+        // Create timeline event for automatic stage reversion
+        try {
+          await timelineService.createTimelineEvent({
+            lead_id: leadId,
+            event_type: 'status_change',
+            event_subtype: 'status_updated',
+            title: `Deal Stage Changed to ${newStage}`,
+            description: `Deal automatically reverted from "${oldStage}" to "${newStage}" because the last unit hold expired.`,
+            metadata: {
+              old_stage: oldStage,
+              new_stage: newStage,
+              field: 'deal_stage',
+              changed_by: 'System',
+              reason: 'Hold expired for last unit',
+              auto_reverted: true
+            },
+            priority: 'normal',
+            is_private: false
+          })
+
+          // Notify components to refresh
+          window.dispatchEvent(new CustomEvent('timelineEventCreated', {
+            detail: { leadId }
+          }))
+        } catch (eventError) {
+          console.error('Error creating stage reversion timeline event:', eventError)
+        }
+      }
+
+      await supabase.from('leads').update(updatePayload).eq('id', leadId)
+    } catch (error) {
+      console.error('Error removing plot from lead:', error)
+    }
+  }
+
+  /**
+   * Safe formatter for hold_by data for timeline descriptions
+   */
+  private static formatHoldByForTimeline(holdBy: unknown): string {
+    if (!holdBy) return ''
+
+    // If it's already an array
+    if (Array.isArray(holdBy)) {
+      return holdBy.map(h => {
+        if (typeof h === 'string') return h
+        if (typeof h === 'object' && h !== null && 'name' in h) return String(h.name)
+        return String(h)
+      }).join(', ')
+    }
+
+    if (typeof holdBy !== 'string') return String(holdBy)
+
+    const trimmed = holdBy.trim()
+
+    // Try to parse as JSON if it looks like an array
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed)
+        if (Array.isArray(parsed)) {
+          return parsed.map((h: any) => {
+            if (typeof h === 'string') return h
+            if (typeof h === 'object' && h !== null && 'name' in h) return String(h.name)
+            return String(h)
+          }).join(', ')
+        }
+      } catch (e) { }
+    }
+
+    return trimmed
+  }
+}

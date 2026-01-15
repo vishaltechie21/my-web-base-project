@@ -5,6 +5,10 @@ import { StatCard } from './components/StatCard'
 import { useProfile } from '../../../hooks/useProfile'
 import { supabase } from '../../../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../../../types/user'
+import Loader from '../../../components/Loader'
+import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
+import EmployeePerformanceWidget from '../../../components/hrms/EmployeePerformanceWidget'
+import AttendanceSummaryWidget from '../../../components/hrms/AttendanceSummaryWidget'
 
 export default function ManagerDashboard() {
   const navigate = useNavigate()
@@ -45,11 +49,13 @@ export default function ManagerDashboard() {
       if (!profile?.id) return []
       
       // Get team members using reporting_manager_id (agents who report to this manager)
+      // Only show active employees to match dashboard counts
       const { data, error } = await supabase
         .from('users')
         .select('*')
         .eq('reporting_manager_id', profile.id)
         .eq('role', 'agent')
+        .eq('status', 'active')
         .order('name', { ascending: true })
 
       if (error) {
@@ -68,16 +74,7 @@ export default function ManagerDashboard() {
   }, [profile])
 
   if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="p-12 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-          </div>
-          <p className="text-neutral-600 text-lg">Loading employees...</p>
-        </div>
-      </div>
-    )
+    return <Loader />
   }
 
   if (!stats) {
@@ -145,6 +142,16 @@ export default function ManagerDashboard() {
           variant="info"
           onClick={() => navigate('/hrms/tasks')}
         />
+      </div>
+
+      {/* Widgets Section */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
+        <UpcomingBirthdaysWidget days={30} userIds={teamMembers.map((m) => m.id)} />
+        <EmployeePerformanceWidget userIds={teamMembers.map((m) => m.id)} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
+        <AttendanceSummaryWidget userIds={teamMembers.map((m) => m.id)} />
       </div>
 
       {/* Team Members Section */}

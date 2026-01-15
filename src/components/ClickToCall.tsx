@@ -37,9 +37,11 @@ interface ClickToCallProps {
   leadName?: string;
   assignedAgentId?: string | null;
   className?: string;
+  currentStatus?: string | null;
+  onStatusChangeInitiated?: (oldStatus: string, newStatus: string) => void;
 }
 
-export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, assignedAgentId, className = '' }: ClickToCallProps) {
+export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, assignedAgentId, className = '', currentStatus, onStatusChangeInitiated }: ClickToCallProps) {
   const { data: user } = useProfile();
   const [isCalling, setIsCalling] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
@@ -51,7 +53,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
   const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
   const [tooltipPosition, setTooltipPosition] = useState({ top: 0, left: 0 });
   const [messagePosition, setMessagePosition] = useState({ top: 0, left: 0 });
-  
+
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
 
@@ -66,7 +68,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
       // Check Tata Tele - try with calling_platform filter first
       let tataConfig = null;
       let tataError = null;
-      
+
       try {
         const result = await supabase
           .from('organization_tata_tele_config')
@@ -75,7 +77,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
           .eq('is_active', true)
           .eq('calling_platform', 'tata_tele')
           .maybeSingle();
-        
+
         tataConfig = result.data;
         tataError = result.error;
 
@@ -99,7 +101,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
             .eq('organization_id', organizationId)
             .eq('is_active', true)
             .maybeSingle();
-          
+
           tataConfig = result.data;
           tataError = result.error;
 
@@ -124,7 +126,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
       let callerDeskConfig = null;
       let callerDeskError = null;
       let queryMethod = 'primary';
-      
+
       const callerDeskResult = await supabase
         .from('organization_tata_tele_config')
         .select('id, calling_platform, integration_key, is_active, organization_id')
@@ -132,7 +134,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
         .eq('is_active', true)
         .eq('calling_platform', 'callerdesk')
         .maybeSingle();
-      
+
       callerDeskConfig = (callerDeskResult.data as OrganizationConfigRow | null) ?? null;
       callerDeskError = callerDeskResult.error;
 
@@ -157,7 +159,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
           .eq('is_active', true)
           .not('integration_key', 'is', null)
           .maybeSingle();
-        
+
         callerDeskConfig = (fallbackResult.data as OrganizationConfigRow | null) ?? null;
         callerDeskError = fallbackResult.error;
 
@@ -179,7 +181,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
           .from('organization_tata_tele_config')
           .select('id, calling_platform, integration_key, is_active, organization_id')
           .eq('organization_id', organizationId);
-        
+
         // Log database errors from debug query
         if (debugResult.error) {
           console.error('❌ [ClickToCall] Database error in debug query:', {
@@ -189,7 +191,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
             hint: debugResult.error.hint
           });
         }
-        
+
         // If we found configs, check if any have integration_key (CallerDesk)
         const debugRows = (debugResult.data as OrganizationConfigRow[] | null) ?? null;
         if (debugRows && debugRows.length > 0) {
@@ -201,39 +203,39 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
             is_active: cfg.is_active,
             organization_id: cfg.organization_id
           }));
-          
+
           console.log('📋 [ClickToCall] All configs found in database:', allConfigsInfo);
-          
+
           // Try to find CallerDesk config - check multiple criteria
           let callerDeskMatch = debugRows.find(
             (cfg) => cfg.integration_key && cfg.is_active === true
           );
-          
+
           // If not found, try without is_active check (maybe it's null or false but still valid)
           if (!callerDeskMatch) {
             callerDeskMatch = debugRows.find(
               (cfg) => cfg.integration_key
             );
-            
+
             if (callerDeskMatch) {
               console.warn('⚠️ [ClickToCall] Found CallerDesk config but is_active is not true!');
               console.warn('   Current is_active value:', callerDeskMatch.is_active);
               console.warn('   Please enable the config in /integrations/callerdesk');
             }
           }
-          
+
           // If still not found, check if calling_platform is set to 'callerdesk'
           if (!callerDeskMatch) {
             callerDeskMatch = debugRows.find(
               (cfg) => cfg.calling_platform === 'callerdesk'
             );
-            
+
             if (callerDeskMatch) {
               console.warn('⚠️ [ClickToCall] Found config with calling_platform="callerdesk" but missing integration_key!');
               console.warn('   Please add Integration Key in /integrations/callerdesk');
             }
           }
-          
+
           if (callerDeskMatch) {
             console.log('✅ [ClickToCall] Found CallerDesk config via debug query:', {
               id: callerDeskMatch.id,
@@ -241,7 +243,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
               has_integration_key: !!callerDeskMatch.integration_key,
               is_active: callerDeskMatch.is_active
             });
-            
+
             // If calling_platform is missing or wrong, log a warning but still use it
             if (!callerDeskMatch.calling_platform || callerDeskMatch.calling_platform !== 'callerdesk') {
               console.warn('⚠️ [ClickToCall] CallerDesk config found but calling_platform is not set correctly!');
@@ -249,7 +251,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
               console.warn('   Expected: "callerdesk"');
               console.warn('   Please update the config in /integrations/callerdesk and save again');
             }
-            
+
             // Use the config even if is_active is false, but warn about it
             // Only mark as configured if is_active is true
             if (callerDeskMatch.is_active === true) {
@@ -287,7 +289,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
 
       // Set configured if we have config and no error
       const isCallerDeskConfigured = !callerDeskError && !!callerDeskConfig;
-      
+
       // Always log the status for debugging
       console.log('🔍 [ClickToCall] Platform check result:', {
         userId: user.id,
@@ -304,7 +306,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
         } : null,
         queryMethod: queryMethod,
       });
-      
+
       setCallerDeskConfigured(isCallerDeskConfigured);
 
 
@@ -377,8 +379,8 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
   // Close menu when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (menuRef.current && !menuRef.current.contains(event.target as Node) && 
-          buttonRef.current && !buttonRef.current.contains(event.target as Node)) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node) &&
+        buttonRef.current && !buttonRef.current.contains(event.target as Node)) {
         setShowMenu(false);
       }
     };
@@ -391,10 +393,10 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
 
   const handleButtonClick = () => {
     if (isCalling || !phoneNumber) return;
-    
+
     // Refresh platform status when opening menu
     checkPlatforms();
-    
+
     // Always show menu when clicked
     setShowMenu(true);
   };
@@ -412,7 +414,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
 
   const handleCall = async (platform: 'tata_tele' | 'callerdesk') => {
     setShowMenu(false);
-    
+
     // Use inherited token if organization_token is not available
     const orgToken = user?.organization_token || user?.organization_token_inherited;
 
@@ -431,7 +433,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
       setSuccess(null);
 
       let result;
-      
+
       if (platform === 'tata_tele') {
         // Get available agents for Tata Tele
         const availableAgents = await tataTeleAPI.getAvailableAgents(orgToken);
@@ -498,10 +500,10 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
         } catch (agentLookupError) {
           console.warn('⚠️ [ClickToCall] Unexpected error fetching agent phone for CallerDesk:', agentLookupError);
         }
-        
+
         const customerNumber = normalizeForCallerDesk(phoneNumber);
         const callFromDid = '1';
-        
+
         result = await callerdeskAPI.initiateCall({
           organizationToken: orgToken,
           leadId,
@@ -529,12 +531,29 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
           console.error('⚠️ Failed to create timeline event (call still initiated):', timelineError);
         }
 
-        setTimeout(() => setSuccess(null), 5000);
+        // Trigger status change to "Attempted to Contact" if callback is provided
+        if (onStatusChangeInitiated) {
+          const oldStatus = currentStatus || 'Not Contacted';
+          const newStatus = 'Attempted to Contact';
+
+          // Only trigger if status is "Not Contacted" (or other initial states)
+          // Do NOT trigger if already "Contacted" or "Attempted to Contact"
+          if (oldStatus !== 'Contacted' && oldStatus !== 'Attempted to Contact') {
+            console.log('[ClickToCall] Triggering status change modal. Old:', oldStatus, 'New:', newStatus);
+            // Use setTimeout to ensure call success message is shown first
+            setTimeout(() => {
+              onStatusChangeInitiated(oldStatus, newStatus);
+            }, 500);
+          }
+        }
+
+        // Clear success message after 15 seconds
+        setTimeout(() => setSuccess(null), 15000);
       } else {
         // Show the backend error message if available
         const errorMessage = result.message || result.error || 'Failed to initiate call';
         showErrorAlert(errorMessage);
-        
+
         // Log detailed error for debugging
         console.error('❌ [ClickToCall] Call initiation failed:', {
           platform,
@@ -551,142 +570,83 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
     }
   };
 
-  // Only show call button to agents
-  if (user?.role !== 'agent') {
-    return null;
-  }
-
   return (
-    <>
-      <div className={`relative ${className}`}>
-        <button
-          ref={buttonRef}
-          onClick={handleButtonClick}
-          disabled={isCalling || !phoneNumber}
-          onMouseEnter={() => setShowTooltip(true)}
-          onMouseLeave={() => setShowTooltip(false)}
-          className={`w-10 h-10 rounded-full font-medium text-sm flex items-center justify-center transition-all duration-200 shadow-lg ${isCalling || !phoneNumber
-              ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed shadow-none'
-              : 'bg-success text-white hover:bg-success-dark cursor-pointer hover:shadow-xl hover:scale-105'
-            }`}
-        >
-          {isCalling ? (
-            <i className="fas fa-spinner fa-spin"></i>
-          ) : (
-            <i className="fas fa-phone"></i>
-          )}
-        </button>
+    <div className={`relative ${className}`}>
+      <button
+        onClick={handleButtonClick}
+        disabled={isCalling || !phoneNumber}
+        className={`w-10 h-10 rounded-full font-medium text-sm flex items-center justify-center transition-all duration-200 shadow-lg ${isCalling || !phoneNumber
+          ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed shadow-none'
+          : 'bg-success text-white hover:bg-success-dark cursor-pointer hover:shadow-xl hover:scale-105'
+          }`}
+        title={isCalling ? 'Calling...' : 'Call Now'}
+      >
+        {isCalling ? (
+          <i className="fas fa-spinner fa-spin"></i>
+        ) : (
+          <i className="fas fa-phone"></i>
+        )}
+      </button>
 
-      </div>
-
-      {/* Error/Success messages - Using Portal */}
-      {(error || success) && typeof window !== 'undefined' && createPortal(
-        <div
-          className="fixed z-[99999] min-w-[200px] max-w-[300px] pointer-events-none"
-          style={{
-            top: `${messagePosition.top}px`,
-            left: `${messagePosition.left}px`,
-            transform: 'translate(-50%, -100%)',
-            marginTop: '-8px',
-          }}
-        >
-          {error && (
-            <div className="text-xs text-error bg-error-light p-2 rounded shadow-lg border border-error/20">
-              <i className="fas fa-exclamation-triangle mr-1"></i>
-              {error}
-              <div className="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-error-light"></div>
-            </div>
-          )}
-
-          {success && (
-            <div className="text-xs text-success bg-success-light p-2 rounded shadow-lg border border-success/20">
-              <i className="fas fa-check-circle mr-1"></i>
-              {success}
-              <div className="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-success-light"></div>
-            </div>
-          )}
-        </div>,
-        document.body
-      )}
-
-      {/* Platform Selection Menu - Using Portal */}
-      {showMenu && createPortal(
-        <div
-          ref={menuRef}
-          className="fixed z-[99999] bg-white rounded-lg shadow-xl border border-gray-200 py-2 min-w-[200px]"
-          style={{
-            top: `${menuPosition.top}px`,
-            left: `${menuPosition.left}px`,
-          }}
-        >
-          <div className="px-3 py-2 text-xs font-semibold text-gray-500 uppercase border-b border-gray-200">
-            Select Platform
-          </div>
-          
-          <button
-            onClick={() => handleCall('tata_tele')}
-            disabled={!tataTeleConfigured || isCalling}
-            className={`w-full text-left px-4 py-2 text-sm hover:bg-gray-50 transition-colors flex items-center justify-between ${
-              !tataTeleConfigured ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
-            }`}
+      {showMenu &&
+        createPortal(
+          <div
+            ref={menuRef}
+            style={{
+              top: menuPosition.top,
+              left: menuPosition.left,
+            }}
+            className="absolute z-[9999] bg-white rounded-xl shadow-2xl border border-neutral-100 py-2 min-w-[220px] flex flex-col animate-in fade-in zoom-in duration-200"
           >
-            <div className="flex items-center">
-              <i className="fas fa-phone mr-2 text-primary"></i>
-              <span>1. Want to use Tata Tele</span>
+            <div className="px-4 py-2 border-b border-neutral-100 mb-1">
+              <span className="text-xs font-semibold text-neutral-400 uppercase tracking-wider">Select Provider</span>
             </div>
-            {!tataTeleConfigured && (
-              <span className="text-xs text-gray-400 ml-2">
-                <i className="fas fa-exclamation-triangle"></i>
-              </span>
+
+            <button
+              onClick={() => handleCall('tata_tele')}
+              disabled={!tataTeleConfigured}
+              className={`w-full text-left px-4 py-2.5 text-sm font-medium transition-all flex items-center gap-2 ${tataTeleConfigured
+                  ? 'text-secondary hover:bg-neutral-50 hover:text-primary'
+                  : 'text-neutral-400 opacity-60 cursor-not-allowed'
+                }`}
+            >
+              <div className={`w-2 h-2 rounded-full ${tataTeleConfigured ? 'bg-success' : 'bg-neutral-300'}`}></div>
+              Tata Tele Services
+            </button>
+
+            <button
+              onClick={() => handleCall('callerdesk')}
+              disabled={!callerDeskConfigured}
+              className={`w-full text-left px-4 py-2.5 text-sm font-medium transition-all flex items-center gap-2 ${callerDeskConfigured
+                  ? 'text-secondary hover:bg-neutral-50 hover:text-primary'
+                  : 'text-neutral-400 opacity-60 cursor-not-allowed'
+                }`}
+            >
+              <div className={`w-2 h-2 rounded-full ${callerDeskConfigured ? 'bg-success' : 'bg-neutral-300'}`}></div>
+              CallerDesk
+            </button>
+
+            {!tataTeleConfigured && !callerDeskConfigured && (
+              <div className="px-3 py-2 text-xs text-center text-red-500 bg-red-50 mx-2 rounded mt-1 border border-red-100">
+                No providers configured
+              </div>
             )}
-          </button>
+          </div>,
+          document.body
+        )}
 
-          <button
-            onClick={() => handleCall('callerdesk')}
-            disabled={!callerDeskConfigured || isCalling}
-            className={`w-full text-left px-4 py-2 text-sm hover:bg-gray-50 transition-colors flex items-center justify-between ${
-              !callerDeskConfigured ? 'opacity-50 cursor-not-allowed' : 'cursor-pointer'
-            }`}
-          >
-            <div className="flex items-center">
-              <i className="fas fa-phone mr-2 text-success"></i>
-              <span>2. CallerDesk</span>
+      {success &&
+        createPortal(
+          <div className="fixed top-5 left-1/2 -translate-x-1/2 z-[99999] pointer-events-none">
+            <div className="flex items-center gap-2 bg-white border border-success/30 text-success px-4 py-3 rounded-xl shadow-2xl animate-slide-down">
+              <i className="fas fa-check-circle text-success text-base"></i>
+              <span className="text-sm font-medium">{success}</span>
             </div>
-            {!callerDeskConfigured && (
-              <span className="text-xs text-gray-400 ml-2">
-                <i className="fas fa-exclamation-triangle"></i>
-              </span>
-            )}
-          </button>
+          </div>,
+          document.body
+        )}
 
-          {(!tataTeleConfigured && !callerDeskConfigured) && (
-            <div className="px-4 py-2 text-xs text-gray-500 border-t border-gray-200 mt-1">
-              <i className="fas fa-info-circle mr-1"></i>
-              No platforms configured
-            </div>
-          )}
-        </div>,
-        document.body
-      )}
-
-      {/* Hover Tooltip - Using Portal */}
-      {showTooltip && !showMenu && createPortal(
-        <div
-          className="fixed z-[99999] bg-gray-900 text-white text-xs px-2 py-1 rounded shadow-lg pointer-events-none whitespace-nowrap"
-          style={{
-            top: `${tooltipPosition.top}px`,
-            left: `${tooltipPosition.left}px`,
-            transform: 'translateX(-50%)',
-          }}
-        >
-          {isCalling ? 'Calling...' : 'Click to call'}
-          <div 
-            className="absolute top-full left-1/2 transform -translate-x-1/2 border-4 border-transparent border-t-gray-900"
-            style={{ marginTop: '-1px' }}
-          ></div>
-        </div>,
-        document.body
-      )}
-    </>
+    </div>
   );
 }
+

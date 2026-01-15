@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { CrmRole, OrganizationPermission, CRMFeature } from '../../types/user'
-import { getAvailablePermissions, PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
+import { CORE_PERMISSIONS, getAvailablePermissions, HRMS_PERMISSIONS, PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
 import { getAvailableFeatures, FEATURE_DESCRIPTIONS, FEATURE_ICONS } from '../../utils/features'
 import { sendOrganizationWelcomeNotification } from '../../utils/notifications'
 import { DefaultRulesService } from '../../services/defaultRulesService'
@@ -10,17 +10,23 @@ import { OrganizationLeadStatusService } from '../../services/organizationLeadSt
 import { NumberInput } from '../../components/NumberInput'
 import { FaUserShield } from 'react-icons/fa'
 import PasswordInput from '../../components/PasswordInput'
-import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, validateEmailFormat, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, MAX_PHONE_LENGTH } from '../../utils/inputSanitizers'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import { useProfile } from '../../hooks/useProfile'
+import { useFormContext } from '../../components/layout/FormContext'
+import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
+import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 
 const AVAILABLE_FEATURES = getAvailableFeatures()
 const AVAILABLE_PERMISSIONS = getAvailablePermissions()
 const AVAILABLE_STATUS_OPTIONS = OrganizationLeadStatusService.getAvailableStatusOptions()
 
+// Employee permissions that should be combined
+const EMPLOYEE_PERMISSIONS: OrganizationPermission[] = ['create_employees', 'view_employees', 'edit_employees', 'delete_employees']
+
 const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024
-const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 2MB or smaller.'
+const MAX_PROFILE_IMAGE_BYTES = 250 * 1024
+const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 250KB or smaller.'
 
 const readFileAsDataUrl = (file: File): Promise<string> => {
   return new Promise((resolve, reject) => {
@@ -70,6 +76,8 @@ type PlannedUser = {
 export default function AddOrganization() {
   const navigate = useNavigate()
   const { data: profile } = useProfile()
+  const { setIsFormActive, setFormType, setHasUserInteracted } = useFormContext()
+  const { attemptNavigation } = useNavigationGuard()
   const [step, setStep] = useState<1 | 2 | 3 | 4 | 5>(1)
   const [organization, setOrganization] = useState<OrganizationForm>({
     name: '',
@@ -88,11 +96,82 @@ export default function AddOrganization() {
   const [plannedUsers, setPlannedUsers] = useState<PlannedUser[]>([])
   const [showAllPermissions, setShowAllPermissions] = useState(false)
   const [showStatusOptions, setShowStatusOptions] = useState(false)
+  const [showHrmsPermissions, setShowHrmsPermissions] = useState(false)
   const [managerNameErrors, setManagerNameErrors] = useState<Record<string, string | null>>({})
   const [managerEmailErrors, setManagerEmailErrors] = useState<Record<string, string | null>>({})
   const [managerPasswordErrors, setManagerPasswordErrors] = useState<Record<string, string | null>>({})
+  const [managerPhoneErrors, setManagerPhoneErrors] = useState<Record<string, string | null>>({})
+  const [agentPhoneErrors, setAgentPhoneErrors] = useState<Record<string, string | null>>({})
   const [organizationEmailValidationError, setOrganizationEmailValidationError] = useState<string | null>(null)
   const [organizationPasswordError, setOrganizationPasswordError] = useState<string | null>(null)
+
+  // Initialize form context for create form
+  useEffect(() => {
+    setFormType('create')
+    setIsFormActive(false) // Start inactive until user interacts
+    setHasUserInteracted(false)
+    
+    return () => {
+      setIsFormActive(false)
+      setFormType(null)
+      setHasUserInteracted(false)
+    }
+  }, [setIsFormActive, setFormType, setHasUserInteracted])
+
+  // Check if user has interacted with any input field
+  const hasAnyInput = 
+    organization.name.trim().length > 0 ||
+    organization.email.trim().length > 0 ||
+    organization.password.length > 0 ||
+    organization.profileImage !== null ||
+    managers.length > 0 ||
+    plannedUsers.length > 0 ||
+    organization.permissions.length > 0 ||
+    organization.features.length > 0 ||
+    organization.leadStatuses.length > 0
+
+  // Update form active state based on user interaction
+  useEffect(() => {
+    if (hasAnyInput) {
+      setHasUserInteracted(true)
+      setIsFormActive(true)
+    }
+  }, [hasAnyInput, setHasUserInteracted, setIsFormActive])
+
+  // Handle unsaved changes prompt
+  useUnsavedChangesPrompt({
+    active: hasAnyInput && !submitting && !createdSummary,
+    message: 'You have unsaved changes. What would you like to do?',
+    confirmText: 'Save Changes',
+    denyText: 'Discard Changes',
+    cancelText: 'Cancel',
+    icon: 'warning',
+    onConfirm: async (to, options) => {
+      // Trigger form submission
+      const formElement = document.querySelector('form') as HTMLFormElement | null
+      if (formElement) {
+        formElement.requestSubmit()
+      }
+      return false // Prevent navigation until form is submitted
+    },
+    onDeny: async (to, options) => {
+      // Reset form and navigate
+      setOrganization({ name: '', email: '', password: '', profileImage: null, permissions: [], features: [], leadStatuses: [] })
+      setManagers([])
+      setPlannedUsers([])
+      setStep(1)
+      setIsFormActive(false)
+      setHasUserInteracted(false)
+      
+      // Always navigate to organizations list page (same behavior for browser back and page back button)
+      // This ensures browser back discard goes to organizations list, not just one step back
+      const targetPath = getRoleBasedRoute('/organizations', profile?.role)
+      navigate(targetPath, options)
+      // Return true to signal that navigation was handled, so guard doesn't call window.history.back()
+      return true
+    },
+    beforeUnload: true
+  })
 
   const trimmedOrganizationName = organization.name.trim()
   const trimmedOrganizationEmail = organization.email.trim()
@@ -121,9 +200,19 @@ export default function AddOrganization() {
     setResponseMsg({ type: 'error', text: message })
   }
 
+  const clearImageError = () => {
+    if (responseMsg?.type === 'error' && (responseMsg.text === PROFILE_IMAGE_LIMIT_ERROR || responseMsg.text.includes('profile image'))) {
+      setResponseMsg(null)
+    }
+  }
+
   const handleOrganizationProfileImageChange = async (file?: File) => {
     if (!file) {
       setOrganization(prev => ({ ...prev, profileImage: null }))
+      // Clear image error when removing image
+      if (responseMsg?.type === 'error' && (responseMsg.text === PROFILE_IMAGE_LIMIT_ERROR || responseMsg.text.includes('profile image'))) {
+        setResponseMsg(null)
+      }
       return
     }
 
@@ -135,6 +224,10 @@ export default function AddOrganization() {
     try {
       const dataUrl = await readFileAsDataUrl(file)
       setOrganization(prev => ({ ...prev, profileImage: dataUrl }))
+      // Clear image error when valid image is successfully uploaded
+      if (responseMsg?.type === 'error' && (responseMsg.text === PROFILE_IMAGE_LIMIT_ERROR || responseMsg.text.includes('profile image'))) {
+        setResponseMsg(null)
+      }
     } catch (error) {
       console.error('Error reading organization profile image:', error)
       reportImageError('Unable to read profile image. Please try a different file.')
@@ -144,6 +237,10 @@ export default function AddOrganization() {
   const handleManagerProfileImageChange = async (managerId: string, file?: File) => {
     if (!file) {
       updateManager(managerId, { profileImage: null })
+      // Clear image error when removing image
+      if (responseMsg?.type === 'error' && (responseMsg.text === PROFILE_IMAGE_LIMIT_ERROR || responseMsg.text.includes('profile image'))) {
+        setResponseMsg(null)
+      }
       return
     }
 
@@ -155,16 +252,43 @@ export default function AddOrganization() {
     try {
       const dataUrl = await readFileAsDataUrl(file)
       updateManager(managerId, { profileImage: dataUrl })
+      // Clear image error when valid image is successfully uploaded
+      if (responseMsg?.type === 'error' && (responseMsg.text === PROFILE_IMAGE_LIMIT_ERROR || responseMsg.text.includes('profile image'))) {
+        setResponseMsg(null)
+      }
     } catch (error) {
       console.error('Error reading manager profile image:', error)
       reportImageError('Unable to read profile image. Please try a different file.')
     }
   }
 
+  const hrmsFeatureSelected = organization.features.includes('hrms')
+  const visiblePermissions = CORE_PERMISSIONS
   const allFeaturesSelected = AVAILABLE_FEATURES.every((feature) =>
     organization.features.includes(feature)
   )
-  const allPermissionsSelected = AVAILABLE_PERMISSIONS.every((permission) =>
+  
+  // Filter out onboarding/offboarding and employee permissions from individual permissions (they're combined)
+  const hrmsPermissionsWithoutCombined = HRMS_PERMISSIONS.filter(
+    p => p !== 'manage_onboarding' && 
+         p !== 'manage_offboarding' && 
+         !EMPLOYEE_PERMISSIONS.includes(p)
+  )
+  const hrmsPermissionsSelected = hrmsPermissionsWithoutCombined.every((permission) =>
+    organization.permissions.includes(permission)
+  ) && organization.permissions.includes('manage_onboarding') && 
+      organization.permissions.includes('manage_offboarding') &&
+      EMPLOYEE_PERMISSIONS.every(p => organization.permissions.includes(p))
+  
+  // Combined boarding permission check
+  const boardingPermissionsSelected = organization.permissions.includes('manage_onboarding') && 
+                                      organization.permissions.includes('manage_offboarding')
+  
+  // Combined employee permission check
+  const employeePermissionsSelected = EMPLOYEE_PERMISSIONS.every(p => 
+    organization.permissions.includes(p)
+  )
+  const allPermissionsSelected = (hrmsFeatureSelected ? [...CORE_PERMISSIONS, ...HRMS_PERMISSIONS] : CORE_PERMISSIONS).every((permission) =>
     organization.permissions.includes(permission)
   )
   const allStatusesSelected = AVAILABLE_STATUS_OPTIONS.every((statusMeta) =>
@@ -181,8 +305,71 @@ export default function AddOrganization() {
   const handleToggleAllPermissions = (checked: boolean) => {
     setOrganization(prev => ({
       ...prev,
-      permissions: checked ? [...AVAILABLE_PERMISSIONS] : []
+      permissions: checked
+        ? (hrmsFeatureSelected ? [...CORE_PERMISSIONS, ...HRMS_PERMISSIONS] : [...CORE_PERMISSIONS])
+        : []
     }))
+  }
+
+  const handleToggleAllHrmsPermissions = (checked: boolean) => {
+    setOrganization(prev => {
+      const coreOnly = prev.permissions.filter(permission => CORE_PERMISSIONS.includes(permission))
+      if (!checked) {
+        return { ...prev, permissions: coreOnly }
+      }
+
+      return {
+        ...prev,
+        permissions: [...coreOnly, ...HRMS_PERMISSIONS]
+      }
+    })
+  }
+
+  const handleToggleBoardingPermissions = (checked: boolean) => {
+    setOrganization(prev => {
+      if (checked) {
+        // Add both onboarding and offboarding permissions
+        const newPermissions = [...prev.permissions]
+        if (!newPermissions.includes('manage_onboarding')) {
+          newPermissions.push('manage_onboarding')
+        }
+        if (!newPermissions.includes('manage_offboarding')) {
+          newPermissions.push('manage_offboarding')
+        }
+        return { ...prev, permissions: newPermissions }
+      } else {
+        // Remove both onboarding and offboarding permissions
+        return {
+          ...prev,
+          permissions: prev.permissions.filter(
+            p => p !== 'manage_onboarding' && p !== 'manage_offboarding'
+          )
+        }
+      }
+    })
+  }
+
+  const handleToggleEmployeePermissions = (checked: boolean) => {
+    setOrganization(prev => {
+      if (checked) {
+        // Add all employee permissions
+        const newPermissions = [...prev.permissions]
+        EMPLOYEE_PERMISSIONS.forEach(permission => {
+          if (!newPermissions.includes(permission)) {
+            newPermissions.push(permission)
+          }
+        })
+        return { ...prev, permissions: newPermissions }
+      } else {
+        // Remove all employee permissions
+        return {
+          ...prev,
+          permissions: prev.permissions.filter(
+            p => !EMPLOYEE_PERMISSIONS.includes(p)
+          )
+        }
+      }
+    })
   }
 
   const handleToggleAllStatuses = (checked: boolean) => {
@@ -191,6 +378,19 @@ export default function AddOrganization() {
       leadStatuses: checked ? AVAILABLE_STATUS_OPTIONS.map(option => option.status) : []
     }))
   }
+
+// Drop HRMS-specific permissions if HRMS feature is turned off
+useEffect(() => {
+  if (!hrmsFeatureSelected) {
+    setOrganization(prev => ({
+      ...prev,
+      permissions: prev.permissions.filter(permission => CORE_PERMISSIONS.includes(permission))
+    }))
+    setShowHrmsPermissions(false)
+  } else {
+    setShowHrmsPermissions(true)
+  }
+}, [hrmsFeatureSelected])
 
   // Load current actor role; only Administrator can create bundles
   useEffect(() => {
@@ -209,15 +409,16 @@ export default function AddOrganization() {
     })()
   }, [])
   const totalUsers = managers.reduce((acc, manager) => {
-    const validAgents = plannedUsers.filter(
-      (user) =>
+    const validAgents = plannedUsers.filter((user) => {
+      const passwordValid = !!user.password && !validatePasswordLength(user.password)
+      return (
         user.managerId === manager.id &&
         user.name.trim().length > 1 &&
         user.email.includes('@') &&
-        !!user.password &&
-        user.password.trim().length >= 8 &&
+        passwordValid &&
         !!user.phone?.trim()
-    )
+      )
+    })
     return acc + validAgents.length
   }, 0)
 
@@ -247,7 +448,7 @@ export default function AddOrganization() {
       trimmedOrganizationName.length > 1 &&
       !isOrganizationNameEmail &&
       emailRegex.test(trimmedOrganizationEmail) &&
-      organization.password.length >= 8
+      !validatePasswordLength(organization.password)
     )
   }
 
@@ -257,6 +458,33 @@ export default function AddOrganization() {
 
   function canContinueFromStep3(): boolean {
     return organization.permissions.length > 0
+  }
+
+  const validateManagerPhoneInput = (raw: string): string | null => {
+    const managerPhone = raw.trim()
+    if (!managerPhone) {
+      return 'Mobile number is required.'
+    }
+    const digitsOnly = managerPhone.replace(/\D/g, '')
+
+    if (managerPhone.startsWith('+91') && digitsOnly.startsWith('91')) {
+      const afterPrefix = digitsOnly.slice(2)
+      if (afterPrefix.length > MAX_PHONE_LENGTH) {
+        return `Maximum ${MAX_PHONE_LENGTH} digits allowed for mobile number.`
+      }
+      if (afterPrefix.length !== MAX_PHONE_LENGTH) {
+        return 'Enter a valid mobile number (10 digits after +91).'
+      }
+      return null
+    }
+
+    if (digitsOnly.length > MAX_PHONE_LENGTH) {
+      return `Maximum ${MAX_PHONE_LENGTH} digits allowed for mobile number.`
+    }
+    if (digitsOnly.length !== MAX_PHONE_LENGTH) {
+      return 'Enter a valid 10-digit mobile number.'
+    }
+    return null
   }
 
   function validateTeamStructure(): { valid: boolean; message: string | null } {
@@ -275,8 +503,8 @@ export default function AddOrganization() {
       if (!email.includes('@')) {
         return { valid: false, message: `Enter a valid email for ${label}.` }
       }
-      if (manager.password.length < 8) {
-        return { valid: false, message: `Use a password with at least 8 characters for ${label}.` }
+      if (validatePasswordLength(manager.password)) {
+        return { valid: false, message: validatePasswordLength(manager.password) ?? `Enter a valid password for ${label}.` }
       }
       const managerPhone = manager.phone.trim()
       const managerPhoneDigits = managerPhone.replace(/\D/g, '')
@@ -292,7 +520,7 @@ export default function AddOrganization() {
         (agent) =>
           agent.name.trim().length > 0 ||
           agent.email.trim().length > 0 ||
-          (agent.password?.trim().length ?? 0) > 0
+          !!agent.password?.trim()
       )
 
       if (filledAgents.length === 0) {
@@ -304,14 +532,14 @@ export default function AddOrganization() {
           agent.name.trim().length <= 1 ||
           !agent.email.includes('@') ||
           !agent.password ||
-          agent.password.trim().length < 8 ||
+          validatePasswordLength(agent.password) !== null ||
           !(agent.phone?.trim().length)
       )
 
       if (incompleteAgent) {
         return {
           valid: false,
-          message: `Provide name, valid email, and password (8+ chars) for every agent planned under ${label}.`
+          message: `Provide name, valid email, and password (${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} chars) for every agent planned under ${label}.`
         }
       }
     }
@@ -328,13 +556,13 @@ export default function AddOrganization() {
       setCreatedSummary(null)
       // Get actor ID from custom session
       const savedSession = localStorage.getItem('user_session')
-      let actorId = null
-      let actorName = null
+      let actorId: string | null = null
+      let actorName: string | null = null
       if (savedSession) {
         try {
-          const session = JSON.parse(savedSession)
-          actorId = session.user_id
-          actorName = session.name
+          const session = JSON.parse(savedSession) as { user_id?: string; name?: string }
+          actorId = session.user_id ?? null
+          actorName = session.name ?? null
         } catch (e) {
           console.error('Error parsing session:', e)
         }
@@ -342,7 +570,7 @@ export default function AddOrganization() {
       // Create organization using backend API (secure password hashing on backend)
       const orgResult = await UserService.createOrganization({
         name: organization.name.trim(),
-        email: organization.email.trim(),
+        email: organization.email.trim().toLowerCase(),
         password: organization.password,
         permissions: organization.permissions,
         features: organization.features,
@@ -362,7 +590,7 @@ export default function AddOrganization() {
           await sendOrganizationWelcomeNotification({
             organizationId: organizationId,
             organizationName: organization.name,
-            organizationEmail: organization.email,
+            organizationEmail: organization.email.trim().toLowerCase(),
             createdByUserId: actorId || '',
             createdByUserName: actorName || 'Administrator'
           })
@@ -417,7 +645,7 @@ export default function AddOrganization() {
 
         const sanitizedAgents = filledAgents.map((u) => ({
           name: u.name.trim(),
-          email: u.email.trim(),
+          email: u.email.trim().toLowerCase(),
           password: u.password ? u.password.trim() : '',
           phone: u.phone?.trim() || '',
           profileImage: u.profileImage ?? undefined
@@ -427,7 +655,7 @@ export default function AddOrganization() {
           (agent) =>
             agent.name.length > 1 &&
             agent.email.includes('@') &&
-            agent.password.length >= 8 &&
+            !validatePasswordLength(agent.password) &&
             (() => {
               const digits = agent.phone.replace(/\D/g, '')
               if (!agent.phone.trim()) return false
@@ -437,13 +665,13 @@ export default function AddOrganization() {
 
         if (!allAgentsValid) {
           throw new Error(
-            `Provide name, valid email, mobile number, and password (8+ chars) for every agent planned under ${managerLabel}.`
+            `Provide name, valid email, mobile number, and password (${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} chars) for every agent planned under ${managerLabel}.`
           )
         }
 
         const managerResult = await UserService.createManager({
           name: s.name.trim(),
-          email: s.email.trim(),
+          email: s.email.trim().toLowerCase(),
           password: s.password,
           phone: s.phone.trim(),
           organizationId,
@@ -457,7 +685,7 @@ export default function AddOrganization() {
 
         const createdAgentCount = managerResult.agents?.length ?? sanitizedAgents.length
 
-        createdManagers.push({ email: s.email, usersCreated: createdAgentCount })
+        createdManagers.push({ email: s.email.trim().toLowerCase(), usersCreated: createdAgentCount })
       }
       setCreatedSummary({ organizationId, managers: createdManagers })
       setResponseMsg({ type: 'success', text: 'Organization created successfully.' })
@@ -468,6 +696,8 @@ export default function AddOrganization() {
       // Reset form state
       setStep(1)
       setOrganization({ name: '', email: '', password: '', profileImage: null, permissions: [], features: [], leadStatuses: [] })
+      setIsFormActive(false)
+      setHasUserInteracted(false)
       setManagers([])
       setPlannedUsers([])
       
@@ -613,7 +843,7 @@ export default function AddOrganization() {
                   maxLength={MAX_NAME_LENGTH}
                   aria-invalid={organizationNameError ? 'true' : 'false'}
                   className={`w-full rounded-xl border px-4 py-3 focus:ring-2 transition-colors duration-200 ${
-                    organizationNameError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                    organizationNameError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
                   }`}
                 />
                 {organizationNameError && (
@@ -627,7 +857,7 @@ export default function AddOrganization() {
                   placeholder="Enter your email"
                   value={organization.email}
                   onChange={(e) => {
-                    const value = e.target.value
+                    const value = e.target.value.toLowerCase()
                     setOrganization((p) => ({ ...p, email: value }))
                     const emailValidationError = validateInputLength(value, 'email')
                     setOrganizationEmailValidationError(emailValidationError)
@@ -636,7 +866,7 @@ export default function AddOrganization() {
                   autoComplete='new-password'
                   aria-invalid={organizationEmailError ? 'true' : 'false'}
                   className={`w-full rounded-xl border px-4 py-3 focus:ring-2 transition-colors duration-200 ${
-                    organizationEmailError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                    organizationEmailError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
                   }`}
                 />
                 {organizationEmailError && (
@@ -651,13 +881,14 @@ export default function AddOrganization() {
                   onChange={(e) => {
                     const value = e.target.value
                     setOrganization((p) => ({ ...p, password: value }))
-                    const passwordError = validateInputLength(value, 'password')
+                    const passwordError = validatePasswordLength(value)
                     setOrganizationPasswordError(passwordError)
                   }}
+                  minLength={MIN_PASSWORD_LENGTH}
                   maxLength={MAX_PASSWORD_LENGTH}
                   autoComplete="new-password"
                   className={`w-full rounded-xl border px-4 py-3 pr-12 focus:ring-2 transition-colors duration-200 ${
-                    organizationPasswordError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                    organizationPasswordError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
                   }`}
                 />
                 {organizationPasswordError && (
@@ -665,7 +896,9 @@ export default function AddOrganization() {
                     {organizationPasswordError}
                   </p>
                 )}
-                <p className="text-xs text-neutral-500">Minimum 8 characters required</p>
+                <p className="text-xs text-neutral-500">
+                  Password must be between {MIN_PASSWORD_LENGTH} and {MAX_PASSWORD_LENGTH} characters.
+                </p>
               </div>
             </div>
 
@@ -699,18 +932,29 @@ export default function AddOrganization() {
                       Upload Image
                       <input
                         type="file"
-                        accept="image/*"
+                        accept="image/jpeg,image/jpg,image/png,image/webp"
                         className="hidden"
                         onChange={(event) => handleOrganizationProfileImageChange(event.target.files?.[0])}
                       />
                     </label>
                   )}
-                  <p className="text-xs text-neutral-500">JPG or PNG • Up to 2MB • Shown on organization cards</p>
+                  <p className="text-xs text-neutral-500">JPG or PNG • Up to 250KB • Shown on organization cards</p>
                 </div>
               </div>
             </div>
 
-            <div className="mt-8 flex justify-end">
+            <div className="mt-8 flex justify-end gap-6">
+              <button
+                type="button"
+                onClick={async () => {
+                  const targetPath = getRoleBasedRoute('/organizations', profile?.role)
+                  await attemptNavigation(targetPath)
+                }}
+                className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
+              >
+                <i className="fas fa-times mr-2"></i>
+                Cancel
+              </button>
               <button
                 onClick={() => setStep(2)}
                 disabled={!canContinueFromStep1()}
@@ -764,7 +1008,10 @@ export default function AddOrganization() {
                           } else {
                             setOrganization(prev => ({
                               ...prev,
-                              features: prev.features.filter(f => f !== feature)
+                          features: prev.features.filter(f => f !== feature),
+                          permissions: feature === 'hrms'
+                            ? prev.permissions.filter(permission => CORE_PERMISSIONS.includes(permission))
+                            : prev.permissions
                             }))
                           }
                         }}
@@ -795,8 +1042,9 @@ export default function AddOrganization() {
               ))}
             </div>
 
-            <div className="mt-8 flex justify-between">
+            <div className="mt-8 flex justify-end gap-6">
               <button
+                type="button"
                 onClick={() => setStep(1)}
                 className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
               >
@@ -840,7 +1088,13 @@ export default function AddOrganization() {
                 </label>
               </div>
 
-              {AVAILABLE_PERMISSIONS.map((permission) => (
+              {!hrmsFeatureSelected && (
+                <div className="p-4 bg-primary-50 border border-primary-200 rounded-lg text-sm text-primary-700">
+                  Enable the HRMS feature to configure HR permissions (attendance, employees, tasks, leaves, payroll, and more).
+                </div>
+              )}
+
+              {visiblePermissions.map((permission) => (
                 <div key={permission} className="group">
                   <label className="flex items-start space-x-4 p-4 rounded-xl border border-neutral-200 hover:border-primary-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer">
                     <div className="flex-shrink-0 mt-1">
@@ -882,6 +1136,173 @@ export default function AddOrganization() {
                   </label>
                 </div>
               ))}
+
+              {/* HRMS permissions grouped like Status when HRMS feature is enabled */}
+              <div className="mt-2 group">
+                <label className={`flex items-start space-x-4 p-4 rounded-xl border transition-all duration-200 ${hrmsFeatureSelected ? 'border-neutral-200 hover:border-primary-300 hover:bg-primary-100 cursor-pointer' : 'border-neutral-200 bg-neutral-50'}`}>
+                  <div className="flex-shrink-0 mt-1">
+                    <input
+                      type="checkbox"
+                      checked={hrmsFeatureSelected && showHrmsPermissions}
+                      onChange={(e) => {
+                        const { checked } = e.target
+                        if (!hrmsFeatureSelected) return
+                        setShowHrmsPermissions(checked)
+                        if (!checked) {
+                          handleToggleAllHrmsPermissions(false)
+                        }
+                      }}
+                      disabled={!hrmsFeatureSelected}
+                      className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded cursor-pointer disabled:cursor-not-allowed"
+                    />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-center justify-between mb-2">
+                      <div className="flex items-center space-x-2">
+                        <i className="fas fa-user-tie text-primary"></i>
+                        <div className="text-sm font-semibold text-neutral-800">
+                          HRMS Permissions
+                        </div>
+                      </div>
+                      <div className={`px-2 py-1 rounded-full text-xs font-medium ${hrmsPermissionsSelected
+                          ? 'bg-success-light text-success-dark'
+                          : 'bg-neutral-100 text-neutral-500'
+                        }`}>
+                        {hrmsFeatureSelected
+                          ? hrmsPermissionsSelected
+                            ? 'All Selected'
+                            : `${organization.permissions.filter(p => HRMS_PERMISSIONS.includes(p)).length} Selected`
+                          : 'Enable HRMS'}
+                      </div>
+                    </div>
+                    <div className="text-xs text-neutral-500">
+                      {hrmsFeatureSelected
+                        ? 'Grant HRMS-specific permissions for attendance, employees, tasks, leaves, and more.'
+                        : 'Turn on the HRMS feature (Step 2) to manage HR permissions.'}
+                    </div>
+                  </div>
+                </label>
+
+                {showHrmsPermissions && hrmsFeatureSelected && (
+                  <div className="mt-4 ml-9 p-4 bg-neutral-50 rounded-lg border border-neutral-200">
+                    <div className="mb-3 flex justify-end">
+                      <label className="flex items-center space-x-2 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={hrmsPermissionsSelected}
+                          onChange={(e) => handleToggleAllHrmsPermissions(e.target.checked)}
+                          className="h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded cursor-pointer"
+                        />
+                        <span className="text-xs font-semibold text-neutral-700">Select all HRMS permissions</span>
+                      </label>
+                    </div>
+
+                    {/* Combined Employee Permission */}
+                    <div className="mb-4">
+                      <label className="flex items-start space-x-3 p-3 rounded-lg border border-neutral-200 hover:border-primary-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={employeePermissionsSelected}
+                          onChange={(e) => handleToggleEmployeePermissions(e.target.checked)}
+                          className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-semibold text-neutral-800">
+                              Manage Employees
+                            </span>
+                            <span className={`px-2 py-1 rounded-full text-[11px] font-medium ${employeePermissionsSelected
+                                ? 'bg-success-light text-success-dark'
+                                : 'bg-neutral-100 text-neutral-500'
+                              }`}>
+                              {employeePermissionsSelected ? 'Selected' : 'Not Selected'}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-xs text-neutral-500">
+                            Create, view, edit, and delete employees in HRMS
+                          </p>
+                        </div>
+                      </label>
+                    </div>
+
+                    {/* Combined Boarding Permission */}
+                    <div className="mb-4">
+                      <label className="flex items-start space-x-3 p-3 rounded-lg border border-neutral-200 hover:border-primary-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer">
+                        <input
+                          type="checkbox"
+                          checked={boardingPermissionsSelected}
+                          onChange={(e) => handleToggleBoardingPermissions(e.target.checked)}
+                          className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded"
+                        />
+                        <div className="flex-1 min-w-0">
+                          <div className="flex items-center justify-between">
+                            <span className="text-sm font-semibold text-neutral-800">
+                              Manage Boarding
+                            </span>
+                            <span className={`px-2 py-1 rounded-full text-[11px] font-medium ${boardingPermissionsSelected
+                                ? 'bg-success-light text-success-dark'
+                                : 'bg-neutral-100 text-neutral-500'
+                              }`}>
+                              {boardingPermissionsSelected ? 'Selected' : 'Not Selected'}
+                            </span>
+                          </div>
+                          <p className="mt-1 text-xs text-neutral-500">
+                            Manage employee onboarding and offboarding processes
+                          </p>
+                        </div>
+                      </label>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                      {hrmsPermissionsWithoutCombined.map((permission) => {
+                        const selected = organization.permissions.includes(permission)
+                        return (
+                          <label
+                            key={permission}
+                            className="flex items-start space-x-3 p-3 rounded-lg border border-neutral-200 hover:border-primary-300 hover:bg-primary-100 transition-all duration-200 cursor-pointer"
+                          >
+                            <input
+                              type="checkbox"
+                              checked={selected}
+                              onChange={(e) => {
+                                const { checked } = e.target
+                                if (checked) {
+                                  setOrganization(prev => ({
+                                    ...prev,
+                                    permissions: [...prev.permissions, permission]
+                                  }))
+                                } else {
+                                  setOrganization(prev => ({
+                                    ...prev,
+                                    permissions: prev.permissions.filter(p => p !== permission)
+                                  }))
+                                }
+                              }}
+                              className="h-5 w-5 text-primary focus:ring-primary border-neutral-300 rounded"
+                            />
+                            <div className="flex-1 min-w-0">
+                              <div className="flex items-center justify-between">
+                                <span className="text-sm font-semibold text-neutral-800">
+                                  {permission.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())}
+                                </span>
+                                <span className={`px-2 py-1 rounded-full text-[11px] font-medium ${selected
+                                    ? 'bg-success-light text-success-dark'
+                                    : 'bg-neutral-100 text-neutral-500'
+                                  }`}>
+                                  {selected ? 'Selected' : 'Not Selected'}
+                                </span>
+                              </div>
+                              <p className="mt-1 text-xs text-neutral-500">
+                                {PERMISSION_DESCRIPTIONS[permission]}
+                              </p>
+                            </div>
+                          </label>
+                        )
+                      })}
+                    </div>
+                  </div>
+                )}
+              </div>
             </div>
 
             {/* Lead Status Configuration - Collapsible Checkbox */}
@@ -999,8 +1420,9 @@ export default function AddOrganization() {
               )}
             </div>
 
-            <div className="mt-8 flex justify-between">
+            <div className="mt-8 flex justify-end gap-6">
               <button
+                type="button"
                 onClick={() => setStep(2)}
                 className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
               >
@@ -1098,7 +1520,7 @@ export default function AddOrganization() {
                         className={`w-full rounded-lg border px-3 py-2 focus:ring-2 transition-colors duration-200 ${
                           managerNameErrors[s.id]
                             ? 'border-error focus:ring-error focus:border-error'
-                            : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                            : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
                         }`}
                       />
                       {managerNameErrors[s.id] && (
@@ -1114,7 +1536,7 @@ export default function AddOrganization() {
                         placeholder="Enter your email"
                         value={s.email}
                         onChange={(e) => {
-                          const value = e.target.value
+                          const value = e.target.value.toLowerCase()
                           updateManager(s.id, { email: value })
                           const error = validateInputLength(value, 'email')
                           setManagerEmailErrors(prev => ({ ...prev, [s.id]: error }))
@@ -1124,12 +1546,59 @@ export default function AddOrganization() {
                         className={`w-full rounded-lg border px-3 py-2 focus:ring-2 transition-colors duration-200 ${
                           managerEmailErrors[s.id]
                             ? 'border-error focus:ring-error focus:border-error'
-                            : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                            : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
                         }`}
                       />
                       {managerEmailErrors[s.id] && (
                         <p className="mt-1 text-xs text-error" role="alert">
                           {managerEmailErrors[s.id]}
+                        </p>
+                      )}
+                    </div>
+                    
+                    <div className="space-y-2">
+                      <label className="block text-sm font-semibold text-neutral-600">Mobile Number</label>
+                      <input
+                        type="tel"
+                        inputMode="numeric"
+                        placeholder="Enter manager mobile number"
+                        value={s.phone}
+                        onChange={(e) => {
+                          const raw = e.target.value
+                          const trimmed = raw.trim()
+                          const hasCountryPrefix = trimmed.startsWith('+91')
+                          const digitsOnly = raw.replace(/\D/g, '')
+
+                          let limited = ''
+                          let exceeded = false
+
+                          if (hasCountryPrefix && digitsOnly.startsWith('91')) {
+                            const after = digitsOnly.slice(2)
+                            exceeded = after.length > MAX_PHONE_LENGTH
+                            limited = '+91' + after.slice(0, MAX_PHONE_LENGTH)
+                          } else {
+                            exceeded = digitsOnly.length > MAX_PHONE_LENGTH
+                            limited = digitsOnly.slice(0, MAX_PHONE_LENGTH)
+                          }
+
+                          updateManager(s.id, { phone: limited })
+
+                          const error = exceeded
+                            ? `Maximum ${MAX_PHONE_LENGTH} digits allowed for mobile number.`
+                            : validateManagerPhoneInput(limited)
+                          setManagerPhoneErrors(prev => ({ ...prev, [s.id]: error }))
+                        }}
+                        autoComplete="tel"
+                        aria-invalid={Boolean(managerPhoneErrors[s.id])}
+                        className={`w-full rounded-lg border px-3 py-2 focus:ring-2 transition-colors duration-200 ${
+                          managerPhoneErrors[s.id]
+                            ? 'border-error focus:ring-error focus:border-error'
+                            : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
+                        }`}
+                      />
+                      {managerPhoneErrors[s.id] && (
+                        <p className="mt-1 text-xs text-error" role="alert">
+                          {managerPhoneErrors[s.id]}
                         </p>
                       )}
                     </div>
@@ -1141,15 +1610,16 @@ export default function AddOrganization() {
                         onChange={(e) => {
                           const value = e.target.value
                           updateManager(s.id, { password: value })
-                          const error = validateInputLength(value, 'password')
+                          const error = validatePasswordLength(value)
                           setManagerPasswordErrors(prev => ({ ...prev, [s.id]: error }))
                         }}
+                        minLength={MIN_PASSWORD_LENGTH}
                         maxLength={MAX_PASSWORD_LENGTH}
                         autoComplete="new-password"
                         className={`w-full rounded-lg border px-3 py-2 focus:ring-2 transition-colors duration-200 ${
                           managerPasswordErrors[s.id]
                             ? 'border-error focus:ring-error focus:border-error'
-                            : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                            : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
                         }`}
                       />
                       {managerPasswordErrors[s.id] && (
@@ -1158,17 +1628,6 @@ export default function AddOrganization() {
                         </p>
                       )}
                     </div>
-                  <div className="space-y-2">
-                    <label className="block text-sm font-semibold text-neutral-600">Mobile Number</label>
-                    <input
-                      type="tel"
-                      placeholder="Enter manager mobile number"
-                      value={s.phone}
-                      onChange={(e) => updateManager(s.id, { phone: e.target.value })}
-                      autoComplete="tel"
-                      className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
-                    />
-                  </div>
                     <div className="space-y-2">
                       <label className="block text-sm font-semibold text-neutral-600">Agents to Create</label>
                       <NumberInput
@@ -1183,7 +1642,7 @@ export default function AddOrganization() {
                           const parsed = Number.parseInt(value, 10)
                           updateManager(s.id, { usersCount: Number.isNaN(parsed) ? undefined : Math.max(1, parsed) })
                         }}
-                        className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
+                        className="w-full rounded-lg border border-neutral-300 px-3 py-2 duration-200 border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary"
                       />
                     </div>
                     <div className="space-y-2">
@@ -1211,7 +1670,7 @@ export default function AddOrganization() {
                             Upload
                             <input
                               type="file"
-                              accept="image/*"
+                              accept="image/jpeg,image/jpg,image/png,image/webp"
                               className="hidden"
                               onChange={(event) => handleManagerProfileImageChange(s.id, event.target.files?.[0])}
                             />
@@ -1230,6 +1689,7 @@ export default function AddOrganization() {
                     })}
                     existing={plannedUsers.filter(u => u.managerId === s.id)}
                     onImageError={reportImageError}
+                    onImageSuccess={clearImageError}
                   />
                 </div>
               ))}
@@ -1240,13 +1700,14 @@ export default function AddOrganization() {
                 <span className="font-semibold">{managers.length}</span> Managers, <span className="font-semibold">{totalUsers}</span> Agents planned
               </div>
               <div className="flex space-x-3">
-                <button
-                  onClick={() => setStep(3)}
-                  className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
-                >
-                  <i className="fas fa-arrow-left mr-2"></i>
-                  Back
-                </button>
+                  <button
+                    type="button"
+                    onClick={() => setStep(3)}
+                    className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
+                  >
+                    <i className="fas fa-arrow-left mr-2"></i>
+                    Back
+                  </button>
                 <button
                   onClick={() => setStep(5)}
                   disabled={!teamValidation.valid}
@@ -1377,8 +1838,9 @@ export default function AddOrganization() {
               </div>
             </div>
 
-            <div className="flex justify-between">
+            <div className="flex justify-end gap-6">
               <button
+                type="button"
                 onClick={() => setStep(4)}
                 className="px-6 py-3 text-neutral-600 bg-white border border-neutral-300 font-semibold rounded-xl hover:bg-neutral-100 transition-colors duration-200 cursor-pointer"
               >
@@ -1447,14 +1909,46 @@ function PlannedUsersEditor({
   existing,
   onChange,
   desiredCount = 0,
-  onImageError
+  onImageError,
+  onImageSuccess
 }: {
   subId: string
   existing: PlannedUser[]
   onChange: (list: PlannedUser[]) => void
   desiredCount?: number
   onImageError?: (message: string) => void
+  onImageSuccess?: () => void
 }) {
+  const [agentPhoneErrors, setAgentPhoneErrors] = useState<Record<string, string | null>>({})
+
+  // Validation function for agent phone input (same as manager)
+  const validateAgentPhoneInput = (raw: string): string | null => {
+    const agentPhone = raw.trim()
+    if (!agentPhone) {
+      return null // Phone is optional during input
+    }
+    const digitsOnly = agentPhone.replace(/\D/g, '')
+
+    if (agentPhone.startsWith('+91') && digitsOnly.startsWith('91')) {
+      const afterPrefix = digitsOnly.slice(2)
+      if (afterPrefix.length > MAX_PHONE_LENGTH) {
+        return `Maximum ${MAX_PHONE_LENGTH} digits allowed for mobile number.`
+      }
+      if (afterPrefix.length !== MAX_PHONE_LENGTH) {
+        return 'Enter a valid mobile number (10 digits after +91).'
+      }
+      return null
+    }
+
+    if (digitsOnly.length > MAX_PHONE_LENGTH) {
+      return `Maximum ${MAX_PHONE_LENGTH} digits allowed for mobile number.`
+    }
+    if (digitsOnly.length !== MAX_PHONE_LENGTH) {
+      return 'Enter a valid 10-digit mobile number.'
+    }
+    return null
+  }
+
   useEffect(() => {
     const rows = existing ?? []
     const filled = rows.filter((r) => (r.name?.trim() || r.email?.trim()))
@@ -1498,6 +1992,8 @@ function PlannedUsersEditor({
   const handleAgentProfileImageChange = async (id: string, file?: File) => {
     if (!file) {
       updateRow(id, { profileImage: null })
+      // Clear image error when removing image
+      onImageSuccess?.()
       return
     }
 
@@ -1509,6 +2005,8 @@ function PlannedUsersEditor({
     try {
       const dataUrl = await readFileAsDataUrl(file)
       updateRow(id, { profileImage: dataUrl })
+      // Clear image error when valid image is successfully uploaded
+      onImageSuccess?.()
     } catch (error) {
       console.error('Error reading agent profile image:', error)
       onImageError?.('Unable to read profile image. Please try a different file.')
@@ -1547,104 +2045,206 @@ function PlannedUsersEditor({
         </div>
       ) : (
         <div className="space-y-3">
-          {existing.map((u, i) => (
-            <div key={u.id} className="rounded-lg border border-neutral-200 p-4 bg-neutral-100">
-              <div className="flex items-center justify-between mb-3">
-                <div className="flex items-center space-x-2">
-                  <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary-100">
-                    <span className="text-xs font-semibold text-primary">{i + 1}</span>
-                  </div>
-                  <div className="text-sm font-semibold text-neutral-800">Agent {i + 1}</div>
-                </div>
-                <button
-                  type="button"
-                  className="px-2 py-1 bg-error text-white text-xs font-semibold rounded hover:bg-error-dark transition-colors duration-200 cursor-pointer"
-                  onClick={() => removeRow(u.id)}
-                >
-                  <i className="fas fa-trash"></i>
-                </button>
-              </div>
+          {existing.map((u, i) => {
+            // Name validation - use proper validation function
+            const trimmedName = (u.name ?? '').trim()
+            const nameError = trimmedName.length > 0 ? validateNameInput(u.name) : null
 
-              <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
-                <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-neutral-600">Name</label>
-                  <input
-                    type="text"
-                    placeholder="Full name"
-                    value={u.name}
-                    onChange={(e) => updateRow(u.id, { name: e.target.value })}
-                    autoComplete='off'
-                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-neutral-600">Email</label>
-                  <input
-                    type="email"
-                    placeholder="Enter your email"
-                    value={u.email}
-                    autoComplete='off'
-                    onChange={(e) => updateRow(u.id, { email: e.target.value })}
-                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-neutral-600">Mobile Number</label>
-                  <input
-                    type="tel"
-                    placeholder="Mobile number"
-                    value={u.phone ?? ''}
-                    autoComplete="tel"
-                    onChange={(e) => updateRow(u.id, { phone: e.target.value })}
-                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-neutral-600">Password</label>
-                  <PasswordInput
-                    placeholder="Password"
-                    value={u.password ?? ''}
-                    onChange={(e) => updateRow(u.id, { password: e.target.value })}
-                    autoComplete="new-password"
-                    className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm focus:ring-2 focus:ring-primary focus:border-primary transition-colors duration-200"
-                  />
-                </div>
-                <div className="space-y-1">
-                  <label className="block text-xs font-semibold text-neutral-600">Profile Image (Optional)</label>
-                  <div className="rounded-xl border border-dashed border-primary bg-primary-50/40 px-3 py-3 flex flex-col items-center gap-2">
-                    <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-white shadow-inner border border-neutral-200 overflow-hidden">
-                      {u.profileImage ? (
-                        <img src={u.profileImage} alt="Agent profile preview" className="h-full w-full object-cover" />
-                      ) : (
-                        <i className="fas fa-id-badge text-primary text-sm"></i>
-                      )}
+            const trimmedEmail = (u.email ?? '').trim()
+            let emailError: string | null = null
+            if (trimmedEmail.length > 0) {
+              // Check length first
+              const lengthError = validateInputLength(u.email, 'email')
+              if (lengthError) {
+                emailError = lengthError
+              } else {
+                // Then check format
+                const formatError = validateEmailFormat(u.email)
+                if (formatError) {
+                  emailError = formatError
+                }
+              }
+            }
+
+            // Phone validation - use state-based errors (same as manager)
+            const phoneError = agentPhoneErrors[u.id] ?? null
+
+            const rawPassword = (u.password ?? '').trim()
+            const passwordError = rawPassword.length > 0 ? validatePasswordLength(rawPassword) : null
+
+            return (
+              <div key={u.id} className="rounded-lg border border-neutral-200 p-4 bg-neutral-100">
+                <div className="flex items-center justify-between mb-3">
+                  <div className="flex items-center space-x-2">
+                    <div className="flex h-6 w-6 items-center justify-center rounded-full bg-primary-100">
+                      <span className="text-xs font-semibold text-primary">{i + 1}</span>
                     </div>
-                    {u.profileImage ? (
-                      <button
-                        type="button"
-                        onClick={() => handleAgentProfileImageChange(u.id, undefined)}
-                        className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 px-3 py-1 text-xs font-semibold text-neutral-600 hover:bg-neutral-100 transition-colors duration-200"
-                      >
-                        <i className="fas fa-times"></i>
-                        Remove
-                      </button>
-                    ) : (
-                      <label className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-white shadow hover:bg-primary-dark transition-colors duration-200 cursor-pointer">
-                        <i className="fas fa-upload"></i>
-                        Upload
-                        <input
-                          type="file"
-                          accept="image/*"
-                          className="hidden"
-                          onChange={(event) => handleAgentProfileImageChange(u.id, event.target.files?.[0])}
-                        />
-                      </label>
+                    <div className="text-sm font-semibold text-neutral-800">Agent {i + 1}</div>
+                  </div>
+                  <button
+                    type="button"
+                    className="px-2 py-1 bg-error text-white text-xs font-semibold rounded hover:bg-error-dark transition-colors duration-200 cursor-pointer"
+                    onClick={() => removeRow(u.id)}
+                  >
+                    <i className="fas fa-trash"></i>
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3">
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-neutral-600">Name</label>
+                    <input
+                      type="text"
+                      placeholder="Full name"
+                      value={u.name}
+                      onChange={(e) => {
+                        const originalValue = e.target.value
+                        const sanitized = sanitizeAlphabeticInput(originalValue)
+                        updateRow(u.id, { name: sanitized })
+                      }}
+                      maxLength={MAX_NAME_LENGTH}
+                      autoComplete='off'
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 transition-colors duration-200 ${
+                        nameError
+                          ? 'border-error focus:ring-error focus:border-error'
+                          : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
+                      }`}
+                    />
+                    {nameError && (
+                      <p className="mt-0.5 text-[11px] text-error" role="alert">
+                        {nameError}
+                      </p>
                     )}
                   </div>
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-neutral-600">Email</label>
+                    <input
+                      type="email"
+                      placeholder="Enter your email"
+                      value={u.email}
+                      autoComplete='off'
+                      onChange={(e) => {
+                        const value = e.target.value.toLowerCase()
+                        updateRow(u.id, { email: value })
+                      }}
+                      maxLength={MAX_EMAIL_LENGTH}
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 transition-colors duration-200 ${
+                        emailError
+                          ? 'border-error focus:ring-error focus:border-error'
+                          : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
+                      }`}
+                    />
+                    {emailError && (
+                      <p className="mt-0.5 text-[11px] text-error" role="alert">
+                        {emailError}
+                      </p>
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-neutral-600">Mobile Number</label>
+                    <input
+                      type="tel"
+                      inputMode="numeric"
+                      placeholder="Mobile number"
+                      value={u.phone ?? ''}
+                      autoComplete="tel"
+                      aria-invalid={Boolean(phoneError)}
+                      onChange={(e) => {
+                        const raw = e.target.value
+                        const trimmed = raw.trim()
+                        const hasCountryPrefix = trimmed.startsWith('+91')
+                        const digitsOnly = raw.replace(/\D/g, '')
+
+                        let limited = ''
+                        let exceeded = false
+
+                        if (hasCountryPrefix && digitsOnly.startsWith('91')) {
+                          const after = digitsOnly.slice(2)
+                          exceeded = after.length > MAX_PHONE_LENGTH
+                          limited = '+91' + after.slice(0, MAX_PHONE_LENGTH)
+                        } else {
+                          exceeded = digitsOnly.length > MAX_PHONE_LENGTH
+                          limited = digitsOnly.slice(0, MAX_PHONE_LENGTH)
+                        }
+
+                        updateRow(u.id, { phone: limited })
+
+                        // Validate and set error (same as manager phone input)
+                        const error = exceeded
+                          ? `Maximum ${MAX_PHONE_LENGTH} digits allowed for mobile number.`
+                          : validateAgentPhoneInput(limited)
+                        setAgentPhoneErrors(prev => ({ ...prev, [u.id]: error }))
+                      }}
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 transition-colors duration-200 ${
+                        phoneError
+                          ? 'border-error focus:ring-error focus:border-error'
+                          : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
+                      }`}
+                    />
+                    {phoneError && (
+                      <p className="mt-0.5 text-[11px] text-error" role="alert">
+                        {phoneError}
+                      </p>
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-neutral-600">Password</label>
+                    <PasswordInput
+                      placeholder={`Between ${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} characters`}
+                      value={u.password ?? ''}
+                      onChange={(e) => updateRow(u.id, { password: e.target.value })}
+                      minLength={MIN_PASSWORD_LENGTH}
+                      maxLength={MAX_PASSWORD_LENGTH}
+                      autoComplete="new-password"
+                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 transition-colors duration-200 ${
+                        passwordError
+                          ? 'border-error focus:ring-error focus:border-error'
+                          : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
+                      }`}
+                    />
+                    {passwordError && (
+                      <p className="mt-0.5 text-[11px] text-error" role="alert">
+                        {passwordError}
+                      </p>
+                    )}
+                  </div>
+                  <div className="space-y-1">
+                    <label className="block text-xs font-semibold text-neutral-600">Profile Image (Optional)</label>
+                    <div className="rounded-xl border border-dashed border-primary bg-primary-50/40 px-3 py-3 flex flex-col items-center gap-2">
+                      <div className="flex h-12 w-12 items-center justify-center rounded-lg bg-white shadow-inner border border-neutral-200 overflow-hidden">
+                        {u.profileImage ? (
+                          <img src={u.profileImage} alt="Agent profile preview" className="h-full w-full object-cover" />
+                        ) : (
+                          <i className="fas fa-id-badge text-primary text-sm"></i>
+                        )}
+                      </div>
+                      {u.profileImage ? (
+                        <button
+                          type="button"
+                          onClick={() => handleAgentProfileImageChange(u.id, undefined)}
+                          className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 px-3 py-1 text-xs font-semibold text-neutral-600 hover:bg-neutral-100 transition-colors duration-200"
+                        >
+                          <i className="fas fa-times"></i>
+                          Remove
+                        </button>
+                      ) : (
+                        <label className="inline-flex items-center gap-2 rounded-lg bg-primary px-3 py-1 text-xs font-semibold text-white shadow hover:bg-primary-dark transition-colors duration-200 cursor-pointer">
+                          <i className="fas fa-upload"></i>
+                          Upload
+                          <input
+                            type="file"
+                            accept="image/jpeg,image/jpg,image/png,image/webp"
+                            className="hidden"
+                            onChange={(event) => handleAgentProfileImageChange(u.id, event.target.files?.[0])}
+                          />
+                        </label>
+                      )}
+                    </div>
+                  </div>
                 </div>
               </div>
-            </div>
-          ))}
+            )
+          })}
         </div>
       )}
     </div>

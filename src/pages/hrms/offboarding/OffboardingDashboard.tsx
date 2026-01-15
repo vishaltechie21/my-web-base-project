@@ -1,9 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useProfile } from '../../../hooks/useProfile'
+import { useHRMSOrganization } from '../../../hooks/useHRMSOrganization'
 import { OffboardingService } from '../../../services/offboardingService'
+import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../../components/filters/FilterSlidebar'
+import ActiveFiltersIndicator from '../../../components/filters/ActiveFiltersIndicator'
 import type { OffboardingListItem, OnboardingStatus } from '../../../types/hrms'
 import { formatDate } from '../../../utils/dateFormat'
+import Loader from '../../../components/Loader'
 
 const STATUS_BADGE: Record<OnboardingStatus, string> = {
   pending: 'bg-warning/10 text-warning',
@@ -22,15 +26,21 @@ const STATUS_LABELS: Array<{ value: OnboardingStatus | 'all'; label: string }> =
 
 export default function OffboardingDashboard() {
   const { data: profile } = useProfile()
+  const { organizationId } = useHRMSOrganization()
   const navigate = useNavigate()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [offboardings, setOffboardings] = useState<OffboardingListItem[]>([])
   const [filterStatus, setFilterStatus] = useState<OnboardingStatus | 'all'>('all')
-  const [searchTerm, setSearchTerm] = useState('')
+  
+  // Filter state
+  const [showFilters, setShowFilters] = useState(false)
+  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
+  const [isFilterHovered, setIsFilterHovered] = useState(false)
+  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
 
-  const allowedRoles: Array<string | undefined> = ['organization', 'hr', 'manager']
-  const canCreate = profile ? ['organization', 'hr'].includes(profile.role) : false
+  const allowedRoles: Array<string | undefined> = ['administrator', 'organization', 'hr', 'manager']
+  const canCreate = profile ? ['administrator', 'organization', 'hr'].includes(profile.role) : false
 
   useEffect(() => {
     if (!profile || !allowedRoles.includes(profile.role)) {
@@ -70,26 +80,63 @@ export default function OffboardingDashboard() {
     )
   }, [offboardings])
 
+  const handleApplyFilters = (filters: ZohoFilterData) => {
+    setZohoFilters(filters)
+    setShowFilters(false)
+  }
+
+  const handleClearFilters = () => {
+    setZohoFilters(null)
+  }
+
+  const activeFilterCount = useMemo(() => {
+    if (!zohoFilters?.fieldFilters) return 0
+    return zohoFilters.fieldFilters.filter(f => {
+      if (f.type === 'multiselect') {
+        return f.active && Array.isArray(f.value) && f.value.length > 0
+      }
+      if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+        return f.active && (f.value.from || f.value.to)
+      }
+      return f.active && f.value
+    }).length
+  }, [zohoFilters])
+
   const filteredOffboardings = useMemo(() => {
-    if (!searchTerm.trim()) {
-      return offboardings
+    let filtered = [...offboardings]
+
+    // Apply Zoho filters
+    if (zohoFilters && zohoFilters.fieldFilters) {
+      zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
+        if (!filter.active) return
+
+        if (filter.type === 'multiselect' && Array.isArray(filter.value) && filter.value.length > 0) {
+          const filterValues = filter.value as string[]
+          if (filter.field === 'status') {
+            const match = filter.operator === 'include'
+              ? filtered.filter(o => filterValues.includes(o.status))
+              : filtered.filter(o => !filterValues.includes(o.status))
+            filtered = match
+          }
+        } else if (filter.type === 'daterange' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
+          const fromDate = filter.value.from ? new Date(filter.value.from) : null
+          const toDate = filter.value.to ? new Date(filter.value.to) : null
+
+          if (fromDate || toDate) {
+            filtered = filtered.filter(o => {
+              const exitDate = o.exit_date ? new Date(o.exit_date) : null
+              if (!exitDate) return false
+              if (fromDate && exitDate < fromDate) return false
+              if (toDate && exitDate > toDate) return false
+              return true
+            })
+          }
+        }
+      })
     }
 
-    const term = searchTerm.trim().toLowerCase()
-    return offboardings.filter((item) => {
-      const employeeName = item.user?.name?.toLowerCase() ?? ''
-      const employeeEmail = item.user?.email?.toLowerCase() ?? ''
-      const reason = item.exit_reason?.toLowerCase() ?? ''
-      const assignedHr = item.assigned_hr?.name?.toLowerCase() ?? ''
-
-      return (
-        employeeName.includes(term) ||
-        employeeEmail.includes(term) ||
-        reason.includes(term) ||
-        assignedHr.includes(term)
-      )
-    })
-  }, [offboardings, searchTerm])
+    return filtered
+  }, [offboardings, zohoFilters])
 
   if (profile && !allowedRoles.includes(profile.role)) {
     return (
@@ -119,95 +166,180 @@ export default function OffboardingDashboard() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl p-6">
-      {/* Header */}
-      <div className="mb-8 flex items-center justify-between flex-wrap gap-4">
-        <div className="flex items-center">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-user-minus text-white text-xl"></i>
-          </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Offboarding Management</h1>
-            <p className="text-neutral-600 text-lg">Track exit workflows and checklist progress</p>
-          </div>
-        </div>
-        {canCreate && (
-          <button
-            type="button"
-            onClick={() => navigate('/hrms/offboarding/create')}
-            className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-white shadow-lg hover:bg-primary-dark transition-colors"
-          >
-            <i className="fas fa-plus"></i>
-            Create Offboarding
-          </button>
-        )}
-      </div>
-
-      {/* Stats */}
-      <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4 mb-8">
-        {[
-          { label: 'Total', value: stats.total, icon: 'fa-users' },
-          { label: 'Pending', value: stats.pending, icon: 'fa-hourglass-start' },
-          { label: 'In Progress', value: stats.in_progress, icon: 'fa-spinner' },
-          { label: 'Completed', value: stats.completed, icon: 'fa-check-circle' }
-        ].map((card) => (
-          <div key={card.label} className="bg-background-secondary border rounded-lg p-6 shadow-lg">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="text-neutral-500 text-sm">{card.label}</p>
-                <p className="text-3xl font-bold text-neutral-900 mt-1">{card.value}</p>
-              </div>
-              <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center text-primary text-xl">
-                <i className={`fas ${card.icon}`} aria-hidden></i>
-              </div>
-            </div>
-          </div>
-        ))}
-      </div>
-
-      {/* Filters */}
-      <div className="bg-background-secondary border rounded-lg p-6 shadow-lg mb-8">
-        <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
-          <div className="w-full md:w-1/2">
-            <label className="text-sm font-medium text-neutral-700 mb-2 block">Search employees</label>
-            <div className="relative">
-              <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400"></i>
-              <input
-                type="text"
-                value={searchTerm}
-                onChange={(event) => setSearchTerm(event.target.value)}
-                placeholder="Search by name, email, HR, or reason"
-                className="w-full rounded-lg border border-neutral-300 pl-9 pr-4 py-2 focus:ring-2 focus:ring-primary outline-none text-neutral-900"
-              />
-            </div>
-          </div>
-          <div className="w-full md:w-64">
-            <label className="text-sm font-medium text-neutral-700 mb-2 block">Filter by status</label>
-            <select
-              value={filterStatus}
-              onChange={(event) => setFilterStatus(event.target.value as OnboardingStatus | 'all')}
-              className="w-full rounded-lg border border-neutral-300 px-3 py-2 focus:ring-2 focus:ring-primary outline-none text-neutral-900 bg-white"
-            >
-              {STATUS_LABELS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
-          </div>
-        </div>
-      </div>
-
-      {/* Error State */}
-      {error && (
-        <div className="mb-6 rounded-lg border border-error/20 bg-error/10 px-4 py-3 text-error">
-          <i className="fas fa-exclamation-circle mr-2"></i>
-          {error}
+    <div className="flex h-screen overflow-hidden">
+      {/* Filter Sidebar */}
+      {showFilters && (
+        <div
+          className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
+          onMouseEnter={() => setIsFilterHovered(true)}
+          onMouseLeave={() => setIsFilterHovered(false)}
+        >
+          <FilterSlidebar
+            entityType="employees"
+            userRole={profile?.role || 'agent'}
+            userId={profile?.id || ''}
+            organizationId={profile?.role === 'administrator' ? undefined : profile?.organization_id || undefined}
+            onApplyFilters={handleApplyFilters}
+            onClearFilters={handleClearFilters}
+            activeFilterCount={activeFilterCount}
+            isCollapsed={isFilterCollapsed && !isFilterHovered}
+            onClose={() => setShowFilters(false)}
+          />
         </div>
       )}
 
-      {/* List */}
-      <div className="bg-background-secondary border rounded-lg shadow-lg p-6">
+      {/* Main Content */}
+      <div className="flex-1 overflow-hidden">
+        <div className="mx-auto w-full max-w-7xl p-6">
+          {/* Header */}
+          <div className="mb-8 flex items-center justify-between flex-wrap gap-4">
+            <div className="flex items-center">
+              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                <i className="fas fa-user-minus text-white text-xl"></i>
+              </div>
+              <div>
+                <h1 className="text-4xl font-bold text-neutral-800 mb-2">Offboarding Management</h1>
+                <p className="text-neutral-600 text-lg">Track exit workflows and checklist progress</p>
+              </div>
+            </div>
+            <div className="flex items-center gap-3">
+              {/* Filter Toggle Button */}
+              <button
+                data-filter-toggle="true"
+                onClick={(e) => {
+                  e.stopPropagation()
+                  if (activeFilterCount > 0) {
+                    setShowFilters(true)
+                  } else {
+                    setShowFilters(!showFilters)
+                  }
+                }}
+                className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
+              >
+                <i className="fas fa-filter mr-2 text-primary"></i>
+                {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
+                {activeFilterCount > 0 && (
+                  <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
+                    {activeFilterCount}
+                  </span>
+                )}
+              </button>
+              {canCreate && (
+                <button
+                  type="button"
+                  onClick={() => navigate('/hrms/offboarding/create')}
+                  className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-white shadow-lg hover:bg-primary-dark transition-colors"
+                >
+                  <i className="fas fa-plus"></i>
+                  Create Offboarding
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Active Filters Indicator */}
+          {activeFilterCount > 0 && (
+            <ActiveFiltersIndicator
+              filterCount={activeFilterCount}
+              onClear={handleClearFilters}
+              onToggleFilters={() => setShowFilters(!showFilters)}
+              filtersVisible={showFilters}
+            />
+          )}
+
+          {/* Stats - aligned with Onboarding dashboard styles */}
+          <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-4 mb-8">
+            {/* Total */}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                setFilterStatus('all')
+              }}
+              className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'all'
+                  ? 'border-primary scale-105 shadow-xl'
+                  : 'border-transparent hover:border-primary/30 hover:shadow-xl'
+                }`}
+            >
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="text-sm font-medium text-neutral-600">Total</h3>
+            <i className="fas fa-users text-primary text-xl"></i>
+          </div>
+              <p className="text-3xl font-bold text-neutral-900">{stats.total}</p>
+            </button>
+
+            {/* Pending */}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                setFilterStatus('pending')
+              }}
+              className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'pending'
+                  ? 'border-neutral-500 scale-105 shadow-xl'
+                  : 'border-transparent hover:border-neutral-300 hover:shadow-xl'
+                }`}
+            >
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="text-sm font-medium text-neutral-600">Pending</h3>
+            <i className="fas fa-hourglass-start text-neutral-500 text-xl"></i>
+          </div>
+              <p className="text-3xl font-bold text-neutral-600">{stats.pending}</p>
+            </button>
+
+            {/* In Progress */}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                setFilterStatus('in_progress')
+              }}
+              className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'in_progress'
+                  ? 'border-warning scale-105 shadow-xl'
+                  : 'border-transparent hover:border-warning/30 hover:shadow-xl'
+                }`}
+            >
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="text-sm font-medium text-neutral-600">In Progress</h3>
+            <i className="fas fa-spinner text-warning text-xl"></i>
+          </div>
+              <p className="text-3xl font-bold text-warning">{stats.in_progress}</p>
+            </button>
+
+            {/* Completed */}
+            <button
+              type="button"
+              onClick={(e) => {
+                e.preventDefault()
+                e.stopPropagation()
+                setFilterStatus('completed')
+              }}
+              className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'completed'
+                  ? 'border-success scale-105 shadow-xl'
+                  : 'border-transparent hover:border-success/30 hover:shadow-xl'
+                }`}
+            >
+          <div className="flex items-center justify-between mb-2">
+            <h3 className="text-sm font-medium text-neutral-600">Completed</h3>
+            <i className="fas fa-check-circle text-success text-xl"></i>
+          </div>
+              <p className="text-3xl font-bold text-success">{stats.completed}</p>
+            </button>
+          </div>
+
+          {/* Error State */}
+          {error && (
+            <div className="mb-6 rounded-lg border border-error/20 bg-error/10 px-4 py-3 text-error">
+              <i className="fas fa-exclamation-circle mr-2"></i>
+              {error}
+            </div>
+          )}
+
+          {/* List */}
+          <div className="bg-background-secondary border rounded-lg shadow-lg p-6">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold text-neutral-900">Offboarding Requests</h2>
           <p className="text-sm text-neutral-500">
@@ -216,12 +348,7 @@ export default function OffboardingDashboard() {
         </div>
 
         {loading ? (
-          <div className="py-16 text-center">
-            <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-primary/10 mb-4">
-              <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-            </div>
-            <p className="text-neutral-600">Loading employees...</p>
-          </div>
+          <Loader embedded />
         ) : filteredOffboardings.length === 0 ? (
           <div className="py-16 text-center text-neutral-600">
             <p className="text-lg font-semibold text-neutral-800 mb-2">No offboarding records found</p>
@@ -296,7 +423,9 @@ export default function OffboardingDashboard() {
               </tbody>
             </table>
           </div>
-        )}
+          )}
+          </div>
+        </div>
       </div>
     </div>
   )

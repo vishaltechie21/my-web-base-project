@@ -149,23 +149,45 @@ export class HrmsDashboardService {
   }
 
   private static async getOrganizationEmployeeIds(organizationId: string): Promise<string[]> {
+    // Get all employees - don't filter by status in query, filter in code to handle NULL values
     const { data, error } = await supabase
       .from(USERS_TABLE)
-      .select('id')
+      .select('id, status')
       .eq('organization_id', organizationId)
-      .in('role', ['manager', 'agent']);
+      .in('role', ['manager', 'agent', 'hr', 'other']);
 
     if (error) {
+      console.error('Error fetching organization employees:', error);
       throw new Error(error.message || 'Failed to load organization employees');
     }
 
-    return (data ?? []).map((row) => row.id as string);
+    if (!data || data.length === 0) {
+      console.log(`No employees found for organization ${organizationId}`);
+      return [];
+    }
+
+    console.log(`Found ${data.length} employees for organization ${organizationId}`);
+    
+    // Filter to only include active employees (status='active' or status is NULL/undefined)
+    // Match the logic from Employees page: !emp.status || emp.status === 'active'
+    const activeEmployees = data
+      .filter((row: { id: string; status: string | null | undefined }) => {
+        const status = row.status;
+        // Treat NULL, undefined, empty string, or 'active' as active
+        const isActive = !status || status === 'active' || status === '';
+        return isActive;
+      })
+      .map((row: { id: string }) => row.id);
+
+    console.log(`Filtered to ${activeEmployees.length} active employees out of ${data.length} total`);
+    return activeEmployees;
   }
 
   private static async getHrEmployeeIds(hrId: string): Promise<string[]> {
+    // Get all employees first, then filter by active status (including NULL as active)
     const { data, error } = await supabase
       .from(USERS_TABLE)
-      .select('id')
+      .select('id, status')
       .eq('hr_manager_id', hrId)
       .in('role', ['manager', 'agent']);
 
@@ -173,13 +195,17 @@ export class HrmsDashboardService {
       throw new Error(error.message || 'Failed to load HR assigned employees');
     }
 
-    return (data ?? []).map((row) => row.id as string);
+    // Filter to only include active employees (status='active' or status is NULL)
+    return (data ?? [])
+      .filter((row) => !row.status || row.status === 'active')
+      .map((row) => row.id as string);
   }
 
   private static async getManagerTeamIds(managerId: string): Promise<string[]> {
+    // Get all team members first, then filter by active status (including NULL as active)
     const { data, error } = await supabase
       .from(USERS_TABLE)
-      .select('id')
+      .select('id, status')
       .eq('reporting_manager_id', managerId)
       .eq('role', 'agent');
 
@@ -187,7 +213,10 @@ export class HrmsDashboardService {
       throw new Error(error.message || 'Failed to load team members');
     }
 
-    return (data ?? []).map((row) => row.id as string);
+    // Filter to only include active employees (status='active' or status is NULL)
+    return (data ?? [])
+      .filter((row) => !row.status || row.status === 'active')
+      .map((row) => row.id as string);
   }
 
   private static async countPresentToday(userIds: string[]): Promise<number> {
@@ -196,12 +225,14 @@ export class HrmsDashboardService {
     }
 
     const today = this.getTodayDate();
+
+    // Treat both full-day present and half-day as "present" for dashboard purposes
     const { error, count } = await supabase
       .from(ATTENDANCE_TABLE)
       .select('id', { count: 'exact', head: true })
       .in('user_id', userIds)
       .eq('date', today)
-      .eq('status', 'present' as AttendanceStatus);
+      .in('status', ['present', 'half_day'] as AttendanceStatus[]);
 
     if (error) {
       throw new Error(error.message || 'Failed to load attendance stats');

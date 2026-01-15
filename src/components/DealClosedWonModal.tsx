@@ -1,12 +1,18 @@
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, useMemo } from 'react'
 import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
 import { ProjectService } from '../services/projectService'
+import { unitReleaseRequestService } from '../services/unitReleaseRequestService'
+import { SaleService } from '../services/saleService'
+import { QuotationService } from '../services/quotationService'
 import { NumberInput } from './NumberInput'
 import { useFeatures } from './layout/FeatureProvider'
 import { useProfile } from '../hooks/useProfile'
 import { DEAL_VALUE_DIGIT_LIMIT, formatDealValueInput, isDealValueWithinLimit } from '../utils/dealValue'
+import Loader from './Loader'
+import { API_BASE_URL } from '../api'
+import OtpVerificationModal from './OtpVerificationModal'
 
 const bringSwalToFront = () => {
   const container = document.querySelector('.swal2-container') as HTMLElement | null
@@ -53,6 +59,22 @@ const normalizeLeadPlotIds = (lead?: {
   return []
 }
 
+const getFormattedHoldBy = (holdBy: string | null | undefined): string => {
+  if (!holdBy) return 'N/A'
+  try {
+    const holdByStr = typeof holdBy === 'string' ? holdBy : JSON.stringify(holdBy)
+    if (holdByStr.trim().startsWith('[')) {
+      const holds = JSON.parse(holdByStr)
+      if (Array.isArray(holds)) {
+        return holds.map((h: any) => typeof h === 'string' ? h : h.name).join(', ')
+      }
+    }
+    return holdByStr
+  } catch (e) {
+    return String(holdBy)
+  }
+}
+
 export default function DealClosedWonModal({
   isOpen,
   onClose,
@@ -64,6 +86,9 @@ export default function DealClosedWonModal({
   const hasInventoryFeature = hasFeature('inventory_management')
   const { data: profile } = useProfile()
   const [amount, setAmount] = useState('')
+  const [unitSoldPrices, setUnitSoldPrices] = useState<Map<string, string>>(new Map()) // Map<unitId, price>
+  const [unitSoldPriceErrors, setUnitSoldPriceErrors] = useState<Map<string, string>>(new Map()) // Map<unitId, error message>
+  const [quotationPrices, setQuotationPrices] = useState<Map<string, number>>(new Map()) // Map<unitId, quotation price>
   const [isSaving, setIsSaving] = useState(false)
   const [isLoadingDetails, setIsLoadingDetails] = useState(false)
   const [soldTo, setSoldTo] = useState('')
@@ -74,6 +99,15 @@ export default function DealClosedWonModal({
   const [userSuggestions, setUserSuggestions] = useState<string[]>([])
   const defaultUserName = profile?.name ?? ''
   const [isSoldByValid, setIsSoldByValid] = useState(true)
+  const [showOtpModal, setShowOtpModal] = useState(false)
+  const [isOtpVerifying, setIsOtpVerifying] = useState(false)
+  const [initialValues, setInitialValues] = useState<{
+    amount: string
+    soldTo: string
+    soldBy: string
+    unitIds: Set<string>
+    unitSoldPrices: Map<string, string> // Map<unitId, price>
+  } | null>(null)
   const isUserInOrg = useCallback(
     (input: string) => {
       if (!input.trim()) return true
@@ -87,13 +121,137 @@ export default function DealClosedWonModal({
   const handleSoldUnitToggle = (unitId: string) => {
     setSelectedSoldUnitIds(prev => {
       const next = new Set(prev)
+      const newPrices = new Map(unitSoldPrices)
+      const newErrors = new Map(unitSoldPriceErrors)
       if (next.has(unitId)) {
         next.delete(unitId)
+        newPrices.delete(unitId)
+        newErrors.delete(unitId) // Clear error when unit is removed
       } else {
         next.add(unitId)
+        // Initialize price when unit is added - auto-populate from quotation if available
+        if (!newPrices.has(unitId)) {
+          const quotationPrice = quotationPrices.get(unitId)
+          if (quotationPrice && quotationPrice > 0) {
+            // Auto-populate with quotation price
+            newPrices.set(unitId, formatDealValueInput(String(quotationPrice)))
+          } else {
+            // Initialize as empty if no quotation price available
+            newPrices.set(unitId, '')
+          }
+        }
       }
+      setUnitSoldPrices(newPrices)
+      setUnitSoldPriceErrors(newErrors)
+      // Recalculate total amount
+      updateTotalAmount(next, newPrices)
       return next
     })
+  }
+
+  // Update total amount based on unit sold prices
+  const updateTotalAmount = (unitIds: Set<string>, prices: Map<string, string>) => {
+    if (!hasInventoryFeature || unitIds.size === 0) {
+      return // Don't auto-calculate if no inventory feature or no units
+    }
+
+    let total = 0
+    let hasValidPrices = false
+    unitIds.forEach(unitId => {
+      const priceStr = prices.get(unitId) || ''
+      const price = Number(priceStr)
+      if (!isNaN(price) && price > 0) {
+        total += price
+        hasValidPrices = true
+      }
+    })
+
+    // Only update if we have valid prices for all units
+    if (hasValidPrices && unitIds.size > 0) {
+      const allPricesValid = Array.from(unitIds).every(unitId => {
+        const priceStr = prices.get(unitId) || ''
+        const price = Number(priceStr)
+        return !isNaN(price) && price > 0
+      })
+      if (allPricesValid) {
+        setAmount(String(total))
+      } else {
+        // If some prices are missing, clear the total
+        if (amount && !amount.match(/^\d+$/)) {
+          // Keep manual entry if it doesn't look like auto-calculated
+          return
+        }
+      }
+    }
+  }
+
+  // Validate unit sold price input (same validation as quotation price)
+  const validateUnitSoldPrice = (price: string): string | null => {
+    // Remove any whitespace
+    const trimmedPrice = price.trim()
+
+    // Check if empty
+    if (!trimmedPrice || trimmedPrice === '') {
+      return 'Price is required'
+    }
+
+    // For number input, check if it's a valid number
+    // Remove decimal point and any minus signs for digit count validation
+    const numericOnly = trimmedPrice.replace(/\./g, '').replace(/-/g, '').replace(/\s/g, '')
+
+    // Check if contains only digits (after removing decimal point)
+    if (!/^\d+$/.test(numericOnly)) {
+      return 'Only numbers are allowed'
+    }
+
+    // Check max length (10 digits, excluding decimal point)
+    if (numericOnly.length > 10) {
+      return 'Please enter a realistic amount (max 10 digits)'
+    }
+
+    // Check if value is greater than 0
+    const numValue = Number(trimmedPrice)
+    if (isNaN(numValue) || numValue <= 0) {
+      return 'Price must be greater than 0'
+    }
+
+    return null // No error
+  }
+
+  const handleUnitSoldPriceChange = (unitId: string, price: string) => {
+    const newPrices = new Map(unitSoldPrices)
+    const newErrors = new Map(unitSoldPriceErrors)
+
+    // Remove decimal point and any minus signs for digit count validation
+    const numericOnly = price.replace(/\./g, '').replace(/-/g, '').replace(/\s/g, '')
+
+    // Prevent input if it would exceed 10 digits (excluding decimal point)
+    if (numericOnly.length > 10) {
+      // Don't update the value, just set error
+      newErrors.set(unitId, 'Please enter a realistic amount (max 10 digits)')
+      setUnitSoldPriceErrors(newErrors)
+      return
+    }
+
+    // Update the value (format it using formatDealValueInput)
+    const formattedPrice = formatDealValueInput(price)
+    newPrices.set(unitId, formattedPrice)
+
+    // Validate and set error
+    const error = validateUnitSoldPrice(formattedPrice)
+    if (error) {
+      newErrors.set(unitId, error)
+    } else {
+      newErrors.delete(unitId) // Clear error if valid
+    }
+
+    setUnitSoldPrices(newPrices)
+    setUnitSoldPriceErrors(newErrors)
+
+    // Recalculate total amount only if valid
+    if (!error) {
+      updateTotalAmount(selectedSoldUnitIds, newPrices)
+    }
   }
 
   useEffect(() => {
@@ -158,7 +316,50 @@ export default function DealClosedWonModal({
       setSoldTo(leadData?.full_name || '')
       const linkedPlotIds = normalizeLeadPlotIds(leadData || undefined)
       setPlotIds(linkedPlotIds)
-      setSelectedSoldUnitIds(new Set(linkedPlotIds))
+      const newSelectedIds = new Set(linkedPlotIds)
+      setSelectedSoldUnitIds(newSelectedIds)
+
+      // Try to load quotation prices and auto-populate sold prices
+      const loadedQuotationPrices = new Map<string, number>()
+      try {
+        const latestQuotation = await QuotationService.getLatestQuotation(leadId)
+        if (latestQuotation && latestQuotation.items) {
+          // Map quotation items to unit prices
+          latestQuotation.items.forEach(item => {
+            if (item.plot_id && item.unit_price) {
+              loadedQuotationPrices.set(item.plot_id, Number(item.unit_price))
+            }
+          })
+        }
+      } catch (quotationError) {
+        console.error('Error loading quotation prices:', quotationError)
+        // Continue without quotation prices
+      }
+
+      // Store quotation prices in state for later use
+      setQuotationPrices(loadedQuotationPrices)
+
+      // Initialize prices for all linked units (auto-populate from quotation if available)
+      const newPrices = new Map<string, string>()
+      linkedPlotIds.forEach(unitId => {
+        const quotationPrice = loadedQuotationPrices.get(unitId)
+        if (quotationPrice && quotationPrice > 0) {
+          // Auto-populate with quotation price
+          newPrices.set(unitId, formatDealValueInput(String(quotationPrice)))
+        } else {
+          // Initialize as empty if no quotation price available
+          newPrices.set(unitId, '')
+        }
+      })
+      setUnitSoldPrices(newPrices)
+
+      // Clear any previous errors
+      setUnitSoldPriceErrors(new Map())
+
+      // Recalculate total if we have quotation prices
+      if (loadedQuotationPrices.size > 0) {
+        updateTotalAmount(newSelectedIds, newPrices)
+      }
 
       let assignedUserName = ''
       if (leadData?.assigned_to) {
@@ -224,9 +425,10 @@ export default function DealClosedWonModal({
 
         setUnitDetails(sortedUnits)
 
-        const holdOwner = sortedUnits.find(unit => unit.holdBy)?.holdBy
-        if (holdOwner) {
-          setSoldBy(holdOwner)
+        const holdOwnerRaw = sortedUnits.find(unit => unit.holdBy)?.holdBy
+        if (holdOwnerRaw) {
+          const formatted = getFormattedHoldBy(holdOwnerRaw)
+          setSoldBy(formatted.split(',')[0].trim())
         } else if (assignedUserName) {
           setSoldBy(assignedUserName)
         } else {
@@ -253,7 +455,8 @@ export default function DealClosedWonModal({
   useEffect(() => {
     if (isOpen) {
       // Set current deal value if it exists, otherwise empty
-      setAmount(formatDealValueInput(currentDealValue?.toString() || ''))
+      const initialAmount = formatDealValueInput(currentDealValue?.toString() || '')
+      setAmount(initialAmount)
       setSoldBy(defaultUserName)
       void loadDealDetails()
     } else {
@@ -263,107 +466,337 @@ export default function DealClosedWonModal({
       setPlotIds([])
       setUnitDetails([])
       setSelectedSoldUnitIds(new Set())
+      setUnitSoldPrices(new Map())
+      setUnitSoldPriceErrors(new Map())
+      setQuotationPrices(new Map())
+      setInitialValues(null)
     }
   }, [isOpen, currentDealValue, hasInventoryFeature, defaultUserName, loadDealDetails])
+
+  // Capture initial values after form is fully loaded
+  // Only set once when form is loaded, not every time values change
+  useEffect(() => {
+    if (isOpen && !isLoadingDetails && initialValues === null) {
+      // Only set initial values once when the form first loads
+      // Check if we have the necessary data
+      const hasRequiredData = hasInventoryFeature ? plotIds.length > 0 : true
+
+      if (hasRequiredData) {
+        const initialAmount = formatDealValueInput(currentDealValue?.toString() || '')
+        setInitialValues({
+          amount: initialAmount,
+          soldTo: soldTo,
+          soldBy: soldBy,
+          unitIds: new Set(selectedSoldUnitIds),
+          unitSoldPrices: new Map(unitSoldPrices) // Store initial unit sold prices
+        })
+      }
+    }
+  }, [isOpen, isLoadingDetails, hasInventoryFeature, plotIds.length, currentDealValue, soldTo, soldBy, selectedSoldUnitIds, unitSoldPrices, initialValues])
 
   useEffect(() => {
     setIsSoldByValid(isUserInOrg(soldBy))
   }, [soldBy, userSuggestions, isUserInOrg])
 
+  // Check if values have changed from initial values
+  const hasValuesChanged = useMemo(() => {
+    if (!initialValues) return true // If no initial values, allow save
 
-  const handleSave = async () => {
-    if (hasInventoryFeature && plotIds.length === 0) {
+    const amountChanged = amount !== initialValues.amount
+    const soldToChanged = soldTo.trim() !== initialValues.soldTo.trim()
+    const soldByChanged = soldBy.trim() !== initialValues.soldBy.trim()
+
+    const unitIdsChanged =
+      selectedSoldUnitIds.size !== initialValues.unitIds.size ||
+      Array.from(selectedSoldUnitIds).some(id => !initialValues.unitIds.has(id)) ||
+      Array.from(initialValues.unitIds).some(id => !selectedSoldUnitIds.has(id))
+
+    // Compare unit sold prices - normalize prices for comparison (convert to numbers)
+    let unitSoldPricesChanged = false
+
+    // Helper to normalize price strings for comparison
+    const normalizePrice = (priceStr: string): number => {
+      if (!priceStr || !priceStr.trim()) return 0
+      const num = Number(priceStr.replace(/,/g, ''))
+      return isNaN(num) ? 0 : num
+    }
+
+    // Check if any currently selected unit has different sold price than initial
+    for (const unitId of selectedSoldUnitIds) {
+      const currentPriceStr = unitSoldPrices.get(unitId) || ''
+      const initialPriceStr = initialValues.unitSoldPrices.get(unitId) || ''
+
+      // If unit was in initial values, compare normalized prices
+      if (initialValues.unitIds.has(unitId)) {
+        const currentPriceNum = normalizePrice(currentPriceStr)
+        const initialPriceNum = normalizePrice(initialPriceStr)
+        if (currentPriceNum !== initialPriceNum) {
+          unitSoldPricesChanged = true
+          break
+        }
+      } else {
+        // Unit was newly added - check if it has a non-zero price
+        // Empty or zero price means no change yet, but having a non-zero price means it's new
+        const currentPriceNum = normalizePrice(currentPriceStr)
+        if (currentPriceNum > 0) {
+          unitSoldPricesChanged = true
+          break
+        }
+      }
+    }
+
+    // Check if any initially selected unit was removed or has different sold price
+    if (!unitSoldPricesChanged) {
+      for (const unitId of initialValues.unitIds) {
+        const initialPriceStr = initialValues.unitSoldPrices.get(unitId) || ''
+        const currentPriceStr = unitSoldPrices.get(unitId) || ''
+
+        // If unit is no longer selected, it's a change
+        if (!selectedSoldUnitIds.has(unitId)) {
+          unitSoldPricesChanged = true
+          break
+        }
+
+        // If unit is still selected, compare normalized prices
+        const currentPriceNum = normalizePrice(currentPriceStr)
+        const initialPriceNum = normalizePrice(initialPriceStr)
+        if (currentPriceNum !== initialPriceNum) {
+          unitSoldPricesChanged = true
+          break
+        }
+      }
+    }
+
+    return amountChanged || soldToChanged || soldByChanged || unitIdsChanged || unitSoldPricesChanged
+  }, [initialValues, amount, soldTo, soldBy, selectedSoldUnitIds, unitSoldPrices])
+
+  const handleVerifyOtp = async (otpCode: string) => {
+    setIsOtpVerifying(true)
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/otp/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          plotIds: hasInventoryFeature ? Array.from(selectedSoldUnitIds) : [],
+          leadId: leadId,
+          otpCode
+        })
+      })
+      const result = await response.json()
+      if (result.success) {
+        setShowOtpModal(false)
+        await executeSave()
+      } else {
+        await Swal.fire({
+          title: 'Verification Failed',
+          text: result.message || 'Invalid or expired OTP',
+          icon: 'error',
+          didOpen: bringSwalToFront
+        })
+      }
+    } catch (error: any) {
       await Swal.fire({
+        title: 'Error',
+        text: 'Failed to verify OTP. Please try again.',
+        icon: 'error',
+        didOpen: bringSwalToFront
+      })
+    } finally {
+      setIsOtpVerifying(false)
+    }
+  }
+
+  const validateForm = (): boolean => {
+    if (hasInventoryFeature && plotIds.length === 0) {
+      Swal.fire({
         title: 'Unit Required',
         text: 'Please associate a unit with this deal before closing it as Won.',
         icon: 'warning',
         didOpen: bringSwalToFront
       })
-      return
+      return false
+    }
+
+    // Check for validation errors first
+    if (hasInventoryFeature && unitSoldPriceErrors.size > 0) {
+      const errorMessages: string[] = []
+      selectedSoldUnitIds.forEach(unitId => {
+        if (unitSoldPriceErrors.has(unitId)) {
+          const unit = unitDetails.find(u => u.id === unitId)
+          const unitNumber = unit?.unitNumber || unitId
+          const errorMsg = unitSoldPriceErrors.get(unitId)
+          errorMessages.push(`${unitNumber}: ${errorMsg}`)
+        }
+      })
+      Swal.fire({
+        title: 'Sold Price Validation Error!',
+        html: errorMessages.join('<br>'),
+        icon: 'warning',
+        didOpen: bringSwalToFront
+      })
+      return false
+    }
+
+    // Validate unit sold prices if inventory feature is enabled and units are selected
+    if (hasInventoryFeature && selectedSoldUnitIds.size > 0) {
+      const missingPrices: string[] = []
+      const invalidPrices: string[] = []
+
+      selectedSoldUnitIds.forEach(unitId => {
+        const unit = unitDetails.find(u => u.id === unitId)
+        const unitNumber = unit?.unitNumber || unitId
+        const priceStr = unitSoldPrices.get(unitId) || ''
+        const price = Number(priceStr)
+
+        if (!priceStr || priceStr.trim() === '') {
+          missingPrices.push(unitNumber)
+        } else if (isNaN(price) || price <= 0) {
+          invalidPrices.push(unitNumber)
+        } else if (!isDealValueWithinLimit(priceStr)) {
+          invalidPrices.push(unitNumber)
+        }
+      })
+
+      if (missingPrices.length > 0 || invalidPrices.length > 0) {
+        let errorMsg = ''
+        if (missingPrices.length > 0) {
+          errorMsg += `Please enter sold price for: ${missingPrices.join(', ')}\n`
+        }
+        if (invalidPrices.length > 0) {
+          errorMsg += `Invalid price for: ${invalidPrices.join(', ')}`
+        }
+        Swal.fire({
+          title: 'Unit Prices Required!',
+          html: errorMsg.replace(/\n/g, '<br>'),
+          icon: 'warning',
+          didOpen: bringSwalToFront
+        })
+        return false
+      }
     }
 
     if (!amount || isNaN(Number(amount)) || Number(amount) <= 0) {
-      await Swal.fire({
+      Swal.fire({
         title: 'Invalid Amount!',
         text: 'Please enter a valid amount greater than 0.',
         icon: 'warning',
         didOpen: bringSwalToFront
       })
-      return
+      return false
     }
 
     if (!isDealValueWithinLimit(amount)) {
-      await Swal.fire({
+      Swal.fire({
         title: 'Amount Too Large',
         text: `Please keep the amount within ${DEAL_VALUE_DIGIT_LIMIT} digits before the decimal point.`,
         icon: 'warning',
         didOpen: bringSwalToFront
       })
-      return
+      return false
     }
 
     const isAlphaOnly = (value: string) => /^[A-Za-z\s]+$/.test(value)
 
     if (hasInventoryFeature && selectedSoldUnitIds.size === 0) {
-      await Swal.fire({
+      Swal.fire({
         title: 'Select Units to Sell',
         text: 'Please select at least one unit to mark as sold or release the deal instead.',
         icon: 'warning',
         didOpen: bringSwalToFront
       })
-      return
+      return false
     }
 
     if (hasInventoryFeature && !soldTo.trim()) {
-      await Swal.fire({
+      Swal.fire({
         title: 'Sold To Required!',
         text: 'Please enter who the unit is sold to.',
         icon: 'warning',
         didOpen: bringSwalToFront
       })
-      return
+      return false
     }
 
     if (hasInventoryFeature && !isAlphaOnly(soldTo.trim())) {
-      await Swal.fire({
+      Swal.fire({
         title: 'Letters Only',
         text: 'Sold To should contain letters only.',
         icon: 'warning',
         didOpen: bringSwalToFront
       })
-      return
+      return false
     }
 
     if (hasInventoryFeature && !soldBy.trim()) {
-      await Swal.fire({
+      Swal.fire({
         title: 'Sold By Required!',
         text: 'Please enter who sold this unit.',
         icon: 'warning',
         didOpen: bringSwalToFront
       })
-      return
+      return false
     }
 
     if (hasInventoryFeature && !isAlphaOnly(soldBy.trim())) {
-      await Swal.fire({
+      Swal.fire({
         title: 'Letters Only',
         text: 'Sold By should contain letters only.',
         icon: 'warning',
         didOpen: bringSwalToFront
       })
-      return
+      return false
     }
 
     if (hasInventoryFeature && !isUserInOrg(soldBy)) {
-      await Swal.fire({
+      Swal.fire({
         title: 'Unknown Team Member',
         text: 'Please select an agent from your organization.',
         icon: 'warning',
         didOpen: bringSwalToFront
       })
       setIsSoldByValid(false)
-      return
+      return false
     }
+
+    return true
+  }
+
+  const handleSave = async () => {
+    if (!validateForm()) return
+
+    // Trigger OTP for marking as Sold
+    try {
+      setIsSaving(true)
+      const response = await fetch(`${API_BASE_URL}/api/otp/generate`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          userId: profile?.id,
+          plotIds: hasInventoryFeature ? Array.from(selectedSoldUnitIds) : [],
+          leadId: leadId,
+          action: 'sold'
+        })
+      })
+      const result = await response.json()
+      if (result.success) {
+        setShowOtpModal(true)
+      } else {
+        throw new Error(result.message || 'Failed to generate OTP')
+      }
+    } catch (error: any) {
+      Swal.fire({
+        title: 'Error',
+        text: error.message || 'Failed to start OTP verification',
+        icon: 'error',
+        didOpen: bringSwalToFront
+      })
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  const executeSave = async () => {
+    if (!profile) return
 
     setIsSaving(true)
     try {
@@ -382,7 +815,88 @@ export default function DealClosedWonModal({
 
       const oldStage = currentLead?.deal_stage || 'Not Set'
 
-      if (hasInventoryFeature && plotIds.length > 0) {
+      // Get current user session
+      const savedSession = localStorage.getItem('user_session')
+
+      // Get current user ID for sale creation
+      let userId = ''
+      if (savedSession) {
+        try {
+          const parsed = JSON.parse(savedSession) as { user_id: string }
+          if (parsed.user_id) {
+            userId = parsed.user_id
+          }
+        } catch (e) {
+          console.error('Error parsing user session:', e)
+        }
+      }
+
+      if (!userId) {
+        throw new Error('User ID not found')
+      }
+
+      // Get latest quotation ID if exists
+      let quotationId: string | null = null
+      try {
+        const latestQuotation = await QuotationService.getLatestQuotation(leadId)
+        if (latestQuotation) {
+          quotationId = latestQuotation.id
+        }
+      } catch (quotationError) {
+        console.error('Error fetching latest quotation:', quotationError)
+        // Continue without quotation reference
+      }
+
+      // Create sale using SaleService (if inventory feature is enabled and units are selected)
+      let saleCreated = false
+      if (hasInventoryFeature && soldUnitIds.length > 0) {
+        try {
+          // Prepare sale items from unit sold prices
+          const saleItems = soldUnitIds.map(unitId => {
+            const priceStr = unitSoldPrices.get(unitId) || ''
+            const price = Number(priceStr)
+            if (isNaN(price) || price <= 0) {
+              throw new Error(`Invalid sold price for unit ${unitId}`)
+            }
+            return {
+              plot_id: unitId,
+              sold_price: price
+            }
+          })
+
+          // Create sale - this will also update plots and lead.deal_value
+          if (!profile) {
+            throw new Error('User profile not found')
+          }
+
+          const sale = await SaleService.createSale({
+            lead_id: leadId,
+            quotation_id: quotationId,
+            items: saleItems,
+            sold_to: soldTo.trim(),
+            sold_by: soldBy.trim(),
+            created_by: userId,
+            total_amount: Number(amount)
+          }, profile)
+
+          // Update amount to match calculated total from sale
+          setAmount(String(sale.total_amount))
+          saleCreated = true
+        } catch (saleError) {
+          console.error('Error creating sale:', saleError)
+          await Swal.fire({
+            title: 'Error Creating Sale!',
+            text: saleError instanceof Error ? saleError.message : 'Failed to create sale. Please try again.',
+            icon: 'error',
+            didOpen: bringSwalToFront
+          })
+          setIsSaving(false)
+          return
+        }
+      }
+
+      // For non-inventory mode or if sale wasn't created, update plots manually (old flow)
+      if (hasInventoryFeature && plotIds.length > 0 && !saleCreated) {
         const { data: latestUnits, error: latestUnitsError } = await supabase
           .from('plots')
           .select('id, plot_number, status')
@@ -408,11 +922,29 @@ export default function DealClosedWonModal({
           return
         }
 
+        // Check for pending release requests
+        const pendingRequests = await unitReleaseRequestService.checkPendingReleaseRequests(soldUnitIds)
+        if (pendingRequests.size > 0) {
+          const affectedUnits = Array.from(pendingRequests.values())
+            .map(req => `${req.plot_number} (${req.reason})`)
+            .join('<br>')
+          await Swal.fire({
+            title: 'Cannot Sell Units',
+            html: `The following units have pending release requests and cannot be sold:<br>${affectedUnits}<br><br>Please wait for the release request to be processed.`,
+            icon: 'warning',
+            didOpen: bringSwalToFront
+          })
+          setIsSaving(false)
+          return
+        }
+
         // Update units using ProjectService to ensure timeline events are created
         if (!profile) {
           throw new Error('User profile not found')
         }
 
+        // Note: SaleService already updated plots, so we skip this if sale was created
+        // This block only runs for non-inventory mode or if sale creation was skipped
         await Promise.all(
           soldUnitIds.map(unitId =>
             ProjectService.updatePlot(
@@ -423,7 +955,8 @@ export default function DealClosedWonModal({
                 sold_by: soldBy.trim(),
                 hold_by: null,
                 hold_valid_till: null,
-                price: Number(amount)
+                price: Number(amount),
+                exclude_lead_id: leadId
               },
               profile
             )
@@ -452,11 +985,16 @@ export default function DealClosedWonModal({
 
       const primaryUnitId = hasInventoryFeature ? soldUnitIds[0] || null : null
 
+      // Update lead (SaleService already updated deal_value if sale was created)
+      const finalDealValue = hasInventoryFeature && soldUnitIds.length > 0 && unitSoldPrices.size > 0
+        ? Number(amount) // This should match sale.total_amount
+        : Number(amount)
+
       const { error } = await supabase
         .from('leads')
         .update({
           deal_stage: 'Closed Won',
-          deal_value: Number(amount),
+          deal_value: finalDealValue,
           deal_end_date: nowIso.split('T')[0],
           plot_id: hasInventoryFeature ? primaryUnitId : null,
           primary_plot_id: hasInventoryFeature ? primaryUnitId : null,
@@ -474,7 +1012,6 @@ export default function DealClosedWonModal({
         : []
 
       // Get current user info for timeline event
-      const savedSession = localStorage.getItem('user_session')
       let userName = 'Unknown User'
       if (savedSession) {
         try {
@@ -497,12 +1034,24 @@ export default function DealClosedWonModal({
         const soldUnitsDescription =
           hasInventoryFeature && soldUnitsList.length > 0
             ? `${soldUnitsList.length === 1 ? 'Unit' : 'Units'} ${soldUnitsList
-                .map(unit => unit.unitNumber)
-                .join(', ')} sold to ${soldTo.trim()}.`
+              .map(unit => {
+                // Format: Unit A-1 (Project Name, Section Name) or Unit A-1 (Project Name)
+                if (unit.sectionName) {
+                  return `${unit.unitNumber} (${unit.projectName}, ${unit.sectionName})`
+                }
+                return `${unit.unitNumber} (${unit.projectName})`
+              })
+              .join(', ')} sold to ${soldTo.trim()}.`
             : ''
         const releasedUnitsDescription =
           hasInventoryFeature && releasedUnitsList.length > 0
-            ? ` Released units: ${releasedUnitsList.map(unit => unit.unitNumber).join(', ')}.`
+            ? ` Released units: ${releasedUnitsList.map(unit => {
+              // Format: Unit A-1 (Project Name, Section Name) or Unit A-1 (Project Name)
+              if (unit.sectionName) {
+                return `${unit.unitNumber} (${unit.projectName}, ${unit.sectionName})`
+              }
+              return `${unit.unitNumber} (${unit.projectName})`
+            }).join(', ')}.`
             : ''
 
         const eventId = await timelineService.createTimelineEvent({
@@ -521,20 +1070,20 @@ export default function DealClosedWonModal({
             sold_units:
               hasInventoryFeature && soldUnitsList.length > 0
                 ? soldUnitsList.map(unit => ({
-                    id: unit.id,
-                    unit_number: unit.unitNumber,
-                    project_name: unit.projectName,
-                    section_name: unit.sectionName
-                  }))
+                  id: unit.id,
+                  unit_number: unit.unitNumber,
+                  project_name: unit.projectName,
+                  section_name: unit.sectionName
+                }))
                 : undefined,
             released_units:
               hasInventoryFeature && releasedUnitsList.length > 0
                 ? releasedUnitsList.map(unit => ({
-                    id: unit.id,
-                    unit_number: unit.unitNumber,
-                    project_name: unit.projectName,
-                    section_name: unit.sectionName
-                  }))
+                  id: unit.id,
+                  unit_number: unit.unitNumber,
+                  project_name: unit.projectName,
+                  section_name: unit.sectionName
+                }))
                 : undefined,
             sold_to: hasInventoryFeature ? soldTo.trim() : undefined,
             sold_by: hasInventoryFeature ? soldBy.trim() : undefined
@@ -556,10 +1105,22 @@ export default function DealClosedWonModal({
               content: [
                 `Deal closed successfully with final amount of ₹${Number(amount).toLocaleString('en-IN')}.`,
                 hasInventoryFeature && soldUnitsList.length > 0
-                  ? `Sold Units: ${soldUnitsList.map(unit => unit.unitNumber).join(', ')}`
+                  ? `Sold Units: ${soldUnitsList.map(unit => {
+                    // Format: Unit A-1 (Project Name, Section Name) or Unit A-1 (Project Name)
+                    if (unit.sectionName) {
+                      return `${unit.unitNumber} (${unit.projectName}, ${unit.sectionName})`
+                    }
+                    return `${unit.unitNumber} (${unit.projectName})`
+                  }).join(', ')}`
                   : null,
                 hasInventoryFeature && releasedUnitsList.length > 0
-                  ? `Released Units: ${releasedUnitsList.map(unit => unit.unitNumber).join(', ')}`
+                  ? `Released Units: ${releasedUnitsList.map(unit => {
+                    // Format: Unit A-1 (Project Name, Section Name) or Unit A-1 (Project Name)
+                    if (unit.sectionName) {
+                      return `${unit.unitNumber} (${unit.projectName}, ${unit.sectionName})`
+                    }
+                    return `${unit.unitNumber} (${unit.projectName})`
+                  }).join(', ')}`
                   : null,
                 hasInventoryFeature ? `Sold To: ${soldTo.trim()}` : null,
                 hasInventoryFeature ? `Sold By: ${soldBy.trim()}` : null
@@ -702,12 +1263,7 @@ export default function DealClosedWonModal({
     }
 
     if (isLoadingDetails) {
-      return (
-        <div className="flex items-center justify-center py-4 text-neutral-500">
-          <i className="fas fa-spinner fa-spin mr-2" />
-          Loading unit details...
-        </div>
-      )
+      return <Loader embedded />
     }
 
     if (!plotIds.length || unitDetails.length === 0) {
@@ -738,25 +1294,63 @@ export default function DealClosedWonModal({
                       <span className="font-medium text-neutral-900">Section:</span> {unit.sectionName}
                     </p>
                   )}
-                  {unit.holdBy && (
+                  {unit.holdBy && profile?.role !== 'agent' && (
                     <p>
-                      <span className="font-medium text-neutral-900">Previously Held By:</span> {unit.holdBy}
+                      <span className="font-medium text-neutral-900">Previously Held By:</span> {getFormattedHoldBy(unit.holdBy)}
                     </p>
                   )}
                   <p>
                     <span className="font-medium text-neutral-900">Status:</span> {unit.status}
                   </p>
                 </div>
-                <div className="flex items-center gap-2">
-                  <input
-                    type="checkbox"
-                    checked={isSelected}
-                    onChange={() => handleSoldUnitToggle(unit.id)}
-                    className="w-4 h-4 text-primary border-primary rounded focus:ring-primary cursor-pointer"
-                  />
-                  <div className="text-sm text-neutral-800 font-medium">
-                    {isSelected ? 'Mark as Sold' : 'Release this Unit'}
+                <div className="flex flex-col gap-2">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={isSelected}
+                      onChange={() => handleSoldUnitToggle(unit.id)}
+                      className="w-4 h-4 text-primary border-primary rounded focus:ring-primary cursor-pointer"
+                    />
+                    <div className="text-sm text-neutral-800 font-medium">
+                      {isSelected ? 'Mark as Sold' : 'Release this Unit'}
+                    </div>
                   </div>
+                  {isSelected && (
+                    <div className="flex items-center gap-1 mt-2">
+                      <div className="flex-1 space-y-1">
+                        <div className="flex items-center gap-1">
+                          <span className="text-xs text-neutral-600 font-medium">Sold Price: ₹</span>
+                          <NumberInput
+                            value={unitSoldPrices.get(unit.id) || ''}
+                            onChange={(e) => handleUnitSoldPriceChange(unit.id, e.target.value)}
+                            onBlur={(e) => {
+                              // Validate on blur to ensure errors are shown even if user didn't type
+                              const error = validateUnitSoldPrice(e.target.value)
+                              const newErrors = new Map(unitSoldPriceErrors)
+                              if (error) {
+                                newErrors.set(unit.id, error)
+                              } else {
+                                newErrors.delete(unit.id)
+                              }
+                              setUnitSoldPriceErrors(newErrors)
+                            }}
+                            placeholder="Enter price"
+                            className={`flex-1 px-2 py-1 text-xs border rounded focus:ring-1 focus:ring-primary focus:outline-none ${unitSoldPriceErrors.has(unit.id)
+                              ? 'border-error focus:border-error focus:ring-error'
+                              : 'border-primary/30 focus:border-primary'
+                              }`}
+                            min="0"
+                            step="0.01"
+                          />
+                        </div>
+                        {unitSoldPriceErrors.has(unit.id) && (
+                          <p className="text-xs text-error ml-4">
+                            {unitSoldPriceErrors.get(unit.id)}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                  )}
                 </div>
               </div>
               {!isSelected && (
@@ -812,7 +1406,7 @@ export default function DealClosedWonModal({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Sold To */}
                 <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">Sold To *</label>
+                  <label className="block text-sm font-medium text-neutral-700 mb-2">Sold To <span className="text-error">*</span></label>
                   <div className="relative">
                     <input
                       type="text"
@@ -842,7 +1436,12 @@ export default function DealClosedWonModal({
 
           {/* Amount Field */}
           <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">Final Amount *</label>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Final Amount <span className="text-error">*</span>
+              {hasInventoryFeature && selectedSoldUnitIds.size > 0 && (
+                <span className="ml-2 text-xs text-neutral-500">(Calculated from unit sold prices, can be adjusted)</span>
+              )}
+            </label>
             <div className="relative">
               <div className="absolute left-3 top-1/2 transform -translate-y-1/2 pointer-events-none">
                 <i className="fas fa-indian-rupee-sign text-neutral-500"></i>
@@ -860,7 +1459,9 @@ export default function DealClosedWonModal({
               </div>
             </div>
             <p className="mt-1 text-xs text-neutral-500">
-              Enter the final deal amount (max {DEAL_VALUE_DIGIT_LIMIT} digits before the decimal)
+              {hasInventoryFeature && selectedSoldUnitIds.size > 0
+                ? 'Total is calculated from units but can be adjusted for taxes or fees'
+                : `Enter the final deal amount (max ${DEAL_VALUE_DIGIT_LIMIT} digits before the decimal)`}
             </p>
           </div>
 
@@ -913,6 +1514,16 @@ export default function DealClosedWonModal({
           </button>
         </div>
       </div>
+      {showOtpModal && (
+        <OtpVerificationModal
+          isOpen={showOtpModal}
+          onClose={() => setShowOtpModal(false)}
+          onVerify={handleVerifyOtp}
+          onResend={() => handleSave()}
+          loading={isOtpVerifying}
+          action="sold"
+        />
+      )}
     </div>
   )
 }
@@ -965,9 +1576,8 @@ function OrgUserInput({
           placeholder={placeholder}
           disabled={disabled}
           autoComplete="off"
-          className={`w-full px-4 py-2 border-2 rounded-lg focus:ring-2 ${
-            error ? 'border-error focus:ring-error' : 'border-primary focus:ring-primary'
-          }`}
+          className={`w-full px-4 py-2 border-2 rounded-lg focus:ring-2 ${error ? 'border-error focus:ring-error' : 'border-primary focus:ring-primary'
+            }`}
         />
         {isOpen && filtered.length > 0 && (
           <div className="absolute z-50 mt-1 w-full rounded-lg border border-neutral-200 bg-white shadow-lg max-h-40 overflow-auto">

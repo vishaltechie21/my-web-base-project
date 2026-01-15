@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { HrmsDashboardService, type AgentDashboardData } from '../../../services/hrmsDashboardService'
+import Loader from '../../../components/Loader'
 
 function SectionWrapper({ title, icon, children }: { title: string; icon: string; children: ReactNode }) {
   return (
@@ -58,16 +59,7 @@ export default function AgentDashboard() {
   }, [data])
 
   if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="p-12 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-          </div>
-          <p className="text-neutral-600 text-lg">Loading employees...</p>
-        </div>
-      </div>
-    )
+    return <Loader />
   }
 
   if (!data) {
@@ -288,13 +280,13 @@ export default function AgentDashboard() {
               <div 
                 key={doc.id} 
                 className="bg-white p-4 rounded-lg border flex items-center justify-between cursor-pointer hover:shadow-md transition-shadow"
-                onClick={() => navigate('/hrms/documents')}
+                onClick={() => navigate('/hrms/ManageDocuments')}
                 role="button"
                 tabIndex={0}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault()
-                    navigate('/hrms/documents')
+                    navigate('/hrms/ManageDocuments')
                   }
                 }}
               >
@@ -338,8 +330,19 @@ export default function AgentDashboard() {
                   }
                 }}
               >
-                <div className="flex-1">
-                  <p className="font-semibold text-neutral-900">{task.title}</p>
+                <div className="flex-1 min-w-0">
+                  <p 
+                    className="font-semibold text-neutral-900 truncate cursor-help" 
+                    title={task.title}
+                    style={{
+                      maxWidth: '100%',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                      whiteSpace: 'nowrap'
+                    }}
+                  >
+                    {task.title}
+                  </p>
                   <p className="text-sm text-neutral-500 capitalize">Status: {task.status}</p>
                 </div>
                 <div className="mt-3 sm:mt-0 text-right">

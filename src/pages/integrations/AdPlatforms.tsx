@@ -6,9 +6,12 @@ import { googleAdsAPI } from '../../lib/google-ads-api';
 import { metaAdsAPI } from '../../lib/meta-ads-api';
 import { linkedinAdsAPI } from '../../lib/linkedin-ads-api';
 import { xAdsAPI } from '../../lib/x-ads-api';
-import { SiGoogleads } from 'react-icons/si';
+import React from 'react';
+import Swal from 'sweetalert2';
 import RuleSelectionModal from '../../components/integrations/RuleSelectionModal';
+import PlatformConfigModal from '../../components/integrations/PlatformConfigModal';
 import { sendAdPlatformSyncNotification } from '../../utils/notifications';
+import { API_BASE_URL } from '../../api';
 
 interface AdAccount {
   id: string;
@@ -21,10 +24,24 @@ interface AdAccount {
   created_at: string;
 }
 
+interface HousingConfig {
+  id: string;
+  organization_id: string;
+  platform_name: string;
+  platform_url: string;
+  encryption_key: string;
+  profile_id: string;
+  rule_id: string | null;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
 export default function AdPlatforms() {
   const { data: user, loading: profileLoading } = useProfile();
   const navigate = useNavigate();
   const [adAccounts, setAdAccounts] = useState<AdAccount[]>([]);
+  const [housingConfigs, setHousingConfigs] = useState<HousingConfig[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isLinking, setIsLinking] = useState(false);
@@ -35,11 +52,17 @@ export default function AdPlatforms() {
     icon: string;
     handler: () => void;
   } | null>(null);
+  const [showHousingModal, setShowHousingModal] = useState(false);
+  const [show99acresModal, setShow99acresModal] = useState(false);
+  const [showNoBrokerModal, setShowNoBrokerModal] = useState(false);
+  const [showMagicBricksModal, setShowMagicBricksModal] = useState(false);
+  const [editingHousingConfig, setEditingHousingConfig] = useState<HousingConfig | null>(null);
 
-  // Load ad accounts
+  // Load ad accounts and housing configs
   useEffect(() => {
     if (user?.id) {
       loadAdAccounts();
+      loadHousingConfigs();
     }
   }, [user?.id]);
 
@@ -60,11 +83,185 @@ export default function AdPlatforms() {
     }
   };
 
+  const loadHousingConfigs = async () => {
+    try {
+      const organizationId = user?.role === 'organization' ? user.id : user?.organization_id;
+      if (!organizationId) return;
+
+      const { data, error } = await supabase
+        .from('housing_configs')
+        .select('*')
+        .eq('organization_id', organizationId)
+        .order('created_at', { ascending: false });
+
+      if (error) throw error;
+      setHousingConfigs(data || []);
+    } catch (err) {
+      console.error('Failed to load housing configs:', err);
+    }
+  };
+
+  const handleDeleteAccount = async (account: AdAccount) => {
+    const result = await Swal.fire({
+      title: 'Delete Account?',
+      text: `Are you sure you want to delete ${account.account_name}? This action cannot be undone and will stop syncing leads from this account.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#dc2626',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: 'Yes, delete it',
+      cancelButtonText: 'Cancel',
+    });
+
+    if (result.isConfirmed) {
+      try {
+        const { error } = await supabase
+          .from('ad_accounts')
+          .delete()
+          .eq('id', account.id);
+
+        if (error) throw error;
+
+        await Swal.fire({
+          title: 'Deleted!',
+          text: `${account.account_name} has been deleted.`,
+          icon: 'success',
+          confirmButtonColor: '#2d65bc',
+        });
+
+        loadAdAccounts();
+      } catch (err) {
+        console.error('Error deleting account:', err);
+        await Swal.fire({
+          title: 'Error',
+          text: err instanceof Error ? err.message : 'Failed to delete account',
+          icon: 'error',
+          confirmButtonColor: '#2d65bc',
+        });
+      }
+    }
+  };
+
+  const handleSyncAccount = async (account: AdAccount) => {
+    try {
+      // Show loading
+      Swal.fire({
+        title: 'Syncing...',
+        text: `Fetching leads from ${account.platform === 'google_ads' ? 'Google Ads' : 'Meta Ads'} account`,
+        allowOutsideClick: false,
+        didOpen: () => {
+          Swal.showLoading();
+        },
+      });
+
+      // Get access token from database
+      const { data: accountData, error: fetchError } = await supabase
+        .from('ad_accounts')
+        .select('access_token, refresh_token')
+        .eq('id', account.id)
+        .single();
+
+      if (fetchError || !accountData?.access_token) {
+        throw new Error('Access token not found. Please reconnect the account.');
+      }
+
+      // Call backend to sync leads
+      const endpoint = account.platform === 'google_ads'
+        ? `${API_BASE_URL}/api/google-ads/fetch-leads`
+        : `${API_BASE_URL}/api/facebook-leadads/fetch-leads`;
+
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          accessToken: accountData.access_token,
+          accountId: account.account_id,
+          customerId: account.account_id, // For Google Ads
+          userId: user?.id
+        }),
+      });
+
+      if (!response.ok) {
+        const error = await response.json();
+        throw new Error(error.error || 'Failed to sync account');
+      }
+
+      const result = await response.json();
+
+      // Update last sync time
+      await supabase
+        .from('ad_accounts')
+        .update({ last_sync_at: new Date().toISOString() })
+        .eq('id', account.id);
+
+      await Swal.fire({
+        title: 'Sync Complete!',
+        text: `Successfully synced ${result.count || 0} leads from ${account.account_name}`,
+        icon: 'success',
+        confirmButtonColor: '#2d65bc',
+      });
+
+      loadAdAccounts();
+    } catch (err) {
+      console.error('Error syncing account:', err);
+      await Swal.fire({
+        title: 'Sync Failed',
+        text: err instanceof Error ? err.message : 'Failed to sync account',
+        icon: 'error',
+        confirmButtonColor: '#2d65bc',
+      });
+    }
+  };
+
+  const handleDeleteHousingConfig = async (config: HousingConfig) => {
+    const result = await Swal.fire({
+      title: 'Delete Configuration?',
+      text: `Are you sure you want to delete the ${config.platform_name} configuration? This action cannot be undone.`,
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#dc2626',
+      cancelButtonColor: '#6b7280',
+      confirmButtonText: 'Yes, delete it',
+      cancelButtonText: 'Cancel',
+    });
+
+    if (result.isConfirmed) {
+      try {
+        const { error } = await supabase
+          .from('housing_configs')
+          .delete()
+          .eq('id', config.id);
+
+        if (error) throw error;
+
+        await Swal.fire({
+          title: 'Deleted!',
+          text: `${config.platform_name} configuration has been deleted.`,
+          icon: 'success',
+          confirmButtonColor: '#2d65bc',
+        });
+
+        // Reload configs
+        loadHousingConfigs();
+      } catch (err) {
+        console.error('Error deleting housing config:', err);
+        await Swal.fire({
+          title: 'Error',
+          text: err instanceof Error ? err.message : 'Failed to delete configuration',
+          icon: 'error',
+          confirmButtonColor: '#2d65bc',
+        });
+      }
+    }
+  };
+
   // Platform connection handlers
   const handleLinkGoogleAds = () => {
     setSelectedPlatform({
       name: 'Google Ads',
-      icon: 'SiGoogleads',
+      icon: 'google-ads-logo',
       handler: async () => {
         setIsLinking(true);
         setLinkingPlatform('google_ads');
@@ -90,18 +287,24 @@ export default function AdPlatforms() {
   const handleLinkMetaAds = () => {
     setSelectedPlatform({
       name: 'Meta Ads',
-      icon: 'fab fa-meta',
+      icon: 'meta-ads-logo',
       handler: async () => {
         setIsLinking(true);
         setLinkingPlatform('meta_ads');
         setError(null);
 
         try {
-          if (!import.meta.env.VITE_META_ADS_APP_ID) {
+          if (!import.meta.env.VITE_META_ADS_CLIENT_ID) {
             throw new Error('Meta Ads API is not configured. Please contact your administrator.');
           }
 
-          const authUrl = metaAdsAPI.generateAuthUrl();
+          // ✅ Pass organization_id to backend OAuth flow
+          const organizationId = user?.role === 'organization' ? user.id : user?.organization_id;
+          if (!organizationId) {
+            throw new Error('Organization ID not found');
+          }
+
+          const authUrl = metaAdsAPI.generateAuthUrl(organizationId);
           window.location.href = authUrl;
         } catch (err) {
           setError(err instanceof Error ? err.message : 'Failed to initiate Meta Ads connection');
@@ -225,13 +428,13 @@ export default function AdPlatforms() {
       {/* Available Ad Platforms */}
       <div className="mb-8">
         <h2 className="text-2xl font-semibold text-neutral-900 mb-6">Available Ad Platforms</h2>
-        
+
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
           {/* Google Ads */}
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
-              <div className="w-16 h-16 bg-blue-600 rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                <SiGoogleads className="text-white text-2xl" />
+              <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-transparent">
+                <img src="/google-ads-logo.png" alt="Google Ads" className="w-full h-full object-contain rounded-xl p-1" />
               </div>
               <div className="flex-1">
                 <h3 className="text-xl font-semibold text-neutral-900 mb-1">Google Ads</h3>
@@ -250,16 +453,12 @@ export default function AdPlatforms() {
                 <i className="fas fa-check-circle text-success mr-2"></i>
                 <span className="text-sm text-neutral-700">Campaign performance data</span>
               </div>
-              <div className="flex items-center">
-                <i className="fas fa-check-circle text-success mr-2"></i>
-                <span className="text-sm text-neutral-700">Keyword tracking & analytics</span>
-              </div>
             </div>
 
             <button
               onClick={handleLinkGoogleAds}
               disabled={isLinking && linkingPlatform === 'google_ads'}
-              className="w-full bg-blue-600 text-white px-4 py-3 rounded-lg hover:bg-blue-700 transition-colors duration-200 font-medium flex items-center justify-center disabled:opacity-50"
+              className="w-full bg-primary text-white px-4 py-3 rounded-lg hover:bg-primary-dark transition-colors duration-200 font-medium flex items-center justify-center disabled:opacity-50"
             >
               <i className="fas fa-link mr-2"></i>
               {isLinking && linkingPlatform === 'google_ads' ? 'Connecting...' : 'Connect Google Ads'}
@@ -269,8 +468,8 @@ export default function AdPlatforms() {
           {/* Meta Ads */}
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
-              <div className="w-16 h-16 bg-facebook rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                <i className="fab fa-meta text-white text-2xl"></i>
+              <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-transparent">
+                <img src="/meta-ads-logo.png" alt="Meta Ads" className="w-full h-full object-contain rounded-xl p-1" />
               </div>
               <div className="flex-1">
                 <h3 className="text-xl font-semibold text-neutral-900 mb-1">Meta Ads</h3>
@@ -298,10 +497,162 @@ export default function AdPlatforms() {
             <button
               onClick={handleLinkMetaAds}
               disabled={isLinking && linkingPlatform === 'meta_ads'}
-              className="w-full bg-facebook text-white px-4 py-3 rounded-lg hover:bg-facebook-dark transition-colors duration-200 font-medium flex items-center justify-center disabled:opacity-50"
+              className="w-full bg-primary text-white px-4 py-3 rounded-lg hover:bg-primary-dark transition-colors duration-200 font-medium flex items-center justify-center disabled:opacity-50"
             >
               <i className="fas fa-link mr-2"></i>
               {isLinking && linkingPlatform === 'meta_ads' ? 'Connecting...' : 'Connect Meta Ads'}
+            </button>
+          </div>
+
+          {/* Housing.com */}
+          <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
+            <div className="flex items-start mb-4">
+              <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-transparent">
+                <img src="/housing-logo.png" alt="Housing.com" className="w-full h-full object-contain rounded-xl" />
+              </div>
+              <div className="flex-1">
+                <h3 className="text-xl font-semibold text-neutral-900 mb-1">Housing.com</h3>
+                <p className="text-neutral-600 text-sm">
+                  Import leads from Housing.com platform
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3 mb-6">
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Property inquiry leads</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Property listing data</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Customer contact information</span>
+              </div>
+            </div>
+
+            <button
+              onClick={() => setShowHousingModal(true)}
+              className="w-full bg-primary text-white px-4 py-3 rounded-lg hover:bg-primary-dark transition-colors duration-200 font-medium flex items-center justify-center"
+            >
+              <i className="fas fa-link mr-2"></i>
+              Connect Housing.com
+            </button>
+          </div>
+
+          {/* 99acres */}
+          <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
+            <div className="flex items-start mb-4">
+              <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-transparent">
+                <img src="/99acres-logo.png" alt="99acres" className="w-full h-full object-contain rounded-xl" />
+              </div>
+              <div className="flex-1">
+                <h3 className="text-xl font-semibold text-neutral-900 mb-1">99acres</h3>
+                <p className="text-neutral-600 text-sm">
+                  Import leads from 99acres platform
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3 mb-6">
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Property inquiry leads</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Property listing data</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Customer contact information</span>
+              </div>
+            </div>
+
+            <button
+              onClick={() => setShow99acresModal(true)}
+              className="w-full bg-primary text-white px-4 py-3 rounded-lg hover:bg-primary-dark transition-colors duration-200 font-medium flex items-center justify-center"
+            >
+              <i className="fas fa-link mr-2"></i>
+              Connect 99acres
+            </button>
+          </div>
+
+          {/* NoBroker */}
+          <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
+            <div className="flex items-start mb-4">
+              <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-transparent">
+                <img src="/nobroker-logo.png" alt="NoBroker" className="w-full h-full object-contain rounded-xl p-1" />
+              </div>
+              <div className="flex-1">
+                <h3 className="text-xl font-semibold text-neutral-900 mb-1">NoBroker</h3>
+                <p className="text-neutral-600 text-sm">
+                  Import leads from NoBroker platform
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3 mb-6">
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Property inquiry leads</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Property listing data</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Customer contact information</span>
+              </div>
+            </div>
+
+            <button
+              disabled
+              className="w-full bg-neutral-300 text-neutral-500 px-4 py-3 rounded-lg cursor-not-allowed font-medium flex items-center justify-center"
+            >
+              <i className="fas fa-clock mr-2"></i>
+              Coming Soon
+            </button>
+          </div>
+
+          {/* MagicBricks */}
+          <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
+            <div className="flex items-start mb-4">
+              <div className="w-16 h-16 rounded-xl flex items-center justify-center mr-4 shadow-lg bg-transparent">
+                <img src="/magicbricks-logo.png" alt="MagicBricks" className="w-full h-full object-contain rounded-xl p-1" />
+              </div>
+              <div className="flex-1">
+                <h3 className="text-xl font-semibold text-neutral-900 mb-1">MagicBricks</h3>
+                <p className="text-neutral-600 text-sm">
+                  Import leads from MagicBricks platform
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-3 mb-6">
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Property inquiry leads</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Property listing data</span>
+              </div>
+              <div className="flex items-center">
+                <i className="fas fa-check-circle text-success mr-2"></i>
+                <span className="text-sm text-neutral-700">Customer contact information</span>
+              </div>
+            </div>
+
+            <button
+              disabled
+              className="w-full bg-neutral-300 text-neutral-500 px-4 py-3 rounded-lg cursor-not-allowed font-medium flex items-center justify-center"
+            >
+              <i className="fas fa-clock mr-2"></i>
+              Coming Soon
             </button>
           </div>
 
@@ -327,10 +678,6 @@ export default function AdPlatforms() {
               <div className="flex items-center">
                 <i className="fas fa-clock text-neutral-400 mr-2"></i>
                 <span className="text-sm text-neutral-500">Campaign performance data</span>
-              </div>
-              <div className="flex items-center">
-                <i className="fas fa-clock text-neutral-400 mr-2"></i>
-                <span className="text-sm text-neutral-500">Professional audience insights</span>
               </div>
             </div>
 
@@ -384,10 +731,10 @@ export default function AdPlatforms() {
       </div>
 
       {/* Connected Accounts */}
-      {adAccounts.length > 0 && (
+      {(adAccounts.length > 0 || housingConfigs.length > 0) && (
         <div className="mb-8">
           <h2 className="text-2xl font-semibold text-neutral-900 mb-6">Connected Accounts</h2>
-          
+
           <div className="bg-white border border-neutral-200 rounded-lg shadow-sm">
             <div className="overflow-x-auto">
               <table className="min-w-full divide-y divide-neutral-200">
@@ -397,7 +744,7 @@ export default function AdPlatforms() {
                       Platform
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                      Account Name
+                      Account Name / Profile
                     </th>
                     <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
                       Status
@@ -405,17 +752,21 @@ export default function AdPlatforms() {
                     <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
                       Last Sync
                     </th>
+                    <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                      Actions
+                    </th>
                   </tr>
                 </thead>
                 <tbody className="bg-white divide-y divide-neutral-200">
+                  {/* Ad Accounts */}
                   {adAccounts.map((account) => (
                     <tr key={account.id}>
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex items-center">
                           {account.platform === 'google_ads' ? (
-                            <SiGoogleads className="text-lg mr-2" />
+                            <img src="/google-ads-logo.png" alt="Google Ads" className="w-6 h-6 mr-2 object-contain" />
                           ) : account.platform === 'meta_ads' ? (
-                            <i className="fab fa-meta text-lg mr-2"></i>
+                            <img src="/meta-ads-logo.png" alt="Meta Ads" className="w-6 h-6 mr-2 object-contain" />
                           ) : (
                             <i className="fab fa-linkedin text-lg mr-2"></i>
                           )}
@@ -429,19 +780,111 @@ export default function AdPlatforms() {
                         <div className="text-sm text-neutral-500">{account.account_id}</div>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap">
-                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          account.is_active 
-                            ? 'bg-success/10 text-success' 
-                            : 'bg-neutral-100 text-neutral-800'
-                        }`}>
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${account.is_active
+                          ? 'bg-success/10 text-success'
+                          : 'bg-neutral-100 text-neutral-800'
+                          }`}>
                           {account.is_active ? 'Active' : 'Inactive'}
                         </span>
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
-                        {account.last_sync_at 
+                        {account.last_sync_at
                           ? new Date(account.last_sync_at).toLocaleDateString()
                           : 'Never'
                         }
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm">
+                        <div className="flex items-center gap-2">
+                          {(account.platform === 'google_ads' || account.platform === 'meta_ads') && account.account_id !== 'pending' && (
+                            <button
+                              onClick={() => handleSyncAccount(account)}
+                              className="text-primary hover:text-primary-dark"
+                              title="Sync Account"
+                            >
+                              <i className="fas fa-sync-alt"></i>
+                            </button>
+                          )}
+                          <button
+                            onClick={() => handleDeleteAccount(account)}
+                            className="text-error hover:text-error-dark"
+                            title="Delete Account"
+                          >
+                            <i className="fas fa-trash"></i>
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+
+                  {/* Housing.com/99acres/NoBroker/MagicBricks Configs */}
+                  {housingConfigs.map((config) => (
+                    <tr key={config.id}>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="flex items-center">
+                          {config.platform_name === 'Housing.com' ? (
+                            <img src="/housing-logo.png" alt="Housing.com" className="w-6 h-6 mr-2 object-contain" />
+                          ) : config.platform_name === '99acres' ? (
+                            <img src="/99acres-logo.png" alt="99acres" className="w-6 h-6 mr-2 object-contain" />
+                          ) : config.platform_name === 'NoBroker' ? (
+                            <i className="fas fa-building text-lg mr-2 text-primary"></i>
+                          ) : config.platform_name === 'MagicBricks' ? (
+                            <i className="fas fa-building text-lg mr-2 text-primary"></i>
+                          ) : (
+                            <i className="fas fa-building text-lg mr-2 text-primary"></i>
+                          )}
+                          <span className="text-sm font-medium text-neutral-900">
+                            {config.platform_name}
+                          </span>
+                        </div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <div className="text-sm text-neutral-900">Profile ID: {config.profile_id}</div>
+                        <div className="text-sm text-neutral-500">{config.platform_url}</div>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap">
+                        <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${config.is_active
+                          ? 'bg-success/10 text-success'
+                          : 'bg-neutral-100 text-neutral-800'
+                          }`}>
+                          {config.is_active ? 'Active' : 'Inactive'}
+                        </span>
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
+                        {config.updated_at
+                          ? new Date(config.updated_at).toLocaleDateString()
+                          : 'Never'
+                        }
+                      </td>
+                      <td className="px-6 py-4 whitespace-nowrap text-sm">
+                        <div className="flex items-center gap-3">
+                          <button
+                            onClick={() => {
+                              setEditingHousingConfig(config);
+                              if (config.platform_name === 'Housing.com') {
+                                setShowHousingModal(true);
+                              } else if (config.platform_name === '99acres') {
+                                setShow99acresModal(true);
+                              } else if (config.platform_name === 'NoBroker') {
+                                setShowNoBrokerModal(true);
+                              } else if (config.platform_name === 'MagicBricks') {
+                                setShowMagicBricksModal(true);
+                              } else {
+                                setShowHousingModal(true);
+                              }
+                            }}
+                            className="text-primary hover:text-primary-dark"
+                            title="Edit Configuration"
+                          >
+                            <i className="fas fa-edit"></i>
+                          </button>
+                          <button
+                            onClick={() => handleDeleteHousingConfig(config)}
+                            className="text-error hover:text-error-dark"
+                            title="Delete Configuration"
+                          >
+                            <i className="fas fa-trash"></i>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}
@@ -463,6 +906,105 @@ export default function AdPlatforms() {
           onRuleSelected={handleRuleSelected}
           platformName={selectedPlatform.name}
           platformIcon={selectedPlatform.icon}
+        />
+      )}
+
+      {/* Housing.com Configuration Modal */}
+      {showHousingModal && (
+        <PlatformConfigModal
+          isOpen={showHousingModal}
+          onClose={() => {
+            setShowHousingModal(false);
+            setEditingHousingConfig(null);
+          }}
+          onSave={() => {
+            // Reload data after save
+            loadHousingConfigs();
+            loadAdAccounts();
+          }}
+          organizationToken={user?.organization_token || user?.organization_token_inherited || ''}
+          platformName="Housing.com"
+          platform={editingHousingConfig ? {
+            id: editingHousingConfig.id,
+            platform_name: editingHousingConfig.platform_name,
+            platform_url: editingHousingConfig.platform_url,
+            rule_id: editingHousingConfig.rule_id,
+            encryption_key: editingHousingConfig.encryption_key,
+            profile_id: editingHousingConfig.profile_id,
+          } : null}
+        />
+      )}
+
+      {/* 99acres Configuration Modal */}
+      {show99acresModal && (
+        <PlatformConfigModal
+          isOpen={show99acresModal}
+          onClose={() => setShow99acresModal(false)}
+          onSave={() => {
+            // Reload data if needed
+            loadHousingConfigs();
+            loadAdAccounts();
+          }}
+          organizationToken={user?.organization_token || user?.organization_token_inherited || ''}
+          platformName="99acres"
+          platform={editingHousingConfig ? {
+            id: editingHousingConfig.id,
+            platform_name: editingHousingConfig.platform_name,
+            platform_url: editingHousingConfig.platform_url,
+            rule_id: editingHousingConfig.rule_id,
+            encryption_key: editingHousingConfig.encryption_key,
+            profile_id: editingHousingConfig.profile_id,
+          } : null}
+        />
+      )}
+
+      {/* NoBroker Configuration Modal */}
+      {showNoBrokerModal && (
+        <PlatformConfigModal
+          isOpen={showNoBrokerModal}
+          onClose={() => {
+            setShowNoBrokerModal(false);
+            setEditingHousingConfig(null);
+          }}
+          onSave={() => {
+            loadHousingConfigs();
+            loadAdAccounts();
+          }}
+          organizationToken={user?.organization_token || user?.organization_token_inherited || ''}
+          platformName="NoBroker"
+          platform={editingHousingConfig ? {
+            id: editingHousingConfig.id,
+            platform_name: editingHousingConfig.platform_name,
+            platform_url: editingHousingConfig.platform_url,
+            rule_id: editingHousingConfig.rule_id,
+            encryption_key: editingHousingConfig.encryption_key,
+            profile_id: editingHousingConfig.profile_id,
+          } : null}
+        />
+      )}
+
+      {/* MagicBricks Configuration Modal */}
+      {showMagicBricksModal && (
+        <PlatformConfigModal
+          isOpen={showMagicBricksModal}
+          onClose={() => {
+            setShowMagicBricksModal(false);
+            setEditingHousingConfig(null);
+          }}
+          onSave={() => {
+            loadHousingConfigs();
+            loadAdAccounts();
+          }}
+          organizationToken={user?.organization_token || user?.organization_token_inherited || ''}
+          platformName="MagicBricks"
+          platform={editingHousingConfig ? {
+            id: editingHousingConfig.id,
+            platform_name: editingHousingConfig.platform_name,
+            platform_url: editingHousingConfig.platform_url,
+            rule_id: editingHousingConfig.rule_id,
+            encryption_key: editingHousingConfig.encryption_key,
+            profile_id: editingHousingConfig.profile_id,
+          } : null}
         />
       )}
     </div>

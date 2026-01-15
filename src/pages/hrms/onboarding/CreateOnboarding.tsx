@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useProfile } from '../../../hooks/useProfile'
 import { OnboardingManagementService } from '../../../services/onboardingManagementService'
@@ -6,6 +6,15 @@ import { HrManagementService } from '../../../services/hrManagementService'
 import { supabase } from '../../../../supabase/lib/supabase'
 import type { HrUser } from '../../../services/hrManagementService'
 import type { CreateOnboardingData, EmploymentType, OnboardingSource, ProfileType } from '../../../types/hrms'
+import {
+  sanitizeAlphabeticInput,
+  validateInputLength,
+  MAX_NAME_LENGTH,
+  MAX_ADDRESS_LENGTH
+} from '../../../utils/inputSanitizers'
+import Loader from '../../../components/Loader'
+import { useUnsavedChangesPrompt } from '../../../hooks/useUnsavedChangesPrompt'
+import { useNavigationGuard } from '../../../hooks/useNavigationGuard'
 
 const PHONE_LENGTH = 10
 const AADHAAR_LENGTH = 12
@@ -28,6 +37,10 @@ export default function CreateOnboarding() {
   const [hrManagers, setHrManagers] = useState<HrUser[]>([])
   const [managers, setManagers] = useState<ManagerOption[]>([])
   const [departments, setDepartments] = useState<string[]>([])
+  const addressLimitMessage = `Address cannot exceed ${MAX_ADDRESS_LENGTH} characters`
+
+  // Today in YYYY-MM-DD format for date validation and min attribute
+  const todayIsoDate = new Date().toISOString().split('T')[0]
 
   const [formData, setFormData] = useState<CreateOnboardingData & { resume?: File }>({
     name: '',
@@ -39,6 +52,7 @@ export default function CreateOnboarding() {
     hr_manager_id: '',
     reporting_manager_id: '',
     date_of_joining: '',
+    date_of_birth: '',
     address: '',
     aadhaar: '',
     pan: '',
@@ -122,6 +136,80 @@ export default function CreateOnboarding() {
     loadData()
   }, [profile])
 
+  // Track if form has any data (excluding default values)
+  const hasFormData = useMemo(() => {
+    // Default values that shouldn't trigger form active state
+    const defaultValues = {
+      employment_type: 'full_time',
+      source: 'portal',
+      role: 'agent'
+    }
+    
+    return Object.entries(formData).some(([key, value]) => {
+      // Skip default dropdown values
+      if (key === 'employment_type' && value === defaultValues.employment_type) return false
+      if (key === 'source' && value === defaultValues.source) return false
+      if (key === 'role' && value === defaultValues.role) return false
+      
+      // Check if value is non-empty
+      if (value === null || value === undefined) return false
+      if (typeof value === 'string' && value.trim().length > 0) return true
+      if (typeof value === 'number' && value > 0) return true
+      if (value instanceof File) return true
+      return false
+    })
+  }, [formData])
+
+  const { attemptNavigation } = useNavigationGuard('Please save or cancel the onboarding before navigating away.')
+
+  useUnsavedChangesPrompt({
+    active: hasFormData && !submitting,
+    message: 'You have unsaved changes. What would you like to do?',
+    confirmText: 'Save Changes',
+    denyText: 'Discard Changes',
+    cancelText: 'Cancel',
+    icon: 'warning',
+    onConfirm: async (to, options) => {
+      // Trigger form submission
+      const formElement = document.querySelector('form') as HTMLFormElement | null
+      if (formElement) {
+        formElement.requestSubmit()
+      }
+      return false // Prevent navigation until form is submitted
+    },
+    onDeny: async (to, options) => {
+      // Reset form and navigate
+      setFormData({
+        name: '',
+        email: '',
+        phone: '',
+        department: '',
+        employment_type: 'full_time',
+        salary: undefined,
+        hr_manager_id: '',
+        reporting_manager_id: '',
+        date_of_joining: '',
+        date_of_birth: '',
+        address: '',
+        aadhaar: '',
+        pan: '',
+        bank_account: '',
+        bank_ifsc: '',
+        emergency_contact_name: '',
+        emergency_contact_phone: '',
+        emergency_contact_relation: '',
+        source: 'portal',
+        role: 'agent',
+        profile_type: undefined
+      })
+      setError(null)
+      const targetPath = typeof to === 'string' ? to : '/hrms/onboarding'
+      navigate(targetPath, options)
+      return false
+    },
+    beforeUnload: true
+  })
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     setError(null)
@@ -135,6 +223,24 @@ export default function CreateOnboarding() {
       // Validate required fields
       if (!formData.name || !formData.email || !formData.department || !formData.hr_manager_id || !formData.date_of_joining) {
         throw new Error('Please fill all required fields')
+      }
+
+      // Validate Date of Joining is not in the past
+      const joiningDate = new Date(formData.date_of_joining)
+      const today = new Date(todayIsoDate)
+      joiningDate.setHours(0, 0, 0, 0)
+      today.setHours(0, 0, 0, 0)
+      if (joiningDate < today) {
+        throw new Error('Date of Joining cannot be in the past')
+      }
+
+      // Validate Date of Birth if provided (must be in the past)
+      if (formData.date_of_birth) {
+        const dob = new Date(formData.date_of_birth)
+        dob.setHours(0, 0, 0, 0)
+        if (dob >= today) {
+          throw new Error('Date of Birth must be in the past')
+        }
       }
 
       if (formData.phone && formData.phone.length !== PHONE_LENGTH) {
@@ -203,17 +309,9 @@ export default function CreateOnboarding() {
     )
   }
 
-  if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="p-12 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-          </div>
-          <p className="text-neutral-600 text-lg">Loading employees...</p>
-        </div>
-      </div>
-    )
+
+    if (loading) {
+    return <Loader />
   }
 
   return (
@@ -221,7 +319,7 @@ export default function CreateOnboarding() {
       {/* Header */}
       <div className="mb-8 flex items-center">
         <button
-          onClick={() => navigate('/hrms/onboarding')}
+          onClick={() => void attemptNavigation('/hrms/onboarding')}
           className="mr-4 text-neutral-600 hover:text-neutral-900"
         >
           <i className="fas fa-arrow-left text-xl"></i>
@@ -259,10 +357,17 @@ export default function CreateOnboarding() {
             <input
               type="text"
               value={formData.name}
-              onChange={(e) => setFormData({ ...formData, name: e.target.value })}
+              onChange={(e) => {
+                const value = sanitizeAlphabeticInput(e.target.value)
+                setFormData({ ...formData, name: value })
+              }}
+              maxLength={MAX_NAME_LENGTH}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               required
             />
+            <p className="text-xs text-neutral-500 mt-1">
+              Only letters and spaces allowed, up to {MAX_NAME_LENGTH} characters
+            </p>
           </div>
 
           <div>
@@ -272,10 +377,22 @@ export default function CreateOnboarding() {
             <input
               type="email"
               value={formData.email}
-              onChange={(e) => setFormData({ ...formData, email: e.target.value })}
+              onChange={(e) => {
+                const value = e.target.value.trim()
+                setFormData({ ...formData, email: value })
+              }}
+              onBlur={(e) => {
+                const value = e.target.value.trim()
+                if (value && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value)) {
+                  setError('Please enter a valid email address')
+                } else {
+                  setError(null)
+                }
+              }}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               required
             />
+            <p className="text-xs text-neutral-500 mt-1">Enter a valid email address</p>
           </div>
 
           <div>
@@ -296,6 +413,18 @@ export default function CreateOnboarding() {
               />
             </div>
             <p className="text-xs text-neutral-500 mt-1">Indian mobile format, 10 digits only</p>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">Date of Birth</label>
+            <input
+              type="date"
+              value={formData.date_of_birth || ''}
+              max={todayIsoDate}
+              onChange={(e) => setFormData({ ...formData, date_of_birth: e.target.value })}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+            />
+            <p className="text-xs text-neutral-500 mt-1">Optional; must be a past date</p>
           </div>
 
           <div>
@@ -329,13 +458,18 @@ export default function CreateOnboarding() {
               type="text"
               list="departments"
               value={formData.department}
-              onChange={(e) => setFormData({ ...formData, department: e.target.value })}
+              onChange={(e) => {
+                // Allow alphanumeric, spaces, hyphens, and underscores
+                const value = e.target.value.replace(/[^A-Za-z0-9\s\-_]/g, '')
+                setFormData({ ...formData, department: value })
+              }}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               required
             />
             <datalist id="departments">
               {departments.map(dept => <option key={dept} value={dept} />)}
             </datalist>
+            <p className="text-xs text-neutral-500 mt-1">Letters, numbers, spaces, hyphens, and underscores only</p>
           </div>
 
           <div>
@@ -398,10 +532,23 @@ export default function CreateOnboarding() {
             <input
               type="number"
               step="0.01"
+              min="0"
               value={formData.salary || ''}
-              onChange={(e) => setFormData({ ...formData, salary: e.target.value ? parseFloat(e.target.value) : undefined })}
+              onChange={(e) => {
+                const value = e.target.value
+                if (value === '') {
+                  setFormData({ ...formData, salary: undefined })
+                } else {
+                  const numValue = parseFloat(value)
+                  // Prevent negative values
+                  if (numValue >= 0) {
+                    setFormData({ ...formData, salary: numValue })
+                  }
+                }
+              }}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
             />
+            <p className="text-xs text-neutral-500 mt-1">Enter a positive number (no negative values)</p>
           </div>
 
           <div>
@@ -411,6 +558,7 @@ export default function CreateOnboarding() {
             <input
               type="date"
               value={formData.date_of_joining}
+              min={todayIsoDate}
               onChange={(e) => setFormData({ ...formData, date_of_joining: e.target.value })}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               required
@@ -468,10 +616,26 @@ export default function CreateOnboarding() {
             <label className="block text-sm font-medium text-neutral-700 mb-2">Address</label>
             <textarea
               value={formData.address}
-              onChange={(e) => setFormData({ ...formData, address: e.target.value })}
+              onChange={(e) => {
+                // Allow alphanumeric, spaces, commas, periods, hyphens, and newlines
+                // Split by newlines, sanitize each line, then rejoin
+                const lines = e.target.value.split('\n')
+                const sanitizedLines = lines.map(line => line.replace(/[^A-Za-z0-9\s,.-]/g, ''))
+                const sanitizedValue = sanitizedLines.join('\n')
+                const limitedValue = sanitizedValue.slice(0, MAX_ADDRESS_LENGTH)
+                const limitError = validateInputLength(limitedValue, 'address', MAX_ADDRESS_LENGTH)
+                if (sanitizedValue.length > MAX_ADDRESS_LENGTH && error !== addressLimitMessage) {
+                  setError(addressLimitMessage)
+                } else if (!limitError && error === addressLimitMessage) {
+                  setError(null)
+                }
+                setFormData({ ...formData, address: limitedValue })
+              }}
               rows={3}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
             />
+            <p className="text-xs text-neutral-500 mt-1">Letters, numbers, spaces, commas, periods, hyphens, and slashes only</p>
+            <p className="text-xs text-error mt-1">Max {MAX_ADDRESS_LENGTH} characters</p>
           </div>
 
           <div>
@@ -534,10 +698,31 @@ export default function CreateOnboarding() {
             <label className="block text-sm font-medium text-neutral-700 mb-2">IFSC Code</label>
             <input
               type="text"
+              maxLength={11}
               value={formData.bank_ifsc}
-              onChange={(e) => setFormData({ ...formData, bank_ifsc: e.target.value })}
-              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              onChange={(e) => {
+                // IFSC format: 4 letters + 0 + 6 alphanumeric (e.g., ABCD0123456)
+                const value = e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, '')
+                // Enforce format: first 4 must be letters, 5th must be 0, rest alphanumeric
+                let formatted = value
+                if (value.length > 0) {
+                  // First 4 characters must be letters
+                  const firstFour = value.slice(0, 4).replace(/[^A-Z]/g, '')
+                  if (value.length > 4) {
+                    // 5th character must be 0
+                    const fifth = value[4] === '0' ? '0' : ''
+                    const rest = value.slice(5).replace(/[^A-Z0-9]/g, '').slice(0, 6)
+                    formatted = firstFour + (fifth ? fifth + rest : '')
+                  } else {
+                    formatted = firstFour
+                  }
+                }
+                setFormData({ ...formData, bank_ifsc: formatted })
+              }}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary tracking-widest"
+              placeholder="ABCD0123456"
             />
+            <p className="text-xs text-neutral-500 mt-1">Format: 4 letters + 0 + 6 alphanumeric (e.g., ABCD0123456)</p>
           </div>
 
           {/* Emergency Contact */}
@@ -638,7 +823,7 @@ export default function CreateOnboarding() {
         <div className="mt-8 flex justify-end gap-4">
           <button
             type="button"
-            onClick={() => navigate('/hrms/onboarding')}
+            onClick={() => void attemptNavigation('/hrms/onboarding')}
             className="px-6 py-3 border border-neutral-300 rounded-lg text-neutral-700 hover:bg-neutral-50 transition-colors"
           >
             Cancel

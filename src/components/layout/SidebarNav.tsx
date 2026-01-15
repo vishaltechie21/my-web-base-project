@@ -1,4 +1,4 @@
-import { NavLink } from 'react-router-dom'
+import { NavLink, useLocation } from 'react-router-dom'
 import { useEffect, useState, type MouseEvent } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { useFeatures } from './FeatureProvider'
@@ -106,16 +106,29 @@ function SectionHeader({
 }
 
 export default function SidebarNav({ onNavigate, collapsed = false }: { onNavigate?: () => void; collapsed?: boolean }) {
+  const location = useLocation()
   // Section states for expanded navigation
   const [leadsOpen, setLeadsOpen] = useState(false)
   const [dealsOpen, setDealsOpen] = useState(false)
   const [callsOpen, setCallsOpen] = useState(false)
   const [tasksOpen, setTasksOpen] = useState(false)
   const [integrationsOpen, setIntegrationsOpen] = useState(false)
+  const [whatsappOpen, setWhatsappOpen] = useState(false)
   const [rulesOpen, setRulesOpen] = useState(false)
   const [teamOpen, setTeamOpen] = useState(false)
   const [inventoryOpen, setInventoryOpen] = useState(false)
   const [orgOpen, setOrgOpen] = useState(false)
+  // Auto-expand sections based on current route
+  useEffect(() => {
+    const pathname = location.pathname
+    if (pathname.includes('/integrations/')) {
+      setIntegrationsOpen(true)
+    }
+    if (pathname.includes('/whatsapp')) {
+      setIntegrationsOpen(true)
+      setWhatsappOpen(true)
+    }
+  }, [location.pathname])
 
   const defaultGuardMessage = 'Please save or cancel your changes before navigating away.'
   const [navigationGuard, setNavigationGuard] = useState<{ disabled: boolean; message: string }>({
@@ -164,7 +177,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const { hasFeature } = useFeatures()
 
   // Role-based sections (not feature-dependent)
-  const showOrgSection = profile?.role === 'administrator'
   const showTeamSection = profile?.role === 'organization'
   const showManagerOrgSection = profile?.role === 'manager'
 
@@ -177,6 +189,10 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const hasAssignmentRulesFeature = hasFeature('assignment_rules')
   const hasTeamManagementFeature = hasFeature('team_management')
   const hasInventoryManagementFeature = hasFeature('inventory_management')
+  const hasOrganizationsManagementFeature = hasFeature('organizations_management')
+
+  // Organizations section - only for administrators with the feature
+  const showOrgSection = profile?.role === 'administrator' && hasOrganizationsManagementFeature
 
   // Ensure Activities opened from sidebar show all tasks
   const handleOpenActivities = () => {
@@ -196,14 +212,16 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     onNavigate?.()
   }
 
-  type SectionKey = 'leads' | 'deals' | 'calls' | 'tasks' | 'integrations' | 'rules' | 'team' | 'inventory' | 'org'
+  type SectionKey = 'leads' | 'deals' | 'calls' | 'tasks' | 'integrations' | 'whatsapp' | 'rules' | 'team' | 'inventory' | 'org'
 
   const toggleSection = (section: SectionKey) => {
     setLeadsOpen((prev) => (section === 'leads' ? !prev : false))
     setDealsOpen((prev) => (section === 'deals' ? !prev : false))
     setCallsOpen((prev) => (section === 'calls' ? !prev : false))
     setTasksOpen((prev) => (section === 'tasks' ? !prev : false))
-    setIntegrationsOpen((prev) => (section === 'integrations' ? !prev : false))
+    // Keep integrations open when toggling WhatsApp (since WhatsApp is nested under integrations)
+    setIntegrationsOpen((prev) => (section === 'integrations' ? !prev : (section === 'whatsapp' ? prev : false)))
+    setWhatsappOpen((prev) => (section === 'whatsapp' ? !prev : false))
     setRulesOpen((prev) => (section === 'rules' ? !prev : false))
     setTeamOpen((prev) => (section === 'team' ? !prev : false))
     setInventoryOpen((prev) => (section === 'inventory' ? !prev : false))
@@ -339,6 +357,23 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               <NavItem to={getRoleBasedRoute('/integrations/calling', profile?.role)} icon={<i className="fas fa-phone-alt" aria-hidden></i>} label="Calling Platform" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               <NavItem to={getRoleBasedRoute('/integrations/website', profile?.role)} icon={<i className="fas fa-globe" aria-hidden></i>} label="Website" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               <NavItem to={getRoleBasedRoute('/integrations/webhook', profile?.role)} icon={<i className="fas fa-code" aria-hidden></i>} label="Webhook" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <div>
+                <SectionHeader
+                  title="WhatsApp"
+                  icon={<i className="fab fa-whatsapp"></i>}
+                  isOpen={whatsappOpen}
+                  onClick={() => toggleSection('whatsapp')}
+                  collapsed={collapsed}
+                  disabled={navigationGuard.disabled}
+                  onDisabledAttempt={handleDisabledNavigationAttempt}
+                />
+                {!collapsed && whatsappOpen && (
+                  <div className="mt-2 space-y-2 pl-6">
+                    <NavItem to={getRoleBasedRoute('/integrations/whatsapp/templates', profile?.role)} icon={<i className="fas fa-file-alt" aria-hidden></i>} label="Templates" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                    <NavItem to={getRoleBasedRoute('/integrations/whatsapp/conversations', profile?.role)} icon={<i className="fas fa-comments" aria-hidden></i>} label="Conversations" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                  </div>
+                )}
+              </div>
             </div>
           )}
         </div>
@@ -396,13 +431,11 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         </div>
       )}
 
-      {/* Inventory Management Section - Hidden for Administrators and Agents */}
-      {hasInventoryManagementFeature &&
-        profile?.role !== 'administrator' &&
-        profile?.role !== 'agent' && (
+      {/* Inventory Management Section */}
+      {hasInventoryManagementFeature && ['administrator', 'organization', 'manager', 'agent'].includes(profile?.role || '') && (
         <div>
           <SectionHeader
-            title="Inventory Management"
+            title={['administrator', 'agent'].includes(profile?.role || '') ? 'Units' : 'Inventory Management'}
             icon={<i className="fas fa-warehouse"></i>}
             isOpen={inventoryOpen}
             onClick={() => toggleSection('inventory')}
@@ -412,17 +445,27 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && inventoryOpen && (
             <div className="mt-2 space-y-2 pl-6">
+              {profile?.role !== 'administrator' && profile?.role !== 'agent' && (
+                <NavItem
+                  to={getRoleBasedRoute('/projects', profile?.role)}
+                  icon={<i className="fas fa-warehouse" aria-hidden></i>}
+                  label="Projects"
+                  onClick={onNavigate}
+                  collapsed={collapsed}
+                  {...guardProps}
+                />
+              )}
               <NavItem
-                to={getRoleBasedRoute('/projects', profile?.role)}
-                icon={<i className="fas fa-warehouse" aria-hidden></i>}
-                label="Projects"
+                to={getRoleBasedRoute('/inventory/overdue-units', profile?.role)}
+                icon={<i className="fas fa-clock" aria-hidden></i>}
+                label="Overdue Units"
                 onClick={onNavigate}
                 collapsed={collapsed}
                 {...guardProps}
               />
               {profile?.role === 'manager' && (
                 <NavItem
-                  to={getRoleBasedRoute('/manager/unit-release-requests', profile?.role)}
+                  to={getRoleBasedRoute('/deals/unit-release-requests', profile?.role)}
                   icon={<i className="fas fa-unlock" aria-hidden></i>}
                   label="Unit Release Requests"
                   onClick={onNavigate}
@@ -449,8 +492,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && orgOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to={getRoleBasedRoute('/organizations', profile?.role)} icon={<i className="fas fa-building" aria-hidden></i>} label="All Organizations" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-              <NavItem to={getRoleBasedRoute('/organizations/create', profile?.role)} icon={<i className="fas fa-plus-circle" aria-hidden></i>} label="Add Organization" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to={getRoleBasedRoute('/organizations', profile?.role)} icon={<i className="fas fa-building" aria-hidden></i>} label="My Organizations" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               <NavItem to={getRoleBasedRoute('/organizations/tokens', profile?.role)} icon={<i className="fas fa-key" aria-hidden></i>} label="Integration Tokens" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               {/* Temporarily hide analytics for administrators until feature is ready */}
             </div>

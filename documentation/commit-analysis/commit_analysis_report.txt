@@ -310,7 +310,7 @@ SECTION 7: RECENT COMMITS BY AUTHOR (Last 50 commits)
 ==================================================================================
 
 dad9fa4 | Anish Pandey | anishpandey4576@gmail.com | 2025-11-29 | Merge branch 'dev' of https://github.com/hrrushclick-boop/RushClick_CRM into hrms/kpi
-8084aa3 | Anish Pandey | anishpandey4576@gmail.com | 2025-11-29 | Update company name references from MaxPine Media Pvt. Ltd. to Maxpine Technologies Pvt. Ltd. in Login, Privacy Policy, and Terms of Service pages.
+8084aa3 | Anish Pandey | anishpandey4576@gmail.com | 2025-11-29 | Update company name references from Maxpine Media Pvt. Ltd. to Maxpine Technologies Pvt. Ltd. in Login, Privacy Policy, and Terms of Service pages.
 4a1fe6e | vishaltechie21 | developervishal8@gmail.com | 2025-11-29 | Merge branch 'dev' of https://github.com/aNquest-Media/RushClick_CRM into hrms/kpi
 f1c8a92 | vishaltechie21 | developervishal8@gmail.com | 2025-11-29 | Add performance routes and service integration
 46cdf09 | vishaltechie21 | developervishal8@gmail.com | 2025-11-29 | Update role permissions in HRMS routes to include 'manager' and 'agent'

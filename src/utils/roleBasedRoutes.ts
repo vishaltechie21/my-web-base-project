@@ -26,15 +26,15 @@ export function getRolePrefix(role: CrmUserProfile['role'] | undefined | null): 
  */
 export function getRoleRoute(basePath: string, role: CrmUserProfile['role'] | undefined | null): string {
   const prefix = getRolePrefix(role)
-  
+
   // Remove leading slash from basePath if present
   const cleanBasePath = basePath.startsWith('/') ? basePath.slice(1) : basePath
-  
+
   // If no prefix needed, return original path
   if (!prefix) {
     return `/${cleanBasePath}`
   }
-  
+
   return `${prefix}/${cleanBasePath}`
 }
 
@@ -88,16 +88,16 @@ export function getRoleBasedRoute(
 ): string {
   // Remove query parameters for matching
   const pathWithoutQuery = path.split('?')[0]
-  
+
   // If path already starts with a role prefix, return it as-is (avoid infinite loops)
-  if (pathWithoutQuery.startsWith('/agent/') || 
-      pathWithoutQuery.startsWith('/manager/') || 
-      pathWithoutQuery.startsWith('/organization/') || 
-      pathWithoutQuery.startsWith('/superadmin/')) {
+  if (pathWithoutQuery.startsWith('/agent/') ||
+    pathWithoutQuery.startsWith('/manager/') ||
+    pathWithoutQuery.startsWith('/organization/') ||
+    pathWithoutQuery.startsWith('/superadmin/')) {
     const query = path.includes('?') ? path.substring(path.indexOf('?')) : ''
     return `${pathWithoutQuery}${query}`
   }
-  
+
   // Special mappings based on plan.txt
   const pathMappings: Record<string, Record<string, string>> = {
     '/dashboard': {
@@ -121,6 +121,11 @@ export function getRoleBasedRoute(
       agent: '/agent/leads/import',
       manager: '/manager/leads/import',
       organization: '/organization/leads/import',
+    },
+    '/leads/import/create-sample': {
+      agent: '/agent/leads/import/create-sample',
+      manager: '/manager/leads/import/create-sample',
+      organization: '/organization/leads/import/create-sample',
     },
     '/deals': {
       agent: '/agent/deals',
@@ -188,6 +193,12 @@ export function getRoleBasedRoute(
     '/manager/unit-release-requests': {
       manager: '/manager/inventory/unit-release-requests',
     },
+    '/inventory/overdue-units': {
+      agent: '/agent/inventory/overdue-units',
+      manager: '/manager/inventory/overdue-units',
+      organization: '/organization/inventory/overdue-units',
+      administrator: '/superadmin/inventory/overdue-units',
+    },
     '/integrations/ad-platforms': {
       organization: '/organization/integrations/ad-platforms',
     },
@@ -200,6 +211,15 @@ export function getRoleBasedRoute(
     '/integrations/webhook': {
       organization: '/organization/integrations/webhook',
     },
+    '/integrations/whatsapp': {
+      organization: '/organization/integrations/whatsapp',
+    },
+    '/integrations/whatsapp/templates': {
+      organization: '/organization/integrations/whatsapp/templates',
+    },
+    '/integrations/whatsapp/conversations': {
+      organization: '/organization/integrations/whatsapp/conversations',
+    },
     '/lead-management': {
       organization: '/organization/rules/lead',
     },
@@ -207,23 +227,26 @@ export function getRoleBasedRoute(
       administrator: '/superadmin/organizations',
     },
     '/organizations/new': {
-      administrator: '/superadmin/organizations/create',
+      administrator: '/superadmin/organizations/alsdmlaiwwo4gdfogoenereo',
     },
     '/organizations/create': {
-      administrator: '/superadmin/organizations/create',
+      administrator: '/superadmin/organizations/alsdmlaiwwo4gdfogoenereo',
     },
     '/organizations/tokens': {
       administrator: '/superadmin/organizations/tokens',
     },
+    '/users': {
+      administrator: '/superadmin/users',
+    },
   }
-  
+
   const mapping = pathMappings[pathWithoutQuery]
   if (mapping && role && mapping[role]) {
     // Preserve query parameters
     const query = path.includes('?') ? path.substring(path.indexOf('?')) : ''
     return `${mapping[role]}${query}`
   }
-  
+
   // Fallback to generic role prefix
   return getRoleRoute(pathWithoutQuery, role) + (path.includes('?') ? path.substring(path.indexOf('?')) : '')
 }

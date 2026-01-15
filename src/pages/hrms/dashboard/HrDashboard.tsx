@@ -1,28 +1,72 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useRef } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { HrmsDashboardService, type HrDashboardStats } from '../../../services/hrmsDashboardService'
 import { StatCard } from './components/StatCard'
+import Loader from '../../../components/Loader'
+import { useProfile } from '../../../hooks/useProfile'
+import { supabase } from '../../../../supabase/lib/supabase'
+import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
+import EmployeePerformanceWidget from '../../../components/hrms/EmployeePerformanceWidget'
+import AttendanceSummaryWidget from '../../../components/hrms/AttendanceSummaryWidget'
 
 export default function HrDashboard() {
   const navigate = useNavigate()
+  const { data: profile, loading: profileLoading } = useProfile()
   const [stats, setStats] = useState<HrDashboardStats | null>(null)
-  const [loading, setLoading] = useState(true)
+  const [assignedEmployeeIds, setAssignedEmployeeIds] = useState<string[]>([])
+  const [loading, setLoading] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const loadedProfileIdRef = useRef<string | undefined>(undefined)
 
   useEffect(() => {
+    // Wait for profile to finish loading
+    if (profileLoading) {
+      return
+    }
+
+    // If no profile or not HR, don't load
+    if (!profile || profile.role !== 'hr') {
+      return
+    }
+
+    // If we've already loaded for this profile ID, skip
+    if (loadedProfileIdRef.current === profile.id && stats !== null) {
+      return
+    }
+
     let isMounted = true
 
-    const loadStats = async () => {
-      try {
+    const loadData = async () => {
+      // Mark as loading only if this is the initial load
+      if (loadedProfileIdRef.current === undefined) {
         setLoading(true)
+      }
+      
+      try {
+        // Load assigned employee IDs for HR
+        if (profile?.id && profile.role === 'hr') {
+          const { data: employees, error: empError } = await supabase
+            .from('users')
+            .select('id')
+            .eq('hr_manager_id', profile.id)
+            .in('role', ['manager', 'agent', 'other'])
+            .eq('status', 'active')
+
+          if (!empError && employees) {
+            setAssignedEmployeeIds(employees.map((e) => e.id))
+          }
+        }
+
         const data = await HrmsDashboardService.getHrDashboard()
         if (isMounted) {
           setStats(data)
+          loadedProfileIdRef.current = profile.id
         }
       } catch (err) {
         const message = err instanceof Error ? err.message : 'Failed to load HR dashboard'
         if (isMounted) {
           setError(message)
+          loadedProfileIdRef.current = profile.id
         }
       } finally {
         if (isMounted) {
@@ -31,24 +75,16 @@ export default function HrDashboard() {
       }
     }
 
-    loadStats()
+    loadData()
 
     return () => {
       isMounted = false
     }
-  }, [])
+  }, [profile?.id, profileLoading])
 
-  if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="p-12 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-          </div>
-          <p className="text-neutral-600 text-lg">Loading employees...</p>
-        </div>
-      </div>
-    )
+  // Show loader only during initial load
+  if ((loading || profileLoading) && !stats) {
+    return <Loader />
   }
 
   if (!stats) {
@@ -121,8 +157,18 @@ export default function HrDashboard() {
           value={stats.birthdaysThisMonth}
           icon="fas fa-birthday-cake"
           variant="info"
-          onClick={() => navigate('/hrms/employees')}
+          onClick={() => navigate('/hrms/employees?highlight=birthdays')}
         />
+      </div>
+
+      {/* Widgets Section */}
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
+        <UpcomingBirthdaysWidget days={30} userIds={assignedEmployeeIds} />
+        <EmployeePerformanceWidget userIds={assignedEmployeeIds} />
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
+        <AttendanceSummaryWidget userIds={assignedEmployeeIds} />
       </div>
     </div>
   )

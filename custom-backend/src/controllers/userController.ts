@@ -9,6 +9,7 @@ interface CreateOrganizationRequest {
   password?: string;
   permissions?: string[];
   features?: string[];
+  profileImage?: string;
 }
 
 interface CreateManagerRequest {
@@ -18,6 +19,7 @@ interface CreateManagerRequest {
   phone: string;
   organizationId: string;
   initialAgents?: InitialAgentRequest[];
+  profileImage?: string;
 }
 
 interface InitialAgentRequest {
@@ -25,6 +27,7 @@ interface InitialAgentRequest {
   email: string;
   password: string;
   phone: string;
+  profileImage?: string | null;
 }
 
 interface CreateAgentRequest {
@@ -34,7 +37,27 @@ interface CreateAgentRequest {
   phone: string;
   managerId: string;
   organizationId: string;
+   profileImage?: string;
 }
+
+const MAX_PROFILE_IMAGE_BYTES = 250 * 1024;
+
+const getApproxImageSizeFromDataUrl = (dataUrl: string | null | undefined): number | null => {
+  if (!dataUrl) {
+    return null;
+  }
+
+  const commaIndex = dataUrl.indexOf(',');
+  const base64Part = commaIndex === -1 ? dataUrl : dataUrl.slice(commaIndex + 1);
+  const normalized = base64Part.replace(/[\r\n]/g, '').replace(/=+$/, '');
+
+  if (!normalized) {
+    return 0;
+  }
+
+  const length = normalized.length;
+  return Math.floor((length * 3) / 4);
+};
 
 export class UserController {
   /**
@@ -48,7 +71,8 @@ export class UserController {
         email,
         password,
         permissions,
-        features
+        features,
+        profileImage
       }: CreateOrganizationRequest = req.body;
 
       // Validate required fields
@@ -68,6 +92,17 @@ export class UserController {
           error: 'Invalid email format'
         });
         return;
+      }
+
+      if (profileImage) {
+        const approxBytes = getApproxImageSizeFromDataUrl(profileImage);
+        if (approxBytes !== null && approxBytes > MAX_PROFILE_IMAGE_BYTES) {
+          res.status(400).json({
+            success: false,
+            error: 'Profile image must be 250KB or smaller.'
+          });
+          return;
+        }
       }
 
       // Get creator info from request (should be set by auth middleware)
@@ -121,6 +156,7 @@ export class UserController {
           status: 'active',
           permissions: permissions || [],
           features: features || [],
+          profile_image: profileImage || null,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString()
         })
@@ -172,7 +208,8 @@ export class UserController {
         password,
         phone,
         organizationId,
-        initialAgents
+        initialAgents,
+        profileImage
       }: CreateManagerRequest = req.body;
 
       // Validate required fields
@@ -194,6 +231,17 @@ export class UserController {
         return;
       }
 
+      if (profileImage) {
+        const approxBytes = getApproxImageSizeFromDataUrl(profileImage);
+        if (approxBytes !== null && approxBytes > MAX_PROFILE_IMAGE_BYTES) {
+          res.status(400).json({
+            success: false,
+            error: 'Profile image must be 250KB or smaller.'
+          });
+          return;
+        }
+      }
+
       const agentsPayload = Array.isArray(initialAgents) ? initialAgents : [];
 
       if (agentsPayload.length === 0) {
@@ -208,8 +256,22 @@ export class UserController {
         name: agent?.name?.trim() ?? '',
         email: agent?.email?.trim() ?? '',
         password: agent?.password?.trim() ?? '',
-        phone: agent?.phone?.trim() ?? ''
+        phone: agent?.phone?.trim() ?? '',
+        profileImage: agent?.profileImage ?? null
       }));
+
+      for (const agentCandidate of agentsPayload) {
+        if (agentCandidate?.profileImage) {
+          const approxBytes = getApproxImageSizeFromDataUrl(agentCandidate.profileImage);
+          if (approxBytes !== null && approxBytes > MAX_PROFILE_IMAGE_BYTES) {
+            res.status(400).json({
+              success: false,
+              error: 'Agent profile images must be 250KB or smaller.'
+            });
+            return;
+          }
+        }
+      }
 
       const invalidAgent = trimmedAgents.find(agentCandidate => {
         return !agentCandidate.name || !agentCandidate.email || !agentCandidate.phone;
@@ -407,6 +469,7 @@ export class UserController {
           parent_id: organizationId,
           organization_id: organizationId,
           status: 'active',
+          profile_image: profileImage || null,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString()
         })
@@ -448,6 +511,7 @@ export class UserController {
             reporting_manager_id: insertedManager.id,
             organization_id: organizationId,
             status: 'active',
+            profile_image: agentCandidate.profileImage || null,
             created_at: new Date().toISOString(),
             updated_at: new Date().toISOString()
           })
@@ -521,7 +585,8 @@ export class UserController {
         password,
         phone,
         managerId,
-        organizationId
+        organizationId,
+        profileImage
       }: CreateAgentRequest = req.body;
 
       // Validate required fields
@@ -541,6 +606,17 @@ export class UserController {
           error: 'Invalid email format'
         });
         return;
+      }
+
+      if (profileImage) {
+        const approxBytes = getApproxImageSizeFromDataUrl(profileImage);
+        if (approxBytes !== null && approxBytes > MAX_PROFILE_IMAGE_BYTES) {
+          res.status(400).json({
+            success: false,
+            error: 'Profile image must be 250KB or smaller.'
+          });
+          return;
+        }
       }
 
       // Get creator info
@@ -650,6 +726,7 @@ export class UserController {
           reporting_manager_id: managerId,
           organization_id: organizationId,
           status: 'active',
+          profile_image: profileImage || null,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString()
         })

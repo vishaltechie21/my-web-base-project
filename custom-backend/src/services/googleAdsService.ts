@@ -11,14 +11,48 @@ import {
 } from '../types/googleAds.js';
 
 export class GoogleAdsAPI {
+  private static getDeveloperToken(): string {
+    // Always re-read env to avoid stale snapshot from module init
+    const token =
+      process.env.GOOGLE_ADS_DEVELOPER_TOKEN ||
+      process.env.VITE_GOOGLE_ADS_DEVELOPER_TOKEN ||
+      API_CONFIG.GOOGLE_ADS.DEVELOPER_TOKEN ||
+      '';
+    return token.trim();
+  }
+
   static async getAccounts(accessToken: string): Promise<GoogleAdsAccount[]> {
     try {
+      const developerToken = this.getDeveloperToken();
+      console.log('🧪 Backend: env check -> GOOGLE_ADS_DEVELOPER_TOKEN length:', process.env.GOOGLE_ADS_DEVELOPER_TOKEN?.length || 0);
+      console.log('🧪 Backend: env check -> VITE_GOOGLE_ADS_DEVELOPER_TOKEN length:', process.env.VITE_GOOGLE_ADS_DEVELOPER_TOKEN?.length || 0);
+      console.log('🧪 Backend: effective developer token length:', developerToken.length);
       console.log('🔍 Backend: Fetching Google Ads accounts...');
-      console.log('🔑 Backend: Developer token configured:', !!API_CONFIG.GOOGLE_ADS.DEVELOPER_TOKEN);
+      console.log('🔑 Backend: Developer token configured:', !!developerToken);
+      console.log('🔑 Backend: Developer token length:', API_CONFIG.GOOGLE_ADS.DEVELOPER_TOKEN?.length || 0);
       console.log('🔑 Backend: Access token length:', accessToken?.length || 0);
       
-      if (!API_CONFIG.GOOGLE_ADS.DEVELOPER_TOKEN) {
-        throw new Error('Google Ads developer token is not configured');
+      if (!developerToken) {
+        console.error('❌ Backend: Google Ads developer token is missing!');
+        console.error('❌ Backend: Check environment variables:');
+        console.error('   - GOOGLE_ADS_DEVELOPER_TOKEN');
+        console.error('   - VITE_GOOGLE_ADS_DEVELOPER_TOKEN');
+        console.error('❌ Backend: Add one of these to your .env file in the project root');
+        console.error('❌ Backend: Make sure the backend server has access to these environment variables');
+        throw new Error(
+          'Google Ads developer token is not configured. ' +
+          'Add GOOGLE_ADS_DEVELOPER_TOKEN or VITE_GOOGLE_ADS_DEVELOPER_TOKEN to your .env file in the project root. ' +
+          'Restart the backend server after adding the environment variable.'
+        );
+      }
+
+      // Validate developer token format (should be alphanumeric, typically 10-20 characters)
+      if (developerToken.length < 5) {
+        console.error('❌ Backend: Developer token appears to be invalid (too short)');
+        throw new Error(
+          'Google Ads developer token appears to be invalid. ' +
+          'Please verify that GOOGLE_ADS_DEVELOPER_TOKEN is set correctly in your .env file.'
+        );
       }
       
       // Use only API version v21
@@ -30,14 +64,37 @@ export class GoogleAdsAPI {
           method: 'GET',
           headers: {
             'Authorization': `Bearer ${accessToken}`,
-            'developer-token': API_CONFIG.GOOGLE_ADS.DEVELOPER_TOKEN,
+            'developer-token': developerToken,
           },
         }
       );
 
       if (!response.ok) {
         const errorText = await response.text();
-        throw new Error(`Failed to fetch accessible customers with API version v21. Status: ${response.status}, Error: ${errorText}`);
+        let errorMessage = `Failed to fetch accessible customers with API version v21. Status: ${response.status}`;
+        
+        // Parse error for better user feedback
+        try {
+          const errorJson = JSON.parse(errorText);
+          if (errorJson.error?.details?.[0]?.errors?.[0]?.errorCode?.authenticationError === 'DEVELOPER_TOKEN_INVALID') {
+            errorMessage = `Google Ads developer token is invalid or not approved. ` +
+              `Please verify your developer token in the .env file (GOOGLE_ADS_DEVELOPER_TOKEN). ` +
+              `Developer tokens must be approved by Google before use. ` +
+              `Check https://ads.google.com/aw/apicenter to verify your token status.`;
+          } else if (response.status === 401) {
+            errorMessage = `Authentication failed. ` +
+              `This could be due to: (1) Invalid or missing developer token, ` +
+              `(2) Developer token not approved by Google, ` +
+              `(3) Invalid OAuth access token. ` +
+              `Original error: ${errorText}`;
+          }
+        } catch (parseError) {
+          // If JSON parsing fails, use the original error text
+          errorMessage += ` Error: ${errorText}`;
+        }
+        
+        console.error('❌ Backend: Google Ads API error:', errorMessage);
+        throw new Error(errorMessage);
       }
 
       console.log('📡 Backend: API response status:', response.status);
@@ -56,9 +113,27 @@ export class GoogleAdsAPI {
           const account = await this.getAccountDetails(accessToken, customerId, API_CONFIG.GOOGLE_ADS.API_VERSION);
           if (account) {
             accounts.push(account);
+          } else {
+            // If detailed fetch failed, create basic account info from customer ID
+            console.log(`⚠️ Backend: Using basic account info for customer ${customerId} (detailed fetch failed)`);
+            accounts.push({
+              customerId: customerId,
+              descriptiveName: `Google Ads Account ${customerId}`,
+              currencyCode: 'USD',
+              timeZone: 'America/New_York',
+              manager: false,
+            });
           }
         } catch (error) {
-          console.warn(`Backend: Failed to fetch details for customer ${customerId}:`, error);
+          console.warn(`Backend: Failed to fetch details for customer ${customerId}, using basic info:`, error);
+          // Fallback: create basic account info
+          accounts.push({
+            customerId: customerId,
+            descriptiveName: `Google Ads Account ${customerId}`,
+            currencyCode: 'USD',
+            timeZone: 'America/New_York',
+            manager: false,
+          });
         }
       }
 
@@ -71,10 +146,45 @@ export class GoogleAdsAPI {
   }
 
   static async getAccountDetails(accessToken: string, customerId: string, apiVersion: string = API_CONFIG.GOOGLE_ADS.API_VERSION): Promise<GoogleAdsAccount | null> {
-    if (!API_CONFIG.GOOGLE_ADS.DEVELOPER_TOKEN) {
+    const developerToken = this.getDeveloperToken();
+    if (!developerToken) {
       throw new Error('Google Ads developer token is not configured');
     }
 
+    console.log(`🔍 Backend: Fetching details for customer ${customerId} using API version ${apiVersion}`);
+
+    // Try method 1: Use customers:get REST endpoint (simpler, better for permissions)
+    try {
+      const getResponse = await fetch(
+        `${API_CONFIG.GOOGLE_ADS.BASE_URL}/customers/${customerId}`,
+        {
+          method: 'GET',
+          headers: {
+            'Authorization': `Bearer ${accessToken}`,
+            'developer-token': developerToken,
+          },
+        }
+      );
+
+      if (getResponse.ok) {
+        const customerData = await getResponse.json();
+        console.log(`✅ Backend: Successfully fetched customer ${customerId} via GET endpoint`);
+        
+        return {
+          customerId: customerData.id?.toString() || customerId,
+          descriptiveName: customerData.descriptiveName || customerData.name || `Google Ads Account ${customerId}`,
+          currencyCode: customerData.currencyCode || 'USD',
+          timeZone: customerData.timeZone || 'America/New_York',
+          manager: customerData.manager || false,
+        };
+      } else {
+        console.log(`⚠️ Backend: GET endpoint failed for customer ${customerId}, status: ${getResponse.status}, trying search query...`);
+      }
+    } catch (getError) {
+      console.log(`⚠️ Backend: GET endpoint error for customer ${customerId}, trying search query:`, getError);
+    }
+
+    // Try method 2: Use search query (fallback)
     const query = `
       SELECT 
         customer.id,
@@ -86,15 +196,13 @@ export class GoogleAdsAPI {
       WHERE customer.id = ${customerId}
     `;
 
-    console.log(`🔍 Backend: Fetching details for customer ${customerId} using API version ${apiVersion}`);
-
     const response = await fetch(
       `${API_CONFIG.GOOGLE_ADS.BASE_URL}/customers/${customerId}/googleAds:search`,
       {
         method: 'POST',
         headers: {
           'Authorization': `Bearer ${accessToken}`,
-          'developer-token': API_CONFIG.GOOGLE_ADS.DEVELOPER_TOKEN,
+          'developer-token': developerToken,
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({ query }),
@@ -102,7 +210,28 @@ export class GoogleAdsAPI {
     );
 
     if (!response.ok) {
+      const errorText = await response.text();
       console.log(`❌ Backend: Failed to fetch details for customer ${customerId} with API version ${apiVersion}, status: ${response.status}`);
+      
+      // Log detailed error for 403
+      if (response.status === 403) {
+        try {
+          const errorJson = JSON.parse(errorText);
+          console.log(`🔍 Backend: 403 error details:`, JSON.stringify(errorJson, null, 2));
+          
+          // Check for DEVELOPER_TOKEN_NOT_APPROVED error
+          const errorCode = errorJson.error?.details?.[0]?.errors?.[0]?.errorCode?.authorizationError;
+          if (errorCode === 'DEVELOPER_TOKEN_NOT_APPROVED') {
+            const errorMessage = errorJson.error?.details?.[0]?.errors?.[0]?.message || '';
+            console.warn(`⚠️ Backend: Developer token is only approved for TEST accounts.`);
+            console.warn(`⚠️ Backend: To access production accounts, upgrade your developer token at: https://ads.google.com/aw/apicenter`);
+            console.warn(`⚠️ Backend: Error message: ${errorMessage}`);
+          }
+        } catch (e) {
+          console.log(`🔍 Backend: 403 error text:`, errorText);
+        }
+      }
+      
       return null;
     }
 
@@ -131,7 +260,8 @@ export class GoogleAdsAPI {
 
   static async getLeads(accessToken: string, customerId: string, startDate?: string, endDate?: string): Promise<GoogleAdsLead[]> {
     try {
-      if (!API_CONFIG.GOOGLE_ADS.DEVELOPER_TOKEN) {
+      const developerToken = this.getDeveloperToken();
+      if (!developerToken) {
         throw new Error('Google Ads developer token is not configured');
       }
 
@@ -166,7 +296,7 @@ export class GoogleAdsAPI {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${accessToken}`,
-            'developer-token': API_CONFIG.GOOGLE_ADS.DEVELOPER_TOKEN,
+            'developer-token': developerToken,
             'Content-Type': 'application/json',
           },
           body: JSON.stringify({
@@ -213,7 +343,7 @@ export class GoogleAdsAPI {
               method: 'POST',
               headers: {
                 'Authorization': `Bearer ${accessToken}`,
-                'developer-token': API_CONFIG.GOOGLE_ADS.DEVELOPER_TOKEN,
+              'developer-token': developerToken,
                 'Content-Type': 'application/json',
               },
               body: JSON.stringify({

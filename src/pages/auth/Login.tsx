@@ -3,7 +3,7 @@ import { useState, useRef } from 'react'
 import { useNavigate, Link } from 'react-router-dom'
 import { useAuth } from '../../components/layout/auth-context'
 import { supabase } from '../../../supabase/lib/supabase'
-import { validateInputLength, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
+import { validatePasswordLength, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
 
 export default function Login() {
   const { signInWithPassword } = useAuth()
@@ -81,13 +81,13 @@ export default function Login() {
           {/* Logo and Header */}
           <div className="mb-10">
             <div className="flex items-center mb-10">
-              <img src="/logo.png" alt="MaxPine CRM" className="w-16 h-16 object-contain mr-2" />
-              <span className="text-2xl font-bold text-neutral-900 leading-none"> MaxPine CRM</span>
+              <img src="/logo.png" alt="Maxpine CRM" className="w-16 h-16 object-contain mr-2" />
+              <span className="text-2xl font-bold text-neutral-900 leading-none"> Maxpine CRM</span>
             </div>
             
             
-            <h1 className="text-3xl font-bold text-neutral-900 mb-2">Sign in to MaxPine CRM</h1>
-            <p className="text-neutral-600 text-lg">to access MaxPine CRM</p>
+            <h1 className="text-3xl font-bold text-neutral-900 mb-2">Sign in to Maxpine CRM</h1>
+            <p className="text-neutral-600 text-lg">to access Maxpine CRM</p>
             
             <div className="mt-4 flex items-center space-x-2">
               <div className="w-12 h-1 bg-primary rounded-full"></div>
@@ -191,9 +191,10 @@ export default function Login() {
                   onChange={(e) => {
                     const value = e.target.value
                     setPassword(value)
-                    const error = validateInputLength(value, 'password')
+                    const error = validatePasswordLength(value)
                     setPasswordError(error)
                   }}
+                  minLength={MIN_PASSWORD_LENGTH}
                   maxLength={MAX_PASSWORD_LENGTH}
                   onFocus={() => setPasswordFocused(true)}
                   onBlur={() => setPasswordFocused(false)}
@@ -327,7 +328,7 @@ export default function Login() {
                     <div className="w-3 h-3 bg-warning rounded-full"></div>
                     <div className="w-3 h-3 bg-success rounded-full"></div>
                   </div>
-                  <div className="text-xs text-neutral-400 font-medium">MaxPine CRM </div>
+                  <div className="text-xs text-neutral-400 font-medium">Maxpine CRM </div>
                 </div>
                 
                 {/* Mock Dashboard Content */}

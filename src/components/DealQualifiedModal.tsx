@@ -27,6 +27,7 @@ export default function DealQualifiedModal({
   const [selectedProjectId, setSelectedProjectId] = useState<string>('')
   const [isSaving, setIsSaving] = useState(false)
   const [loadingProjects, setLoadingProjects] = useState(false)
+  const [initialProjectId, setInitialProjectId] = useState<string>('')
 
   useEffect(() => {
     if (isOpen && profile) {
@@ -45,6 +46,44 @@ export default function DealQualifiedModal({
       }
     }
   }, [isOpen, currentProjectName, projects])
+
+  // Load initial project when modal opens
+  useEffect(() => {
+    const loadInitialProject = async () => {
+      if (!isOpen || !profile) return
+
+      try {
+        const { data: currentLead } = await supabase
+          .from('leads')
+          .select('project_interested')
+          .eq('id', leadId)
+          .single()
+
+        if (currentLead?.project_interested && projects.length > 0) {
+          const project = projects.find(p => p.name === currentLead.project_interested)
+          if (project) {
+            setInitialProjectId(project.id)
+          } else {
+            setInitialProjectId('')
+          }
+        } else {
+          setInitialProjectId('')
+        }
+      } catch (error) {
+        console.error('Error loading initial project:', error)
+        setInitialProjectId('')
+      }
+    }
+
+    if (isOpen && projects.length > 0) {
+      void loadInitialProject()
+    } else if (!isOpen) {
+      setInitialProjectId('')
+    }
+  }, [isOpen, leadId, projects, profile])
+
+  // Check if project has changed
+  const hasValuesChanged = selectedProjectId !== initialProjectId
 
   const loadProjects = async () => {
     if (!profile) return
@@ -325,7 +364,7 @@ export default function DealQualifiedModal({
           </button>
           <button
             onClick={handleSave}
-            disabled={isSaving || !selectedProjectId || loadingProjects}
+            disabled={isSaving || !selectedProjectId || loadingProjects || !hasValuesChanged}
             className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center cursor-pointer"
           >
             {isSaving ? (

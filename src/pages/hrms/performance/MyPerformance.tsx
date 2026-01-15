@@ -1,7 +1,11 @@
 import { useEffect, useState, useMemo } from 'react'
 import { useProfile } from '../../../hooks/useProfile'
 import { TaskPerformanceService, type EmployeeKpi, type OrganizationKpi, type PeriodType } from '../../../services/performanceService'
+import { EmployeeService } from '../../../services/employeeService'
+import { HrmsTaskService } from '../../../services/hrmsTaskService'
 import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } from 'recharts'
+import Loader from '../../../components/Loader'
+import { startOfDay, startOfWeek, startOfMonth, isAfter } from 'date-fns'
 
 export default function MyPerformance() {
   const { data: profile } = useProfile()
@@ -17,22 +21,187 @@ export default function MyPerformance() {
     let isMounted = true
 
     const load = async () => {
+      if (!profile) return
+
       try {
         setLoading(true)
         if (isOrganizationOrHr) {
-          // Load employee performance data for Organization or HR
-          const employees = profile?.role === 'organization'
-            ? await TaskPerformanceService.getOrganizationPerformance(period)
-            : await TaskPerformanceService.getHrPerformance(period)
-          if (isMounted) {
-            setEmployeeData(employees)
-            setError(null)
+          // Load employee performance data for Organization or HR directly from Supabase
+          // instead of the failing API
+          const employeeService = new EmployeeService(profile)
+          const taskService = new HrmsTaskService(profile)
+          const organizationId = profile.organization_id || profile.id
+
+          try {
+            // 1. Get Employees
+            let employees: any[] = []
+            if (profile.role === 'organization') {
+              employees = await employeeService.getEmployeesByOrganization(organizationId)
+            } else {
+              // For HR, get managed employees is tricky without specific service method
+              // Fallback to fetching all for org if HR, or rely on RLS
+              employees = await employeeService.getEmployeesByOrganization(organizationId)
+            }
+
+            // 2. Get All Tasks for Organization
+            // We fetch all tasks and filter in memory for efficiency
+            const tasks = await taskService.getTasks({ organizationId })
+
+            // 3. Calculate Date Range
+            const now = new Date()
+            let startDate = startOfMonth(now)
+            if (period === 'weekly') startDate = startOfWeek(now)
+            if (period === 'daily') startDate = startOfDay(now)
+
+            // 4. Process Data per Employee
+            const processedData: OrganizationKpi[] = employees.map(emp => {
+              // Filter tasks for this employee and period
+              const userTasks = tasks.filter(t => {
+                const taskDate = new Date(t.created_at)
+                return t.assigned_to === emp.id && isAfter(taskDate, startDate)
+              })
+
+              const total = userTasks.length
+              const completed = userTasks.filter(t => t.status === 'completed').length
+
+              // Calculate overdue (status is overdue, OR due date passed and not completed)
+              const overdue = userTasks.filter(t => {
+                if (t.status === 'overdue') return true
+                if (t.status === 'completed' || t.status === 'cancelled') return false
+                return new Date(t.due_date) < now
+              }).length
+
+              // Score Calculation:
+              // - On-time completion: 1.0 points
+              // - Late completion <= 3 hours: 0.7 points (Good category)
+              // - Late completion > 3 hours and <= 12 hours: 0.5 points (Needs Improvement category)
+              // - Late completion > 12 hours: 0.3 points (Poor category)
+              let weightedPoints = 0
+              userTasks.forEach(t => {
+                if (t.status === 'completed') {
+                  if (t.completed_at && t.due_date) {
+                    const completedAt = new Date(t.completed_at).getTime()
+                    const dueDate = new Date(t.due_date).getTime()
+
+                    if (completedAt <= dueDate) {
+                      weightedPoints += 1.0
+                    } else {
+                      const diffInHours = (completedAt - dueDate) / (1000 * 60 * 60)
+                      if (diffInHours <= 3) {
+                        weightedPoints += 0.7
+                      } else if (diffInHours <= 12) {
+                        weightedPoints += 0.5
+                      } else {
+                        weightedPoints += 0.3
+                      }
+                    }
+                  } else {
+                    weightedPoints += 1.0
+                  }
+                }
+              })
+
+              const score = total > 0 ? (weightedPoints / total) * 100 : 0
+
+              return {
+                user_id: emp.id,
+                user_name: emp.name,
+                user_email: emp.email,
+                user_role: emp.role,
+                hr_manager_id: emp.hr_manager_id,
+                reporting_manager_id: emp.reporting_manager_id,
+                period_type: period,
+                period_value: startDate.toISOString(),
+                total_tasks: total,
+                completed_tasks: completed,
+                overdue_tasks: overdue,
+                performance_score: Number(score.toFixed(1))
+              }
+            })
+
+            // Sort by score descending
+            processedData.sort((a, b) => b.performance_score - a.performance_score)
+
+            if (isMounted) {
+              setEmployeeData(processedData)
+              setError(null)
+            }
+
+          } catch (err) {
+            console.error("Error calculating organization performance:", err)
+            // Fallback to empty
+            if (isMounted) {
+              setEmployeeData([])
+              setError("Failed to load employee data")
+            }
           }
+
         } else {
           // Load personal performance data
-          const kpi = await TaskPerformanceService.getMyPerformance(period)
+          // Reuse the same logic for consistency, or keep API if it works?
+          // Let's switch to direct calculation for consistency.
+          const taskService = new HrmsTaskService(profile)
+          const tasks = await taskService.getTasks({ assignedTo: profile.id })
+
+          const now = new Date()
+          let startDate = startOfMonth(now)
+          if (period === 'weekly') startDate = startOfWeek(now)
+          if (period === 'daily') startDate = startOfDay(now)
+
+          const userTasks = tasks.filter(t => {
+            const taskDate = new Date(t.created_at)
+            return isAfter(taskDate, startDate)
+          })
+
+          const total = userTasks.length
+          const completed = userTasks.filter(t => t.status === 'completed').length
+          const overdue = userTasks.filter(t => {
+            if (t.status === 'overdue') return true
+            if (t.status === 'completed' || t.status === 'cancelled') return false
+            return new Date(t.due_date) < now
+          }).length
+          // Score Calculation:
+          // - On-time completion: 1.0 points
+          // - Late completion <= 3 hours: 0.7 points (Good category)
+          // - Late completion > 3 hours and <= 12 hours: 0.5 points (Needs Improvement category)
+          // - Late completion > 12 hours: 0.3 points (Poor category)
+          let weightedPoints = 0
+          userTasks.forEach(t => {
+            if (t.status === 'completed') {
+              if (t.completed_at && t.due_date) {
+                const completedAt = new Date(t.completed_at).getTime()
+                const dueDate = new Date(t.due_date).getTime()
+
+                if (completedAt <= dueDate) {
+                  weightedPoints += 1.0
+                } else {
+                  const diffInHours = (completedAt - dueDate) / (1000 * 60 * 60)
+                  if (diffInHours <= 3) {
+                    weightedPoints += 0.7
+                  } else if (diffInHours <= 12) {
+                    weightedPoints += 0.5
+                  } else {
+                    weightedPoints += 0.3
+                  }
+                }
+              } else {
+                weightedPoints += 1.0
+              }
+            }
+          })
+
+          const score = total > 0 ? (weightedPoints / total) * 100 : 0
+
           if (isMounted) {
-            setData(kpi)
+            setData({
+              user_id: profile.id,
+              period_type: period,
+              period_value: startDate.toISOString(),
+              total_tasks: total,
+              completed_tasks: completed,
+              overdue_tasks: overdue,
+              performance_score: Number(score.toFixed(1))
+            })
             setError(null)
           }
         }
@@ -55,7 +224,7 @@ export default function MyPerformance() {
     return () => {
       isMounted = false
     }
-  }, [period, isOrganizationOrHr, profile?.role])
+  }, [period, isOrganizationOrHr, profile])
 
   // Prepare chart data for combo chart
   const chartData = useMemo(() => {
@@ -65,6 +234,8 @@ export default function MyPerformance() {
       .sort((a, b) => b.performance_score - a.performance_score)
       .map((emp) => {
         const userName = emp.user_name && emp.user_name.trim().length > 0 ? emp.user_name : 'Unknown'
+        const userEmail = emp.user_email || ''
+        const userRole = emp.user_role || ''
         const completed = emp.completed_tasks ?? 0
         const total = emp.total_tasks ?? 0
         const overdue = emp.overdue_tasks ?? 0
@@ -74,8 +245,11 @@ export default function MyPerformance() {
           total > 0 ? Number(((completed / total) * 100).toFixed(1)) : 0
 
         return {
+          id: emp.user_id,
           name: userName.length > 15 ? `${userName.substring(0, 15)}...` : userName,
           fullName: userName,
+          email: userEmail,
+          role: userRole,
           score: Number(rawScore.toFixed(1)),
           completionRate,
           completed,
@@ -109,12 +283,18 @@ export default function MyPerformance() {
   }, [employeeData, isOrganizationOrHr])
 
   // Custom tooltip for combo chart
-  const CustomTooltip = ({ active, payload }: { active?: boolean; payload?: Array<{ name: string; value: number; payload: { fullName: string; score: number; completionRate: number; completed: number; total: number; overdue: number } }> }) => {
+  const CustomTooltip = ({ active, payload }: { active?: boolean; payload?: Array<{ name: string; value: number; payload: { fullName: string; email: string; role: string; score: number; completionRate: number; completed: number; total: number; overdue: number } }> }) => {
     if (active && payload && payload.length) {
       const data = payload[0].payload
       return (
         <div className="bg-white border border-neutral-200 rounded-lg p-3 shadow-lg">
-          <p className="font-semibold text-neutral-900 mb-2">{data.fullName}</p>
+          <p className="font-semibold text-neutral-900 mb-1">{data.fullName}</p>
+          {(data.email || data.role) && (
+            <div className="text-xs text-neutral-500 mb-2 pb-2 border-b border-neutral-100">
+              {data.email && <p className="mb-0.5">{data.email}</p>}
+              {data.role && <p className="capitalize px-1.5 py-0.5 bg-neutral-100 rounded inline-block">{data.role}</p>}
+            </div>
+          )}
           {payload.map((entry, index) => (
             <p key={index} className="text-sm text-neutral-600 mb-1">
               <span className="font-semibold">{entry.name}:</span>{' '}
@@ -203,14 +383,7 @@ export default function MyPerformance() {
         </div>
 
         {loading ? (
-          <div className="mx-auto w-full max-w-7xl p-6">
-            <div className="p-12 text-center">
-              <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-                <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-              </div>
-              <p className="text-neutral-600 text-lg">Loading my performance...</p>
-            </div>
-          </div>
+          <Loader embedded />
         ) : error ? (
           <div className="bg-error/10 border border-error rounded-lg p-4 text-center">
             <p className="text-error font-semibold">{error}</p>
@@ -289,7 +462,11 @@ export default function MyPerformance() {
                   >
                     <CartesianGrid strokeDasharray="3 3" stroke="var(--color-gray-200)" />
                     <XAxis
-                      dataKey="name"
+                      dataKey="id"
+                      tickFormatter={(value) => {
+                        const item = chartData.find(d => d.id === value)
+                        return item ? item.name : value
+                      }}
                       angle={-45}
                       textAnchor="end"
                       height={60}
@@ -314,7 +491,7 @@ export default function MyPerformance() {
                       label={{ value: 'Completion %', angle: 90, position: 'insideRight', style: { fontSize: '11px' } }}
                     />
                     <Tooltip content={<CustomTooltip />} />
-                    <Legend 
+                    <Legend
                       wrapperStyle={{ paddingTop: '10px' }}
                       iconType="rect"
                     />
@@ -354,69 +531,69 @@ export default function MyPerformance() {
                 Performance Pipeline
               </h2>
               <div className="grid grid-cols-1 lg:grid-cols-4 gap-6">
-              {pipelineColumns.map((column) => (
-                <div key={column.title} className="bg-background-secondary rounded-lg shadow-lg border">
-                  <div className={`${column.color} text-white p-4 rounded-t-lg`}>
-                    <div className="flex items-center justify-between">
-                      <h2 className="text-lg font-semibold">{column.title}</h2>
-                      <span className="bg-white/20 px-2 py-1 rounded text-sm font-bold">
-                        {column.employees.length}
-                      </span>
+                {pipelineColumns.map((column) => (
+                  <div key={column.title} className="bg-background-secondary rounded-lg shadow-lg border">
+                    <div className={`${column.color} text-white p-4 rounded-t-lg`}>
+                      <div className="flex items-center justify-between">
+                        <h2 className="text-lg font-semibold">{column.title}</h2>
+                        <span className="bg-white/20 px-2 py-1 rounded text-sm font-bold">
+                          {column.employees.length}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="p-4 space-y-3 max-h-[600px] overflow-y-auto">
+                      {column.employees.length === 0 ? (
+                        <p className="text-neutral-500 text-sm text-center py-4">No employees in this category</p>
+                      ) : (
+                        column.employees.map((employee) => {
+                          const userName = employee.user_name && employee.user_name.trim().length > 0 ? employee.user_name : 'Unknown'
+                          return (
+                            <div
+                              key={employee.user_id}
+                              className="bg-white border border-neutral-200 rounded-lg p-4 hover:shadow-md transition-shadow"
+                            >
+                              <div className="flex items-start justify-between mb-2">
+                                <div className="flex-1">
+                                  <h3 className="font-semibold text-neutral-900 text-sm">{userName}</h3>
+                                  {employee.user_email && (
+                                    <p className="text-xs text-neutral-500 mt-1">{employee.user_email}</p>
+                                  )}
+                                  {employee.user_role && (
+                                    <span className="inline-block mt-1 px-2 py-0.5 bg-neutral-100 text-neutral-600 text-xs rounded">
+                                      {employee.user_role}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                              <div className="mt-3 space-y-2">
+                                <div className="flex items-center justify-between">
+                                  <span className="text-xs text-neutral-600">KPI Score</span>
+                                  <span className={`text-sm font-bold ${column.textColor}`}>
+                                    {(typeof employee.performance_score === 'number' ? employee.performance_score : 0).toFixed(1)} / 100
+                                  </span>
+                                </div>
+                                <div className="w-full bg-neutral-200 rounded-full h-2">
+                                  <div
+                                    className={`${column.color} h-2 rounded-full transition-all`}
+                                    style={{ width: `${Math.min(100, Math.max(0, typeof employee.performance_score === 'number' ? employee.performance_score : 0))}%` }}
+                                  />
+                                </div>
+                                <div className="flex items-center justify-between text-xs text-neutral-600 mt-2">
+                                  <span>Tasks: {employee.completed_tasks ?? 0}/{employee.total_tasks ?? 0}</span>
+                                  {(employee.overdue_tasks ?? 0) > 0 && (
+                                    <span className="text-error font-semibold">
+                                      Overdue: {employee.overdue_tasks ?? 0}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </div>
+                          )
+                        })
+                      )}
                     </div>
                   </div>
-                  <div className="p-4 space-y-3 max-h-[600px] overflow-y-auto">
-                    {column.employees.length === 0 ? (
-                      <p className="text-neutral-500 text-sm text-center py-4">No employees in this category</p>
-                    ) : (
-                      column.employees.map((employee) => {
-                        const userName = employee.user_name && employee.user_name.trim().length > 0 ? employee.user_name : 'Unknown'
-                        return (
-                        <div
-                          key={employee.user_id}
-                          className="bg-white border border-neutral-200 rounded-lg p-4 hover:shadow-md transition-shadow"
-                        >
-                          <div className="flex items-start justify-between mb-2">
-                            <div className="flex-1">
-                              <h3 className="font-semibold text-neutral-900 text-sm">{userName}</h3>
-                              {employee.user_email && (
-                                <p className="text-xs text-neutral-500 mt-1">{employee.user_email}</p>
-                              )}
-                              {employee.user_role && (
-                                <span className="inline-block mt-1 px-2 py-0.5 bg-neutral-100 text-neutral-600 text-xs rounded">
-                                  {employee.user_role}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                          <div className="mt-3 space-y-2">
-                            <div className="flex items-center justify-between">
-                              <span className="text-xs text-neutral-600">KPI Score</span>
-                              <span className={`text-sm font-bold ${column.textColor}`}>
-                                {(typeof employee.performance_score === 'number' ? employee.performance_score : 0).toFixed(1)} / 100
-                              </span>
-                            </div>
-                            <div className="w-full bg-neutral-200 rounded-full h-2">
-                              <div
-                                className={`${column.color} h-2 rounded-full transition-all`}
-                                style={{ width: `${Math.min(100, Math.max(0, typeof employee.performance_score === 'number' ? employee.performance_score : 0))}%` }}
-                              />
-                            </div>
-                            <div className="flex items-center justify-between text-xs text-neutral-600 mt-2">
-                              <span>Tasks: {employee.completed_tasks ?? 0}/{employee.total_tasks ?? 0}</span>
-                              {(employee.overdue_tasks ?? 0) > 0 && (
-                                <span className="text-error font-semibold">
-                                  Overdue: {employee.overdue_tasks ?? 0}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                        </div>
-                        )
-                      })
-                    )}
-                  </div>
-                </div>
-              ))}
+                ))}
               </div>
             </div>
           </>
@@ -452,14 +629,7 @@ export default function MyPerformance() {
 
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
         {loading ? (
-          <div className="mx-auto w-full max-w-7xl p-6">
-            <div className="p-12 text-center">
-              <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-                <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-              </div>
-              <p className="text-neutral-600 text-lg">Loading employees...</p>
-            </div>
-          </div>
+          <Loader embedded />
         ) : error ? (
           <div className="bg-error/10 border border-error rounded-lg p-4 text-center">
             <p className="text-error font-semibold">{error}</p>

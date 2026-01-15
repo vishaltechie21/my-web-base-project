@@ -1,5 +1,11 @@
-// Plot status enum matching database
-export type PlotStatus = 'available' | 'sold' | 'hold' | 'strong_hold'
+export type PlotStatus = 'available' | 'sold' | 'hold' | 'strong_hold' | 'registry' | 'resell'
+
+export interface HoldEntry {
+  name: string
+  till: string | null
+  lead_id?: string
+  otp_verified?: boolean
+}
 
 // Project interface matching database schema
 export interface Project {
@@ -33,12 +39,13 @@ export interface Plot {
   block_id: string | null
   plot_number: string
   unit_location: string | null
+  unit_description: string | null
   grid_row: number
   grid_col: number
   status: PlotStatus
   sold_to: string | null
   sold_by: string | null
-  hold_by: string | null
+  hold_by: string | string[] | null
   hold_valid_till: string | null
   plot_size: string | null
   width: number | null
@@ -78,10 +85,11 @@ export interface CreatePlotData {
   grid_col: number
   status: PlotStatus
   unit_location: string
+  unit_description?: string
   block_id?: string
-  sold_to?: string
-  sold_by?: string
-  hold_by?: string | null
+  sold_to?: string | null
+  sold_by?: string | null
+  hold_by?: string | string[] | null
   hold_valid_till?: string | null
   plot_size?: string
   width?: number
@@ -93,17 +101,20 @@ export interface CreatePlotData {
 export interface UpdatePlotData {
   plot_number?: string
   unit_location?: string
+  unit_description?: string
   status?: PlotStatus
   block_id?: string
-  sold_to?: string
-  sold_by?: string
-  hold_by?: string | null
+  sold_to?: string | null
+  sold_by?: string | null
+  hold_by?: string | string[] | null
   hold_valid_till?: string | null
   plot_size?: string
   width?: number
   length?: number
   dimension_unit?: string
   price?: number
+  updated_at?: string
+  exclude_lead_id?: string
 }
 
 // Block form data interfaces
@@ -121,4 +132,14 @@ export interface UpdateBlockData {
   grid_rows?: number
   grid_cols?: number
   plot_number_series_start?: string
+}
+
+// Project Agent Assignment interface matching database schema
+export interface ProjectAgent {
+  id: string
+  project_id: string
+  agent_id: string
+  is_active: boolean
+  created_at: string
+  updated_at: string
 }

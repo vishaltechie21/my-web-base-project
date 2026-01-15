@@ -1,168 +1,224 @@
-import { useEffect, useState, useMemo } from 'react'
-import { useNavigate, useLocation, useParams, useSearchParams } from 'react-router-dom'
-import { useProfile } from '../../hooks/useProfile'
-import { TaskService } from '../../services/taskService'
-import TaskDetailsModal from '../../components/TaskDetailsModal'
-import CreateTaskModal from '../../components/CreateTaskModal'
-import { useDebounce } from '../../hooks/useDebounce'
-import Swal from 'sweetalert2'
-import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
-import type { TaskWithDetails, TaskType, TaskStatus, TaskPriority } from '../../types/timeline'
-import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar'
-import { formatDate } from '../../utils/dateFormat'
+import { useEffect, useState, useMemo } from "react";
+import {
+  useNavigate,
+  useLocation,
+  useParams,
+  useSearchParams,
+} from "react-router-dom";
+import { useProfile } from "../../hooks/useProfile";
+import { TaskService } from "../../services/taskService";
+import TaskDetailsModal from "../../components/TaskDetailsModal";
+import CreateTaskModal from "../../components/CreateTaskModal";
+import { useDebounce } from "../../hooks/useDebounce";
+import Swal from "sweetalert2";
+import ZohoStyleFilterPanel from "../../components/filters/FilterSlidebar";
+import type {
+  TaskWithDetails,
+  TaskType,
+  TaskStatus,
+  TaskPriority,
+} from "../../types/timeline";
+import type {
+  ZohoFilterData,
+  FieldFilter,
+} from "../../components/filters/FilterSlidebar";
+import { formatDate } from "../../utils/dateFormat";
 
 export default function Activities() {
-  const { data: user } = useProfile()
-  const navigate = useNavigate()
-  const location = useLocation()
-  const { taskId, taskType } = useParams<{ taskId?: string; taskType?: string }>()
-  const [searchParams] = useSearchParams()
-  const [tasks, setTasks] = useState<TaskWithDetails[]>([])
-  const [loading, setLoading] = useState(true)
-  const [filter, setFilter] = useState<string>('all')
-  const [selectedTask, setSelectedTask] = useState<TaskWithDetails | null>(null)
-  const [taskLoading, setTaskLoading] = useState(false)
-  const [showZohoFilters, setShowZohoFilters] = useState(false)
-  const [searchInput, setSearchInput] = useState('')
-  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
-  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
-  const [isFilterHovered, setIsFilterHovered] = useState(false)
-  const defaultNavigationGuardMessage = 'Please save or cancel your changes before leaving.'
-  const [navigationGuard, setNavigationGuard] = useState<{ disabled: boolean; message: string }>({
+  const { data: user } = useProfile();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const { taskId, taskType } = useParams<{
+    taskId?: string;
+    taskType?: string;
+  }>();
+  const [searchParams] = useSearchParams();
+  const [tasks, setTasks] = useState<TaskWithDetails[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [filter, setFilter] = useState<string>("all");
+  const [selectedTask, setSelectedTask] = useState<TaskWithDetails | null>(
+    null
+  );
+  const [taskLoading, setTaskLoading] = useState(false);
+  const [showZohoFilters, setShowZohoFilters] = useState(false);
+  const [searchInput, setSearchInput] = useState("");
+  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null);
+  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false);
+  const [isFilterHovered, setIsFilterHovered] = useState(false);
+  const defaultNavigationGuardMessage =
+    "Please save or cancel your changes before leaving.";
+  const [navigationGuard, setNavigationGuard] = useState<{
+    disabled: boolean;
+    message: string;
+  }>({
     disabled: false,
-    message: defaultNavigationGuardMessage
-  })
+    message: defaultNavigationGuardMessage,
+  });
 
   // Debounce search input
-  const debouncedSearchTerm = useDebounce(searchInput, 300)
+  const debouncedSearchTerm = useDebounce(searchInput, 300);
 
-  // Determine task status based on route
-  const isClosedTasksPage = location.pathname === '/activities/closed'
-  const taskStatus: TaskStatus = isClosedTasksPage ? 'closed' : 'open'
-  
+  // Determine task status based on route (supports role-based prefixes like /agent, /manager, /organization, /superadmin)
+  const isClosedTasksPage = useMemo(() => {
+    const path = location.pathname;
+    const normalizedPath = path.endsWith("/") ? path.slice(0, -1) : path;
+
+    return (
+      normalizedPath.endsWith("/activities/closed") ||
+      normalizedPath.endsWith("/tasks/closed")
+    );
+  }, [location.pathname]);
+  const taskStatus: TaskStatus = isClosedTasksPage ? "closed" : "open";
+
   // Check if we're viewing a single task
-  const isTaskDetailPage = !!taskId
-  
+  const isTaskDetailPage = !!taskId;
+
   // Check if we're creating a new task
-  const isCreateTaskPage = location.pathname === '/activities/new' || location.pathname.startsWith('/activities/new/')
+  const isCreateTaskPage =
+    location.pathname === "/activities/new" ||
+    location.pathname.startsWith("/activities/new/");
 
   // Use view-specific entity type for filter storage (open vs closed tasks)
   const entityTypeForFilters = useMemo(() => {
-    if (isClosedTasksPage) return 'activities-closed'
-    return 'activities'
-  }, [isClosedTasksPage])
+    if (isClosedTasksPage) return "activities-closed";
+    return "activities";
+  }, [isClosedTasksPage]);
 
   // Reset filters and filter visibility when switching between open and closed tasks
   useEffect(() => {
     if (!isTaskDetailPage && !isCreateTaskPage) {
-      setZohoFilters(null)
-      setSearchInput('')
-      setShowZohoFilters(false) // Reset filter visibility when switching views
-      setIsFilterCollapsed(false) // Reset collapse state
+      setZohoFilters(null);
+      setSearchInput("");
+      setShowZohoFilters(false); // Reset filter visibility when switching views
+      setIsFilterCollapsed(false); // Reset collapse state
     }
-  }, [isClosedTasksPage, isTaskDetailPage, isCreateTaskPage])
-  const searchLeadId = searchParams.get('leadId') || ''
+  }, [isClosedTasksPage, isTaskDetailPage, isCreateTaskPage]);
+  const searchLeadId = searchParams.get("leadId") || "";
   const storedLeadId = useMemo(() => {
-    if (searchLeadId) return ''
-    try { return sessionStorage.getItem('activitiesLeadId') || '' } catch { return '' }
-  }, [searchLeadId])
-  const leadId = searchLeadId || storedLeadId
+    if (searchLeadId) return "";
+    try {
+      return sessionStorage.getItem("activitiesLeadId") || "";
+    } catch {
+      return "";
+    }
+  }, [searchLeadId]);
+  const leadId = searchLeadId || storedLeadId;
 
   // Unified back handler for task detail
   const handleBack = () => {
-    navigate(-1)
-  }
+    navigate(-1);
+  };
 
   const handleBackWithGuard = async () => {
     if (navigationGuard.disabled) {
       await Swal.fire({
-        title: 'Finish Editing',
+        title: "Finish Editing",
         text: navigationGuard.message || defaultNavigationGuardMessage,
-        icon: 'info',
-        confirmButtonText: 'OK'
-      })
-      return
+        icon: "info",
+        confirmButtonText: "OK",
+      });
+      return;
     }
-    handleBack()
-  }
+    handleBack();
+  };
 
   // Persist leadId when present so sidebar navigation keeps filter
   useEffect(() => {
     if (searchLeadId) {
-      try { sessionStorage.setItem('activitiesLeadId', searchLeadId) } catch {}
+      try {
+        sessionStorage.setItem("activitiesLeadId", searchLeadId);
+      } catch {}
     }
-  }, [searchLeadId])
+  }, [searchLeadId]);
 
   useEffect(() => {
     const handler = (event: Event) => {
-      const customEvent = event as CustomEvent<{ disabled?: boolean; message?: string }>
-      const disabled = Boolean(customEvent.detail?.disabled)
-      const messageFromDetail = customEvent.detail?.message?.trim()
+      const customEvent = event as CustomEvent<{
+        disabled?: boolean;
+        message?: string;
+      }>;
+      const disabled = Boolean(customEvent.detail?.disabled);
+      const messageFromDetail = customEvent.detail?.message?.trim();
 
       setNavigationGuard({
         disabled,
-        message: messageFromDetail && messageFromDetail.length > 0
-          ? messageFromDetail
-          : defaultNavigationGuardMessage
-      })
-    }
+        message:
+          messageFromDetail && messageFromDetail.length > 0
+            ? messageFromDetail
+            : defaultNavigationGuardMessage,
+      });
+    };
 
-    window.addEventListener('lead-profile-edit-state-change', handler as EventListener)
+    window.addEventListener(
+      "lead-profile-edit-state-change",
+      handler as EventListener
+    );
     return () => {
-      window.removeEventListener('lead-profile-edit-state-change', handler as EventListener)
-    }
-  }, [defaultNavigationGuardMessage])
+      window.removeEventListener(
+        "lead-profile-edit-state-change",
+        handler as EventListener
+      );
+    };
+  }, [defaultNavigationGuardMessage]);
 
   useEffect(() => {
     if (user) {
       if (taskId) {
-        loadTask(taskId)
+        loadTask(taskId);
       } else if (!isCreateTaskPage) {
-        loadTasks()
+        loadTasks();
       }
     }
-  }, [user, filter, taskStatus, taskId, isCreateTaskPage, leadId])
-  
+  }, [user, filter, taskStatus, taskId, isCreateTaskPage, leadId]);
+
   // Load single task for detail view
   const loadTask = async (id: string) => {
-    if (!user) return
-    
+    if (!user) return;
+
     try {
-      setTaskLoading(true)
+      setTaskLoading(true);
       const taskData = await TaskService.getTasksForUser(
         user.id,
         user.role,
         user.organization_id || user.id,
         undefined, // Get both open and closed
         undefined
-      )
-      
-      const task = taskData.find(t => t.id === id)
+      );
+
+      const task = taskData.find((t) => t.id === id);
       if (task) {
-        setSelectedTask(task)
+        setSelectedTask(task);
       } else {
         // Task not found, navigate back
-        navigate(location.pathname.includes('/closed') ? '/activities/closed' : '/activities')
+        navigate(
+          location.pathname.includes("/closed")
+            ? "/activities/closed"
+            : "/activities"
+        );
       }
     } catch (error) {
-      console.error('Error loading task:', error)
-      navigate(location.pathname.includes('/closed') ? '/activities/closed' : '/activities')
+      console.error("Error loading task:", error);
+      navigate(
+        location.pathname.includes("/closed")
+          ? "/activities/closed"
+          : "/activities"
+      );
     } finally {
-      setTaskLoading(false)
+      setTaskLoading(false);
     }
-  }
+  };
 
   const loadTasks = async () => {
-    if (!user) return
+    if (!user) return;
 
     try {
-      setLoading(true)
-      
+      setLoading(true);
+
       // Determine task type filter
-      let taskType: TaskType | undefined
-      if (filter === 'calls') taskType = 'call'
-      else if (filter === 'emails') taskType = 'email'
-      else if (filter === 'meetings') taskType = 'meeting'
+      let taskType: TaskType | undefined;
+      if (filter === "calls") taskType = "call";
+      else if (filter === "emails") taskType = "email";
+      else if (filter === "meetings") taskType = "meeting";
 
       // If a leadId is provided in the query, filter tasks for that lead
       const taskData = leadId
@@ -173,371 +229,492 @@ export default function Activities() {
             user.organization_id || user.id,
             taskStatus, // Filter by open or closed based on route
             taskType
-          )
+          );
 
-      setTasks(taskData)
+      setTasks(taskData);
     } catch (error) {
-      console.error('Error loading tasks:', error)
+      console.error("Error loading tasks:", error);
     } finally {
-      setLoading(false)
+      setLoading(false);
     }
-  }
+  };
 
   const handleTaskClick = (task: TaskWithDetails) => {
     if (leadId) {
-      navigate(`/activities/${task.id}?leadId=${leadId}`)
+      navigate(`/activities/${task.id}?leadId=${leadId}`);
     } else {
-      navigate(`/activities/${task.id}`)
+      navigate(`/activities/${task.id}`);
     }
-  }
+  };
 
   const handleTaskUpdated = () => {
     if (taskId) {
       // Reload the task
-      loadTask(taskId)
+      loadTask(taskId);
       // Also reload the list in case we need to navigate back
-      loadTasks()
+      loadTasks();
     } else {
-      loadTasks()
+      loadTasks();
     }
-  }
-  
+  };
+
   const handleBackClick = () => {
     if (isCreateTaskPage) {
       // If there's a leadId, go back to lead profile, otherwise go to activities list
       if (leadId) {
-        navigate(`/leads/profile/${leadId}`)
+        navigate(`/leads/profile/${leadId}`);
       } else {
-        navigate(location.pathname.includes('/closed') ? '/activities/closed' : '/activities')
+        navigate(
+          location.pathname.includes("/closed")
+            ? "/activities/closed"
+            : "/activities"
+        );
       }
     } else {
       // If there's a leadId, navigate back to lead profile, otherwise use browser back
       if (leadId) {
-        navigate(`/leads/profile/${leadId}`)
+        navigate(`/leads/profile/${leadId}`);
       } else {
         // If no leadId, use browser back navigation
-        navigate(-1)
+        navigate(-1);
       }
     }
-  }
-  
+  };
+
   const handleTaskCreated = () => {
     if (leadId) {
-      navigate(`/leads/profile/${leadId}`)
+      navigate(`/leads/profile/${leadId}`);
     } else {
-      navigate('/activities')
-      loadTasks()
+      navigate("/activities");
+      loadTasks();
     }
-  }
+  };
 
   // Filter tasks based on search and Zoho filters
   const filteredTasks = useMemo(() => {
-    let result = [...tasks]
+    let result = [...tasks];
 
     // Filter by search term
     if (debouncedSearchTerm.trim()) {
-      const searchLower = debouncedSearchTerm.toLowerCase().trim()
-      result = result.filter(task => {
-        const subjectMatch = task.task_metadata.task_subject?.toLowerCase().includes(searchLower)
-        const descriptionMatch = task.description?.toLowerCase().includes(searchLower)
-        const leadNameMatch = task.lead_name?.toLowerCase().includes(searchLower)
-        const creatorNameMatch = task.creator_name?.toLowerCase().includes(searchLower)
-        
-        return subjectMatch || descriptionMatch || leadNameMatch || creatorNameMatch
-      })
+      const searchLower = debouncedSearchTerm.toLowerCase().trim();
+      result = result.filter((task) => {
+        const subjectMatch = task.task_metadata.task_subject
+          ?.toLowerCase()
+          .includes(searchLower);
+        const descriptionMatch = task.description
+          ?.toLowerCase()
+          .includes(searchLower);
+        const leadNameMatch = task.lead_name
+          ?.toLowerCase()
+          .includes(searchLower);
+        const creatorNameMatch = task.creator_name
+          ?.toLowerCase()
+          .includes(searchLower);
+
+        return (
+          subjectMatch || descriptionMatch || leadNameMatch || creatorNameMatch
+        );
+      });
     }
 
     // Apply Zoho-style filters if active
     if (zohoFilters && zohoFilters.fieldFilters?.length > 0) {
-      result = result.filter(task => {
-        let zohoMatch = true
+      result = result.filter((task) => {
+        let zohoMatch = true;
 
         zohoFilters.fieldFilters.forEach((filter: FieldFilter) => {
-          if (!filter.active) return
+          if (!filter.active) return;
 
           const taskRow = {
-            task_subject: task.task_metadata.task_subject || '',
+            task_subject: task.task_metadata.task_subject || "",
             task_type: task.task_metadata.task_type,
             task_status: task.task_metadata.task_status,
             task_priority: task.task_metadata.task_priority,
-            lead_name: task.lead_name || '',
-            creator_name: task.creator_name || '',
+            lead_name: task.lead_name || "",
+            creator_name: task.creator_name || "",
             created_at: task.created_at,
-            due_date: task.task_metadata.due_date || '',
-            meeting_date: task.task_metadata.meeting_date || '',
+            due_date: task.task_metadata.due_date || "",
+            meeting_date: task.task_metadata.meeting_date || "",
             organization_id: task.organization_id,
-            agent_id: task.agent_id || '',
-            manager_id: task.agent?.id ? (task.agent as { manager_id?: string }).manager_id || '' : ''
+            agent_id: task.agent_id || "",
+            manager_id: task.agent?.id
+              ? (task.agent as { manager_id?: string }).manager_id || ""
+              : "",
+          };
+
+          let fieldValue = (taskRow as Record<string, unknown>)[filter.field];
+
+          // Handle organization_id filter - filter.value contains organization IDs (mapped from names)
+          if (
+            filter.field === "organization_id" &&
+            Array.isArray(filter.value)
+          ) {
+            fieldValue = task.organization_id;
           }
 
-          let fieldValue = (taskRow as Record<string, unknown>)[filter.field]
-          
-          // Handle organization_id filter - filter.value contains organization IDs (mapped from names)
-          if (filter.field === 'organization_id' && Array.isArray(filter.value)) {
-            fieldValue = task.organization_id
-          }
-          
           // Handle agent_id filter - filter.value contains agent IDs (mapped from names)
-          if (filter.field === 'agent_id' && Array.isArray(filter.value)) {
-            fieldValue = task.agent_id
+          if (filter.field === "agent_id" && Array.isArray(filter.value)) {
+            fieldValue = task.agent_id;
           }
-          
+
           // Handle manager_id filter - FilterSlidebar converts this to 'assigned_to' field with agent IDs
           // So we check for assigned_to field which contains agent IDs
-          if (filter.field === 'assigned_to' && filter.id === 'manager_id' && Array.isArray(filter.value)) {
-            fieldValue = task.agent_id || ''
+          if (
+            filter.field === "assigned_to" &&
+            filter.id === "manager_id" &&
+            Array.isArray(filter.value)
+          ) {
+            fieldValue = task.agent_id || "";
           }
-          
-          let filterMatch = false
+
+          let filterMatch = false;
 
           // Text filters
-          if (filter.type === 'text' && typeof filter.value === 'string' && filter.value) {
-            filterMatch = Boolean(fieldValue?.toString().toLowerCase().includes(filter.value.toLowerCase()))
+          if (
+            filter.type === "text" &&
+            typeof filter.value === "string" &&
+            filter.value
+          ) {
+            filterMatch = Boolean(
+              fieldValue
+                ?.toString()
+                .toLowerCase()
+                .includes(filter.value.toLowerCase())
+            );
           }
-          
+
           // Multi-select filters
-          else if (filter.type === 'multiselect' && Array.isArray(filter.value) && filter.value.length > 0) {
-            filterMatch = filter.value.includes(String(fieldValue))
+          else if (
+            filter.type === "multiselect" &&
+            Array.isArray(filter.value) &&
+            filter.value.length > 0
+          ) {
+            filterMatch = filter.value.includes(String(fieldValue));
           }
-          
+
           // Date range filters
-          else if (filter.type === 'daterange' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
-            const fieldDate = fieldValue ? new Date(String(fieldValue)) : null
+          else if (
+            filter.type === "daterange" &&
+            filter.value &&
+            typeof filter.value === "object" &&
+            "from" in filter.value &&
+            "to" in filter.value
+          ) {
+            const fieldDate = fieldValue ? new Date(String(fieldValue)) : null;
             if (!fieldDate || isNaN(fieldDate.getTime())) {
-              filterMatch = false
+              filterMatch = false;
             } else {
-              filterMatch = true
-              
-              if (typeof filter.value.from === 'string' && filter.value.from) {
-                const fromDate = new Date(filter.value.from)
-                filterMatch = filterMatch && fieldDate >= fromDate
+              filterMatch = true;
+
+              if (typeof filter.value.from === "string" && filter.value.from) {
+                const fromDate = new Date(filter.value.from);
+                filterMatch = filterMatch && fieldDate >= fromDate;
               }
-              
-              if (typeof filter.value.to === 'string' && filter.value.to) {
-                const toDate = new Date(filter.value.to)
-                toDate.setHours(23, 59, 59, 999)
-                filterMatch = filterMatch && fieldDate <= toDate
+
+              if (typeof filter.value.to === "string" && filter.value.to) {
+                const toDate = new Date(filter.value.to);
+                toDate.setHours(23, 59, 59, 999);
+                filterMatch = filterMatch && fieldDate <= toDate;
               }
             }
           }
 
           // Apply include/exclude logic
-          if (filter.operator === 'exclude') {
-            zohoMatch = zohoMatch && !filterMatch
+          if (filter.operator === "exclude") {
+            zohoMatch = zohoMatch && !filterMatch;
           } else {
-            zohoMatch = zohoMatch && filterMatch
+            zohoMatch = zohoMatch && filterMatch;
           }
-        })
+        });
 
-        return zohoMatch
-      })
+        return zohoMatch;
+      });
     }
 
-    return result
-  }, [tasks, debouncedSearchTerm, zohoFilters])
+    return result;
+  }, [tasks, debouncedSearchTerm, zohoFilters]);
 
   // Count active Zoho filters
-  const activeZohoFiltersCount = zohoFilters && zohoFilters.fieldFilters
-    ? zohoFilters.fieldFilters.filter((f: FieldFilter) => {
-        if (f.type === 'multiselect') {
-          return Array.isArray(f.value) && f.value.length > 0
-        }
-        if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
-          return f.value.from || f.value.to
-        }
-        if (f.type === 'number') {
-          return typeof f.value === 'number' && f.value > 0
-        }
-        return f.value
-      }).length
-    : 0
+  const activeZohoFiltersCount =
+    zohoFilters && zohoFilters.fieldFilters
+      ? zohoFilters.fieldFilters.filter((f: FieldFilter) => {
+          if (f.type === "multiselect") {
+            return Array.isArray(f.value) && f.value.length > 0;
+          }
+          if (
+            f.type === "daterange" &&
+            f.value &&
+            typeof f.value === "object" &&
+            "from" in f.value &&
+            "to" in f.value
+          ) {
+            return f.value.from || f.value.to;
+          }
+          if (f.type === "number") {
+            return typeof f.value === "number" && f.value > 0;
+          }
+          return f.value;
+        }).length
+      : 0;
 
-  // Get active filter names for display
-  const activeFilterNames = useMemo(() => {
-    const filterNames: string[] = []
-    
+  // Get detailed active filter information for display
+  interface FilterDetail {
+    name: string;
+    subFilters?: string[];
+    operator?: "include" | "exclude";
+  }
+
+  const activeFilterDetails = useMemo(() => {
+    const filterDetails: FilterDetail[] = [];
+
     // Add search term if active
     if (debouncedSearchTerm && debouncedSearchTerm.trim()) {
-      filterNames.push('Search')
+      filterDetails.push({
+        name: "Search",
+        subFilters: [debouncedSearchTerm.trim()],
+      });
     }
-    
+
     // Add task type filter if not 'all'
-    if (filter !== 'all') {
+    if (filter !== "all") {
       const taskTypeLabels: Record<string, string> = {
-        'calls': 'Calls',
-        'emails': 'Emails',
-        'meetings': 'Meetings'
-      }
-      filterNames.push(taskTypeLabels[filter] || filter)
+        calls: "Calls",
+        emails: "Emails",
+        meetings: "Meetings",
+      };
+      filterDetails.push({
+        name: "Task Type",
+        subFilters: [taskTypeLabels[filter] || filter],
+      });
     }
-    
-    // Add Zoho filter names
+
+    // Add Zoho filter details with sub-filters
     if (zohoFilters && zohoFilters.fieldFilters) {
       zohoFilters.fieldFilters.forEach((f: FieldFilter) => {
-        let isActive = false
-        
-        if (f.type === 'multiselect') {
-          isActive = Array.isArray(f.value) && f.value.length > 0
-        } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
-          isActive = Boolean(f.value.from || f.value.to)
-        } else if (f.type === 'number') {
-          isActive = typeof f.value === 'number' && f.value > 0
+        let isActive = false;
+        let subFilters: string[] = [];
+
+        if (f.type === "multiselect") {
+          isActive = Array.isArray(f.value) && f.value.length > 0;
+          if (isActive) {
+            subFilters = f.value as string[];
+          }
+        } else if (
+          f.type === "daterange" &&
+          f.value &&
+          typeof f.value === "object" &&
+          "from" in f.value &&
+          "to" in f.value
+        ) {
+          isActive = Boolean(f.value.from || f.value.to);
+          if (isActive) {
+            const dateParts: string[] = [];
+            if (f.value.from) {
+              dateParts.push(`From: ${f.value.from}`);
+            }
+            if (f.value.to) {
+              dateParts.push(`To: ${f.value.to}`);
+            }
+            subFilters = dateParts;
+          }
+        } else if (f.type === "number") {
+          isActive = typeof f.value === "number" && f.value > 0;
+          if (isActive && f.value !== null) {
+            subFilters = [f.value.toString()];
+          }
+        } else if (f.type === "date") {
+          isActive = Boolean(f.value);
+          if (isActive && typeof f.value === "string") {
+            subFilters = [f.value];
+          }
         } else {
-          isActive = Boolean(f.value)
+          isActive = Boolean(f.value);
+          if (isActive && typeof f.value === "string") {
+            subFilters = [f.value];
+          }
         }
-        
+
         if (isActive) {
-          filterNames.push(f.label)
+          filterDetails.push({
+            name: f.label,
+            subFilters: subFilters.length > 0 ? subFilters : undefined,
+            operator: f.operator,
+          });
         }
-      })
+      });
     }
-    
-    return filterNames
-  }, [debouncedSearchTerm, filter, zohoFilters])
+
+    return filterDetails;
+  }, [debouncedSearchTerm, filter, zohoFilters]);
+
+  // Get active filter names for backward compatibility
+  const activeFilterNames = useMemo(() => {
+    return activeFilterDetails.map((f) => f.name);
+  }, [activeFilterDetails]);
 
   // Zoho filter handlers
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
-    setZohoFilters(filters)
-    setShowZohoFilters(false) // Hide filter sidebar after applying
-  }
+    setZohoFilters(filters);
+    setShowZohoFilters(false); // Hide filter sidebar after applying
+  };
 
   const handleClearZohoFilters = () => {
-    setZohoFilters(null)
-    setSearchInput('')
+    setZohoFilters(null);
+    setSearchInput("");
     // Clear Zoho filters from localStorage
     try {
-      const entityTypeKey = isClosedTasksPage ? 'activities-closed' : 'activities'
-      localStorage.removeItem(`filters-${entityTypeKey}`)
+      const entityTypeKey = isClosedTasksPage
+        ? "activities-closed"
+        : "activities";
+      localStorage.removeItem(`filters-${entityTypeKey}`);
     } catch (error) {
-      console.error('Failed to clear saved filters from localStorage:', error)
+      console.error("Failed to clear saved filters from localStorage:", error);
     }
-  }
+  };
 
   const handleClearAllFilters = () => {
-    handleClearZohoFilters()
-  }
+    handleClearZohoFilters();
+  };
 
-  const handleExportFilteredResults = async (format: 'csv' | 'excel' | 'json') => {
+  const handleExportFilteredResults = async (
+    format: "csv" | "excel" | "json"
+  ) => {
     try {
-      const data = filteredTasks.map(task => ({
-        'Task Subject': task.task_metadata.task_subject || '',
-        'Task Type': task.task_metadata.task_type || '',
-        'Priority': task.task_metadata.task_priority || '',
-        'Status': task.task_metadata.task_status || '',
-        'Lead Name': task.lead_name || '',
-        'Creator': task.creator_name || '',
-        'Due Date': task.task_metadata.due_date ? formatDate(task.task_metadata.due_date) : '',
-        'Created': formatDate(task.created_at)
-      }))
+      const data = filteredTasks.map((task) => ({
+        "Task Subject": task.task_metadata.task_subject || "",
+        "Task Type": task.task_metadata.task_type || "",
+        Priority: task.task_metadata.task_priority || "",
+        Status: task.task_metadata.task_status || "",
+        "Lead Name": task.lead_name || "",
+        Creator: task.creator_name || "",
+        "Due Date": task.task_metadata.due_date
+          ? formatDate(task.task_metadata.due_date)
+          : "",
+        Created: formatDate(task.created_at),
+      }));
 
-      if (format === 'csv') {
+      if (format === "csv") {
         const csvContent = [
-          Object.keys(data[0] || {}).join(','),
-          ...data.map(row => Object.values(row).map(val => `"${val}"`).join(','))
-        ].join('\n')
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-        const link = document.createElement('a')
-        link.href = URL.createObjectURL(blob)
-        link.download = `activities-${new Date().toISOString().split('T')[0]}.csv`
-        link.click()
-      } else if (format === 'json') {
-        const jsonContent = JSON.stringify(data, null, 2)
-        const blob = new Blob([jsonContent], { type: 'application/json' })
-        const link = document.createElement('a')
-        link.href = URL.createObjectURL(blob)
-        link.download = `activities-${new Date().toISOString().split('T')[0]}.json`
-        link.click()
+          Object.keys(data[0] || {}).join(","),
+          ...data.map((row) =>
+            Object.values(row)
+              .map((val) => `"${val}"`)
+              .join(",")
+          ),
+        ].join("\n");
+        const blob = new Blob([csvContent], {
+          type: "text/csv;charset=utf-8;",
+        });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = `activities-${
+          new Date().toISOString().split("T")[0]
+        }.csv`;
+        link.click();
+      } else if (format === "json") {
+        const jsonContent = JSON.stringify(data, null, 2);
+        const blob = new Blob([jsonContent], { type: "application/json" });
+        const link = document.createElement("a");
+        link.href = URL.createObjectURL(blob);
+        link.download = `activities-${
+          new Date().toISOString().split("T")[0]
+        }.json`;
+        link.click();
       }
     } catch (error) {
-      console.error('Export failed:', error)
+      console.error("Export failed:", error);
       await Swal.fire({
-        title: 'Export Failed',
-        text: 'Failed to export filtered results. Please try again.',
-        icon: 'error',
-        confirmButtonText: 'OK'
-      })
+        title: "Export Failed",
+        text: "Failed to export filtered results. Please try again.",
+        icon: "error",
+        confirmButtonText: "OK",
+      });
     }
-  }
+  };
 
   const getTaskTypeIcon = (taskType: string) => {
     switch (taskType) {
-      case 'call':
-        return 'fas fa-phone'
-      case 'meeting':
-        return 'fas fa-calendar-alt'
-      case 'email':
-        return 'fas fa-envelope'
+      case "call":
+        return "fas fa-phone";
+      case "meeting":
+        return "fas fa-calendar-alt";
+      case "email":
+        return "fas fa-envelope";
       default:
-        return 'fas fa-tasks'
+        return "fas fa-tasks";
     }
-  }
+  };
 
   const getTaskTypeColor = (taskType: string) => {
     switch (taskType) {
-      case 'call':
-        return 'text-blue-600 bg-blue-100 border-l-blue-500'
-      case 'meeting':
-        return 'text-green-600 bg-green-100 border-l-green-500'
-      case 'email':
-        return 'text-purple-600 bg-purple-100 border-l-purple-500'
+      case "call":
+        return "text-blue-600 bg-blue-100 border-l-blue-500";
+      case "meeting":
+        return "text-green-600 bg-green-100 border-l-green-500";
+      case "email":
+        return "text-purple-600 bg-purple-100 border-l-purple-500";
       default:
-        return 'text-gray-600 bg-gray-100 border-l-gray-500'
+        return "text-gray-600 bg-gray-100 border-l-gray-500";
     }
-  }
+  };
 
   const getPriorityColor = (priority: string) => {
     switch (priority) {
-      case 'urgent':
-        return 'text-red-600 bg-red-100'
-      case 'high':
-        return 'text-orange-600 bg-orange-100'
-      case 'normal':
-        return 'text-blue-600 bg-blue-100'
-      case 'low':
-        return 'text-gray-600 bg-gray-100'
+      case "urgent":
+        return "text-red-600 bg-red-100";
+      case "high":
+        return "text-orange-600 bg-orange-100";
+      case "normal":
+        return "text-blue-600 bg-blue-100";
+      case "low":
+        return "text-gray-600 bg-gray-100";
       default:
-        return 'text-gray-600 bg-gray-100'
+        return "text-gray-600 bg-gray-100";
     }
-  }
+  };
 
   const getStatusColor = (status: string) => {
     switch (status) {
-      case 'open':
-        return 'text-yellow-700 bg-yellow-100'
-      case 'closed':
-        return 'text-green-700 bg-green-100'
+      case "open":
+        return "text-yellow-700 bg-yellow-100";
+      case "closed":
+        return "text-green-700 bg-green-100";
       default:
-        return 'text-gray-600 bg-gray-100'
+        return "text-gray-600 bg-gray-100";
     }
-  }
+  };
 
   const formatDateWithTime = (dateString: string) => {
-    const time = new Date(dateString).toLocaleTimeString('en-GB', {
-      hour: '2-digit',
-      minute: '2-digit'
-    })
-    return `${formatDate(dateString)} ${time}`
-  }
+    const time = new Date(dateString).toLocaleTimeString("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    return `${formatDate(dateString)} ${time}`;
+  };
 
   const formatDateTime = (dateString: string) => {
-    const time = new Date(dateString).toLocaleTimeString('en-GB', {
-      hour: '2-digit',
-      minute: '2-digit'
-    })
-    return `${formatDate(dateString)} ${time}`
-  }
+    const time = new Date(dateString).toLocaleTimeString("en-GB", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+    return `${formatDate(dateString)} ${time}`;
+  };
 
   // Render task creation page if on /activities/new route
   if (isCreateTaskPage) {
     // Block organization users from creating tasks
-    if (user?.role === 'organization') {
+    if (user?.role === "organization") {
       return (
         <div className="mx-auto w-full max-w-7xl p-6">
           <div className="bg-white rounded-lg shadow-lg border border-neutral-200 p-6">
             <div className="text-center">
               <i className="fas fa-ban text-error text-4xl mb-4"></i>
-              <h2 className="text-xl font-semibold text-neutral-900 mb-2">Access Denied</h2>
-              <p className="text-neutral-600 mb-4">Organization users do not have permission to create tasks.</p>
+              <h2 className="text-xl font-semibold text-neutral-900 mb-2">
+                Access Denied
+              </h2>
+              <p className="text-neutral-600 mb-4">
+                Organization users do not have permission to create tasks.
+              </p>
               <button
                 onClick={handleBackClick}
                 className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors"
@@ -547,7 +724,7 @@ export default function Activities() {
             </div>
           </div>
         </div>
-      )
+      );
     }
 
     if (!leadId) {
@@ -564,7 +741,7 @@ export default function Activities() {
             </button>
           </div>
         </div>
-      )
+      );
     }
 
     return (
@@ -576,13 +753,13 @@ export default function Activities() {
         asPage={true}
         initialTaskType={taskType as TaskType | undefined}
       />
-    )
+    );
   }
 
   // Render task detail page if taskId exists
   if (isTaskDetailPage) {
     if (taskLoading || !selectedTask) {
-      return ( 
+      return (
         <div className="mx-auto w-full max-w-7xl">
           <div className="animate-pulse">
             <div className="mb-8">
@@ -593,12 +770,14 @@ export default function Activities() {
             </div>
           </div>
         </div>
-      )
+      );
     }
 
     // Get task type display info
-    const taskTypeDisplay = selectedTask.task_metadata.task_type.charAt(0).toUpperCase() + selectedTask.task_metadata.task_type.slice(1)
-    const taskTypeIcon = getTaskTypeIcon(selectedTask.task_metadata.task_type)
+    const taskTypeDisplay =
+      selectedTask.task_metadata.task_type.charAt(0).toUpperCase() +
+      selectedTask.task_metadata.task_type.slice(1);
+    const taskTypeIcon = getTaskTypeIcon(selectedTask.task_metadata.task_type);
 
     // Render TaskDetailsModal as page with proper header (with modified onClose to navigate)
     return (
@@ -607,8 +786,14 @@ export default function Activities() {
         <div className="mb-8">
           <div className="flex items-center mb-4">
             <button
-              onClick={() => { void handleBackWithGuard() }}
-              className={`mr-3 p-2 rounded-lg transition-colors duration-200 ${navigationGuard.disabled ? 'text-neutral-400 cursor-not-allowed' : 'text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100'}`}
+              onClick={() => {
+                void handleBackWithGuard();
+              }}
+              className={`mr-3 p-2 rounded-lg transition-colors duration-200 ${
+                navigationGuard.disabled
+                  ? "text-neutral-400 cursor-not-allowed"
+                  : "text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100"
+              }`}
               title="Go back"
               aria-disabled={navigationGuard.disabled}
             >
@@ -621,9 +806,7 @@ export default function Activities() {
               <h1 className="text-4xl font-bold text-neutral-800 mb-2">
                 {selectedTask.task_metadata.task_subject}
               </h1>
-              <p className="text-neutral-600 text-lg">
-                {taskTypeDisplay} Task
-              </p>
+              <p className="text-neutral-600 text-lg">{taskTypeDisplay} Task</p>
             </div>
           </div>
         </div>
@@ -631,14 +814,16 @@ export default function Activities() {
         {/* Task Details Content */}
         <TaskDetailsModal
           isOpen={true}
-          onClose={() => { void handleBackWithGuard() }}
+          onClose={() => {
+            void handleBackWithGuard();
+          }}
           onTaskUpdated={handleTaskUpdated}
           task={selectedTask}
           asPage={true}
           showBackButton={false}
         />
       </div>
-    )
+    );
   }
 
   if (loading) {
@@ -653,22 +838,31 @@ export default function Activities() {
           </div>
         </div>
       </div>
-    )
+    );
   }
 
   return (
     <div className="flex h-screen overflow-hidden">
       {/* Filter Sidebar */}
       {showZohoFilters && (
-        <div 
-          className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
+        <div
+          className={`${
+            isFilterCollapsed && !isFilterHovered ? "w-20" : "w-80"
+          } flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
           onMouseEnter={() => setIsFilterHovered(true)}
           onMouseLeave={() => setIsFilterHovered(false)}
         >
           <ZohoStyleFilterPanel
-            entityType={entityTypeForFilters as 'activities' | 'activities-closed' | 'leads' | 'calls' | 'deals'}
-            userRole={user?.role || 'agent'}
-            userId={user?.id || ''}
+            entityType={
+              entityTypeForFilters as
+                | "activities"
+                | "activities-closed"
+                | "leads"
+                | "calls"
+                | "deals"
+            }
+            userRole={user?.role || "agent"}
+            userId={user?.id || ""}
             organizationId={user?.organization_id || undefined}
             onApplyFilters={handleApplyZohoFilters}
             onClearFilters={handleClearZohoFilters}
@@ -699,12 +893,12 @@ export default function Activities() {
                   </div>
                   <div>
                     <h1 className="text-2xl font-bold text-neutral-900">
-                      {isClosedTasksPage ? 'Closed Tasks' : 'Open Tasks'}
+                      {isClosedTasksPage ? "Closed Tasks" : "Open Tasks"}
                     </h1>
                     <p className="text-neutral-600 mt-1">
-                      {isClosedTasksPage 
-                        ? 'View and manage completed tasks' 
-                        : 'View and manage open task activities'}
+                      {isClosedTasksPage
+                        ? "View and manage completed tasks"
+                        : "View and manage open task activities"}
                     </p>
                   </div>
                 </div>
@@ -723,14 +917,14 @@ export default function Activities() {
                     />
                     {searchInput && (
                       <button
-                        onClick={() => setSearchInput('')}
+                        onClick={() => setSearchInput("")}
                         className="absolute inset-y-0 right-0 pr-3 flex items-center text-neutral-400 hover:text-neutral-600"
                       >
                         <i className="fas fa-times"></i>
                       </button>
                     )}
                   </div>
-                  
+
                   <button
                     data-filter-toggle="true"
                     onClick={(e) => {
@@ -744,7 +938,11 @@ export default function Activities() {
                     className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
                   >
                     <i className="fas fa-filter mr-2 text-primary"></i>
-                    {activeZohoFiltersCount > 0 ? 'Show Filters' : (showZohoFilters ? 'Hide Filters' : 'Show Filters')}
+                    {activeZohoFiltersCount > 0
+                      ? "Show Filters"
+                      : showZohoFilters
+                      ? "Hide Filters"
+                      : "Show Filters"}
                     {activeZohoFiltersCount > 0 && (
                       <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
                         {activeZohoFiltersCount}
@@ -756,25 +954,67 @@ export default function Activities() {
             </div>
 
             {/* Results Summary */}
-            {(filteredTasks.length !== tasks.length || activeZohoFiltersCount > 0 || debouncedSearchTerm.trim()) && (
+            {(filteredTasks.length !== tasks.length ||
+              activeZohoFiltersCount > 0 ||
+              debouncedSearchTerm.trim()) && (
               <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 mx-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <div className="flex items-center">
-                    <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
-                      <i className="fas fa-filter text-white text-sm"></i>
+                  <div className="flex-1">
+                    <div className="flex items-center mb-2">
+                      <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
+                        <i className="fas fa-filter text-white text-sm"></i>
+                      </div>
+                      <div className="flex-1">
+                        <span className="text-primary font-semibold text-sm block">
+                          Filters Active
+                          {activeFilterNames.length > 0 &&
+                            `: ${activeFilterNames.join(", ")}`}
+                        </span>
+                        <span className="text-primary font-medium text-sm">
+                          Showing {filteredTasks.length} of {tasks.length} tasks
+                        </span>
+                      </div>
                     </div>
-                    <div>
-                      <span className="text-primary font-semibold text-sm block">
-                        Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
-                      </span>
-                      <span className="text-primary font-medium text-sm">
-                        Showing {filteredTasks.length} of {tasks.length} tasks
-                      </span>
-                    </div>
+                    
+                    {/* Detailed Filter Information */}
+                    {activeFilterDetails.length > 0 && (
+                      <div className="ml-11 mt-2 space-y-2">
+                        {activeFilterDetails.map((filter, index) => (
+                          <div key={index} className="bg-white/60 rounded-md p-2 border border-primary/20">
+                            <div className="flex items-start gap-2">
+                              <span className="text-primary font-semibold text-xs flex-shrink-0">
+                                {filter.name}
+                                {filter.operator && (
+                                  <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${
+                                    filter.operator === "include" 
+                                      ? "bg-success/20 text-success-dark" 
+                                      : "bg-error/20 text-error-dark"
+                                  }`}>
+                                    {filter.operator === "include" ? "Include" : "Exclude"}
+                                  </span>
+                                )}
+                              </span>
+                              {filter.subFilters && filter.subFilters.length > 0 && (
+                                <div className="flex flex-wrap gap-1.5 flex-1">
+                                  {filter.subFilters.map((subFilter, subIndex) => (
+                                    <span 
+                                      key={subIndex}
+                                      className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
+                                    >
+                                      {subFilter}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+                        ))}
+                      </div>
+                    )}
                   </div>
-                  <div className="flex items-center space-x-2">
+                  <div className="flex items-center space-x-2 sm:ml-4">
                     <button
-                      onClick={() => handleExportFilteredResults('csv')}
+                      onClick={() => handleExportFilteredResults("csv")}
                       className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
                     >
                       <i className="fas fa-download mr-1"></i>
@@ -796,18 +1036,22 @@ export default function Activities() {
             <div className="px-6 py-4 border-b border-neutral-200">
               <div className="flex gap-2 overflow-x-auto">
                 {[
-                  { key: 'all', label: 'All Tasks', icon: 'fas fa-tasks' },
-                  { key: 'calls', label: 'Calls', icon: 'fas fa-phone' },
-                  { key: 'emails', label: 'Emails', icon: 'fas fa-envelope' },
-                  { key: 'meetings', label: 'Meetings', icon: 'fas fa-calendar-alt' }
+                  { key: "all", label: "All Tasks", icon: "fas fa-tasks" },
+                  { key: "calls", label: "Calls", icon: "fas fa-phone" },
+                  { key: "emails", label: "Emails", icon: "fas fa-envelope" },
+                  {
+                    key: "meetings",
+                    label: "Meetings",
+                    icon: "fas fa-calendar-alt",
+                  },
                 ].map((tab) => (
                   <button
                     key={tab.key}
                     onClick={() => setFilter(tab.key)}
                     className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap flex items-center gap-2 ${
                       filter === tab.key
-                        ? 'bg-primary text-white'
-                        : 'text-neutral-600 hover:bg-neutral-100'
+                        ? "bg-primary text-white"
+                        : "text-neutral-600 hover:bg-neutral-100"
                     }`}
                   >
                     <i className={tab.icon}></i>
@@ -824,16 +1068,17 @@ export default function Activities() {
                   <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mb-4">
                     <i className="fas fa-tasks text-neutral-400 text-2xl"></i>
                   </div>
-                  <h3 className="text-lg font-semibold text-neutral-900 mb-2">No tasks found</h3>
+                  <h3 className="text-lg font-semibold text-neutral-900 mb-2">
+                    No tasks found
+                  </h3>
                   <p className="text-neutral-600">
                     {tasks.length === 0
-                      ? 'Tasks will appear here once they are created.'
+                      ? "Tasks will appear here once they are created."
                       : debouncedSearchTerm.trim() || activeZohoFiltersCount > 0
-                        ? 'No tasks match your search or filter criteria. Try adjusting your search terms or filters.'
-                        : filter === 'all' 
-                          ? 'Tasks will appear here once they are created.' 
-                          : `No ${filter} tasks found. Try selecting a different filter.`
-                    }
+                      ? "No tasks match your search or filter criteria. Try adjusting your search terms or filters."
+                      : filter === "all"
+                      ? "Tasks will appear here once they are created."
+                      : `No ${filter} tasks found. Try selecting a different filter.`}
                   </p>
                 </div>
               ) : (
@@ -841,43 +1086,67 @@ export default function Activities() {
                   {filteredTasks.map((task) => (
                     <div
                       key={task.id}
-                      className={`p-4 border-l-4 bg-neutral-50 rounded-r-lg hover:bg-neutral-100 transition-colors cursor-pointer ${getTaskTypeColor(task.task_metadata.task_type).split(' ').pop()}`}
+                      className={`p-4 border-l-4 bg-neutral-50 rounded-r-lg hover:bg-neutral-100 transition-colors cursor-pointer ${getTaskTypeColor(
+                        task.task_metadata.task_type
+                      )
+                        .split(" ")
+                        .pop()}`}
                       onClick={() => handleTaskClick(task)}
                     >
                       <div className="flex items-start justify-between">
                         <div className="flex items-start gap-3 flex-1">
-                          <div className={`w-10 h-10 rounded-full flex items-center justify-center ${getTaskTypeColor(task.task_metadata.task_type)}`}>
-                            <i className={`${getTaskTypeIcon(task.task_metadata.task_type)} text-sm`}></i>
+                          <div
+                            className={`w-10 h-10 rounded-full flex items-center justify-center ${getTaskTypeColor(
+                              task.task_metadata.task_type
+                            )}`}
+                          >
+                            <i
+                              className={`${getTaskTypeIcon(
+                                task.task_metadata.task_type
+                              )} text-sm`}
+                            ></i>
                           </div>
                           <div className="flex-1 min-w-0">
                             <div className="flex items-center gap-2 mb-2">
                               <h4 className="font-semibold text-neutral-900 truncate">
                                 {task.task_metadata.task_subject}
                               </h4>
-                              <span className={`px-2 py-1 rounded-full text-xs font-medium ${getPriorityColor(task.task_metadata.task_priority)}`}>
+                              <span
+                                className={`px-2 py-1 rounded-full text-xs font-medium ${getPriorityColor(
+                                  task.task_metadata.task_priority
+                                )}`}
+                              >
                                 {task.task_metadata.task_priority.toUpperCase()}
                               </span>
-                              <span className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(task.task_metadata.task_status)}`}>
+                              <span
+                                className={`px-2 py-1 rounded-full text-xs font-medium ${getStatusColor(
+                                  task.task_metadata.task_status
+                                )}`}
+                              >
                                 {task.task_metadata.task_status.toUpperCase()}
                               </span>
                             </div>
-                            
+
                             {task.description && (
-                              <p className="text-sm text-neutral-600 mb-2 line-clamp-2">
+                              <p className="text-sm text-neutral-600 mb-2 line-clamp-2 break-words whitespace-normal">
                                 {task.description}
                               </p>
                             )}
 
                             {/* Meeting Details */}
-                            {task.task_metadata.task_type === 'meeting' && task.task_metadata.meeting_date && (
-                              <div className="flex items-center gap-2 text-sm text-green-600 mb-2">
-                                <i className="fas fa-calendar text-xs"></i>
-                                <span>
-                                  {formatDate(task.task_metadata.meeting_date)}
-                                  {task.task_metadata.meeting_time && ` at ${task.task_metadata.meeting_time}`}
-                                </span>
-                              </div>
-                            )}
+                            {task.task_metadata.task_type === "meeting" &&
+                              task.task_metadata.meeting_date && (
+                                <div className="flex items-center gap-2 text-sm text-green-600 mb-2">
+                                  <i className="fas fa-calendar text-xs"></i>
+                                  <span>
+                                    {formatDate(
+                                      task.task_metadata.meeting_date
+                                    )}
+                                    {task.task_metadata.meeting_time &&
+                                      ` at ${task.task_metadata.meeting_time}`}
+                                  </span>
+                                </div>
+                              )}
 
                             {/* Due Date */}
                             {task.task_metadata.due_date && (
@@ -885,7 +1154,8 @@ export default function Activities() {
                                 <i className="fas fa-clock text-xs"></i>
                                 <span>
                                   Due: {formatDate(task.task_metadata.due_date)}
-                                  {task.task_metadata.due_time && ` at ${task.task_metadata.due_time}`}
+                                  {task.task_metadata.due_time &&
+                                    ` at ${task.task_metadata.due_time}`}
                                 </span>
                               </div>
                             )}
@@ -899,7 +1169,10 @@ export default function Activities() {
                               )}
                               <span className="flex items-center gap-1">
                                 <i className="fas fa-user-tie"></i>
-                                {task.creator_name} ({task.creator_role.charAt(0).toUpperCase() + task.creator_role.slice(1)})
+                                {task.creator_name} (
+                                {task.creator_role.charAt(0).toUpperCase() +
+                                  task.creator_role.slice(1)}
+                                )
                               </span>
                               <span className="flex items-center gap-1">
                                 <i className="fas fa-clock"></i>
@@ -920,7 +1193,6 @@ export default function Activities() {
           </div>
         </div>
       </div>
-
     </div>
-  )
+  );
 }

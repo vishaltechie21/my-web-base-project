@@ -133,18 +133,27 @@ class TimelineService {
   async createTimelineEvent(eventData: CreateTimelineEventData): Promise<string> {
     try {
       // Get current user from localStorage session (this app uses custom auth, not Supabase Auth)
+      // Fallback to Supabase auth if localStorage is missing
+      let userId: string | null = null;
       const savedSession = localStorage.getItem('user_session');
-      if (!savedSession) {
-        throw new Error('User not authenticated');
+
+      if (savedSession) {
+        try {
+          const parsed = JSON.parse(savedSession);
+          userId = parsed.user_id;
+        } catch (e) {
+          console.error('Error parsing session:', e);
+        }
       }
 
-      let userId: string | null = null;
-      try {
-        const parsed = JSON.parse(savedSession);
-        userId = parsed.user_id;
-      } catch (e) {
-        console.error('Error parsing session:', e);
-        throw new Error('Invalid session');
+      // If no valid session in localStorage, try Supabase auth
+      if (!userId) {
+        const { data: { user } } = await supabase.auth.getUser();
+        userId = user?.id || null;
+      }
+
+      if (!userId) {
+        throw new Error('User not authenticated');
       }
 
       if (!userId) {
@@ -223,18 +232,23 @@ class TimelineService {
   async addTimelineNote(noteData: AddTimelineNoteData): Promise<string> {
     try {
       // Get current user from localStorage session (this app uses custom auth, not Supabase Auth)
+      // Fallback to Supabase auth if localStorage is missing
+      let userId: string | null = null;
       const savedSession = localStorage.getItem('user_session');
-      if (!savedSession) {
-        throw new Error('User not authenticated');
+
+      if (savedSession) {
+        try {
+          const parsed = JSON.parse(savedSession);
+          userId = parsed.user_id;
+        } catch (e) {
+          console.error('Error parsing session:', e);
+        }
       }
 
-      let userId: string | null = null;
-      try {
-        const parsed = JSON.parse(savedSession);
-        userId = parsed.user_id;
-      } catch (e) {
-        console.error('Error parsing session:', e);
-        throw new Error('Invalid session');
+      // If no valid session in localStorage, try Supabase auth
+      if (!userId) {
+        const { data: { user } } = await supabase.auth.getUser();
+        userId = user?.id || null;
       }
 
       if (!userId) {

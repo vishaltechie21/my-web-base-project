@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useProfile } from '../../hooks/useProfile'
+import { usePermissions } from '../../components/layout/permissions-context'
 import { HrmsTaskService } from '../../services/hrmsTaskService'
 import { EmployeeService } from '../../services/employeeService'
 import { HrManagementService } from '../../services/hrManagementService'
@@ -8,6 +9,10 @@ import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../com
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import Swal from 'sweetalert2'
 import type { HrmsTask, CreateHrmsTaskData, HrmsTaskStatus, HrmsTaskPriority } from '../../types/hrms'
+import { validateInputLength, MAX_GENERAL_TEXT_LENGTH } from '../../utils/inputSanitizers'
+import { formatDate } from '../../utils/dateFormat'
+import Loader from '../../components/Loader'
+import { format, parseISO } from 'date-fns'
 
 type TaskAssignableUser = {
   id: string
@@ -37,6 +42,7 @@ function useDebounce<T>(value: T, delay: number): T {
 
 export default function Tasks() {
   const { data: profile } = useProfile()
+  const { hasPermission } = usePermissions()
   const [loading, setLoading] = useState(true)
   const [tasks, setTasks] = useState<HrmsTask[]>([])
   const [employees, setEmployees] = useState<TaskAssignableUser[]>([])
@@ -51,14 +57,16 @@ export default function Tasks() {
     due_date: '',
     update_reminder_hours: 24
   })
-  
+  const [createFormErrors, setCreateFormErrors] = useState<{ title?: string; description?: string }>({})
+
   // Filter state
   const [showFilters, setShowFilters] = useState(false)
   const [isFilterCollapsed] = useState(false)
   const [isFilterHovered, setIsFilterHovered] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
-  
+  const [activeTab, setActiveTab] = useState<'current' | 'completed'>('current')
+
   // Debounce search term
   const debouncedSearchTerm = useDebounce(searchTerm, 300)
 
@@ -122,6 +130,29 @@ export default function Tasks() {
               }))
             ]
             setEmployees(mappedTeamMembers)
+          } else if (profile.role === 'administrator') {
+            // Administrators can see all employees from all organizations
+            const { data: allEmployees, error: empError } = await supabase
+              .from('users')
+              .select('id, name, email, role, organization_id, hr_manager_id')
+              .in('role', ['agent', 'manager', 'other'])
+              .eq('status', 'active')
+              .order('name', { ascending: true })
+
+            if (empError) {
+              console.error('Error loading employees for administrator:', empError)
+            } else {
+              const mappedEmployees: TaskAssignableUser[] = (allEmployees || [])
+                .map((emp) => ({
+                  id: emp.id,
+                  name: emp.name,
+                  email: emp.email,
+                  role: emp.role,
+                  hr_manager_id: emp.hr_manager_id,
+                  organization_id: emp.organization_id
+                }))
+              setEmployees(mappedEmployees)
+            }
           } else if (organizationId) {
             const loadedEmployees = await employeeService.getEmployeesByOrganization(organizationId)
             const mappedEmployees: TaskAssignableUser[] = loadedEmployees
@@ -170,6 +201,13 @@ export default function Tasks() {
   const filteredTasks = useMemo(() => {
     let filtered = [...tasks]
 
+    // Apply Tab Filter
+    if (activeTab === 'current') {
+      filtered = filtered.filter(t => ['pending', 'in_progress', 'overdue'].includes(t.status))
+    } else {
+      filtered = filtered.filter(t => ['completed', 'cancelled'].includes(t.status))
+    }
+
     // Apply search filter
     if (debouncedSearchTerm) {
       const searchLower = debouncedSearchTerm.toLowerCase()
@@ -178,11 +216,11 @@ export default function Tasks() {
         const description = task.description?.toLowerCase() || ''
         const assignedToName = task.assigned_to_user?.name?.toLowerCase() || ''
         const assignedByName = task.assigned_by_user?.name?.toLowerCase() || ''
-        
+
         return title.includes(searchLower) ||
-               description.includes(searchLower) ||
-               assignedToName.includes(searchLower) ||
-               assignedByName.includes(searchLower)
+          description.includes(searchLower) ||
+          assignedToName.includes(searchLower) ||
+          assignedByName.includes(searchLower)
       })
     }
 
@@ -212,7 +250,7 @@ export default function Tasks() {
         } else if (filter.type === 'daterange' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
           const fromDate = filter.value.from ? new Date(filter.value.from) : null
           const toDate = filter.value.to ? new Date(filter.value.to) : null
-          
+
           if (fromDate || toDate) {
             filtered = filtered.filter(t => {
               const taskDate = new Date(t.due_date)
@@ -226,7 +264,7 @@ export default function Tasks() {
     }
 
     return filtered
-  }, [tasks, zohoFilters, debouncedSearchTerm])
+  }, [tasks, zohoFilters, debouncedSearchTerm, activeTab])
 
   const handleApplyFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters)
@@ -251,10 +289,81 @@ export default function Tasks() {
   }, [zohoFilters])
 
   const handleCreateTask = async () => {
-    if (!profile || !createForm.title || !createForm.assigned_to || !createForm.due_date) {
+    if (!profile) {
+      await Swal.fire({
+        title: 'Validation Error',
+        text: 'User information is missing. Please refresh and try again.',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    const trimmedTitle = createForm.title.trim()
+    const trimmedDescription = (createForm.description || '').trim()
+
+    // Validate lengths using shared sanitization utils
+    const titleLengthError = validateInputLength(trimmedTitle, 'text', Math.min(100, MAX_GENERAL_TEXT_LENGTH))
+    const descriptionLengthError = validateInputLength(trimmedDescription, 'text', Math.min(200, MAX_GENERAL_TEXT_LENGTH))
+
+    const nextErrors: { title?: string; description?: string } = {}
+    if (titleLengthError) {
+      nextErrors.title = titleLengthError
+    }
+    if (descriptionLengthError) {
+      nextErrors.description = descriptionLengthError
+    }
+    setCreateFormErrors(nextErrors)
+
+    if (!trimmedTitle || !createForm.assigned_to || !createForm.due_date) {
       await Swal.fire({
         title: 'Validation Error',
         text: 'Please fill in all required fields',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    // Prevent creating tasks with a due date/time in the past
+    try {
+      const rawDueDate = createForm.due_date
+      const localDueDate = rawDueDate ? new Date(rawDueDate) : null
+
+      if (!localDueDate || Number.isNaN(localDueDate.getTime())) {
+        await Swal.fire({
+          title: 'Validation Error',
+          text: 'Please select a valid due date and time.',
+          icon: 'error',
+          confirmButtonText: 'OK'
+        })
+        return
+      }
+
+      const now = new Date()
+      if (localDueDate < now) {
+        await Swal.fire({
+          title: 'Validation Error',
+          text: 'Due date and time cannot be in the past. Please select the current time or a future time.',
+          icon: 'error',
+          confirmButtonText: 'OK'
+        })
+        return
+      }
+    } catch {
+      await Swal.fire({
+        title: 'Validation Error',
+        text: 'Please select a valid due date and time.',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+      return
+    }
+
+    if (nextErrors.title || nextErrors.description) {
+      await Swal.fire({
+        title: 'Validation Error',
+        text: 'Please respect the character limits for title and description.',
         icon: 'error',
         confirmButtonText: 'OK'
       })
@@ -301,16 +410,18 @@ export default function Tasks() {
       const taskService = new HrmsTaskService(profile)
       await taskService.createTask({
         ...createForm,
+        title: trimmedTitle,
+        description: trimmedDescription,
         due_date: formattedDueDate
       })
-      
+
       await Swal.fire({
         title: 'Success!',
         text: 'Task created successfully',
         icon: 'success',
         confirmButtonText: 'OK'
       })
-      
+
       setShowCreateModal(false)
       setCreateForm({
         title: '',
@@ -320,7 +431,7 @@ export default function Tasks() {
         due_date: '',
         update_reminder_hours: 24
       })
-      
+
       // Reload tasks
       const loadedTasks = await taskService.getTasks()
       setTasks(loadedTasks)
@@ -371,11 +482,11 @@ export default function Tasks() {
     try {
       const taskService = new HrmsTaskService(profile)
       await taskService.updateTask(taskId, { status: newStatus, status_update_note: statusUpdateNote || undefined })
-      
+
       // Reload tasks
       const loadedTasks = await taskService.getTasks()
       setTasks(loadedTasks)
-      
+
       await Swal.fire({
         title: 'Success!',
         text: 'Task updated successfully',
@@ -411,14 +522,14 @@ export default function Tasks() {
     try {
       const taskService = new HrmsTaskService(profile)
       await taskService.deleteTask(taskId)
-      
+
       await Swal.fire({
         title: 'Deleted!',
         text: 'Task has been deleted',
         icon: 'success',
         confirmButtonText: 'OK'
       })
-      
+
       // Reload tasks
       const loadedTasks = await taskService.getTasks()
       setTasks(loadedTasks)
@@ -476,24 +587,27 @@ export default function Tasks() {
     return updateDeadline < new Date() && new Date(task.due_date) > new Date()
   }
 
+  const formatDateTime = (value: string): string => {
+    if (!value) return '--/--/----'
+    const date = new Date(value)
+    if (Number.isNaN(date.getTime())) return '--/--/----'
+    const datePart = formatDate(date)
+    const timePart = date.toLocaleTimeString('en-GB', {
+      hour: '2-digit',
+      minute: '2-digit'
+    })
+    return `${datePart} ${timePart}`
+  }
+
   if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="p-12 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-          </div>
-          <p className="text-neutral-600 text-lg">Loading employees...</p>
-        </div>
-      </div>
-    )
+    return <Loader />
   }
 
   return (
     <div className="flex h-screen overflow-hidden">
       {/* Filter Sidebar */}
       {showFilters && (
-        <div 
+        <div
           className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
           onMouseEnter={() => setIsFilterHovered(true)}
           onMouseLeave={() => setIsFilterHovered(false)}
@@ -516,14 +630,14 @@ export default function Tasks() {
       <div className="flex-1 overflow-hidden">
         <div className="mx-auto w-full max-w-7xl p-6">
           {/* Header */}
-          <div className="mb-8">
+          <div className="mb-6">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center">
                 <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
                   <i className="fas fa-tasks text-white text-xl"></i>
                 </div>
                 <div>
-                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">Tasks</h1>
+                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">Tasks Management</h1>
                   <p className="text-neutral-600 text-lg">Manage employee tasks and track performance</p>
                 </div>
               </div>
@@ -588,6 +702,40 @@ export default function Tasks() {
             />
           )}
 
+          {/* Tabs */}
+          <div className="mb-4">
+            <div className="border-b border-neutral-200">
+              <nav className="-mb-px flex space-x-8" aria-label="Tabs">
+                <button
+                  onClick={() => setActiveTab('current')}
+                  className={`${activeTab === 'current'
+                      ? 'border-primary text-primary'
+                      : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
+                    } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center`}
+                >
+                  Current Tasks
+                  <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium md:inline-block ${activeTab === 'current' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'
+                    }`}>
+                    {tasks.filter(t => ['pending', 'in_progress', 'overdue'].includes(t.status)).length}
+                  </span>
+                </button>
+                <button
+                  onClick={() => setActiveTab('completed')}
+                  className={`${activeTab === 'completed'
+                      ? 'border-primary text-primary'
+                      : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
+                    } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center`}
+                >
+                  Completed Tasks
+                  <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium md:inline-block ${activeTab === 'completed' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'
+                    }`}>
+                    {tasks.filter(t => ['completed', 'cancelled'].includes(t.status)).length}
+                  </span>
+                </button>
+              </nav>
+            </div>
+          </div>
+
           {/* Tasks Table */}
           <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
             <div className="flex items-center justify-between mb-4">
@@ -623,8 +771,8 @@ export default function Tasks() {
                           {searchTerm || activeFilterCount > 0
                             ? 'Try adjusting your search or filters'
                             : canCreateTask
-                            ? 'Create your first task to get started'
-                            : 'No tasks have been assigned to you yet'}
+                              ? 'Create your first task to get started'
+                              : 'No tasks have been assigned to you yet'}
                         </p>
                       </td>
                     </tr>
@@ -637,38 +785,54 @@ export default function Tasks() {
                       return (
                         <tr
                           key={task.id}
-                          className={`border-b border-neutral-200 hover:bg-neutral-50 transition-colors ${
-                            hasPerformanceImpact ? 'bg-error/5' : ''
-                          }`}
+                          className={`border-b border-neutral-200 hover:bg-neutral-50 transition-colors ${hasPerformanceImpact ? 'bg-error/5' : ''
+                            }`}
                         >
-                          <td className="py-3 px-4">
+                          <td className="py-3 px-4 max-w-xs">
                             <div className="flex items-center">
                               <div className="flex-1 min-w-0">
-                                <div className="font-medium text-neutral-900 truncate">{task.title}</div>
+                                <div
+                                  className="font-medium text-neutral-900 truncate "
+                                  title={task.title}
+                                  style={{
+                                    maxWidth: '300px',
+                                    overflow: 'hidden',
+                                    textOverflow: 'ellipsis',
+                                    whiteSpace: 'nowrap'
+                                  }}
+                                >
+                                  {task.title}
+                                </div>
                                 {task.description && (
-                                  <div className="text-sm text-neutral-500 truncate mt-1">{task.description}</div>
+                                  <div
+                                    className="text-sm text-neutral-500 truncate mt-1 "
+                                    title={task.description}
+                                    style={{
+                                      maxWidth: '300px',
+                                      overflow: 'hidden',
+                                      textOverflow: 'ellipsis',
+                                      whiteSpace: 'nowrap'
+                                    }}
+                                  >
+                                    {task.description}
+                                  </div>
                                 )}
                               </div>
                             </div>
                           </td>
                           <td className="py-3 px-4">
-                            <div className="flex items-center">
-                              {task.assigned_to_user ? (
-                                <>
-                                  <div className="w-8 h-8 bg-primary/10 rounded-full flex items-center justify-center mr-2">
-                                    <span className="text-primary text-xs font-bold">
-                                      {task.assigned_to_user.name.split(' ').map(n => n[0]).join('').toUpperCase()}
-                                    </span>
-                                  </div>
-                                  <div>
-                                    <div className="text-sm font-medium text-neutral-900">{task.assigned_to_user.name}</div>
-                                    <div className="text-xs text-neutral-500 capitalize">{task.assigned_to_user.role}</div>
-                                  </div>
-                                </>
-                              ) : (
-                                <span className="text-sm text-neutral-400">Unknown</span>
-                              )}
-                            </div>
+                            {task.assigned_to_user ? (
+                              <div className="flex flex-col min-w-[180px]">
+                                <span className="text-sm font-medium text-neutral-900 truncate">
+                                  {task.assigned_to_user.name}
+                                </span>
+                                <span className="text-xs text-neutral-500 capitalize">
+                                  {task.assigned_to_user.role}
+                                </span>
+                              </div>
+                            ) : (
+                              <span className="text-sm text-neutral-400">Unknown</span>
+                            )}
                           </td>
                           <td className="py-3 px-4">
                             <span className={`px-2 py-1 rounded text-sm capitalize ${getPriorityColor(task.priority)}`}>
@@ -682,7 +846,7 @@ export default function Tasks() {
                           </td>
                           <td className="py-3 px-4">
                             <div className="text-sm text-neutral-700">
-                              {new Date(task.due_date).toLocaleDateString()}
+                              {format(parseISO(task.due_date), 'dd/MM/yyyy')}
                             </div>
                             {isOverdue && (
                               <div className="text-xs text-error mt-1">
@@ -755,26 +919,53 @@ export default function Tasks() {
               <div>
                 <label className="block text-sm font-medium text-neutral-700 mb-2">
                   Title <span className="text-error">*</span>
+                  <span className="text-xs text-neutral-500 ml-1">(max {Math.min(100, MAX_GENERAL_TEXT_LENGTH)} characters)</span>
                 </label>
                 <input
                   type="text"
                   value={createForm.title}
-                  onChange={(e) => setCreateForm({ ...createForm, title: e.target.value })}
+                  onChange={(e) => {
+                    const value = e.target.value
+                    setCreateForm({ ...createForm, title: value })
+                    const error = validateInputLength(value, 'text', Math.min(100, MAX_GENERAL_TEXT_LENGTH))
+                    setCreateFormErrors((prev) => ({ ...prev, title: error || undefined }))
+                  }}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                   placeholder="Enter task title"
+                  maxLength={Math.min(100, MAX_GENERAL_TEXT_LENGTH)}
                   required
                 />
+                {createFormErrors.title && (
+                  <p className="mt-1 text-xs text-error">{createFormErrors.title}</p>
+                )}
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Description</label>
+                <label className="block text-sm font-medium text-neutral-700 mb-2">
+                  Description <span className="text-error">*</span>
+                  <span className="text-xs text-neutral-500 ml-1">(max {Math.min(200, MAX_GENERAL_TEXT_LENGTH)} characters)</span>
+                </label>
                 <textarea
                   value={createForm.description}
-                  onChange={(e) => setCreateForm({ ...createForm, description: e.target.value })}
+                  onChange={(e) => {
+                    const value = e.target.value
+                    setCreateForm({ ...createForm, description: value })
+                    const error = validateInputLength(value, 'text', Math.min(200, MAX_GENERAL_TEXT_LENGTH))
+                    setCreateFormErrors((prev) => ({ ...prev, description: error || undefined }))
+                  }}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                   placeholder="Enter task description"
                   rows={4}
+                  maxLength={Math.min(200, MAX_GENERAL_TEXT_LENGTH)}
+                  required
                 />
+                {createFormErrors.description ? (
+                  <p className="mt-1 text-xs text-error">{createFormErrors.description}</p>
+                ) : (
+                  <p className="text-xs text-neutral-500 mt-1">
+                    Maximum {Math.min(200, MAX_GENERAL_TEXT_LENGTH)} characters.
+                  </p>
+                )}
               </div>
 
               <div>
@@ -826,6 +1017,15 @@ export default function Tasks() {
                       const value = e.target.value
                       setCreateForm({ ...createForm, due_date: value })
                     }}
+                    min={(() => {
+                      const now = new Date()
+                      const year = now.getFullYear()
+                      const month = String(now.getMonth() + 1).padStart(2, '0')
+                      const day = String(now.getDate()).padStart(2, '0')
+                      const hours = String(now.getHours()).padStart(2, '0')
+                      const minutes = String(now.getMinutes()).padStart(2, '0')
+                      return `${year}-${month}-${day}T${hours}:${minutes}`
+                    })()}
                     step="60"
                     className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                     required
@@ -843,9 +1043,8 @@ export default function Tasks() {
                 <input
                   type="number"
                   value={createForm.update_reminder_hours}
-                  onChange={(e) => setCreateForm({ ...createForm, update_reminder_hours: parseInt(e.target.value) || 24 })}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                  min={1}
+                  disabled
+                  className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-neutral-100 text-neutral-500 cursor-not-allowed"
                   placeholder="24"
                 />
                 <p className="text-xs text-neutral-500 mt-1">
@@ -885,24 +1084,64 @@ export default function Tasks() {
 
       {/* Task Detail Modal */}
       {showTaskModal && selectedTask && (
-        <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
-          <div className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto">
-            <h2 className="text-2xl font-bold text-neutral-900 mb-4">{selectedTask.title}</h2>
+        <div
+          className="fixed inset-0 bg-black/50 flex items-center justify-center z-50"
+          onClick={() => {
+            setShowTaskModal(false)
+            setSelectedTask(null)
+          }}
+        >
+          <div
+            className="bg-white rounded-lg p-6 max-w-2xl w-full mx-4 max-h-[90vh] overflow-y-auto overflow-x-hidden relative"
+            onClick={e => e.stopPropagation()}
+          >
+            <button
+              onClick={() => {
+                setShowTaskModal(false)
+                setSelectedTask(null)
+              }}
+              className="absolute top-4 right-4 text-neutral-500 hover:text-neutral-700"
+              aria-label="Close task details"
+            >
+              <i className="fas fa-times text-lg"></i>
+            </button>
+            <div className="flex items-start gap-3 mb-4 pr-8">
+              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center shadow-lg">
+                <i className="fas fa-tasks text-white text-xl"></i>
+              </div>
+              <div className="flex-1 min-w-0">
+                <h2 className="text-2xl font-bold text-neutral-900 break-words">
+                  {selectedTask.title}
+                </h2>
+                <p className="text-neutral-600 text-sm mt-1">Task details overview</p>
+              </div>
+            </div>
             <div className="space-y-4">
               <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-1">Description</label>
-                <p className="text-neutral-600">{selectedTask.description || 'No description'}</p>
+                <label className="block text-sm font-medium text-neutral-700 mb-1 flex items-center gap-2">
+                  <i className="fas fa-align-left text-neutral-500"></i>
+                  Description
+                </label>
+                <p className="text-neutral-600 break-words">
+                  {selectedTask.description || 'No description'}
+                </p>
               </div>
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-1">Assigned To</label>
+                  <label className="block text-sm font-medium text-neutral-700 mb-1 flex items-center gap-2">
+                    <i className="fas fa-user-check text-neutral-500"></i>
+                    Assigned To
+                  </label>
                   <p className="text-neutral-600">
                     {selectedTask.assigned_to_user?.name || 'Unknown'} ({selectedTask.assigned_to_user?.role || 'Unknown'})
                   </p>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-1">Assigned By</label>
+                  <label className="block text-sm font-medium text-neutral-700 mb-1 flex items-center gap-2">
+                    <i className="fas fa-user-tie text-neutral-500"></i>
+                    Assigned By
+                  </label>
                   <p className="text-neutral-600">
                     {selectedTask.assigned_by_user?.name || 'Unknown'} ({selectedTask.assigned_by_user?.role || 'Unknown'})
                   </p>
@@ -911,29 +1150,38 @@ export default function Tasks() {
 
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-1">Status</label>
-                  <span className={`px-2 py-1 rounded text-sm capitalize ${getStatusColor(selectedTask.status)}`}>
+                  <label className="block text-sm font-medium text-neutral-700 mb-1 flex items-center gap-2">
+                    <i className="fas fa-info-circle text-neutral-500"></i>
+                    Status
+                  </label>
+                  <span className={` py-1 rounded text-sm capitalize ${getStatusColor(selectedTask.status)}`}>
                     {selectedTask.status.replace('_', ' ')}
                   </span>
                 </div>
                 <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-1">Priority</label>
-                  <span className={`px-2 py-1 rounded text-sm capitalize ${getPriorityColor(selectedTask.priority)}`}>
+                  <label className="block text-sm font-medium text-neutral-700 mb-1 flex items-center gap-2">
+                    <i className="fas fa-flag text-neutral-500"></i>
+                    Priority
+                  </label>
+                  <span className={` py-1 rounded text-sm capitalize ${getPriorityColor(selectedTask.priority)}`}>
                     {selectedTask.priority}
                   </span>
                 </div>
               </div>
 
               <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-1">Due Date</label>
-                <p className="text-neutral-600">{new Date(selectedTask.due_date).toLocaleString()}</p>
+                <label className="block text-sm font-medium text-neutral-700 mb-1 flex items-center gap-2">
+                  <i className="fas fa-calendar-alt text-neutral-500"></i>
+                  Due Date
+                </label>
+                <p className="text-neutral-600">{formatDateTime(selectedTask.due_date)}</p>
               </div>
 
               {selectedTask.completed_at && (
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-1">Completed</label>
                   <p className="text-neutral-600">
-                    {new Date(selectedTask.completed_at).toLocaleString()} by {selectedTask.completed_by_user?.name || 'Unknown'}
+                    {formatDateTime(selectedTask.completed_at)} by {selectedTask.completed_by_user?.name || 'Unknown'}
                   </p>
                 </div>
               )}
@@ -942,7 +1190,7 @@ export default function Tasks() {
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-1">Last Updated</label>
                   <p className="text-neutral-600">
-                    {new Date(selectedTask.last_updated_at).toLocaleString()} by {selectedTask.last_updated_by_user?.name || 'Unknown'}
+                    {formatDateTime(selectedTask.last_updated_at)} by {selectedTask.last_updated_by_user?.name || 'Unknown'}
                   </p>
                 </div>
               )}

@@ -7,7 +7,8 @@ import { ExportService } from '../../services/exportService'
 import Swal from 'sweetalert2'
 import Avatar from '../../components/Avatar'
 import PasswordInput from '../../components/PasswordInput'
-import { validateInputLength, MAX_EMAIL_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, MAX_PHONE_LENGTH } from '../../utils/inputSanitizers'
+import { normalizePhone } from '../../utils/phoneUtils'
 
 export default function ProfileSettings() {
   const { data: profile, loading: profileLoading } = useProfile()
@@ -17,19 +18,23 @@ export default function ProfileSettings() {
   const isAdministrator = profile?.role === 'administrator'
   const [profileImage, setProfileImage] = useState<string | null>(null)
   const [profileImageError, setProfileImageError] = useState<string | null>(null)
+  const [nameError, setNameError] = useState<string | null>(null)
   const [emailError, setEmailError] = useState<string | null>(null)
+  const [phoneError, setPhoneError] = useState<string | null>(null)
   const [passwordError, setPasswordError] = useState<string | null>(null)
   const [confirmPasswordError, setConfirmPasswordError] = useState<string | null>(null)
   const [initialProfileData, setInitialProfileData] = useState<{
     name: string
     email: string
+    phone: string
     profileImage: string | null
   } | null>(null)
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
   // Profile form state
   const [formData, setFormData] = useState({
     name: '',
-    email: ''
+    email: '',
+    phone: ''
   })
   
   // Security form state
@@ -61,9 +66,15 @@ export default function ProfileSettings() {
       return
     }
 
+    // Convert phone to string, handling null/undefined/numbers
+    // Normalize phone to remove any non-digit characters that might be in DB
+    const rawPhone = profile.phone != null ? String(profile.phone) : ''
+    const phoneValue = normalizePhone(rawPhone) || rawPhone
+
     const nextInitial = {
       name: profile.name,
       email: profile.email,
+      phone: phoneValue,
       profileImage: profile.profile_image ?? null
     }
 
@@ -71,6 +82,7 @@ export default function ProfileSettings() {
       const isSame =
         prev?.name === nextInitial.name &&
         prev?.email === nextInitial.email &&
+        prev?.phone === nextInitial.phone &&
         prev?.profileImage === nextInitial.profileImage
 
       if (isSame) {
@@ -79,7 +91,8 @@ export default function ProfileSettings() {
 
       setFormData({
         name: nextInitial.name,
-        email: nextInitial.email
+        email: nextInitial.email,
+        phone: nextInitial.phone
       })
       setProfileImage(nextInitial.profileImage)
       return nextInitial
@@ -92,7 +105,7 @@ export default function ProfileSettings() {
     }
   }, [activeTab, profile?.role])
 
-  const MAX_PROFILE_IMAGE_BYTES = 2 * 1024 * 1024
+  const MAX_PROFILE_IMAGE_BYTES = 250 * 1024
 
   const handleProfileImageChange = async (file?: File) => {
     setProfileImageError(null)
@@ -150,6 +163,7 @@ export default function ProfileSettings() {
     const isDirty =
       formData.name !== initialProfileData.name ||
       formData.email !== initialProfileData.email ||
+      formData.phone !== initialProfileData.phone ||
       profileImage !== initialProfileData.profileImage
 
     setHasUnsavedChanges((prev) => (prev === isDirty ? prev : isDirty))
@@ -227,7 +241,8 @@ export default function ProfileSettings() {
 
     setFormData({
       name: initialProfileData.name,
-      email: initialProfileData.email
+      email: initialProfileData.email,
+      phone: initialProfileData.phone
     })
     setProfileImage(initialProfileData.profileImage)
     setProfileImageError(null)
@@ -251,6 +266,7 @@ export default function ProfileSettings() {
         .update({
           name: formData.name,
           email: formData.email,
+          phone: formData.phone || null,
           profile_image: profileImage,
           updated_at: new Date().toISOString()
         })
@@ -266,6 +282,7 @@ export default function ProfileSettings() {
         const parsed = JSON.parse(savedSession)
         parsed.name = formData.name
         parsed.email = formData.email
+        parsed.phone = formData.phone
         parsed.profile_image = profileImage
         localStorage.setItem('user_session', JSON.stringify(parsed))
       }
@@ -276,6 +293,7 @@ export default function ProfileSettings() {
       setInitialProfileData({
         name: formData.name,
         email: formData.email,
+        phone: formData.phone,
         profileImage
       })
       setHasUnsavedChanges(false)
@@ -334,22 +352,12 @@ export default function ProfileSettings() {
       return
     }
 
-    if (securityData.newPassword.length < 6) {
+    const newPasswordError = validatePasswordLength(securityData.newPassword)
+    if (newPasswordError) {
       await Swal.fire({
         icon: 'error',
-        title: 'Password Too Short',
-        text: 'Password must be at least 6 characters long.',
-        confirmButtonText: 'Try Again',
-        confirmButtonColor: '#ef4444'
-      })
-      return
-    }
-
-    if (securityData.newPassword === securityData.currentPassword) {
-      await Swal.fire({
-        icon: 'error',
-        title: 'Same Password',
-        text: 'New password must be different from your current password.',
+        title: 'Invalid Password',
+        text: newPasswordError,
         confirmButtonText: 'Try Again',
         confirmButtonColor: '#ef4444'
       })
@@ -755,14 +763,14 @@ export default function ProfileSettings() {
                               Upload Photo
                               <input
                                 type="file"
-                                accept="image/jpeg,image/jpg,image/png"
+                                accept="image/jpeg,image/jpg,image/png,image/webp"
                                 className="hidden"
                                 onChange={(event) => handleProfileImageChange(event.target.files?.[0])}
                               />
                             </label>
                           )}
                         </div>
-                        <p className="text-xs text-neutral-500 text-center">JPG or PNG • Up to 2MB • Appears in navigation and team views</p>
+                        <p className="text-xs text-neutral-500 text-center">JPG or PNG • 250KB • Appears in navigation and team views</p>
                       </div>
                       {profileImageError && (
                         <p className="mt-3 text-xs font-semibold text-error">{profileImageError}</p>
@@ -778,10 +786,30 @@ export default function ProfileSettings() {
                           type="text"
                           id="name"
                           value={formData.name}
-                          onChange={(e) => setFormData({ ...formData, name: e.target.value })}
-                          className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent bg-neutral-50 text-neutral-500"
+                          onChange={(e) => {
+                            const originalValue = e.target.value
+                            const sanitized = sanitizeAlphabeticInput(originalValue)
+                            setFormData({ ...formData, name: sanitized })
+                            const error = validateNameInput(sanitized, originalValue)
+                            setNameError(error)
+                          }}
+                          onBlur={(e) => {
+                            const error = validateNameInput(e.target.value)
+                            setNameError(error)
+                          }}
+                          maxLength={MAX_NAME_LENGTH}
+                          className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${
+                            nameError
+                              ? 'border-error focus:ring-error'
+                              : 'border-neutral-300'
+                          } bg-neutral-50 text-neutral-500`}
                           disabled
                         />
+                        {nameError && (
+                          <p className="mt-1 text-xs text-error" role="alert">
+                            {nameError}
+                          </p>
+                        )}
                       </div>
 
                       <div>
@@ -819,6 +847,44 @@ export default function ProfileSettings() {
                             : 'Contact your Administrator to request an email change.'}
                         </p>
                       </div>
+
+                        <div>
+                          <label htmlFor="phone" className="block text-sm font-medium text-neutral-700 mb-2">
+                            Phone Number
+                          </label>
+                          <input
+                            type="tel"
+                            id="phone"
+                            value={formData.phone}
+                            onChange={(e) => {
+                              const digitsOnly = normalizePhone(e.target.value)
+                              setFormData({ ...formData, phone: digitsOnly })
+                              const error = validateInputLength(digitsOnly, 'phone', MAX_PHONE_LENGTH)
+                              setPhoneError(error)
+                            }}
+                            maxLength={MAX_PHONE_LENGTH}
+                            className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${
+                              phoneError
+                                ? 'border-error focus:ring-error'
+                                : 'border-neutral-300'
+                            } ${
+                              isAdministrator ? 'bg-white text-neutral-900' : 'bg-neutral-50 text-neutral-500'
+                            }`}
+                            disabled={!isAdministrator}
+                            inputMode="tel"
+                            pattern="\\d*"
+                          />
+                          {phoneError && (
+                            <p className="mt-1 text-xs text-error" role="alert">
+                              {phoneError}
+                            </p>
+                          )}
+                          <p className="text-xs text-neutral-500 mt-1">
+                            {isAdministrator
+                              ? 'Digits only, max 10 characters.'
+                              : 'Contact your Administrator to update your phone number.'}
+                          </p>
+                        </div>
 
                     </div>
                   </div>
@@ -886,6 +952,8 @@ export default function ProfileSettings() {
                       id="currentPassword"
                       value={securityData.currentPassword}
                       onChange={(e) => setSecurityData({ ...securityData, currentPassword: e.target.value })}
+                      minLength={MIN_PASSWORD_LENGTH}
+                      maxLength={MAX_PASSWORD_LENGTH}
                       className={`w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${
                         profile?.role === 'administrator' 
                           ? 'bg-white text-neutral-900' 
@@ -903,6 +971,8 @@ export default function ProfileSettings() {
                       id="newPassword"
                       value={securityData.newPassword}
                       onChange={(e) => setSecurityData({ ...securityData, newPassword: e.target.value })}
+                      minLength={MIN_PASSWORD_LENGTH}
+                      maxLength={MAX_PASSWORD_LENGTH}
                       className={`w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${
                         profile?.role === 'administrator' 
                           ? 'bg-white text-neutral-900' 
@@ -910,7 +980,9 @@ export default function ProfileSettings() {
                       }`}
                       disabled={profile?.role !== 'administrator'}
                     />
-                    <p className="text-xs text-neutral-500 mt-1">Password must be at least 6 characters long.</p>
+                    <p className="text-xs text-neutral-500 mt-1">
+                      Password must be between {MIN_PASSWORD_LENGTH} and {MAX_PASSWORD_LENGTH} characters.
+                    </p>
                   </div>
 
                   <div>
@@ -923,9 +995,10 @@ export default function ProfileSettings() {
                       onChange={(e) => {
                         const value = e.target.value
                         setSecurityData({ ...securityData, confirmPassword: value })
-                        const error = validateInputLength(value, 'password')
+                        const error = validatePasswordLength(value)
                         setConfirmPasswordError(error)
                       }}
+                      minLength={MIN_PASSWORD_LENGTH}
                       maxLength={MAX_PASSWORD_LENGTH}
                       className={`w-full px-3 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent ${
                         confirmPasswordError
@@ -1018,35 +1091,8 @@ export default function ProfileSettings() {
                       </div>
                     </div>
 
-                    {/* Dark Mode Toggle */}
-                    <div className="flex items-center justify-between p-4 border border-neutral-200 rounded-lg hover:border-primary-200 transition-colors duration-200">
-                      <div className="flex items-center space-x-3">
-                        <div className="flex-shrink-0">
-                          <i className="fas fa-moon text-lg text-neutral-600"></i>
-                        </div>
-                        <div>
-                          <h3 className="text-sm font-medium text-neutral-900">Dark Mode</h3>
-                          <p className="text-sm text-neutral-500">Switch to dark theme (coming soon)</p>
-                        </div>
-                      </div>
-                      <div className="flex items-center space-x-3">
-                        <span className="text-xs font-medium px-2 py-1 rounded-full bg-neutral-100 text-neutral-500">
-                          OFF
-                        </span>
-                        <label className="relative inline-flex items-center cursor-not-allowed opacity-50">
-                          <input
-                            type="checkbox"
-                            checked={preferences.darkMode}
-                            onChange={(e) => setPreferences({ ...preferences, darkMode: e.target.checked })}
-                            className="sr-only peer"
-                            disabled
-                          />
-                          <div className="w-12 h-6 bg-neutral-300 rounded-full transition-all duration-300 ease-in-out peer-focus:outline-none peer-focus:ring-2 peer-focus:ring-primary/30">
-                            <div className="absolute top-0.5 left-0.5 w-5 h-5 bg-white rounded-full shadow-md transition-transform duration-300 ease-in-out translate-x-0"></div>
-                          </div>
-                        </label>
-                      </div>
-                    </div>
+                   
+                   
                   </div>
 
                   <div className="flex justify-end pt-6 border-t border-neutral-200">

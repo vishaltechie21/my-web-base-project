@@ -31,6 +31,8 @@ export type EmployeeTimelineEventType =
   | 'offboarding_completed'
   | 'assignment'
   | 'note'
+  | 'task_assigned'
+  | 'task_completed'
 
 export interface CreateEmployeeTimelineEventData {
   employee_id: string
@@ -56,7 +58,7 @@ export interface EmployeeTimelineEventWithCreator extends EmployeeTimelineEvent 
 }
 
 class EmployeeTimelineService {
-  constructor(private user: CrmUserProfile | null) {}
+  constructor(private user: CrmUserProfile | null) { }
 
   /**
    * Get all timeline events for an employee
@@ -115,7 +117,7 @@ class EmployeeTimelineService {
 
       // Get user's organization
       let organizationId = this.user.organization_id || this.user.id
-      
+
       // If viewing employee profile, get their organization
       if (this.user.role === 'agent' && this.user.organization_id) {
         organizationId = this.user.organization_id

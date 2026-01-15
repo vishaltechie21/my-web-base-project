@@ -7,6 +7,8 @@ import Swal from 'sweetalert2'
 import type { OnboardingListItem, ChecklistItem, OnboardingStatus } from '../../../types/hrms'
 import type { HRMSDocument } from '../../../types/hrms'
 import { formatDate } from '../../../utils/dateFormat'
+import { MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../../utils/inputSanitizers'
+import Loader from '../../../components/Loader'
 
 export default function OnboardingDetail() {
   const { id } = useParams<{ id: string }>()
@@ -89,8 +91,9 @@ export default function OnboardingDetail() {
               id="swal-password"
               type="password"
               class="swal2-input w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-              placeholder="Enter password (min 8 characters)"
-              minlength="8"
+              placeholder="Enter password (${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} characters)"
+              minlength="${MIN_PASSWORD_LENGTH}"
+              maxlength="${MAX_PASSWORD_LENGTH}"
             />
           </div>
           <div>
@@ -100,10 +103,11 @@ export default function OnboardingDetail() {
               type="password"
               class="swal2-input w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               placeholder="Confirm password"
-              minlength="8"
+              minlength="${MIN_PASSWORD_LENGTH}"
+              maxlength="${MAX_PASSWORD_LENGTH}"
             />
           </div>
-          <p class="text-xs text-neutral-500 mt-3">Password must be at least 8 characters long.</p>
+          <p class="text-xs text-neutral-500 mt-3">Password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters.</p>
         </div>
       `,
       focusConfirm: false,
@@ -116,8 +120,8 @@ export default function OnboardingDetail() {
         const password = (document.getElementById('swal-password') as HTMLInputElement)?.value
         const confirmPassword = (document.getElementById('swal-confirm-password') as HTMLInputElement)?.value
 
-        if (!password || password.length < 8) {
-          Swal.showValidationMessage('Password must be at least 8 characters long')
+        if (!password || password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
+          Swal.showValidationMessage(`Password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters`)
           return false
         }
 
@@ -202,8 +206,9 @@ export default function OnboardingDetail() {
               id="swal-password"
               type="password"
               class="swal2-input w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-              placeholder="Enter new password (min 8 characters)"
-              minlength="8"
+              placeholder="Enter new password (${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} characters)"
+              minlength="${MIN_PASSWORD_LENGTH}"
+              maxlength="${MAX_PASSWORD_LENGTH}"
             />
           </div>
           <div>
@@ -213,10 +218,11 @@ export default function OnboardingDetail() {
               type="password"
               class="swal2-input w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               placeholder="Confirm new password"
-              minlength="8"
+              minlength="${MIN_PASSWORD_LENGTH}"
+              maxlength="${MAX_PASSWORD_LENGTH}"
             />
           </div>
-          <p class="text-xs text-neutral-500 mt-3">Password must be at least 8 characters long.</p>
+          <p class="text-xs text-neutral-500 mt-3">Password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters.</p>
         </div>
       `,
       focusConfirm: false,
@@ -229,8 +235,8 @@ export default function OnboardingDetail() {
         const password = (document.getElementById('swal-password') as HTMLInputElement)?.value
         const confirmPassword = (document.getElementById('swal-confirm-password') as HTMLInputElement)?.value
 
-        if (!password || password.length < 8) {
-          Swal.showValidationMessage('Password must be at least 8 characters long')
+        if (!password || password.length < MIN_PASSWORD_LENGTH || password.length > MAX_PASSWORD_LENGTH) {
+          Swal.showValidationMessage(`Password must be between ${MIN_PASSWORD_LENGTH} and ${MAX_PASSWORD_LENGTH} characters`)
           return false
         }
 
@@ -249,10 +255,26 @@ export default function OnboardingDetail() {
 
     setUpdating(true)
     setError(null)
+
+    const showLoading = () =>
+      Swal.fire({
+        title: 'Setting Password...',
+        text: 'Please wait while we update the employee password.',
+        allowOutsideClick: false,
+        allowEscapeKey: false,
+        showConfirmButton: false,
+        didOpen: () => {
+          Swal.showLoading()
+        }
+      })
+
     try {
+      showLoading()
       const service = new OnboardingManagementService(profile)
       await service.resetEmployeePassword(onboarding.user_id, formValues)
-      
+      Swal.close()
+
+      setSuccessMessage(`Password updated for ${employeeEmail}`)
       await Swal.fire({
         title: 'Password Set Successfully!',
         text: `Password has been set for ${employeeEmail}. The employee can now login with this password.`,
@@ -261,6 +283,7 @@ export default function OnboardingDetail() {
         confirmButtonColor: '#10b981'
       })
     } catch (error) {
+      Swal.close()
       setError(error instanceof Error ? error.message : 'Failed to set password')
       await Swal.fire({
         title: 'Error',
@@ -321,16 +344,7 @@ export default function OnboardingDetail() {
   }
 
   if (loading) {
-    return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="p-12 text-center">
-          <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-            <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-          </div>
-          <p className="text-neutral-600 text-lg">Loading employees...</p>
-        </div>
-      </div>
-    )
+    return <Loader />
   }
 
   if (!onboarding) {
@@ -525,19 +539,95 @@ export default function OnboardingDetail() {
             Resume
           </h2>
           <div className="p-4 bg-neutral-50 rounded-lg">
-            <p className="text-sm text-neutral-600 mb-2">Resume uploaded</p>
-            <a
-              href="#"
-              onClick={(e) => {
-                e.preventDefault()
-                // TODO: Implement resume download/view
-                alert('Resume preview/download functionality to be implemented')
-              }}
-              className="text-primary hover:text-primary-dark font-medium"
-            >
-              <i className="fas fa-download mr-2"></i>
-              View/Download Resume
-            </a>
+            <p className="text-sm text-neutral-600 mb-3">Resume uploaded</p>
+            <div className="flex gap-3">
+              <button
+                onClick={async () => {
+                  if (!profile || !onboarding.user?.resume_path) return
+                  try {
+                    setUpdating(true)
+                    setError(null)
+                    const documentService = new DocumentService(profile)
+                    
+                    // Get document data URL for preview
+                    const dataUrl = await documentService.getDocumentDataUrl(onboarding.user.resume_path)
+                    
+                    // Open in new tab for viewing (PDF viewer)
+                    const newWindow = window.open('', '_blank')
+                    if (newWindow) {
+                      newWindow.document.write(`
+                        <html>
+                          <head>
+                            <title>Resume Preview</title>
+                            <style>
+                              body { margin: 0; padding: 0; }
+                              iframe { width: 100%; height: 100vh; border: none; }
+                            </style>
+                          </head>
+                          <body>
+                            <iframe src="${dataUrl}" type="application/pdf"></iframe>
+                          </body>
+                        </html>
+                      `)
+                      newWindow.document.close()
+                    }
+                  } catch (error) {
+                    console.error('Error viewing resume:', error)
+                    setError(error instanceof Error ? error.message : 'Failed to view resume')
+                  } finally {
+                    setUpdating(false)
+                  }
+                }}
+                disabled={updating}
+                className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <i className="fas fa-eye mr-2"></i>
+                View Resume
+              </button>
+              <button
+                onClick={async () => {
+                  if (!profile || !onboarding.user?.resume_path) return
+                  try {
+                    setUpdating(true)
+                    setError(null)
+                    const documentService = new DocumentService(profile)
+                    
+                    // Get document metadata for filename first
+                    const documents = await documentService.getDocuments(onboarding.user_id)
+                    const resumeDoc = documents.find((doc: HRMSDocument) => doc.id === onboarding.user?.resume_path)
+                    const fileName = resumeDoc?.file_name || `resume_${onboarding.employee_name || 'employee'}.pdf`
+                    
+                    // Download document
+                    if (!onboarding.user?.resume_path) {
+                      throw new Error('Resume path not found')
+                    }
+                    const blob = await documentService.downloadDocument(onboarding.user.resume_path)
+                    
+                    // Create download link
+                    const url = window.URL.createObjectURL(blob)
+                    const link = document.createElement('a')
+                    link.href = url
+                    link.download = fileName
+                    document.body.appendChild(link)
+                    link.click()
+                    document.body.removeChild(link)
+                    window.URL.revokeObjectURL(url)
+                    
+                    setSuccessMessage('Resume downloaded successfully')
+                  } catch (error) {
+                    console.error('Error downloading resume:', error)
+                    setError(error instanceof Error ? error.message : 'Failed to download resume')
+                  } finally {
+                    setUpdating(false)
+                  }
+                }}
+                disabled={updating}
+                className="px-4 py-2 bg-success text-white rounded-lg hover:bg-success-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+              >
+                <i className="fas fa-download mr-2"></i>
+                Download Resume
+              </button>
+            </div>
           </div>
         </div>
       )}

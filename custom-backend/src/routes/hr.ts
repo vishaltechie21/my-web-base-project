@@ -8,6 +8,7 @@ router.use(extractUserFromHeaders);
 
 router.post('/users', HrController.createHrUser);
 router.get('/users', HrController.getHrUsers);
+router.put('/users/:hrId/permissions', HrController.updateHrPermissions);
 
 router.post('/assign', HrController.assignEmployee);
 router.post('/unassign', HrController.unassignEmployee);

@@ -6,15 +6,15 @@ import { countCharacters } from './leadProfileFormatting'
 import {
     extractWhatsappDigits,
     sanitizeWhatsappInputDigits,
-    buildWhatsappValue
-} from './leadProfileWhatsappUtils'
+    buildWhatsappValue     
+} from './leadProfileWhatsappUtils'      
 import type { Database } from '../../../supabase/types/database.types'
 import type { CrmUserProfile } from '../../types/user'
 import { formatDate } from '../../utils/dateFormat'
 import LeadUnitHoldCard from './LeadUnitHoldCard'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
 
-import { sanitizeAlphabeticInput, validateNameInput, MAX_NAME_LENGTH } from '../../utils/inputSanitizers'
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_GENERAL_TEXT_LENGTH } from '../../utils/inputSanitizers'
 const sanitizeAlphaInput = (value: string) => sanitizeAlphabeticInput(value)
 
 /**
@@ -42,7 +42,9 @@ export default function LeadProfileOverview({
     leadUnits,
     unitReleaseRequests,
     unitHoldLoading,
-    onRequestUnitRelease
+    onRequestUnitRelease,
+    setPendingStatusChange,
+    setShowStatusChangeModal
 }: LeadProfileOverviewProps) {
     const [firstNameError, setFirstNameError] = useState<string | null>(null)
     const [lastNameError, setLastNameError] = useState<string | null>(null)
@@ -161,9 +163,9 @@ export default function LeadProfileOverview({
                                         <Tooltip
                                             content={lead.full_name || (lead.salutation ? `${lead.salutation} ` : '') + (lead.first_name ? `${lead.first_name} ` : '') + (lead.last_name ?? '')}
                                             className="w-full"
-                                            maxLength={20}
+                                            maxLength={30}
                                         >
-                                            <p className="text-lg font-semibold text-neutral-900 select-none">
+                                            <p className="text-lg font-semibold text-neutral-900 select-none truncate overflow-hidden text-ellipsis whitespace-nowrap">
                                                 {lead.full_name || (lead.salutation ? `${lead.salutation} ` : '') + (lead.first_name ? `${lead.first_name} ` : '') + (lead.last_name ?? '')}
                                             </p>
                                         </Tooltip>
@@ -193,6 +195,13 @@ export default function LeadProfileOverview({
                                                     phoneNumber={lead.phone}
                                                     leadName={lead.full_name || lead.first_name || 'Lead'}
                                                     assignedAgentId={lead.assigned_to}
+                                                    currentStatus={lead.status}
+                                                    onStatusChangeInitiated={setPendingStatusChange && setShowStatusChangeModal ? (oldStatus: string, newStatus: string) => {
+                                                        setPendingStatusChange({ oldStatus, newStatus });
+                                                        setTimeout(() => {
+                                                            setShowStatusChangeModal(true);
+                                                        }, 100);
+                                                    } : undefined}
                                                 />
                                             </div>
                                         )}
@@ -286,7 +295,7 @@ export default function LeadProfileOverview({
                 )}
 
                 {(lead.lead_source === 'Website' && lead.message) && (
-                    <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
+                    <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
                         <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                             <i className="fas fa-comment-dots mr-3 text-primary"></i>
                             Message
@@ -406,6 +415,7 @@ export default function LeadProfileOverview({
                                     onChange={(e) => setFormData(prev => ({ ...prev, description: e.target.value }))}
                                     className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary min-h-[140px] resize-y"
                                     placeholder="Enter additional notes or details about the lead... (Minimum 20 characters)"
+                                    maxLength={MAX_GENERAL_TEXT_LENGTH}
                                 />
                                 <div className="mt-2 flex items-center justify-between text-sm">
                                     <span className="text-neutral-500">
@@ -413,9 +423,16 @@ export default function LeadProfileOverview({
                                             {countCharacters(formData.description ?? lead.description ?? '')}
                                         </span>
                                     </span>
-                                    {countCharacters(formData.description ?? lead.description ?? '') < 20 && countCharacters(formData.description ?? lead.description ?? '') > 0 && (
-                                        <span className="text-error text-xs font-medium">Minimum 20 characters required</span>
-                                    )}
+                                    <span className="flex items-center gap-2">
+                                        {countCharacters(formData.description ?? lead.description ?? '') < 20 && countCharacters(formData.description ?? lead.description ?? '') > 0 && (
+                                            <span className="text-error text-xs font-medium">Minimum 20 characters required</span>
+                                        )}
+                                        {validateInputLength(formData.description ?? lead.description ?? '', 'text') && (
+                                            <span className="text-error text-xs font-medium">
+                                                {validateInputLength(formData.description ?? lead.description ?? '', 'text')}
+                                            </span>
+                                        )}
+                                    </span>
                                 </div>
                             </div>
                         ) : (
@@ -427,6 +444,7 @@ export default function LeadProfileOverview({
                                             onChange={(e) => handleFieldValueChange('description', e.target.value)}
                                             className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary min-h-[140px] resize-y"
                                             placeholder="Enter additional notes or details about the lead... (Minimum 20 characters)"
+                                            maxLength={MAX_GENERAL_TEXT_LENGTH}
                                             autoFocus
                                         />
                                         <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls="description">
@@ -454,9 +472,16 @@ export default function LeadProfileOverview({
                                                     {countCharacters(individualFieldValues.description ?? lead.description ?? '')}
                                                 </span>
                                             </span>
-                                            {countCharacters(individualFieldValues.description ?? lead.description ?? '') < 20 && countCharacters(individualFieldValues.description ?? lead.description ?? '') > 0 && (
-                                                <span className="text-error text-xs font-medium">Minimum 20 characters required</span>
-                                            )}
+                                            <span className="flex items-center gap-2">
+                                                {countCharacters(individualFieldValues.description ?? lead.description ?? '') < 20 && countCharacters(individualFieldValues.description ?? lead.description ?? '') > 0 && (
+                                                    <span className="text-error text-xs font-medium">Minimum 20 characters required</span>
+                                                )}
+                                                {validateInputLength(individualFieldValues.description ?? lead.description ?? '', 'text') && (
+                                                    <span className="text-error text-xs font-medium">
+                                                        {validateInputLength(individualFieldValues.description ?? lead.description ?? '', 'text')}
+                                                    </span>
+                                                )}
+                                            </span>
                                         </div>
                                     </div>
                                 ) : (
@@ -776,226 +801,6 @@ export default function LeadProfileOverview({
                     </div>
                 )}
 
-                {(lead.is_deal && (lead.deal_stage === 'Site Visit' || lead.date || lead.time || lead.project_interested || lead.number_of_visitor)) && (
-                    <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                            <i className="fas fa-map-marked-alt mr-3 text-primary"></i>
-                            Site Visit
-                        </h2>
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20 relative group">
-                                {editingFields.has('date') ? (
-                                    <>
-                                        <label className="block text-sm font-medium text-neutral-600 mb-2">Visit Date *</label>
-                                        <input
-                                            type="date"
-                                            value={individualFieldValues.date || lead.date || ''}
-                                            onChange={(e) => handleFieldValueChange('date', e.target.value)}
-                                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary"
-                                            autoFocus
-                                        />
-                                        <div className="mt-2 flex items-center gap-1.5">
-                                            <button
-                                                onClick={() => handleIndividualFieldSave('date')}
-                                                className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                                                title="Save"
-                                            >
-                                                <i className="fas fa-check text-sm"></i>
-                                            </button>
-                                            <button
-                                                onClick={() => handleCancelIndividualEdit('date')}
-                                                className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                                                title="Cancel"
-                                            >
-                                                <i className="fas fa-times text-sm"></i>
-                                            </button>
-                                        </div>
-                                    </>
-                                ) : (
-                                    <>
-                                        <div className="flex items-center mb-2">
-                                            <h3 className="text-sm font-medium text-neutral-600">Visit Date</h3>
-                                            <i className="fas fa-calendar text-primary ml-auto"></i>
-                                        </div>
-                                        <p className="text-lg font-semibold text-neutral-900">
-                                            {lead.date ? formatDate(lead.date) : '-'}
-                                        </p>
-                                        <button
-                                            onClick={() => handleStartIndividualEdit('date')}
-                                            className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-2 right-2 px-2 py-1 text-neutral-600 hover:text-primary rounded hover:bg-white/50 cursor-pointer"
-                                            title="Edit"
-                                        >
-                                            <i className="fas fa-edit text-sm"></i>
-                                        </button>
-                                    </>
-                                )}
-                            </div>
-
-                            <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20 relative group">
-                                {editingFields.has('time') ? (
-                                    <>
-                                        <label className="block text-sm font-medium text-neutral-600 mb-2">Visit Time *</label>
-                                        <select
-                                            value={individualFieldValues.time || lead.time || ''}
-                                            onChange={(e) => handleFieldValueChange('time', e.target.value)}
-                                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
-                                            style={{
-                                                backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
-                                                backgroundPosition: 'right 0.5rem center',
-                                                backgroundRepeat: 'no-repeat',
-                                                backgroundSize: '1.2em 1.2em'
-                                            }}
-                                            autoFocus
-                                        >
-                                            <option value="">Select time</option>
-                                            {timeOptions.map((time) => (
-                                                <option key={time} value={time}>{time}</option>
-                                            ))}
-                                        </select>
-                                        <div className="mt-2 flex items-center gap-1.5">
-                                            <button
-                                                onClick={() => handleIndividualFieldSave('time')}
-                                                className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                                                title="Save"
-                                            >
-                                                <i className="fas fa-check text-sm"></i>
-                                            </button>
-                                            <button
-                                                onClick={() => handleCancelIndividualEdit('time')}
-                                                className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                                                title="Cancel"
-                                            >
-                                                <i className="fas fa-times text-sm"></i>
-                                            </button>
-                                        </div>
-                                    </>
-                                ) : (
-                                    <>
-                                        <div className="flex items-center mb-2">
-                                            <h3 className="text-sm font-medium text-neutral-600">Visit Time</h3>
-                                            <i className="fas fa-clock text-info ml-auto"></i>
-                                        </div>
-                                        <p className="text-lg font-semibold text-neutral-900">{lead.time || '-'}</p>
-                                        <button
-                                            onClick={() => handleStartIndividualEdit('time')}
-                                            className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-2 right-2 px-2 py-1 text-neutral-600 hover:text-primary rounded hover:bg-white/50 cursor-pointer"
-                                            title="Edit"
-                                        >
-                                            <i className="fas fa-edit text-sm"></i>
-                                        </button>
-                                    </>
-                                )}
-                            </div>
-
-                            <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20 relative group">
-                                {editingFields.has('project_interested') ? (
-                                    <>
-                                        <label className="block text-sm font-medium text-neutral-600 mb-2">Property *</label>
-                                        <input
-                                            type="text"
-                                            value={individualFieldValues.project_interested || lead.project_interested || ''}
-                                            onChange={(e) => handleFieldValueChange('project_interested', e.target.value)}
-                                            placeholder="Enter property name"
-                                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary"
-                                            autoFocus
-                                        />
-                                        <div className="mt-2 flex items-center gap-1.5">
-                                            <button
-                                                onClick={() => handleIndividualFieldSave('project_interested')}
-                                                className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                                                title="Save"
-                                            >
-                                                <i className="fas fa-check text-sm"></i>
-                                            </button>
-                                            <button
-                                                onClick={() => handleCancelIndividualEdit('project_interested')}
-                                                className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                                                title="Cancel"
-                                            >
-                                                <i className="fas fa-times text-sm"></i>
-                                            </button>
-                                        </div>
-                                    </>
-                                ) : (
-                                    <>
-                                        <div className="flex items-center mb-2">
-                                            <h3 className="text-sm font-medium text-neutral-600">Property</h3>
-                                            <i className="fas fa-building text-success ml-auto"></i>
-                                        </div>
-                                        <p className="text-lg font-semibold text-neutral-900">{lead.project_interested || '-'}</p>
-                                        <button
-                                            onClick={() => handleStartIndividualEdit('project_interested')}
-                                            className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-2 right-2 px-2 py-1 text-neutral-600 hover:text-primary rounded hover:bg-white/50 cursor-pointer"
-                                            title="Edit"
-                                        >
-                                            <i className="fas fa-edit text-sm"></i>
-                                        </button>
-                                    </>
-                                )}
-                            </div>
-
-                            <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20 relative group">
-                                {editingFields.has('number_of_visitor') ? (
-                                    <>
-                                        <label className="block text-sm font-medium text-neutral-600 mb-2">Number of Visitors</label>
-                                        <select
-                                            value={individualFieldValues.number_of_visitor || lead.number_of_visitor?.toString() || '1'}
-                                            onChange={(e) => handleFieldValueChange('number_of_visitor', e.target.value)}
-                                            className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
-                                            style={{
-                                                backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
-                                                backgroundPosition: 'right 0.5rem center',
-                                                backgroundRepeat: 'no-repeat',
-                                                backgroundSize: '1.2em 1.2em'
-                                            }}
-                                            autoFocus
-                                        >
-                                            {Array.from({ length: 10 }, (_, index) => index + 1).map((num) => (
-                                                <option key={num} value={num.toString()}>
-                                                    {num} {num === 1 ? 'Person' : 'People'}
-                                                </option>
-                                            ))}
-                                        </select>
-                                        <div className="mt-2 flex items-center gap-1.5">
-                                            <button
-                                                onClick={() => handleIndividualFieldSave('number_of_visitor')}
-                                                className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                                                title="Save"
-                                            >
-                                                <i className="fas fa-check text-sm"></i>
-                                            </button>
-                                            <button
-                                                onClick={() => handleCancelIndividualEdit('number_of_visitor')}
-                                                className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                                                title="Cancel"
-                                            >
-                                                <i className="fas fa-times text-sm"></i>
-                                            </button>
-                                        </div>
-                                    </>
-                                ) : (
-                                    <>
-                                        <div className="flex items-center mb-2">
-                                            <h3 className="text-sm font-medium text-neutral-600">Number of Visitors</h3>
-                                            <i className="fas fa-users text-warning ml-auto"></i>
-                                        </div>
-                                        <p className="text-lg font-semibold text-neutral-900">
-                                            {lead.number_of_visitor ? `${lead.number_of_visitor} ${lead.number_of_visitor === 1 ? 'visitor' : 'visitors'}` : '-'}
-                                        </p>
-                                        <button
-                                            onClick={() => handleStartIndividualEdit('number_of_visitor')}
-                                            className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-2 right-2 px-2 py-1 text-neutral-600 hover:text-primary rounded hover:bg-white/50 cursor-pointer"
-                                            title="Edit"
-                                        >
-                                            <i className="fas fa-edit text-sm"></i>
-                                        </button>
-                                    </>
-                                )}
-                            </div>
-                        </div>
-                    </div>
-                )}
-
                 {(lead.phone || lead.mobile) && (
                     <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                         <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
@@ -1072,6 +877,8 @@ type LeadProfileOverviewProps = {
     unitReleaseRequests: UnitReleaseRequestWithRelations[]
     unitHoldLoading: boolean
     onRequestUnitRelease: (unit: LeadUnitSummary) => void
+    setPendingStatusChange?: React.Dispatch<React.SetStateAction<{ oldStatus: string; newStatus: string } | null>>
+    setShowStatusChangeModal?: React.Dispatch<React.SetStateAction<boolean>>
 }
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
