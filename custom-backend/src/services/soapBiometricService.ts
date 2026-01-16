@@ -426,19 +426,22 @@ export class SoapBiometricService {
             // Prompt rule: "Present (if at least one punch exists)"
             status = 'present';
 
-            // Find User ID
+            // Find User ID (Case-Insensitive Match on biometric_id OR employee_id)
+            console.log(`Searching for user with id: '${empId}' in biometric_id or employee_id`);
             const { data: userData } = await supabase
                 .from('users')
-                .select('id')
-                .eq('employee_id', empId)
-                .single();
+                .select('id, employee_id, biometric_id')
+                .or(`biometric_id.ilike.${empId},employee_id.ilike.${empId}`)
+                .maybeSingle();
 
             if (!userData) {
+                console.log(`User NOT found for employee_id: '${empId}'`);
                 // If user not found, we can't link to attendance table properly
-                // Silently skip as per requirement
+                // STRICT POLICY: Silently skip unknown employees.
                 continue;
             }
 
+            console.log(`Biometric Mapping: '${empId}' (Log) -> BiometricID: '${userData.biometric_id}' | EmpID: '${userData.employee_id}' (DB User ID: ${userData.id})`);
             const userId = userData.id;
 
             // Check existing record
