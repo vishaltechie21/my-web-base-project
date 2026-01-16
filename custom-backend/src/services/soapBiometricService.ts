@@ -112,13 +112,14 @@ export class SoapBiometricService {
             const { logs: rawLogs, requestXml, responseXml } = await this.fetchSoapLogs(device as unknown as BiometricDevice, fromStr, toStr);
 
             const processingReport: ProcessingReportItem[] = [];
+            let insertedCount = 0;
 
             if (rawLogs.length > 0) {
                 // Store raw logs
                 await this.storeRawLogs(rawLogs, device as unknown as BiometricDevice);
 
                 // Update standard logs logic
-                await this.updateAttendanceSummary(rawLogs, device as unknown as BiometricDevice, processingReport);
+                insertedCount = await this.updateAttendanceSummary(rawLogs, device as unknown as BiometricDevice, processingReport);
             }
 
             // Update Sync State
@@ -128,12 +129,12 @@ export class SoapBiometricService {
                 .eq('id', device.id);
 
             // Log Success
-            await this.logSyncResult(device.id, 'success', rawLogs.length, 'Manual Range Sync');
+            await this.logSyncResult(device.id, 'success', insertedCount, 'Manual Range Sync');
 
             return {
                 success: true,
                 message: 'Sync completed',
-                records: rawLogs.length,
+                records: insertedCount,
                 logs: rawLogs,
                 requestXml,
                 responseXml,
@@ -180,9 +181,13 @@ export class SoapBiometricService {
                 await this.storeRawLogs(rawLogs, device);
 
                 // Update standard logs logic
-                await this.updateAttendanceSummary(rawLogs, device);
+                const count = await this.updateAttendanceSummary(rawLogs, device);
+                // Log Success
+                await this.logSyncResult(device.id, 'success', count);
             } else {
                 console.log(`No new logs for device ${device.device_name}`);
+                // Log Success (0 records)
+                await this.logSyncResult(device.id, 'success', 0);
             }
 
             // Update Sync State
@@ -191,8 +196,7 @@ export class SoapBiometricService {
                 .update({ last_sync_at: toDate.toISOString() })
                 .eq('id', device.id);
 
-            // Log Success
-            await this.logSyncResult(device.id, 'success', rawLogs.length);
+
 
         } catch (error) {
             console.error(`Error processing device ${device.device_name}:`, error);
@@ -319,16 +323,16 @@ export class SoapBiometricService {
             for (const line of lines) {
                 if (!line.trim()) continue;
                 // Format: EmployeeCode<TAB>PunchDateTime
-                const parts = line.split(/\t+/);
-                if (parts.length >= 2) {
-                    const empId = parts[0].trim();
-                    const timeStr = parts[1].trim(); // e.g., 2026-01-02 09:30:10
+                const lineParts = line.split(/\t+/);
+                if (lineParts.length >= 2) {
+                    const employeeCode = (lineParts[0] || '').trim();
+                    const timeStr = (lineParts[1] || '').trim(); // e.g., 2026-01-02 09:30:10
 
                     // Validate date
                     const dateTest = new Date(timeStr);
                     if (!isNaN(dateTest.getTime())) {
                         logs.push({
-                            employee_id: empId,
+                            employee_id: employeeCode,
                             punch_datetime: dateTest,
                             punch_time_str: timeStr
                         });
@@ -376,9 +380,10 @@ export class SoapBiometricService {
         }
     }
 
-    private static async updateAttendanceSummary(logs: RawLog[], device: BiometricDevice, report?: ProcessingReportItem[]) {
+    private static async updateAttendanceSummary(logs: RawLog[], device: BiometricDevice, report?: ProcessingReportItem[]): Promise<number> {
         // Group by Employee + Date
         const grouped = new Map<string, Date[]>();
+        let successfulUpdates = 0;
 
         for (const log of logs) {
             const dateStr = log.punch_time_str.split(' ')[0]; // YYYY-MM-DD
@@ -430,15 +435,7 @@ export class SoapBiometricService {
 
             if (!userData) {
                 // If user not found, we can't link to attendance table properly
-                if (report) {
-                    report.push({
-                        employee_id: empId,
-                        date: dateStr,
-                        user_found: false,
-                        action: 'skip',
-                        reason: 'User not found in mapping'
-                    });
-                }
+                // Silently skip as per requirement
                 continue;
             }
 
@@ -507,7 +504,12 @@ export class SoapBiometricService {
                     });
                 }
             }
+
+            if (!result.error) {
+                successfulUpdates++;
+            }
         }
+        return successfulUpdates;
     }
 
     private static async logSyncResult(deviceId: string, status: 'success' | 'failed' | 'partial', processed: number, errorMsg?: string) {
