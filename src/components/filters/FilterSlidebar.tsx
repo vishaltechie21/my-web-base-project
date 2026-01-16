@@ -1180,25 +1180,6 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           value: [],
           options: ['present', 'absent', 'half_day', 'on_leave'],
           active: false
-        },
-        {
-          id: 'attendance_source',
-          field: 'attendance_source',
-          label: 'Source',
-          type: 'multiselect',
-          operator: 'include',
-          value: [],
-          options: ['biometric', 'manual', 'mobile_app'],
-          active: false
-        },
-        {
-          id: 'date_range',
-          field: 'date',
-          label: 'Date Range',
-          type: 'daterange',
-          operator: 'include',
-          value: { from: '', to: '' },
-          active: false
         }
       ]
       return filters

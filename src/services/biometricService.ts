@@ -7,7 +7,7 @@ import type {
 } from '../types/hrms'
 
 export class BiometricService {
-  constructor(private user: CrmUserProfile) {}
+  constructor(private user: CrmUserProfile) { }
 
   /**
    * Register biometric device
@@ -42,7 +42,7 @@ export class BiometricService {
           device_type: deviceData.device_type,
           api_endpoint: deviceData.api_endpoint || null,
           api_key: deviceData.api_key || null,
-          location: deviceData.location,
+          location: deviceData.location || 'Main Office',
           sync_frequency: deviceData.sync_frequency,
           is_active: deviceData.is_active
         })
@@ -105,6 +105,7 @@ export class BiometricService {
       const updateData: Record<string, unknown> = {}
       if (deviceData.device_name) updateData.device_name = deviceData.device_name
       if (deviceData.device_type) updateData.device_type = deviceData.device_type
+      if (deviceData.device_id) updateData.device_id = deviceData.device_id
       if (deviceData.api_endpoint !== undefined) updateData.api_endpoint = deviceData.api_endpoint || null
       if (deviceData.api_key !== undefined) updateData.api_key = deviceData.api_key || null
       if (deviceData.location) updateData.location = deviceData.location
@@ -188,6 +189,41 @@ export class BiometricService {
   }
 
   /**
+   * Sync biometric data with range
+   */
+  async syncBiometricDataRange(deviceId: string, fromDate: Date, toDate: Date): Promise<{ success: boolean; message: string; records: number }> {
+    try {
+      // Check permissions
+      if (this.user.role !== 'administrator' && this.user.role !== 'organization') {
+        throw new Error('You do not have permission to sync biometric data')
+      }
+
+      const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002'
+
+      const response = await fetch(`${API_BASE_URL}/api/biometric/sync-range/${deviceId}`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json'
+        },
+        body: JSON.stringify({
+          fromDate: fromDate.toISOString(),
+          toDate: toDate.toISOString()
+        })
+      })
+
+      if (!response.ok) {
+        const error = await response.json()
+        throw new Error(error.message || 'Failed to sync biometric data')
+      }
+
+      return await response.json()
+    } catch (error) {
+      console.error('Error in syncBiometricDataRange:', error)
+      throw error
+    }
+  }
+
+  /**
    * Get biometric sync logs
    */
   async getBiometricSyncLogs(
@@ -251,4 +287,3 @@ export class BiometricService {
     }
   }
 }
-

@@ -54,4 +54,5 @@ export interface CrmUserProfile {
   profile_type?: string | null
   created_at: string
   updated_at: string
+  employee_id?: string | null
 }

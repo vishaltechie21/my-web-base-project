@@ -531,6 +531,11 @@ server.listen(SERVER_CONFIG.PORT, () => {
       KeepAliveService.start();
     }, 30000);
   }
+
+  // Start Biometric Sync Scheduler
+  import('./src/services/soapBiometricService.js').then(({ SoapBiometricService }) => {
+    SoapBiometricService.startScheduler();
+  }).catch(err => console.error('Failed to start Biometric Service:', err));
 });
 
 // Initialize Facebook Services

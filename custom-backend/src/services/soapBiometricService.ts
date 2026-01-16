@@ -1,0 +1,532 @@
+import axios from 'axios';
+import { parseStringPromise } from 'xml2js';
+import { supabase } from '../config/database.js';
+import cron from 'node-cron';
+
+interface BiometricDevice {
+    id: string;
+    device_name: string;
+    device_id: string; // This is the Serial Number
+    device_type: string;
+    api_endpoint?: string; // Corresponds to 'api_endpoint' column
+    api_key?: string; // Contains JSON credentials { username, password }
+    location?: string;
+    sync_frequency: 'realtime' | 'hourly' | 'daily';
+    is_active: boolean;
+    last_sync_at: string | null;
+}
+
+interface RawLog {
+    employee_id: string;
+    punch_datetime: Date;
+    punch_time_str: string; // The raw string date from response
+}
+
+interface ProcessingReportItem {
+    employee_id: string;
+    date: string;
+    user_found: boolean;
+    user_id?: string;
+    action: 'insert' | 'update' | 'skip' | 'error';
+    reason: string;
+}
+
+
+
+export class SoapBiometricService {
+    private static isRunning = false;
+    private static readonly DEFAULT_SOAP_ACTION = 'http://tempuri.org/GetTransactionsLog';
+
+    public static startScheduler() {
+        console.log('Starting Biometric Sync Scheduler...');
+
+        // Run every 5 minutes
+        cron.schedule('*/5 * * * *', () => {
+            this.runSync();
+        });
+
+        // Run immediately on start (with a small delay to ensure DB connection)
+        setTimeout(() => {
+            this.runSync();
+        }, 10000);
+    }
+
+    public static async runSync() {
+        if (this.isRunning) {
+            console.log('Biometric sync already running, skipping...');
+            return;
+        }
+
+        this.isRunning = true;
+        console.log('Running Biometric Sync Batch...');
+
+        try {
+            // 1. Fetch active devices
+            const { data: devices, error } = await supabase
+                .from('biometric_devices')
+                .select('*')
+                .eq('is_active', true);
+
+            if (error) {
+                console.error('Error fetching biometric devices:', error);
+                return;
+            }
+
+            if (!devices || devices.length === 0) {
+                console.log('No active biometric devices found.');
+                return;
+            }
+
+            // 2. Process each device
+            for (const device of devices) {
+                // Cast to BiometricDevice to ensure type safety with new interface
+                await this.processDevice(device as unknown as BiometricDevice);
+            }
+
+        } catch (error) {
+            console.error('Biometric Sync Batch Failed:', error);
+        } finally {
+            this.isRunning = false;
+        }
+    }
+
+    public static async forceSyncDevice(deviceId: string, fromDate: Date, toDate: Date): Promise<{ success: boolean; message: string; records: number; logs?: RawLog[]; requestXml?: string; responseXml?: string; processingReport?: ProcessingReportItem[] }> {
+        try {
+            const { data: device, error } = await supabase
+                .from('biometric_devices')
+                .select('*')
+                .eq('id', deviceId)
+                .single();
+
+            if (error || !device) {
+                throw new Error('Device not found');
+            }
+
+            console.log(`Force syncing device: ${device.device_name} (${device.device_id}) from ${fromDate.toISOString()} to ${toDate.toISOString()}`);
+
+            // Format dates
+            const fromStr = this.formatDateForSoap(fromDate);
+            const toStr = this.formatDateForSoap(toDate);
+
+            // Fetch logs
+            const { logs: rawLogs, requestXml, responseXml } = await this.fetchSoapLogs(device as unknown as BiometricDevice, fromStr, toStr);
+
+            const processingReport: ProcessingReportItem[] = [];
+
+            if (rawLogs.length > 0) {
+                // Store raw logs
+                await this.storeRawLogs(rawLogs, device as unknown as BiometricDevice);
+
+                // Update standard logs logic
+                await this.updateAttendanceSummary(rawLogs, device as unknown as BiometricDevice, processingReport);
+            }
+
+            // Update Sync State
+            await supabase
+                .from('biometric_devices')
+                .update({ last_sync_at: toDate.toISOString() })
+                .eq('id', device.id);
+
+            // Log Success
+            await this.logSyncResult(device.id, 'success', rawLogs.length, 'Manual Range Sync');
+
+            return {
+                success: true,
+                message: 'Sync completed',
+                records: rawLogs.length,
+                logs: rawLogs,
+                requestXml,
+                responseXml,
+                processingReport
+            };
+
+        } catch (error) {
+            console.error(`Error processing device ${deviceId}:`, error);
+            await this.logSyncResult(deviceId, 'failed', 0, error instanceof Error ? error.message : 'Unknown error');
+            return { success: false, message: error instanceof Error ? error.message : 'Unknown error', records: 0, logs: [] };
+        }
+    }
+
+    private static async processDevice(device: BiometricDevice) {
+        try {
+            // Check if sync is needed based on frequency
+            if (!this.shouldSync(device)) {
+                return;
+            }
+
+            console.log(`Syncing device: ${device.device_name} (${device.device_id})`);
+
+            // Determine time range
+            // If never synced, default to start of today (00:00) as per requirements
+            let fromDate: Date;
+            if (device.last_sync_at) {
+                fromDate = new Date(device.last_sync_at);
+            } else {
+                fromDate = new Date();
+                fromDate.setHours(0, 0, 0, 0);
+            }
+
+            const toDate = new Date();
+
+            // Format dates
+            const fromStr = this.formatDateForSoap(fromDate);
+            const toStr = this.formatDateForSoap(toDate);
+
+            // Fetch logs with retries
+            const { logs: rawLogs } = await this.fetchSoapLogs(device, fromStr, toStr);
+
+            if (rawLogs.length > 0) {
+                // Store raw logs
+                await this.storeRawLogs(rawLogs, device);
+
+                // Update standard logs logic
+                await this.updateAttendanceSummary(rawLogs, device);
+            } else {
+                console.log(`No new logs for device ${device.device_name}`);
+            }
+
+            // Update Sync State
+            await supabase
+                .from('biometric_devices')
+                .update({ last_sync_at: toDate.toISOString() })
+                .eq('id', device.id);
+
+            // Log Success
+            await this.logSyncResult(device.id, 'success', rawLogs.length);
+
+        } catch (error) {
+            console.error(`Error processing device ${device.device_name}:`, error);
+            await this.logSyncResult(device.id, 'failed', 0, error instanceof Error ? error.message : 'Unknown error');
+        }
+    }
+
+    private static shouldSync(device: BiometricDevice): boolean {
+        if (!device.last_sync_at) return true;
+
+        const lastSync = new Date(device.last_sync_at).getTime();
+        const now = Date.now();
+        const diffMinutes = (now - lastSync) / (1000 * 60);
+
+        switch (device.sync_frequency) {
+            case 'realtime':
+                return diffMinutes >= 5; // Treat realtime as 5 minutes
+            case 'hourly':
+                return diffMinutes >= 60;
+            case 'daily':
+                return diffMinutes >= 1440; // 24 hours
+            default:
+                return diffMinutes >= 5;
+        }
+    }
+
+    private static async fetchSoapLogs(device: BiometricDevice, from: string, to: string): Promise<{ logs: RawLog[], requestXml: string, responseXml: string }> {
+        // Ensure URL is valid
+        let apiUrl = device.api_endpoint || '';
+        if (apiUrl && !apiUrl.startsWith('http://') && !apiUrl.startsWith('https://')) {
+            apiUrl = `http://${apiUrl}`;
+        }
+
+        if (!apiUrl) {
+            throw new Error('Device API URL is missing');
+        }
+
+        // Extract credentials from api_key (stored as JSON string)
+        let username = '';
+        let password = '';
+        if (device.api_key) {
+            try {
+                // Check if it's JSON
+                if (device.api_key.trim().startsWith('{')) {
+                    const creds = JSON.parse(device.api_key);
+                    username = creds.username || '';
+                    password = creds.password || '';
+                } else {
+                    // Fallback if not JSON
+                    console.warn('api_key is not JSON, skipping credentials extraction');
+                }
+            } catch (e) {
+                console.warn('Failed to parse api_key JSON', e);
+            }
+        }
+
+        const soapBody = `<?xml version="1.0" encoding="utf-8"?>
+<soap12:Envelope
+  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+  xmlns:xsd="http://www.w3.org/2001/XMLSchema"
+  xmlns:soap12="http://www.w3.org/2003/05/soap-envelope">
+  <soap12:Body>
+    <GetTransactionsLog xmlns="http://tempuri.org/">
+      <FromDateTime>${from}</FromDateTime>
+      <ToDateTime>${to}</ToDateTime>
+      <SerialNumber>${device.device_id}</SerialNumber>
+      <UserName>${username}</UserName>
+      <UserPassword>${password}</UserPassword>
+      <strDataList></strDataList>
+    </GetTransactionsLog>
+  </soap12:Body>
+</soap12:Envelope>`;
+
+        let lastError: any;
+        for (let attempt = 1; attempt <= 3; attempt++) {
+            try {
+                console.log(`Fetching ${apiUrl} [${from} to ${to}] (Attempt ${attempt}/3)`);
+                const response = await axios.post(apiUrl, soapBody, {
+                    headers: {
+                        'Content-Type': 'application/soap+xml; charset=utf-8'
+                    },
+                    timeout: 45000 // 45s timeout
+                });
+
+                const logs = await this.parseSoapResponse(response.data);
+                return { logs, requestXml: soapBody, responseXml: response.data };
+            } catch (error) {
+                lastError = error;
+                console.warn(`Attempt ${attempt} failed: ${error instanceof Error ? error.message : String(error)}`);
+                if (attempt < 3) {
+                    await new Promise(resolve => setTimeout(resolve, 2000)); // Wait 2s before retry
+                }
+            }
+        }
+        throw new Error(`SOAP API Failed after 3 attempts: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
+    }
+
+    private static async parseSoapResponse(xml: string): Promise<RawLog[]> {
+        try {
+            const result = await parseStringPromise(xml, { explicitArray: false });
+            // Navigate SOAP envelope safely (handle both 1.1 and 1.2)
+            const envelope = result['soap:Envelope'] || result['soap12:Envelope'];
+            const body = envelope?.['soap:Body'] || envelope?.['soap12:Body'];
+            // Different devices might return Result or Response
+            const response = body?.['GetTransactionsLogResponse'] || body?.['GetTransactionsLogResult'];
+
+            // Extract the data string
+            let dataStr = '';
+            if (response) {
+                if (typeof response === 'string') {
+                    dataStr = response; // Sometimes direct string
+                } else if (response['GetTransactionsLogResult']) {
+                    dataStr = response['GetTransactionsLogResult'];
+                } else if (response['strDataList']) {
+                    dataStr = response['strDataList'];
+                }
+            }
+
+            if (!dataStr || typeof dataStr !== 'string') return [];
+
+            const logs: RawLog[] = [];
+            const lines = dataStr.split(/\r?\n/);
+
+            for (const line of lines) {
+                if (!line.trim()) continue;
+                // Format: EmployeeCode<TAB>PunchDateTime
+                const parts = line.split(/\t+/);
+                if (parts.length >= 2) {
+                    const empId = parts[0].trim();
+                    const timeStr = parts[1].trim(); // e.g., 2026-01-02 09:30:10
+
+                    // Validate date
+                    const dateTest = new Date(timeStr);
+                    if (!isNaN(dateTest.getTime())) {
+                        logs.push({
+                            employee_id: empId,
+                            punch_datetime: dateTest,
+                            punch_time_str: timeStr
+                        });
+                    }
+                }
+            }
+            return logs;
+        } catch (e) {
+            console.error('Error parsing XML:', e);
+            throw new Error('Failed to parse SOAP response');
+        }
+    }
+
+    private static async storeRawLogs(logs: RawLog[], device: BiometricDevice) {
+        // Prepare bulk insert
+        const records = logs.map(log => {
+            // Extract date (YYYY-MM-DD) and time (HH:MM:SS)
+            const dateStr = log.punch_time_str.split(' ')[0];
+            const timeStr = log.punch_time_str.split(' ')[1] || '00:00:00';
+
+            return {
+                employee_code: log.employee_id,
+                punch_datetime: log.punch_datetime.toISOString(),
+                punch_date: dateStr,
+                punch_time: timeStr,
+                device_serial_number: device.device_id, // Use device_id here as per interface update
+                source: 'biometric'
+            };
+        });
+
+        if (records.length === 0) return;
+
+        // Perform upsert (ignore on conflict) using supabase
+        // Since supabase upsert requires conflict columns, we use ignoreDuplicates: true
+        const { error } = await supabase
+            .from('attendance_logs')
+            .upsert(records, {
+                onConflict: 'employee_code, punch_datetime, device_serial_number',
+                ignoreDuplicates: true
+            });
+
+        if (error) {
+            console.error('Error inserting raw logs:', error);
+            throw new Error(`DB Insert Error: ${error.message}`);
+        }
+    }
+
+    private static async updateAttendanceSummary(logs: RawLog[], device: BiometricDevice, report?: ProcessingReportItem[]) {
+        // Group by Employee + Date
+        const grouped = new Map<string, Date[]>();
+
+        for (const log of logs) {
+            const dateStr = log.punch_time_str.split(' ')[0]; // YYYY-MM-DD
+            const key = `${log.employee_id}|${dateStr}`;
+
+            if (!grouped.has(key)) {
+                grouped.set(key, []);
+            }
+            grouped.get(key)?.push(log.punch_datetime);
+        }
+
+        // Process each group to update 'attendance' table
+        for (const [key, punches] of grouped.entries()) {
+            const parts = key.split('|');
+            const empId = parts[0] || '';
+            const dateStr = parts[1] || '';
+
+            if (!empId || !dateStr) continue;
+
+            // Sort punches
+            punches.sort((a, b) => a.getTime() - b.getTime());
+
+            if (punches.length === 0) continue;
+
+            const checkIn = punches[0];
+            // Additional safety check for TypeScript
+            if (!checkIn) continue;
+
+            const checkOut = punches.length > 1 ? punches[punches.length - 1] : null;
+
+            // Calculate hours if checkout exists
+            let workHours = 0;
+            if (checkIn && checkOut) {
+                const diffMs = checkOut.getTime() - checkIn.getTime();
+                workHours = parseFloat((diffMs / (1000 * 60 * 60)).toFixed(2));
+            }
+
+            // Determine status
+            let status = 'absent';
+            // Prompt rule: "Present (if at least one punch exists)"
+            status = 'present';
+
+            // Find User ID
+            const { data: userData } = await supabase
+                .from('users')
+                .select('id')
+                .eq('employee_id', empId)
+                .single();
+
+            if (!userData) {
+                // If user not found, we can't link to attendance table properly
+                if (report) {
+                    report.push({
+                        employee_id: empId,
+                        date: dateStr,
+                        user_found: false,
+                        action: 'skip',
+                        reason: 'User not found in mapping'
+                    });
+                }
+                continue;
+            }
+
+            const userId = userData.id;
+
+            // Check existing record
+            const { data: existing } = await supabase
+                .from('attendance')
+                .select('id, attendance_source')
+                .eq('user_id', userId)
+                .eq('date', dateStr)
+                .single();
+
+            if (existing && existing.attendance_source !== 'biometric' && existing.attendance_source !== null) {
+                // Manually entered or other source; skip overwriting
+                if (report) {
+                    report.push({
+                        employee_id: empId,
+                        date: dateStr,
+                        user_found: true,
+                        user_id: userId,
+                        action: 'skip',
+                        reason: `Existing record source is ${existing.attendance_source}`
+                    });
+                }
+                continue;
+            }
+
+            const payload: any = {
+                user_id: userId,
+                date: dateStr,
+                check_in_time: checkIn.toISOString(),
+                attendance_source: 'biometric',
+                status: status,
+                total_work_hours: workHours,
+                biometric_device_id: device.device_id
+            };
+
+            if (checkOut) {
+                payload.check_out_time = checkOut.toISOString();
+            }
+
+            let result;
+            if (existing) {
+                result = await supabase.from('attendance').update(payload).eq('id', existing.id);
+                if (report) {
+                    report.push({
+                        employee_id: empId,
+                        date: dateStr,
+                        user_found: true,
+                        user_id: userId,
+                        action: 'update',
+                        reason: result.error?.message || 'Success'
+                    });
+                }
+            } else {
+                result = await supabase.from('attendance').insert(payload);
+                if (report) {
+                    report.push({
+                        employee_id: empId,
+                        date: dateStr,
+                        user_found: true,
+                        user_id: userId,
+                        action: 'insert',
+                        reason: result.error?.message || 'Success'
+                    });
+                }
+            }
+        }
+    }
+
+    private static async logSyncResult(deviceId: string, status: 'success' | 'failed' | 'partial', processed: number, errorMsg?: string) {
+        await supabase.from('biometric_sync_logs').insert({
+            device_id: deviceId,
+            sync_type: 'attendance',
+            status: status,
+            records_processed: processed,
+            error_message: errorMsg,
+            sync_completed_at: new Date().toISOString()
+        });
+    }
+
+    private static formatDateForSoap(date: Date): string {
+        const yyyy = date.getFullYear();
+        const MM = String(date.getMonth() + 1).padStart(2, '0');
+        const dd = String(date.getDate()).padStart(2, '0');
+        const HH = String(date.getHours()).padStart(2, '0');
+        const mm = String(date.getMinutes()).padStart(2, '0');
+        return `${yyyy}-${MM}-${dd} ${HH}:${mm}`;
+    }
+}
