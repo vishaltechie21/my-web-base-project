@@ -10,6 +10,8 @@ export interface InitiateCallRequest {
   callFromDid?: string;
   campaignId?: string;
   campaignName?: string;
+  apiKey?: string;
+  accountPhoneNumber?: string;
 }
 
 export interface InitiateCallResponse {
@@ -68,18 +70,18 @@ class CallerDeskAPI {
     try {
       console.log('📞 [CallerDeskAPI] Initiating CallerDesk call...');
 
-      // TODO: Replace these constants with production-safe configuration
-      const deskphone = '08069069457';
-      const authcode = '52ab3d40e2815e6bcc4f37eb276aba7c';
+      // Use provided config or fall back to constants
+      const deskphone = request.accountPhoneNumber || '08069069457';
+      const authcode = request.apiKey || '52ab3d40e2815e6bcc4f37eb276aba7c';
 
       const agentNumber = request.agentNumber ?? '';
-      const customerNumber = request.customerNumber ?? '';
+      const customerNumber = request.customerNumber ?? request.phoneNumber ?? '';
 
       const url = `${this.baseUrl}/click_to_call_v2?calling_party_a=${encodeURIComponent(
         agentNumber
       )}&calling_party_b=${encodeURIComponent(
         customerNumber
-      )}&deskphone=${deskphone}&authcode=${authcode}&call_from_did=1`;
+      )}&deskphone=${encodeURIComponent(deskphone)}&authcode=${encodeURIComponent(authcode)}&call_from_did=1`;
 
       console.log('🌐 [CallerDeskAPI] Calling URL:', url);
 

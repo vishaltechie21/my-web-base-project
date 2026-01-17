@@ -27,11 +27,16 @@ export default function CallerDeskConfig() {
   const [success, setSuccess] = useState<string | null>(null);
   const [organizationToken, setOrganizationToken] = useState<string | null>(null);
 
+  const [showTestCallModal, setShowTestCallModal] = useState(false);
+  const [testAgentNumber, setTestAgentNumber] = useState('');
+  const [testCustomerNumber, setTestCustomerNumber] = useState('');
+  const [testCallLoading, setTestCallLoading] = useState(false);
+
   // Form state - Pre-filled with default CallerDesk credentials
   const [formData, setFormData] = useState({
-    api_key: '16095379d42915c6a81750bcd6716c0c',
-    api_secret: '85e1feb2e24ce12d58d46cb63a608dda', // Full secret key (visible part from image)
-    integration_key: '249785e1feb2e24ce12d58d46cb63a608dda',
+    api_key: '52ab3d40e2815e6bcc4f37eb276aba7c', // Auth Code
+    api_secret: '0db373f44326c79b34a7ca25d6d6129d',
+    integration_key: 'max_mugcj40q',
     login_id: '0',
     account_id: '',
     phone_number: '',
@@ -110,7 +115,7 @@ export default function CallerDeskConfig() {
 
   const loadOrganizationToken = async () => {
     if (!user?.id) return;
-    
+
     try {
       // Get current organization token
       const { data: userData, error: userError } = await supabase
@@ -173,9 +178,9 @@ export default function CallerDeskConfig() {
           updated_at: data.updated_at
         });
         setFormData({
-          api_key: data.smartflo_api_key || '16095379d42915c6a81750bcd6716c0c',
-          api_secret: data.smartflo_api_secret || '85e1feb2e24ce12d58d46cb63a608dda',
-          integration_key: data.integration_key || '249785e1feb2e24ce12d58d46cb63a608dda',
+          api_key: data.smartflo_api_key || '52ab3d40e2815e6bcc4f37eb276aba7c',
+          api_secret: data.smartflo_api_secret || '0db373f44326c79b34a7ca25d6d6129d',
+          integration_key: data.integration_key || 'max_mugcj40q',
           login_id: data.login_id || '0',
           account_id: data.smartflo_account_id || '',
           phone_number: data.smartflo_phone_number || '',
@@ -200,8 +205,8 @@ export default function CallerDeskConfig() {
       setSuccess(null);
 
       // Validate required fields
-      if (!formData.api_key || !formData.api_secret || 
-          !formData.integration_key || !formData.account_id || !formData.phone_number) {
+      if (!formData.api_key || !formData.api_secret ||
+        !formData.integration_key || !formData.account_id || !formData.phone_number) {
         setError('Please fill in all required fields');
         return;
       }
@@ -257,35 +262,45 @@ export default function CallerDeskConfig() {
     }
   };
 
-  const handleTestConnection = async () => {
+  const handleTestConnection = () => {
+    setError(null);
+    setSuccess(null);
+    setShowTestCallModal(true);
+  };
+
+  const handleInitiateTestCall = async () => {
+    if (!testAgentNumber || !testCustomerNumber) {
+      setError('Please enter both Agent Number and Customer Number');
+      return;
+    }
+
     try {
+      setTestCallLoading(true);
       setError(null);
-      setSuccess(null);
 
-      if (!user?.organization_token) {
-        setError('Organization token not found');
-        return;
-      }
-
-      // Test the API credentials by calling CallerDesk
-      const result = await callerdeskAPI.testConnection({
-        organizationToken: user.organization_token,
+      const result = await callerdeskAPI.initiateCall({
+        organizationToken: user?.organization_token || '',
+        phoneNumber: testCustomerNumber,
+        customerNumber: testCustomerNumber,
+        agentNumber: testAgentNumber,
+        agentId: user?.id || 'test-agent',
         apiKey: formData.api_key,
-        apiSecret: formData.api_secret,
-        integrationKey: formData.integration_key,
-        accountId: formData.account_id
+        accountPhoneNumber: formData.phone_number
       });
 
       if (result.success) {
-        setSuccess('CallerDesk connection test successful!');
+        setSuccess(`Call initiated! Call ID: ${result.callId}`);
+        setShowTestCallModal(false);
       } else {
-        setError(result.message || 'Connection test failed');
+        setError(`Call failed: ${result.message}`);
       }
     } catch (err) {
-      console.error('Error testing CallerDesk connection:', err);
-      setError('Failed to test CallerDesk connection');
+      console.error('Error initiating test call:', err);
+      setError('Failed to initiate test call');
+    } finally {
+      setTestCallLoading(false);
     }
-  };
+  }
 
   const handleInputChange = (field: keyof typeof formData, value: string | boolean) => {
     setFormData(prev => ({
@@ -315,7 +330,7 @@ export default function CallerDeskConfig() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl">
+    <div className="mx-auto w-full max-w-7xl relative">
       {/* Header */}
       <div className="mb-8">
         <div className="flex items-center mb-6">
@@ -598,9 +613,9 @@ export default function CallerDeskConfig() {
                           await navigator.clipboard.writeText(token);
                           setSuccess('Token copied to clipboard!');
                           setTimeout(() => setSuccess(null), 3000);
-                      } catch (_err) {
-                        setError('Failed to copy token');
-                      }
+                        } catch (_err) {
+                          setError('Failed to copy token');
+                        }
                       }}
                       className="bg-primary text-white px-3 py-2 rounded text-xs hover:bg-primary-dark transition-colors cursor-pointer"
                       title="Copy Token"
@@ -733,6 +748,82 @@ export default function CallerDeskConfig() {
           </div>
         </div>
       </div>
+
+      {/* Test Call Modal */}
+      {showTestCallModal && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/50">
+          <div className="bg-white rounded-lg shadow-xl w-full max-w-md p-6 relative">
+            <button
+              onClick={() => setShowTestCallModal(false)}
+              className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-600"
+            >
+              <i className="fas fa-times text-xl"></i>
+            </button>
+
+            <h3 className="text-xl font-bold text-neutral-900 mb-4">
+              <i className="fas fa-phone-volume text-primary mr-2"></i>
+              Test Verification Call
+            </h3>
+            <p className="text-neutral-600 mb-6 text-sm">
+              Enter numbers to initiate a test call. The "Agent Number" will be called first, followed by the "Customer Number".
+            </p>
+
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-semibold text-neutral-700 mb-1">
+                  Agent Number (Source)
+                </label>
+                <input
+                  type="text"
+                  value={testAgentNumber}
+                  onChange={(e) => setTestAgentNumber(e.target.value)}
+                  placeholder="e.g. 9876543210"
+                  className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                />
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-neutral-700 mb-1">
+                  Customer Number (Destination)
+                </label>
+                <input
+                  type="text"
+                  value={testCustomerNumber}
+                  onChange={(e) => setTestCustomerNumber(e.target.value)}
+                  placeholder="e.g. 9876543210"
+                  className="w-full px-4 py-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                />
+              </div>
+
+              <div className="pt-4 flex gap-3">
+                <button
+                  onClick={() => setShowTestCallModal(false)}
+                  className="flex-1 py-3 px-4 bg-neutral-100 text-neutral-700 font-semibold rounded-lg hover:bg-neutral-200 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleInitiateTestCall}
+                  disabled={testCallLoading || !testAgentNumber || !testCustomerNumber}
+                  className="flex-1 py-3 px-4 bg-primary text-white font-semibold rounded-lg hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center transition-colors"
+                >
+                  {testCallLoading ? (
+                    <>
+                      <i className="fas fa-spinner fa-spin mr-2"></i>
+                      Calling...
+                    </>
+                  ) : (
+                    <>
+                      <i className="fas fa-phone mr-2"></i>
+                      Call Now
+                    </>
+                  )}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
