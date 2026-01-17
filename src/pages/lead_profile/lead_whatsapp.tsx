@@ -1,8 +1,10 @@
 import { useParams, useNavigate } from 'react-router-dom'
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 import axios from 'axios'
 import { API_BASE_URL } from '../../api'
 import { createWhatsAppTimelineEvent } from '../../utils/timelineUtils';
+import { whatsappService } from '../../services/whatsappService';
+import type { WhatsAppTemplate } from '../../services/whatsappService';
 
 export default function LeadWhatsapp() {
     const { phoneNumber } = useParams<{ phoneNumber: string }>()
@@ -14,44 +16,24 @@ export default function LeadWhatsapp() {
     const [sessionMessage, setSessionMessage] = useState('')
     const [loading, setLoading] = useState(false)
 
-    // Sample templates data
-    const templates = [
-        {
-            id: '1',
-            name: 'Welcome Message',
-            type: 'welcome',
-            content: 'Hello! Welcome to our service. How can we help you today?',
-            category: 'greeting'
-        },
-        {
-            id: '2',
-            name: 'Follow Up',
-            type: 'followup',
-            content: 'Hi! Just following up on our previous conversation. Do you have any questions?',
-            category: 'followup'
-        },
-        {
-            id: '3',
-            name: 'Appointment Reminder',
-            type: 'reminder',
-            content: 'Reminder: You have an appointment scheduled for tomorrow at 2 PM.',
-            category: 'reminder'
-        },
-        {
-            id: '4',
-            name: 'Thank You',
-            type: 'thankyou',
-            content: 'Thank you for choosing our service! We appreciate your business.',
-            category: 'gratitude'
-        },
-        {
-            id: '5',
-            name: 'Promotional Offer',
-            type: 'promotion',
-            content: 'Special offer! Get 20% off your next purchase. Use code SAVE20.',
-            category: 'marketing'
-        }
-    ]
+    const [templates, setTemplates] = useState<WhatsAppTemplate[]>([]);
+    const [fetchingTemplates, setFetchingTemplates] = useState(true);
+
+    useEffect(() => {
+        const fetchTemplates = async () => {
+            try {
+                const response = await whatsappService.getTemplates();
+                if (response.success) {
+                    setTemplates(response.data.data || []);
+                }
+            } catch (error) {
+                console.error('Error fetching templates:', error);
+            } finally {
+                setFetchingTemplates(false);
+            }
+        };
+        fetchTemplates();
+    }, []);
 
     // Sample chat history
     const chatHistory = [
@@ -105,15 +87,16 @@ export default function LeadWhatsapp() {
         }
     ]
 
-    const filteredTemplates = templates.filter(template => 
-        templateType === 'all' || template.category === templateType
+    const filteredTemplates = templates.filter(template =>
+        templateType === 'all' || template.category.toLowerCase() === templateType.toLowerCase()
     )
 
     const handleTemplateClick = (templateId: string) => {
         setSelectedTemplate(templateId)
         const template = templates.find(t => t.id === templateId)
         if (template) {
-            setEditableTemplate(template.content)
+            const body = template.components.find(c => c.type === 'BODY')?.text || '';
+            setEditableTemplate(body)
         }
     }
 
@@ -134,7 +117,7 @@ export default function LeadWhatsapp() {
                         'message_sent',
                         editableTemplate
                     );
-                    
+
                     alert('Message sent successfully!')
                     setEditableTemplate('') // Clear the template
                     setSelectedTemplate('') // Reset selection
@@ -174,7 +157,7 @@ export default function LeadWhatsapp() {
                         'message_sent',
                         sessionMessage
                     );
-                    
+
                     alert('Message sent successfully!')
                     setSessionMessage('') // Clear the input
                 } else {
@@ -229,22 +212,20 @@ export default function LeadWhatsapp() {
                 <div className="flex space-x-1 bg-neutral-100 p-1 rounded-lg w-fit">
                     <button
                         onClick={() => setActiveTab('template')}
-                        className={`px-6 py-2 rounded-md font-medium transition-colors duration-200 cursor-pointer ${
-                            activeTab === 'template'
-                                ? 'bg-white text-success shadow-sm'
-                                : 'text-neutral-600 hover:text-neutral-900'
-                        }`}
+                        className={`px-6 py-2 rounded-md font-medium transition-colors duration-200 cursor-pointer ${activeTab === 'template'
+                            ? 'bg-white text-success shadow-sm'
+                            : 'text-neutral-600 hover:text-neutral-900'
+                            }`}
                     >
                         <i className="fas fa-file-alt mr-2"></i>
                         Template Messaging
                     </button>
                     <button
                         onClick={() => setActiveTab('session')}
-                        className={`px-6 py-2 rounded-md font-medium transition-colors duration-200 cursor-pointer ${
-                            activeTab === 'session'
-                                ? 'bg-white text-success shadow-sm'
-                                : 'text-neutral-600 hover:text-neutral-900'
-                        }`}
+                        className={`px-6 py-2 rounded-md font-medium transition-colors duration-200 cursor-pointer ${activeTab === 'session'
+                            ? 'bg-white text-success shadow-sm'
+                            : 'text-neutral-600 hover:text-neutral-900'
+                            }`}
                     >
                         <i className="fas fa-comments mr-2"></i>
                         Session Messaging
@@ -261,7 +242,7 @@ export default function LeadWhatsapp() {
                             <i className="fas fa-file-alt mr-3 text-success"></i>
                             Template Messaging
                         </h2>
-                        
+
                         {/* Send To */}
                         <div className="mb-6">
                             <label className="block text-sm font-medium text-neutral-600 mb-2">Send To</label>
@@ -293,33 +274,45 @@ export default function LeadWhatsapp() {
                         {/* Select Templates */}
                         <div className="mb-6">
                             <label className="block text-sm font-medium text-neutral-600 mb-2">Select Template</label>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                {filteredTemplates.map((template) => (
-                                    <div
-                                        key={template.id}
-                                        onClick={() => handleTemplateClick(template.id)}
-                                        className={`p-4 border-2 rounded-lg cursor-pointer transition-colors duration-200 ${
-                                            selectedTemplate === template.id
-                                                ? 'border-success bg-success-light'
-                                                : 'border-neutral-200 hover:border-neutral-300'
-                                        }`}
-                                    >
-                                        <div className="flex items-start justify-between mb-2">
-                                            <h3 className="font-semibold text-neutral-900">{template.name}</h3>
-                                            <span className={`px-2 py-1 rounded-full text-xs font-medium ${
-                                                template.category === 'greeting' ? 'bg-primary-100 text-primary-dark' :
-                                                template.category === 'followup' ? 'bg-warning-light text-warning-dark' :
-                                                template.category === 'reminder' ? 'bg-warning-light text-warning-dark' :
-                                                template.category === 'gratitude' ? 'bg-success-light text-success-dark' :
-                                                'bg-primary-100 text-primary-dark'
-                                            }`}>
-                                                {template.category}
-                                            </span>
-                                        </div>
-                                        <p className="text-sm text-neutral-600">{template.content}</p>
-                                    </div>
-                                ))}
-                            </div>
+                            {fetchingTemplates ? (
+                                <div className="flex justify-center p-8">
+                                    <div className="w-8 h-8 border-2 border-success border-t-transparent rounded-full animate-spin"></div>
+                                </div>
+                            ) : filteredTemplates.length === 0 ? (
+                                <div className="p-8 text-center border-2 border-dashed border-neutral-200 rounded-lg text-neutral-500">
+                                    No templates found
+                                </div>
+                            ) : (
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-4 h-64 overflow-y-auto pr-2">
+                                    {filteredTemplates.map((template) => {
+                                        const body = template.components.find(c => c.type === 'BODY')?.text || '';
+                                        return (
+                                            <div
+                                                key={template.id}
+                                                onClick={() => handleTemplateClick(template.id)}
+                                                className={`p-4 border-2 rounded-lg cursor-pointer transition-colors duration-200 h-fit ${selectedTemplate === template.id
+                                                        ? 'border-success bg-success-light'
+                                                        : 'border-neutral-200 hover:border-neutral-300'
+                                                    }`}
+                                            >
+                                                <div className="flex items-start justify-between mb-2">
+                                                    <h3 className="font-semibold text-neutral-900 truncate" title={template.name}>
+                                                        {template.name.replace(/_/g, ' ')}
+                                                    </h3>
+                                                    <span className={`px-2 py-1 rounded-full text-[10px] font-bold uppercase shrink-0 ml-2 ${template.status === 'APPROVED' ? 'bg-success-light text-success-dark' : 'bg-neutral-100 text-neutral-500'
+                                                        }`}>
+                                                        {template.status}
+                                                    </span>
+                                                </div>
+                                                <p className="text-xs text-neutral-600 line-clamp-2">{body}</p>
+                                                <div className="mt-2 text-[10px] text-neutral-400 font-medium">
+                                                    CATEGORY: {template.category}
+                                                </div>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            )}
                         </div>
 
                         {/* Editable Template */}
@@ -341,7 +334,8 @@ export default function LeadWhatsapp() {
                                             onClick={() => {
                                                 const template = templates.find(t => t.id === selectedTemplate)
                                                 if (template) {
-                                                    setEditableTemplate(template.content)
+                                                    const body = template.components.find(c => c.type === 'BODY')?.text || '';
+                                                    setEditableTemplate(body)
                                                 }
                                             }}
                                             className="text-xs text-success hover:text-success-dark font-medium"
@@ -381,7 +375,7 @@ export default function LeadWhatsapp() {
                             <i className="fas fa-comments mr-3 text-success"></i>
                             Session Messaging
                         </h2>
-                        
+
                         {/* Send To */}
                         <div className="mb-6">
                             <label className="block text-sm font-medium text-neutral-600 mb-2">Send To</label>
@@ -404,16 +398,14 @@ export default function LeadWhatsapp() {
                                             className={`flex ${message.sender === 'agent' ? 'justify-end' : 'justify-start'}`}
                                         >
                                             <div
-                                                className={`max-w-xs lg:max-w-md px-4 py-2 rounded-lg ${
-                                                    message.sender === 'agent'
-                                                        ? 'bg-success text-white'
-                                                        : 'bg-white text-neutral-900 border border-neutral-200'
-                                                }`}
+                                                className={`max-w-xs lg:max-w-md px-4 py-2 rounded-lg ${message.sender === 'agent'
+                                                    ? 'bg-success text-white'
+                                                    : 'bg-white text-neutral-900 border border-neutral-200'
+                                                    }`}
                                             >
                                                 <p className="text-sm">{message.message}</p>
-                                                <p className={`text-xs mt-1 ${
-                                                    message.sender === 'agent' ? 'text-success-light' : 'text-neutral-500'
-                                                }`}>
+                                                <p className={`text-xs mt-1 ${message.sender === 'agent' ? 'text-success-light' : 'text-neutral-500'
+                                                    }`}>
                                                     {message.timestamp}
                                                 </p>
                                             </div>
@@ -445,7 +437,7 @@ export default function LeadWhatsapp() {
                                     </span>
                                 </div>
                             </div>
-                            
+
                             {/* Action Buttons */}
                             <div className="flex space-x-3">
                                 <button

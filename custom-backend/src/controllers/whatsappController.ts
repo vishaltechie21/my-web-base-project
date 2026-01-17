@@ -1,14 +1,17 @@
 import { Request, Response } from 'express';
 import { whatsappService } from '../services/whatsappService.js';
+import { supabase } from '../config/database.js';
+import { WhatsAppData } from '../types/whatsapp.js';
+
 
 export class WhatsAppController {
 
   // send message to the receipient whatsapp number
-  
+
   async sendMessage(req: Request, res: Response): Promise<void> {
     try {
       console.log('📤 Received WhatsApp send request:', req.body);
-      
+
       const { phoneNumber, message } = req.body;
 
       if (!phoneNumber || !message) {
@@ -33,7 +36,7 @@ export class WhatsAppController {
       console.log('📱 Validating phone number:', phoneNumber);
       const validatedPhoneNumber = whatsappService.validatePhoneNumber(phoneNumber, '91');
       console.log('✅ Validated phone number:', validatedPhoneNumber);
-      
+
       // Send as regular text message
       console.log('💬 Sending text message:', message);
       const response = await whatsappService.sendTextMessage(
@@ -42,6 +45,26 @@ export class WhatsAppController {
       );
 
       console.log('✅ WhatsApp message sent successfully:', response);
+
+      // Save to database
+      try {
+        const { error: dbError } = await supabase
+          .from('whatsapp_data')
+          .upsert({
+            phone_number: validatedPhoneNumber,
+            is_chat_added: true,
+            last_message_sent_at: new Date().toISOString()
+          }, { onConflict: 'phone_number' });
+
+        if (dbError) {
+          console.error('⚠️ Failed to save WhatsApp data to DB:', dbError);
+        } else {
+          console.log('📝 Saved WhatsApp data to DB');
+        }
+      } catch (dbErr) {
+        console.error('⚠️ DB Error in sendMessage:', dbErr);
+      }
+
       res.json({
         success: true,
         data: {
@@ -51,6 +74,7 @@ export class WhatsAppController {
           countryCode: '91'
         }
       });
+
 
     } catch (error: unknown) {
       console.error('❌ Error in sendMessage:', error);
@@ -67,7 +91,7 @@ export class WhatsAppController {
   async sendTemplateMessage(req: Request, res: Response): Promise<void> {
     try {
       console.log('📤 Received WhatsApp template send request:', req.body);
-      
+
       const { phoneNumber, templateName, templateParams = [] } = req.body;
 
       if (!phoneNumber || !templateName) {
@@ -92,7 +116,7 @@ export class WhatsAppController {
       console.log('📱 Validating phone number:', phoneNumber);
       const validatedPhoneNumber = whatsappService.validatePhoneNumber(phoneNumber, '91');
       console.log('✅ Validated phone number:', validatedPhoneNumber);
-      
+
       // Send template message
       console.log('📋 Sending template message:', templateName);
       const response = await whatsappService.sendTemplateMessage(
@@ -102,6 +126,28 @@ export class WhatsAppController {
       );
 
       console.log('✅ WhatsApp template message sent successfully:', response);
+
+      // Save to database
+      try {
+        const { error: dbError } = await supabase
+          .from('whatsapp_data')
+          .upsert({
+            phone_number: validatedPhoneNumber,
+            approved_template_name: templateName,
+            template_status: 'APPROVED', // Assuming if it sent, it's approved
+            is_chat_added: true,
+            last_message_sent_at: new Date().toISOString()
+          }, { onConflict: 'phone_number' });
+
+        if (dbError) {
+          console.error('⚠️ Failed to save WhatsApp template data to DB:', dbError);
+        } else {
+          console.log('📝 Saved WhatsApp template data to DB');
+        }
+      } catch (dbErr) {
+        console.error('⚠️ DB Error in sendTemplateMessage:', dbErr);
+      }
+
       res.json({
         success: true,
         data: {
@@ -112,6 +158,7 @@ export class WhatsAppController {
           templateParams: templateParams
         }
       });
+
 
     } catch (error: unknown) {
       console.error('❌ Error in sendTemplateMessage:', error);
@@ -128,7 +175,7 @@ export class WhatsAppController {
   async getBusinessAccountInfo(req: Request, res: Response): Promise<void> {
     try {
       console.log('📊 Fetching WhatsApp Business Account info...');
-      
+
       if (!whatsappService.isBusinessApiConfigured()) {
         res.status(500).json({
           success: false,
@@ -138,7 +185,7 @@ export class WhatsAppController {
       }
 
       const accountInfo = await whatsappService.getBusinessAccountInfo();
-      
+
       res.json({
         success: true,
         data: accountInfo
@@ -159,7 +206,7 @@ export class WhatsAppController {
   async getMessageTemplates(req: Request, res: Response): Promise<void> {
     try {
       console.log('📋 Fetching message templates...');
-      
+
       if (!whatsappService.isBusinessApiConfigured()) {
         res.status(500).json({
           success: false,
@@ -169,7 +216,7 @@ export class WhatsAppController {
       }
 
       const templates = await whatsappService.getMessageTemplates();
-      
+
       res.json({
         success: true,
         data: templates
@@ -190,7 +237,7 @@ export class WhatsAppController {
   async getPhoneNumbers(req: Request, res: Response): Promise<void> {
     try {
       console.log('📱 Fetching phone numbers...');
-      
+
       if (!whatsappService.isBusinessApiConfigured()) {
         res.status(500).json({
           success: false,
@@ -200,7 +247,7 @@ export class WhatsAppController {
       }
 
       const phoneNumbers = await whatsappService.getPhoneNumbers();
-      
+
       res.json({
         success: true,
         data: phoneNumbers
@@ -223,14 +270,14 @@ export class WhatsAppController {
       const isConfigured = whatsappService.isConfigured();
       const isBusinessApiConfigured = whatsappService.isBusinessApiConfigured();
       const serviceMode = whatsappService.getServiceMode();
-      
+
       res.json({
         success: true,
         data: {
           configured: isConfigured,
           businessApiConfigured: isBusinessApiConfigured,
           serviceMode: serviceMode,
-          message: isConfigured 
+          message: isConfigured
             ? 'WhatsApp service is ready with real API'
             : 'WhatsApp service not configured. Set WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID environment variables.'
         }
@@ -244,6 +291,37 @@ export class WhatsAppController {
       });
     }
   }
+
+  /**
+   * Get all WhatsApp data (numbers, chat status, templates)
+   */
+  async getAllData(req: Request, res: Response): Promise<void> {
+    try {
+      console.log('📋 Fetching all WhatsApp data from database...');
+
+      const { data, error } = await supabase
+        .from('whatsapp_data')
+        .select('*')
+        .order('updated_at', { ascending: false });
+
+      if (error) {
+        throw error;
+      }
+
+      res.json({
+        success: true,
+        data: data
+      });
+
+    } catch (error: unknown) {
+      console.error('❌ Error in getAllData:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to fetch WhatsApp data'
+      });
+    }
+  }
 }
+
 
 export const whatsappController = new WhatsAppController();

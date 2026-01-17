@@ -74,6 +74,14 @@ export default function PlatformConfigModal({
   const [formFieldsError, setFormFieldsError] = useState<string | null>(null);
   const [formFieldsResult, setFormFieldsResult] = useState<ScrapeResult | null>(null);
 
+  // Helper function to mask URL (show first 15 and last 15 chars)
+  const maskUrl = (url: string): string => {
+    if (!url || url.length <= 30) return url;
+    const start = url.substring(0, 15);
+    const end = url.substring(url.length - 15);
+    return `${start}${'*'.repeat(20)}${end}`;
+  };
+
   useEffect(() => {
     if (isOpen) {
       if (profile?.organization_id) {
@@ -520,8 +528,8 @@ export default function PlatformConfigModal({
   const platformIcon = platformName === 'Housing.com'
     ? 'housing-logo'
     : platformName === '99acres'
-    ? '99acres-logo'
-    : 'fas fa-building';
+      ? '99acres-logo'
+      : 'fas fa-building';
 
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-[1050] p-4">
@@ -594,7 +602,7 @@ export default function PlatformConfigModal({
               <input
                 id="platform-url"
                 type="text"
-                value={platformUrl}
+                value={(platformName === 'Housing.com' && !!platform) ? maskUrl(platformUrl) : platformUrl}
                 onChange={(e) => {
                   setPlatformUrl(e.target.value);
                   setFormFieldsResult(null);

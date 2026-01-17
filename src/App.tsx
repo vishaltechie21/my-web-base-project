@@ -46,6 +46,8 @@ import WebsiteIntegrations from './pages/integrations/WebsiteIntegrations'
 import WebhookIntegrations from './pages/integrations/WebhookIntegrations'
 import WhatsAppTemplates from './pages/integrations/WhatsAppTemplates'
 import WhatsAppConversations from './pages/integrations/WhatsAppConversations'
+import WhatsAppHistory from './pages/integrations/WhatsAppHistory'
+
 import CallManagementPage from './pages/calls/CallManagement'
 import CallDetails from './pages/calls/CallDetails'
 import MissedCalls from './pages/calls/MissedCalls'
@@ -315,6 +317,14 @@ export default function App() {
                             </FeatureGuard>
                           </RoleGuard>
                         } />
+                        <Route path="/integrations/whatsapp/data" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <WhatsAppHistory />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+
                         <Route path="/calls" element={
                           <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
                             <FeatureGuard feature="calling">

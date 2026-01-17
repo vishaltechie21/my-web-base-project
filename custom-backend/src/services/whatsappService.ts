@@ -1,37 +1,20 @@
-import dotenv from "dotenv";
-dotenv.config(); 
-
 import axios, { AxiosResponse } from 'axios';
 import type { WhatsAppMessage, WhatsAppResponse, WhatsAppError } from '../types/whatsapp.js';
 
 export class WhatsAppService {
-  private accessToken: string;
-  private phoneNumberId: string;
-  private businessAccountId: string;
-  private baseUrl: string;
-  private businessApiUrl: string;
-  private defaultCountryCode: string;
-  private apiVersion: string;
+  get accessToken() { return process.env.WHATSAPP_ACCESS_TOKEN || process.env.VITE_WHATSAPP_ACCESS_TOKEN || ''; }
+  get phoneNumberId() { return process.env.WHATSAPP_PHONE_NUMBER_ID || process.env.VITE_WHATSAPP_PHONE_NUMBER_ID || ''; }
+  get businessAccountId() { return process.env.WHATSAPP_BUSINESS_ACCOUNT_ID || ''; }
+  get defaultCountryCode() { return process.env.DEFAULT_COUNTRY_CODE || process.env.VITE_DEFAULT_COUNTRY_CODE || '91'; }
+  get apiVersion() { return process.env.WHATSAPP_API_VERSION || 'v22.0'; }
+
+  get baseUrl() { return `https://graph.facebook.com/${this.apiVersion}/${this.phoneNumberId}/messages`; }
+  get businessApiUrl() { return `https://graph.facebook.com/${this.apiVersion}`; }
 
   constructor() {
-    this.accessToken = process.env.WHATSAPP_ACCESS_TOKEN || process.env.VITE_WHATSAPP_ACCESS_TOKEN || '';
-    this.phoneNumberId = process.env.WHATSAPP_PHONE_NUMBER_ID || process.env.VITE_WHATSAPP_PHONE_NUMBER_ID || '';
-    this.businessAccountId = process.env.WHATSAPP_BUSINESS_ACCOUNT_ID || '';
-    this.defaultCountryCode = process.env.DEFAULT_COUNTRY_CODE || process.env.VITE_DEFAULT_COUNTRY_CODE || '91';
-    this.apiVersion = process.env.WHATSAPP_API_VERSION || 'v22.0';
-    
-    this.baseUrl = `https://graph.facebook.com/${this.apiVersion}/${this.phoneNumberId}/messages`;
-    this.businessApiUrl = `https://graph.facebook.com/${this.apiVersion}`;
-    
-    console.log('🔧 WhatsApp Service Configuration:');
-    console.log('📱 Phone Number ID:', this.phoneNumberId);
-    console.log('🏢 Business Account ID:', this.businessAccountId);
-    console.log('🔑 Access Token:', this.accessToken ? 'Set' : 'Not Set');
-    console.log(`🌍 Default Country Code: +${this.defaultCountryCode}`);
-    console.log(`📡 API Version: ${this.apiVersion}`);
-    
+    console.log('🔧 WhatsApp Service initialized');
     if (!this.accessToken || !this.phoneNumberId) {
-      console.warn('⚠️ WhatsApp credentials not configured. Set WHATSAPP_ACCESS_TOKEN and WHATSAPP_PHONE_NUMBER_ID environment variables.');
+      console.warn('⚠️ WhatsApp credentials not fully configured in environment.');
     }
   }
 
@@ -82,12 +65,12 @@ export class WhatsAppService {
 
     } catch (error: any) {
       console.error('❌ Error sending WhatsApp message:', error.response?.data || error.message);
-      
+
       if (error.response?.data) {
         const whatsappError: WhatsAppError = error.response.data;
         throw new Error(`WhatsApp API Error: ${whatsappError.error.message} (Code: ${whatsappError.error.code})`);
       }
-      
+
       throw new Error(`Failed to send WhatsApp message: ${error.message}`);
     }
   }
@@ -98,14 +81,14 @@ export class WhatsAppService {
   validatePhoneNumber(phoneNumber: string, countryCode?: string): string {
     // Remove all non-digit characters except +
     let cleaned = phoneNumber.replace(/[^\d+]/g, '');
-    
+
     // If it starts with +, keep it, otherwise add country code
     if (!cleaned.startsWith('+')) {
       // Use provided country code or default
       const code = countryCode || this.defaultCountryCode;
       cleaned = '+' + code + cleaned;
     }
-    
+
     // Remove + for WhatsApp API (it expects just the number)
     return cleaned.replace('+', '');
   }
@@ -153,12 +136,12 @@ export class WhatsAppService {
 
     } catch (error: any) {
       console.error('❌ Error fetching WhatsApp Business Account info:', error.response?.data || error.message);
-      
+
       if (error.response?.data) {
         const whatsappError: WhatsAppError = error.response.data;
         throw new Error(`WhatsApp Business API Error: ${whatsappError.error.message} (Code: ${whatsappError.error.code})`);
       }
-      
+
       throw new Error(`Failed to fetch WhatsApp Business Account info: ${error.message}`);
     }
   }
@@ -190,12 +173,12 @@ export class WhatsAppService {
 
     } catch (error: any) {
       console.error('❌ Error fetching message templates:', error.response?.data || error.message);
-      
+
       if (error.response?.data) {
         const whatsappError: WhatsAppError = error.response.data;
         throw new Error(`WhatsApp Business API Error: ${whatsappError.error.message} (Code: ${whatsappError.error.code})`);
       }
-      
+
       throw new Error(`Failed to fetch message templates: ${error.message}`);
     }
   }
@@ -227,12 +210,12 @@ export class WhatsAppService {
 
     } catch (error: any) {
       console.error('❌ Error fetching phone numbers:', error.response?.data || error.message);
-      
+
       if (error.response?.data) {
         const whatsappError: WhatsAppError = error.response.data;
         throw new Error(`WhatsApp Business API Error: ${whatsappError.error.message} (Code: ${whatsappError.error.code})`);
       }
-      
+
       throw new Error(`Failed to fetch phone numbers: ${error.message}`);
     }
   }
@@ -290,12 +273,12 @@ export class WhatsAppService {
 
     } catch (error: any) {
       console.error('❌ Error sending WhatsApp template message:', error.response?.data || error.message);
-      
+
       if (error.response?.data) {
         const whatsappError: WhatsAppError = error.response.data;
         throw new Error(`WhatsApp API Error: ${whatsappError.error.message} (Code: ${whatsappError.error.code})`);
       }
-      
+
       throw new Error(`Failed to send WhatsApp template message: ${error.message}`);
     }
   }
@@ -307,7 +290,7 @@ export class WhatsAppService {
     return !!(this.accessToken && this.businessAccountId);
   }
 
-  
+
 }
 
 export const whatsappService = new WhatsAppService();

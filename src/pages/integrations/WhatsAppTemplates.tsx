@@ -1,6 +1,8 @@
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { createPortal } from 'react-dom';
 import Swal from 'sweetalert2';
+import { whatsappService } from '../../services/whatsappService';
+import type { WhatsAppTemplate } from '../../services/whatsappService';
 
 interface CreateTemplateModalProps {
   isOpen: boolean;
@@ -20,7 +22,7 @@ function CreateTemplateModal({ isOpen, onClose }: CreateTemplateModalProps) {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    
+
     // Show error popup (as per UI requirement - no actual functionality)
     await Swal.fire({
       title: 'Error',
@@ -57,7 +59,7 @@ function CreateTemplateModal({ isOpen, onClose }: CreateTemplateModalProps) {
 
       {/* Modal container */}
       <div className="flex min-h-full items-center justify-center p-4">
-        <div 
+        <div
           className="relative bg-white rounded-lg shadow-2xl w-full max-w-4xl mx-4 border border-neutral-200 max-h-[90vh] overflow-y-auto"
           onClick={(e) => e.stopPropagation()}
         >
@@ -228,13 +230,50 @@ export default function WhatsAppTemplates() {
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [categoryFilter, setCategoryFilter] = useState<string>('all');
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [templates, setTemplates] = useState<WhatsAppTemplate[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [configStatus, setConfigStatus] = useState<{ configured: boolean, businessApiConfigured: boolean } | null>(null);
 
-  // Mock data - no functionality, just UI
+  const fetchData = async () => {
+    setLoading(true);
+    try {
+      const statusRes = await whatsappService.getStatus();
+      setConfigStatus(statusRes.data);
+
+      if (statusRes.data.businessApiConfigured) {
+        const templatesRes = await whatsappService.getTemplates();
+        if (templatesRes.success) {
+          setTemplates(templatesRes.data.data || []);
+        } else {
+          setError(templatesRes.error || 'Failed to fetch templates');
+        }
+      } else {
+        setError('WhatsApp Business API not configured. Please set WHATSAPP_ACCESS_TOKEN and WHATSAPP_BUSINESS_ACCOUNT_ID environment variables.');
+      }
+    } catch (err: any) {
+      console.error('Error fetching WhatsApp data:', err);
+      setError(err.message || 'Failed to connect to the server');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    fetchData();
+  }, []);
+
+  const filteredTemplates = templates.filter(template => {
+    const statusMatch = statusFilter === 'all' || template.status.toLowerCase() === statusFilter.toLowerCase();
+    const categoryMatch = categoryFilter === 'all' || template.category.toLowerCase() === categoryFilter.toLowerCase();
+    return statusMatch && categoryMatch;
+  });
+
   const templateStats = {
-    total: 0,
-    approved: 0,
-    pending: 0,
-    rejected: 0
+    total: templates.length,
+    approved: templates.filter(t => t.status === 'APPROVED').length,
+    pending: templates.filter(t => t.status === 'PENDING').length,
+    rejected: templates.filter(t => t.status === 'REJECTED').length
   };
 
   return (
@@ -258,7 +297,7 @@ export default function WhatsAppTemplates() {
 
       {/* Action Buttons */}
       <div className="flex justify-end gap-1 mb-8">
-        <button 
+        <button
           onClick={() => setShowCreateModal(true)}
           className="bg-success text-white px-6 py-3 rounded-lg hover:bg-success-dark transition-colors duration-200 font-medium flex items-center"
         >
@@ -349,27 +388,94 @@ export default function WhatsAppTemplates() {
       </div>
 
       {/* Templates Info */}
-      <div className="mb-6">
-        <p className="text-neutral-600">Showing {templateStats.total} of {templateStats.total} templates</p>
+      <div className="mb-6 flex justify-between items-center">
+        <p className="text-neutral-600">Showing {filteredTemplates.length} of {templates.length} templates</p>
+        <button
+          onClick={fetchData}
+          className="text-primary hover:text-primary-dark font-medium flex items-center"
+        >
+          <i className={`fas fa-sync-alt mr-2 ${loading ? 'fa-spin' : ''}`}></i>
+          Refresh
+        </button>
       </div>
 
-      {/* Error Message */}
-      <div className="bg-error-light border border-error/20 rounded-lg p-6">
-        <div className="flex items-start">
-          <div className="w-12 h-12 bg-error/10 rounded-lg flex items-center justify-center mr-4 flex-shrink-0">
-            <i className="fas fa-exclamation-triangle text-error text-xl"></i>
-          </div>
-          <div className="flex-1">
-            <h3 className="text-lg font-semibold text-error mb-2">Failed to Load Templates</h3>
-            <p className="text-neutral-700 mb-4">
-              WhatsApp Business API not configured. Please set WHATSAPP_ACCESS_TOKEN and WHATSAPP_BUSINESS_ACCOUNT_ID environment variables.
-            </p>
-            <button className="bg-error text-white px-6 py-2 rounded-lg hover:bg-error-dark transition-colors duration-200 font-medium">
-              Try Again
-            </button>
+      {loading ? (
+        <div className="flex flex-col items-center justify-center py-20 bg-white rounded-lg border border-neutral-200">
+          <div className="w-12 h-12 border-4 border-primary border-t-transparent rounded-full animate-spin mb-4"></div>
+          <p className="text-neutral-600 font-medium">Loading templates from Meta...</p>
+        </div>
+      ) : error ? (
+        <div className="bg-error-light border border-error/20 rounded-lg p-6">
+          <div className="flex items-start">
+            <div className="w-12 h-12 bg-error/10 rounded-lg flex items-center justify-center mr-4 flex-shrink-0">
+              <i className="fas fa-exclamation-triangle text-error text-xl"></i>
+            </div>
+            <div className="flex-1">
+              <h3 className="text-lg font-semibold text-error mb-2">Configuration Issue</h3>
+              <p className="text-neutral-700 mb-4">{error}</p>
+              <button
+                onClick={fetchData}
+                className="bg-error text-white px-6 py-2 rounded-lg hover:bg-error-dark transition-colors duration-200 font-medium"
+              >
+                Try Again
+              </button>
+            </div>
           </div>
         </div>
-      </div>
+      ) : filteredTemplates.length === 0 ? (
+        <div className="flex flex-col items-center justify-center py-20 bg-white rounded-lg border border-neutral-200 text-center px-4">
+          <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mb-4 text-neutral-400">
+            <i className="fas fa-file-invoice text-3xl"></i>
+          </div>
+          <h3 className="text-xl font-semibold text-neutral-800 mb-2">No Templates Found</h3>
+          <p className="text-neutral-600 max-w-md">
+            We couldn't find any WhatsApp templates. {templates.length > 0 ? 'Try changing your filters.' : 'Create your first template to get started.'}
+          </p>
+        </div>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {filteredTemplates.map((template) => (
+            <div key={template.id} className="bg-white rounded-xl shadow-sm border border-neutral-200 overflow-hidden hover:shadow-md transition-shadow duration-200">
+              <div className="p-5 border-b border-neutral-100 flex justify-between items-start">
+                <div>
+                  <h3 className="font-bold text-neutral-800 text-lg truncate mb-1" title={template.name}>
+                    {template.name.replace(/_/g, ' ')}
+                  </h3>
+                  <div className="flex gap-2">
+                    <span className="px-2 py-0.5 bg-neutral-100 text-neutral-600 rounded text-xs font-medium uppercase">
+                      {template.category}
+                    </span>
+                    <span className="px-2 py-0.5 bg-neutral-100 text-neutral-600 rounded text-xs font-medium uppercase">
+                      {template.language}
+                    </span>
+                  </div>
+                </div>
+                <span className={`px-2 py-1 rounded text-xs font-bold uppercase ${template.status === 'APPROVED' ? 'bg-success/10 text-success' :
+                    template.status === 'PENDING' ? 'bg-warning/10 text-warning' :
+                      'bg-error/10 text-error'
+                  }`}>
+                  {template.status}
+                </span>
+              </div>
+              <div className="p-5 bg-neutral-50 h-32 overflow-y-auto">
+                {template.components.find(c => c.type === 'BODY')?.text ? (
+                  <p className="text-sm text-neutral-600 line-clamp-4">
+                    {template.components.find(c => c.type === 'BODY')?.text}
+                  </p>
+                ) : (
+                  <p className="text-sm text-neutral-400 italic">No body content</p>
+                )}
+              </div>
+              <div className="px-5 py-3 border-t border-neutral-100 bg-white flex justify-between items-center">
+                <span className="text-xs text-neutral-400">ID: {template.id}</span>
+                <button className="text-primary text-sm font-semibold hover:underline">
+                  View Full
+                </button>
+              </div>
+            </div>
+          ))}
+        </div>
+      )}
 
       {/* Create Template Modal */}
       <CreateTemplateModal

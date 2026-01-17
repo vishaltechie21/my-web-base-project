@@ -130,7 +130,18 @@ export class WhatsAppWebhook {
                     .from('leads')
                     .update({ updated_at: new Date().toISOString() })
                     .eq('id', lead.id);
+
+                // Update whatsapp_data table
+                await supabase
+                    .from('whatsapp_data')
+                    .upsert({
+                        phone_number: from,
+                        is_chat_added: true,
+                        organization_id: lead.organization_id,
+                        last_message_sent_at: new Date().toISOString() // Or received at
+                    }, { onConflict: 'phone_number' });
             }
+
         } else {
             console.log(`⚠️ No lead found for number ${from}.`);
 
