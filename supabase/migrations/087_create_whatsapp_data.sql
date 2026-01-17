@@ -25,17 +25,5 @@ COMMENT ON COLUMN public.whatsapp_data.is_chat_added IS 'Whether a chat has been
 COMMENT ON COLUMN public.whatsapp_data.approved_template_name IS 'The name of the WhatsApp template approved for this number/use-case';
 COMMENT ON COLUMN public.whatsapp_data.template_status IS 'Status of the template (e.g., APPROVED, PENDING)';
 
--- Add trigger to update updated_at timestamp
-CREATE OR REPLACE FUNCTION update_whatsapp_data_updated_at()
-RETURNS trigger AS $$
-BEGIN
-  NEW.updated_at = NOW();
-  RETURN NEW;
-END;
-$$ LANGUAGE plpgsql;
+-- Removed trigger, will be handled via application code
 
-DROP TRIGGER IF EXISTS trg_whatsapp_data_updated_at ON public.whatsapp_data;
-CREATE TRIGGER trg_whatsapp_data_updated_at
-  BEFORE UPDATE ON public.whatsapp_data
-  FOR EACH ROW
-  EXECUTE FUNCTION update_whatsapp_data_updated_at();

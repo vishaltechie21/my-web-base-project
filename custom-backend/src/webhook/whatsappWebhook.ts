@@ -176,8 +176,10 @@ export class WhatsAppWebhook {
                         phone_number: from,
                         is_chat_added: true,
                         organization_id: lead.organization_id,
-                        last_message_sent_at: new Date().toISOString()
+                        last_message_sent_at: new Date().toISOString(),
+                        updated_at: new Date().toISOString()
                     }, { onConflict: 'phone_number' });
+
             }
 
         } else {

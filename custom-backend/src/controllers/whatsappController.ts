@@ -53,7 +53,8 @@ export class WhatsAppController {
           .upsert({
             phone_number: validatedPhoneNumber,
             is_chat_added: true,
-            last_message_sent_at: new Date().toISOString()
+            last_message_sent_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
           }, { onConflict: 'phone_number' });
 
         if (dbError) {
@@ -136,7 +137,8 @@ export class WhatsAppController {
             approved_template_name: templateName,
             template_status: 'APPROVED', // Assuming if it sent, it's approved
             is_chat_added: true,
-            last_message_sent_at: new Date().toISOString()
+            last_message_sent_at: new Date().toISOString(),
+            updated_at: new Date().toISOString()
           }, { onConflict: 'phone_number' });
 
         if (dbError) {
