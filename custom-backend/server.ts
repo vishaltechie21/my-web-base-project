@@ -529,11 +529,10 @@ server.listen(SERVER_CONFIG.PORT, () => {
   QuotationExpiryService.startScheduledCheck();
 
   // Start keep-alive service only if explicitly enabled (for Render.com free tier)
-  // For Digital Ocean VPS, this is not needed
-  if (process.env.NODE_ENV === 'production' && process.env.ENABLE_KEEP_ALIVE === 'true') {
+  if (process.env.ENABLE_KEEP_ALIVE === 'true' || process.env.RENDER_EXTERNAL_URL) {
     setTimeout(() => {
       KeepAliveService.start();
-    }, 30000);
+    }, 10000);
   }
 });
 

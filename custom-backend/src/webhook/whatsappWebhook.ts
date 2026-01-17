@@ -28,8 +28,17 @@ export class WhatsAppWebhook {
         if (mode === 'subscribe' && token === VERIFY_TOKEN) {
             console.log('✅ WhatsApp webhook verified successfully!');
             res.status(200).send(challenge);
+        } else if (!mode) {
+            // Provide feedback for manual browser hits
+            res.status(200).json({
+                status: 'operational',
+                message: 'WhatsApp Webhook Endpoint is active.',
+                verified: !!token && token === VERIFY_TOKEN,
+                token_match: token ? (token === VERIFY_TOKEN ? 'YES' : 'NO') : 'MISSING',
+                instructions: 'To verify in Meta, use this URL and the correct Verify Token.'
+            });
         } else {
-            console.log('❌ WhatsApp webhook verification failed');
+            console.log('❌ WhatsApp webhook verification failed: Token mismatch', { received: token, expected: VERIFY_TOKEN });
             res.sendStatus(403);
         }
     }
@@ -43,13 +52,11 @@ export class WhatsAppWebhook {
 
             console.log('=== WHATSAPP WEBHOOK RECEIVED ===');
             console.log('Timestamp:', new Date().toISOString());
-            console.log('Body:', JSON.stringify(body, null, 2));
 
-            if (body.object === 'whatsapp_business_account') {
+            // Support both object types just in case
+            if (body.object === 'whatsapp_business_account' || body.object === 'whatsapp') {
                 for (const entry of body.entry) {
-                    console.log(`📝 Processing WABA entry: ${entry.id}`);
                     for (const change of entry.changes) {
-                        console.log(`🔄 Processing change field: ${change.field}`);
                         if (change.field === 'messages') {
                             const value = change.value;
 
@@ -58,10 +65,6 @@ export class WhatsAppWebhook {
                                     await this.processIncomingMessage(message, value);
                                 }
                             } else if (value.statuses) {
-                                // Handle message status updates (sent, delivered, read)
-                                console.log('📊 Received WhatsApp message status update');
-
-                                // Forward status updates to UI if needed
                                 if (this.io && value.statuses.length > 0) {
                                     const statusObj = value.statuses[0];
                                     this.io.emit('whatsapp-status-update', {
@@ -80,10 +83,7 @@ export class WhatsAppWebhook {
             res.status(200).send('EVENT_RECEIVED');
         } catch (error) {
             console.error('💥 WhatsApp Webhook error:', error);
-            res.status(500).json({
-                error: 'Internal server error',
-                message: error instanceof Error ? error.message : 'Unknown error'
-            });
+            res.status(200).send('EVENT_RECEIVED'); // Always 200 to avoid retries
         }
     }
 
@@ -97,16 +97,16 @@ export class WhatsAppWebhook {
 
         console.log(`📩 Processing WhatsApp message from ${from}: ${text || `[${msgType} message]`}`);
 
-        // Normalize phone number for searching
-        const normalizedPhone = from;
+        // Normalize phone number: prioritize matching by last 10 digits
+        const last10 = from.replace(/\D/g, '').slice(-10);
 
-        console.log(`🔍 Searching for lead with phone matching: ${normalizedPhone}`);
+        console.log(`🔍 Searching for lead with phone matching last 10 digits: ${last10}`);
 
         // Try to find the lead in the system
         const { data: leads, error: findError } = await supabase
             .from('leads')
             .select('id, organization_id, assigned_to, full_name')
-            .or(`phone.ilike.%${normalizedPhone}%,mobile.ilike.%${normalizedPhone}%`)
+            .or(`phone.ilike.%${last10}%,mobile.ilike.%${last10}%`)
             .limit(1);
 
         if (findError) {
