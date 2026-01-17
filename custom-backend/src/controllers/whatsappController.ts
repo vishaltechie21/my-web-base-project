@@ -1,7 +1,6 @@
 import { Request, Response } from 'express';
 import { whatsappService } from '../services/whatsappService.js';
 import { supabase } from '../config/database.js';
-import { WhatsAppData } from '../types/whatsapp.js';
 
 
 export class WhatsAppController {
@@ -46,15 +45,32 @@ export class WhatsAppController {
 
       console.log('✅ WhatsApp message sent successfully:', response);
 
-      // Save to database
+      // Save to database and log to timeline
       try {
+        // Find lead for timeline logging
+        const last10 = validatedPhoneNumber.slice(-10);
+        const { data: leads } = await supabase
+          .from('leads')
+          .select('id, organization_id, assigned_to')
+          .or(`phone.ilike.%${last10}%,mobile.ilike.%${last10}%`)
+          .limit(1);
+
+        const lead = leads && leads.length > 0 ? leads[0] : null;
+
         const { error: dbError } = await supabase
           .from('whatsapp_data')
           .upsert({
             phone_number: validatedPhoneNumber,
             is_chat_added: true,
             last_message_sent_at: new Date().toISOString(),
-            updated_at: new Date().toISOString()
+            updated_at: new Date().toISOString(),
+            organization_id: lead?.organization_id,
+            metadata: {
+              last_message: message,
+              last_message_at: new Date().toISOString(),
+              direction: 'outgoing',
+              message_id: response.messages[0]?.id
+            }
           }, { onConflict: 'phone_number' });
 
         if (dbError) {
@@ -62,6 +78,28 @@ export class WhatsAppController {
         } else {
           console.log('📝 Saved WhatsApp data to DB');
         }
+
+        // 2. Log to timeline if lead found
+        if (lead) {
+          await supabase.from('timeline_events').insert({
+            lead_id: lead.id,
+            organization_id: lead.organization_id,
+            agent_id: lead.assigned_to || lead.organization_id,
+            event_type: 'whatsapp',
+            event_subtype: 'whatsapp_sent',
+            title: 'WhatsApp Message Sent',
+            description: message,
+            metadata: {
+              platform: 'whatsapp',
+              phone_number: validatedPhoneNumber,
+              message_id: response.messages[0]?.id,
+              direction: 'outgoing'
+            },
+            event_date: new Date().toISOString()
+          });
+          console.log('📝 Logged WhatsApp sent event to timeline');
+        }
+
       } catch (dbErr) {
         console.error('⚠️ DB Error in sendMessage:', dbErr);
       }
@@ -128,8 +166,18 @@ export class WhatsAppController {
 
       console.log('✅ WhatsApp template message sent successfully:', response);
 
-      // Save to database
+      // Save to database and log to timeline
       try {
+        // Find lead for timeline logging
+        const last10 = validatedPhoneNumber.slice(-10);
+        const { data: leads } = await supabase
+          .from('leads')
+          .select('id, organization_id, assigned_to')
+          .or(`phone.ilike.%${last10}%,mobile.ilike.%${last10}%`)
+          .limit(1);
+
+        const lead = leads && leads.length > 0 ? leads[0] : null;
+
         const { error: dbError } = await supabase
           .from('whatsapp_data')
           .upsert({
@@ -138,7 +186,15 @@ export class WhatsAppController {
             template_status: 'APPROVED', // Assuming if it sent, it's approved
             is_chat_added: true,
             last_message_sent_at: new Date().toISOString(),
-            updated_at: new Date().toISOString()
+            updated_at: new Date().toISOString(),
+            organization_id: lead?.organization_id,
+            metadata: {
+              last_template: templateName,
+              last_message_at: new Date().toISOString(),
+              direction: 'outgoing',
+              message_id: response.messages[0]?.id,
+              template_params: templateParams
+            }
           }, { onConflict: 'phone_number' });
 
         if (dbError) {
@@ -146,6 +202,30 @@ export class WhatsAppController {
         } else {
           console.log('📝 Saved WhatsApp template data to DB');
         }
+
+        // 2. Log to timeline if lead found
+        if (lead) {
+          await supabase.from('timeline_events').insert({
+            lead_id: lead.id,
+            organization_id: lead.organization_id,
+            agent_id: lead.assigned_to || lead.organization_id,
+            event_type: 'whatsapp',
+            event_subtype: 'whatsapp_sent',
+            title: 'WhatsApp Template Sent',
+            description: `Sent template: ${templateName}`,
+            metadata: {
+              platform: 'whatsapp',
+              phone_number: validatedPhoneNumber,
+              template_name: templateName,
+              template_params: templateParams,
+              message_id: response.messages[0]?.id,
+              direction: 'outgoing'
+            },
+            event_date: new Date().toISOString()
+          });
+          console.log('📝 Logged WhatsApp template sent event to timeline');
+        }
+
       } catch (dbErr) {
         console.error('⚠️ DB Error in sendTemplateMessage:', dbErr);
       }

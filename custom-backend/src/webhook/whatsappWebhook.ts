@@ -103,6 +103,8 @@ export class WhatsAppWebhook {
         const from = message.from;
         const text = message.text?.body;
         const msgType = message.type;
+        const timestamp = message.timestamp;
+        const messageId = message.id;
 
         console.log(`📩 Processing WhatsApp message from ${from}: ${text || `[${msgType} message]`}`);
 
@@ -122,6 +124,17 @@ export class WhatsAppWebhook {
 
         const lead = leads && leads.length > 0 ? leads[0] : null;
 
+        // Prepare metadata for whatsapp_data table
+        const messageMetadata = {
+            last_message: text || `[${msgType}]`,
+            last_message_type: msgType,
+            last_message_at: new Date().toISOString(),
+            last_message_id: messageId,
+            direction: 'incoming',
+            wa_number_id: value.metadata?.phone_number_id,
+            from_name: message.contacts?.[0]?.profile?.name || null
+        };
+
         if (lead) {
             console.log(`✅ Found lead for message: ${lead.full_name} (${lead.id})`);
 
@@ -130,15 +143,15 @@ export class WhatsAppWebhook {
                 lead_id: lead.id,
                 organization_id: lead.organization_id,
                 agent_id: lead.assigned_to || lead.organization_id, // Fallback to org id if no agent
-                event_type: 'email', // TODO: Change to 'whatsapp' once type is added
-                event_subtype: 'email_received',
+                event_type: 'whatsapp',
+                event_subtype: 'whatsapp_received',
                 title: 'WhatsApp Message Received',
                 description: text || `Received a ${msgType} message on WhatsApp`,
                 metadata: {
                     platform: 'whatsapp',
                     phone_number: from,
-                    message_id: message.id,
-                    timestamp: message.timestamp,
+                    message_id: messageId,
+                    timestamp: timestamp,
                     type: msgType,
                     raw_message: message
                 },
@@ -168,14 +181,15 @@ export class WhatsAppWebhook {
                 .update({ updated_at: new Date().toISOString() })
                 .eq('id', lead.id);
 
-            // 4. Update whatsapp_data table
+            // 4. Update whatsapp_data table (including metadata now)
             await supabase
                 .from('whatsapp_data')
                 .upsert({
                     phone_number: from,
                     is_chat_added: true,
                     organization_id: lead.organization_id,
-                    updated_at: new Date().toISOString()
+                    updated_at: new Date().toISOString(),
+                    metadata: messageMetadata
                 }, { onConflict: 'phone_number' });
 
 
@@ -183,9 +197,6 @@ export class WhatsAppWebhook {
             console.log(`⚠️ No lead found for number ${from}. Recording as unknown chat.`);
 
             // Still upsert to whatsapp_data so it shows in the global chat view as "Unknown"
-            // We use phone_number_id from metadata to try and find the organization if possible
-            const waNumberId = value.metadata?.phone_number_id;
-
             await supabase
                 .from('whatsapp_data')
                 .upsert({
@@ -193,8 +204,8 @@ export class WhatsAppWebhook {
                     is_chat_added: true,
                     updated_at: new Date().toISOString(),
                     metadata: {
-                        last_unknown_msg: text || `[${msgType}]`,
-                        wa_number_id: waNumberId
+                        ...messageMetadata,
+                        is_unknown: true
                     }
                 }, { onConflict: 'phone_number' });
 
@@ -211,3 +222,4 @@ export class WhatsAppWebhook {
         }
     }
 }
+
