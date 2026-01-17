@@ -54,6 +54,7 @@ import { WhatsAppWebhook } from './src/webhook/whatsappWebhook.js';
 import notificationWebhookRoutes from './src/routes/notificationWebhook.js';
 import emailRoutes from './src/routes/email.js';
 import tataTeleRoutes from './src/routes/tataTele.js';
+import aiCallingRoutes from './src/routes/aiCalling.js';
 import { FacebookLeadsService } from './src/services/facebookLeadsService.js';
 import websiteManagementRoutes from './src/routes/websiteManagement.js';
 import toolsRoutes from './src/routes/tools.js';
@@ -96,6 +97,21 @@ const JSON_BODY_LIMIT = '600kb';
 app.use(cors());
 app.use(express.json({ limit: JSON_BODY_LIMIT }));
 app.use(express.urlencoded({ extended: true, limit: JSON_BODY_LIMIT }));
+
+// Debug middleware to log all requests to /api/ai-calling
+app.use((req, res, next) => {
+  if (req.path.startsWith('/api/ai-calling')) {
+    console.log('🔍 [DEBUG] Request to /api/ai-calling:', {
+      method: req.method,
+      path: req.path,
+      url: req.url,
+      hasBody: !!req.body,
+      bodyKeys: req.body ? Object.keys(req.body) : 'null',
+      contentType: req.headers['content-type']
+    });
+  }
+  next();
+});
 
 
 // General health check endpoint
@@ -171,6 +187,10 @@ app.use('/api/onboarding', onboardingRoutes);
 app.use('/api/offboarding', offboardingRoutes);
 app.use('/api/housing', housingRoutes);
 app.use('/api/otp', otpRoutes);
+// Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts
+console.log('🔧 [DEBUG] Registering AI calling routes at /api/ai-calling');
+app.use('/api/ai-calling', aiCallingRoutes);
+console.log('🔧 [DEBUG] AI calling routes registered');
 app.use('/', tataTeleRoutes);
 app.use('/', payrollRoutes);
 app.use('/', biometricRoutes);

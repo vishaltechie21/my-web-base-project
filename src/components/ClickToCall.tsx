@@ -1,6 +1,8 @@
 import { useState } from 'react';
 import { useProfile } from '../hooks/useProfile';
 import { tataTeleAPI } from '../lib/tata-tele-api';
+import { aiCallingAPI } from '../lib/ai-calling-api';
+import { useAIMode } from './AIModeToggle';
 import { createCallTimelineEvent } from '../utils/timelineUtils';
 import Swal from 'sweetalert2';
 import { createPortal } from 'react-dom';
@@ -15,8 +17,9 @@ interface ClickToCallProps {
   onStatusChangeInitiated?: (oldStatus: string, newStatus: string) => void;
 }
 
-export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, assignedAgentId, className = '', currentStatus, onStatusChangeInitiated }: ClickToCallProps) {
+export default function ClickToCall({ leadId, phoneNumber, leadName, assignedAgentId, className = '', currentStatus, onStatusChangeInitiated }: ClickToCallProps) {
   const { data: user } = useProfile();
+  const { aiModeEnabled } = useAIMode();
   const [isCalling, setIsCalling] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -62,33 +65,49 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
         return;
       }
 
-      // Get available agents
-      const availableAgents = await tataTeleAPI.getAvailableAgents(orgToken);
-      console.log(`📊 [ClickToCall] Available agents: ${availableAgents.length}`, availableAgents.map(a => ({ id: a.agent_id, name: a.agent_name, available: a.is_available })));
-      console.log(`📊 [ClickToCall] Looking for assigned agent: ${assignedAgentId}`);
-      console.log(`🔍 [ClickToCall] Available agent IDs:`, availableAgents.map(a => a.agent_id));
-      console.log(`🔍 [ClickToCall] Match check:`, availableAgents.some(a => a.agent_id === assignedAgentId));
+      let result;
 
-      // Find the assigned agent
-      const assignedAgent = availableAgents.find(a => a.agent_id === assignedAgentId);
+      if (aiModeEnabled) {
+        // Use AI calling - no need to check Tata Tele agents
+        console.log(`🤖 [ClickToCall] Initiating AI call with agent ID: ${assignedAgentId}`);
+        result = await aiCallingAPI.initiateCall({
+          organizationToken: orgToken,
+          leadId,
+          phoneNumber,
+          agentId: assignedAgentId, // Use assignedAgentId directly for AI calling
+          leadName: leadName || undefined
+        });
+      } else {
+        // Use Tata Tele - need to check available agents
+        console.log(`📞 [ClickToCall] Initiating Tata Tele call`);
+        
+        // Get available agents
+        const availableAgents = await tataTeleAPI.getAvailableAgents(orgToken);
+        console.log(`📊 [ClickToCall] Available agents: ${availableAgents.length}`, availableAgents.map(a => ({ id: a.agent_id, name: a.agent_name, available: a.is_available })));
+        console.log(`📊 [ClickToCall] Looking for assigned agent: ${assignedAgentId}`);
+        console.log(`🔍 [ClickToCall] Available agent IDs:`, availableAgents.map(a => a.agent_id));
+        console.log(`🔍 [ClickToCall] Match check:`, availableAgents.some(a => a.agent_id === assignedAgentId));
 
-      if (!assignedAgent) {
-        showErrorAlert('The assigned agent is not available. Please try again later or assign a different agent.');
-        return;
+        // Find the assigned agent
+        const assignedAgent = availableAgents.find(a => a.agent_id === assignedAgentId);
+
+        if (!assignedAgent) {
+          showErrorAlert('The assigned agent is not available. Please try again later or assign a different agent.');
+          return;
+        }
+
+        console.log(`✅ [ClickToCall] Using assigned agent: ${assignedAgent.agent_name} (ID: ${assignedAgent.agent_id})`);
+        result = await tataTeleAPI.initiateCall({
+          organizationToken: orgToken,
+          leadId,
+          phoneNumber,
+          agentId: assignedAgent.agent_id
+        });
       }
 
-      console.log(`✅ [ClickToCall] Using assigned agent: ${assignedAgent.agent_name}`);
-      console.log(`🚀 [ClickToCall] Initiating call with agent: ${assignedAgent.agent_name} (ID: ${assignedAgent.agent_id})`);
-
-      const result = await tataTeleAPI.initiateCall({
-        organizationToken: orgToken,
-        leadId,
-        phoneNumber,
-        agentId: assignedAgent.agent_id
-      });
-
       if (result.success) {
-        setSuccess(`Call initiated successfully! Call ID: ${result.callId}`);
+        const callId = aiModeEnabled ? result.callSid : result.callId;
+        setSuccess(`Call initiated successfully! ${aiModeEnabled ? 'AI agent will handle the call.' : `Call ID: ${callId}`}`);
 
         // Create timeline event for the call
         try {
