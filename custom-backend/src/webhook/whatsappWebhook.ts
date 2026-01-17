@@ -62,13 +62,13 @@ export class WhatsAppWebhook {
                 for (const entry of body.entry) {
                     for (const change of entry.changes) {
                         if (change.field === 'messages') {
-                            await this.handleMessageChange(change.value);
+                            await WhatsAppWebhook.handleMessageChange(change.value);
                         }
                     }
                 }
             } else if (isDirectTest) {
                 console.log('🧪 Detected direct field test payload');
-                await this.handleMessageChange(body.value);
+                await WhatsAppWebhook.handleMessageChange(body.value);
             }
 
             res.status(200).send('EVENT_RECEIVED');
@@ -81,12 +81,12 @@ export class WhatsAppWebhook {
     private static async handleMessageChange(value: any): Promise<void> {
         if (value.messages && value.messages.length > 0) {
             for (const message of value.messages) {
-                await this.processIncomingMessage(message, value);
+                await WhatsAppWebhook.processIncomingMessage(message, value);
             }
         } else if (value.statuses) {
-            if (this.io && value.statuses.length > 0) {
+            if (WhatsAppWebhook.io && value.statuses.length > 0) {
                 const statusObj = value.statuses[0];
-                this.io.emit('whatsapp-status-update', {
+                WhatsAppWebhook.io.emit('whatsapp-status-update', {
                     message_id: statusObj.id,
                     status: statusObj.status,
                     recipient_id: statusObj.recipient_id,
@@ -150,9 +150,9 @@ export class WhatsAppWebhook {
             await supabase.from('timeline_events').insert(eventData);
 
             // 2. Emit Socket.IO event for real-time UI update
-            if (this.io) {
+            if (WhatsAppWebhook.io) {
                 console.log(`⚡ Emitting real-time notification for lead ${lead.id}`);
-                this.io.emit('whatsapp-message-received', {
+                WhatsAppWebhook.io.emit('whatsapp-message-received', {
                     lead_id: lead.id,
                     phone_number: from,
                     message: text || `[${msgType} message]`,
@@ -198,8 +198,8 @@ export class WhatsAppWebhook {
                     }
                 }, { onConflict: 'phone_number' });
 
-            if (this.io) {
-                this.io.emit('whatsapp-message-received', {
+            if (WhatsAppWebhook.io) {
+                WhatsAppWebhook.io.emit('whatsapp-message-received', {
                     lead_id: `unknown-${from}`,
                     phone_number: from,
                     message: text || `[${msgType} message]`,
