@@ -1,7 +1,18 @@
 import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
+import { Server as SocketIOServer } from 'socket.io';
 
 export class WhatsAppWebhook {
+    private static io: SocketIOServer | null = null;
+
+    /**
+     * Set Socket.IO instance
+     */
+    static setSocketIO(io: SocketIOServer): void {
+        this.io = io;
+        console.log('🔌 Socket.IO connected to WhatsAppWebhook');
+    }
+
     /**
      * Webhook verification (GET /webhook/whatsapp)
      */
@@ -49,6 +60,17 @@ export class WhatsAppWebhook {
                             } else if (value.statuses) {
                                 // Handle message status updates (sent, delivered, read)
                                 console.log('📊 Received WhatsApp message status update');
+
+                                // Forward status updates to UI if needed
+                                if (this.io && value.statuses.length > 0) {
+                                    const statusObj = value.statuses[0];
+                                    this.io.emit('whatsapp-status-update', {
+                                        message_id: statusObj.id,
+                                        status: statusObj.status,
+                                        recipient_id: statusObj.recipient_id,
+                                        timestamp: statusObj.timestamp
+                                    });
+                                }
                             }
                         }
                     }
@@ -71,11 +93,11 @@ export class WhatsAppWebhook {
     private static async processIncomingMessage(message: any, value: any): Promise<void> {
         const from = message.from; // Sender phone number
         const text = message.text?.body;
+        const msgType = message.type;
 
-        console.log(`📩 Processing WhatsApp message from ${from}: ${text || '[Non-text message]'}`);
+        console.log(`📩 Processing WhatsApp message from ${from}: ${text || `[${msgType} message]`}`);
 
-        // Normalize phone number for searching (Meta numbers in webhooks usually don't have +)
-        // We'll search with both the raw number and a partially matched version
+        // Normalize phone number for searching
         const normalizedPhone = from;
 
         console.log(`🔍 Searching for lead with phone matching: ${normalizedPhone}`);
@@ -96,58 +118,80 @@ export class WhatsAppWebhook {
         if (lead) {
             console.log(`✅ Found lead for message: ${lead.full_name} (${lead.id})`);
 
-            // Log as timeline event
+            // 1. Log as timeline event
+            const eventData = {
+                lead_id: lead.id,
+                organization_id: lead.organization_id,
+                agent_id: lead.assigned_to || lead.organization_id, // Fallback to org id if no agent
+                event_type: 'email', // TODO: Change to 'whatsapp' once type is added
+                event_subtype: 'email_received',
+                title: 'WhatsApp Message Received',
+                description: text || `Received a ${msgType} message on WhatsApp`,
+                metadata: {
+                    platform: 'whatsapp',
+                    phone_number: from,
+                    message_id: message.id,
+                    timestamp: message.timestamp,
+                    type: msgType,
+                    raw_message: message
+                },
+                event_date: new Date().toISOString(),
+                priority: 'normal',
+                is_private: false
+            };
+
             const { error: timelineError } = await supabase
                 .from('timeline_events')
-                .insert({
-                    lead_id: lead.id,
-                    organization_id: lead.organization_id,
-                    agent_id: lead.assigned_to || lead.organization_id, // Fallback to org id if no agent
-                    event_type: 'email',
-                    event_subtype: 'email_received',
-                    title: 'WhatsApp Message Received',
-                    description: text || `Received a ${message.type} message on WhatsApp`,
-                    metadata: {
-                        platform: 'whatsapp',
-                        phone_number: from,
-                        message_id: message.id,
-                        timestamp: message.timestamp,
-                        type: message.type,
-                        raw_message: message
-                    },
-                    event_date: new Date().toISOString(),
-                    priority: 'normal',
-                    is_private: false
-                });
+                .insert(eventData);
 
             if (timelineError) {
                 console.error('❌ Error logging to timeline:', timelineError);
             } else {
                 console.log('📝 Successfully logged WhatsApp message to timeline');
 
-                // Update lead's updated_at timestamp
+                // 2. Emit Socket.IO event for real-time UI update
+                if (this.io) {
+                    console.log(`⚡ Emitting real-time notification for lead ${lead.id}`);
+                    this.io.emit('whatsapp-message-received', {
+                        lead_id: lead.id,
+                        phone_number: from,
+                        message: text || `[${msgType} message]`,
+                        message_type: msgType,
+                        timestamp: new Date().toISOString(),
+                        full_name: lead.full_name,
+                        timeline_event: eventData
+                    });
+                }
+
+                // 3. Update lead's updated_at timestamp
                 await supabase
                     .from('leads')
                     .update({ updated_at: new Date().toISOString() })
                     .eq('id', lead.id);
 
-                // Update whatsapp_data table
+                // 4. Update whatsapp_data table
                 await supabase
                     .from('whatsapp_data')
                     .upsert({
                         phone_number: from,
                         is_chat_added: true,
                         organization_id: lead.organization_id,
-                        last_message_sent_at: new Date().toISOString() // Or received at
+                        last_message_sent_at: new Date().toISOString()
                     }, { onConflict: 'phone_number' });
             }
 
         } else {
             console.log(`⚠️ No lead found for number ${from}.`);
 
-            // Optional: Logic to create a new lead automatically from WhatsApp 
-            // could be added here if the business wants to capture unknown senders.
-            // For now, we'll just log it.
+            // Forward unknown message to a general channel if needed
+            if (this.io) {
+                this.io.emit('whatsapp-unknown-message', {
+                    phone_number: from,
+                    message: text || `[${msgType} message]`,
+                    timestamp: new Date().toISOString()
+                });
+            }
         }
     }
 }
+

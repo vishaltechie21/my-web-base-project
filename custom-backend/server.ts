@@ -139,12 +139,13 @@ app.get('/webhook', (req, res) => {
 });
 
 app.post('/webhook', (req, res) => {
-  if (req.body.object === 'whatsapp_business_account') {
-    WhatsAppWebhook.handleWebhook(req, res);
-  } else {
-    FacebookLeadAdsWebhook.handleWebhook(req, res);
-  }
+  FacebookLeadAdsWebhook.handleWebhook(req, res);
 });
+
+// Dedicated WhatsApp webhook routes
+app.get('/whatsapp-webhook', WhatsAppWebhook.verifyWebhook);
+app.post('/whatsapp-webhook', WhatsAppWebhook.handleWebhook);
+
 
 // Routes
 app.use('/api/google-ads', googleAdsRoutes);
@@ -519,6 +520,9 @@ server.listen(SERVER_CONFIG.PORT, () => {
 
   // Initialize TataTeleService with Socket.IO for real-time call events
   TataTeleService.setSocketIO(io);
+
+  // Initialize WhatsAppWebhook with Socket.IO for real-time messaging
+  WhatsAppWebhook.setSocketIO(io);
 
 
   // Start quotation expiry scheduled check

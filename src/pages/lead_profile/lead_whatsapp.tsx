@@ -1,10 +1,21 @@
 import { useParams, useNavigate } from 'react-router-dom'
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import axios from 'axios'
 import { API_BASE_URL } from '../../api'
 import { createWhatsAppTimelineEvent } from '../../utils/timelineUtils';
 import { whatsappService } from '../../services/whatsappService';
+import { timelineService } from '../../services/timelineService';
+import { supabase } from '../../../supabase/lib/supabase';
+import { metaSocket } from '../../lib/socket';
 import type { WhatsAppTemplate } from '../../services/whatsappService';
+
+interface Message {
+    id: string;
+    sender: 'lead' | 'agent';
+    message: string;
+    timestamp: string;
+    type: string;
+}
 
 export default function LeadWhatsapp() {
     const { phoneNumber } = useParams<{ phoneNumber: string }>()
@@ -15,10 +26,21 @@ export default function LeadWhatsapp() {
     const [editableTemplate, setEditableTemplate] = useState('')
     const [sessionMessage, setSessionMessage] = useState('')
     const [loading, setLoading] = useState(false)
+    const [leadId, setLeadId] = useState<string | null>(null)
+    const [chatHistory, setChatHistory] = useState<Message[]>([])
+    const [fetchingHistory, setFetchingHistory] = useState(false);
 
     const [templates, setTemplates] = useState<WhatsAppTemplate[]>([]);
     const [fetchingTemplates, setFetchingTemplates] = useState(true);
 
+    const chatEndRef = useRef<HTMLDivElement>(null);
+
+    // Auto scroll to bottom of chat
+    useEffect(() => {
+        chatEndRef.current?.scrollIntoView({ behavior: 'smooth' });
+    }, [chatHistory]);
+
+    // Fetch templates
     useEffect(() => {
         const fetchTemplates = async () => {
             try {
@@ -35,57 +57,113 @@ export default function LeadWhatsapp() {
         fetchTemplates();
     }, []);
 
-    // Sample chat history
-    const chatHistory = [
-        {
-            id: '1',
-            sender: 'lead',
-            message: 'Hi, I\'m interested in your services',
-            timestamp: '2024-01-15 10:30 AM',
-            type: 'text'
-        },
-        {
-            id: '2',
-            sender: 'agent',
-            message: 'Hello! Thank you for your interest. What specific service are you looking for?',
-            timestamp: '2024-01-15 10:32 AM',
-            type: 'text'
-        },
-        {
-            id: '3',
-            sender: 'lead',
-            message: 'I need help with digital marketing for my business'
+    // Fetch Lead Info and Chat History
+    useEffect(() => {
+        const loadLeadAndHistory = async () => {
+            if (!phoneNumber) return;
+            const decodedPhone = decodeURIComponent(phoneNumber);
+            const normalizedPhone = decodedPhone.replace(/[^\d]/g, '');
 
-        },
-        {
-            id: '4',
-            sender: 'agent',
-            message: 'Great! We offer comprehensive digital marketing solutions. Let me send you our brochure.',
-            timestamp: '2024-01-15 10:37 AM',
-            type: 'text'
-        },
-        {
-            id: '5',
-            sender: 'agent',
-            message: '📄 Digital Marketing Brochure.pdf',
-            timestamp: '2024-01-15 10:38 AM',
-            type: 'file'
-        },
-        {
-            id: '6',
-            sender: 'lead',
-            message: 'This looks perfect! When can we schedule a call?',
-            timestamp: '2024-01-15 10:45 AM',
-            type: 'text'
-        },
-        {
-            id: '7',
-            sender: 'agent',
-            message: 'I can schedule a call for tomorrow at 2 PM. Does that work for you?',
-            timestamp: '2024-01-15 10:47 AM',
-            type: 'text'
-        }
-    ]
+            setFetchingHistory(true);
+            try {
+                // 1. Find the lead first
+                const { data: leads, error: leadError } = await supabase
+                    .from('leads')
+                    .select('id')
+                    .or(`phone.ilike.%${normalizedPhone}%,mobile.ilike.%${normalizedPhone}%`)
+                    .limit(1);
+
+                if (leadError) throw leadError;
+
+                if (leads && leads.length > 0) {
+                    const foundLeadId = leads[0].id;
+                    setLeadId(foundLeadId);
+
+                    // 2. Fetch history from timeline
+                    const events = await timelineService.getLeadTimelineEvents(foundLeadId);
+
+                    // 3. Filter and map to chat messages
+                    // We look for events with platform: 'whatsapp' in metadata
+                    const whatsappMessages: Message[] = events
+                        .filter(event => {
+                            const metadata = event.metadata as any;
+                            return metadata?.platform === 'whatsapp' ||
+                                event.title?.toLowerCase().includes('whatsapp');
+                        })
+                        .map(event => ({
+                            id: event.id,
+                            sender: (event.event_subtype === 'email_received' ? 'lead' : 'agent') as 'lead' | 'agent',
+                            message: event.description || '',
+                            timestamp: new Date(event.event_date || Date.now()).toLocaleString([], {
+                                month: 'short',
+                                day: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit'
+                            }),
+                            type: 'text'
+                        }))
+                        .reverse(); // Chronological order
+
+                    setChatHistory(whatsappMessages);
+                }
+            } catch (error) {
+                console.error('Error loading chat history:', error);
+            } finally {
+                setFetchingHistory(false);
+            }
+        };
+
+        loadLeadAndHistory();
+    }, [phoneNumber]);
+
+    // Setup Socket.IO Listener
+    useEffect(() => {
+        const socket = metaSocket.connect();
+        if (!socket) return;
+
+        console.log('🔌 Subscribing to WhatsApp real-time updates');
+
+        const handleReceivedMessage = (data: any) => {
+            console.log('⚡ Received real-time WhatsApp message:', data);
+
+            // Check if this message belongs to the current chat
+            const decodedPhone = phoneNumber ? decodeURIComponent(phoneNumber) : '';
+            const normalizedParamPhone = decodedPhone.replace(/[^\d]/g, '');
+            const normalizedIncomingPhone = data.phone_number.replace(/[^\d]/g, '');
+
+            if (normalizedIncomingPhone.includes(normalizedParamPhone) ||
+                normalizedParamPhone.includes(normalizedIncomingPhone)) {
+
+                const newMessage: Message = {
+                    id: data.timeline_event?.id || Date.now().toString(),
+                    sender: 'lead',
+                    message: data.message,
+                    timestamp: new Date(data.timestamp).toLocaleString([], {
+                        month: 'short',
+                        day: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    }),
+                    type: 'text'
+                };
+
+                setChatHistory(prev => [...prev, newMessage]);
+            }
+        };
+
+        const handleStatusUpdate = (data: any) => {
+            console.log('📊 WhatsApp status update:', data);
+            // Optionally update message status (read/delivered icons)
+        };
+
+        socket.on('whatsapp-message-received', handleReceivedMessage);
+        socket.on('whatsapp-status-update', handleStatusUpdate);
+
+        return () => {
+            socket.off('whatsapp-message-received', handleReceivedMessage);
+            socket.off('whatsapp-status-update', handleStatusUpdate);
+        };
+    }, [phoneNumber]);
 
     const filteredTemplates = templates.filter(template =>
         templateType === 'all' || template.category.toLowerCase() === templateType.toLowerCase()
@@ -111,12 +189,29 @@ export default function LeadWhatsapp() {
 
                 if (response.data.success) {
                     // Create timeline event for WhatsApp message
-                    await createWhatsAppTimelineEvent(
-                        'lead-123', // TODO: Get actual lead ID from context
-                        phoneNumber || '',
-                        'message_sent',
-                        editableTemplate
-                    );
+                    if (leadId) {
+                        await createWhatsAppTimelineEvent(
+                            leadId,
+                            phoneNumber || '',
+                            'message_sent',
+                            editableTemplate
+                        );
+
+                        // Add to local history immediately
+                        const newMessage: Message = {
+                            id: Date.now().toString(),
+                            sender: 'agent',
+                            message: editableTemplate,
+                            timestamp: new Date().toLocaleString([], {
+                                month: 'short',
+                                day: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit'
+                            }),
+                            type: 'text'
+                        };
+                        setChatHistory(prev => [...prev, newMessage]);
+                    }
 
                     alert('Message sent successfully!')
                     setEditableTemplate('') // Clear the template
@@ -128,8 +223,6 @@ export default function LeadWhatsapp() {
                 console.error('Error sending message:', error)
                 if (axios.isAxiosError(error) && error.response) {
                     alert(`Failed to send message: ${error.response.data?.error || error.response.statusText}`)
-                } else if (axios.isAxiosError(error) && error.request) {
-                    alert('Failed to send message. Please make sure the backend server is running on port 3002.')
                 } else {
                     const errorMessage = error instanceof Error ? error.message : 'Failed to send message'
                     alert(`Failed to send message: ${errorMessage}`)
@@ -151,14 +244,30 @@ export default function LeadWhatsapp() {
 
                 if (response.data.success) {
                     // Create timeline event for WhatsApp message
-                    await createWhatsAppTimelineEvent(
-                        'lead-123', // TODO: Get actual lead ID from context
-                        phoneNumber || '',
-                        'message_sent',
-                        sessionMessage
-                    );
+                    if (leadId) {
+                        await createWhatsAppTimelineEvent(
+                            leadId,
+                            phoneNumber || '',
+                            'message_sent',
+                            sessionMessage
+                        );
 
-                    alert('Message sent successfully!')
+                        // Add to local history immediately
+                        const newMessage: Message = {
+                            id: Date.now().toString(),
+                            sender: 'agent',
+                            message: sessionMessage,
+                            timestamp: new Date().toLocaleString([], {
+                                month: 'short',
+                                day: 'numeric',
+                                hour: '2-digit',
+                                minute: '2-digit'
+                            }),
+                            type: 'text'
+                        };
+                        setChatHistory(prev => [...prev, newMessage]);
+                    }
+
                     setSessionMessage('') // Clear the input
                 } else {
                     alert(`Failed to send message: ${response.data.error}`)
@@ -167,8 +276,6 @@ export default function LeadWhatsapp() {
                 console.error('Error sending message:', error)
                 if (axios.isAxiosError(error) && error.response) {
                     alert(`Failed to send message: ${error.response.data?.error || error.response.statusText}`)
-                } else if (axios.isAxiosError(error) && error.request) {
-                    alert('Failed to send message. Please make sure the backend server is running on port 3002.')
                 } else {
                     const errorMessage = error instanceof Error ? error.message : 'Failed to send message'
                     alert(`Failed to send message: ${errorMessage}`)
@@ -291,8 +398,8 @@ export default function LeadWhatsapp() {
                                                 key={template.id}
                                                 onClick={() => handleTemplateClick(template.id)}
                                                 className={`p-4 border-2 rounded-lg cursor-pointer transition-colors duration-200 h-fit ${selectedTemplate === template.id
-                                                        ? 'border-success bg-success-light'
-                                                        : 'border-neutral-200 hover:border-neutral-300'
+                                                    ? 'border-success bg-success-light'
+                                                    : 'border-neutral-200 hover:border-neutral-300'
                                                     }`}
                                             >
                                                 <div className="flex items-start justify-between mb-2">
@@ -371,10 +478,17 @@ export default function LeadWhatsapp() {
                 <div className="space-y-6">
                     {/* Session Messaging */}
                     <div className="bg-white rounded-lg shadow-lg border p-6">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                            <i className="fas fa-comments mr-3 text-success"></i>
-                            Session Messaging
-                        </h2>
+                        <div className="flex items-center justify-between mb-4">
+                            <h2 className="text-xl font-bold text-neutral-800 flex items-center">
+                                <i className="fas fa-comments mr-3 text-success"></i>
+                                Session Messaging
+                            </h2>
+                            {leadId && (
+                                <span className="px-3 py-1 bg-success-light text-success-dark text-xs font-bold rounded-full">
+                                    CONNECTED
+                                </span>
+                            )}
+                        </div>
 
                         {/* Send To */}
                         <div className="mb-6">
@@ -390,28 +504,41 @@ export default function LeadWhatsapp() {
                         {/* Chat History */}
                         <div className="mb-6">
                             <label className="block text-sm font-medium text-neutral-600 mb-2">Chat History</label>
-                            <div className="bg-neutral-50 rounded-lg p-4 max-h-96 overflow-y-auto">
-                                <div className="space-y-4">
-                                    {chatHistory.map((message) => (
-                                        <div
-                                            key={message.id}
-                                            className={`flex ${message.sender === 'agent' ? 'justify-end' : 'justify-start'}`}
-                                        >
+                            <div className="bg-neutral-50 rounded-lg p-4 h-[400px] overflow-y-auto flex flex-col">
+                                {fetchingHistory ? (
+                                    <div className="flex-1 flex flex-col items-center justify-center text-neutral-500">
+                                        <div className="w-8 h-8 border-2 border-success border-t-transparent rounded-full animate-spin mb-3"></div>
+                                        <p>Loading messages...</p>
+                                    </div>
+                                ) : chatHistory.length === 0 ? (
+                                    <div className="flex-1 flex flex-col items-center justify-center text-neutral-500 italic">
+                                        <i className="fas fa-comment-slash text-4xl mb-3 opacity-20"></i>
+                                        <p>No messages yet. Start the conversation!</p>
+                                    </div>
+                                ) : (
+                                    <div className="space-y-4">
+                                        {chatHistory.map((message) => (
                                             <div
-                                                className={`max-w-xs lg:max-w-md px-4 py-2 rounded-lg ${message.sender === 'agent'
-                                                    ? 'bg-success text-white'
-                                                    : 'bg-white text-neutral-900 border border-neutral-200'
-                                                    }`}
+                                                key={message.id}
+                                                className={`flex ${message.sender === 'agent' ? 'justify-end' : 'justify-start'}`}
                                             >
-                                                <p className="text-sm">{message.message}</p>
-                                                <p className={`text-xs mt-1 ${message.sender === 'agent' ? 'text-success-light' : 'text-neutral-500'
-                                                    }`}>
-                                                    {message.timestamp}
-                                                </p>
+                                                <div
+                                                    className={`max-w-[75%] lg:max-w-[60%] px-4 py-2 rounded-lg shadow-sm ${message.sender === 'agent'
+                                                        ? 'bg-success text-white rounded-br-none'
+                                                        : 'bg-white text-neutral-900 border border-neutral-200 rounded-bl-none'
+                                                        }`}
+                                                >
+                                                    <p className="text-sm whitespace-pre-wrap">{message.message}</p>
+                                                    <p className={`text-[10px] mt-2 text-right ${message.sender === 'agent' ? 'text-success-light opacity-80' : 'text-neutral-400'
+                                                        }`}>
+                                                        {message.timestamp}
+                                                    </p>
+                                                </div>
                                             </div>
-                                        </div>
-                                    ))}
-                                </div>
+                                        ))}
+                                        <div ref={chatEndRef} />
+                                    </div>
+                                )}
                             </div>
                         </div>
 
@@ -423,9 +550,9 @@ export default function LeadWhatsapp() {
                                     value={sessionMessage}
                                     onChange={(e) => setSessionMessage(e.target.value)}
                                     onKeyPress={handleKeyPress}
-                                    disabled={loading}
+                                    disabled={loading || !leadId}
                                     className="w-full p-3 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-success focus:border-success resize-none disabled:bg-neutral-100 disabled:cursor-not-allowed"
-                                    placeholder="Type your message here... (Press Enter to send, Shift+Enter for new line)"
+                                    placeholder={leadId ? "Type your message here... (Press Enter to send)" : "Lead entry required to send messages"}
                                     rows={3}
                                 />
                                 <div className="flex items-center justify-between mt-2">
@@ -442,7 +569,7 @@ export default function LeadWhatsapp() {
                             <div className="flex space-x-3">
                                 <button
                                     onClick={handleSendSessionMessage}
-                                    disabled={!sessionMessage.trim() || !phoneNumber || loading}
+                                    disabled={!sessionMessage.trim() || !phoneNumber || loading || !leadId}
                                     className="px-6 py-3 bg-success text-white rounded-lg hover:bg-success-dark disabled:bg-neutral-400 disabled:cursor-not-allowed transition-colors duration-200 flex items-center justify-center font-semibold"
                                 >
                                     {loading ? (
@@ -457,7 +584,10 @@ export default function LeadWhatsapp() {
                                         </>
                                     )}
                                 </button>
-                                <button className="px-6 py-3 border border-neutral-300 text-neutral-700 rounded-lg hover:bg-neutral-50 transition-colors duration-200 flex items-center justify-center">
+                                <button
+                                    onClick={() => alert('Exporting chat history...')}
+                                    className="px-6 py-3 border border-neutral-300 text-neutral-700 rounded-lg hover:bg-neutral-50 transition-colors duration-200 flex items-center justify-center"
+                                >
                                     <i className="fas fa-download mr-2"></i>
                                     Export Chat
                                 </button>
