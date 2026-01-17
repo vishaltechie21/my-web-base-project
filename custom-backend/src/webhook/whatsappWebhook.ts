@@ -52,38 +52,47 @@ export class WhatsAppWebhook {
 
             console.log('=== WHATSAPP WEBHOOK RECEIVED ===');
             console.log('Timestamp:', new Date().toISOString());
+            console.log('Full Body Payload:', JSON.stringify(body, null, 2));
 
-            // Support both object types just in case
-            if (body.object === 'whatsapp_business_account' || body.object === 'whatsapp') {
+            // Support various Meta payload structures
+            const isWhatsApp = body.object === 'whatsapp_business_account' || body.object === 'whatsapp';
+            const isDirectTest = body.field === 'messages' && body.value;
+
+            if (isWhatsApp) {
                 for (const entry of body.entry) {
                     for (const change of entry.changes) {
                         if (change.field === 'messages') {
-                            const value = change.value;
-
-                            if (value.messages && value.messages.length > 0) {
-                                for (const message of value.messages) {
-                                    await this.processIncomingMessage(message, value);
-                                }
-                            } else if (value.statuses) {
-                                if (this.io && value.statuses.length > 0) {
-                                    const statusObj = value.statuses[0];
-                                    this.io.emit('whatsapp-status-update', {
-                                        message_id: statusObj.id,
-                                        status: statusObj.status,
-                                        recipient_id: statusObj.recipient_id,
-                                        timestamp: statusObj.timestamp
-                                    });
-                                }
-                            }
+                            await this.handleMessageChange(change.value);
                         }
                     }
                 }
+            } else if (isDirectTest) {
+                console.log('🧪 Detected direct field test payload');
+                await this.handleMessageChange(body.value);
             }
 
             res.status(200).send('EVENT_RECEIVED');
         } catch (error) {
             console.error('💥 WhatsApp Webhook error:', error);
-            res.status(200).send('EVENT_RECEIVED'); // Always 200 to avoid retries
+            res.status(200).send('EVENT_RECEIVED');
+        }
+    }
+
+    private static async handleMessageChange(value: any): Promise<void> {
+        if (value.messages && value.messages.length > 0) {
+            for (const message of value.messages) {
+                await this.processIncomingMessage(message, value);
+            }
+        } else if (value.statuses) {
+            if (this.io && value.statuses.length > 0) {
+                const statusObj = value.statuses[0];
+                this.io.emit('whatsapp-status-update', {
+                    message_id: statusObj.id,
+                    status: statusObj.status,
+                    recipient_id: statusObj.recipient_id,
+                    timestamp: statusObj.timestamp
+                });
+            }
         }
     }
 
@@ -91,7 +100,7 @@ export class WhatsAppWebhook {
      * Process individual incoming message
      */
     private static async processIncomingMessage(message: any, value: any): Promise<void> {
-        const from = message.from; // Sender phone number
+        const from = message.from;
         const text = message.text?.body;
         const msgType = message.type;
 
@@ -109,9 +118,7 @@ export class WhatsAppWebhook {
             .or(`phone.ilike.%${last10}%,mobile.ilike.%${last10}%`)
             .limit(1);
 
-        if (findError) {
-            console.error('❌ Error searching for lead:', findError);
-        }
+        if (findError) console.error('❌ Error searching for lead:', findError);
 
         const lead = leads && leads.length > 0 ? leads[0] : null;
 
@@ -140,60 +147,67 @@ export class WhatsAppWebhook {
                 is_private: false
             };
 
-            const { error: timelineError } = await supabase
-                .from('timeline_events')
-                .insert(eventData);
+            await supabase.from('timeline_events').insert(eventData);
 
-            if (timelineError) {
-                console.error('❌ Error logging to timeline:', timelineError);
-            } else {
-                console.log('📝 Successfully logged WhatsApp message to timeline');
-
-                // 2. Emit Socket.IO event for real-time UI update
-                if (this.io) {
-                    console.log(`⚡ Emitting real-time notification for lead ${lead.id}`);
-                    this.io.emit('whatsapp-message-received', {
-                        lead_id: lead.id,
-                        phone_number: from,
-                        message: text || `[${msgType} message]`,
-                        message_type: msgType,
-                        timestamp: new Date().toISOString(),
-                        full_name: lead.full_name,
-                        timeline_event: eventData
-                    });
-                }
-
-                // 3. Update lead's updated_at timestamp
-                await supabase
-                    .from('leads')
-                    .update({ updated_at: new Date().toISOString() })
-                    .eq('id', lead.id);
-
-                // 4. Update whatsapp_data table
-                await supabase
-                    .from('whatsapp_data')
-                    .upsert({
-                        phone_number: from,
-                        is_chat_added: true,
-                        organization_id: lead.organization_id,
-                        last_message_sent_at: new Date().toISOString(),
-                        updated_at: new Date().toISOString()
-                    }, { onConflict: 'phone_number' });
-
-            }
-
-        } else {
-            console.log(`⚠️ No lead found for number ${from}.`);
-
-            // Forward unknown message to a general channel if needed
+            // 2. Emit Socket.IO event for real-time UI update
             if (this.io) {
-                this.io.emit('whatsapp-unknown-message', {
+                console.log(`⚡ Emitting real-time notification for lead ${lead.id}`);
+                this.io.emit('whatsapp-message-received', {
+                    lead_id: lead.id,
                     phone_number: from,
                     message: text || `[${msgType} message]`,
-                    timestamp: new Date().toISOString()
+                    message_type: msgType,
+                    timestamp: new Date().toISOString(),
+                    full_name: lead.full_name
+                });
+            }
+
+            // 3. Update lead's updated_at timestamp
+            await supabase
+                .from('leads')
+                .update({ updated_at: new Date().toISOString() })
+                .eq('id', lead.id);
+
+            // 4. Update whatsapp_data table
+            await supabase
+                .from('whatsapp_data')
+                .upsert({
+                    phone_number: from,
+                    is_chat_added: true,
+                    organization_id: lead.organization_id,
+                    updated_at: new Date().toISOString()
+                }, { onConflict: 'phone_number' });
+
+
+        } else {
+            console.log(`⚠️ No lead found for number ${from}. Recording as unknown chat.`);
+
+            // Still upsert to whatsapp_data so it shows in the global chat view as "Unknown"
+            // We use phone_number_id from metadata to try and find the organization if possible
+            const waNumberId = value.metadata?.phone_number_id;
+
+            await supabase
+                .from('whatsapp_data')
+                .upsert({
+                    phone_number: from,
+                    is_chat_added: true,
+                    updated_at: new Date().toISOString(),
+                    metadata: {
+                        last_unknown_msg: text || `[${msgType}]`,
+                        wa_number_id: waNumberId
+                    }
+                }, { onConflict: 'phone_number' });
+
+            if (this.io) {
+                this.io.emit('whatsapp-message-received', {
+                    lead_id: `unknown-${from}`,
+                    phone_number: from,
+                    message: text || `[${msgType} message]`,
+                    message_type: msgType,
+                    timestamp: new Date().toISOString(),
+                    full_name: `Unknown (${from})`
                 });
             }
         }
     }
 }
-
