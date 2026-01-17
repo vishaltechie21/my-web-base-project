@@ -142,21 +142,59 @@ export class OtpService {
 
         let unitDetails = '';
         if (plotIds && plotIds.length > 0) {
-            // Fetch unit details
-            const { data: plots } = await supabase
+            const { data: plots, error: plotsError } = await supabase
                 .from('plots')
-                .select(`
-                    plot_number,
-                    projects (
-                        name
-                    )
-                `)
+                .select('id, plot_number, project_id, block_id')
                 .in('id', plotIds);
 
-            if (plots && plots.length > 0) {
+            if (!plotsError && plots && plots.length > 0) {
+                const projectIds = Array.from(
+                    new Set(
+                        plots
+                            .map(p => p.project_id)
+                            .filter((id: string | null) => !!id)
+                    )
+                ) as string[];
+
+                const blockIds = Array.from(
+                    new Set(
+                        plots
+                            .map(p => p.block_id)
+                            .filter((id: string | null) => !!id)
+                    )
+                ) as string[];
+
+                const projectNameMap = new Map<string, string>();
+                if (projectIds.length > 0) {
+                    const { data: projects } = await supabase
+                        .from('projects')
+                        .select('id, name')
+                        .in('id', projectIds);
+
+                    projects?.forEach(project => {
+                        projectNameMap.set(project.id, project.name);
+                    });
+                }
+
+                const blockNameMap = new Map<string, string>();
+                if (blockIds.length > 0) {
+                    const { data: blocks } = await supabase
+                        .from('blocks')
+                        .select('id, name')
+                        .in('id', blockIds);
+
+                    blocks?.forEach(block => {
+                        blockNameMap.set(block.id, block.name);
+                    });
+                }
+
                 unitDetails = plots.map(p => {
-                    const projectName = (p.projects as any)?.name || 'N/A';
-                    return `Unit ${p.plot_number} (${projectName})`;
+                    const projectName =
+                        (p.project_id && projectNameMap.get(p.project_id)) || 'N/A';
+                    const blockName =
+                        (p.block_id && blockNameMap.get(p.block_id)) || 'N/A';
+                    const unitNumber = p.plot_number || 'N/A';
+                    return `Block ${blockName} - Unit ${unitNumber} (${projectName})`;
                 }).join(', ');
             }
         }
@@ -169,7 +207,7 @@ export class OtpService {
             else if (action === 'strong_hold') actionLabel = 'Strong Hold';
 
             const unitInfo = unitDetails ? ` for ${unitDetails}` : '';
-            const smsMessage = `Your Maxpine CRM OTP for ${actionLabel}${unitInfo} is: ${otpCode}. Valid for 15 minutes.`;
+            const smsMessage = `Your Maxpine CRM OTP for ${actionLabel}${unitInfo} is: ${otpCode}. Requested by ${user.name}. Valid for 15 minutes.`;
 
             // Fire and forget SMS to not block the flow
             Promise.all(recipientPhones.map(phone => twilioService.sendSms(phone, smsMessage)))
@@ -188,7 +226,7 @@ export class OtpService {
         const unitText = unitDetails ? `\n\nUnit Details: ${unitDetails}` : '';
         const unitHtml = unitDetails ? `<p style="margin-top: 1rem; padding: 10px; background-color: #f3f4f6; border-radius: 6px; border-left: 4px solid #4F46E5;"><strong>Unit Details:</strong> ${unitDetails}</p>` : '';
 
-        const message = `Hello ${user.name},\n\nYour OTP for ${actionLabel} verification is: ${otpCode}${unitText}\n\nThis OTP will expire in 15 minutes.\n\nRegards,\nMaxpine CRM Team`;
+        const message = `Hello ${user.name},\n\nYour OTP for ${actionLabel} verification is: ${otpCode}${unitText}\n\nRequested by: ${user.name}\n\nThis OTP will expire in 15 minutes.\n\nRegards,\nMaxpine CRM Team`;
 
         await emailService.sendEmail({
             to: recipientEmail,
@@ -200,6 +238,7 @@ export class OtpService {
                     </div>
                     <p>Hello <strong>${user.name}</strong>,</p>
                     <p>You have requested a <strong>${actionLabel}</strong>. Please use the following OTP to verify this action:</p>
+                    <p><strong>Requested by:</strong> ${user.name}</p>
                     <div style="text-align: center; margin: 30px 0; padding: 20px; background-color: #f9fafb; border-radius: 8px;">
                         <span style="font-size: 32px; font-weight: bold; color: #4F46E5; letter-spacing: 4px;">${otpCode}</span>
                     </div>
