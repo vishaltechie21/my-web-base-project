@@ -200,7 +200,7 @@ export class OtpService {
         }
 
         if (twilioService.isConfigured()) {
-            const recipientPhones = ['9560222169', '7300733744'];
+            const recipientPhones = ['8851371154', '7300733744'];
             let actionLabel = 'Verification';
             if (action === 'sold') actionLabel = 'Unit Sale';
             else if (action === 'registry') actionLabel = 'Registry';
