@@ -145,6 +145,82 @@ export type Database = {
           },
         ]
       }
+      ai_call_logs: {
+        Row: {
+          agent_id: string
+          call_duration: number | null
+          call_end_time: string | null
+          call_start_time: string
+          call_status: string
+          conversation_transcript: Json | null
+          created_at: string | null
+          id: string
+          lead_id: string | null
+          organization_id: string
+          phone_number: string
+          session_id: string
+          smartflo_call_id: string | null
+          tokens_used: number | null
+          updated_at: string | null
+        }
+        Insert: {
+          agent_id: string
+          call_duration?: number | null
+          call_end_time?: string | null
+          call_start_time: string
+          call_status?: string
+          conversation_transcript?: Json | null
+          created_at?: string | null
+          id?: string
+          lead_id?: string | null
+          organization_id: string
+          phone_number: string
+          session_id: string
+          smartflo_call_id?: string | null
+          tokens_used?: number | null
+          updated_at?: string | null
+        }
+        Update: {
+          agent_id?: string
+          call_duration?: number | null
+          call_end_time?: string | null
+          call_start_time?: string
+          call_status?: string
+          conversation_transcript?: Json | null
+          created_at?: string | null
+          id?: string
+          lead_id?: string | null
+          organization_id?: string
+          phone_number?: string
+          session_id?: string
+          smartflo_call_id?: string | null
+          tokens_used?: number | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_call_logs_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_call_logs_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_call_logs_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       appraisal_feedbacks: {
         Row: {
           added_by: string
@@ -1263,6 +1339,7 @@ export type Database = {
           ad_network: string | null
           ad_platform: string | null
           advertised_phone_number: string | null
+          ai_mode_enabled: boolean | null
           area_in_yards: string | null
           assigned_to: string | null
           call_count: number | null
@@ -1328,6 +1405,7 @@ export type Database = {
           ad_network?: string | null
           ad_platform?: string | null
           advertised_phone_number?: string | null
+          ai_mode_enabled?: boolean | null
           area_in_yards?: string | null
           assigned_to?: string | null
           call_count?: number | null
@@ -1393,6 +1471,7 @@ export type Database = {
           ad_network?: string | null
           ad_platform?: string | null
           advertised_phone_number?: string | null
+          ai_mode_enabled?: boolean | null
           area_in_yards?: string | null
           assigned_to?: string | null
           call_count?: number | null
@@ -1948,7 +2027,7 @@ export type Database = {
           {
             foreignKeyName: "organization_tata_tele_config_organization_id_fkey"
             columns: ["organization_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]
           },
@@ -2785,6 +2864,7 @@ export type Database = {
           features: string[] | null
           hr_manager_id: string | null
           id: string
+          is_approved: boolean | null
           is_available_for_calls: boolean | null
           last_attendance_sync: string | null
           last_seen: string | null
@@ -2845,6 +2925,7 @@ export type Database = {
           features?: string[] | null
           hr_manager_id?: string | null
           id?: string
+          is_approved?: boolean | null
           is_available_for_calls?: boolean | null
           last_attendance_sync?: string | null
           last_seen?: string | null
@@ -2905,6 +2986,7 @@ export type Database = {
           features?: string[] | null
           hr_manager_id?: string | null
           id?: string
+          is_approved?: boolean | null
           is_available_for_calls?: boolean | null
           last_attendance_sync?: string | null
           last_seen?: string | null
@@ -3018,6 +3100,53 @@ export type Database = {
           },
         ]
       }
+      whatsapp_data: {
+        Row: {
+          approved_template_name: string | null
+          created_at: string | null
+          id: string
+          is_chat_added: boolean | null
+          last_message_sent_at: string | null
+          metadata: Json | null
+          organization_id: string | null
+          phone_number: string
+          template_status: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          approved_template_name?: string | null
+          created_at?: string | null
+          id?: string
+          is_chat_added?: boolean | null
+          last_message_sent_at?: string | null
+          metadata?: Json | null
+          organization_id?: string | null
+          phone_number: string
+          template_status?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          approved_template_name?: string | null
+          created_at?: string | null
+          id?: string
+          is_chat_added?: boolean | null
+          last_message_sent_at?: string | null
+          metadata?: Json | null
+          organization_id?: string | null
+          phone_number?: string
+          template_status?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_data_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -3104,6 +3233,7 @@ export type Database = {
         | "accountant"
         | "receptionist"
         | "it"
+        | "trainer"
       task_status: "open" | "closed"
       task_type: "call" | "meeting" | "email"
       unit_release_request_status:
@@ -3316,6 +3446,7 @@ export const Constants = {
         "accountant",
         "receptionist",
         "it",
+        "trainer",
       ],
       task_status: ["open", "closed"],
       task_type: ["call", "meeting", "email"],
