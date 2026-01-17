@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useProfile } from '../hooks/useProfile';
-import { tataTeleAPI } from '../lib/tata-tele-api';
-import { aiCallingAPI } from '../lib/ai-calling-api';
+import { tataTeleAPI, type InitiateCallResponse } from '../lib/tata-tele-api';
+import { aiCallingAPI, type AICallInitiateResponse } from '../lib/ai-calling-api';
 import { useAIMode } from './AIModeToggle';
 import { createCallTimelineEvent } from '../utils/timelineUtils';
 import Swal from 'sweetalert2';
@@ -65,7 +65,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName, assignedAge
         return;
       }
 
-      let result;
+      let result: InitiateCallResponse | AICallInitiateResponse;
 
       if (aiModeEnabled) {
         // Use AI calling - no need to check Tata Tele agents
@@ -106,8 +106,10 @@ export default function ClickToCall({ leadId, phoneNumber, leadName, assignedAge
       }
 
       if (result.success) {
-        const callId = aiModeEnabled ? result.callSid : result.callId;
-        setSuccess(`Call initiated successfully! ${aiModeEnabled ? 'AI agent will handle the call.' : `Call ID: ${callId}`}`);
+        // Type-safe property access based on response type
+        const callId = 'callSid' in result ? result.callSid : ('callId' in result ? result.callId : '');
+        const isAICall = 'callSid' in result;
+        setSuccess(`Call initiated successfully! ${isAICall ? 'AI agent will handle the call.' : `Call ID: ${callId}`}`);
 
         // Create timeline event for the call
         try {
