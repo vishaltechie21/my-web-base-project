@@ -226,7 +226,7 @@ export class FacebookLeadAdsWebhook {
 
       console.log('Facebook webhook verification request:', { mode, token, challenge });
 
-      if (mode === 'subscribe' && token === FacebookLeadAdsWebhook.VERIFY_TOKEN) {
+      if (mode === 'subscribe' && token === this.VERIFY_TOKEN) {
         console.log('✅ Facebook webhook verified successfully!');
         res.status(200).send(challenge);
       } else {
