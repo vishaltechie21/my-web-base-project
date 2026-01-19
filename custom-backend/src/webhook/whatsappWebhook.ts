@@ -43,8 +43,15 @@ export class WhatsAppWebhook {
                             const value = change.value;
 
                             if (value.messages && value.messages.length > 0) {
+                                // Extract contact information if available
+                                const contacts = value.contacts || [];
+                                
                                 for (const message of value.messages) {
-                                    await WhatsAppWebhook.processIncomingMessage(message, value);
+                                    // Find corresponding contact profile if available
+                                    const contact = contacts.find((c: any) => c.wa_id === message.from);
+                                    const senderName = contact?.profile?.name;
+                                    
+                                    await WhatsAppWebhook.processIncomingMessage(message, value, senderName);
                                 }
                             } else if (value.statuses) {
                                 // Handle message status updates (sent, delivered, read)
@@ -68,11 +75,36 @@ export class WhatsAppWebhook {
     /**
      * Process individual incoming message
      */
-    private static async processIncomingMessage(message: any, value: any): Promise<void> {
+    private static async processIncomingMessage(message: any, value: any, senderName?: string): Promise<void> {
         const from = message.from; // Sender phone number
-        const text = message.text?.body;
+        
+        // Extract message content based on type
+        let text: string | undefined;
+        
+        if (message.type === 'text') {
+            text = message.text?.body;
+        } else if (message.type === 'interactive') {
+            const interactive = message.interactive;
+            if (interactive.type === 'button_reply') {
+                text = `[Button Click] ${interactive.button_reply.title} (${interactive.button_reply.id})`;
+            } else if (interactive.type === 'list_reply') {
+                text = `[List Selection] ${interactive.list_reply.title} (${interactive.list_reply.id})`;
+            } else {
+                text = `[Interactive Message] ${interactive.type}`;
+            }
+        } else if (message.type === 'button') {
+            text = `[Button] ${message.button.text}`;
+        } else if (message.type === 'image') {
+            text = `[Image] ${message.image.caption || ''}`;
+        } else {
+            text = `[${message.type} message]`;
+        }
 
-        console.log(`📩 Processing WhatsApp message from ${from}: ${text || '[Non-text message]'}`);
+        console.log(`📩 Processing WhatsApp message from ${from} (${senderName || 'Unknown'}): ${text || '[Empty]'}`);
+        
+        if (text === 'this is a text message') {
+             console.log('⚠️ WARNING: Received standard test message from Meta Developer Console. This is NOT a real user message.');
+        }
 
         // Normalize phone number for searching (Meta numbers in webhooks usually don't have +)
         // We'll search with both the raw number and a partially matched version
