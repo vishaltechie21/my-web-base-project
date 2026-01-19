@@ -87,6 +87,9 @@ const io = new SocketIOServer(server, {
   allowEIO3: true           // Backward compatibility
 });
 
+// Pass Socket.IO instance to WhatsApp Webhook for real-time updates
+WhatsAppWebhook.setSocketIO(io);
+
 // Global monitoring variables
 let errorCount = 0;
 
