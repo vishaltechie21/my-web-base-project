@@ -125,6 +125,9 @@ export class WhatsAppWebhook {
         const lead = leads && leads.length > 0 ? leads[0] : null;
 
         // Prepare metadata for whatsapp_data table
+        // Note: contacts is usually in the value object, not message object
+        const fromName = value.contacts?.[0]?.profile?.name || message.contacts?.[0]?.profile?.name || null;
+        
         const messageMetadata = {
             last_message: text || `[${msgType}]`,
             last_message_type: msgType,
@@ -132,7 +135,7 @@ export class WhatsAppWebhook {
             last_message_id: messageId,
             direction: 'incoming',
             wa_number_id: value.metadata?.phone_number_id,
-            from_name: message.contacts?.[0]?.profile?.name || null
+            from_name: fromName
         };
 
         if (lead) {
@@ -160,7 +163,8 @@ export class WhatsAppWebhook {
                 is_private: false
             };
 
-            await supabase.from('timeline_events').insert(eventData);
+            const { error: timelineError } = await supabase.from('timeline_events').insert(eventData);
+            if (timelineError) console.error('❌ Error inserting timeline event:', timelineError);
 
             // 2. Emit Socket.IO event for real-time UI update
             if (WhatsAppWebhook.io) {
@@ -182,7 +186,7 @@ export class WhatsAppWebhook {
                 .eq('id', lead.id);
 
             // 4. Update whatsapp_data table (including metadata now)
-            await supabase
+            const { error: upsertError } = await supabase
                 .from('whatsapp_data')
                 .upsert({
                     phone_number: from,
@@ -191,13 +195,19 @@ export class WhatsAppWebhook {
                     updated_at: new Date().toISOString(),
                     metadata: messageMetadata
                 }, { onConflict: 'phone_number' });
+            
+            if (upsertError) {
+                console.error('❌ Error upserting whatsapp_data (known lead):', upsertError);
+            } else {
+                console.log('✅ Updated whatsapp_data for known lead');
+            }
 
 
         } else {
             console.log(`⚠️ No lead found for number ${from}. Recording as unknown chat.`);
 
             // Still upsert to whatsapp_data so it shows in the global chat view as "Unknown"
-            await supabase
+            const { error: upsertError } = await supabase
                 .from('whatsapp_data')
                 .upsert({
                     phone_number: from,
@@ -209,14 +219,21 @@ export class WhatsAppWebhook {
                     }
                 }, { onConflict: 'phone_number' });
 
+            if (upsertError) {
+                console.error('❌ Error upserting whatsapp_data (unknown lead):', upsertError);
+            } else {
+                console.log('✅ Updated whatsapp_data for unknown lead');
+            }
+
             if (WhatsAppWebhook.io) {
+                console.log(`⚡ Emitting real-time notification for unknown lead ${from}`);
                 WhatsAppWebhook.io.emit('whatsapp-message-received', {
                     lead_id: `unknown-${from}`,
                     phone_number: from,
                     message: text || `[${msgType} message]`,
                     message_type: msgType,
                     timestamp: new Date().toISOString(),
-                    full_name: `Unknown (${from})`
+                    full_name: fromName || `Unknown (${from})`
                 });
             }
         }
