@@ -13,8 +13,20 @@ import {
   CallRoutingRequest,
   CallRoutingResponse
 } from '../types/callerdesk.js';
+import { DuplicateLeadService } from './duplicateLeadService.js';
+import { LeadValidator } from '../utils/leadUtils.js';
 
 export class CallerDeskService {
+  /** Socket.IO instance for real-time events */
+  private static io: any = null;
+
+  /**
+   * Set Socket.IO instance for emitting real-time events
+   */
+  static setSocketIO(socketIO: any): void {
+    this.io = socketIO;
+    console.log('✅ Socket.IO instance set for CallerDeskService');
+  }
 
   /**
    * Get CallerDesk API base URL
@@ -855,10 +867,52 @@ export class CallerDeskService {
    */
   static async processWebhook(payload: CallerDeskWebhookPayload, organizationId: string): Promise<void> {
     try {
-      const direction = (payload.direction || '').toLowerCase();
-      const isOutbound = direction === 'outbound';
+      console.log('📞 [CallerDeskService] processWebhook Triggered (Version 2.0)');
+      console.log(`🔌 [CallerDeskService] Socket.IO status: ${this.io ? 'Connected ✅' : 'Not Initialized ❌'}`);
 
-      console.log(`📞 [CallerDeskService] Processing CallerDesk ${direction.toUpperCase()} webhook for organization: ${organizationId}`);
+      // Normalize Payload Fields (Handle both PascalCase and snake_case)
+      const rawDirection = (payload.Direction || payload.direction || '').toUpperCase();
+      const callId = payload.CallSid || payload.call_id;
+      const statusRaw = (payload.Status || payload.status || '').toLowerCase();
+
+      // Ensure strings for numbers
+      const sourceNum = payload.SourceNumber ? String(payload.SourceNumber) : payload.from_number;
+      const destNum = payload.DestinationNumber ? String(payload.DestinationNumber) : payload.to_number;
+      const dialWhomNum = payload.DialWhomNumber ? String(payload.DialWhomNumber) : (payload.dial_whom_number || payload.agent_number);
+
+      const recordingUrl = payload.CallRecordingUrl || payload.recording_url;
+      const durationVal = payload.CallDuration || payload.duration;
+      const startTimeVal = payload.StartTime || payload.start_time;
+      const endTimeVal = payload.EndTime || payload.end_time;
+
+      // Determine call type based on Direction field as per user rules:
+      // IVR -> INBOUND
+      // WEBOBD -> OUTBOUND
+      let callType: 'inbound' | 'outbound';
+      let customerPhone: string | null = null;
+      let agentPhoneToMatch: string | null = null;
+
+      // Official Mapping Logic
+      if (rawDirection === 'IVR' || rawDirection === 'INBOUND') {
+        callType = 'inbound';
+        customerPhone = sourceNum || null; // Customer calls in
+        agentPhoneToMatch = dialWhomNum || null;
+      } else if (rawDirection === 'WEBOBD') {
+        callType = 'outbound';
+        // Observed for WEBOBD: SourceNumber is Lead (Customer), DialWhom/Dest is Agent
+        customerPhone = sourceNum || null;
+        agentPhoneToMatch = dialWhomNum || destNum || null;
+      } else {
+        // Default to outbound fallback for other directions (e.g., 'OUTBOUND')
+        callType = 'outbound';
+        customerPhone = destNum || null;
+        agentPhoneToMatch = dialWhomNum || sourceNum || null;
+      }
+
+      const isOutbound = callType === 'outbound';
+
+      console.log(`📞 [CallerDeskService] Processing CallerDesk ${callType.toUpperCase()} webhook (Direction: ${rawDirection}) for organization: ${organizationId}`);
+      console.log(`ℹ️ [CallerDeskService] Mapped Phones - Customer: ${customerPhone}, AgentMatch: ${agentPhoneToMatch}, Source: ${sourceNum}, Dest: ${destNum}`);
 
       if (isOutbound) {
         console.log('📤 [CallerDeskService] OUTBOUND WEBHOOK PAYLOAD:', JSON.stringify(payload, null, 2));
@@ -867,48 +921,45 @@ export class CallerDeskService {
       }
 
       // Validate required fields
-      if (!payload.call_id) {
-        console.error('❌ [CallerDeskService] Missing call_id in webhook payload');
+      if (!callId) {
+        console.error('❌ [CallerDeskService] Missing call_id (or CallSid) in webhook payload');
         throw new Error('Missing call_id in webhook payload');
       }
 
-      if (!direction || !['inbound', 'outbound'].includes(direction)) {
-        console.warn(`⚠️ [CallerDeskService] Invalid or missing direction in webhook payload: ${payload.direction}. Defaulting to 'outbound' if not specified.`);
-        // Don't throw, try to proceed if we have a call_id
+      if (!['IVR', 'WEBOBD', 'INBOUND', 'OUTBOUND'].includes(rawDirection)) {
+        console.warn(`⚠️ [CallerDeskService] Unknown direction in payload: ${rawDirection}. Classified as ${callType}.`);
       }
 
-      // Determine call type
-      const callType = direction === 'inbound' ? 'inbound' : 'outbound';
-
-      // Determine call status with better mapping
+      // Determine call status
       let callStatus: CallLog['call_status'] = 'initiated';
-      const statusLower = (payload.status || '').toLowerCase();
 
-      if (statusLower === 'answered' || payload.answer_time) {
-        callStatus = 'answered';
-      } else if (statusLower === 'completed' || statusLower === 'ended' || payload.end_time) {
-        callStatus = 'completed';
-      } else if (statusLower === 'no_answer' || statusLower === 'no-answer') {
-        callStatus = 'no_answer';
-      } else if (statusLower === 'busy') {
-        callStatus = 'busy';
-      } else if (statusLower === 'failed' || statusLower === 'failure') {
-        callStatus = 'failed';
-      } else if (statusLower === 'missed') {
+      if (statusRaw.includes('cancel') || statusRaw === 'cancel-agent') {
         callStatus = 'missed';
-      } else if (statusLower === 'ringing' || statusLower === 'ring') {
+      } else if (statusRaw === 'answered' || payload.answer_time) {
+        callStatus = 'answered';
+      } else if (statusRaw === 'completed' || statusRaw === 'ended' || endTimeVal) {
+        callStatus = 'completed';
+      } else if (statusRaw === 'no_answer' || statusRaw === 'no-answer') {
+        callStatus = 'no_answer';
+      } else if (statusRaw === 'busy') {
+        callStatus = 'busy';
+      } else if (statusRaw === 'failed' || statusRaw === 'failure') {
+        callStatus = 'failed';
+      } else if (statusRaw === 'missed') {
+        callStatus = 'missed';
+      } else if (statusRaw === 'ringing' || statusRaw === 'ring') {
         callStatus = 'ringing';
-      } else if (statusLower === 'initiated' || statusLower === 'initiate' || statusLower === 'originate' || statusLower === 'dialing') {
+      } else if (statusRaw.includes('initiat') || statusRaw.includes('dial')) {
         callStatus = 'initiated';
       }
 
-      console.log(`📊 [CallerDeskService] Parsed webhook: type=${callType}, status=${callStatus}, call_id=${payload.call_id}`);
+      console.log(`📊 [CallerDeskService] Parsed webhook: type=${callType}, status=${callStatus}, call_id=${callId}`);
 
       // Find existing call log or create new one
       const { data: existingCall, error: findError } = await supabase
         .from('call_logs')
         .select('*')
-        .eq('smartflo_call_id', payload.call_id)
+        .eq('smartflo_call_id', callId)
         .eq('calling_platform', 'callerdesk')
         .eq('organization_id', organizationId)
         .maybeSingle();
@@ -919,65 +970,227 @@ export class CallerDeskService {
       }
 
       // Parse duration safely
-      const callDuration = typeof payload.duration === 'number' ? payload.duration :
-        (typeof payload.duration === 'string' ? parseInt(payload.duration, 10) : 0) || 0;
+      const callDuration = typeof durationVal === 'number' ? durationVal :
+        (typeof durationVal === 'string' ? parseInt(durationVal, 10) : 0) || 0;
 
       // Parse timestamps safely
       const parseTimestamp = (timestamp: string | null | undefined): string | null => {
         if (!timestamp) return null;
         try {
           const date = new Date(timestamp);
-          if (isNaN(date.getTime())) {
-            console.warn('⚠️ [CallerDeskService] Invalid timestamp format:', timestamp);
-            return null;
-          }
+          if (isNaN(date.getTime())) return null;
           return date.toISOString();
         } catch (e) {
-          console.warn('⚠️ [CallerDeskService] Error parsing timestamp:', timestamp, e);
           return null;
         }
       };
 
       // Try to find agent by phone number if agent_id is not provided
       let agentId = payload.agent_id || null;
-      if (!agentId && payload.agent_number) {
-        const { data: agentData } = await supabase
-          .from('users')
-          .select('id')
-          .eq('phone', payload.agent_number)
-          .eq('organization_id', organizationId)
-          .eq('role', 'agent')
-          .maybeSingle();
 
-        if (agentData) {
-          agentId = agentData.id;
-          console.log(`👤 [CallerDeskService] Found agent by phone number: ${agentId}`);
+      if (!agentId && agentPhoneToMatch) {
+        console.log(`🔍 [CallerDeskService] Attempting to resolve matching agent for phone: ${agentPhoneToMatch}`);
+
+        // Normalize to last 10 digits for better matching
+        const cleanInput = agentPhoneToMatch.replace(/\D/g, '').slice(-10);
+
+        if (cleanInput.length >= 10) {
+          const { data: agents } = await supabase
+            .from('users')
+            .select('id, name, phone')
+            .eq('organization_id', organizationId)
+            .eq('role', 'agent')
+            .not('phone', 'is', null);
+
+          if (agents) {
+            const matchedAgent = agents.find(a => {
+              const p = (a.phone || '').replace(/\D/g, '').slice(-10);
+              return p === cleanInput;
+            });
+
+            if (matchedAgent) {
+              agentId = matchedAgent.id;
+              console.log(`✅ [CallerDeskService] Resolved agent: ${matchedAgent.name} (${matchedAgent.id})`);
+            } else {
+              console.log(`⚠️ [CallerDeskService] No matching agent found for phone ending in ${cleanInput}`);
+            }
+          }
         }
       }
 
+      // Determine lead_id logic
+      let leadId: string | null = null;
+
+      // If we have an existing call log, start with its lead_id
+      if (existingCall?.lead_id) {
+        leadId = existingCall.lead_id;
+      }
+
+      // If no lead_id yet, try to find one based on phone numbers
+      if (!leadId) {
+        // customerPhone is already determined at the top based on Call Type/Direction rules
+
+
+        if (customerPhone) {
+          const cleanCustomerPhone = customerPhone.replace(/\D/g, '').slice(-10);
+          if (cleanCustomerPhone.length >= 10) {
+            // Search for existing lead
+            // Note: We use ilike for loose matching on end of string if possible, or just exact match on strict fields
+            // But since phone numbers are messy, let's fetch potentail matches and filter in JS or use a broad text search
+            // Using 'ilike' with % is strictly for text columns.
+
+            const { data: leads } = await supabase
+              .from('leads')
+              .select('id, full_name, phone, mobile')
+              .eq('organization_id', organizationId)
+              .or(`phone.ilike.%${cleanCustomerPhone},mobile.ilike.%${cleanCustomerPhone}`)
+              .limit(1);
+
+            if (leads && leads.length > 0) {
+              leadId = leads[0]!.id; // Fix 'object possibly undefined' lint
+              console.log(`✅ [CallerDeskService] Found existing lead for phone ${cleanCustomerPhone}: ${leads[0]!.id}`);
+            } else if (callType === 'inbound') {
+              // Direct creation if not found (Skip complex duplicate check to ensure creation)
+              // We already checked for existing lead above using flexible matching
+
+              const shouldCreate = true;
+
+              if (shouldCreate) {
+                // Create new lead
+                console.log(`📝 [CallerDeskService] Creating new lead for inbound call from ${cleanCustomerPhone}`);
+
+                // callStatus is like 'answered', 'missed', etc. Capitalize for sub_source
+
+                const subSource = callStatus ? (callStatus.charAt(0).toUpperCase() + callStatus.slice(1)) : 'CallerDesk';
+
+                const newLeadId = `cd_inbound_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
+
+                const { data: newLead, error: leadError } = await supabase
+                  .from('leads')
+                  .insert({
+                    id: newLeadId,
+                    organization_id: organizationId,
+                    phone: customerPhone,
+                    mobile: cleanCustomerPhone,
+                    first_name: 'Unknown',
+                    last_name: 'Caller',
+                    full_name: 'Unknown Caller',
+                    lead_source: 'Inbound Call',
+                    status: 'Contacted', // They called us, so it's a contact
+                    description: `Inbound ${callStatus} call via CallerDesk / ${subSource}`,
+                    assigned_to: agentId
+                  })
+                  .select('id, full_name')
+                  .single();
+
+                if (newLead) {
+                  leadId = newLead.id;
+                  console.log(`✅ [CallerDeskService] Created new lead: ${newLead.id}`);
+
+                  // Direct insert timeline event for now
+                  await supabase.from('timeline_events').insert({
+                    lead_id: newLead.id,
+                    event_type: 'call',
+                    event_subtype: 'inbound_call',
+                    title: 'Lead Created from Inbound Call',
+                    description: `New lead created from inbound CallerDesk call (${callStatus}).`,
+                    metadata: {
+                      created_via: 'callerdesk_inbound_call',
+                      call_id: callId,
+                      caller_number: customerPhone || cleanCustomerPhone
+                    },
+                    priority: 'normal',
+                    agent_id: agentId || organizationId,
+                    organization_id: organizationId,
+                    event_date: new Date().toISOString()
+                  });
+                } else if (leadError) {
+                  console.error('❌ [CallerDeskService] Failed to create new lead:', leadError);
+                }
+              }
+            }
+          }
+        }
+      }
+
+      // --- CRITICAL FIX: Ensure Inbound Lead Assignment ---
+      if (callType === 'inbound' && leadId && agentId) {
+        // Force assignment to the agent answering the call
+        const { error: assignError } = await supabase
+          .from('leads')
+          .update({ assigned_to: agentId })
+          .eq('id', leadId);
+
+        if (assignError) {
+          console.error(`❌ [CallerDeskService] Failed to assign lead ${leadId} to agent ${agentId}:`, assignError);
+        } else {
+          console.log(`✅ [CallerDeskService] Ensured lead ${leadId} is assigned to agent ${agentId}`);
+        }
+      }
+      // ----------------------------------------------------
+
+      // --- REAL-TIME POPUP TRIGGER ---
+      // Trigger popup immediately after resolving Lead and Agent, before DB writes to minimize delay
+      // This ensures popups trigger for both Inbound (New Log) and Outbound (Existing Log) calls
+      const hadConversation = (callStatus === 'answered' || callStatus === 'completed') && (callDuration > 0);
+
+      // Check for strict Agent Answer in hangup_cause (e.g. "ANSWER(16-Agent)")
+      const hangupCauseAgentAnswer = payload.hangup_cause?.includes('ANSWER(16-Agent)') || false;
+
+      // Use Boolean() to be explicit. Check > 5 to avoid short garbage strings.
+      const legAPicked = Boolean(payload.LegA_Picked_time && String(payload.LegA_Picked_time).length > 5);
+
+      if (legAPicked || hangupCauseAgentAnswer) {
+        console.log(`ℹ️ [CallerDeskService] Agent Answer detected (LegA: ${legAPicked}, Hangup: ${hangupCauseAgentAnswer}) - Will trigger popup.`);
+      }
+
+      if ((hadConversation || legAPicked || hangupCauseAgentAnswer) && leadId && agentId && this.io) {
+        console.log(`📡 [CallerDeskService] Emitting call-completed event for lead ${leadId}, agent ${agentId} (Real-time)`);
+
+        this.io.emit('call-completed', {
+          leadId,
+          agentId,
+          organizationId,
+          callId: callId,
+          callStatus,
+          callDuration: callDuration,
+          recordingUrl: recordingUrl || null,
+          timestamp: new Date().toISOString()
+        });
+      }
+      // -------------------------------
+
       const callLogData = {
         organization_id: organizationId,
-        smartflo_call_id: payload.call_id,
+        smartflo_call_id: callId,
         calling_platform: 'callerdesk',
         call_type: callType,
-        caller_number: payload.from_number || null,
-        called_number: payload.to_number || null,
+        caller_number: sourceNum || null,
+        called_number: destNum || null,
         call_status: callStatus,
         call_duration: callDuration,
-        call_start_time: parseTimestamp(payload.start_time),
-        call_end_time: parseTimestamp(payload.end_time),
-        recording_url: payload.recording_url || null, // Ensure recording_url is captured
+        call_start_time: parseTimestamp(startTimeVal),
+        call_end_time: parseTimestamp(endTimeVal),
+        recording_url: recordingUrl || null,
         agent_id: agentId,
-        // Append new event to notes rather than overwriting if possible, or just overwrite for now
-        notes: payload.event_type ? `Last Event: ${payload.event_type}` : null
+        lead_id: leadId,
+        notes: payload.event_type ? `Last Event: ${payload.event_type}` : null,
+        webhook_metadata: payload
       };
 
       if (existingCall) {
         // Update existing call log
         console.log(`🔄 [CallerDeskService] Updating existing call log: ${existingCall.id}`);
 
-        // Only update agent_id if we found one and it wasn't set before (or if we want to overwrite)
-        // For outbound, we likely know the agent from initiation
+        // The socket emission logic was moved up to ensure it triggers for both new and existing calls,
+        // and to minimize delay for real-time popups.
+        // The `hadConversation` and `legAPicked` variables are already defined globally above.
+
+        // This block previously contained the socket emission logic.
+        // It is now removed as the logic has been moved to a higher scope.
+        // The `if (!this.io)` and `else if (!hadConversation)` checks are also removed
+        // as they are part of the moved emission logic.
+
         if (existingCall.agent_id && !agentId) {
           delete (callLogData as any).agent_id; // Don't nullify existing agent_id
         }

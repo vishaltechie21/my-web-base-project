@@ -28,21 +28,37 @@ export interface CallerDeskCall {
 }
 
 export interface CallerDeskWebhookPayload {
-  call_id: string;
-  from_number: string;
-  to_number: string;
-  start_time: string;
-  answer_time: string | null;
-  end_time: string | null;
-  duration: number;
-  status: string;
-  direction: 'inbound' | 'outbound';
-  agent_id: string | null;
-  agent_name: string | null;
-  agent_number: string | null;
-  recording_url: string | null;
-  event_type: string;
+  // Standardized fields (can be mapped from below)
+  call_id?: string;
+  from_number?: string;
+  to_number?: string;
+  start_time?: string;
+  answer_time?: string | null;
+  end_time?: string | null;
+  duration?: number | string;
+  status?: string;
+  direction?: string;
+  agent_id?: string | null;
+  agent_name?: string | null;
+  agent_number?: string | null;
+  recording_url?: string | null;
+  event_type?: string;
   dial_whom_number?: string | undefined;
+
+  // Official PascalCase fields from Doc
+  CallSid?: string;
+  SourceNumber?: string;
+  DestinationNumber?: string;
+  DialWhomNumber?: string;
+  Direction?: string;
+  Status?: string;
+  CallDuration?: number | string;
+  StartTime?: string;
+  EndTime?: string;
+  CallRecordingUrl?: string;
+  receiver_name?: string;
+  LegA_Picked_time?: string;
+  hangup_cause?: string;
 }
 
 export interface CallInitiationRequest {
