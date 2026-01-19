@@ -87,9 +87,6 @@ const io = new SocketIOServer(server, {
   allowEIO3: true           // Backward compatibility
 });
 
-// Pass Socket.IO instance to WhatsApp Webhook for real-time updates
-WhatsAppWebhook.setSocketIO(io);
-
 // Global monitoring variables
 let errorCount = 0;
 
@@ -524,8 +521,6 @@ server.listen(SERVER_CONFIG.PORT, () => {
   // Initialize TataTeleService with Socket.IO for real-time call events
   TataTeleService.setSocketIO(io);
 
-  // Initialize WhatsAppWebhook with Socket.IO for real-time messaging
-  WhatsAppWebhook.setSocketIO(io);
 
 
   // Start quotation expiry scheduled check
