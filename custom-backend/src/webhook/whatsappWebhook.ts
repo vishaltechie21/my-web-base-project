@@ -28,11 +28,19 @@ export class WhatsAppWebhook {
      */
     static async handleWebhook(req: Request, res: Response): Promise<void> {
         try {
+            console.log('🔥 RAW WEBHOOK HIT (Before Body Parse check):', req.method, req.originalUrl);
             const body = req.body;
 
             console.log('=== WHATSAPP WEBHOOK RECEIVED ===');
             console.log('Timestamp:', new Date().toISOString());
             console.log('Body:', JSON.stringify(body, null, 2));
+
+            // Immediate validation of expected structure
+            if (!body || typeof body !== 'object') {
+                console.log('⚠️ Warning: Received empty or invalid body');
+                res.status(200).send('EVENT_RECEIVED');
+                return;
+            }
 
             if (body.object === 'whatsapp_business_account') {
                 for (const entry of body.entry) {
