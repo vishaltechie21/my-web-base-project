@@ -1,7 +1,17 @@
 import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
+import { Server } from 'socket.io';
 
 export class WhatsAppWebhook {
+    private static io: Server | null = null;
+
+    /**
+     * Set Socket.IO instance
+     */
+    static setSocketIO(io: Server) {
+        this.io = io;
+    }
+
     /**
      * Webhook verification (GET /webhook/whatsapp)
      */
@@ -152,6 +162,19 @@ export class WhatsAppWebhook {
                     .from('leads')
                     .update({ updated_at: new Date().toISOString() })
                     .eq('id', lead.id);
+
+                // Emit socket event for real-time updates
+                if (WhatsAppWebhook.io) {
+                    console.log('📡 Emitting whatsapp-message-received event');
+                    WhatsAppWebhook.io.emit('whatsapp-message-received', {
+                        lead_id: lead.id,
+                        full_name: lead.full_name,
+                        phone_number: from,
+                        message: text || `[${message.type}]`,
+                        timestamp: new Date().toISOString(),
+                        organization_id: lead.organization_id
+                    });
+                }
             }
         } else {
             console.log(`⚠️ No lead found for number ${from}.`);

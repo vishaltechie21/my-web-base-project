@@ -521,6 +521,9 @@ server.listen(SERVER_CONFIG.PORT, () => {
   // Initialize TataTeleService with Socket.IO for real-time call events
   TataTeleService.setSocketIO(io);
 
+  // Initialize WhatsAppWebhook with Socket.IO
+  WhatsAppWebhook.setSocketIO(io);
+
 
 
   // Start quotation expiry scheduled check
