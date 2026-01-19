@@ -57,7 +57,7 @@ export class WhatsAppController {
 
         const lead = leads && leads.length > 0 ? leads[0] : null;
 
-        const { error: dbError } = await supabase
+        const { data: waData, error: dbError } = await supabase
           .from('whatsapp_data')
           .upsert({
             phone_number: validatedPhoneNumber,
@@ -71,12 +71,32 @@ export class WhatsAppController {
               direction: 'outgoing',
               message_id: response.messages[0]?.id
             }
-          }, { onConflict: 'phone_number' });
+          }, { onConflict: 'phone_number' })
+          .select()
+          .single();
 
         if (dbError) {
           console.error('⚠️ Failed to save WhatsApp data to DB:', dbError);
         } else {
           console.log('📝 Saved WhatsApp data to DB');
+          
+          // Save to whatsapp_messages
+          if (waData?.id) {
+             await supabase.from('whatsapp_messages').insert({
+                 whatsapp_data_id: waData.id,
+                 organization_id: lead?.organization_id,
+                 lead_id: lead?.id,
+                 phone_number: validatedPhoneNumber,
+                 message: message,
+                 direction: 'outgoing',
+                 status: 'sent',
+                 message_type: 'text',
+                 metadata: {
+                     message_id: response.messages[0]?.id
+                 }
+             });
+             console.log('📝 Saved full message to whatsapp_messages');
+          }
         }
 
         // 2. Log to timeline if lead found
@@ -178,7 +198,7 @@ export class WhatsAppController {
 
         const lead = leads && leads.length > 0 ? leads[0] : null;
 
-        const { error: dbError } = await supabase
+        const { data: waData, error: dbError } = await supabase
           .from('whatsapp_data')
           .upsert({
             phone_number: validatedPhoneNumber,
@@ -195,12 +215,34 @@ export class WhatsAppController {
               message_id: response.messages[0]?.id,
               template_params: templateParams
             }
-          }, { onConflict: 'phone_number' });
+          }, { onConflict: 'phone_number' })
+          .select()
+          .single();
 
         if (dbError) {
           console.error('⚠️ Failed to save WhatsApp template data to DB:', dbError);
         } else {
           console.log('📝 Saved WhatsApp template data to DB');
+          
+          // Save to whatsapp_messages
+          if (waData?.id) {
+             await supabase.from('whatsapp_messages').insert({
+                 whatsapp_data_id: waData.id,
+                 organization_id: lead?.organization_id,
+                 lead_id: lead?.id,
+                 phone_number: validatedPhoneNumber,
+                 message: `Template: ${templateName}`,
+                 direction: 'outgoing',
+                 status: 'sent',
+                 message_type: 'template',
+                 metadata: {
+                     message_id: response.messages[0]?.id,
+                     template_name: templateName,
+                     template_params: templateParams
+                 }
+             });
+             console.log('📝 Saved full template message to whatsapp_messages');
+          }
         }
 
         // 2. Log to timeline if lead found

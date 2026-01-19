@@ -104,8 +104,9 @@ export class WhatsAppWebhook {
         const lead = leads && leads.length > 0 ? leads[0] : null;
 
         // Save/Update conversation in whatsapp_data
+        let whatsappDataId: string | null = null;
         try {
-            await supabase
+            const { data: waData, error: waError } = await supabase
                 .from('whatsapp_data')
                 .upsert({
                     phone_number: from, // Raw number from webhook (usually includes country code without +)
@@ -119,10 +120,36 @@ export class WhatsAppWebhook {
                         message_id: message.id,
                         sender_name: message.from // or profile name if available
                     }
-                }, { onConflict: 'phone_number' });
+                }, { onConflict: 'phone_number' })
+                .select()
+                .single();
+            
+             if (waError) throw waError;
+             whatsappDataId = waData?.id;
              console.log('📝 Updated whatsapp_data for incoming message');
+             
+             // Save to whatsapp_messages table
+             if (whatsappDataId) {
+                 await supabase.from('whatsapp_messages').insert({
+                     whatsapp_data_id: whatsappDataId,
+                     organization_id: lead?.organization_id,
+                     lead_id: lead?.id,
+                     phone_number: from,
+                     message: text || `[${message.type}]`,
+                     direction: 'incoming',
+                     status: 'delivered',
+                     message_type: message.type,
+                     metadata: {
+                         message_id: message.id,
+                         timestamp: message.timestamp,
+                         raw_message: message
+                     }
+                 });
+                 console.log('📝 Saved full message to whatsapp_messages');
+             }
+
         } catch (dbError) {
-             console.error('⚠️ Failed to update whatsapp_data:', dbError);
+             console.error('⚠️ Failed to update whatsapp_data or whatsapp_messages:', dbError);
         }
 
         if (lead) {

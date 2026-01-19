@@ -169,22 +169,55 @@ export default function WhatsAppConversations() {
       if (!selectedLead) return;
       setFetchingHistory(true);
       try {
-        const events = await timelineService.getLeadTimelineEvents(selectedLead.lead_id);
-        const history: Message[] = events
-          .filter((e: any) => {
-            const meta = e.metadata as any;
-            return meta?.platform === 'whatsapp' || e.title?.toLowerCase().includes('whatsapp');
-          })
-          .map((e: any) => ({
-            id: e.id,
-            sender: (e.event_subtype === 'email_received' || e.event_subtype === 'whatsapp_received' || e.title?.toLowerCase().includes('received') ? 'lead' : 'agent') as 'lead' | 'agent',
-            message: ((e.metadata as any)?.message_content as string) || e.description || '',
-            timestamp: new Date(e.event_date || Date.now()).toLocaleString([], {
+        let messages: any[] = [];
+        let usedNewTable = false;
+
+        // 1. Try fetching from whatsapp_messages table first
+        try {
+          const { data, error } = await supabase
+            .from('whatsapp_messages')
+            .select('*')
+            .eq('phone_number', selectedLead.phoneNumber)
+            .order('created_at', { ascending: true });
+
+          if (!error && data && data.length > 0) {
+            messages = data;
+            usedNewTable = true;
+          }
+        } catch (e) {
+          // Ignore error (table might not exist)
+        }
+
+        if (usedNewTable) {
+           const history: Message[] = messages.map((m: any) => ({
+            id: m.id,
+            sender: m.direction === 'incoming' ? 'lead' : 'agent',
+            message: m.message || '',
+            timestamp: new Date(m.created_at).toLocaleString([], {
               month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
             }),
-            type: 'text'
-          }));
-        setChatHistory(history);
+            type: m.message_type || 'text'
+           }));
+           setChatHistory(history);
+        } else {
+          // 2. Fallback to timeline events
+          const events = await timelineService.getLeadTimelineEvents(selectedLead.lead_id);
+          const history: Message[] = events
+            .filter((e: any) => {
+              const meta = e.metadata as any;
+              return meta?.platform === 'whatsapp' || e.title?.toLowerCase().includes('whatsapp');
+            })
+            .map((e: any) => ({
+              id: e.id,
+              sender: (e.event_subtype === 'email_received' || e.event_subtype === 'whatsapp_received' || e.title?.toLowerCase().includes('received') ? 'lead' : 'agent') as 'lead' | 'agent',
+              message: ((e.metadata as any)?.message_content as string) || e.description || '',
+              timestamp: new Date(e.event_date || Date.now()).toLocaleString([], {
+                month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
+              }),
+              type: 'text'
+            }));
+          setChatHistory(history);
+        }
 
         // Reset unread for this lead
         setConversations(prev => prev.map(c =>
