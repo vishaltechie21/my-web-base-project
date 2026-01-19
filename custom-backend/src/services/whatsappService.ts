@@ -81,12 +81,16 @@ export class WhatsAppService {
   validatePhoneNumber(phoneNumber: string, countryCode?: string): string {
     // Remove all non-digit characters except +
     let cleaned = phoneNumber.replace(/[^\d+]/g, '');
+    const code = countryCode || this.defaultCountryCode;
 
-    // If it starts with +, keep it, otherwise add country code
+    // If it starts with +, keep it
     if (!cleaned.startsWith('+')) {
-      // Use provided country code or default
-      const code = countryCode || this.defaultCountryCode;
-      cleaned = '+' + code + cleaned;
+      // Check if it already starts with the country code (to avoid double country code like 9191...)
+      if (cleaned.startsWith(code)) {
+         cleaned = '+' + cleaned;
+      } else {
+         cleaned = '+' + code + cleaned;
+      }
     }
 
     // Remove + for WhatsApp API (it expects just the number)
