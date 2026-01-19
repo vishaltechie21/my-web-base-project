@@ -2,7 +2,6 @@ import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
 
 export class WhatsAppWebhook {
-
     /**
      * Webhook verification (GET /webhook/whatsapp)
      */
@@ -18,17 +17,8 @@ export class WhatsAppWebhook {
         if (mode === 'subscribe' && token === VERIFY_TOKEN) {
             console.log('✅ WhatsApp webhook verified successfully!');
             res.status(200).send(challenge);
-        } else if (!mode) {
-            // Provide feedback for manual browser hits
-            res.status(200).json({
-                status: 'operational',
-                message: 'WhatsApp Webhook Endpoint is active.',
-                verified: !!token && token === VERIFY_TOKEN,
-                token_match: token ? (token === VERIFY_TOKEN ? 'YES' : 'NO') : 'MISSING',
-                instructions: 'To verify in Meta, use this URL and the correct Verify Token.'
-            });
         } else {
-            console.log('❌ WhatsApp webhook verification failed: Token mismatch', { received: token, expected: VERIFY_TOKEN });
+            console.log('❌ WhatsApp webhook verification failed');
             res.sendStatus(403);
         }
     }
@@ -42,157 +32,112 @@ export class WhatsAppWebhook {
 
             console.log('=== WHATSAPP WEBHOOK RECEIVED ===');
             console.log('Timestamp:', new Date().toISOString());
-            console.log('Full Body Payload:', JSON.stringify(body, null, 2));
+            console.log('Body:', JSON.stringify(body, null, 2));
 
-            // Support various Meta payload structures
-            const isWhatsApp = body.object === 'whatsapp_business_account' || body.object === 'whatsapp';
-            const isDirectTest = body.field === 'messages' && body.value;
-
-            if (isWhatsApp) {
+            if (body.object === 'whatsapp_business_account') {
                 for (const entry of body.entry) {
+                    console.log(`📝 Processing WABA entry: ${entry.id}`);
                     for (const change of entry.changes) {
+                        console.log(`🔄 Processing change field: ${change.field}`);
                         if (change.field === 'messages') {
-                            await WhatsAppWebhook.handleMessageChange(change.value);
+                            const value = change.value;
+
+                            if (value.messages && value.messages.length > 0) {
+                                for (const message of value.messages) {
+                                    await this.processIncomingMessage(message, value);
+                                }
+                            } else if (value.statuses) {
+                                // Handle message status updates (sent, delivered, read)
+                                console.log('📊 Received WhatsApp message status update');
+                            }
                         }
                     }
                 }
-            } else if (isDirectTest) {
-                console.log('🧪 Detected direct field test payload');
-                await WhatsAppWebhook.handleMessageChange(body.value);
             }
 
             res.status(200).send('EVENT_RECEIVED');
         } catch (error) {
             console.error('💥 WhatsApp Webhook error:', error);
-            res.status(200).send('EVENT_RECEIVED');
+            res.status(500).json({
+                error: 'Internal server error',
+                message: error instanceof Error ? error.message : 'Unknown error'
+            });
         }
-    }
-
-    private static async handleMessageChange(value: any): Promise<void> {
-        if (value.messages && value.messages.length > 0) {
-            for (const message of value.messages) {
-                await WhatsAppWebhook.processIncomingMessage(message, value);
-            }
-        }
-        // Note: Status updates (sent, delivered, read) are ignored for now to keep it simple.
-        // If needed, we can listen to value.statuses and update timeline_events.
     }
 
     /**
      * Process individual incoming message
      */
     private static async processIncomingMessage(message: any, value: any): Promise<void> {
-        const from = message.from;
+        const from = message.from; // Sender phone number
         const text = message.text?.body;
-        const msgType = message.type;
-        const timestamp = message.timestamp;
-        const messageId = message.id;
 
-        console.log(`📩 Processing WhatsApp message from ${from}: ${text || `[${msgType} message]`}`);
+        console.log(`📩 Processing WhatsApp message from ${from}: ${text || '[Non-text message]'}`);
 
-        // Normalize phone number: prioritize matching by last 10 digits
-        const last10 = from.replace(/\D/g, '').slice(-10);
+        // Normalize phone number for searching (Meta numbers in webhooks usually don't have +)
+        // We'll search with both the raw number and a partially matched version
+        const normalizedPhone = from;
 
-        console.log(`🔍 Searching for lead with phone matching last 10 digits: ${last10}`);
+        console.log(`🔍 Searching for lead with phone matching: ${normalizedPhone}`);
 
         // Try to find the lead in the system
         const { data: leads, error: findError } = await supabase
             .from('leads')
             .select('id, organization_id, assigned_to, full_name')
-            .or(`phone.ilike.%${last10}%,mobile.ilike.%${last10}%`)
+            .or(`phone.ilike.%${normalizedPhone}%,mobile.ilike.%${normalizedPhone}%`)
             .limit(1);
 
-        if (findError) console.error('❌ Error searching for lead:', findError);
+        if (findError) {
+            console.error('❌ Error searching for lead:', findError);
+        }
 
         const lead = leads && leads.length > 0 ? leads[0] : null;
-
-        // Prepare metadata for whatsapp_data table
-        // Note: contacts is usually in the value object, not message object
-        const fromName = value.contacts?.[0]?.profile?.name || message.contacts?.[0]?.profile?.name || null;
-        
-        const messageMetadata = {
-            last_message: text || `[${msgType}]`,
-            last_message_type: msgType,
-            last_message_at: new Date().toISOString(),
-            last_message_id: messageId,
-            direction: 'incoming',
-            wa_number_id: value.metadata?.phone_number_id,
-            from_name: fromName
-        };
 
         if (lead) {
             console.log(`✅ Found lead for message: ${lead.full_name} (${lead.id})`);
 
-            // 1. Log as timeline event
-            const eventData = {
-                lead_id: lead.id,
-                organization_id: lead.organization_id,
-                agent_id: lead.assigned_to || lead.organization_id, // Fallback to org id if no agent
-                event_type: 'whatsapp',
-                event_subtype: 'whatsapp_received',
-                title: 'WhatsApp Message Received',
-                description: text || `Received a ${msgType} message on WhatsApp`,
-                metadata: {
-                    platform: 'whatsapp',
-                    phone_number: from,
-                    message_id: messageId,
-                    timestamp: timestamp,
-                    type: msgType,
-                    raw_message: message
-                },
-                event_date: new Date().toISOString(),
-                priority: 'normal',
-                is_private: false
-            };
-
-            const { error: timelineError } = await supabase.from('timeline_events').insert(eventData);
-            if (timelineError) console.error('❌ Error inserting timeline event:', timelineError);
-
-            // 2. Update lead's updated_at timestamp
-            await supabase
-                .from('leads')
-                .update({ updated_at: new Date().toISOString() })
-                .eq('id', lead.id);
-
-            // 3. Update whatsapp_data table (including metadata now)
-            const { error: upsertError } = await supabase
-                .from('whatsapp_data')
-                .upsert({
-                    phone_number: from,
-                    is_chat_added: true,
+            // Log as timeline event
+            const { error: timelineError } = await supabase
+                .from('timeline_events')
+                .insert({
+                    lead_id: lead.id,
                     organization_id: lead.organization_id,
-                    updated_at: new Date().toISOString(),
-                    metadata: messageMetadata
-                }, { onConflict: 'phone_number' });
-            
-            if (upsertError) {
-                console.error('❌ Error upserting whatsapp_data (known lead):', upsertError);
-            } else {
-                console.log('✅ Updated whatsapp_data for known lead');
-            }
-
-
-        } else {
-            console.log(`⚠️ No lead found for number ${from}. Recording as unknown chat.`);
-
-            // Still upsert to whatsapp_data so it shows in the global chat view as "Unknown"
-            const { error: upsertError } = await supabase
-                .from('whatsapp_data')
-                .upsert({
-                    phone_number: from,
-                    is_chat_added: true,
-                    updated_at: new Date().toISOString(),
+                    agent_id: lead.assigned_to || lead.organization_id, // Fallback to org id if no agent
+                    event_type: 'email',
+                    event_subtype: 'email_received',
+                    title: 'WhatsApp Message Received',
+                    description: text || `Received a ${message.type} message on WhatsApp`,
                     metadata: {
-                        ...messageMetadata,
-                        is_unknown: true
-                    }
-                }, { onConflict: 'phone_number' });
+                        platform: 'whatsapp',
+                        phone_number: from,
+                        message_id: message.id,
+                        timestamp: message.timestamp,
+                        type: message.type,
+                        raw_message: message
+                    },
+                    event_date: new Date().toISOString(),
+                    priority: 'normal',
+                    is_private: false
+                });
 
-            if (upsertError) {
-                console.error('❌ Error upserting whatsapp_data (unknown lead):', upsertError);
+            if (timelineError) {
+                console.error('❌ Error logging to timeline:', timelineError);
             } else {
-                console.log('✅ Updated whatsapp_data for unknown lead');
+                console.log('📝 Successfully logged WhatsApp message to timeline');
+
+                // Update lead's updated_at timestamp
+                await supabase
+                    .from('leads')
+                    .update({ updated_at: new Date().toISOString() })
+                    .eq('id', lead.id);
             }
+        } else {
+            console.log(`⚠️ No lead found for number ${from}.`);
+
+            // Optional: Logic to create a new lead automatically from WhatsApp 
+            // could be added here if the business wants to capture unknown senders.
+            // For now, we'll just log it.
         }
     }
 }
+
