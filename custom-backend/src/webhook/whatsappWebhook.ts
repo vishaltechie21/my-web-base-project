@@ -71,8 +71,9 @@ export class WhatsAppWebhook {
     private static async processIncomingMessage(message: any, value: any): Promise<void> {
         const from = message.from; // Sender phone number
         const text = message.text?.body;
+        const senderName = value.contacts?.find((c: any) => c.wa_id === from)?.profile?.name;
 
-        console.log(`📩 Processing WhatsApp message from ${from}: ${text || '[Non-text message]'}`);
+        console.log(`📩 Processing WhatsApp message from ${from} (${senderName || 'Unknown'}): ${text || '[Non-text message]'}`);
 
         // Normalize phone number for searching (Meta numbers in webhooks usually don't have +)
         // We'll search with both the raw number and a partially matched version

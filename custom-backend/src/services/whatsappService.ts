@@ -6,7 +6,7 @@ export class WhatsAppService {
   get phoneNumberId() { return process.env.WHATSAPP_PHONE_NUMBER_ID || process.env.VITE_WHATSAPP_PHONE_NUMBER_ID || ''; }
   get businessAccountId() { return process.env.WHATSAPP_BUSINESS_ACCOUNT_ID || ''; }
   get defaultCountryCode() { return process.env.DEFAULT_COUNTRY_CODE || process.env.VITE_DEFAULT_COUNTRY_CODE || '91'; }
-  get apiVersion() { return process.env.WHATSAPP_API_VERSION || 'v22.0'; }
+  get apiVersion() { return process.env.WHATSAPP_API_VERSION || 'v24.0'; }
 
   get baseUrl() { return `https://graph.facebook.com/${this.apiVersion}/${this.phoneNumberId}/messages`; }
   get businessApiUrl() { return `https://graph.facebook.com/${this.apiVersion}`; }
