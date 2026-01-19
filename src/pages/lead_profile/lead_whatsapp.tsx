@@ -94,7 +94,7 @@ export default function LeadWhatsapp() {
                         .map(event => ({
                             id: event.id,
                             sender: (event.event_subtype === 'email_received' || event.event_subtype === 'whatsapp_received' || event.title?.toLowerCase().includes('received') ? 'lead' : 'agent') as 'lead' | 'agent',
-                            message: event.description || '',
+                            message: ((event.metadata as any)?.message_content as string) || event.description || '',
                             timestamp: new Date(event.event_date || Date.now()).toLocaleString([], {
                                 month: 'short',
                                 day: 'numeric',
@@ -290,6 +290,38 @@ export default function LeadWhatsapp() {
         if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault()
             handleSendSessionMessage()
+        }
+    }
+    
+    const refreshChatHistory = async () => {
+        if (!leadId) return;
+        setFetchingHistory(true);
+        try {
+            const events = await timelineService.getLeadTimelineEvents(leadId);
+            const whatsappMessages: Message[] = events
+                .filter(event => {
+                    const metadata = event.metadata as any;
+                    return metadata?.platform === 'whatsapp' ||
+                        event.title?.toLowerCase().includes('whatsapp');
+                })
+                .map(event => ({
+                    id: event.id,
+                    sender: (event.event_subtype === 'email_received' || event.event_subtype === 'whatsapp_received' || event.title?.toLowerCase().includes('received') ? 'lead' : 'agent') as 'lead' | 'agent',
+                    message: ((event.metadata as any)?.message_content as string) || event.description || '',
+                    timestamp: new Date(event.event_date || Date.now()).toLocaleString([], {
+                        month: 'short',
+                        day: 'numeric',
+                        hour: '2-digit',
+                        minute: '2-digit'
+                    }),
+                    type: 'text'
+                }))
+                .reverse();
+            setChatHistory(whatsappMessages);
+        } catch (error) {
+            console.error('Error refreshing chat history:', error);
+        } finally {
+            setFetchingHistory(false);
         }
     }
 
@@ -503,7 +535,17 @@ export default function LeadWhatsapp() {
 
                         {/* Chat History */}
                         <div className="mb-6">
-                            <label className="block text-sm font-medium text-neutral-600 mb-2">Chat History</label>
+                            <div className="flex items-center justify-between">
+                                <label className="block text-sm font-medium text-neutral-600 mb-2">Chat History</label>
+                                <button
+                                    onClick={refreshChatHistory}
+                                    disabled={fetchingHistory}
+                                    className="px-3 py-2 text-sm border border-neutral-300 rounded-lg hover:bg-neutral-100 transition-colors duration-200 flex items-center"
+                                >
+                                    <i className={`fas fa-sync-alt mr-2 ${fetchingHistory ? 'fa-spin' : ''}`}></i>
+                                    Refresh
+                                </button>
+                            </div>
                             <div className="bg-neutral-50 rounded-lg p-4 h-[400px] overflow-y-auto flex flex-col">
                                 {fetchingHistory ? (
                                     <div className="flex-1 flex flex-col items-center justify-center text-neutral-500">

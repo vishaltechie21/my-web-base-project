@@ -127,7 +127,7 @@ export async function createWhatsAppTimelineEvent(
     eventType: 'whatsapp',
     eventSubtype: action === 'message_sent' ? 'whatsapp_sent' : 'whatsapp_received',
     title: `WhatsApp ${action === 'message_sent' ? 'Message Sent' : 'Message Received'}`,
-    description: `${action === 'message_sent' ? 'Sent WhatsApp message to' : 'Received WhatsApp message from'} ${phoneNumber}`,
+    description: messageContent || `${action === 'message_sent' ? 'Sent WhatsApp message to' : 'Received WhatsApp message from'} ${phoneNumber}`,
     metadata: {
       phone_number: phoneNumber,
       platform: 'whatsapp',

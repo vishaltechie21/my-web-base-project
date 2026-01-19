@@ -178,7 +178,7 @@ export default function WhatsAppConversations() {
           .map((e: any) => ({
             id: e.id,
             sender: (e.event_subtype === 'email_received' || e.event_subtype === 'whatsapp_received' || e.title?.toLowerCase().includes('received') ? 'lead' : 'agent') as 'lead' | 'agent',
-            message: e.description || '',
+            message: ((e.metadata as any)?.message_content as string) || e.description || '',
             timestamp: new Date(e.event_date || Date.now()).toLocaleString([], {
               month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
             }),
