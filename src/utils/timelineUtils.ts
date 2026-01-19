@@ -124,8 +124,8 @@ export async function createWhatsAppTimelineEvent(
 ): Promise<void> {
   await createAutoTimelineEvent({
     leadId,
-    eventType: 'email', // Using email type for WhatsApp messages
-    eventSubtype: action === 'message_sent' ? 'email_sent' : 'email_received',
+    eventType: 'whatsapp',
+    eventSubtype: action === 'message_sent' ? 'whatsapp_sent' : 'whatsapp_received',
     title: `WhatsApp ${action === 'message_sent' ? 'Message Sent' : 'Message Received'}`,
     description: `${action === 'message_sent' ? 'Sent WhatsApp message to' : 'Received WhatsApp message from'} ${phoneNumber}`,
     metadata: {

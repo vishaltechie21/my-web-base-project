@@ -63,14 +63,15 @@ export default function LeadWhatsapp() {
             if (!phoneNumber) return;
             const decodedPhone = decodeURIComponent(phoneNumber);
             const normalizedPhone = decodedPhone.replace(/[^\d]/g, '');
+            const last10 = normalizedPhone.slice(-10);
 
             setFetchingHistory(true);
             try {
-                // 1. Find the lead first
+                // 1. Find the lead first - robust search using last 10 digits
                 const { data: leads, error: leadError } = await supabase
                     .from('leads')
                     .select('id')
-                    .or(`phone.ilike.%${normalizedPhone}%,mobile.ilike.%${normalizedPhone}%`)
+                    .or(`phone.ilike.%${last10}%,mobile.ilike.%${last10}%`)
                     .limit(1);
 
                 if (leadError) throw leadError;
@@ -92,7 +93,7 @@ export default function LeadWhatsapp() {
                         })
                         .map(event => ({
                             id: event.id,
-                            sender: (event.event_subtype === 'email_received' ? 'lead' : 'agent') as 'lead' | 'agent',
+                            sender: (event.event_subtype === 'email_received' || event.event_subtype === 'whatsapp_received' || event.title?.toLowerCase().includes('received') ? 'lead' : 'agent') as 'lead' | 'agent',
                             message: event.description || '',
                             timestamp: new Date(event.event_date || Date.now()).toLocaleString([], {
                                 month: 'short',
@@ -128,11 +129,10 @@ export default function LeadWhatsapp() {
 
             // Check if this message belongs to the current chat
             const decodedPhone = phoneNumber ? decodeURIComponent(phoneNumber) : '';
-            const normalizedParamPhone = decodedPhone.replace(/[^\d]/g, '');
-            const normalizedIncomingPhone = data.phone_number.replace(/[^\d]/g, '');
+            const last10Param = decodedPhone.replace(/[^\d]/g, '').slice(-10);
+            const last10Incoming = data.phone_number.replace(/[^\d]/g, '').slice(-10);
 
-            if (normalizedIncomingPhone.includes(normalizedParamPhone) ||
-                normalizedParamPhone.includes(normalizedIncomingPhone)) {
+            if (last10Incoming === last10Param) {
 
                 const newMessage: Message = {
                     id: data.timeline_event?.id || Date.now().toString(),
