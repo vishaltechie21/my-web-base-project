@@ -44,7 +44,7 @@ export class WhatsAppWebhook {
 
                             if (value.messages && value.messages.length > 0) {
                                 for (const message of value.messages) {
-                                    await this.processIncomingMessage(message, value);
+                                    await WhatsAppWebhook.processIncomingMessage(message, value);
                                 }
                             } else if (value.statuses) {
                                 // Handle message status updates (sent, delivered, read)
