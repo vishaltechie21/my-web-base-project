@@ -75,8 +75,8 @@ export class WhatsAppWebhook {
         console.log(`📩 Processing WhatsApp message from ${from}: ${text || '[Non-text message]'}`);
 
         // Normalize phone number for searching (Meta numbers in webhooks usually don't have +)
-        // We'll search with both the raw number and a partially matched version
-        const normalizedPhone = from;
+        // We'll search with the last 10 digits to ensure matching across formats (with/without country code)
+        const normalizedPhone = from.length > 10 ? from.slice(-10) : from;
 
         console.log(`🔍 Searching for lead with phone matching: ${normalizedPhone}`);
 
@@ -93,6 +93,28 @@ export class WhatsAppWebhook {
 
         const lead = leads && leads.length > 0 ? leads[0] : null;
 
+        // Save/Update conversation in whatsapp_data
+        try {
+            await supabase
+                .from('whatsapp_data')
+                .upsert({
+                    phone_number: from, // Raw number from webhook (usually includes country code without +)
+                    is_chat_added: true,
+                    updated_at: new Date().toISOString(),
+                    organization_id: lead?.organization_id,
+                    metadata: {
+                        last_message: text || `[${message.type}]`,
+                        last_message_at: new Date().toISOString(),
+                        direction: 'incoming',
+                        message_id: message.id,
+                        sender_name: message.from // or profile name if available
+                    }
+                }, { onConflict: 'phone_number' });
+             console.log('📝 Updated whatsapp_data for incoming message');
+        } catch (dbError) {
+             console.error('⚠️ Failed to update whatsapp_data:', dbError);
+        }
+
         if (lead) {
             console.log(`✅ Found lead for message: ${lead.full_name} (${lead.id})`);
 
@@ -103,8 +125,8 @@ export class WhatsAppWebhook {
                     lead_id: lead.id,
                     organization_id: lead.organization_id,
                     agent_id: lead.assigned_to || lead.organization_id, // Fallback to org id if no agent
-                    event_type: 'email',
-                    event_subtype: 'email_received',
+                    event_type: 'whatsapp',
+                    event_subtype: 'whatsapp_received',
                     title: 'WhatsApp Message Received',
                     description: text || `Received a ${message.type} message on WhatsApp`,
                     metadata: {
