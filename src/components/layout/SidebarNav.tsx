@@ -190,6 +190,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const hasTeamManagementFeature = hasFeature('team_management')
   const hasInventoryManagementFeature = hasFeature('inventory_management')
   const hasOrganizationsManagementFeature = hasFeature('organizations_management')
+  const hasLiveMessagesFeature = hasFeature('live_messages')
 
   // Organizations section - only for administrators with the feature
   const showOrgSection = profile?.role === 'administrator' && hasOrganizationsManagementFeature
@@ -336,6 +337,22 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               <NavItem to={getRoleBasedRoute('/activities/closed', profile?.role)} icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Closed Tasks" onClick={handleOpenClosedActivities} collapsed={collapsed} {...guardProps} />
             </div>
           )}
+        </div>
+      )}
+
+      {/* Live Messages Section */}
+      {hasLiveMessagesFeature && (
+        <div>
+          <div className={`space-y-2 ${collapsed ? 'items-center' : ''}`}>
+             <NavItem 
+               to={getRoleBasedRoute('/live-messages', profile?.role)} 
+               icon={<i className="fab fa-whatsapp" aria-hidden></i>} 
+               label="Live Messages" 
+               onClick={onNavigate} 
+               collapsed={collapsed} 
+               {...guardProps} 
+             />
+          </div>
         </div>
       )}
 

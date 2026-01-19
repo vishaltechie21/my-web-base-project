@@ -47,6 +47,7 @@ import WebhookIntegrations from './pages/integrations/WebhookIntegrations'
 import WhatsAppTemplates from './pages/integrations/WhatsAppTemplates'
 import WhatsAppConversations from './pages/integrations/WhatsAppConversations'
 import WhatsAppHistory from './pages/integrations/WhatsAppHistory'
+import LiveMessages from './pages/messages/LiveMessages'
 
 import CallManagementPage from './pages/calls/CallManagement'
 import CallDetails from './pages/calls/CallDetails'
@@ -140,6 +141,13 @@ export default function App() {
                           <FeatureGuard feature="leads">
                             <LeadWhatsapp />
                           </FeatureGuard>
+                        } />
+                        <Route path="/live-messages" element={
+                          <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                            <FeatureGuard feature="live_messages">
+                              <LiveMessages />
+                            </FeatureGuard>
+                          </RoleGuard>
                         } />
                         <Route path="/deals" element={
                           <FeatureGuard feature="deals">
