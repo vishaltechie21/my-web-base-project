@@ -1,17 +1,7 @@
 import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
-import { Server as SocketIOServer } from 'socket.io';
 
 export class WhatsAppWebhook {
-    private static io: SocketIOServer | null = null;
-
-    /**
-     * Set Socket.IO instance
-     */
-    static setSocketIO(io: SocketIOServer): void {
-        this.io = io;
-        console.log('🔌 Socket.IO connected to WhatsAppWebhook');
-    }
 
     /**
      * Webhook verification (GET /webhook/whatsapp)
@@ -83,17 +73,9 @@ export class WhatsAppWebhook {
             for (const message of value.messages) {
                 await WhatsAppWebhook.processIncomingMessage(message, value);
             }
-        } else if (value.statuses) {
-            if (WhatsAppWebhook.io && value.statuses.length > 0) {
-                const statusObj = value.statuses[0];
-                WhatsAppWebhook.io.emit('whatsapp-status-update', {
-                    message_id: statusObj.id,
-                    status: statusObj.status,
-                    recipient_id: statusObj.recipient_id,
-                    timestamp: statusObj.timestamp
-                });
-            }
         }
+        // Note: Status updates (sent, delivered, read) are ignored for now to keep it simple.
+        // If needed, we can listen to value.statuses and update timeline_events.
     }
 
     /**
@@ -166,26 +148,13 @@ export class WhatsAppWebhook {
             const { error: timelineError } = await supabase.from('timeline_events').insert(eventData);
             if (timelineError) console.error('❌ Error inserting timeline event:', timelineError);
 
-            // 2. Emit Socket.IO event for real-time UI update
-            if (WhatsAppWebhook.io) {
-                console.log(`⚡ Emitting real-time notification for lead ${lead.id}`);
-                WhatsAppWebhook.io.emit('whatsapp-message-received', {
-                    lead_id: lead.id,
-                    phone_number: from,
-                    message: text || `[${msgType} message]`,
-                    message_type: msgType,
-                    timestamp: new Date().toISOString(),
-                    full_name: lead.full_name
-                });
-            }
-
-            // 3. Update lead's updated_at timestamp
+            // 2. Update lead's updated_at timestamp
             await supabase
                 .from('leads')
                 .update({ updated_at: new Date().toISOString() })
                 .eq('id', lead.id);
 
-            // 4. Update whatsapp_data table (including metadata now)
+            // 3. Update whatsapp_data table (including metadata now)
             const { error: upsertError } = await supabase
                 .from('whatsapp_data')
                 .upsert({
@@ -224,19 +193,6 @@ export class WhatsAppWebhook {
             } else {
                 console.log('✅ Updated whatsapp_data for unknown lead');
             }
-
-            if (WhatsAppWebhook.io) {
-                console.log(`⚡ Emitting real-time notification for unknown lead ${from}`);
-                WhatsAppWebhook.io.emit('whatsapp-message-received', {
-                    lead_id: `unknown-${from}`,
-                    phone_number: from,
-                    message: text || `[${msgType} message]`,
-                    message_type: msgType,
-                    timestamp: new Date().toISOString(),
-                    full_name: fromName || `Unknown (${from})`
-                });
-            }
         }
     }
 }
-
