@@ -108,6 +108,22 @@ export default function MyTeam() {
               <option value="inactive" ${agent.status === 'inactive' ? 'selected' : ''}>Inactive</option>
             </select>
           </div>
+          <div class="mb-4">
+            <label class="block text-sm font-medium text-neutral-700 mb-2">Member ID (CallerDesk)</label>
+            <input id="agentCallerDeskId" class="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary" value="${agent.callerdesk_member_id || ''}" placeholder="Enter CallerDesk Member ID" />
+          </div>
+          <div class="mb-4">
+             <label class="flex items-center space-x-2">
+              <input type="checkbox" id="agentTata" class="rounded border-neutral-300 text-primary focus:ring-primary" ${agent.is_available_for_calls ? 'checked' : ''} />
+              <span class="text-sm font-medium text-neutral-700">Available for Tata Tele Services</span>
+            </label>
+          </div>
+          <div class="mb-4">
+             <label class="flex items-center space-x-2">
+              <input type="checkbox" id="agentCallerDesk" class="rounded border-neutral-300 text-primary focus:ring-primary" ${agent.preferences?.is_available_for_callerdesk ? 'checked' : ''} />
+              <span class="text-sm font-medium text-neutral-700">Available for CallerDesk</span>
+            </label>
+          </div>
         </div>
       `,
             showCancelButton: true,
@@ -119,6 +135,9 @@ export default function MyTeam() {
                 const name = (document.getElementById('agentName') as HTMLInputElement)?.value
                 const email = (document.getElementById('agentEmail') as HTMLInputElement)?.value
                 const status = (document.getElementById('agentStatus') as HTMLSelectElement)?.value
+                const callerdesk_member_id = (document.getElementById('agentCallerDeskId') as HTMLInputElement)?.value
+                const is_available_for_calls = (document.getElementById('agentTata') as HTMLInputElement)?.checked
+                const is_available_for_callerdesk = (document.getElementById('agentCallerDesk') as HTMLInputElement)?.checked
 
                 if (!name || !email) {
                     Swal.showValidationMessage('Please fill in all required fields')
@@ -126,15 +145,35 @@ export default function MyTeam() {
                 }
 
                 try {
+                    const preferences = {
+                        ...agent.preferences,
+                        is_available_for_callerdesk
+                    };
+
                     const { error } = await supabase
                         .from('users')
-                        .update({ name, email, status })
+                        .update({
+                            name,
+                            email,
+                            status,
+                            is_available_for_calls,
+                            callerdesk_member_id: callerdesk_member_id || null,
+                            preferences
+                        })
                         .eq('id', agent.id)
 
                     if (error) throw error
 
                     // Update local state
-                    setAgents(prev => prev.map(a => a.id === agent.id ? { ...a, name, email, status: status as "active" | "inactive" | "suspended" } : a))
+                    setAgents(prev => prev.map(a => a.id === agent.id ? {
+                        ...a,
+                        name,
+                        email,
+                        status: status as "active" | "inactive" | "suspended",
+                        is_available_for_calls,
+                        callerdesk_member_id: callerdesk_member_id || null,
+                        preferences
+                    } : a))
 
                     Swal.fire({
                         title: 'Success!',
@@ -293,12 +332,12 @@ export default function MyTeam() {
 
                                 {/* Action Buttons */}
                                 <div className='flex flex-col '>
-                                   
 
-                                    <div  onClick={(e) => {
-                                                e.stopPropagation()
-                                                handleViewLeads(agent)
-                                            }} className="inline-flex items-center justify-center py-3 text-sm text-primary group-hover:text-primary-dark transition-colors duration-200">
+
+                                    <div onClick={(e) => {
+                                        e.stopPropagation()
+                                        handleViewLeads(agent)
+                                    }} className="inline-flex items-center justify-center py-3 text-sm text-primary group-hover:text-primary-dark transition-colors duration-200">
                                         <i className="fas fa-eye mr-2"></i>
                                         <span className="font-medium">Click to view leads</span>
                                         <i className="fas fa-arrow-right ml-2"></i>

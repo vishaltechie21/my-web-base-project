@@ -9,6 +9,7 @@ router.post('/webhooks/callerdesk/:integrationKey', CallerDeskController.handleW
 // Route for webhook without organization token (matches /webhooks/callerdes pattern)
 router.post('/webhooks/callerdes', CallerDeskController.handleWebhook);
 router.post('/webhooks/callerdesk', CallerDeskController.handleWebhook);
+router.get('/webhooks/callerdesk-response', CallerDeskController.handleGetWebhook);
 // Route for webhook with organization token (preferred method)
 router.post('/webhook/callerdesk/:organizationToken', CallerDeskController.handleWebhookByToken);
 

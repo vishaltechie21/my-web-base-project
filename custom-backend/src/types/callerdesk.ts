@@ -42,6 +42,7 @@ export interface CallerDeskWebhookPayload {
   agent_number: string | null;
   recording_url: string | null;
   event_type: string;
+  dial_whom_number?: string | undefined;
 }
 
 export interface CallInitiationRequest {

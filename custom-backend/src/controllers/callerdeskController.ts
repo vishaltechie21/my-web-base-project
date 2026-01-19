@@ -4,9 +4,9 @@
 import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
 import { CallerDeskService } from '../services/callerdeskService.js';
-import { 
-  CallerDeskWebhookPayload, 
-  CallInitiationRequest, 
+import {
+  CallerDeskWebhookPayload,
+  CallInitiationRequest,
   CallInitiationResponse,
   CallRoutingRequest,
   CallRoutingResponse
@@ -21,97 +21,168 @@ export class CallerDeskController {
   static async handleWebhook(req: Request, res: Response): Promise<void> {
     try {
       console.log('📞 [CallerDeskController] Received CallerDesk webhook (without token)');
-      
+
       // Process the webhook payload
       const payload: CallerDeskWebhookPayload = req.body;
-      
+
       console.log('📥 [CallerDeskController] Received webhook payload:', JSON.stringify(payload, null, 2));
-      
-      // Validate required fields
-      if (!payload || typeof payload !== 'object') {
-        console.error("❌ [CallerDeskController] Invalid webhook payload: not an object");
-        res.status(400).json({ error: 'Invalid webhook payload: expected JSON object' });
-        return;
-      }
 
-      if (!payload.call_id) {
-        console.error("❌ [CallerDeskController] Missing call_id in webhook payload");
-        res.status(400).json({ error: 'Invalid webhook payload: missing call_id' });
-        return;
-      }
-
-      if (!payload.direction || !['inbound', 'outbound'].includes(payload.direction)) {
-        console.error("❌ [CallerDeskController] Invalid or missing direction in webhook payload:", payload.direction);
-        res.status(400).json({ error: 'Invalid webhook payload: missing or invalid direction' });
-        return;
-      }
-
-      // Try to find organization by matching phone number or account info
-      // First, get all active CallerDesk configs
-      const { data: configs, error: configError } = await supabase
-        .from('organization_tata_tele_config')
-        .select('organization_id, smartflo_phone_number, smartflo_account_id')
-        .eq('is_active', true)
-        .eq('calling_platform', 'callerdesk');
-
-      if (configError || !configs || configs.length === 0) {
-        console.error("❌ No active CallerDesk configurations found");
-        res.status(404).json({ error: 'No active CallerDesk configuration found' });
-        return;
-      }
-
-      // Try to match by phone number (to_number for inbound, from_number for outbound)
-      let matchedConfig = null;
-      const phoneToMatch = payload.direction === 'inbound' ? payload.to_number : payload.from_number;
-      
-      if (phoneToMatch) {
-        matchedConfig = configs.find(config => 
-          config.smartflo_phone_number === phoneToMatch || 
-          phoneToMatch.includes(config.smartflo_phone_number) ||
-          config.smartflo_phone_number.includes(phoneToMatch)
-        );
-      }
-
-      // If no match by phone, use the first active config (for single-org setups)
-      if (!matchedConfig && configs.length === 1) {
-        matchedConfig = configs[0];
-        console.log('⚠️ No phone match found, using single active config');
-      }
-
-      if (!matchedConfig) {
-        console.error("❌ Could not determine organization from webhook payload");
-        console.log('Available configs:', configs.map(c => ({ org_id: c.organization_id, phone: c.smartflo_phone_number })));
-        console.log('Payload phone:', phoneToMatch);
-        res.status(404).json({ error: 'Could not determine organization' });
-        return;
-      }
-
-      // Get organization details
-      const { data: organization, error: orgError } = await supabase
-        .from('users')
-        .select('id, name, role')
-        .eq('id', matchedConfig.organization_id)
-        .eq('role', 'organization')
-        .single();
-
-      if (orgError || !organization) {
-        console.error("❌ Organization not found for config:", matchedConfig.organization_id);
-        res.status(404).json({ error: 'Organization not found' });
-        return;
-      }
-
-      console.log("🏢 [CallerDeskController] Organization found:", organization.name, "(matched by phone:", phoneToMatch, ")");
-
-      // Process the webhook
-      await CallerDeskService.processWebhook(payload, organization.id);
-
-      console.log('✅ [CallerDeskController] Successfully processed CallerDesk webhook');
-      res.status(200).json({ success: true, message: 'Webhook processed successfully' });
+      await CallerDeskController.processWebhookInternal(payload, res);
 
     } catch (error) {
       console.error('💥 CallerDesk webhook error:', error);
       res.status(500).json({ error: 'Internal server error' });
     }
+  }
+
+  /**
+   * Handle GET webhook from CallerDesk (Legacy/Custom format)
+   * URL: https://yourdomain.com?SourceNumber=...
+   */
+  static async handleGetWebhook(req: Request, res: Response): Promise<void> {
+    try {
+      console.log('📞 [CallerDeskController] Received CallerDesk GET webhook');
+      const query = req.query;
+      console.log('📥 [CallerDeskController] Received GET query params:', JSON.stringify(query, null, 2));
+
+      // Map GET params to CallerDeskWebhookPayload
+      // Param names based on user request: SourceNumber, DestinationNumber, CallDuration, Status, StartTime, EndTime, CallSid, CallRecordingUrl, Direction
+
+      const callSid = query.CallSid as string;
+      if (!callSid) {
+        console.error("❌ [CallerDeskController] Missing CallSid in GET webhook");
+        res.status(400).send('Missing CallSid');
+        return;
+      }
+
+      const cleanTime = (t: string | undefined) => t ? t.replace('n', 'T') : '';
+
+      let direction: 'inbound' | 'outbound' = 'outbound';
+      const rawDirection = (query.Direction as string || '').toUpperCase();
+      if (rawDirection.includes('INBOUND')) direction = 'inbound';
+      else if (rawDirection.includes('OBD') || rawDirection.includes('OUTBOUND')) direction = 'outbound';
+
+      const payload: CallerDeskWebhookPayload = {
+        call_id: callSid,
+        from_number: (query.SourceNumber as string) || '',
+        to_number: (query.DestinationNumber as string) || '',
+        start_time: cleanTime(query.StartTime as string) || new Date().toISOString(),
+        answer_time: null, // Not provided in GET params?
+        end_time: cleanTime(query.EndTime as string) || null,
+        duration: parseInt((query.CallDuration as string) || '0', 10),
+        status: (query.Status as string) || 'unknown',
+        direction: direction,
+        agent_id: null, // Will be resolved by Service based on phone match if possible
+        agent_name: null,
+        agent_number: null,
+        recording_url: (query.CallRecordingUrl as string) || null,
+        event_type: 'call_log',
+        dial_whom_number: (query.DialWhomNumber as string) || undefined
+      };
+
+      await CallerDeskController.processWebhookInternal(payload, res);
+
+    } catch (error) {
+      console.error('💥 CallerDesk GET webhook error:', error);
+      res.status(500).send('Internal server error');
+    }
+  }
+
+  /**
+   * Internal helper to process webhook payload after extraction
+   */
+  private static async processWebhookInternal(payload: CallerDeskWebhookPayload, res: Response) {
+    // Validate required fields
+    if (!payload || typeof payload !== 'object') {
+      console.error("❌ [CallerDeskController] Invalid webhook payload: not an object");
+      res.status(400).json({ error: 'Invalid webhook payload: expected JSON object' });
+      return;
+    }
+
+    if (!payload.call_id) {
+      console.error("❌ [CallerDeskController] Missing call_id in webhook payload");
+      res.status(400).json({ error: 'Invalid webhook payload: missing call_id' });
+      return;
+    }
+
+    // Try to find organization by matching phone number or account info
+    // First, get all active CallerDesk configs
+    const { data: configs, error: configError } = await supabase
+      .from('organization_tata_tele_config')
+      .select('organization_id, smartflo_phone_number, smartflo_account_id')
+      .eq('is_active', true)
+      .eq('calling_platform', 'callerdesk');
+
+    if (configError || !configs || configs.length === 0) {
+      console.error("❌ No active CallerDesk configurations found");
+      res.status(404).json({ error: 'No active CallerDesk configuration found' });
+      return;
+    }
+
+    // Try to match by phone number (to_number for inbound, from_number for outbound)
+    let matchedConfig = null;
+    const phoneToMatch = payload.direction === 'inbound' ? payload.to_number : payload.from_number;
+
+    // First check dial_whom_number for outbound calls (often matches the DID/Organization number)
+    if (payload.direction === 'outbound' && payload.dial_whom_number) {
+      matchedConfig = configs.find(config =>
+        config.smartflo_phone_number && (
+          config.smartflo_phone_number === payload.dial_whom_number ||
+          payload.dial_whom_number!.includes(config.smartflo_phone_number) ||
+          config.smartflo_phone_number.includes(payload.dial_whom_number!)
+        )
+      );
+      if (matchedConfig) {
+        console.log('✅ Matched organization via DialWhomNumber:', payload.dial_whom_number);
+      }
+    }
+
+    // Fallback to standard phone match if not found
+    if (!matchedConfig && phoneToMatch) {
+      matchedConfig = configs.find(config =>
+        config.smartflo_phone_number && (
+          config.smartflo_phone_number === phoneToMatch ||
+          phoneToMatch.includes(config.smartflo_phone_number) ||
+          config.smartflo_phone_number.includes(phoneToMatch)
+        )
+      );
+    }
+
+    // If no match by phone, use the first active config (for single-org setups)
+    if (!matchedConfig && configs.length === 1) {
+      matchedConfig = configs[0];
+      console.log('⚠️ No phone match found, using single active config');
+    }
+
+    if (!matchedConfig) {
+      console.error("❌ Could not determine organization from webhook payload");
+      console.log('Available configs:', configs.map(c => ({ org_id: c.organization_id, phone: c.smartflo_phone_number })));
+      console.log('Payload phone:', phoneToMatch);
+      res.status(404).json({ error: 'Could not determine organization' });
+      return;
+    }
+
+    // Get organization details
+    const { data: organization, error: orgError } = await supabase
+      .from('users')
+      .select('id, name, role')
+      .eq('id', matchedConfig.organization_id)
+      .eq('role', 'organization')
+      .single();
+
+    if (orgError || !organization) {
+      console.error("❌ Organization not found for config:", matchedConfig.organization_id);
+      res.status(404).json({ error: 'Organization not found' });
+      return;
+    }
+
+    console.log("🏢 [CallerDeskController] Organization found:", organization.name, "(matched logic)");
+
+    // Process the webhook
+    await CallerDeskService.processWebhook(payload, organization.id);
+
+    console.log('✅ [CallerDeskController] Successfully processed CallerDesk webhook');
+    res.status(200).json({ success: true, message: 'Webhook processed successfully' });
   }
 
   /**
@@ -140,9 +211,9 @@ export class CallerDeskController {
 
       // Process the webhook payload
       const payload: CallerDeskWebhookPayload = req.body;
-      
+
       console.log('📥 [CallerDeskController] Received webhook payload:', JSON.stringify(payload, null, 2));
-      
+
       // Validate required fields
       if (!payload || typeof payload !== 'object') {
         console.error("❌ [CallerDeskController] Invalid webhook payload: not an object");
@@ -215,9 +286,9 @@ export class CallerDeskController {
 
       // Process the webhook payload
       const payload: CallerDeskWebhookPayload = req.body;
-      
+
       console.log('📥 [CallerDeskController] Received webhook payload:', JSON.stringify(payload, null, 2));
-      
+
       // Validate required fields
       if (!payload || typeof payload !== 'object') {
         console.error("❌ [CallerDeskController] Invalid webhook payload: not an object");
@@ -271,7 +342,7 @@ export class CallerDeskController {
       // Validate required fields
       if (!organizationToken || !phoneNumber || !agentId) {
         console.error('❌ [CallerDeskController] Missing required fields');
-        res.status(400).json({ 
+        res.status(400).json({
           error: 'Missing required fields',
           message: 'organizationToken, phoneNumber, and agentId are required'
         });
@@ -300,7 +371,7 @@ export class CallerDeskController {
       }
     } catch (error) {
       console.error('💥 [CallerDeskController] Error initiating call:', error);
-      res.status(500).json({ 
+      res.status(500).json({
         success: false,
         callId: '',
         message: 'Internal server error',
@@ -409,7 +480,7 @@ export class CallerDeskController {
       // Update agent availability
       const { error: updateError } = await supabase
         .from('users')
-        .update({ 
+        .update({
           is_available_for_calls: isAvailable,
           last_seen: new Date().toISOString()
         })
@@ -527,7 +598,7 @@ export class CallerDeskController {
 
       const { error } = await supabase
         .from('call_logs')
-        .update({ 
+        .update({
           call_outcome: outcome,
           notes: notes || null
         })
