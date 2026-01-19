@@ -104,9 +104,32 @@ export class WhatsAppWebhook {
         const lead = leads && leads.length > 0 ? leads[0] : null;
 
         // Save/Update conversation in whatsapp_data
-        let whatsappDataId: string | null = null;
         try {
-            const { data: waData, error: waError } = await supabase
+            // 1. Fetch existing metadata to preserve history
+            const { data: existingData } = await supabase
+                .from('whatsapp_data')
+                .select('metadata')
+                .eq('phone_number', from)
+                .single();
+            
+            const existingMetadata = existingData?.metadata || {};
+            const existingMessages = Array.isArray(existingMetadata.messages) ? existingMetadata.messages : [];
+            
+            // 2. Append new message
+            const newMessage = {
+                id: message.id,
+                direction: 'incoming',
+                message: text || `[${message.type}]`,
+                timestamp: new Date().toISOString(),
+                status: 'delivered',
+                type: message.type,
+                sender_name: message.from
+            };
+            
+            const updatedMessages = [...existingMessages, newMessage];
+
+            // 3. Upsert with updated history
+            await supabase
                 .from('whatsapp_data')
                 .upsert({
                     phone_number: from, // Raw number from webhook (usually includes country code without +)
@@ -114,42 +137,20 @@ export class WhatsAppWebhook {
                     updated_at: new Date().toISOString(),
                     organization_id: lead?.organization_id,
                     metadata: {
+                        ...existingMetadata,
                         last_message: text || `[${message.type}]`,
                         last_message_at: new Date().toISOString(),
                         direction: 'incoming',
                         message_id: message.id,
-                        sender_name: message.from // or profile name if available
+                        sender_name: message.from,
+                        messages: updatedMessages // Store history in metadata
                     }
-                }, { onConflict: 'phone_number' })
-                .select()
-                .single();
-            
-             if (waError) throw waError;
-             whatsappDataId = waData?.id;
-             console.log('📝 Updated whatsapp_data for incoming message');
-             
-             // Save to whatsapp_messages table
-             if (whatsappDataId) {
-                 await supabase.from('whatsapp_messages').insert({
-                     whatsapp_data_id: whatsappDataId,
-                     organization_id: lead?.organization_id,
-                     lead_id: lead?.id,
-                     phone_number: from,
-                     message: text || `[${message.type}]`,
-                     direction: 'incoming',
-                     status: 'delivered',
-                     message_type: message.type,
-                     metadata: {
-                         message_id: message.id,
-                         timestamp: message.timestamp,
-                         raw_message: message
-                     }
-                 });
-                 console.log('📝 Saved full message to whatsapp_messages');
-             }
+                }, { onConflict: 'phone_number' });
+                
+             console.log('📝 Updated whatsapp_data with new message history');
 
         } catch (dbError) {
-             console.error('⚠️ Failed to update whatsapp_data or whatsapp_messages:', dbError);
+             console.error('⚠️ Failed to update whatsapp_data:', dbError);
         }
 
         if (lead) {

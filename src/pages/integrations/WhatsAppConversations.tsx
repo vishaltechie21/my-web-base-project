@@ -170,33 +170,33 @@ export default function WhatsAppConversations() {
       setFetchingHistory(true);
       try {
         let messages: any[] = [];
-        let usedNewTable = false;
+        let usedMetadata = false;
 
-        // 1. Try fetching from whatsapp_messages table first
+        // 1. Try fetching from whatsapp_data metadata.messages
         try {
           const { data, error } = await supabase
-            .from('whatsapp_messages')
-            .select('*')
+            .from('whatsapp_data')
+            .select('metadata')
             .eq('phone_number', selectedLead.phoneNumber)
-            .order('created_at', { ascending: true });
+            .single();
 
-          if (!error && data && data.length > 0) {
-            messages = data;
-            usedNewTable = true;
+          if (!error && data?.metadata?.messages && Array.isArray(data.metadata.messages)) {
+            messages = data.metadata.messages;
+            usedMetadata = true;
           }
         } catch (e) {
-          // Ignore error (table might not exist)
+          // Ignore error
         }
 
-        if (usedNewTable) {
+        if (usedMetadata) {
            const history: Message[] = messages.map((m: any) => ({
             id: m.id,
             sender: m.direction === 'incoming' ? 'lead' : 'agent',
             message: m.message || '',
-            timestamp: new Date(m.created_at).toLocaleString([], {
+            timestamp: new Date(m.timestamp || Date.now()).toLocaleString([], {
               month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
             }),
-            type: m.message_type || 'text'
+            type: m.type || 'text'
            }));
            setChatHistory(history);
         } else {
