@@ -118,8 +118,8 @@ export class SoapBiometricService {
             let insertedCount = 0;
 
             if (rawLogs.length > 0) {
-                // Store raw logs
-                await this.storeRawLogs(rawLogs, device as unknown as BiometricDevice);
+                // Store raw logs (Skipped: table 'attendance_logs' does not exist)
+                // await this.storeRawLogs(rawLogs, device as unknown as BiometricDevice);
 
                 // Update standard logs logic
                 insertedCount = await this.updateAttendanceSummary(rawLogs, device as unknown as BiometricDevice, processingReport);
@@ -180,8 +180,8 @@ export class SoapBiometricService {
             const { logs: rawLogs } = await this.fetchSoapLogs(device, fromStr, toStr);
 
             if (rawLogs.length > 0) {
-                // Store raw logs
-                await this.storeRawLogs(rawLogs, device);
+                // Store raw logs (Skipped: table 'attendance_logs' does not exist)
+                // await this.storeRawLogs(rawLogs, device);
 
                 // Update standard logs logic
                 const count = await this.updateAttendanceSummary(rawLogs, device);
@@ -333,25 +333,48 @@ export class SoapBiometricService {
         return logs;
     }
 
+    private static recursiveFind(obj: any, targetKey: string): any {
+        if (!obj || typeof obj !== 'object') return undefined;
+        // Check immediate keys
+        if (targetKey in obj) return obj[targetKey];
+        // Check immediate keys case-insensitive (optional but helpful)
+        const foundKey = Object.keys(obj).find(k => k.toLowerCase() === targetKey.toLowerCase());
+        if (foundKey) return obj[foundKey];
+
+        // Recurse
+        for (const key in obj) {
+            if (Object.prototype.hasOwnProperty.call(obj, key)) {
+                const result = this.recursiveFind(obj[key], targetKey);
+                if (result) return result;
+            }
+        }
+        return undefined;
+    }
+
     private static async parseSoapResponse(xml: string): Promise<RawLog[]> {
         try {
             const result = await parseStringPromise(xml, { explicitArray: false });
-            // Navigate SOAP envelope safely (handle both 1.1 and 1.2)
-            const envelope = result['soap:Envelope'] || result['soap12:Envelope'];
-            const body = envelope?.['soap:Body'] || envelope?.['soap12:Body'];
-            // Different devices might return Result or Response
-            const response = body?.['GetTransactionsLogResponse'] || body?.['GetTransactionsLogResult'];
 
-            // Extract the data string
-            let dataStr = '';
-            if (response) {
-                if (typeof response === 'string') {
-                    dataStr = response; // Sometimes direct string
-                } else if (response['GetTransactionsLogResult']) {
-                    dataStr = response['GetTransactionsLogResult'];
-                } else if (response['strDataList']) {
-                    dataStr = response['strDataList'];
-                }
+            // Try to find the data string flexibly
+            // Priority 1: strDataList (often typically nested)
+            // Priority 2: GetTransactionsLogResult (sometimes direct string or object)
+
+            let dataStr = this.recursiveFind(result, 'strDataList');
+
+            if (!dataStr) {
+                dataStr = this.recursiveFind(result, 'GetTransactionsLogResult');
+            }
+
+            // If dataStr is an object (sometimes result wraps text), try to convert or find string
+            if (typeof dataStr === 'object' && dataStr !== null) {
+                // If it has text content (xml2js often puts text in _)
+                if (dataStr['_']) dataStr = dataStr['_'];
+                else JSON.stringify(dataStr); // Fallback to stringify if it's weird
+            }
+
+            // Ensure it's a string
+            if (typeof dataStr !== 'string') {
+                dataStr = '';
             }
 
             const logs = this.parseLogDataString(dataStr);
@@ -361,6 +384,8 @@ export class SoapBiometricService {
                 console.log(`[Parser] Sample:`, JSON.stringify(logs[0]));
             } else {
                 console.warn('[Parser] strDataList was parsed but resulted in 0 logs.');
+                // Debug: Log the structure if we failed to find valid logs
+                console.log('[Parser Debug] Parsed XML Structure:', JSON.stringify(result, null, 2));
             }
             return logs;
         } catch (e) {
