@@ -939,11 +939,15 @@ export default function Attendance() {
 
       let successCount = 0
       let failCount = 0
+      let totalRecords = 0
 
       for (const device of activeDevices) {
         try {
-          await biometricService.syncBiometricDataRange(device.id, fromDate, toDate)
+          const result = await biometricService.syncBiometricDataRange(device.id, fromDate, toDate)
           successCount++
+          if (result && typeof result.records === 'number') {
+            totalRecords += result.records
+          }
         } catch (err) {
           console.error(`Failed to sync device ${device.device_name}:`, err)
           failCount++
@@ -952,7 +956,7 @@ export default function Attendance() {
 
       await Swal.fire({
         title: successCount > 0 ? 'Sync Completed' : 'Sync Failed',
-        text: `Successfully synced ${successCount} device(s). ${failCount > 0 ? `Failed: ${failCount}` : ''}`,
+        text: `Successfully synced ${successCount} device(s). Processed ${totalRecords} attendance records. ${failCount > 0 ? `Failed: ${failCount}` : ''}`,
         icon: successCount > 0 ? 'success' : 'error'
       })
 

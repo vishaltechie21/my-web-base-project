@@ -325,7 +325,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
             .from('users')
             .select('id, name')
             .eq('organization_id', organizationId)
-            .in('role', ['manager', 'agent'])
+            .in('role', ['manager', 'agent', 'hr', 'other'])
             .order('name')
 
           // For manager role, only show their team

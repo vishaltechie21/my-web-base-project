@@ -31,6 +31,9 @@ interface ProcessingReportItem {
     reason: string;
 }
 
+// Helper to normalize employee ID
+const normalizeId = (id: string) => id.trim().toUpperCase();
+
 
 
 export class SoapBiometricService {
@@ -294,6 +297,42 @@ export class SoapBiometricService {
         throw new Error(`SOAP API Failed after 3 attempts: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
     }
 
+    /**
+     * Helper to parse the internal 'strDataList' string into a structured JSON array.
+     * Splits by newlines and tabs.
+     */
+    public static parseLogDataString(dataStr: string): RawLog[] {
+        if (!dataStr || typeof dataStr !== 'string') return [];
+
+        const logs: RawLog[] = [];
+        const lines = dataStr.split(/\r?\n/);
+        const invalidIds = ['NULL', 'EMPTY', '0', 'UNDEFINED'];
+
+        for (const line of lines) {
+            if (!line.trim()) continue;
+            // Format: EmployeeCode<TAB>PunchDateTime
+            const lineParts = line.split(/\t+/);
+            if (lineParts.length >= 2) {
+                const employeeCode = (lineParts[0] || '').trim();
+                const timeStr = (lineParts[1] || '').trim(); // e.g., 2026-01-02 09:30:10
+
+                // Normalize Code
+                const normalizedCode = normalizeId(employeeCode);
+
+                // Validate date
+                const dateTest = new Date(timeStr);
+                if (!isNaN(dateTest.getTime()) && normalizedCode && !invalidIds.includes(normalizedCode)) {
+                    logs.push({
+                        employee_id: normalizedCode,
+                        punch_datetime: dateTest,
+                        punch_time_str: timeStr
+                    });
+                }
+            }
+        }
+        return logs;
+    }
+
     private static async parseSoapResponse(xml: string): Promise<RawLog[]> {
         try {
             const result = await parseStringPromise(xml, { explicitArray: false });
@@ -315,29 +354,13 @@ export class SoapBiometricService {
                 }
             }
 
-            if (!dataStr || typeof dataStr !== 'string') return [];
+            const logs = this.parseLogDataString(dataStr);
 
-            const logs: RawLog[] = [];
-            const lines = dataStr.split(/\r?\n/);
-
-            for (const line of lines) {
-                if (!line.trim()) continue;
-                // Format: EmployeeCode<TAB>PunchDateTime
-                const lineParts = line.split(/\t+/);
-                if (lineParts.length >= 2) {
-                    const employeeCode = (lineParts[0] || '').trim();
-                    const timeStr = (lineParts[1] || '').trim(); // e.g., 2026-01-02 09:30:10
-
-                    // Validate date
-                    const dateTest = new Date(timeStr);
-                    if (!isNaN(dateTest.getTime())) {
-                        logs.push({
-                            employee_id: employeeCode,
-                            punch_datetime: dateTest,
-                            punch_time_str: timeStr
-                        });
-                    }
-                }
+            if (logs.length > 0) {
+                console.log(`[Parser] Successfully converted strDataList to JSON Array. Count: ${logs.length}`);
+                console.log(`[Parser] Sample:`, JSON.stringify(logs[0]));
+            } else {
+                console.warn('[Parser] strDataList was parsed but resulted in 0 logs.');
             }
             return logs;
         } catch (e) {
@@ -426,22 +449,63 @@ export class SoapBiometricService {
             // Prompt rule: "Present (if at least one punch exists)"
             status = 'present';
 
-            // Find User ID (Case-Insensitive Match on biometric_id OR employee_id)
-            console.log(`Searching for user with id: '${empId}' in biometric_id or employee_id`);
-            const { data: userData } = await supabase
+            // Find User ID (Strict Match on employee_id)
+            // Requirement: Match biometric_code with CRM employees where UPPER(employee_id) = biometric_code
+            const normalizedEmpId = normalizeId(empId);
+
+            console.log(`Searching for user with employee_id: '${normalizedEmpId}'`);
+
+            let userData = null;
+
+            // 1. Initial Strict Search
+            const { data: directMatch } = await supabase
                 .from('users')
-                .select('id, employee_id, biometric_id')
-                .or(`biometric_id.ilike.${empId},employee_id.ilike.${empId}`)
+                .select('id, employee_id')
+                .ilike('employee_id', normalizedEmpId)
                 .maybeSingle();
 
+            if (directMatch) {
+                userData = directMatch;
+            } else {
+                // 2. Intelligent Fallback (e.g. XML "25" -> DB "MG25")
+                // Check if the id is purely numeric
+                if (/^\d+$/.test(normalizedEmpId)) {
+                    console.log(`Direct match failed for numeric ID '${normalizedEmpId}'. Trying 'MG' prefixes...`);
+                    const variants = [`MG${normalizedEmpId}`];
+                    // Also try padded version if length is small (e.g. 1 -> MG01)
+                    if (normalizedEmpId.length < 2) {
+                        variants.push(`MG${normalizedEmpId.padStart(2, '0')}`);
+                    }
+
+                    const { data: fallbackMatch } = await supabase
+                        .from('users')
+                        .select('id, employee_id')
+                        .in('employee_id', variants) // .in uses strict case in PG usually, but IDs are normalized
+                        .maybeSingle();
+
+                    if (fallbackMatch) {
+                        console.log(`Fallback successful: '${normalizedEmpId}' -> '${fallbackMatch.employee_id}'`);
+                        userData = fallbackMatch;
+                    }
+                }
+            }
+
             if (!userData) {
-                console.log(`User NOT found for employee_id: '${empId}'`);
-                // If user not found, we can't link to attendance table properly
+                console.log(`User NOT found for employee_id: '${normalizedEmpId}' (including fallbacks) - Skipping.`);
                 // STRICT POLICY: Silently skip unknown employees.
+                if (report) {
+                    report.push({
+                        employee_id: normalizedEmpId,
+                        date: dateStr,
+                        user_found: false,
+                        action: 'skip',
+                        reason: 'Employee ID not found in CRM'
+                    });
+                }
                 continue;
             }
 
-            console.log(`Biometric Mapping: '${empId}' (Log) -> BiometricID: '${userData.biometric_id}' | EmpID: '${userData.employee_id}' (DB User ID: ${userData.id})`);
+            console.log(`Biometric Mapping: '${normalizedEmpId}' -> User ID: ${userData.id}`);
             const userId = userData.id;
 
             // Check existing record
