@@ -639,7 +639,7 @@ export default function MyOrganization() {
   }
 
   // Create Agent - Using Backend API (secure password hashing on backend)
-  const handleCreateAgent = async (agentData: { name: string; email: string; password: string; phone: string; profileImage?: string | null; can_call?: boolean }) => {
+  const handleCreateAgent = async (agentData: { name: string; email: string; password: string; phone: string; profileImage?: string | null; can_call?: boolean; callerdesk_member_id?: string }) => {
     if (!selectedManagerForAgent || !organization) return
 
     try {
@@ -655,7 +655,8 @@ export default function MyOrganization() {
         managerId: selectedManagerForAgent.id,
         organizationId: organization.id,
         profileImage: agentData.profileImage ?? undefined,
-        can_call: agentData.can_call
+        can_call: agentData.can_call,
+        callerdesk_member_id: agentData.callerdesk_member_id
       })
       // Check if user has permission to add agents
       if (profile && profile.role !== 'administrator') {
@@ -1244,7 +1245,7 @@ export default function MyOrganization() {
     setShowEditAgentModal(true)
   }
 
-  const handleUpdateAgent = async (agentData: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean }) => {
+  const handleUpdateAgent = async (agentData: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean; preferences?: any; callerdesk_member_id?: string }) => {
     if (!selectedAgentForEdit) return
 
     try {
@@ -1254,10 +1255,13 @@ export default function MyOrganization() {
         status: string
         phone?: string
         is_available_for_calls?: boolean
+        preferences?: any
+        callerdesk_member_id?: string
       }> = {
         name: agentData.name,
         email: agentData.email,
-        status: agentData.status
+        status: agentData.status,
+        callerdesk_member_id: agentData.callerdesk_member_id
       };
 
       // Add phone number if provided
@@ -1268,6 +1272,11 @@ export default function MyOrganization() {
       // Add call availability if provided
       if (agentData.is_available_for_calls !== undefined) {
         updateData.is_available_for_calls = agentData.is_available_for_calls;
+      }
+
+      // Add preferences if provided
+      if (agentData.preferences !== undefined) {
+        updateData.preferences = agentData.preferences;
       }
 
       const { error } = await supabase
@@ -2151,14 +2160,16 @@ function EditAgentModal({
 }: {
   agent: CrmUserProfile
   onClose: () => void
-  onUpdate: (data: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean }) => void
+  onUpdate: (data: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean; preferences?: any; callerdesk_member_id?: string }) => void
 }) {
   const [formData, setFormData] = useState({
     name: agent.name,
     email: agent.email,
     status: agent.status,
     phone: agent.phone || '',
-    is_available_for_calls: agent.is_available_for_calls || false
+    is_available_for_calls: agent.is_available_for_calls || false,
+    is_available_for_callerdesk: agent.preferences?.is_available_for_callerdesk || false,
+    callerdesk_member_id: agent.callerdesk_member_id || ''
   })
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -2272,7 +2283,19 @@ function EditAgentModal({
     setLoading(true)
 
     try {
-      await onUpdate(formData)
+      const updatePayload = {
+        name: formData.name,
+        email: formData.email,
+        status: formData.status,
+        phone: formData.phone,
+        is_available_for_calls: formData.is_available_for_calls,
+        preferences: {
+          ...agent.preferences,
+          is_available_for_callerdesk: formData.is_available_for_callerdesk
+        },
+        callerdesk_member_id: formData.callerdesk_member_id
+      };
+      await onUpdate(updatePayload)
     } finally {
       setLoading(false)
     }
@@ -2432,11 +2455,45 @@ function EditAgentModal({
               className="h-4 w-4 bg-white border-neutral-300 rounded text-primary focus:ring-primary"
             />
             <label htmlFor="edit_is_available_for_calls" className="text-sm text-neutral-700 select-none cursor-pointer">
-              Available for Calls
+              <span className="text-sm font-medium text-neutral-600">
+                <i className="fas fa-phone-alt text-primary mr-2"></i>
+                Available for Tata Tele Services
+              </span>
             </label>
-            <span className="text-xs text-neutral-500 block ml-6">
-              Enable this agent to receive outbound calls
-            </span>
+            <p className="text-xs text-neutral-500 mt-1">
+              Enable this agent to receive calls via Tata Tele Services
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
+              Member ID (CallerDesk)
+            </label>
+            <input
+              type="text"
+              value={formData.callerdesk_member_id}
+              onChange={(e) => setFormData(prev => ({ ...prev, callerdesk_member_id: e.target.value }))}
+              placeholder="Enter CallerDesk Member ID"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+            />
+          </div>
+
+          <div>
+            <label className="flex items-center space-x-2">
+              <input
+                type="checkbox"
+                checked={formData.is_available_for_callerdesk}
+                onChange={(e) => setFormData(prev => ({ ...prev, is_available_for_callerdesk: e.target.checked }))}
+                className="rounded border-neutral-300 text-success focus:ring-success"
+              />
+              <span className="text-sm font-medium text-neutral-600">
+                <i className="fas fa-headset text-primary mr-2"></i>
+                Available for CallerDesk
+              </span>
+            </label>
+            <p className="text-xs text-neutral-500 mt-1">
+              Enable this agent to receive calls via CallerDesk
+            </p>
           </div>
 
           <OrganizationPasswordReset organization={agent} />
@@ -2472,7 +2529,7 @@ function AddAgentModal({
 }: {
   manager: CrmUserProfile
   onClose: () => void
-  onCreateAgent: (data: { name: string; email: string; password: string; phone: string; profileImage?: string | null; can_call?: boolean }) => void
+  onCreateAgent: (data: { name: string; email: string; password: string; phone: string; profileImage?: string | null; can_call?: boolean; callerdesk_member_id?: string }) => void
 }) {
   const [formData, setFormData] = useState({
     name: '',
@@ -2480,7 +2537,8 @@ function AddAgentModal({
     password: '',
     phone: '',
     profileImage: null as string | null,
-    can_call: false
+    can_call: false,
+    callerdesk_member_id: ''
   })
   const [loading, setLoading] = useState(false)
   const [imageError, setImageError] = useState<string | null>(null)
@@ -2783,6 +2841,19 @@ function AddAgentModal({
                 {errors.phone}
               </p>
             )}
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
+              Member ID (CallerDesk)
+            </label>
+            <input
+              type="text"
+              value={formData.callerdesk_member_id}
+              onChange={(e) => setFormData(prev => ({ ...prev, callerdesk_member_id: e.target.value }))}
+              placeholder="Enter CallerDesk Member ID"
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+            />
           </div>
 
           <div className="flex items-center space-x-2">

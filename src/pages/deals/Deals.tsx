@@ -382,9 +382,7 @@ export default function Deals() {
           const { count: siteVisit, error: siteVisitError } = await buildBaseQuery()
             .eq('deal_stage', 'Site Visit')
 
-          // Fetch Side Visit count
-          const { count: sideVisit, error: sideVisitError } = await buildBaseQuery()
-            .eq('deal_stage', 'Side Visit')
+          
 
           // Fetch Quotation count
           const { count: quotation, error: quotationError } = await buildBaseQuery()
@@ -430,12 +428,7 @@ export default function Deals() {
                 .in('assigned_to', allowedAssignees)
                 .eq('deal_stage', 'Site Visit')
 
-              const { count: sideVisitManager } = await supabase
-                .from('leads')
-                .select('id', { count: 'exact', head: true })
-                .eq('is_deal', true)
-                .in('assigned_to', allowedAssignees)
-                .eq('deal_stage', 'Side Visit')
+              
 
               const { count: quotationManager } = await supabase
                 .from('leads')
@@ -462,7 +455,7 @@ export default function Deals() {
               setTotalDealsCount(totalCountManager || 0)
               setQualifiedCount(qualifiedManager || 0)
               setSiteVisitCount(siteVisitManager || 0)
-              setSideVisitCount(sideVisitManager || 0)
+              // setSideVisitCount(sideVisitManager || 0)
               setQuotationCount(quotationManager || 0)
               setNegotiationCount(negotiationManager || 0)
               setOtherDealsCount(otherDealsManager || 0)
@@ -475,7 +468,7 @@ export default function Deals() {
           if (totalError) console.error('Error fetching total deals count:', totalError)
           if (qualifiedError) console.error('Error fetching qualified count:', qualifiedError)
           if (siteVisitError) console.error('Error fetching site visit count:', siteVisitError)
-          if (sideVisitError) console.error('Error fetching side visit count:', sideVisitError)
+         
           if (quotationError) console.error('Error fetching quotation count:', quotationError)
           if (negotiationError) console.error('Error fetching negotiation count:', negotiationError)
           if (otherDealsError) console.error('Error fetching other deals count:', otherDealsError)
@@ -483,7 +476,6 @@ export default function Deals() {
           setTotalDealsCount(totalCount || 0)
           setQualifiedCount(qualified || 0)
           setSiteVisitCount(siteVisit || 0)
-          setSideVisitCount(sideVisit || 0)
           setQuotationCount(quotation || 0)
           setNegotiationCount(negotiation || 0)
           setOtherDealsCount(otherDeals || 0)
@@ -567,7 +559,7 @@ export default function Deals() {
       const leadSourceLower = row.lead_source?.toLowerCase() || ''
       const adPlatformValue = row.ad_platform || ''
       const matchesDealSource = dealSourceFilter === 'all' ||
-        (dealSourceFilter === 'Website' && adPlatformValue === 'website') ||
+        (dealSourceFilter === 'Website' && (adPlatformValue === 'website' || leadSourceLower.includes('website'))) ||
         (dealSourceFilter === 'Google' && (
           leadSourceLower.includes('google') ||
           leadSourceLower.includes('ads')
@@ -580,15 +572,16 @@ export default function Deals() {
           leadSourceLower.includes('housing.com') ||
           leadSourceLower.includes('housing')
         )) ||
-        (dealSourceFilter === 'Manual' && (
+        (dealSourceFilter === 'Manual Entry' && (
           leadSourceLower === 'manual' ||
           leadSourceLower === 'manual entry' ||
           leadSourceLower === 'cold call' ||
           leadSourceLower === 'external referral' ||
           leadSourceLower === 'web research' ||
-          leadSourceLower.includes('manual')
+          leadSourceLower.includes('manual') ||
+          leadSourceLower.includes('chat')
         )) ||
-        (dealSourceFilter === 'Import Lead' && (
+        (dealSourceFilter === 'Excel Import' && (
           leadSourceLower.includes('import') ||
           leadSourceLower.includes('upload') ||
           leadSourceLower.includes('excel') ||
@@ -599,28 +592,29 @@ export default function Deals() {
           leadSourceLower.includes('ivr')
         )) ||
         (dealSourceFilter === 'Other' && (
-          // Other includes Manual, Import Lead, and all deals that don't match the above categories
-          (adPlatformValue !== 'website' &&
-            !leadSourceLower.includes('google') &&
-            !leadSourceLower.includes('ads') &&
-            !leadSourceLower.includes('facebook') &&
-            !leadSourceLower.includes('meta') &&
-            !leadSourceLower.includes('inbound') &&
-            !leadSourceLower.includes('ivr') &&
-            !leadSourceLower.includes('housing.com') &&
-            !leadSourceLower.includes('housing')) ||
-          // Include Manual sources
-          (leadSourceLower === 'manual' ||
-            leadSourceLower === 'manual entry' ||
-            leadSourceLower === 'cold call' ||
-            leadSourceLower === 'external referral' ||
-            leadSourceLower === 'web research' ||
-            leadSourceLower.includes('manual')) ||
-          // Include Import Lead sources
-          (leadSourceLower.includes('import') ||
-            leadSourceLower.includes('upload') ||
-            leadSourceLower.includes('excel') ||
-            leadSourceLower.includes('csv'))
+          // Other includes deals that don't match any of the main categories
+          adPlatformValue !== 'website' &&
+          !leadSourceLower.includes('website') &&
+          !leadSourceLower.includes('google') &&
+          !leadSourceLower.includes('ads') &&
+          !leadSourceLower.includes('facebook') &&
+          !leadSourceLower.includes('meta') &&
+          !leadSourceLower.includes('inbound') &&
+          !leadSourceLower.includes('ivr') &&
+          !leadSourceLower.includes('housing.com') &&
+          !leadSourceLower.includes('housing') &&
+          // Exclude Manual Entry sources
+          !leadSourceLower.includes('manual') &&
+          leadSourceLower !== 'manual entry' &&
+          leadSourceLower !== 'cold call' &&
+          leadSourceLower !== 'external referral' &&
+          leadSourceLower !== 'web research' &&
+          !leadSourceLower.includes('chat') &&
+          // Exclude Excel Import sources
+          !leadSourceLower.includes('import') &&
+          !leadSourceLower.includes('upload') &&
+          !leadSourceLower.includes('excel') &&
+          !leadSourceLower.includes('csv')
         ))
 
       const basicFiltersMatch = matchesSearch && matchesStage && matchesDealSource
@@ -1281,7 +1275,7 @@ export default function Deals() {
         <div className="mx-auto w-full max-w-7xl">
           {/* Deal Stage Cards - Only show for main deals view */}
           {viewType === 'all' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-7 gap-4 mb-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4 mb-6 grid-center ">
               {/* Total Deals */}
               <div
                 onClick={() => handleStageCardClick('all')}
@@ -1339,24 +1333,7 @@ export default function Deals() {
                 </div>
               </div>
 
-              {/* Side Visit */}
-              <div
-                onClick={() => handleStageCardClick('Side Visit')}
-                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${stageFilter === 'Side Visit'
-                  ? 'border-2 border-primary bg-primary-50'
-                  : 'border hover:border-primary'
-                  }`}
-              >
-                <div className="flex items-center">
-                  <div className="w-10 h-10 bg-info-light rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
-                    <i className="fas fa-street-view text-info text-lg"></i>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-neutral-600 truncate">Side Visits</p>
-                    <p className="text-xl font-bold text-neutral-900">{sideVisitCount}</p>
-                  </div>
-                </div>
-              </div>
+              
 
               {/* Quotation */}
               <div

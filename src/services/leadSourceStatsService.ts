@@ -150,12 +150,14 @@ export class LeadSourceStatsService {
 
       // Build Google query excluding Website leads
       const buildGoogleQuery = () => {
-        return buildCountQuery({ lead_source: 'Google', excludeAdPlatform: 'website' })
+        let query = buildCountQuery({ excludeAdPlatform: 'website' })
+        return query.or('lead_source.ilike.%google%,lead_source.ilike.%ads%')
       }
 
       // Build Meta query excluding Website leads
       const buildMetaQuery = () => {
-        return buildCountQuery({ lead_source: 'Meta', excludeAdPlatform: 'website' })
+        let query = buildCountQuery({ excludeAdPlatform: 'website' })
+        return query.or('lead_source.ilike.%facebook%,lead_source.ilike.%meta%')
       }
 
       // Build Manual query excluding Website leads
@@ -245,11 +247,13 @@ export class LeadSourceStatsService {
       const metaCount = results[2]?.count || 0
       sourceCounts['Meta'] = metaCount
 
-      // Manual count (excluding Website leads) - will be included in Other
+      // Manual count (excluding Website leads)
       const manualCount = results[3]?.count || 0
+      sourceCounts['Manual Entry'] = manualCount
 
-      // Excel Import count (excluding Website leads) - will be included in Other
+      // Excel Import count (excluding Website leads)
       const importCount = results[4]?.count || 0
+      sourceCounts['Excel Import'] = importCount
 
       // Tata Tale count (matches filter query - includes all leads with 'inbound' or 'ivr' in lead_source)
       const ivrCount = results[5]?.count || 0
@@ -259,22 +263,16 @@ export class LeadSourceStatsService {
       const housingCount = results[6]?.count || 0
       sourceCounts['Housing'] = housingCount
 
-      // Calculate categorized sum (Website + Google + Meta + Tata Tale + Housing)
+      // Calculate categorized sum (Website + Google + Meta + Tata Tale + Housing + Manual + Import)
       const categorizedSum = Object.values(sourceCounts).reduce((sum, count) => sum + count, 0)
 
       // Calculate "Other" category
-      // Other includes: Manual + Import Lead + any leads that don't match any category
-      // Other = total - (Website + Google + Meta + Tata Tale + Housing + Manual + Import)
-      // But Manual and Import are already excluded from Website, so:
-      // Other = total - categorizedSum - manualCount - importCount
-      // However, we want Other to include Manual and Import, so:
-      // Other = total - categorizedSum
-      // This works because Manual and Import are not in categorizedSum, so they'll be in the difference
+      // Other includes: any leads that don't match any category above
       const otherCount = Math.max(0, total - categorizedSum)
       sourceCounts['Other'] = otherCount
 
       // Ensure all required categories are present (even with 0 counts)
-      const requiredCategories = ['Website', 'Google', 'Meta', 'Tata Tale', 'Housing', 'Other']
+      const requiredCategories = ['Website', 'Google', 'Meta', 'Tata Tale', 'Housing', 'Manual Entry', 'Excel Import', 'Other']
       requiredCategories.forEach(category => {
         if (!(category in sourceCounts)) {
           sourceCounts[category] = 0
@@ -409,7 +407,7 @@ export class LeadSourceStatsService {
 
     // Ensure all categories are present, even with 0 counts
     // Include "Other" if it exists, but don't force it to show with 0 count
-    const requiredCategories = ['Website', 'Google', 'Meta', 'Tata Tale', 'Housing']
+    const requiredCategories = ['Website', 'Google', 'Meta', 'Tata Tale', 'Housing', 'Manual Entry', 'Excel Import']
     const result: LeadSourceStats[] = []
 
     requiredCategories.forEach(category => {
