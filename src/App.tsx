@@ -23,6 +23,8 @@ import OrganizationDetails from './pages/organizations/OrganizationDetails'
 import OrganizationTokens from './pages/organizations/OrganizationTokens'
 import MyOrganization from './pages/organizations/MyOrganization'
 import UsersList from './pages/users/UsersList'
+import ManageChannelPartners from './pages/users/ManageChannelPartners'
+import ManageIndependentTeam from './pages/users/ManageIndependentTeam'
 import LeadManagement from './pages/lead-management/LeadManagement'
 import CreateAssignmentRule from './pages/lead-management/CreateAssignmentRule'
 
@@ -1140,6 +1142,26 @@ export default function App() {
                         <Route path="/superadmin/users" element={
                           <RoleGuard allowedRoles={['administrator']}>
                             <UsersList />
+                          </RoleGuard>
+                        } />
+                        <Route path="/superadmin/channel-partners" element={
+                          <RoleGuard allowedRoles={['administrator']}>
+                            <ManageChannelPartners />
+                          </RoleGuard>
+                        } />
+                        <Route path="/superadmin/independent-team" element={
+                          <RoleGuard allowedRoles={['administrator']}>
+                            <ManageIndependentTeam />
+                          </RoleGuard>
+                        } />
+                        <Route path="/organization/channel-partners" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <ManageChannelPartners />
+                          </RoleGuard>
+                        } />
+                        <Route path="/organization/independent-team" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <ManageIndependentTeam />
                           </RoleGuard>
                         } />
                         <Route path="/superadmin/inventory/overdue-units" element={

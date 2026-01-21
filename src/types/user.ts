@@ -49,6 +49,7 @@ export interface CrmUserProfile {
   status: 'active' | 'inactive' | 'suspended'
   phone?: string | null
   is_available_for_calls?: boolean
+  is_approved?: boolean
   reporting_manager_id?: string | null
   hr_manager_id?: string | null
   profile_type?: string | null
@@ -56,4 +57,5 @@ export interface CrmUserProfile {
   callerdesk_member_id?: string | null
   created_at: string
   updated_at: string
+  employee_id?: string | null
 }

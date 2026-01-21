@@ -325,7 +325,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
             .from('users')
             .select('id, name')
             .eq('organization_id', organizationId)
-            .in('role', ['manager', 'agent'])
+            .in('role', ['manager', 'agent', 'hr', 'other'])
             .order('name')
 
           // For manager role, only show their team
@@ -1189,25 +1189,6 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           operator: 'include',
           value: [],
           options: ['present', 'absent', 'half_day', 'on_leave'],
-          active: false
-        },
-        {
-          id: 'attendance_source',
-          field: 'attendance_source',
-          label: 'Source',
-          type: 'multiselect',
-          operator: 'include',
-          value: [],
-          options: ['biometric', 'manual', 'mobile_app'],
-          active: false
-        },
-        {
-          id: 'date_range',
-          field: 'date',
-          label: 'Date Range',
-          type: 'daterange',
-          operator: 'include',
-          value: { from: '', to: '' },
           active: false
         }
       ]
