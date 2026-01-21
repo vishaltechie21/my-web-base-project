@@ -409,7 +409,8 @@ export default function MyOrganization() {
     password: string
     phone: string
     profileImage?: string | null
-    agents: Array<{ name: string; email: string; password: string; phone: string; profileImage?: string | null }>
+    agents: Array<{ name: string; email: string; password: string; phone: string; profileImage?: string | null; employeeId?: string }>
+    employeeId?: string
   }) => {
     if (!organization) return
 
@@ -420,7 +421,8 @@ export default function MyOrganization() {
           email: agent.email.trim(),
           password: agent.password.trim(),
           phone: agent.phone.trim(),
-          profileImage: agent.profileImage ?? undefined
+          profileImage: agent.profileImage ?? undefined,
+          employeeId: agent.employeeId?.trim()
         }))
         .filter(agent => agent.name && agent.email && agent.phone)
 
@@ -466,12 +468,14 @@ export default function MyOrganization() {
         phone: managerData.phone,
         organizationId: organization.id,
         profileImage: managerData.profileImage ?? undefined,
+        employeeId: managerData.employeeId,
         initialAgents: sanitizedAgents.map(agent => ({
           name: agent.name,
           email: agent.email,
           password: agent.password,
           phone: agent.phone,
-          profileImage: agent.profileImage
+          profileImage: agent.profileImage,
+          employeeId: agent.employeeId
         }))
       })
 
@@ -639,7 +643,7 @@ export default function MyOrganization() {
   }
 
   // Create Agent - Using Backend API (secure password hashing on backend)
-  const handleCreateAgent = async (agentData: { name: string; email: string; password: string; phone: string; profileImage?: string | null; can_call?: boolean }) => {
+  const handleCreateAgent = async (agentData: { name: string; email: string; password: string; phone: string; profileImage?: string | null; can_call?: boolean; employeeId?: string }) => {
     if (!selectedManagerForAgent || !organization) return
 
     try {
@@ -655,7 +659,8 @@ export default function MyOrganization() {
         managerId: selectedManagerForAgent.id,
         organizationId: organization.id,
         profileImage: agentData.profileImage ?? undefined,
-        can_call: agentData.can_call
+        can_call: agentData.can_call,
+        employeeId: agentData.employeeId
       })
       // Check if user has permission to add agents
       if (profile && profile.role !== 'administrator') {
@@ -1200,7 +1205,7 @@ export default function MyOrganization() {
     setShowEditManagerModal(true)
   }
 
-  const handleUpdateManager = async (managerData: { name: string; email: string; status: string }) => {
+  const handleUpdateManager = async (managerData: { name: string; email: string; status: string; employeeId?: string }) => {
     if (!selectedManagerForEdit) return
 
     try {
@@ -1209,7 +1214,8 @@ export default function MyOrganization() {
         .update({
           name: managerData.name,
           email: managerData.email,
-          status: managerData.status
+          status: managerData.status,
+          employee_id: managerData.employeeId
         })
         .eq('id', selectedManagerForEdit.id)
 
@@ -1244,7 +1250,7 @@ export default function MyOrganization() {
     setShowEditAgentModal(true)
   }
 
-  const handleUpdateAgent = async (agentData: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean }) => {
+  const handleUpdateAgent = async (agentData: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean; employeeId?: string }) => {
     if (!selectedAgentForEdit) return
 
     try {
@@ -1254,6 +1260,7 @@ export default function MyOrganization() {
         status: string
         phone?: string
         is_available_for_calls?: boolean
+        employee_id?: string
       }> = {
         name: agentData.name,
         email: agentData.email,
@@ -1268,6 +1275,11 @@ export default function MyOrganization() {
       // Add call availability if provided
       if (agentData.is_available_for_calls !== undefined) {
         updateData.is_available_for_calls = agentData.is_available_for_calls;
+      }
+
+      // Add employeeId if provided
+      if (agentData.employeeId !== undefined) {
+        updateData.employee_id = agentData.employeeId;
       }
 
       const { error } = await supabase
@@ -1918,19 +1930,21 @@ function EditManagerModal({
 }: {
   manager: CrmUserProfile
   onClose: () => void
-  onUpdate: (data: { name: string; email: string; status: string }) => void
+  onUpdate: (data: { name: string; email: string; status: string; employeeId?: string }) => void
 }) {
   const [formData, setFormData] = useState({
     name: manager.name,
     email: manager.email,
-    status: manager.status
+    status: manager.status,
+    employeeId: manager.employee_id || ''
   })
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const hasChanges =
     formData.name.trim() !== manager.name.trim() ||
     formData.email.trim() !== manager.email.trim() ||
-    formData.status !== manager.status
+    formData.status !== manager.status ||
+    (formData.employeeId || '').trim() !== (manager.employee_id || '').trim()
 
   const handleClose = async () => {
     if (loading) {
@@ -2118,6 +2132,18 @@ function EditManagerModal({
             </select>
           </div>
 
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
+              Employee ID (Optional)
+            </label>
+            <input
+              type="text"
+              value={formData.employeeId}
+              onChange={(e) => handleInputChange("employeeId", e.target.value)}
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+            />
+          </div>
+
           <OrganizationPasswordReset organization={manager} />
 
           {/* Footer */}
@@ -2151,14 +2177,15 @@ function EditAgentModal({
 }: {
   agent: CrmUserProfile
   onClose: () => void
-  onUpdate: (data: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean }) => void
+  onUpdate: (data: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean; employeeId?: string }) => void
 }) {
   const [formData, setFormData] = useState({
     name: agent.name,
     email: agent.email,
     status: agent.status,
     phone: agent.phone || '',
-    is_available_for_calls: agent.is_available_for_calls || false
+    is_available_for_calls: agent.is_available_for_calls || false,
+    employeeId: agent.employee_id || ''
   })
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -2206,7 +2233,8 @@ function EditAgentModal({
     formData.email.trim() !== (agent.email || '').trim() ||
     formData.status !== agent.status ||
     (formData.phone || '').trim() !== (agent.phone || '').trim() ||
-    Boolean(formData.is_available_for_calls) !== Boolean(agent.is_available_for_calls)
+    Boolean(formData.is_available_for_calls) !== Boolean(agent.is_available_for_calls) ||
+    (formData.employeeId || '').trim() !== (agent.employee_id || '').trim()
 
   const handleClose = async () => {
     if (loading) {
@@ -2439,6 +2467,18 @@ function EditAgentModal({
             </span>
           </div>
 
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
+              Employee ID (Optional)
+            </label>
+            <input
+              type="text"
+              value={formData.employeeId}
+              onChange={(e) => handleInputChange("employeeId", e.target.value)}
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+            />
+          </div>
+
           <OrganizationPasswordReset organization={agent} />
 
           {/* Footer */}
@@ -2472,7 +2512,7 @@ function AddAgentModal({
 }: {
   manager: CrmUserProfile
   onClose: () => void
-  onCreateAgent: (data: { name: string; email: string; password: string; phone: string; profileImage?: string | null; can_call?: boolean }) => void
+  onCreateAgent: (data: { name: string; email: string; password: string; phone: string; profileImage?: string | null; can_call?: boolean; employeeId?: string }) => void
 }) {
   const [formData, setFormData] = useState({
     name: '',
@@ -2480,7 +2520,8 @@ function AddAgentModal({
     password: '',
     phone: '',
     profileImage: null as string | null,
-    can_call: false
+    can_call: false,
+    employeeId: ''
   })
   const [loading, setLoading] = useState(false)
   const [imageError, setImageError] = useState<string | null>(null)
@@ -2785,6 +2826,18 @@ function AddAgentModal({
             )}
           </div>
 
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
+              Employee ID (Optional)
+            </label>
+            <input
+              type="text"
+              value={formData.employeeId}
+              onChange={(e) => handleInputChange("employeeId", e.target.value)}
+              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+            />
+          </div>
+
           <div className="flex items-center space-x-2">
             <input
               type="checkbox"
@@ -2872,7 +2925,8 @@ function AddManagerModal({
     password: string
     phone: string
     profileImage?: string | null
-    agents: Array<{ name: string; email: string; password: string; phone: string; profileImage?: string | null }>
+    employeeId?: string
+    agents: Array<{ name: string; email: string; password: string; phone: string; profileImage?: string | null; employeeId?: string }>
   }) => void
 }) {
   const [formData, setFormData] = useState({
@@ -2880,10 +2934,11 @@ function AddManagerModal({
     email: '',
     password: '',
     phone: '',
-    profileImage: null as string | null
+    profileImage: null as string | null,
+    employeeId: ''
   })
-  const [agents, setAgents] = useState<Array<{ name: string; email: string; password: string; phone: string; profileImage: string | null }>>([
-    { name: '', email: '', password: '', phone: '', profileImage: null }
+  const [agents, setAgents] = useState<Array<{ name: string; email: string; password: string; phone: string; profileImage: string | null; employeeId: string }>>([
+    { name: '', email: '', password: '', phone: '', profileImage: null, employeeId: '' }
   ])
   const [loading, setLoading] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
@@ -2897,7 +2952,7 @@ function AddManagerModal({
   const [agentPasswordErrors, setAgentPasswordErrors] = useState<Record<number, string | null>>({})
   const [agentPhoneErrors, setAgentPhoneErrors] = useState<Record<number, string | null>>({})
 
-  const handleAgentChange = (index: number, field: 'name' | 'email' | 'password' | 'phone', value: string, originalValue?: string) => {
+  const handleAgentChange = (index: number, field: 'name' | 'email' | 'password' | 'phone' | 'employeeId', value: string, originalValue?: string) => {
     setAgents(prevAgents =>
       prevAgents.map((agent, agentIndex) => {
         if (agentIndex !== index) {
@@ -2926,7 +2981,7 @@ function AddManagerModal({
   }
 
   const handleAddAgent = () => {
-    setAgents(prevAgents => [...prevAgents, { name: '', email: '', password: '', phone: '', profileImage: null }])
+    setAgents(prevAgents => [...prevAgents, { name: '', email: '', password: '', phone: '', profileImage: null, employeeId: '' }])
   }
 
   const handleRemoveAgent = (index: number) => {
@@ -3037,7 +3092,8 @@ function AddManagerModal({
         email: agent.email.trim(),
         password: agent.password.trim(),
         phone: agent.phone.trim(),
-        profileImage: agent.profileImage ?? undefined
+        profileImage: agent.profileImage ?? undefined,
+        employeeId: agent.employeeId?.trim()
       }))
       .filter(agent => agent.name && agent.email && agent.phone)
 
@@ -3098,6 +3154,7 @@ function AddManagerModal({
         password: formData.password,
         phone: formData.phone.trim(),
         profileImage: formData.profileImage ?? undefined,
+        employeeId: formData.employeeId?.trim(),
         agents: sanitizedAgents
       })
     } finally {
@@ -3317,6 +3374,18 @@ function AddManagerModal({
 
             <div>
               <label className="block text-sm font-medium text-neutral-600 mb-1">
+                Employee ID (Optional)
+              </label>
+              <input
+                type="text"
+                value={formData.employeeId}
+                onChange={(e) => handleInputChange("employeeId", e.target.value)}
+                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 border-neutral-300 focus:ring-success"
+              />
+            </div>
+
+            <div>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">
                 Profile Image (Optional)
               </label>
               <div className="flex items-center gap-3">
@@ -3479,6 +3548,18 @@ function AddManagerModal({
                     {!agentPhoneErrors[index] && (
                       <p className="mt-1 text-xs text-neutral-500">Enter up to 10 digits.</p>
                     )}
+                  </div>
+
+                  <div>
+                    <label className="block text-sm font-medium text-neutral-600 mb-1">
+                      Employee ID (Optional)
+                    </label>
+                    <input
+                      type="text"
+                      value={agent.employeeId}
+                      onChange={(event) => handleAgentChange(index, 'employeeId', event.target.value)}
+                      className="w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 border-neutral-300 focus:ring-success"
+                    />
                   </div>
 
                   <div>

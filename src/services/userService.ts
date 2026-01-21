@@ -17,6 +17,7 @@ interface CreateManagerRequest {
   organizationId: string;
   initialAgents: InitialAgentRequest[];
   profileImage?: string;
+  employeeId?: string;
 }
 
 interface InitialAgentRequest {
@@ -25,6 +26,7 @@ interface InitialAgentRequest {
   password: string;
   phone: string;
   profileImage?: string;
+  employeeId?: string;
 }
 
 interface CreateAgentRequest {
@@ -36,6 +38,7 @@ interface CreateAgentRequest {
   organizationId: string;
   profileImage?: string;
   can_call?: boolean;
+  employeeId?: string;
 }
 
 interface UserCreationResponse {

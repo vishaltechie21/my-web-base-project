@@ -481,6 +481,8 @@ export interface BiometricDevice {
   device_type: string
   api_endpoint: string | null
   api_key: string | null
+  username?: string | null
+  password?: string | null
   location: string
   is_active: boolean
   last_sync_at: string | null
@@ -548,7 +550,9 @@ export interface BiometricDeviceFormData {
   device_type: string
   api_endpoint?: string
   api_key?: string
-  location: string
+  username?: string
+  password?: string
+  location?: string
   sync_frequency: BiometricSyncFrequency
   is_active: boolean
 }
