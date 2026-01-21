@@ -677,12 +677,20 @@ export default function Employees() {
                               {employee.email}
                             </td>
                             <td className="px-3 py-4 whitespace-nowrap">
-                              <div className="flex flex-col gap-1">
-                                <span className="text-sm font-medium text-neutral-900 capitalize">
+                              <div className="flex flex-col gap-1 max-w-[200px]">
+                                <span
+                                  className="text-sm font-medium text-neutral-900 capitalize truncate cursor-help"
+                                  title={employee.department || employee.role || 'N/A'}
+                                >
                                   {employee.department || employee.role || 'N/A'}
                                 </span>
                                 {employee.designation && (
-                                  <span className="text-xs text-neutral-500">{employee.designation}</span>
+                                  <span
+                                    className="text-xs text-neutral-500 truncate cursor-help"
+                                    title={employee.designation}
+                                  >
+                                    {employee.designation}
+                                  </span>
                                 )}
                               </div>
                             </td>
