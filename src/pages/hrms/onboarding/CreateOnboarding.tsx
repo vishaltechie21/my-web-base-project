@@ -517,12 +517,12 @@ export default function CreateOnboarding() {
               <input
                 type="text"
                 value={formData.profile_type || ''}
-                onChange={(e) => setFormData({ ...formData, profile_type: e.target.value || undefined })}
+                onChange={(e) => setFormData({ ...formData, profile_type: e.target.value as ProfileType || undefined })}
                 className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                 placeholder="Enter Profile Type"
                 required
               />
-              <p className="text-xs text-neutral-500 mt-1">Enter the specialized profile type for this user</p>
+              <p className="text-xs text-neutral-500 mt-1">Select the specialized profile type for this user</p>
             </div>
           )}
 

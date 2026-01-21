@@ -325,7 +325,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
             .from('users')
             .select('id, name')
             .eq('organization_id', organizationId)
-            .in('role', ['manager', 'agent'])
+            .in('role', ['manager', 'agent', 'hr', 'other'])
             .order('name')
 
           // For manager role, only show their team
@@ -800,6 +800,16 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           active: false
         },
         {
+          id: 'has_recording',
+          field: 'recording_url',
+          label: 'Has Recording',
+          type: 'select',
+          operator: 'include',
+          value: '',
+          options: ['Yes', 'No'],
+          active: false
+        },
+        {
           id: 'date_range',
           field: 'created_at',
           label: 'Date Range',
@@ -1179,25 +1189,6 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           operator: 'include',
           value: [],
           options: ['present', 'absent', 'half_day', 'on_leave'],
-          active: false
-        },
-        {
-          id: 'attendance_source',
-          field: 'attendance_source',
-          label: 'Source',
-          type: 'multiselect',
-          operator: 'include',
-          value: [],
-          options: ['biometric', 'manual', 'mobile_app'],
-          active: false
-        },
-        {
-          id: 'date_range',
-          field: 'date',
-          label: 'Date Range',
-          type: 'daterange',
-          operator: 'include',
-          value: { from: '', to: '' },
           active: false
         }
       ]
@@ -1889,6 +1880,24 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
                         }
                         className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200"
                       />
+                    )}
+
+                    {/* Select Input */}
+                    {filter.type === 'select' && (
+                      <select
+                        value={typeof filter.value === 'string' ? filter.value : ''}
+                        onChange={(e) =>
+                          updateFieldFilter(filter.id, { value: e.target.value })
+                        }
+                        className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200"
+                      >
+                        <option value="">Select...</option>
+                        {filter.options?.map(option => (
+                          <option key={option} value={option}>
+                            {option}
+                          </option>
+                        ))}
+                      </select>
                     )}
 
                     {/* Multi-Select with Checkboxes */}
