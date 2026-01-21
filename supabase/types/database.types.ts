@@ -3316,6 +3316,7 @@ export const Constants = {
         "accountant",
         "receptionist",
         "it",
+        "trainer",
       ],
       task_status: ["open", "closed"],
       task_type: ["call", "meeting", "email"],

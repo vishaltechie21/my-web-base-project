@@ -379,7 +379,7 @@ export type OnboardingStatus = 'pending' | 'in_progress' | 'completed' | 'reject
 
 export type OnboardingSource = 'walk-in' | 'referral' | 'portal'
 
-export type ProfileType = 'site_manager' | 'engineer' | 'accountant' | 'receptionist' | 'it'
+export type ProfileType = 'site_manager' | 'engineer' | 'accountant' | 'receptionist' | 'it' | 'trainer'
 
 export interface CreateOnboardingData {
   name: string
@@ -392,7 +392,7 @@ export interface CreateOnboardingData {
   hr_manager_id: string
   reporting_manager_id?: string
   date_of_joining: string
-   date_of_birth?: string
+  date_of_birth?: string
   address?: string
   aadhaar?: string
   pan?: string

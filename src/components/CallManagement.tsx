@@ -367,6 +367,21 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             }
           }
 
+          // Has Recording filter
+          else if (filter.id === 'has_recording' && typeof filter.value === 'string' && filter.value) {
+            const isYes = filter.value === 'Yes';
+            const isInclude = filter.operator !== 'exclude';
+
+            // Has Recording = Yes (Include) OR No (Exclude) => Duration > 0
+            if ((isYes && isInclude) || (!isYes && !isInclude)) {
+              query = query.gt('call_duration', 0);
+            }
+            // Has Recording = No (Include) OR Yes (Exclude) => Duration <= 0 (or null) - currently just checking 0
+            else {
+              query = query.eq('call_duration', 0);
+            }
+          }
+
           // Date range filter - handle both include and exclude
           else if (filter.id === 'date_range' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
             if (filter.operator === 'exclude') {
@@ -567,6 +582,21 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                 query = query.not('called_number', 'ilike', `%${filter.value}%`);
               } else {
                 query = query.ilike('called_number', `%${filter.value}%`);
+              }
+            }
+
+            // Has Recording filter
+            else if (filter.id === 'has_recording' && typeof filter.value === 'string' && filter.value) {
+              const isYes = filter.value === 'Yes';
+              const isInclude = filter.operator !== 'exclude';
+
+              // Has Recording = Yes (Include) OR No (Exclude) => Duration > 0
+              if ((isYes && isInclude) || (!isYes && !isInclude)) {
+                query = query.gt('call_duration', 0);
+              }
+              // Has Recording = No (Include) OR Yes (Exclude) => Duration <= 0 (or null) - currently just checking 0
+              else {
+                query = query.eq('call_duration', 0);
               }
             }
 
@@ -904,6 +934,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       navigate(`/agent/calls/${call.id}`);
     } else if (user?.role === 'manager') {
       navigate(`/manager/calls/${call.id}`);
+    } else if (user?.role === 'other') {
+      navigate(`/hrms/recordings/${call.id}`);
     } else {
       navigate(`/calls/${call.id}`);
     }

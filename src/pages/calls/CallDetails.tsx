@@ -134,6 +134,9 @@ export default function CallDetails() {
       if (user.role === 'organization') {
         // Organization can see all calls in their org
         hasAccess = true;
+      } else if (user.role === 'other' && user.profile_type === 'trainer') {
+        // Trainer can see all calls (since they are essentially an admin for calls)
+        hasAccess = true;
       } else if (user.role === 'agent') {
         // Agent can see their own calls
         if (callData.agent_id === user.id) {
@@ -494,8 +497,8 @@ export default function CallDetails() {
           {/* Call Details */}
           <div className="space-y-4">
 
-            
-            
+
+
 
             <div>
 
