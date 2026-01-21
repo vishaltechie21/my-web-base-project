@@ -2,7 +2,7 @@
 const LOCALHOST_API_BASE_URL = 'http://localhost:3002';
 
 // Render production deployment URL
-export const PRODUCTION_API_BASE_URL = 'https://rushclick-crm-cymc.onrender.com';
+export const PRODUCTION_API_BASE_URL = 'https://crm.maxpinetechnology.com';
 
 // Optional override via Vite environment variables (e.g. VITE_API_BASE_URL)
 const ENV_API_BASE_URL = typeof import.meta !== 'undefined' && import.meta.env
