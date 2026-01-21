@@ -52,6 +52,8 @@ export interface CrmUserProfile {
   reporting_manager_id?: string | null
   hr_manager_id?: string | null
   profile_type?: string | null
+  department?: string | null
+  designation?: string | null
   created_at: string
   updated_at: string
 }
