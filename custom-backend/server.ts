@@ -106,23 +106,24 @@ const JSON_BODY_LIMIT = '600kb';
 
 app.use(cors());
 
+// JSON body parser - MUST be before routes to parse CallerDesk webhook payloads
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
 // Debug middleware for CallerDesk webhook (only log for specific route)
 app.use('/callerdesk/webhook', (req, res, next) => {
   console.log('🔍 [Server] CallerDesk webhook request received');
   console.log('🔍 [Server] Method:', req.method);
   console.log('🔍 [Server] URL:', req.url);
   console.log('🔍 [Server] Content-Type:', req.headers['content-type']);
+  // Log body availability
+  if (req.body && Object.keys(req.body).length > 0) {
+    console.log('🔍 [Server] Body parsed successfully:', JSON.stringify(req.body).substring(0, 500));
+  } else {
+    console.log('🔍 [Server] Body is empty or not parsed. Check Content-Type header.');
+  }
   next();
 });
-
-// JSON body parser - MUST be before routes to parse CallerDesk webhook payloads
-// This enables Express to automatically parse JSON payloads from POST requests
-app.use(express.json({
-  limit: '10mb' // Set reasonable limit for webhook payloads
-}));
-app.use(express.urlencoded({ extended: true }));
-app.use(express.json({ limit: JSON_BODY_LIMIT }));
-app.use(express.urlencoded({ extended: true, limit: JSON_BODY_LIMIT }));
 
 
 // General health check endpoint
@@ -676,7 +677,7 @@ app.use((err: unknown, req: express.Request, res: express.Response, next: expres
 // Start server
 server.listen(SERVER_CONFIG.PORT, () => {
   // Get production URL from environment or use default
-  const PRODUCTION_URL = process.env.PRODUCTION_URL || 'https://rushclick-crm-cymc.onrender.com';
+  const PRODUCTION_URL = process.env.PRODUCTION_URL || 'https://crm.maxpinetechnology.com';
   const INTEGRATION_KEY = process.env.CALLERDESK_INTEGRATION_KEY || '249785e1feb2e24ce12d58d46cb63a608dda';
 
   console.log(`🚀 RushClick CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
