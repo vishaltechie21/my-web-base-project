@@ -5,6 +5,7 @@ type StatusSummary = {
   strong_hold: number
   sold: number
   registry: number
+  resell: number
 }
 
 type InventoryStatisticsProps = {
@@ -20,10 +21,11 @@ export default function InventoryStatistics({ statusSummary }: InventoryStatisti
     (statusSummary.hold || 0) +
     (statusSummary.strong_hold || 0) +
     (statusSummary.sold || 0) +
-    (statusSummary.registry || 0)
+    (statusSummary.registry || 0) +
+    (statusSummary.resell || 0)
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-6 gap-4 mb-6">
+    <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-8 gap-4 mb-6">
       <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default">
         <div className="flex items-center">
           <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
@@ -92,12 +94,23 @@ export default function InventoryStatistics({ statusSummary }: InventoryStatisti
       </div>
       <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default">
         <div className="flex items-center">
-          <div className="w-12 h-12 rounded-xl flex items-center justify-center mr-4" style={{ backgroundColor: 'color-mix(in srgb, var(--color-info) 10%, transparent)' }}>
-            <i className="fas fa-file-contract text-xl" style={{ color: 'var(--color-info)' }}></i>
+          <div className="w-12 h-12 bg-info/10 rounded-xl flex items-center justify-center mr-4">
+            <i className="fas fa-file-contract text-xl text-info"></i>
           </div>
           <div>
             <p className="text-sm font-medium text-neutral-600">Registry</p>
             <p className="text-2xl font-bold text-neutral-900">{statusSummary.registry || 0}</p>
+          </div>
+        </div>
+      </div>
+      <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default uppercase">
+        <div className="flex items-center">
+          <div className="w-12 h-12 rounded-xl flex items-center justify-center mr-4" style={{ backgroundColor: 'rgba(13, 148, 136, 0.1)' }}>
+            <i className="fas fa-sync-alt text-xl" style={{ color: '#0d9488' }}></i>
+          </div>
+          <div>
+            <p className="text-sm font-medium text-neutral-600 lowercase first-letter:uppercase">Resell</p>
+            <p className="text-2xl font-bold text-neutral-900">{statusSummary.resell || 0}</p>
           </div>
         </div>
       </div>

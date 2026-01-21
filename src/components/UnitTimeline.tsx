@@ -441,10 +441,10 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
                       <div className="mt-2">
                         <span
                           className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${event.priority === 'urgent'
-                              ? 'bg-error text-white'
-                              : event.priority === 'high'
-                                ? 'bg-warning text-white'
-                                : 'bg-info text-white'
+                            ? 'bg-error text-white'
+                            : event.priority === 'high'
+                              ? 'bg-warning text-white'
+                              : 'bg-info text-white'
                             }`}
                         >
                           {event.priority.toUpperCase()}

@@ -16,10 +16,10 @@ export function Timeline({ leadId }: TimelineProps) {
   // Format dates in note content from YYYY-MM-DD to DD/MM/YYYY
   const formatDatesInNoteContent = (content: string): string => {
     if (!content) return content
-    
+
     // Match YYYY-MM-DD format (standalone or followed by space, newline, colon, end of string, or T for datetime)
     const datePattern = /(\d{4})-(\d{2})-(\d{2})(?=\s|$|\n|:|T|\.)/g
-    
+
     return content.replace(datePattern, (match) => {
       const [year, month, day] = match.split('-')
       return `${day}/${month}/${year}`
@@ -202,8 +202,8 @@ export function Timeline({ leadId }: TimelineProps) {
               {event.outcome && (
                 <div className="mb-3">
                   <span className={`px-2 py-1 rounded text-xs font-medium ${event.outcome === 'successful' ? 'bg-success text-white' :
-                      event.outcome === 'unsuccessful' ? 'bg-error text-white' :
-                        'bg-warning text-white'
+                    event.outcome === 'unsuccessful' ? 'bg-error text-white' :
+                      'bg-warning text-white'
                     }`}>
                     {event.outcome}
                   </span>

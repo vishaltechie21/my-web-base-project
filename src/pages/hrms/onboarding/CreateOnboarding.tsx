@@ -144,13 +144,13 @@ export default function CreateOnboarding() {
       source: 'portal',
       role: 'agent'
     }
-    
+
     return Object.entries(formData).some(([key, value]) => {
       // Skip default dropdown values
       if (key === 'employment_type' && value === defaultValues.employment_type) return false
       if (key === 'source' && value === defaultValues.source) return false
       if (key === 'role' && value === defaultValues.role) return false
-      
+
       // Check if value is non-empty
       if (value === null || value === undefined) return false
       if (typeof value === 'string' && value.trim().length > 0) return true
@@ -257,21 +257,21 @@ export default function CreateOnboarding() {
       if (formData.pan && !/^[A-Z0-9]{10}$/.test(formData.pan)) {
         throw new Error('PAN must contain only uppercase letters and digits')
       }
-      
+
       if (formData.bank_account && !/^\d+$/.test(formData.bank_account)) {
         throw new Error('Bank account number must contain only digits')
       }
       if (formData.bank_account && formData.bank_account.length > BANK_ACCOUNT_MAX_LENGTH) {
         throw new Error(`Bank account number must be at most ${BANK_ACCOUNT_MAX_LENGTH} digits`)
       }
-      
+
       if (formData.emergency_contact_name && !/^[A-Za-z\s]+$/.test(formData.emergency_contact_name)) {
         throw new Error('Contact name must contain only letters')
       }
       if (formData.emergency_contact_name && formData.emergency_contact_name.length > CONTACT_NAME_MAX_LENGTH) {
         throw new Error(`Contact name must be at most ${CONTACT_NAME_MAX_LENGTH} characters`)
       }
-      
+
       if (formData.emergency_contact_relation && !/^[A-Za-z\s]+$/.test(formData.emergency_contact_relation)) {
         throw new Error('Relation must contain only letters')
       }
@@ -310,7 +310,7 @@ export default function CreateOnboarding() {
   }
 
 
-    if (loading) {
+  if (loading) {
     return <Loader />
   }
 
@@ -400,7 +400,7 @@ export default function CreateOnboarding() {
             <div className="flex rounded-lg border border-neutral-300 focus-within:ring-2 focus-within:ring-primary">
               <span className="inline-flex items-center px-3 text-sm text-neutral-600 border-r border-neutral-300">+91</span>
               <input
-              type="tel"
+                type="tel"
                 inputMode="numeric"
                 maxLength={PHONE_LENGTH}
                 value={formData.phone}
@@ -522,6 +522,7 @@ export default function CreateOnboarding() {
                 <option value="accountant">Accountant (acc)</option>
                 <option value="receptionist">Receptionist</option>
                 <option value="it">IT</option>
+                <option value="trainer">Trainer</option>
               </select>
               <p className="text-xs text-neutral-500 mt-1">Select the specialized profile type for this user</p>
             </div>

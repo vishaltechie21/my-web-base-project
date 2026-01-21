@@ -105,7 +105,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         : entityType === 'calls-all' || entityType === 'calls-missed' || entityType === 'calls-completed'
           ? 'calls'
           : entityType
-const isTeamsEntity = normalizedEntityType === 'teams'
+  const isTeamsEntity = normalizedEntityType === 'teams'
   // Function to merge saved filters with new filter structure
   const mergeSavedFilters = (newFilters: FieldFilter[]): FieldFilter[] => {
     const savedFilters = localStorage.getItem(filterStorageKey)
@@ -800,6 +800,16 @@ const isTeamsEntity = normalizedEntityType === 'teams'
           active: false
         },
         {
+          id: 'has_recording',
+          field: 'recording_url',
+          label: 'Has Recording',
+          type: 'select',
+          operator: 'include',
+          value: '',
+          options: ['Yes', 'No'],
+          active: false
+        },
+        {
           id: 'date_range',
           field: 'created_at',
           label: 'Date Range',
@@ -1104,7 +1114,7 @@ const isTeamsEntity = normalizedEntityType === 'teams'
           type: 'multiselect',
           operator: 'include',
           value: [],
-          options: ['Available', 'Hold', 'Strong Hold', 'Sold', 'Registry'],
+          options: ['Available', 'Hold', 'Strong Hold', 'Sold', 'Registry', 'Resell'],
           active: false
         },
         {
@@ -1240,7 +1250,7 @@ const isTeamsEntity = normalizedEntityType === 'teams'
         {
           id: 'id',
           field: 'id',
-         label: isTeamsEntity ? 'Team Member' : 'Employee',
+          label: isTeamsEntity ? 'Team Member' : 'Employee',
           type: 'multiselect',
           operator: 'include',
           value: [],
@@ -1889,6 +1899,24 @@ const isTeamsEntity = normalizedEntityType === 'teams'
                         }
                         className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200"
                       />
+                    )}
+
+                    {/* Select Input */}
+                    {filter.type === 'select' && (
+                      <select
+                        value={typeof filter.value === 'string' ? filter.value : ''}
+                        onChange={(e) =>
+                          updateFieldFilter(filter.id, { value: e.target.value })
+                        }
+                        className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200"
+                      >
+                        <option value="">Select...</option>
+                        {filter.options?.map(option => (
+                          <option key={option} value={option}>
+                            {option}
+                          </option>
+                        ))}
+                      </select>
                     )}
 
                     {/* Multi-Select with Checkboxes */}

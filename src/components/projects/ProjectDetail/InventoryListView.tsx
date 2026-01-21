@@ -12,6 +12,7 @@ type InventoryListViewProps = {
   blocks?: Array<{ id: string; name: string; grid_rows: number; grid_cols: number; number_of_plots: number }>
   getPlotTooltipContent?: (plot: Plot | null) => string
   isPlotEditable?: (plot: Plot | null) => boolean
+  userRole?: string
 }
 
 /**
@@ -25,7 +26,8 @@ const InventoryListView = memo(function InventoryListView({
   blockNameMap,
   blocks,
   getPlotTooltipContent,
-  isPlotEditable
+  isPlotEditable,
+  userRole
 }: InventoryListViewProps) {
   const hasPlots = plots.length > 0
   const normalizedBlocks = blocks ?? []
@@ -234,15 +236,16 @@ const InventoryListView = memo(function InventoryListView({
                       <td className="py-3 pr-4 text-neutral-700">{blockNameMap[plot.block_id || ''] || '—'}</td>
                       <td className="py-3 pr-4">
                         <span
-                          className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold uppercase ${
-                            statusColors ? `${statusColors.bg} ${statusColors.text}` : 'bg-neutral-100 text-neutral-700'
-                          }`}
+                          className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold uppercase ${statusColors ? `${statusColors.bg} ${statusColors.text}` : 'bg-neutral-100 text-neutral-700'
+                            }`}
                         >
                           {STATUS_LABELS[plot.status] || plot.status}
                         </span>
                       </td>
                       <td className="py-3 pr-4 text-neutral-700">{plot.plot_size || '—'}</td>
-                      <td className="py-3 pr-4 text-neutral-700">{formatCurrency(plot.price)}</td>
+                      <td className="py-3 pr-4 text-neutral-700">
+                        {userRole === 'organization' ? '—' : formatCurrency(plot.price)}
+                      </td>
                       <td className="py-3 pr-4 text-neutral-700">
                         {plot.sold_to || plot.hold_by || '—'}
                       </td>
@@ -251,11 +254,10 @@ const InventoryListView = memo(function InventoryListView({
                           type="button"
                           disabled={!isEditable}
                           onClick={() => onSelectPlot(plot)}
-                          className={`inline-flex items-center px-3 py-1.5 rounded-md text-sm font-medium transition-colors duration-200 ${
-                            isEditable
-                              ? 'bg-primary text-white hover:bg-primary-dark cursor-pointer'
-                              : 'bg-neutral-200 text-neutral-500 cursor-not-allowed'
-                          }`}
+                          className={`inline-flex items-center px-3 py-1.5 rounded-md text-sm font-medium transition-colors duration-200 ${isEditable
+                            ? 'bg-primary text-white hover:bg-primary-dark cursor-pointer'
+                            : 'bg-neutral-200 text-neutral-500 cursor-not-allowed'
+                            }`}
                         >
                           <i className="fas fa-pen-to-square mr-2"></i>
                           Manage
