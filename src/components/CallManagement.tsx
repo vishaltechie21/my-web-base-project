@@ -986,7 +986,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                 <div>
                   <h1 className="text-4xl font-bold text-neutral-800 mb-2">Call Management</h1>
                   <p className="text-neutral-600 text-lg">
-                    Manage inbound and outbound calls with Tata Tele integration
+                    Manage inbound and outbound calls with your telephony integration
                   </p>
                 </div>
               </div>

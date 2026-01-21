@@ -37,7 +37,8 @@ interface CreateAgentRequest {
   phone: string;
   managerId: string;
   organizationId: string;
-   profileImage?: string;
+  profileImage?: string;
+  callerdesk_member_id?: string;
 }
 
 const MAX_PROFILE_IMAGE_BYTES = 250 * 1024;
@@ -586,7 +587,8 @@ export class UserController {
         phone,
         managerId,
         organizationId,
-        profileImage
+        profileImage,
+        callerdesk_member_id
       }: CreateAgentRequest = req.body;
 
       // Validate required fields
@@ -727,6 +729,7 @@ export class UserController {
           organization_id: organizationId,
           status: 'active',
           profile_image: profileImage || null,
+          callerdesk_member_id: callerdesk_member_id || null,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString()
         })

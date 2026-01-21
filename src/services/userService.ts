@@ -38,6 +38,7 @@ interface CreateAgentRequest {
   organizationId: string;
   profileImage?: string;
   can_call?: boolean;
+  callerdesk_member_id?: string;
   employeeId?: string;
 }
 

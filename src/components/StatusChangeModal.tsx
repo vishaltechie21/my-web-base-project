@@ -86,6 +86,21 @@ export default function StatusChangeModal({
       console.log('📞 StatusChangeModal received callDetails:', callDetails)
       const status = callDetails.call_status?.toLowerCase()
 
+      // If lead is currently "Not Contacted", DO NOT jump to "Contacted" even if answered.
+      // We want to force the flow: Not Contacted -> Attempted to Contact
+      if (oldStatus === 'Not Contacted') {
+        setActiveNewStatus('Attempted to Contact')
+
+        if (status === 'answered' || status === 'completed') {
+          setCallStatus('Connected')
+        } else if (status === 'missed' || status === 'noanswer' || status === 'no_answer') {
+          setCallStatus('Missed')
+        } else if (status === 'busy') {
+          setCallStatus('Non Connected')
+        }
+        return
+      }
+
       if (status === 'answered' || status === 'completed') {
         setActiveNewStatus('Contacted')
         setCallStatus('Connected')
@@ -97,7 +112,7 @@ export default function StatusChangeModal({
         setCallStatus('Non Connected')
       }
     }
-  }, [callDetails])
+  }, [callDetails, oldStatus])
 
   useEffect(() => {
     if (isOpen) {
