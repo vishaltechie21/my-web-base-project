@@ -23,6 +23,7 @@ export interface ZohoFilterData {
 export interface ZohoStyleFilterPanelHandle {
   syncDealStageFilter: (stage: string) => void
   syncLeadSourceFilter: (source: string) => void
+  clearFilters: () => void
 }
 
 interface ZohoStyleFilterPanelProps {
@@ -1372,40 +1373,6 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     filter.label.toLowerCase().includes(searchTerm.toLowerCase())
   )
 
-  // Expose methods via ref
-  useImperativeHandle(ref, () => ({
-    syncDealStageFilter: (stage: string) => {
-      setFieldFilters(prev =>
-        prev.map(filter => {
-          if (filter.id === 'deal_stage') {
-            const value = stage === 'all' ? [] : [stage]
-            return {
-              ...filter,
-              value,
-              active: value.length > 0
-            }
-          }
-          return filter
-        })
-      )
-    },
-    syncLeadSourceFilter: (source: string) => {
-      setFieldFilters(prev =>
-        prev.map(filter => {
-          if (filter.id === 'lead_source') {
-            const value = source === 'all' ? [] : [source]
-            return {
-              ...filter,
-              value,
-              active: value.length > 0
-            }
-          }
-          return filter
-        })
-      )
-    }
-  }))
-
   // Update field filter
   const updateFieldFilter = (filterId: string, updates: Partial<FieldFilter>) => {
     setFieldFilters(prev =>
@@ -1621,8 +1588,8 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     onApplyFilters(filterData)
   }
 
-  // Clear all filters
-  const handleClearAllFilters = () => {
+  // Reset local filter state (internal helper)
+  const resetLocalState = () => {
     setFieldFilters(prev => prev.map(f => ({
       ...f,
       active: false,
@@ -1647,7 +1614,11 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     } catch (error) {
       console.error('Failed to clear saved filters:', error)
     }
+  }
 
+  // Clear all filters (triggered from UI)
+  const handleClearAllFilters = () => {
+    resetLocalState()
     onClearFilters()
 
     // Close the sidebar when resetting filters
@@ -1655,6 +1626,41 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       onClose()
     }
   }
+
+  // Expose methods via ref
+  useImperativeHandle(ref, () => ({
+    syncDealStageFilter: (stage: string) => {
+      setFieldFilters(prev =>
+        prev.map(filter => {
+          if (filter.id === 'deal_stage') {
+            const value = stage === 'all' ? [] : [stage]
+            return {
+              ...filter,
+              value,
+              active: value.length > 0
+            }
+          }
+          return filter
+        })
+      )
+    },
+    syncLeadSourceFilter: (source: string) => {
+      setFieldFilters(prev =>
+        prev.map(filter => {
+          if (filter.id === 'lead_source') {
+            const value = source === 'all' ? [] : [source]
+            return {
+              ...filter,
+              value,
+              active: value.length > 0
+            }
+          }
+          return filter
+        })
+      )
+    },
+    clearFilters: resetLocalState
+  }))
 
   // Click outside detection to close sidebar
   useEffect(() => {
