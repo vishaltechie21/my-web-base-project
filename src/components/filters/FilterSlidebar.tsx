@@ -770,7 +770,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         }
       ]
     } else if (normalizedEntityType === 'calls') {
-      return [
+      const baseFilters: FieldFilter[] = [
         {
           id: 'call_type',
           field: 'call_type',
@@ -819,6 +819,22 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           active: false
         }
       ]
+
+      if (agents.length > 0) {
+        const agentFilter: FieldFilter = {
+          id: 'agent_id',
+          field: 'agent_id',
+          label: 'Agent',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: agents.map(a => a.name),
+          active: false
+        }
+        return [...baseFilters, agentFilter]
+      }
+
+      return baseFilters
     } else if (normalizedEntityType === 'deals') {
       const baseFilters: FieldFilter[] = [
         {
@@ -1341,6 +1357,15 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       setFieldFilters(mergedFilters)
     }
   }, [projectBlocks, plotSizes, normalizedEntityType])
+
+  // Update fieldFilters when agents are loaded for calls
+  useEffect(() => {
+    if (normalizedEntityType === 'calls' && agents.length > 0) {
+      const newFilters = getFieldFilters()
+      const mergedFilters = mergeSavedFilters(newFilters)
+      setFieldFilters(mergedFilters)
+    }
+  }, [agents, normalizedEntityType])
 
   // Filter search results
   const filteredFieldFilters = fieldFilters.filter(filter =>
