@@ -120,9 +120,9 @@ export default function ManageIndependentTeam() {
           </div>
           <div>
             <h1 className="text-4xl font-bold text-neutral-800 mb-2">Manage Independent Agents</h1>
-            <p className="text-neutral-600 text-lg">
+            {/* <p className="text-neutral-600 text-lg">
               Independent Agent users ko dekho aur approve karo
-            </p>
+            </p> */}
           </div>
         </div>
       </div>
@@ -204,16 +204,14 @@ export default function ManageIndependentTeam() {
                     </td>
                     <td className="px-6 py-4 whitespace-nowrap">
                       <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                          user.is_approved
-                            ? 'bg-success-light text-success'
-                            : 'bg-warning-light text-warning'
-                        }`}
+                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${user.is_approved
+                          ? 'bg-success-light text-success'
+                          : 'bg-warning-light text-warning'
+                          }`}
                       >
                         <i
-                          className={`fas ${
-                            user.is_approved ? 'fa-check-circle' : 'fa-clock'
-                          } mr-1`}
+                          className={`fas ${user.is_approved ? 'fa-check-circle' : 'fa-clock'
+                            } mr-1`}
                         ></i>
                         {user.is_approved ? 'Approved' : 'Pending Approval'}
                       </span>
@@ -236,11 +234,10 @@ export default function ManageIndependentTeam() {
                             void handleApprove(user.id)
                           }}
                           disabled={updatingId === user.id}
-                          className={`px-4 py-2 text-xs font-semibold rounded-lg text-white shadow-sm transition-colors ${
-                            updatingId === user.id
-                              ? 'bg-primary/60 cursor-not-allowed'
-                              : 'bg-primary hover:bg-primary-dark'
-                          }`}
+                          className={`px-4 py-2 text-xs font-semibold rounded-lg text-white shadow-sm transition-colors ${updatingId === user.id
+                            ? 'bg-primary/60 cursor-not-allowed'
+                            : 'bg-primary hover:bg-primary-dark'
+                            }`}
                         >
                           {updatingId === user.id ? 'Approving...' : 'Approve'}
                         </button>
