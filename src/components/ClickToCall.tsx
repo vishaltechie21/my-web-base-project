@@ -386,9 +386,9 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
         title={isCalling ? 'Calling...' : 'Call Now'}
       >
         {isCalling ? (
-          <i className="fas fa-spinner fa-spin"></i>
+          <i className="fas fa-spinner fa-spin text-lg"></i>
         ) : (
-          <i className="fas fa-phone"></i>
+          <i className="fas fa-phone text-lg"></i>
         )}
       </button>
 
