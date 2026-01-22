@@ -456,7 +456,6 @@ export default function CreateOnboarding() {
             </label>
             <input
               type="text"
-              list="departments"
               value={formData.department}
               onChange={(e) => {
                 // Allow alphanumeric, spaces, hyphens, and underscores
@@ -466,9 +465,6 @@ export default function CreateOnboarding() {
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               required
             />
-            <datalist id="departments">
-              {departments.map(dept => <option key={dept} value={dept} />)}
-            </datalist>
             <p className="text-xs text-neutral-500 mt-1">Letters, numbers, spaces, hyphens, and underscores only</p>
           </div>
 
@@ -495,7 +491,15 @@ export default function CreateOnboarding() {
             </label>
             <select
               value={formData.role}
-              onChange={(e) => setFormData({ ...formData, role: e.target.value as 'agent' | 'manager' | 'other', profile_type: e.target.value === 'other' ? formData.profile_type : undefined })}
+              onChange={(e) => {
+                const newRole = e.target.value as 'agent' | 'manager' | 'other'
+                setFormData({
+                  ...formData,
+                  role: newRole,
+                  profile_type: newRole === 'other' ? formData.profile_type : undefined,
+                  reporting_manager_id: newRole === 'manager' ? '' : formData.reporting_manager_id
+                })
+              }}
               className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               required
             >
@@ -510,21 +514,22 @@ export default function CreateOnboarding() {
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 Profile Type <span className="text-error">*</span>
               </label>
-              <select
+              <input
+                type="text"
                 value={formData.profile_type || ''}
-                onChange={(e) => setFormData({ ...formData, profile_type: e.target.value ? (e.target.value as ProfileType) : undefined })}
+                onChange={(e) => {
+                  // Allow only letters and spaces
+                  const value = e.target.value.replace(/[^A-Za-z\s]/g, '')
+                  setFormData({ ...formData, profile_type: value })
+                  setError(null)
+                }}
                 className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                placeholder="Enter Profile Type"
                 required
-              >
-                <option value="">Select Profile Type</option>
-                <option value="site_manager">Site Manager</option>
-                <option value="engineer">Engineer</option>
-                <option value="accountant">Accountant (acc)</option>
-                <option value="receptionist">Receptionist</option>
-                <option value="it">IT</option>
-                <option value="trainer">Trainer</option>
-              </select>
-              <p className="text-xs text-neutral-500 mt-1">Select the specialized profile type for this user</p>
+              />
+              <p className="text-xs text-neutral-500 mt-1">
+                Only letters allowed (e.g. Site Manager, Engineer)
+              </p>
             </div>
           )}
 
@@ -596,7 +601,8 @@ export default function CreateOnboarding() {
             <select
               value={formData.reporting_manager_id || ''}
               onChange={(e) => setFormData({ ...formData, reporting_manager_id: e.target.value || undefined })}
-              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              disabled={formData.role === 'manager'}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary disabled:opacity-50 disabled:cursor-not-allowed disabled:bg-neutral-100"
             >
               <option value="">Select Reporting Manager (Optional)</option>
               {managers.map(manager => (

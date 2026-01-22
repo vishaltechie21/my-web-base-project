@@ -197,10 +197,10 @@ export default function EmployeeProfileOverview({
                       <td className="py-3 px-4">
                         <span
                           className={`px-2 py-1 rounded text-sm ${record.status === 'present'
-                              ? 'bg-success/10 text-success'
-                              : record.status === 'absent'
-                                ? 'bg-error/10 text-error'
-                                : 'bg-warning/10 text-warning'
+                            ? 'bg-success/10 text-success'
+                            : record.status === 'absent'
+                              ? 'bg-error/10 text-error'
+                              : 'bg-warning/10 text-warning'
                             }`}
                         >
                           {record.status}
@@ -243,10 +243,10 @@ export default function EmployeeProfileOverview({
                 <div className="flex items-center gap-3">
                   <span
                     className={`px-2 py-1 rounded text-sm ${employee.status === 'active'
-                        ? 'bg-success/10 text-success'
-                        : employee.status === 'inactive'
-                          ? 'bg-neutral-200 text-neutral-600'
-                          : 'bg-error/10 text-error'
+                      ? 'bg-success/10 text-success'
+                      : employee.status === 'inactive'
+                        ? 'bg-neutral-200 text-neutral-600'
+                        : 'bg-error/10 text-error'
                       }`}
                   >
                     {employee.status || 'active'}
@@ -281,6 +281,54 @@ export default function EmployeeProfileOverview({
           </div>
         </div>
 
+        {/* Documents */}
+        {documents.length > 0 && (
+          <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
+            <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-4">
+              <i className="fas fa-file-alt w-5 h-5 mr-2 text-neutral-600"></i>
+              Documents
+            </h2>
+            <div className="space-y-3 max-h-60 overflow-y-auto pr-2 custom-scrollbar">
+              {documents.map((doc) => (
+                <div key={doc.id} className="flex items-center justify-between p-3 bg-white rounded border border-neutral-200 hover:border-primary/50 transition-colors group">
+                  <div className="flex items-center space-x-3 overflow-hidden">
+                    <div className="w-8 h-8 rounded bg-neutral-100 flex items-center justify-center flex-shrink-0 text-neutral-500">
+                      <i className={`fas ${doc.mime_type?.includes('pdf') ? 'fa-file-pdf text-error' :
+                        doc.mime_type?.includes('image') ? 'fa-file-image text-primary' :
+                          'fa-file-alt'
+                        }`}></i>
+                    </div>
+                    <div className="min-w-0">
+                      <p className="text-sm font-medium text-neutral-900 truncate" title={doc.title || doc.file_name}>
+                        {doc.title || doc.file_name}
+                      </p>
+                      <p className="text-xs text-neutral-500">
+                        {(doc.file_size / 1024).toFixed(1)} KB • {new Date(doc.created_at).toLocaleDateString()}
+                      </p>
+                    </div>
+                  </div>
+                  {/* Download/View action could be added here if needed, for now just a visual indicator */}
+                  <button
+                    onClick={() => {
+                      if (doc.file_data) {
+                        const dataUrl = `data:${doc.mime_type};base64,${doc.file_data}`
+                        const win = window.open()
+                        if (win) {
+                          win.document.write(`<iframe src="${dataUrl}" frameborder="0" style="border:0; top:0px; left:0px; bottom:0px; right:0px; width:100%; height:100%;" allowfullscreen></iframe>`)
+                        }
+                      }
+                    }}
+                    className="ml-2 p-2 text-neutral-400 hover:text-primary opacity-0 group-hover:opacity-100 transition-opacity"
+                    title="Preview"
+                  >
+                    <i className="fas fa-eye"></i>
+                  </button>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
         {/* Leave Summary */}
         {leaveRequests.length > 0 && (
           <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
@@ -297,10 +345,10 @@ export default function EmployeeProfileOverview({
                     </span>
                     <span
                       className={`px-2 py-1 rounded text-xs ${request.status === 'approved'
-                          ? 'bg-success/10 text-success'
-                          : request.status === 'rejected'
-                            ? 'bg-error/10 text-error'
-                            : 'bg-warning/10 text-warning'
+                        ? 'bg-success/10 text-success'
+                        : request.status === 'rejected'
+                          ? 'bg-error/10 text-error'
+                          : 'bg-warning/10 text-warning'
                         }`}
                     >
                       {request.status}
