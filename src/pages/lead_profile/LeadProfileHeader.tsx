@@ -10,6 +10,7 @@ import type { CrmUserProfile } from '../../types/user'
 import type { ReopenRequest } from '../../components/ReopenDealModal'
 import { useProfile } from '../../hooks/useProfile'
 import ClickToCall from '../../components/ClickToCall'
+import AIModeToggle from '../../components/AIModeToggle'
 
 /**
  * Lead profile header that encapsulates navigation, primary actions, and status management.
@@ -351,14 +352,17 @@ export default function LeadProfileHeader({
                     )}
 
                     {profile?.role === 'agent' && (
-                        <ClickToCall
-                            leadId={lead.id}
-                            phoneNumber={lead.phone || lead.mobile || ''}
-                            leadName={displayName}
-                            assignedAgentId={assignedUser?.id}
-                            currentStatus={lead.status}
-                            onStatusChangeInitiated={(oldS, newS) => onInitiateStatusChange({ oldStatus: oldS, newStatus: newS })}
-                        />
+                        <>
+                            <AIModeToggle />
+                            <ClickToCall
+                                leadId={lead.id}
+                                phoneNumber={lead.phone || lead.mobile || ''}
+                                leadName={displayName}
+                                assignedAgentId={assignedUser?.id}
+                                currentStatus={lead.status}
+                                onStatusChangeInitiated={(oldS, newS) => onInitiateStatusChange({ oldStatus: oldS, newStatus: newS })}
+                            />
+                        </>
                     )}
 
                     <button

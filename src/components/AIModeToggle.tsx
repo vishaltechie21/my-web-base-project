@@ -9,10 +9,37 @@ export function useAIMode() {
     return saved === 'true';
   });
 
+  // Listen to localStorage changes from other components
+  useEffect(() => {
+    const handleStorageChange = (e: StorageEvent) => {
+      if (e.key === AIMODE_STORAGE_KEY) {
+        setAiModeEnabled(e.newValue === 'true');
+      }
+    };
+
+    // Listen to storage events from other tabs/windows
+    window.addEventListener('storage', handleStorageChange);
+
+    // Also listen to custom events for same-page updates
+    const handleCustomChange = (e: CustomEvent) => {
+      setAiModeEnabled(e.detail === 'true');
+    };
+
+    window.addEventListener('ai-mode-change' as any, handleCustomChange as any);
+
+    return () => {
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('ai-mode-change' as any, handleCustomChange as any);
+    };
+  }, []);
+
   const toggleAIMode = () => {
     const newValue = !aiModeEnabled;
     setAiModeEnabled(newValue);
     localStorage.setItem(AIMODE_STORAGE_KEY, String(newValue));
+    
+    // Dispatch custom event to notify other components in the same page
+    window.dispatchEvent(new CustomEvent('ai-mode-change', { detail: String(newValue) }));
   };
 
   return { aiModeEnabled, toggleAIMode };
@@ -34,18 +61,14 @@ export default function AIModeToggle({ className = '' }: AIModeToggleProps) {
   return (
     <button
       onClick={toggleAIMode}
-      className={`flex items-center gap-2 px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 cursor-pointer ${
+      className={`w-10 h-10 rounded-full font-medium text-sm flex items-center justify-center transition-all duration-200 cursor-pointer shadow-lg ${
         aiModeEnabled
-          ? 'bg-blue-600 text-white shadow-md hover:bg-blue-700'
-          : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
+          ? 'bg-info text-white hover:bg-info-dark hover:shadow-xl hover:scale-105'
+          : 'bg-neutral-200 text-neutral-700 hover:bg-neutral-300 hover:scale-105'
       } ${className}`}
-      title={aiModeEnabled ? 'AI Mode: ON - Calls will use AI agent' : 'AI Mode: OFF - Calls will use Tata Tele'}
+      title={aiModeEnabled ? 'AI Mode: ON - Calls will use AI agent (Deeksha)' : 'AI Mode: OFF - Calls will use regular calling'}
     >
-      <i className={`fas ${aiModeEnabled ? 'fa-robot' : 'fa-phone'} text-sm`}></i>
-      <span className="hidden sm:inline">AI Mode</span>
-      {aiModeEnabled && (
-        <span className="hidden sm:inline ml-1 px-1.5 py-0.5 bg-white/20 rounded text-xs">ON</span>
-      )}
+      <i className={`fas ${aiModeEnabled ? 'fa-robot' : 'fa-phone-slash'} text-lg`}></i>
     </button>
   );
 }
