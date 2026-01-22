@@ -44,6 +44,7 @@ console.log("Env mode:", process.env.NODE_ENV || "development");
 import express from 'express';
 import cors from 'cors';
 import http from 'http';
+import multer from 'multer';
 import { Server as SocketIOServer, Socket } from 'socket.io';
 import { SERVER_CONFIG } from './src/config/constants.js';
 import { KeepAliveService } from './src/services/keepAliveService.js';
@@ -103,6 +104,7 @@ let errorCount = 0;
 
 // Middleware
 const JSON_BODY_LIMIT = '600kb';
+const upload = multer();
 
 app.use(cors());
 
@@ -177,7 +179,7 @@ app.post('/webhook', (req, res) => {
 // CallerDesk Tokenized Webhook Route
 // POST /callerdesk/webhook/:token
 // Secure webhook endpoint that validates token before processing
-app.post('/callerdesk/webhook/:token', async (req, res) => {
+app.post('/callerdesk/webhook/:token', upload.any(), async (req, res) => {
   try {
     const { token } = req.params;
 
@@ -225,6 +227,20 @@ app.post('/callerdesk/webhook/:token', async (req, res) => {
       if (userOrg) {
         organizationId = userOrg.id;
         console.log('✅ [Server] Matched Organization via Organization Token');
+      } else {
+        // Try callerdesk_token third (Requested by User)
+        // This allows a specific token just for CallerDesk in the users table
+        const { data: userCallerDesk } = await supabase
+          .from('users')
+          .select('id')
+          .eq('callerdesk_token', token)
+          .eq('role', 'organization')
+          .maybeSingle();
+
+        if (userCallerDesk) {
+          organizationId = userCallerDesk.id;
+          console.log('✅ [Server] Matched Organization via CallerDesk Token');
+        }
       }
     }
 
