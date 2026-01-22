@@ -379,7 +379,7 @@ export type OnboardingStatus = 'pending' | 'in_progress' | 'completed' | 'reject
 
 export type OnboardingSource = 'walk-in' | 'referral' | 'portal'
 
-export type ProfileType = 'site_manager' | 'engineer' | 'accountant' | 'receptionist' | 'it' | 'trainer'
+export type ProfileType = string
 
 export interface CreateOnboardingData {
   name: string
@@ -512,6 +512,7 @@ export interface EmployeeFormData extends Partial<EmployeeProfile> {
   name: string
   email: string
   phone?: string
+  documents?: File[]
 }
 
 export interface LeaveRequestFormData {

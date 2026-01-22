@@ -368,10 +368,10 @@ export default function LeadProfileHeader({
                         onClick={handleWhatsappClick}
                         disabled={areTopActionsTemporarilyDisabled}
                         aria-disabled={areTopActionsTemporarilyDisabled}
-                        className={`whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-success-dark cursor-pointer'}`}
+                        className={`w-10 h-10 rounded-full font-medium text-sm flex items-center justify-center transition-all duration-200 shadow-lg ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed bg-neutral-300 text-neutral-500 shadow-none' : 'bg-success text-white hover:bg-success-dark cursor-pointer hover:shadow-xl hover:scale-105'}`}
+                        title="WhatsApp"
                     >
-                        <i className="fab fa-whatsapp"></i>
-                        WhatsApp
+                        <i className="fab fa-whatsapp text-lg"></i>
                     </button>
 
                     <button
@@ -379,10 +379,10 @@ export default function LeadProfileHeader({
                         onClick={handleEmailClick}
                         disabled={areTopActionsTemporarilyDisabled}
                         aria-disabled={areTopActionsTemporarilyDisabled}
-                        className={`whitespace-nowrap px-4 py-2 bg-info text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-info-dark cursor-pointer'}`}
+                        className={`w-10 h-10 rounded-full font-medium text-sm flex items-center justify-center transition-all duration-200 shadow-lg ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed bg-neutral-300 text-neutral-500 shadow-none' : 'bg-info text-white hover:bg-info-dark cursor-pointer hover:shadow-xl hover:scale-105'}`}
+                        title="Send Email"
                     >
-                        <i className="fas fa-envelope"></i>
-                        Send Email
+                        <i className="fas fa-envelope text-lg"></i>
                     </button>
 
                     {profile?.role === 'agent' && lead.assigned_to === profile.id && !lead.is_deal && lead.status === 'Contacted' && (

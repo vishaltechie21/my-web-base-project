@@ -56,7 +56,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const location = useLocation();
   const [callLogs, setCallLogs] = useState<TataTeleCallLog[]>([]);
   const [availableAgents, setAvailableAgents] = useState<TataTeleAgent[]>([]);
+  const [allAgents, setAllAgents] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
+  
   const [error, setError] = useState<string | null>(null);
   const [selectedCall, setSelectedCall] = useState<TataTeleCallLog | null>(null);
   const [initiatingCall, setInitiatingCall] = useState(false);
@@ -109,6 +111,25 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       setPlayingAudioId(callId);
     }
   };
+
+  // Fetch all agents for mapping IDs to names in filters
+  useEffect(() => {
+    const fetchAllAgents = async () => {
+      if (!user?.organization_id && !user?.id) return;
+
+      const { data } = await supabase
+        .from('users')
+        .select('id, name')
+        .eq('organization_id', user.organization_id || user.id)
+        .eq('role', 'agent');
+
+      if (data) {
+        setAllAgents(data.map(a => ({ id: a.id, name: a.name || 'Unknown Agent' })));
+      }
+    };
+
+    fetchAllAgents();
+  }, [user]);
 
   // Enhanced state for filtering and stats
   const [filters, setFilters] = useState<CallFilters>({
@@ -382,6 +403,18 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             }
           }
 
+          // Agent filter
+          else if (filter.id === 'agent_id' && Array.isArray(filter.value) && filter.value.length > 0) {
+            if (filter.operator === 'exclude') {
+              // For exclude, we use the not filter with in operator
+              // Format: (val1,val2,val3)
+              const valueString = `(${filter.value.join(',')})`;
+              query = query.not('agent_id', 'in', valueString);
+            } else {
+              query = query.in('agent_id', filter.value);
+            }
+          }
+
           // Date range filter - handle both include and exclude
           else if (filter.id === 'date_range' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
             if (filter.operator === 'exclude') {
@@ -597,6 +630,16 @@ export default function CallManagement({ organizationToken }: CallManagementProp
               // Has Recording = No (Include) OR Yes (Exclude) => Duration <= 0 (or null) - currently just checking 0
               else {
                 query = query.eq('call_duration', 0);
+              }
+            }
+
+            // Agent filter
+            else if (filter.id === 'agent_id' && Array.isArray(filter.value) && filter.value.length > 0) {
+              if (filter.operator === 'exclude') {
+                const valueString = `(${filter.value.join(',')})`;
+                query = query.not('agent_id', 'in', valueString);
+              } else {
+                query = query.in('agent_id', filter.value);
               }
             }
 
@@ -861,7 +904,15 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0;
           if (isActive) {
-            subFilters = f.value as string[];
+            // Map agent IDs to names for agent filters
+            if (f.id === 'agent_id' || f.id === 'assigned_to') {
+              subFilters = (f.value as string[]).map(id => {
+                const agent = allAgents.find(a => a.id === id);
+                return agent ? agent.name : id;
+              });
+            } else {
+              subFilters = f.value as string[];
+            }
           }
         } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
           isActive = Boolean(f.value.from || f.value.to);
@@ -903,7 +954,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     }
 
     return filterDetails;
-  }, [filters.searchTerm, filters.callType, filters.callStatus, filters.agentId, filters.leadId, availableAgents, zohoFilters]);
+  }, [filters.searchTerm, filters.callType, filters.callStatus, filters.agentId, filters.leadId, availableAgents, zohoFilters, allAgents]);
 
   // Get active filter names for backward compatibility
   const activeFilterNames = useMemo(() => {

@@ -42,10 +42,12 @@ export default function EditEmployeeModal({
         city: employeeData?.city || '',
         state: employeeData?.state || '',
         pincode: employeeData?.pincode || '',
+        documents: [],
     })
 
     const [saving, setSaving] = useState(false)
     const [errors, setErrors] = useState<Record<string, string>>({})
+    const [isDragActive, setIsDragActive] = useState(false)
 
     const handleChange = (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => {
         const { name, value } = e.target
@@ -57,7 +59,7 @@ export default function EditEmployeeModal({
         } else if (name === 'email') {
             sanitizedValue = sanitizeEmailInput(value)
         } else if (name === 'phone') {
-            sanitizedValue = value.replace(/\D/g, '').slice(0, MAX_PHONE_LENGTH)
+            sanitizedValue = value.replace(/[^\d+]/g, '').slice(0, MAX_PHONE_LENGTH)
         } else if (name === 'pincode') {
             sanitizedValue = value.replace(/\D/g, '').slice(0, 6)
         } else if (name === 'address') {
@@ -108,8 +110,8 @@ export default function EditEmployeeModal({
         }
 
         // Custom phone/pincode checks
-        if (name === 'phone' && value && value.length !== 10) {
-            error = `Phone number must be exactly ${MAX_PHONE_LENGTH} digits`
+        if (name === 'phone' && value && (value.length < 10 || value.length > MAX_PHONE_LENGTH)) {
+            error = `Phone number must be between 10 and ${MAX_PHONE_LENGTH} digits`
         }
         if (name === 'pincode' && value && value.length !== 6) {
             error = 'Pincode must be exactly 6 digits'
@@ -132,8 +134,8 @@ export default function EditEmployeeModal({
         if (emailError) newErrors.email = emailError
 
         // Phone Validation
-        if (formData.phone && formData.phone.length !== 10) {
-            newErrors.phone = `Phone number must be exactly ${MAX_PHONE_LENGTH} digits`
+        if (formData.phone && (formData.phone.length < 10 || formData.phone.length > MAX_PHONE_LENGTH)) {
+            newErrors.phone = `Phone number must be between 10 and ${MAX_PHONE_LENGTH} digits`
         }
 
         // Pincode Validation
@@ -168,7 +170,14 @@ export default function EditEmployeeModal({
 
         setSaving(true)
         try {
-            await onUpdate(formData)
+            // Sanitize payload to handle empty dates
+            const payload = {
+                ...formData,
+                date_of_birth: formData.date_of_birth || null,
+                date_of_joining: formData.date_of_joining || null,
+                salary: formData.salary ? Number(formData.salary) : null
+            }
+            await onUpdate(payload as unknown as EmployeeFormData)
             onClose()
         } catch (error) {
             console.error('Error in modal submit:', error)
@@ -322,7 +331,7 @@ export default function EditEmployeeModal({
                                     value={formData.date_of_birth || ''}
                                     onChange={handleChange}
                                     onBlur={handleBlur}
-                                    max={new Date().toISOString().split('T')[0]}
+                                    max={undefined}
                                 />
                                 <InputField
                                     label="City"
@@ -351,6 +360,117 @@ export default function EditEmployeeModal({
                                     error={errors.pincode}
                                     maxLength={6}
                                 />
+                            </div>
+                        </div>
+
+                        {/* Document Upload */}
+                        <div className="bg-white p-4 rounded-lg shadow-sm border border-neutral-200">
+                            <h3 className="text-lg font-semibold text-neutral-800 mb-4 flex items-center">
+                                <i className="fas fa-file-upload mr-2 text-primary"></i>
+                                Documents
+                            </h3>
+                            <div>
+                                <label className="block text-sm font-medium text-neutral-700 mb-2">
+                                    Upload Documents (Multiple allowed)
+                                </label>
+                                <div
+                                    onDragOver={(e) => {
+                                        e.preventDefault()
+                                        e.stopPropagation()
+                                        setIsDragActive(true)
+                                    }}
+                                    onDragLeave={(e) => {
+                                        e.preventDefault()
+                                        e.stopPropagation()
+                                        setIsDragActive(false)
+                                    }}
+                                    onDrop={(e) => {
+                                        e.preventDefault()
+                                        e.stopPropagation()
+                                        setIsDragActive(false)
+                                        if (e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+                                            const newFiles = Array.from(e.dataTransfer.files)
+                                            setFormData(prev => ({
+                                                ...prev,
+                                                documents: [...(prev.documents || []), ...newFiles]
+                                            }))
+                                        }
+                                    }}
+                                    className={`mt-1 flex justify-center px-6 pt-5 pb-6 border-2 border-dashed rounded-lg transition-colors cursor-pointer group relative ${isDragActive
+                                        ? 'border-primary bg-primary/5'
+                                        : 'border-neutral-300 hover:border-primary'
+                                        }`}
+                                >
+                                    <div className="space-y-1 text-center">
+                                        <i className={`fas fa-cloud-upload-alt text-3xl mb-3 transition-colors ${isDragActive ? 'text-primary' : 'text-neutral-400 group-hover:text-primary'
+                                            }`}></i>
+                                        <div className="flex text-sm text-neutral-600 justify-center">
+                                            <label
+                                                htmlFor="file-upload"
+                                                className="relative cursor-pointer rounded-md font-medium text-primary hover:text-primary-dark focus-within:outline-none"
+                                            >
+                                                <span>Upload files</span>
+                                                <input
+                                                    id="file-upload"
+                                                    name="file-upload"
+                                                    type="file"
+                                                    multiple
+                                                    className="sr-only"
+                                                    onChange={(e) => {
+                                                        if (e.target.files) {
+                                                            const newFiles = Array.from(e.target.files)
+                                                            setFormData(prev => ({
+                                                                ...prev,
+                                                                documents: [...(prev.documents || []), ...newFiles]
+                                                            }))
+                                                        }
+                                                    }}
+                                                />
+                                            </label>
+                                            <p className="pl-1">or drag and drop</p>
+                                        </div>
+                                        <p className="text-xs text-neutral-500">
+                                            PDF, PNG, JPG up to 10MB each
+                                        </p>
+                                    </div>
+                                    {formData.documents && formData.documents.length > 0 && (
+                                        <div className="absolute top-0 right-0 p-2">
+                                            <span className="bg-primary text-white text-xs px-2 py-1 rounded-full">
+                                                {formData.documents.length} files selected
+                                            </span>
+                                        </div>
+                                    )}
+                                </div>
+
+                                {/* Selected Files List */}
+                                {formData.documents && formData.documents.length > 0 && (
+                                    <div className="mt-4 space-y-2">
+                                        <h4 className="text-sm font-medium text-neutral-700">Selected Files:</h4>
+                                        <div className="max-h-40 overflow-y-auto space-y-2">
+                                            {formData.documents.map((file, index) => (
+                                                <div key={index} className="flex items-center justify-between p-2 bg-neutral-50 rounded border border-neutral-200">
+                                                    <div className="flex items-center space-x-2 overflow-hidden">
+                                                        <i className="fas fa-file text-neutral-400"></i>
+                                                        <span className="text-sm text-neutral-600 truncate max-w-[200px]">{file.name}</span>
+                                                        <span className="text-xs text-neutral-400">({(file.size / 1024 / 1024).toFixed(2)} MB)</span>
+                                                    </div>
+                                                    <button
+                                                        type="button"
+                                                        onClick={() => {
+                                                            setFormData(prev => ({
+                                                                ...prev,
+                                                                documents: prev.documents?.filter((_, i) => i !== index)
+                                                            }))
+                                                        }}
+                                                        className="text-error hover:text-error-dark"
+                                                    >
+                                                        <i className="fas fa-times"></i>
+                                                    </button>
+                                                </div>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
                             </div>
                         </div>
 
