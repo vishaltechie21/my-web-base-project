@@ -6,9 +6,10 @@ import type {
   EmploymentType,
   EmploymentStatus
 } from '../types/hrms'
+import { DocumentService } from './documentService'
 
 export class EmployeeService {
-  constructor(private user: CrmUserProfile) {}
+  constructor(private user: CrmUserProfile) { }
 
   /**
    * Get a single employee by ID
@@ -87,7 +88,7 @@ export class EmployeeService {
    */
   async updateEmployeeProfile(
     userId: string,
-    data: Partial<EmployeeProfile>
+    data: Partial<EmployeeProfile> & { documents?: File[] }
   ): Promise<EmployeeProfile> {
     try {
       // Check permissions
@@ -97,9 +98,35 @@ export class EmployeeService {
         }
       }
 
+      // Extract documents from data
+      const { documents, ...profileData } = data
+
+      // Upload documents if present
+      if (documents && documents.length > 0) {
+        const documentService = new DocumentService(this.user)
+        await Promise.all(
+          documents.map(file =>
+            documentService.uploadDocument(
+              userId,
+              file,
+              'other',
+              {
+                title: file.name,
+                is_confidential: false
+              }
+            )
+          )
+        )
+      }
+
+      // If no other data to update, return current profile
+      if (Object.keys(profileData).length === 0) {
+        return this.getEmployeeProfile(userId) as Promise<EmployeeProfile>
+      }
+
       const { data: updated, error } = await supabase
         .from('users')
-        .update(data)
+        .update(profileData)
         .eq('id', userId)
         .select(
           `

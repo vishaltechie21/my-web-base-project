@@ -23,6 +23,8 @@ import OrganizationDetails from './pages/organizations/OrganizationDetails'
 import OrganizationTokens from './pages/organizations/OrganizationTokens'
 import MyOrganization from './pages/organizations/MyOrganization'
 import UsersList from './pages/users/UsersList'
+import ManageChannelPartners from './pages/users/ManageChannelPartners'
+import ManageIndependentTeam from './pages/users/ManageIndependentTeam'
 import LeadManagement from './pages/lead-management/LeadManagement'
 import CreateAssignmentRule from './pages/lead-management/CreateAssignmentRule'
 
@@ -39,6 +41,7 @@ import MetaAdsCallback from './pages/integrations/MetaAdsCallback'
 import LinkedInAdsCallback from './pages/integrations/LinkedInAdsCallback'
 import XAdsCallback from './pages/integrations/XAdsCallback'
 import TataTeleConfig from './pages/integrations/TataTeleConfig'
+import CallerDeskConfig from './pages/integrations/Callerdeskconfig'
 import MetaWebhookConfig from './pages/integrations/MetaWebhookConfig'
 import CallingPlatforms from './pages/integrations/CallingPlatforms'
 import AdPlatforms from './pages/integrations/AdPlatforms'
@@ -265,6 +268,13 @@ export default function App() {
                             </FeatureGuard>
                           </RoleGuard>
                         } />
+                        <Route path="/integrations/caller-desk" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <CallerDeskConfig />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
                         <Route path="/integrations/meta-webhook-config" element={
                           <RoleGuard allowedRoles={['organization']}>
                             <FeatureGuard feature="integrations">
@@ -316,28 +326,28 @@ export default function App() {
                           </RoleGuard>
                         } />
                         <Route path="/calls" element={
-                          <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                          <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
                             <FeatureGuard feature="calling">
                               <CallManagementPage />
                             </FeatureGuard>
                           </RoleGuard>
                         } />
                         <Route path="/calls/:callId" element={
-                          <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                          <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
                             <FeatureGuard feature="calling">
                               <CallDetails />
                             </FeatureGuard>
                           </RoleGuard>
                         } />
                         <Route path="/calls/missed" element={
-                          <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                          <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
                             <FeatureGuard feature="calling">
                               <MissedCalls />
                             </FeatureGuard>
                           </RoleGuard>
                         } />
                         <Route path="/calls/completed" element={
-                          <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                          <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
                             <FeatureGuard feature="calling">
                               <CompletedCalls />
                             </FeatureGuard>
@@ -495,6 +505,20 @@ export default function App() {
                           <FeatureGuard feature="hrms">
                             <RoleGuard allowedRoles={['administrator', 'organization', 'hr', "manager", "agent", "other"]}>
                               <Performance />
+                            </RoleGuard>
+                          </FeatureGuard>
+                        } />
+                        <Route path="/hrms/recordings" element={
+                          <FeatureGuard feature="hrms">
+                            <RoleGuard allowedRoles={['other']}>
+                              <CallManagementPage />
+                            </RoleGuard>
+                          </FeatureGuard>
+                        } />
+                        <Route path="/hrms/recordings/:callId" element={
+                          <FeatureGuard feature="hrms">
+                            <RoleGuard allowedRoles={['other']}>
+                              <CallDetails />
                             </RoleGuard>
                           </FeatureGuard>
                         } />
@@ -1118,6 +1142,26 @@ export default function App() {
                         <Route path="/superadmin/users" element={
                           <RoleGuard allowedRoles={['administrator']}>
                             <UsersList />
+                          </RoleGuard>
+                        } />
+                        <Route path="/superadmin/channel-partners" element={
+                          <RoleGuard allowedRoles={['administrator']}>
+                            <ManageChannelPartners />
+                          </RoleGuard>
+                        } />
+                        <Route path="/superadmin/independent-team" element={
+                          <RoleGuard allowedRoles={['administrator']}>
+                            <ManageIndependentTeam />
+                          </RoleGuard>
+                        } />
+                        <Route path="/organization/channel-partners" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <ManageChannelPartners />
+                          </RoleGuard>
+                        } />
+                        <Route path="/organization/independent-team" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <ManageIndependentTeam />
                           </RoleGuard>
                         } />
                         <Route path="/superadmin/inventory/overdue-units" element={

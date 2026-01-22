@@ -4,6 +4,16 @@ import { BiometricService } from '../../services/biometricService'
 import type { BiometricDevice, BiometricSyncLog } from '../../types/hrms'
 import Swal from 'sweetalert2'
 
+interface ApiPayloadLog {
+  id: string
+  timestamp: string
+  action: string
+  deviceName: string
+  request: any
+  response: any
+  status: 'success' | 'error' | 'pending'
+}
+
 export default function BiometricIntegration() {
   const { data: profile } = useProfile()
   const [loading, setLoading] = useState(true)
@@ -17,13 +27,18 @@ export default function BiometricIntegration() {
     device_type: '',
     api_endpoint: '',
     api_key: '',
-    location: '',
+    username: '',
+    password: '',
     sync_frequency: 'daily' as 'realtime' | 'hourly' | 'daily',
     is_active: true
   })
   const [initialDeviceForm, setInitialDeviceForm] = useState(deviceForm)
   const [testing, setTesting] = useState(false)
   const [syncing, setSyncing] = useState(false)
+
+  // Payload Logs State
+  const [payloadLogs, setPayloadLogs] = useState<ApiPayloadLog[]>([])
+  const [showPayloadLogs, setShowPayloadLogs] = useState(true)
 
   useEffect(() => {
     if (!profile) return
@@ -64,6 +79,19 @@ export default function BiometricIntegration() {
     loadSyncLogs()
   }, [selectedDevice, profile])
 
+  const addPayloadLog = (action: string, deviceName: string, request: any, response: any, status: 'success' | 'error') => {
+    const newLog: ApiPayloadLog = {
+      id: Math.random().toString(36).substr(2, 9),
+      timestamp: new Date().toISOString(),
+      action,
+      deviceName,
+      request,
+      response,
+      status
+    }
+    setPayloadLogs(prev => [newLog, ...prev])
+  }
+
   const handleSaveDevice = async () => {
     if (!profile) return
     try {
@@ -71,18 +99,22 @@ export default function BiometricIntegration() {
       const organizationId = profile.role === 'administrator' ? null : profile.organization_id || profile.id
       if (!organizationId) return
 
-      await biometricService.registerBiometricDevice(organizationId, deviceForm)
+      // Prepare submission data
+      const submissionData = {
+        device_name: deviceForm.device_name,
+        device_id: deviceForm.device_id,
+        device_type: deviceForm.device_type,
+        api_endpoint: deviceForm.api_endpoint,
+        sync_frequency: deviceForm.sync_frequency,
+        is_active: deviceForm.is_active,
+        api_key: (deviceForm.username || deviceForm.password)
+          ? JSON.stringify({ username: deviceForm.username, password: deviceForm.password })
+          : deviceForm.api_key
+      }
+
+      await biometricService.registerBiometricDevice(organizationId, submissionData)
       setShowDeviceForm(false)
-      setDeviceForm({
-        device_name: '',
-        device_id: '',
-        device_type: '',
-        api_endpoint: '',
-        api_key: '',
-        location: '',
-        sync_frequency: 'daily',
-        is_active: true
-      })
+      resetDeviceForm()
       // Reload data
       window.location.reload()
     } catch (error) {
@@ -91,31 +123,55 @@ export default function BiometricIntegration() {
     }
   }
 
-  const handleTestConnection = async (deviceId: string) => {
+  const handleTestConnection = async (device: BiometricDevice) => {
     if (!profile) return
     setTesting(true)
+    const requestPayload = { deviceId: device.id, deviceName: device.device_name, url: device.api_endpoint }
+
     try {
       const biometricService = new BiometricService(profile)
-      const result = await biometricService.testBiometricConnection(deviceId)
-      alert(result.message)
+      const result = await biometricService.testBiometricConnection(device.id)
+
+      addPayloadLog('Test Connection', device.device_name, requestPayload, result, 'success')
+      await Swal.fire({
+        title: 'Connection Successful',
+        text: result.message,
+        icon: 'success',
+        timer: 2000
+      })
     } catch (error) {
-      alert('Connection test failed')
+      addPayloadLog('Test Connection', device.device_name, requestPayload, { error: error instanceof Error ? error.message : 'Unknown error' }, 'error')
+      await Swal.fire('Connection Failed', error instanceof Error ? error.message : 'Unknown error', 'error')
     } finally {
       setTesting(false)
     }
   }
 
-  const handleSync = async (deviceId: string) => {
+  const handleSync = async (device: BiometricDevice) => {
     if (!profile) return
     setSyncing(true)
+    const requestPayload = { deviceId: device.id, deviceName: device.device_name, action: 'Trigger Sync' }
+
     try {
       const biometricService = new BiometricService(profile)
-      await biometricService.syncBiometricData(deviceId)
-      alert('Sync initiated successfully')
-      // Reload data
-      window.location.reload()
+      const result = await biometricService.syncBiometricData(device.id)
+
+      addPayloadLog('Sync Data', device.device_name, requestPayload, result, 'success')
+      await Swal.fire({
+        title: 'Sync Initiated',
+        text: 'Synchronization started successfully',
+        icon: 'success',
+        timer: 1500
+      })
+
+      // Reload logs logs
+      if (selectedDevice === device.id) {
+        const logs = await biometricService.getBiometricSyncLogs(device.id)
+        setSyncLogs(logs)
+      }
     } catch (error) {
-      alert('Sync failed')
+      addPayloadLog('Sync Data', device.device_name, requestPayload, { error: error instanceof Error ? error.message : 'Unknown error' }, 'error')
+      await Swal.fire('Sync Failed', error instanceof Error ? error.message : 'Unknown error', 'error')
     } finally {
       setSyncing(false)
     }
@@ -128,7 +184,8 @@ export default function BiometricIntegration() {
       deviceForm.device_type !== initialDeviceForm.device_type ||
       deviceForm.api_endpoint.trim() !== initialDeviceForm.api_endpoint.trim() ||
       deviceForm.api_key.trim() !== initialDeviceForm.api_key.trim() ||
-      deviceForm.location.trim() !== initialDeviceForm.location.trim() ||
+      deviceForm.username.trim() !== initialDeviceForm.username.trim() ||
+      deviceForm.password.trim() !== initialDeviceForm.password.trim() ||
       deviceForm.sync_frequency !== initialDeviceForm.sync_frequency ||
       deviceForm.is_active !== initialDeviceForm.is_active
     )
@@ -141,7 +198,8 @@ export default function BiometricIntegration() {
       device_type: '',
       api_endpoint: '',
       api_key: '',
-      location: '',
+      username: '',
+      password: '',
       sync_frequency: 'daily' as 'realtime' | 'hourly' | 'daily',
       is_active: true
     }
@@ -221,22 +279,19 @@ export default function BiometricIntegration() {
             {devices.map((device) => (
               <div
                 key={device.id}
-                className={`border rounded-lg p-4 cursor-pointer transition-colors ${
-                  selectedDevice === device.id ? 'border-primary bg-primary/5' : 'border-neutral-200 hover:border-primary/50'
-                }`}
+                className={`border rounded-lg p-4 cursor-pointer transition-colors ${selectedDevice === device.id ? 'border-primary bg-primary/5' : 'border-neutral-200 hover:border-primary/50'
+                  }`}
                 onClick={() => setSelectedDevice(device.id)}
               >
                 <div className="flex justify-between items-start mb-2">
                   <div>
                     <h3 className="font-semibold text-neutral-900">{device.device_name}</h3>
                     <p className="text-sm text-neutral-600">Device ID: {device.device_id}</p>
-                    <p className="text-sm text-neutral-600">Location: {device.location}</p>
                     <p className="text-sm text-neutral-600">Type: {device.device_type}</p>
                   </div>
                   <div className="flex items-center space-x-2">
-                    <span className={`px-2 py-1 rounded text-sm ${
-                      device.is_active ? 'bg-success/10 text-success' : 'bg-neutral-200 text-neutral-600'
-                    }`}>
+                    <span className={`px-2 py-1 rounded text-sm ${device.is_active ? 'bg-success/10 text-success' : 'bg-neutral-200 text-neutral-600'
+                      }`}>
                       {device.is_active ? 'Active' : 'Inactive'}
                     </span>
                   </div>
@@ -246,22 +301,26 @@ export default function BiometricIntegration() {
                     <button
                       onClick={(e) => {
                         e.stopPropagation()
-                        handleTestConnection(device.id)
+                        handleTestConnection(device)
                       }}
                       disabled={testing}
                       className="px-4 py-2 bg-info text-white rounded-lg hover:bg-info/90 disabled:opacity-50"
                     >
-                      {testing ? 'Testing...' : 'Test Connection'}
+                      {testing ? (
+                        <><i className="fas fa-spinner fa-spin mr-2"></i>Testing...</>
+                      ) : 'Test Connection'}
                     </button>
                     <button
                       onClick={(e) => {
                         e.stopPropagation()
-                        handleSync(device.id)
+                        handleSync(device)
                       }}
                       disabled={syncing || !device.is_active}
                       className="px-4 py-2 bg-success text-white rounded-lg hover:bg-success/90 disabled:opacity-50"
                     >
-                      {syncing ? 'Syncing...' : 'Sync Now'}
+                      {syncing ? (
+                        <><i className="fas fa-spinner fa-spin mr-2"></i>Syncing...</>
+                      ) : 'Sync Now'}
                     </button>
                   </div>
                 )}
@@ -273,14 +332,14 @@ export default function BiometricIntegration() {
 
       {/* Sync Logs */}
       {selectedDevice && (
-        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+        <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
           <h2 className="text-lg font-semibold text-neutral-900 mb-4">Sync Logs</h2>
           {syncLogs.length === 0 ? (
             <p className="text-neutral-600">No sync logs found</p>
           ) : (
-            <div className="overflow-x-auto">
+            <div className="overflow-x-auto max-h-[400px] overflow-y-auto">
               <table className="w-full">
-                <thead>
+                <thead className="sticky top-0 bg-white shadow-sm">
                   <tr className="border-b border-neutral-200">
                     <th className="text-left py-3 px-4 font-semibold text-neutral-900">Type</th>
                     <th className="text-left py-3 px-4 font-semibold text-neutral-900">Status</th>
@@ -294,11 +353,10 @@ export default function BiometricIntegration() {
                     <tr key={log.id} className="border-b border-neutral-200 hover:bg-neutral-50">
                       <td className="py-3 px-4">{log.sync_type}</td>
                       <td className="py-3 px-4">
-                        <span className={`px-2 py-1 rounded text-sm ${
-                          log.status === 'success' ? 'bg-success/10 text-success' :
+                        <span className={`px-2 py-1 rounded text-sm ${log.status === 'success' ? 'bg-success/10 text-success' :
                           log.status === 'failed' ? 'bg-error/10 text-error' :
-                          'bg-warning/10 text-warning'
-                        }`}>
+                            'bg-warning/10 text-warning'
+                          }`}>
                           {log.status}
                         </span>
                       </td>
@@ -315,6 +373,68 @@ export default function BiometricIntegration() {
           )}
         </div>
       )}
+
+      {/* Payload Logs Section */}
+      <div className="bg-background-secondary rounded-lg shadow-lg border overflow-hidden">
+        <div
+          className="p-4 bg-neutral-100 flex items-center justify-between cursor-pointer hover:bg-neutral-200 transition-colors"
+          onClick={() => setShowPayloadLogs(!showPayloadLogs)}
+        >
+          <div className="flex items-center">
+            <i className="fas fa-terminal text-neutral-600 mr-2"></i>
+            <h2 className="text-lg font-semibold text-neutral-900">Payload / Action Logs</h2>
+            {payloadLogs.length > 0 && (
+              <span className="ml-3 px-2 py-0.5 bg-primary text-white text-xs rounded-full">
+                {payloadLogs.length}
+              </span>
+            )}
+          </div>
+          <i className={`fas fa-chevron-${showPayloadLogs ? 'up' : 'down'} text-neutral-500`}></i>
+        </div>
+
+        {showPayloadLogs && (
+          <div className="p-4 bg-neutral-900 text-neutral-200 font-mono text-sm max-h-[400px] overflow-y-auto w-full">
+            {payloadLogs.length === 0 ? (
+              <p className="text-neutral-500 italic p-4 text-center">No actions performed yet. Click Test Connection or Sync Now.</p>
+            ) : (
+              <div className="space-y-4">
+                {payloadLogs.map((log) => (
+                  <div key={log.id} className="border border-neutral-700 rounded p-3 bg-neutral-800">
+                    <div className="flex justify-between items-start mb-2 border-b border-neutral-700 pb-2">
+                      <div>
+                        <span className={`inline-block px-2 py-0.5 rounded text-xs font-bold mr-2 ${log.status === 'success' ? 'bg-green-900 text-green-300' :
+                            log.status === 'error' ? 'bg-red-900 text-red-300' : 'bg-yellow-900 text-yellow-300'
+                          }`}>
+                          {log.status.toUpperCase()}
+                        </span>
+                        <span className="text-neutral-300 font-bold">{log.action}</span>
+                        <span className="text-neutral-500 mx-2">|</span>
+                        <span className="text-neutral-400">{log.deviceName}</span>
+                      </div>
+                      <span className="text-neutral-500 text-xs">{new Date(log.timestamp).toLocaleTimeString()}</span>
+                    </div>
+
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <div>
+                        <p className="text-xs text-neutral-500 mb-1 uppercase tracking-wider">Request Payload</p>
+                        <div className="bg-black p-2 rounded overflow-x-auto text-xs text-blue-300">
+                          <pre>{JSON.stringify(log.request, null, 2)}</pre>
+                        </div>
+                      </div>
+                      <div>
+                        <p className="text-xs text-neutral-500 mb-1 uppercase tracking-wider">Response Payload</p>
+                        <div className="bg-black p-2 rounded overflow-x-auto text-xs text-green-300">
+                          <pre>{JSON.stringify(log.response, null, 2)}</pre>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+      </div>
 
       {/* Device Form Modal */}
       {showDeviceForm && (
@@ -347,7 +467,7 @@ export default function BiometricIntegration() {
                 />
               </div>
               <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Device ID</label>
+                <label className="block text-sm font-medium text-neutral-700 mb-2">Device Serial Number</label>
                 <input
                   type="text"
                   value={deviceForm.device_id}
@@ -368,73 +488,77 @@ export default function BiometricIntegration() {
                   <option value="api_based">API Based</option>
                 </select>
               </div>
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Location</label>
-                <input
-                  type="text"
-                  value={deviceForm.location}
-                  onChange={(e) => setDeviceForm({ ...deviceForm, location: e.target.value })}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                />
-              </div>
-              {deviceForm.device_type === 'api_based' && (
-                <>
+            </div>
+            {['api_based', 'zkt', 'real-time'].includes(deviceForm.device_type) && (
+              <>
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-2">API Endpoint</label>
+                  <input
+                    type="text"
+                    value={deviceForm.api_endpoint}
+                    onChange={(e) => setDeviceForm({ ...deviceForm, api_endpoint: e.target.value })}
+                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                    placeholder="http://168.220.248.132:314/iclock/WebAPIService.asmx"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
                   <div>
-                    <label className="block text-sm font-medium text-neutral-700 mb-2">API Endpoint</label>
+                    <label className="block text-sm font-medium text-neutral-700 mb-2">Username</label>
                     <input
                       type="text"
-                      value={deviceForm.api_endpoint}
-                      onChange={(e) => setDeviceForm({ ...deviceForm, api_endpoint: e.target.value })}
+                      value={deviceForm.username}
+                      onChange={(e) => setDeviceForm({ ...deviceForm, username: e.target.value })}
                       className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                      placeholder="https://api.example.com"
+                      placeholder="admin"
                     />
                   </div>
                   <div>
-                    <label className="block text-sm font-medium text-neutral-700 mb-2">API Key</label>
+                    <label className="block text-sm font-medium text-neutral-700 mb-2">Password</label>
                     <input
                       type="password"
-                      value={deviceForm.api_key}
-                      onChange={(e) => setDeviceForm({ ...deviceForm, api_key: e.target.value })}
+                      value={deviceForm.password}
+                      onChange={(e) => setDeviceForm({ ...deviceForm, password: e.target.value })}
                       className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                      placeholder="••••••••"
                     />
                   </div>
-                </>
-              )}
-              <div>
-                <label className="block text-sm font-medium text-neutral-700 mb-2">Sync Frequency</label>
-                <select
-                  value={deviceForm.sync_frequency}
-                  onChange={(e) => setDeviceForm({ ...deviceForm, sync_frequency: e.target.value as any })}
-                  className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                >
-                  <option value="realtime">Real-time</option>
-                  <option value="hourly">Hourly</option>
-                  <option value="daily">Daily</option>
-                </select>
-              </div>
-              <div className="flex items-center">
-                <input
-                  type="checkbox"
-                  checked={deviceForm.is_active}
-                  onChange={(e) => setDeviceForm({ ...deviceForm, is_active: e.target.checked })}
-                  className="w-4 h-4 text-primary"
-                />
-                <label className="ml-2 text-sm text-neutral-700">Active</label>
-              </div>
-              <div className="flex justify-end space-x-3">
-                <button
-                  onClick={() => setShowDeviceForm(false)}
-                  className="px-4 py-2 border border-neutral-300 rounded-lg hover:bg-neutral-50"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleSaveDevice}
-                  className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90"
-                >
-                  Save Device
-                </button>
-              </div>
+                </div>
+              </>
+            )}
+            <div>
+              <label className="block text-sm font-medium text-neutral-700 mb-2">Sync Frequency</label>
+              <select
+                value={deviceForm.sync_frequency}
+                onChange={(e) => setDeviceForm({ ...deviceForm, sync_frequency: e.target.value as any })}
+                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+              >
+                <option value="realtime">Real-time</option>
+                <option value="hourly">Hourly</option>
+                <option value="daily">Daily</option>
+              </select>
+            </div>
+            <div className="flex items-center">
+              <input
+                type="checkbox"
+                checked={deviceForm.is_active}
+                onChange={(e) => setDeviceForm({ ...deviceForm, is_active: e.target.checked })}
+                className="w-4 h-4 text-primary"
+              />
+              <label className="ml-2 text-sm text-neutral-700">Active</label>
+            </div>
+            <div className="flex justify-end space-x-3">
+              <button
+                onClick={() => setShowDeviceForm(false)}
+                className="px-4 py-2 border border-neutral-300 rounded-lg hover:bg-neutral-50"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSaveDevice}
+                className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90"
+              >
+                Save Device
+              </button>
             </div>
           </div>
         </div>
@@ -442,4 +566,3 @@ export default function BiometricIntegration() {
     </div>
   )
 }
-

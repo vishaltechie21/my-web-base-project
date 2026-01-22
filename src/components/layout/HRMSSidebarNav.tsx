@@ -163,6 +163,19 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       </div>
 
+      {/* Trainer - Recording Link */}
+      {isOther && profile?.profile_type === 'trainer' && (
+        <div>
+          <NavItem
+            to="/hrms/recordings"
+            icon={<i className="fas fa-microphone-alt" aria-hidden></i>}
+            label="Recording"
+            onClick={onNavigate}
+            collapsed={collapsed}
+          />
+        </div>
+      )}
+
       {/* Employees - Permission controlled */}
       {showEmployees && (
         <div>

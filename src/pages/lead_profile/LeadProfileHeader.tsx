@@ -9,7 +9,7 @@ import type { Database } from '../../../supabase/types/database.types'
 import type { CrmUserProfile } from '../../types/user'
 import type { ReopenRequest } from '../../components/ReopenDealModal'
 import { useProfile } from '../../hooks/useProfile'
-import { tataTeleAPI } from '../../lib/tata-tele-api'
+import ClickToCall from '../../components/ClickToCall'
 
 /**
  * Lead profile header that encapsulates navigation, primary actions, and status management.
@@ -36,164 +36,12 @@ export default function LeadProfileHeader({
     onDelete
 }: LeadProfileHeaderProps) {
     const { data: user } = useProfile()
-    const [isCalling, setIsCalling] = useState(false)
 
-    const showCallErrorAlert = (message: string) => {
-        void Swal.fire({
-            title: 'Call Unavailable',
-            text: message,
-            icon: 'error',
-            confirmButtonText: 'OK'
-        })
-    }
     const handleBackClick = () => {
         if (shouldBlockTopAction()) {
             return
         }
         onBack()
-    }
-
-    const handleAICallClick = async () => {
-        if (shouldBlockTopAction()) {
-            return
-        }
-
-        const phoneNumber = lead.phone || lead.mobile
-        if (!phoneNumber) {
-            showCallErrorAlert('No phone number available for this lead')
-            return
-        }
-
-        if (!user || user.role !== 'agent') {
-            showCallErrorAlert('Only agents can initiate AI calls')
-            return
-        }
-
-        const orgToken = user.organization_token || user.organization_token_inherited
-        if (!orgToken) {
-            showCallErrorAlert('Organization token not found')
-            return
-        }
-
-        try {
-            setIsCalling(true)
-
-            // AI calling always uses Deeksha - no agent dependency
-            const { aiCallingAPI } = await import('../../lib/ai-calling-api');
-            const result = await aiCallingAPI.initiateCall({
-                organizationToken: orgToken,
-                leadId: lead.id,
-                phoneNumber,
-                agentId: 'deeksha-ai-agent', // Always use Deeksha
-                leadName: lead.full_name || undefined,
-                leadData: {
-                    full_name: lead.full_name || undefined,
-                    email: lead.email || undefined,
-                    phone: lead.phone || lead.mobile || undefined,
-                    status: lead.status || undefined,
-                    description: lead.description || undefined
-                }
-            });
-
-            if (result.success) {
-                await createCallTimelineEvent(
-                    lead.id,
-                    phoneNumber,
-                    'outbound',
-                    undefined,
-                    0
-                )
-
-                await Swal.fire({
-                    title: 'AI Call Initiated',
-                    text: `AI call started successfully. Deeksha will handle the call.${result.callSid ? ` Call ID: ${result.callSid}` : ''}`,
-                    icon: 'success',
-                    confirmButtonText: 'OK'
-                })
-            } else {
-                showCallErrorAlert(result.message || result.error || 'Failed to initiate AI call')
-            }
-        } catch (error) {
-            console.error('Error initiating AI call from header:', error)
-            showCallErrorAlert('Failed to initiate AI call')
-        } finally {
-            setIsCalling(false)
-        }
-    }
-
-    const handleCallClick = async () => {
-        if (shouldBlockTopAction()) {
-            return
-        }
-
-        const phoneNumber = lead.phone || lead.mobile
-        if (!phoneNumber) {
-            showCallErrorAlert('No phone number available for this lead')
-            return
-        }
-
-        if (!user || user.role !== 'agent') {
-            showCallErrorAlert('Only agents can initiate calls')
-            return
-        }
-
-        const orgToken = user.organization_token || user.organization_token_inherited
-        if (!orgToken) {
-            showCallErrorAlert('Organization token not found')
-            return
-        }
-
-        const assignedAgentId = assignedUser?.id || null
-        if (!assignedAgentId) {
-            showCallErrorAlert('No agent assigned to this lead. Please assign an agent first.')
-            return
-        }
-
-        try {
-            setIsCalling(true)
-
-            const availableAgents = await tataTeleAPI.getAvailableAgents(orgToken)
-            const assignedAgent = availableAgents.find((a) => a.agent_id === assignedAgentId)
-
-            if (!assignedAgent) {
-                showCallErrorAlert('The assigned agent is not available. Please try again later or assign a different agent.')
-                return
-            }
-
-            // Use Tata Tele
-            const result = await tataTeleAPI.initiateCall({
-                organizationToken: orgToken,
-                leadId: lead.id,
-                phoneNumber,
-                agentId: assignedAgent.agent_id
-            });
-
-            if (result.success) {
-                await createCallTimelineEvent(
-                    lead.id,
-                    phoneNumber,
-                    'outbound',
-                    undefined,
-                    0
-                )
-
-                await Swal.fire({
-                    title: 'Call Initiated',
-                    text: result.callId
-                        ? `Call started successfully. Call ID: ${result.callId}`
-                        : 'Call started successfully.',
-                    icon: 'success',
-                    confirmButtonText: 'OK'
-                })
-            } else {
-                showCallErrorAlert(result.message || 'Failed to initiate call')
-            }
-        } catch (error) {
-            console.error('Error initiating call from header:', error)
-            showCallErrorAlert('Failed to initiate call')
-        } finally {
-            setIsCalling(false)
-        }
     }
 
     const handleWhatsappClick = async () => {
@@ -503,35 +351,14 @@ export default function LeadProfileHeader({
                     )}
 
                     {profile?.role === 'agent' && (
-                        <>
-                            <button
-                                data-top-action-button="ai-call"
-                                onClick={handleAICallClick}
-                                disabled={areTopActionsTemporarilyDisabled || isCalling}
-                                aria-disabled={areTopActionsTemporarilyDisabled || isCalling}
-                                className={`whitespace-nowrap px-4 py-2 bg-info text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled || isCalling
-                                    ? 'opacity-60 cursor-not-allowed'
-                                    : 'hover:bg-info-dark cursor-pointer'
-                                    }`}
-                                title="AI Call with Deeksha"
-                            >
-                                <i className="fas fa-robot"></i>
-                                {isCalling ? 'Calling...' : 'AI Call'}
-                            </button>
-                            <button
-                                data-top-action-button="call"
-                                onClick={handleCallClick}
-                                disabled={areTopActionsTemporarilyDisabled || isCalling}
-                                aria-disabled={areTopActionsTemporarilyDisabled || isCalling}
-                                className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled || isCalling
-                                    ? 'opacity-60 cursor-not-allowed'
-                                    : 'hover:bg-primary-dark cursor-pointer'
-                                    }`}
-                            >
-                                <i className="fas fa-phone"></i>
-                                {isCalling ? 'Calling...' : 'Call'}
-                            </button>
-                        </>
+                        <ClickToCall
+                            leadId={lead.id}
+                            phoneNumber={lead.phone || lead.mobile || ''}
+                            leadName={displayName}
+                            assignedAgentId={assignedUser?.id}
+                            currentStatus={lead.status}
+                            onStatusChangeInitiated={(oldS, newS) => onInitiateStatusChange({ oldStatus: oldS, newStatus: newS })}
+                        />
                     )}
 
                     <button
@@ -539,10 +366,10 @@ export default function LeadProfileHeader({
                         onClick={handleWhatsappClick}
                         disabled={areTopActionsTemporarilyDisabled}
                         aria-disabled={areTopActionsTemporarilyDisabled}
-                        className={`whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-success-dark cursor-pointer'}`}
+                        className={`w-10 h-10 rounded-full font-medium text-sm flex items-center justify-center transition-all duration-200 shadow-lg ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed bg-neutral-300 text-neutral-500 shadow-none' : 'bg-success text-white hover:bg-success-dark cursor-pointer hover:shadow-xl hover:scale-105'}`}
+                        title="WhatsApp"
                     >
-                        <i className="fab fa-whatsapp"></i>
-                        WhatsApp
+                        <i className="fab fa-whatsapp text-lg"></i>
                     </button>
 
                     <button
@@ -550,10 +377,10 @@ export default function LeadProfileHeader({
                         onClick={handleEmailClick}
                         disabled={areTopActionsTemporarilyDisabled}
                         aria-disabled={areTopActionsTemporarilyDisabled}
-                        className={`whitespace-nowrap px-4 py-2 bg-info text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-info-dark cursor-pointer'}`}
+                        className={`w-10 h-10 rounded-full font-medium text-sm flex items-center justify-center transition-all duration-200 shadow-lg ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed bg-neutral-300 text-neutral-500 shadow-none' : 'bg-info text-white hover:bg-info-dark cursor-pointer hover:shadow-xl hover:scale-105'}`}
+                        title="Send Email"
                     >
-                        <i className="fas fa-envelope"></i>
-                        Send Email
+                        <i className="fas fa-envelope text-lg"></i>
                     </button>
 
                     {profile?.role === 'agent' && lead.assigned_to === profile.id && !lead.is_deal && lead.status === 'Contacted' && (
