@@ -120,9 +120,9 @@ export default function ManageChannelPartners() {
           </div>
           <div>
             <h1 className="text-4xl font-bold text-neutral-800 mb-2">Manage Channel Partner</h1>
-            <p className="text-neutral-600 text-lg">
+            {/* <p className="text-neutral-600 text-lg">
               Dekho aur approve karo jitne bhi channel partners registered hain
-            </p>
+            </p> */}
           </div>
         </div>
       </div>

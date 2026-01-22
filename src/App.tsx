@@ -41,6 +41,7 @@ import MetaAdsCallback from './pages/integrations/MetaAdsCallback'
 import LinkedInAdsCallback from './pages/integrations/LinkedInAdsCallback'
 import XAdsCallback from './pages/integrations/XAdsCallback'
 import TataTeleConfig from './pages/integrations/TataTeleConfig'
+import CallerDeskConfig from './pages/integrations/Callerdeskconfig'
 import MetaWebhookConfig from './pages/integrations/MetaWebhookConfig'
 import CallingPlatforms from './pages/integrations/CallingPlatforms'
 import AdPlatforms from './pages/integrations/AdPlatforms'
@@ -264,6 +265,13 @@ export default function App() {
                           <RoleGuard allowedRoles={['organization']}>
                             <FeatureGuard feature="integrations">
                               <TataTeleConfig />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/integrations/caller-desk" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <CallerDeskConfig />
                             </FeatureGuard>
                           </RoleGuard>
                         } />
