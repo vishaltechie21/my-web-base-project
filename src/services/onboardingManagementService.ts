@@ -24,6 +24,13 @@ export class OnboardingManagementService {
   constructor(private user: CrmUserProfile) { }
 
   /**
+   * Get next available employee ID
+   */
+  async getNextEmployeeId(organizationId: string): Promise<string> {
+    return this.generateEmployeeId(organizationId)
+  }
+
+  /**
    * Generate unique employee ID
    * Format: EMP-YYYYMMDD-XXX (e.g., EMP-20240115-001)
    */
@@ -107,8 +114,24 @@ export class OnboardingManagementService {
         throw new Error('Email already exists in the system')
       }
 
-      // Generate employee ID
-      const employeeId = await this.generateEmployeeId(organizationId)
+      // Generate employee ID or use provided one
+      let employeeId = data.employee_id?.trim()
+
+      if (!employeeId) {
+        employeeId = await this.generateEmployeeId(organizationId)
+      } else {
+        // Check if provided ID is unique
+        const { data: existingId } = await supabase
+          .from('users')
+          .select('id')
+          .eq('organization_id', organizationId)
+          .eq('employee_id', employeeId)
+          .maybeSingle()
+        
+        if (existingId) {
+          throw new Error(`Employee ID ${employeeId} already exists`)
+        }
+      }
 
       // Determine default features based on role
       let defaultFeatures: string[] | null = null
@@ -787,6 +810,7 @@ export class OnboardingManagementService {
           *,
           user:users!employee_onboarding_user_id_fkey (
             id,
+            employee_id,
             name,
             email,
             phone,
@@ -895,6 +919,7 @@ export class OnboardingManagementService {
           *,
           user:users!employee_onboarding_user_id_fkey (
             id,
+            employee_id,
             name,
             email,
             phone,
@@ -947,6 +972,7 @@ export class OnboardingManagementService {
 
       return {
         ...data,
+        employee_id: (data.user as any)?.employee_id,
         employee_name: (data.user as any)?.name,
         employee_email: (data.user as any)?.email,
         employee_phone: (data.user as any)?.phone,

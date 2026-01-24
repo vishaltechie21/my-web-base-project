@@ -566,7 +566,7 @@ export default function App() {
                         } />
                         <Route path="/hrms/onboarding/checklists" element={
                           <FeatureGuard feature="hrms">
-                            <RoleGuard allowedRoles={['administrator', 'organization']}>
+                            <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
                               <OnboardingChecklists />
                             </RoleGuard>
                           </FeatureGuard>
@@ -594,7 +594,7 @@ export default function App() {
                         } />
                         <Route path="/hrms/offboarding/checklists" element={
                           <FeatureGuard feature="hrms">
-                            <RoleGuard allowedRoles={['administrator', 'organization']}>
+                            <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
                               <OffboardingChecklists />
                             </RoleGuard>
                           </FeatureGuard>

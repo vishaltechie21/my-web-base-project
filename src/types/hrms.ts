@@ -311,6 +311,7 @@ export interface OnboardingChecklist {
 
 export interface OnboardingUserInfo {
   id: string
+  employee_id?: string | null
   name: string
   email: string
   phone?: string | null
@@ -382,6 +383,7 @@ export type OnboardingSource = 'walk-in' | 'referral' | 'portal'
 export type ProfileType = string
 
 export interface CreateOnboardingData {
+  employee_id?: string
   name: string
   email: string
   phone?: string
@@ -415,6 +417,7 @@ export interface OnboardingDashboardStats {
 }
 
 export interface OnboardingListItem extends EmployeeOnboarding {
+  employee_id?: string
   employee_name?: string
   employee_email?: string
   employee_phone?: string

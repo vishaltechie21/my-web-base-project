@@ -92,7 +92,7 @@ export class EmployeeService {
   ): Promise<EmployeeProfile> {
     try {
       // Check permissions
-      if (this.user.role !== 'administrator' && this.user.role !== 'organization') {
+      if (this.user.role !== 'administrator' && this.user.role !== 'organization' && this.user.role !== 'hr') {
         if (this.user.id !== userId) {
           throw new Error('You do not have permission to update this employee profile')
         }

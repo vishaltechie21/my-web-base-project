@@ -343,7 +343,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
                   collapsed={collapsed}
                 />
               )}
-              {isOrganization && canManageOnboarding && (
+              {(isOrganization || isHr) && canManageOnboarding && (
                 <NavItem
                   to="/hrms/onboarding/checklists"
                   icon={<i className="fas fa-list-check" aria-hidden></i>}
@@ -352,7 +352,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
                   collapsed={collapsed}
                 />
               )}
-              {isOrganization && canManageOffboarding && (
+              {(isOrganization || isHr) && canManageOffboarding && (
                 <NavItem
                   to="/hrms/offboarding/checklists"
                   icon={<i className="fas fa-list-check" aria-hidden></i>}

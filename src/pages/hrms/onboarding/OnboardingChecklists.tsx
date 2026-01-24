@@ -23,10 +23,11 @@ export default function OnboardingChecklists() {
     assignee_role: 'hr'
   })
   const [submitting, setSubmitting] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
   const organizationId = profile?.organization_id || profile?.id || ''
 
   useEffect(() => {
-    if (!profile || !['administrator', 'organization'].includes(profile.role)) {
+    if (!profile || !['administrator', 'organization', 'hr'].includes(profile.role)) {
       return
     }
 
@@ -47,7 +48,7 @@ export default function OnboardingChecklists() {
     load()
   }, [profile, organizationId])
 
-  const canManage = profile && ['administrator', 'organization'].includes(profile.role)
+  const canManage = profile && ['administrator', 'organization', 'hr'].includes(profile.role)
 
   const addItem = () => {
     if (!itemDraft.title.trim()) {
@@ -77,6 +78,32 @@ export default function OnboardingChecklists() {
     setIsDefault(checklists.length === 0)
     setItems([])
     setItemDraft({ title: '', description: '', required: true, assignee_role: 'hr' })
+    setEditingId(null)
+  }
+
+  const handleEdit = (checklist: OnboardingChecklist) => {
+    setEditingId(checklist.id)
+    setName(checklist.name)
+    setIsDefault(checklist.is_default)
+    setItems(checklist.items)
+    setError(null)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const handleDelete = async (checklistId: string) => {
+    if (!profile || !confirm('Are you sure you want to delete this checklist?')) return
+    
+    try {
+      const service = new OnboardingService(profile)
+      await service.deleteOnboardingChecklist(checklistId)
+      const updated = await service.getOnboardingChecklists(organizationId)
+      setChecklists(updated)
+      if (editingId === checklistId) {
+        resetForm()
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete checklist')
+    }
   }
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -97,16 +124,24 @@ export default function OnboardingChecklists() {
     setError(null)
     try {
       const service = new OnboardingService(profile)
-      await service.createOnboardingChecklist(organizationId, {
-        name: name.trim(),
-        is_default: isDefault || checklists.length === 0,
-        items
-      })
+      if (editingId) {
+        await service.updateOnboardingChecklist(editingId, {
+          name: name.trim(),
+          is_default: isDefault,
+          items
+        })
+      } else {
+        await service.createOnboardingChecklist(organizationId, {
+          name: name.trim(),
+          is_default: isDefault || checklists.length === 0,
+          items
+        })
+      }
       const updated = await service.getOnboardingChecklists(organizationId)
       setChecklists(updated)
       resetForm()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create checklist')
+      setError(err instanceof Error ? err.message : 'Failed to save checklist')
     } finally {
       setSubmitting(false)
     }
@@ -340,6 +375,22 @@ export default function OnboardingChecklists() {
                         Set as default
                       </button>
                     )}
+                  </div>
+                  <div className="flex gap-2 mt-2">
+                    <button
+                      type="button"
+                      onClick={() => handleEdit(checklist)}
+                      className="text-xs bg-primary/10 text-primary px-2 py-1 rounded hover:bg-primary/20"
+                    >
+                      <i className="fas fa-edit mr-1"></i> Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(checklist.id)}
+                      className="text-xs bg-error/10 text-error px-2 py-1 rounded hover:bg-error/20"
+                    >
+                      <i className="fas fa-trash mr-1"></i> Delete
+                    </button>
                   </div>
                   <div className="mt-3 space-y-1 text-sm text-neutral-600">
                     {checklist.items.slice(0, 4).map((item) => (

@@ -175,7 +175,7 @@ export default function EmployeeProfile() {
       <EmployeeProfileHeader
         employee={employee}
         onBack={() => navigate('/hrms/employees')}
-        onEdit={(profile?.role === 'organization' || profile?.role === 'administrator') ? () => setShowEditModal(true) : undefined}
+        onEdit={(profile?.role === 'organization' || profile?.role === 'administrator' || profile?.role === 'hr') ? () => setShowEditModal(true) : undefined}
       />
 
       {/* Tab Navigation */}
@@ -217,10 +217,10 @@ export default function EmployeeProfile() {
           appraisals={appraisals}
           documents={documents}
           onManageFeatures={() => setShowFeatureModal(true)}
-          canManageFeatures={profile?.role === 'organization' || profile?.role === 'administrator'}
-          canChangeStatus={profile?.role === 'organization'}
+          canManageFeatures={profile?.role === 'organization' || profile?.role === 'administrator' || profile?.role === 'hr'}
+          canChangeStatus={profile?.role === 'organization' || profile?.role === 'hr'}
           onChangeStatus={async () => {
-            if (!profile || profile.role !== 'organization') {
+            if (!profile || (profile.role !== 'organization' && profile.role !== 'hr')) {
               return
             }
 

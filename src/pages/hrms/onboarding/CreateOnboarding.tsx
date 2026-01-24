@@ -43,6 +43,7 @@ export default function CreateOnboarding() {
   const todayIsoDate = new Date().toISOString().split('T')[0]
 
   const [formData, setFormData] = useState<CreateOnboardingData & { resume?: File }>({
+    employee_id: '',
     name: '',
     email: '',
     phone: '',
@@ -125,6 +126,12 @@ export default function CreateOnboarding() {
         if (profile.role === 'hr' && hrList.length > 0) {
           setFormData(prev => ({ ...prev, hr_manager_id: hrList[0].id }))
         }
+
+        // Get next employee ID
+        const service = new OnboardingManagementService(profile)
+        const nextId = await service.getNextEmployeeId(organizationId)
+        setFormData(prev => ({ ...prev, employee_id: nextId }))
+
       } catch (error) {
         console.error('Error loading form data:', error)
         setError('Failed to load form data')
@@ -180,6 +187,7 @@ export default function CreateOnboarding() {
     onDeny: async (to, options) => {
       // Reset form and navigate
       setFormData({
+        employee_id: '',
         name: '',
         email: '',
         phone: '',
@@ -348,6 +356,25 @@ export default function CreateOnboarding() {
               <i className="fas fa-user w-5 h-5 mr-2 text-neutral-600"></i>
               Basic Information
             </h2>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Employee ID
+            </label>
+            <input
+              type="text"
+              value={formData.employee_id || ''}
+              onChange={(e) => {
+                const value = e.target.value.trim().toUpperCase()
+                setFormData({ ...formData, employee_id: value })
+              }}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary uppercase"
+              placeholder="EMP-YYYYMMDD-XXX"
+            />
+            <p className="text-xs text-neutral-500 mt-1">
+              Leave blank to auto-generate
+            </p>
           </div>
 
           <div>

@@ -22,6 +22,7 @@ export default function OffboardingChecklists() {
     assignee_role: 'hr'
   })
   const [submitting, setSubmitting] = useState(false)
+  const [editingId, setEditingId] = useState<string | null>(null)
   const organizationId = profile?.organization_id || profile?.id || ''
 
   useEffect(() => {
@@ -47,7 +48,7 @@ export default function OffboardingChecklists() {
     load()
   }, [profile, organizationId])
 
-  const canManage = profile && ['administrator', 'organization'].includes(profile.role)
+  const canManage = profile && ['administrator', 'organization', 'hr'].includes(profile.role)
 
   const addItem = () => {
     if (!itemDraft.title.trim()) {
@@ -77,6 +78,32 @@ export default function OffboardingChecklists() {
     setIsDefault(checklists.length === 0)
     setItems([])
     setItemDraft({ title: '', description: '', required: true, assignee_role: 'hr' })
+    setEditingId(null)
+  }
+
+  const handleEdit = (checklist: OffboardingChecklist) => {
+    setEditingId(checklist.id)
+    setName(checklist.name)
+    setIsDefault(checklist.is_default)
+    setItems(checklist.items)
+    setError(null)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+
+  const handleDelete = async (checklistId: string) => {
+    if (!profile || !confirm('Are you sure you want to delete this checklist?')) return
+    
+    try {
+      const service = new OnboardingService(profile)
+      await service.deleteOffboardingChecklist(checklistId)
+      const updated = await service.getOffboardingChecklists(organizationId)
+      setChecklists(updated)
+      if (editingId === checklistId) {
+        resetForm()
+      }
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to delete checklist')
+    }
   }
 
   const handleSubmit = async (event: React.FormEvent) => {
@@ -97,16 +124,24 @@ export default function OffboardingChecklists() {
     setError(null)
     try {
       const service = new OnboardingService(profile)
-      await service.createOffboardingChecklist(organizationId, {
-        name: name.trim(),
-        is_default: isDefault || checklists.length === 0,
-        items
-      })
+      if (editingId) {
+        await service.updateOffboardingChecklist(editingId, {
+          name: name.trim(),
+          is_default: isDefault,
+          items
+        })
+      } else {
+        await service.createOffboardingChecklist(organizationId, {
+          name: name.trim(),
+          is_default: isDefault || checklists.length === 0,
+          items
+        })
+      }
       const updated = await service.getOffboardingChecklists(organizationId)
       setChecklists(updated)
       resetForm()
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to create checklist')
+      setError(err instanceof Error ? err.message : 'Failed to save checklist')
     } finally {
       setSubmitting(false)
     }
@@ -335,6 +370,22 @@ export default function OffboardingChecklists() {
                         Set as default
                       </button>
                     )}
+                  </div>
+                  <div className="flex gap-2 mt-2">
+                    <button
+                      type="button"
+                      onClick={() => handleEdit(checklist)}
+                      className="text-xs bg-primary/10 text-primary px-2 py-1 rounded hover:bg-primary/20"
+                    >
+                      <i className="fas fa-edit mr-1"></i> Edit
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => handleDelete(checklist.id)}
+                      className="text-xs bg-error/10 text-error px-2 py-1 rounded hover:bg-error/20"
+                    >
+                      <i className="fas fa-trash mr-1"></i> Delete
+                    </button>
                   </div>
                   <div className="mt-3 space-y-1 text-sm text-neutral-600">
                     {checklist.items.slice(0, 4).map((item) => (
