@@ -8,6 +8,8 @@ import type {
   GoogleAdsAd,
   GoogleAdsConversionAction,
   GoogleAdsAccount,
+  GoogleAdsSearchTerm,
+  GoogleAdsBiddingStrategy,
 } from '../types/google-ads';
 
 interface UseGoogleAdsAccountResult {
@@ -282,6 +284,144 @@ export function useGoogleAdsConversions(adAccountId: string): UseGoogleAdsConver
   }, [fetchConversions]);
 
   return { conversions, loading, error, refresh: fetchConversions };
+}
+
+interface UseGoogleAdsSearchTermsResult {
+  searchTerms: GoogleAdsSearchTerm[];
+  loading: boolean;
+  error: string | null;
+  refresh: (startDate?: string, endDate?: string) => Promise<void>;
+}
+
+export function useGoogleAdsSearchTerms(
+  adAccountId: string,
+  startDate?: string,
+  endDate?: string
+): UseGoogleAdsSearchTermsResult {
+  const [searchTerms, setSearchTerms] = useState<GoogleAdsSearchTerm[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchSearchTerms = useCallback(async (start?: string, end?: string) => {
+    if (!adAccountId) {
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      // Default to last 30 days
+      const defaultEnd = new Date().toISOString().split('T')[0];
+      const defaultStart = new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
+      
+      const data = await GoogleAdsManagementService.getSearchTermsReport(
+        adAccountId,
+        start || startDate || defaultStart,
+        end || endDate || defaultEnd
+      );
+      setSearchTerms(data);
+    } catch (err) {
+      console.error('Error fetching search terms:', err);
+      setError(err instanceof Error ? err.message : 'Failed to fetch search terms');
+    } finally {
+      setLoading(false);
+    }
+  }, [adAccountId, startDate, endDate]);
+
+  useEffect(() => {
+    fetchSearchTerms();
+  }, [fetchSearchTerms]);
+
+  return { searchTerms, loading, error, refresh: fetchSearchTerms };
+}
+
+interface UseGoogleAdsBiddingStrategiesResult {
+  biddingStrategies: GoogleAdsBiddingStrategy[];
+  loading: boolean;
+  error: string | null;
+  refresh: () => Promise<void>;
+}
+
+export function useGoogleAdsBiddingStrategies(adAccountId: string): UseGoogleAdsBiddingStrategiesResult {
+  const [biddingStrategies, setBiddingStrategies] = useState<GoogleAdsBiddingStrategy[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  const fetchBiddingStrategies = useCallback(async () => {
+    if (!adAccountId) {
+      setLoading(false);
+      return;
+    }
+
+    setLoading(true);
+    setError(null);
+
+    try {
+      // Fetch campaigns and aggregate by bidding strategy type
+      const campaigns = await GoogleAdsManagementService.getCampaigns(adAccountId);
+      
+      // Group campaigns by bidding strategy type
+      const strategyMap = new Map<string, GoogleAdsBiddingStrategy>();
+      
+      for (const campaign of campaigns) {
+        const strategyType = campaign.biddingStrategyType || 'UNSPECIFIED';
+        
+        if (!strategyMap.has(strategyType)) {
+          strategyMap.set(strategyType, {
+            biddingStrategyType: strategyType,
+            campaignCount: 0,
+            totalBudgetMicros: 0,
+            totalImpressions: 0,
+            totalClicks: 0,
+            totalCostMicros: 0,
+            totalConversions: 0,
+            avgCtr: 0,
+            avgCpc: 0,
+            campaigns: [],
+          });
+        }
+        
+        const strategy = strategyMap.get(strategyType)!;
+        strategy.campaignCount += 1;
+        strategy.totalBudgetMicros += campaign.budgetAmountMicros || 0;
+        strategy.totalImpressions += campaign.impressions || 0;
+        strategy.totalClicks += campaign.clicks || 0;
+        strategy.totalCostMicros += campaign.costMicros || 0;
+        strategy.totalConversions += campaign.conversions || 0;
+        strategy.campaigns.push({
+          campaignId: campaign.campaignId,
+          campaignName: campaign.campaignName,
+          status: campaign.status,
+          budgetAmountMicros: campaign.budgetAmountMicros,
+        });
+      }
+      
+      // Calculate averages
+      const strategies = Array.from(strategyMap.values()).map(strategy => ({
+        ...strategy,
+        avgCtr: strategy.totalImpressions > 0 ? strategy.totalClicks / strategy.totalImpressions : 0,
+        avgCpc: strategy.totalClicks > 0 ? strategy.totalCostMicros / strategy.totalClicks : 0,
+      }));
+      
+      // Sort by campaign count descending
+      strategies.sort((a, b) => b.campaignCount - a.campaignCount);
+      
+      setBiddingStrategies(strategies);
+    } catch (err) {
+      console.error('Error fetching bidding strategies:', err);
+      setError(err instanceof Error ? err.message : 'Failed to fetch bidding strategies');
+    } finally {
+      setLoading(false);
+    }
+  }, [adAccountId]);
+
+  useEffect(() => {
+    fetchBiddingStrategies();
+  }, [fetchBiddingStrategies]);
+
+  return { biddingStrategies, loading, error, refresh: fetchBiddingStrategies };
 }
 
 interface UseGoogleAdsSyncResult {

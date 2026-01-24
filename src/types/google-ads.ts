@@ -112,6 +112,25 @@ export interface GoogleAdsAudience {
   status: string;
 }
 
+// Bidding Strategy types (aggregated from campaigns)
+export interface GoogleAdsBiddingStrategy {
+  biddingStrategyType: string;
+  campaignCount: number;
+  totalBudgetMicros: number;
+  totalImpressions: number;
+  totalClicks: number;
+  totalCostMicros: number;
+  totalConversions: number;
+  avgCtr: number;
+  avgCpc: number;
+  campaigns: Array<{
+    campaignId: string;
+    campaignName: string;
+    status: string;
+    budgetAmountMicros: number;
+  }>;
+}
+
 // Performance Report types
 export interface GoogleAdsPerformanceMetrics {
   date?: string;
