@@ -265,8 +265,10 @@ export class GoogleAdsAPI {
         throw new Error('Google Ads developer token is not configured');
       }
 
-      const defaultStartDate = startDate || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
-      const defaultEndDate = endDate || new Date().toISOString().split('T')[0];
+      const defaultStartDate =
+        startDate ||
+        new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
+      const defaultEndDate = endDate || new Date().toISOString().slice(0, 10);
 
       console.log('🔍 Backend: Fetching REAL leads from Google Ads account...');
       console.log('📊 Customer ID:', customerId);
@@ -422,8 +424,14 @@ export class GoogleAdsAPI {
       throw new Error('Google Ads developer token is not configured');
     }
 
-    const defaultStartDate = startDate || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0].replace(/-/g, '');
-    const defaultEndDate = endDate || new Date().toISOString().split('T')[0].replace(/-/g, '');
+    const defaultStartDate =
+      startDate ||
+      new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10)
+        .replace(/-/g, '');
+    const defaultEndDate =
+      endDate || new Date().toISOString().slice(0, 10).replace(/-/g, '');
 
     const query = `
       SELECT 
@@ -480,8 +488,14 @@ export class GoogleAdsAPI {
       throw new Error('Google Ads developer token is not configured');
     }
 
-    const defaultStartDate = startDate || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0].replace(/-/g, '');
-    const defaultEndDate = endDate || new Date().toISOString().split('T')[0].replace(/-/g, '');
+    const defaultStartDate =
+      startDate ||
+      new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10)
+        .replace(/-/g, '');
+    const defaultEndDate =
+      endDate || new Date().toISOString().slice(0, 10).replace(/-/g, '');
 
     const campaignFilter = campaignId ? `AND campaign.id = ${campaignId}` : '';
 
@@ -534,8 +548,14 @@ export class GoogleAdsAPI {
       throw new Error('Google Ads developer token is not configured');
     }
 
-    const defaultStartDate = startDate || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0].replace(/-/g, '');
-    const defaultEndDate = endDate || new Date().toISOString().split('T')[0].replace(/-/g, '');
+    const defaultStartDate =
+      startDate ||
+      new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10)
+        .replace(/-/g, '');
+    const defaultEndDate =
+      endDate || new Date().toISOString().slice(0, 10).replace(/-/g, '');
 
     const adGroupFilter = adGroupId ? `AND ad_group.id = ${adGroupId}` : '';
 
@@ -593,8 +613,14 @@ export class GoogleAdsAPI {
       throw new Error('Google Ads developer token is not configured');
     }
 
-    const defaultStartDate = startDate || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0].replace(/-/g, '');
-    const defaultEndDate = endDate || new Date().toISOString().split('T')[0].replace(/-/g, '');
+    const defaultStartDate =
+      startDate ||
+      new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10)
+        .replace(/-/g, '');
+    const defaultEndDate =
+      endDate || new Date().toISOString().slice(0, 10).replace(/-/g, '');
 
     const adGroupFilter = adGroupId ? `AND ad_group.id = ${adGroupId}` : '';
 
@@ -694,8 +720,14 @@ export class GoogleAdsAPI {
       throw new Error('Google Ads developer token is not configured');
     }
 
-    const defaultStartDate = startDate || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0].replace(/-/g, '');
-    const defaultEndDate = endDate || new Date().toISOString().split('T')[0].replace(/-/g, '');
+    const defaultStartDate =
+      startDate ||
+      new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10)
+        .replace(/-/g, '');
+    const defaultEndDate =
+      endDate || new Date().toISOString().slice(0, 10).replace(/-/g, '');
 
     const query = `
       SELECT
