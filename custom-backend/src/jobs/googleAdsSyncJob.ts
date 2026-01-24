@@ -198,6 +198,53 @@ async function syncKeywordsForAccount(account: AdAccount, accessToken: string): 
   }
 }
 
+async function syncAdsForAccount(account: AdAccount, accessToken: string): Promise<void> {
+  console.log(`📊 Syncing ads for account ${account.account_id}...`);
+
+  try {
+    const ads = await GoogleAdsAPI.getAds(accessToken, account.account_id as string);
+
+    for (const result of ads) {
+      const typedResult = result as Record<string, any>;
+      const adGroupAd = typedResult.adGroupAd;
+      const ad = adGroupAd?.ad;
+      const campaign = typedResult.campaign;
+      const adGroup = typedResult.adGroup;
+      const metrics = typedResult.metrics;
+
+      if (!ad) continue;
+
+      await supabase
+        .from('google_ads_ads')
+        .upsert(
+          {
+            ad_account_id: account.id as string,
+            ad_group_id: adGroup?.id?.toString?.() ?? '',
+            campaign_id: campaign?.id?.toString?.() ?? '',
+            ad_id: ad.id.toString(),
+            ad_type: ad.type,
+            status: adGroupAd.status,
+            headlines: ad.responsiveSearchAd?.headlines || [],
+            descriptions: ad.responsiveSearchAd?.descriptions || [],
+            final_urls: ad.finalUrls || [],
+            impressions: metrics?.impressions || 0,
+            clicks: metrics?.clicks || 0,
+            cost_micros: metrics?.costMicros || 0,
+            conversions: metrics?.conversions || 0,
+            last_synced_at: new Date().toISOString(),
+            updated_at: new Date().toISOString(),
+          },
+          { onConflict: 'ad_account_id,ad_id' }
+        );
+    }
+
+    console.log(`✅ Synced ${ads.length} ads for account ${account.account_id}`);
+  } catch (error) {
+    console.error(`❌ Failed to sync ads for account ${account.account_id}:`, error);
+    throw error;
+  }
+}
+
 // Hourly sync job - runs every hour
 export function initializeGoogleAdsSyncJob() {
   console.log('📅 Initializing Google Ads hourly sync job...');
@@ -252,6 +299,9 @@ export function initializeGoogleAdsSyncJob() {
 
           // Sync keywords
           await syncKeywordsForAccount(account, accessToken);
+
+          // Sync ads
+          await syncAdsForAccount(account, accessToken);
 
           // Update last_sync_at
           await supabase

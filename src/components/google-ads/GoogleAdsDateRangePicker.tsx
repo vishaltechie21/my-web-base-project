@@ -44,7 +44,7 @@ export default function GoogleAdsDateRangePicker({
             className={`px-3 py-1.5 text-sm font-medium rounded-md border transition-colors ${
               !customMode
                 ? 'bg-primary text-white border-primary'
-                : 'bg-white text-neutral-700 border-gray-300 hover:bg-gray-50'
+                : 'bg-background-secondary text-neutral-700 border-neutral-300 hover:bg-neutral-50'
             }`}
           >
             {preset.label}
@@ -55,7 +55,7 @@ export default function GoogleAdsDateRangePicker({
           className={`px-3 py-1.5 text-sm font-medium rounded-md border transition-colors ${
             customMode
               ? 'bg-primary text-white border-primary'
-              : 'bg-white text-neutral-700 border-gray-300 hover:bg-gray-50'
+              : 'bg-background-secondary text-neutral-700 border-neutral-300 hover:bg-neutral-50'
           }`}
         >
           Custom
@@ -68,14 +68,14 @@ export default function GoogleAdsDateRangePicker({
             type="date"
             value={value.startDate}
             onChange={(e) => onChange({ ...value, startDate: e.target.value })}
-            className="px-3 py-1.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
+            className="px-3 py-1.5 text-sm border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
           />
           <span className="text-neutral-600">to</span>
           <input
             type="date"
             value={value.endDate}
             onChange={(e) => onChange({ ...value, endDate: e.target.value })}
-            className="px-3 py-1.5 text-sm border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
+            className="px-3 py-1.5 text-sm border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
           />
         </div>
       )}

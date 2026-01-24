@@ -88,7 +88,7 @@ export class GoogleAdsAPI {
               `(3) Invalid OAuth access token. ` +
               `Original error: ${errorText}`;
           }
-        } catch (parseError) {
+        } catch (_parseError) {
           // If JSON parsing fails, use the original error text
           errorMessage += ` Error: ${errorText}`;
         }
@@ -227,7 +227,7 @@ export class GoogleAdsAPI {
             console.warn(`⚠️ Backend: To access production accounts, upgrade your developer token at: https://ads.google.com/aw/apicenter`);
             console.warn(`⚠️ Backend: Error message: ${errorMessage}`);
           }
-        } catch (e) {
+        } catch (_e) {
           console.log(`🔍 Backend: 403 error text:`, errorText);
         }
       }
@@ -417,8 +417,16 @@ export class GoogleAdsAPI {
     }
   }
 
+  private static isRecord(value: unknown): value is Record<string, unknown> {
+    return typeof value === 'object' && value !== null && !Array.isArray(value);
+  }
+
+  private static getRecord(value: unknown): Record<string, unknown> | null {
+    return this.isRecord(value) ? value : null;
+  }
+
   // Campaign Management Methods
-  static async getCampaignsWithMetrics(accessToken: string, customerId: string, startDate?: string, endDate?: string): Promise<any[]> {
+  static async getCampaignsWithMetrics(accessToken: string, customerId: string, startDate?: string, endDate?: string): Promise<unknown[]> {
     const developerToken = this.getDeveloperToken();
     if (!developerToken) {
       throw new Error('Google Ads developer token is not configured');
@@ -479,10 +487,10 @@ export class GoogleAdsAPI {
     }
 
     const data = await response.json();
-    return data.results || [];
+    return (data as { results?: unknown[] }).results || [];
   }
 
-  static async getAdGroups(accessToken: string, customerId: string, campaignId?: string, startDate?: string, endDate?: string): Promise<any[]> {
+  static async getAdGroups(accessToken: string, customerId: string, campaignId?: string, startDate?: string, endDate?: string): Promise<unknown[]> {
     const developerToken = this.getDeveloperToken();
     if (!developerToken) {
       throw new Error('Google Ads developer token is not configured');
@@ -539,10 +547,10 @@ export class GoogleAdsAPI {
     }
 
     const data = await response.json();
-    return data.results || [];
+    return (data as { results?: unknown[] }).results || [];
   }
 
-  static async getKeywordsWithMetrics(accessToken: string, customerId: string, adGroupId?: string, startDate?: string, endDate?: string): Promise<any[]> {
+  static async getKeywordsWithMetrics(accessToken: string, customerId: string, adGroupId?: string, startDate?: string, endDate?: string): Promise<unknown[]> {
     const developerToken = this.getDeveloperToken();
     if (!developerToken) {
       throw new Error('Google Ads developer token is not configured');
@@ -604,27 +612,19 @@ export class GoogleAdsAPI {
     }
 
     const data = await response.json();
-    return data.results || [];
+    return (data as { results?: unknown[] }).results || [];
   }
 
-  static async getAds(accessToken: string, customerId: string, adGroupId?: string, startDate?: string, endDate?: string): Promise<any[]> {
+  static async getAds(accessToken: string, customerId: string, adGroupId?: string, startDate?: string, endDate?: string): Promise<unknown[]> {
     const developerToken = this.getDeveloperToken();
     if (!developerToken) {
       throw new Error('Google Ads developer token is not configured');
     }
 
-    const defaultStartDate =
-      startDate ||
-      new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
-        .toISOString()
-        .slice(0, 10)
-        .replace(/-/g, '');
-    const defaultEndDate =
-      endDate || new Date().toISOString().slice(0, 10).replace(/-/g, '');
-
     const adGroupFilter = adGroupId ? `AND ad_group.id = ${adGroupId}` : '';
 
-    const query = `
+    // 1) Fetch ads list without date segments so even 0-activity ads appear
+    const listQuery = `
       SELECT 
         ad_group_ad.ad.id,
         ad_group_ad.ad.type,
@@ -635,20 +635,14 @@ export class GoogleAdsAPI {
         ad_group.id,
         ad_group.name,
         campaign.id,
-        campaign.name,
-        metrics.impressions,
-        metrics.clicks,
-        metrics.cost_micros,
-        metrics.conversions
+        campaign.name
       FROM ad_group_ad
       WHERE ad_group_ad.status != 'REMOVED'
         ${adGroupFilter}
-        AND segments.date BETWEEN '${defaultStartDate}' AND '${defaultEndDate}'
-      ORDER BY metrics.impressions DESC
       LIMIT 500
     `;
 
-    const response = await fetch(
+    const listResponse = await fetch(
       `${API_CONFIG.GOOGLE_ADS.BASE_URL}/customers/${customerId}/googleAds:search`,
       {
         method: 'POST',
@@ -657,21 +651,116 @@ export class GoogleAdsAPI {
           'developer-token': developerToken,
           'Content-Type': 'application/json',
         },
-        body: JSON.stringify({ query }),
+        body: JSON.stringify({ query: listQuery }),
       }
     );
 
-    if (!response.ok) {
-      const errorText = await response.text();
+    if (!listResponse.ok) {
+      const errorText = await listResponse.text();
       console.error('❌ Backend: Failed to fetch ads:', errorText);
-      throw new Error(`Failed to fetch ads: ${response.status}`);
+      throw new Error(`Failed to fetch ads: ${listResponse.status}`);
     }
 
-    const data = await response.json();
-    return data.results || [];
+    const listData = await listResponse.json();
+    const results: unknown[] = (listData as { results?: unknown[] }).results || [];
+
+    // 2) Fetch metrics for last 30 days (optional date override)
+    const defaultStartDate =
+      startDate ||
+      new Date(Date.now() - 30 * 24 * 60 * 60 * 1000)
+        .toISOString()
+        .slice(0, 10)
+        .replace(/-/g, '');
+    const defaultEndDate =
+      endDate || new Date().toISOString().slice(0, 10).replace(/-/g, '');
+
+    const adIds = results
+      .map((r) => {
+        const row = this.getRecord(r);
+        const adGroupAd = row ? this.getRecord(row.adGroupAd) : null;
+        const ad = adGroupAd ? this.getRecord(adGroupAd.ad) : null;
+        const id = ad?.id;
+        return typeof id === 'string' ? id : null;
+      })
+      .filter((id): id is string => typeof id === 'string' && id.length > 0);
+
+    if (adIds.length === 0) {
+      // No ads found at all
+      return results;
+    }
+
+    const metricsMap = new Map<string, unknown>();
+
+    // Chunk to avoid extremely long IN clauses
+    const chunkSize = 200;
+    for (let i = 0; i < adIds.length; i += chunkSize) {
+      const chunk = adIds.slice(i, i + chunkSize);
+      const inClause = chunk.map((id) => id).join(', ');
+
+      const metricsQuery = `
+        SELECT
+          ad_group_ad.ad.id,
+          metrics.impressions,
+          metrics.clicks,
+          metrics.cost_micros,
+          metrics.conversions
+        FROM ad_group_ad
+        WHERE ad_group_ad.ad.id IN (${inClause})
+          AND segments.date BETWEEN '${defaultStartDate}' AND '${defaultEndDate}'
+      `;
+
+      const metricsResponse = await fetch(
+        `${API_CONFIG.GOOGLE_ADS.BASE_URL}/customers/${customerId}/googleAds:search`,
+        {
+          method: 'POST',
+          headers: {
+            'Authorization': `Bearer ${accessToken}`,
+            'developer-token': developerToken,
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({ query: metricsQuery }),
+        }
+      );
+
+      if (!metricsResponse.ok) {
+        const errorText = await metricsResponse.text();
+        console.error('❌ Backend: Failed to fetch ads metrics:', errorText);
+        continue;
+      }
+
+      const metricsData = await metricsResponse.json();
+      const metricsResults: unknown[] = (metricsData as { results?: unknown[] }).results || [];
+      for (const mr of metricsResults) {
+        const row = this.getRecord(mr);
+        const adGroupAd = row ? this.getRecord(row.adGroupAd) : null;
+        const ad = adGroupAd ? this.getRecord(adGroupAd.ad) : null;
+        const id = ad?.id;
+        if (typeof id === 'string') {
+          metricsMap.set(id, row?.metrics ?? null);
+        }
+      }
+    }
+
+    // Merge metrics back into base results (default 0s)
+    return results.map((r) => {
+      const row = this.getRecord(r) ?? {};
+      const adGroupAd = this.getRecord(row.adGroupAd);
+      const ad = adGroupAd ? this.getRecord(adGroupAd.ad) : null;
+      const id = ad?.id;
+      const metrics = typeof id === 'string' ? metricsMap.get(id) : undefined;
+      return {
+        ...row,
+        metrics: metrics ?? {
+          impressions: '0',
+          clicks: '0',
+          costMicros: '0',
+          conversions: '0',
+        },
+      };
+    });
   }
 
-  static async getConversionActionsWithMetrics(accessToken: string, customerId: string): Promise<any[]> {
+  static async getConversionActionsWithMetrics(accessToken: string, customerId: string): Promise<unknown[]> {
     const developerToken = this.getDeveloperToken();
     if (!developerToken) {
       throw new Error('Google Ads developer token is not configured');
@@ -711,10 +800,10 @@ export class GoogleAdsAPI {
     }
 
     const data = await response.json();
-    return data.results || [];
+    return (data as { results?: unknown[] }).results || [];
   }
 
-  static async getSearchTerms(accessToken: string, customerId: string, startDate?: string, endDate?: string): Promise<any[]> {
+  static async getSearchTerms(accessToken: string, customerId: string, startDate?: string, endDate?: string): Promise<unknown[]> {
     const developerToken = this.getDeveloperToken();
     if (!developerToken) {
       throw new Error('Google Ads developer token is not configured');
@@ -768,6 +857,6 @@ export class GoogleAdsAPI {
     }
 
     const data = await response.json();
-    return data.results || [];
+    return (data as { results?: unknown[] }).results || [];
   }
 }

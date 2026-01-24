@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
 import { useGoogleAdsAccount, useGoogleAdsCampaigns, useGoogleAdsSync } from '../../hooks/useGoogleAdsData';
 import { GoogleAdsManagementService } from '../../services/GoogleAdsManagementService';
@@ -8,6 +9,7 @@ import GoogleAdsCampaignTypeIcon from '../../components/google-ads/GoogleAdsCamp
 import GoogleAdsEmptyState from '../../components/google-ads/GoogleAdsEmptyState';
 
 export default function GoogleAdsDashboard() {
+  const navigate = useNavigate();
   const { data: profile } = useProfile();
   const { account, loading: accountLoading, error: accountError } = useGoogleAdsAccount(profile?.id || '');
   const { campaigns, loading: campaignsLoading, lastSynced, refresh } = useGoogleAdsCampaigns(account?.id || '');
@@ -94,21 +96,25 @@ export default function GoogleAdsDashboard() {
           title="Total Impressions"
           value={totalImpressions.toLocaleString()}
           icon="fas fa-eye"
+          to="/google-ads/campaigns"
         />
         <GoogleAdsMetricCard
           title="Total Clicks"
           value={totalClicks.toLocaleString()}
           icon="fas fa-mouse-pointer"
+          to="/google-ads/campaigns"
         />
         <GoogleAdsMetricCard
           title="Total Cost"
           value={GoogleAdsManagementService.formatCurrency(totalCostMicros, account.currencyCode)}
           icon="fas fa-dollar-sign"
+          to="/google-ads/campaigns"
         />
         <GoogleAdsMetricCard
           title="Total Conversions"
           value={totalConversions.toFixed(2)}
           icon="fas fa-trophy"
+          to="/google-ads/campaigns"
         />
       </div>
 
@@ -117,16 +123,19 @@ export default function GoogleAdsDashboard() {
           title="Average CTR"
           value={GoogleAdsManagementService.formatPercentage(avgCTR)}
           icon="fas fa-percentage"
+          to="/google-ads/campaigns"
         />
         <GoogleAdsMetricCard
           title="Average CPC"
           value={GoogleAdsManagementService.formatCurrency(avgCPC, account.currencyCode)}
           icon="fas fa-hand-pointer"
+          to="/google-ads/campaigns"
         />
         <GoogleAdsMetricCard
           title="Conversion Value"
           value={GoogleAdsManagementService.formatCurrency(totalConversionsValue * 1000000, account.currencyCode)}
           icon="fas fa-chart-line"
+          to="/google-ads/campaigns"
         />
       </div>
 
@@ -137,7 +146,10 @@ export default function GoogleAdsDashboard() {
           Campaign Status Overview
         </h2>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div className="bg-success/10 p-4 rounded-lg border border-success/20">
+          <div
+            className="bg-success/10 p-4 rounded-lg border border-success/20 cursor-pointer hover:shadow-md transition-shadow"
+            onClick={() => navigate('/google-ads/campaigns?status=ENABLED')}
+          >
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-neutral-600 mb-1">Active Campaigns</p>
@@ -146,7 +158,10 @@ export default function GoogleAdsDashboard() {
               <i className="fas fa-play-circle text-success text-3xl"></i>
             </div>
           </div>
-          <div className="bg-warning/10 p-4 rounded-lg border border-warning/20">
+          <div
+            className="bg-warning/10 p-4 rounded-lg border border-warning/20 cursor-pointer hover:shadow-md transition-shadow"
+            onClick={() => navigate('/google-ads/campaigns?status=PAUSED')}
+          >
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-neutral-600 mb-1">Paused Campaigns</p>
@@ -155,11 +170,15 @@ export default function GoogleAdsDashboard() {
               <i className="fas fa-pause-circle text-warning text-3xl"></i>
             </div>
           </div>
-          <div className="bg-gray-100 p-4 rounded-lg border border-gray-200">
+          <div
+            className="bg-neutral-100 p-4 rounded-lg border border-neutral-200 cursor-pointer hover:shadow-md transition-shadow"
+            onClick={() => navigate('/google-ads/campaigns')}
+          >
             <div className="flex items-center justify-between">
               <div>
                 <p className="text-sm text-neutral-600 mb-1">Total Campaigns</p>
                 <p className="text-3xl font-bold text-neutral-900">{campaigns.length}</p>
+                <p className="text-xs text-neutral-600 mt-1">Removed: {removedCount}</p>
               </div>
               <i className="fas fa-bullhorn text-neutral-600 text-3xl"></i>
             </div>
@@ -190,7 +209,7 @@ export default function GoogleAdsDashboard() {
           <div className="overflow-x-auto">
             <table className="min-w-full">
               <thead>
-                <tr className="border-b border-gray-200">
+                <tr className="border-b border-neutral-200">
                   <th className="px-4 py-3 text-left text-xs font-medium text-neutral-600 uppercase tracking-wider">
                     Campaign
                   </th>
@@ -221,7 +240,7 @@ export default function GoogleAdsDashboard() {
                 {topCampaigns.map((campaign, index) => (
                   <tr
                     key={campaign.campaignId}
-                    className={`${index % 2 === 0 ? 'bg-white' : 'bg-gray-50'} hover:bg-gray-100 transition-colors`}
+                    className={`${index % 2 === 0 ? 'bg-background-secondary' : 'bg-neutral-50'} hover:bg-neutral-100 transition-colors`}
                   >
                     <td className="px-4 py-3 text-sm font-medium text-neutral-900">
                       {campaign.campaignName}

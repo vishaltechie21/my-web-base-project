@@ -12,7 +12,7 @@ export default function GoogleAdsStatusBadge({ status }: GoogleAdsStatusBadgePro
       case 'REMOVED':
         return 'bg-error/10 text-error border-error/20';
       default:
-        return 'bg-gray-100 text-gray-600 border-gray-200';
+        return 'bg-neutral-100 text-neutral-600 border-neutral-200';
     }
   };
 

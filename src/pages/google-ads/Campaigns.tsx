@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
 import { useGoogleAdsAccount, useGoogleAdsCampaigns, useGoogleAdsSync } from '../../hooks/useGoogleAdsData';
 import { GoogleAdsManagementService } from '../../services/GoogleAdsManagementService';
@@ -6,16 +7,21 @@ import GoogleAdsStatusBadge from '../../components/google-ads/GoogleAdsStatusBad
 import GoogleAdsCampaignTypeIcon from '../../components/google-ads/GoogleAdsCampaignTypeIcon';
 import GoogleAdsSyncIndicator from '../../components/google-ads/GoogleAdsSyncIndicator';
 import GoogleAdsEmptyState from '../../components/google-ads/GoogleAdsEmptyState';
+import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
+import type { ZohoFilterData } from '../../components/filters/FilterSlidebar';
+import { countActiveZohoFilters, matchesZohoFilters } from '../../utils/zohoFilters';
 
 export default function GoogleAdsCampaigns() {
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { data: profile } = useProfile();
   const { account, loading: accountLoading } = useGoogleAdsAccount(profile?.id || '');
   const { campaigns, loading, lastSynced, refresh } = useGoogleAdsCampaigns(account?.id || '');
   const { syncing, syncAll } = useGoogleAdsSync(account?.id || '');
   
-  const [statusFilter, setStatusFilter] = useState<string>('all');
-  const [typeFilter, setTypeFilter] = useState<string>('all');
-  const [searchQuery, setSearchQuery] = useState('');
+  const [showZohoFilters, setShowZohoFilters] = useState(false);
+  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData>({ fieldFilters: [] });
+  const [activeZohoFiltersCount, setActiveZohoFiltersCount] = useState(0);
 
   const handleSync = async () => {
     if (account?.id) {
@@ -24,13 +30,116 @@ export default function GoogleAdsCampaigns() {
     }
   };
 
-  // Filter campaigns
-  const filteredCampaigns = campaigns.filter(campaign => {
-    if (statusFilter !== 'all' && campaign.status !== statusFilter) return false;
-    if (typeFilter !== 'all' && campaign.campaignType !== typeFilter) return false;
-    if (searchQuery && !campaign.campaignName.toLowerCase().includes(searchQuery.toLowerCase())) return false;
-    return true;
-  });
+  const handleApplyZohoFilters = (filters: ZohoFilterData) => {
+    setZohoFilters(filters);
+    setActiveZohoFiltersCount(countActiveZohoFilters(filters));
+    setShowZohoFilters(false);
+  };
+
+  const handleClearZohoFilters = () => {
+    setZohoFilters({ fieldFilters: [] });
+    setActiveZohoFiltersCount(0);
+  };
+
+  const getCampaignTypeLabel = (type: string) => {
+    switch (type) {
+      case 'SEARCH':
+        return 'Search';
+      case 'DISPLAY':
+        return 'Display';
+      case 'SHOPPING':
+        return 'Shopping';
+      case 'VIDEO':
+        return 'Video';
+      case 'PERFORMANCE_MAX':
+        return 'Performance Max';
+      case 'DISCOVERY':
+        return 'Discovery';
+      case 'LOCAL':
+        return 'Local';
+      case 'APP':
+        return 'App';
+      case 'SMART':
+        return 'Smart';
+      default:
+        return type;
+    }
+  };
+
+  const filteredCampaigns = campaigns.filter((campaign) => matchesZohoFilters(campaign, zohoFilters));
+
+  type SortField =
+    | 'campaignName'
+    | 'campaignType'
+    | 'status'
+    | 'budgetAmountMicros'
+    | 'impressions'
+    | 'clicks'
+    | 'costMicros'
+    | 'conversions'
+    | 'ctr'
+    | 'averageCpcMicros';
+
+  const [sortField, setSortField] = useState<SortField>('impressions');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
+
+  const handleSort = (field: SortField) => {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+      return;
+    }
+    setSortField(field);
+    setSortDirection('asc');
+  };
+
+  const sortedCampaigns = useMemo(() => {
+    const copy = [...filteredCampaigns];
+    const dir = sortDirection === 'asc' ? 1 : -1;
+
+    copy.sort((a, b) => {
+      const av = a[sortField];
+      const bv = b[sortField];
+
+      if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * dir;
+      const as = String(av ?? '').toLowerCase();
+      const bs = String(bv ?? '').toLowerCase();
+      return as.localeCompare(bs) * dir;
+    });
+
+    return copy;
+  }, [filteredCampaigns, sortDirection, sortField]);
+
+  const renderSortIcon = (field: SortField) => {
+    if (sortField !== field) return <i className="fas fa-sort ml-2 text-neutral-400"></i>;
+    return (
+      <i
+        className={`fas ${sortDirection === 'asc' ? 'fa-sort-up' : 'fa-sort-down'} ml-2 text-neutral-600`}
+      ></i>
+    );
+  };
+
+  useEffect(() => {
+    const status = searchParams.get('status');
+    if (!status) return;
+
+    const preset: ZohoFilterData = {
+      fieldFilters: [
+        {
+          id: 'status',
+          field: 'status',
+          label: 'Status',
+          type: 'multiselect',
+          operator: 'include',
+          value: [status],
+          options: ['ENABLED', 'PAUSED', 'REMOVED'],
+          active: true
+        }
+      ]
+    };
+
+    setZohoFilters(preset);
+    setActiveZohoFiltersCount(countActiveZohoFilters(preset));
+  }, [searchParams]);
 
   if (accountLoading || !account) {
     return (
@@ -64,55 +173,43 @@ export default function GoogleAdsCampaigns() {
         />
       </div>
 
-      {/* Filters */}
-      <div className="bg-background-secondary p-4 rounded-lg shadow-lg border mb-6">
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Search Campaigns
-            </label>
-            <input
-              type="text"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Search by name..."
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-            />
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Status
-            </label>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-            >
-              <option value="all">All Statuses</option>
-              <option value="ENABLED">Active</option>
-              <option value="PAUSED">Paused</option>
-              <option value="REMOVED">Removed</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-sm font-medium text-neutral-700 mb-2">
-              Campaign Type
-            </label>
-            <select
-              value={typeFilter}
-              onChange={(e) => setTypeFilter(e.target.value)}
-              className="w-full px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-            >
-              <option value="all">All Types</option>
-              <option value="SEARCH">Search</option>
-              <option value="DISPLAY">Display</option>
-              <option value="SHOPPING">Shopping</option>
-              <option value="VIDEO">Video</option>
-              <option value="PERFORMANCE_MAX">Performance Max</option>
-            </select>
-          </div>
-        </div>
+      <div className="flex items-center justify-between mb-6">
+        <button
+          type="button"
+          onClick={() => setShowZohoFilters(true)}
+          className="inline-flex items-center px-4 py-2 bg-background-secondary border rounded-lg shadow-sm hover:bg-background-secondary/80 transition-colors"
+        >
+          <i className="fas fa-filter mr-2 text-neutral-700"></i>
+          <span className="text-sm font-medium text-neutral-900">Filters</span>
+          {activeZohoFiltersCount > 0 && (
+            <span className="ml-2 text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
+              {activeZohoFiltersCount}
+            </span>
+          )}
+        </button>
+
+        {activeZohoFiltersCount > 0 && (
+          <button
+            type="button"
+            onClick={handleClearZohoFilters}
+            className="text-sm text-neutral-600 hover:text-neutral-900"
+          >
+            Clear filters
+          </button>
+        )}
       </div>
+
+      {showZohoFilters && profile && (
+        <ZohoStyleFilterPanel
+          entityType="google_ads_campaigns"
+          userRole={profile.role}
+          userId={profile.id}
+          onApplyFilters={handleApplyZohoFilters}
+          onClearFilters={handleClearZohoFilters}
+          activeFilterCount={activeZohoFiltersCount}
+          onClose={() => setShowZohoFilters(false)}
+        />
+      )}
 
       {/* Campaigns Table */}
       <div className="bg-background-secondary rounded-lg shadow-lg border">
@@ -132,42 +229,66 @@ export default function GoogleAdsCampaigns() {
           <div className="overflow-x-auto">
             <table className="min-w-full">
               <thead>
-                <tr className="border-b border-gray-200 bg-gray-50">
+                <tr className="border-b border-neutral-200 bg-neutral-50">
                   <th className="px-6 py-3 text-left text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                    Campaign
+                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('campaignName')}>
+                      Campaign {renderSortIcon('campaignName')}
+                    </button>
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                    Type
+                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('campaignType')}>
+                      Type {renderSortIcon('campaignType')}
+                    </button>
                   </th>
                   <th className="px-6 py-3 text-left text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                    Status
+                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('status')}>
+                      Status {renderSortIcon('status')}
+                    </button>
                   </th>
                   <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                    Budget
+                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('budgetAmountMicros')}>
+                      Budget {renderSortIcon('budgetAmountMicros')}
+                    </button>
                   </th>
                   <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                    Impressions
+                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('impressions')}>
+                      Impressions {renderSortIcon('impressions')}
+                    </button>
                   </th>
                   <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                    Clicks
+                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('clicks')}>
+                      Clicks {renderSortIcon('clicks')}
+                    </button>
                   </th>
                   <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                    Cost
+                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('costMicros')}>
+                      Cost {renderSortIcon('costMicros')}
+                    </button>
                   </th>
                   <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                    Conversions
+                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('conversions')}>
+                      Conversions {renderSortIcon('conversions')}
+                    </button>
                   </th>
                   <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                    CTR
+                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('ctr')}>
+                      CTR {renderSortIcon('ctr')}
+                    </button>
                   </th>
                   <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                    CPC
+                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('averageCpcMicros')}>
+                      CPC {renderSortIcon('averageCpcMicros')}
+                    </button>
                   </th>
                 </tr>
               </thead>
-              <tbody className="bg-white divide-y divide-gray-200">
-                {filteredCampaigns.map((campaign) => (
-                  <tr key={campaign.campaignId} className="hover:bg-gray-50 transition-colors">
+              <tbody className="bg-background-secondary divide-y divide-neutral-200">
+                {sortedCampaigns.map((campaign) => (
+                  <tr
+                    key={campaign.campaignId}
+                    className="hover:bg-neutral-50 transition-colors cursor-pointer"
+                    onClick={() => navigate(`/google-ads/campaigns/${campaign.campaignId}`)}
+                  >
                     <td className="px-6 py-4">
                       <div className="text-sm font-medium text-neutral-900">
                         {campaign.campaignName}
@@ -179,7 +300,7 @@ export default function GoogleAdsCampaigns() {
                     <td className="px-6 py-4 text-sm">
                       <div className="flex items-center">
                         <GoogleAdsCampaignTypeIcon campaignType={campaign.campaignType} className="mr-2" />
-                        <span className="text-xs text-neutral-600">{campaign.campaignType}</span>
+                        <span className="text-xs text-neutral-600">{getCampaignTypeLabel(campaign.campaignType)}</span>
                       </div>
                     </td>
                     <td className="px-6 py-4">

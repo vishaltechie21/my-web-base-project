@@ -2,6 +2,223 @@ import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
 import { GoogleAdsAPI } from '../services/googleAdsService.js';
 
+type Json =
+  | string
+  | number
+  | boolean
+  | null
+  | { [key: string]: Json }
+  | Json[];
+
+type DbTimestamp = string;
+
+type GoogleAdsCampaignRow = {
+  id: string;
+  ad_account_id: string;
+  campaign_id: string;
+  campaign_name: string;
+  status: string;
+  campaign_type: string;
+  budget_amount_micros: string | number | null;
+  budget_type: string | null;
+  bidding_strategy_type: string | null;
+  start_date: string | null;
+  end_date: string | null;
+  target_cpa_micros: string | number | null;
+  target_roas: string | number | null;
+  impressions: string | number | null;
+  clicks: string | number | null;
+  cost_micros: string | number | null;
+  conversions: string | number | null;
+  conversions_value: string | number | null;
+  ctr: string | number | null;
+  average_cpc_micros: string | number | null;
+  last_synced_at: DbTimestamp | null;
+  created_at: DbTimestamp | null;
+  updated_at: DbTimestamp | null;
+};
+
+type GoogleAdsAdGroupRow = {
+  id: string;
+  ad_account_id: string;
+  campaign_id: string;
+  ad_group_id: string;
+  ad_group_name: string;
+  status: string;
+  type: string | null;
+  cpc_bid_micros: string | number | null;
+  impressions: string | number | null;
+  clicks: string | number | null;
+  cost_micros: string | number | null;
+  conversions: string | number | null;
+  last_synced_at: DbTimestamp | null;
+  created_at: DbTimestamp | null;
+  updated_at: DbTimestamp | null;
+};
+
+type GoogleAdsKeywordRow = {
+  id: string;
+  ad_account_id: string;
+  ad_group_id: string;
+  campaign_id: string;
+  criterion_id: string;
+  keyword_text: string;
+  match_type: string;
+  status: string;
+  cpc_bid_micros: string | number | null;
+  quality_score: number | null;
+  impressions: string | number | null;
+  clicks: string | number | null;
+  cost_micros: string | number | null;
+  conversions: string | number | null;
+  last_synced_at: DbTimestamp | null;
+  created_at: DbTimestamp | null;
+  updated_at: DbTimestamp | null;
+};
+
+type GoogleAdsAdRow = {
+  id: string;
+  ad_account_id: string;
+  ad_group_id: string;
+  campaign_id: string;
+  ad_id: string;
+  ad_type: string;
+  status: string;
+  headlines: Json | null;
+  descriptions: Json | null;
+  final_urls: Json | null;
+  impressions: string | number | null;
+  clicks: string | number | null;
+  cost_micros: string | number | null;
+  conversions: string | number | null;
+  last_synced_at: DbTimestamp | null;
+  created_at: DbTimestamp | null;
+  updated_at: DbTimestamp | null;
+};
+
+type GoogleAdsConversionRow = {
+  id: string;
+  ad_account_id: string;
+  conversion_action_id: string;
+  conversion_action_name: string;
+  conversion_type: string;
+  category: string | null;
+  status: string;
+  default_value: string | number | null;
+  default_currency_code: string | null;
+  last_synced_at: DbTimestamp | null;
+  created_at: DbTimestamp | null;
+  updated_at: DbTimestamp | null;
+};
+
+const toNumber = (value: unknown): number => {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : 0;
+  if (typeof value === 'string') {
+    const parsed = Number(value);
+    return Number.isFinite(parsed) ? parsed : 0;
+  }
+  return 0;
+};
+
+const toStringArray = (value: unknown): string[] => {
+  if (!value) return [];
+  if (Array.isArray(value)) {
+    return value
+      .map((v) => (typeof v === 'string' ? v : typeof v === 'object' && v && 'text' in v ? String((v as { text?: unknown }).text ?? '') : String(v)))
+      .filter((v) => v.length > 0);
+  }
+  return [];
+};
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value);
+
+const getRecord = (value: unknown): Record<string, unknown> | null => (isRecord(value) ? value : null);
+
+const getArray = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
+
+const mapCampaignRow = (row: GoogleAdsCampaignRow) => ({
+  campaignId: row.campaign_id,
+  campaignName: row.campaign_name,
+  status: row.status,
+  campaignType: row.campaign_type,
+  budgetAmountMicros: toNumber(row.budget_amount_micros),
+  budgetType: row.budget_type ?? 'UNSPECIFIED',
+  biddingStrategyType: row.bidding_strategy_type ?? 'UNSPECIFIED',
+  startDate: row.start_date ?? undefined,
+  endDate: row.end_date ?? undefined,
+  targetCpaMicros: row.target_cpa_micros ? toNumber(row.target_cpa_micros) : undefined,
+  targetRoas: row.target_roas ? toNumber(row.target_roas) : undefined,
+  impressions: toNumber(row.impressions),
+  clicks: toNumber(row.clicks),
+  costMicros: toNumber(row.cost_micros),
+  conversions: toNumber(row.conversions),
+  conversionsValue: toNumber(row.conversions_value),
+  ctr: toNumber(row.ctr),
+  averageCpcMicros: toNumber(row.average_cpc_micros),
+  lastSyncedAt: row.last_synced_at ?? undefined,
+  createdAt: row.created_at ?? undefined,
+  updatedAt: row.updated_at ?? undefined,
+});
+
+const mapAdGroupRow = (row: GoogleAdsAdGroupRow) => ({
+  adGroupId: row.ad_group_id,
+  adGroupName: row.ad_group_name,
+  campaignId: row.campaign_id,
+  status: row.status,
+  type: row.type ?? 'UNSPECIFIED',
+  cpcBidMicros: toNumber(row.cpc_bid_micros),
+  impressions: toNumber(row.impressions),
+  clicks: toNumber(row.clicks),
+  costMicros: toNumber(row.cost_micros),
+  conversions: toNumber(row.conversions),
+  lastSyncedAt: row.last_synced_at ?? undefined,
+});
+
+const mapKeywordRow = (row: GoogleAdsKeywordRow) => ({
+  criterionId: row.criterion_id,
+  keywordText: row.keyword_text,
+  matchType: row.match_type,
+  adGroupId: row.ad_group_id,
+  campaignId: row.campaign_id,
+  status: row.status,
+  cpcBidMicros: toNumber(row.cpc_bid_micros),
+  qualityScore: row.quality_score ?? undefined,
+  impressions: toNumber(row.impressions),
+  clicks: toNumber(row.clicks),
+  costMicros: toNumber(row.cost_micros),
+  conversions: toNumber(row.conversions),
+  lastSyncedAt: row.last_synced_at ?? undefined,
+});
+
+const mapAdRow = (row: GoogleAdsAdRow) => ({
+  adId: row.ad_id,
+  adGroupId: row.ad_group_id,
+  campaignId: row.campaign_id,
+  adType: row.ad_type,
+  status: row.status,
+  // Stored as jsonb; we normalize to arrays
+  headlines: Array.isArray(row.headlines) ? (row.headlines as Json[]) : [],
+  descriptions: Array.isArray(row.descriptions) ? (row.descriptions as Json[]) : [],
+  finalUrls: toStringArray(row.final_urls),
+  impressions: toNumber(row.impressions),
+  clicks: toNumber(row.clicks),
+  costMicros: toNumber(row.cost_micros),
+  conversions: toNumber(row.conversions),
+  lastSyncedAt: row.last_synced_at ?? undefined,
+});
+
+const mapConversionRow = (row: GoogleAdsConversionRow) => ({
+  conversionActionId: row.conversion_action_id,
+  conversionActionName: row.conversion_action_name,
+  conversionType: row.conversion_type,
+  category: row.category ?? undefined,
+  status: row.status,
+  defaultValue: row.default_value ? toNumber(row.default_value) : undefined,
+  defaultCurrencyCode: row.default_currency_code ?? undefined,
+  lastSyncedAt: row.last_synced_at ?? undefined,
+});
+
 export class GoogleAdsManagementController {
   // Sync all data for an ad account
   static async syncAllData(req: Request, res: Response): Promise<void> {
@@ -130,9 +347,33 @@ export class GoogleAdsManagementController {
         throw error;
       }
 
-      res.json({ campaigns: campaigns || [] });
+      const rows = (campaigns ?? []) as GoogleAdsCampaignRow[];
+      res.json({ campaigns: rows.map(mapCampaignRow) });
     } catch (error) {
       console.error('❌ Backend: Error fetching campaigns:', error);
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+
+  static async getCampaignById(req: Request, res: Response): Promise<void> {
+    try {
+      const { adAccountId, campaignId } = req.params;
+
+      const { data: campaign, error } = await supabase
+        .from('google_ads_campaigns')
+        .select('*')
+        .eq('ad_account_id', adAccountId)
+        .eq('campaign_id', campaignId)
+        .single();
+
+      if (error || !campaign) {
+        res.status(404).json({ error: 'Campaign not found' });
+        return;
+      }
+
+      res.json({ campaign: mapCampaignRow(campaign as GoogleAdsCampaignRow) });
+    } catch (error) {
+      console.error('❌ Backend: Error fetching campaign:', error);
       res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
     }
   }
@@ -158,9 +399,33 @@ export class GoogleAdsManagementController {
         throw error;
       }
 
-      res.json({ adGroups: adGroups || [] });
+      const rows = (adGroups ?? []) as GoogleAdsAdGroupRow[];
+      res.json({ adGroups: rows.map(mapAdGroupRow) });
     } catch (error) {
       console.error('❌ Backend: Error fetching ad groups:', error);
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+
+  static async getAdGroupById(req: Request, res: Response): Promise<void> {
+    try {
+      const { adAccountId, adGroupId } = req.params;
+
+      const { data: adGroup, error } = await supabase
+        .from('google_ads_ad_groups')
+        .select('*')
+        .eq('ad_account_id', adAccountId)
+        .eq('ad_group_id', adGroupId)
+        .single();
+
+      if (error || !adGroup) {
+        res.status(404).json({ error: 'Ad group not found' });
+        return;
+      }
+
+      res.json({ adGroup: mapAdGroupRow(adGroup as GoogleAdsAdGroupRow) });
+    } catch (error) {
+      console.error('❌ Backend: Error fetching ad group:', error);
       res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
     }
   }
@@ -190,9 +455,33 @@ export class GoogleAdsManagementController {
         throw error;
       }
 
-      res.json({ keywords: keywords || [] });
+      const rows = (keywords ?? []) as GoogleAdsKeywordRow[];
+      res.json({ keywords: rows.map(mapKeywordRow) });
     } catch (error) {
       console.error('❌ Backend: Error fetching keywords:', error);
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+
+  static async getKeywordById(req: Request, res: Response): Promise<void> {
+    try {
+      const { adAccountId, criterionId } = req.params;
+
+      const { data: keyword, error } = await supabase
+        .from('google_ads_keywords')
+        .select('*')
+        .eq('ad_account_id', adAccountId)
+        .eq('criterion_id', criterionId)
+        .single();
+
+      if (error || !keyword) {
+        res.status(404).json({ error: 'Keyword not found' });
+        return;
+      }
+
+      res.json({ keyword: mapKeywordRow(keyword as GoogleAdsKeywordRow) });
+    } catch (error) {
+      console.error('❌ Backend: Error fetching keyword:', error);
       res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
     }
   }
@@ -222,9 +511,33 @@ export class GoogleAdsManagementController {
         throw error;
       }
 
-      res.json({ ads: ads || [] });
+      const rows = (ads ?? []) as GoogleAdsAdRow[];
+      res.json({ ads: rows.map(mapAdRow) });
     } catch (error) {
       console.error('❌ Backend: Error fetching ads:', error);
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
+    }
+  }
+
+  static async getAdById(req: Request, res: Response): Promise<void> {
+    try {
+      const { adAccountId, adId } = req.params;
+
+      const { data: ad, error } = await supabase
+        .from('google_ads_ads')
+        .select('*')
+        .eq('ad_account_id', adAccountId)
+        .eq('ad_id', adId)
+        .single();
+
+      if (error || !ad) {
+        res.status(404).json({ error: 'Ad not found' });
+        return;
+      }
+
+      res.json({ ad: mapAdRow(ad as GoogleAdsAdRow) });
+    } catch (error) {
+      console.error('❌ Backend: Error fetching ad:', error);
       res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
     }
   }
@@ -244,7 +557,8 @@ export class GoogleAdsManagementController {
         throw error;
       }
 
-      res.json({ conversions: conversions || [] });
+      const rows = (conversions ?? []) as GoogleAdsConversionRow[];
+      res.json({ conversions: rows.map(mapConversionRow) });
     } catch (error) {
       console.error('❌ Backend: Error fetching conversions:', error);
       res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
@@ -295,33 +609,39 @@ export class GoogleAdsManagementController {
 
   private static async saveCampaigns(adAccountId: string, campaigns: unknown[]): Promise<void> {
     for (const result of campaigns) {
-      const typedResult = result as Record<string, any>;
-      const campaign = typedResult.campaign;
-      const budget = typedResult.campaignBudget;
-      const metrics = typedResult.metrics;
+      const typedResult = getRecord(result);
+      if (!typedResult) continue;
+
+      const campaign = getRecord(typedResult.campaign);
+      if (!campaign) continue;
+
+      const budget = getRecord(typedResult.campaignBudget);
+      const metrics = getRecord(typedResult.metrics);
+      const targetCpa = getRecord(campaign.targetCpa);
+      const targetRoas = getRecord(campaign.targetRoas);
 
       await supabase
         .from('google_ads_campaigns')
         .upsert({
           ad_account_id: adAccountId,
-          campaign_id: campaign.id.toString(),
-          campaign_name: campaign.name,
-          status: campaign.status,
-          campaign_type: campaign.advertisingChannelType,
-          budget_amount_micros: budget?.amountMicros || 0,
-          budget_type: budget?.type || 'UNSPECIFIED',
-          bidding_strategy_type: campaign.biddingStrategyType || 'UNSPECIFIED',
-          start_date: campaign.startDate,
-          end_date: campaign.endDate,
-          target_cpa_micros: campaign.targetCpa?.targetCpaMicros,
-          target_roas: campaign.targetRoas?.targetRoas,
-          impressions: metrics?.impressions || 0,
-          clicks: metrics?.clicks || 0,
-          cost_micros: metrics?.costMicros || 0,
-          conversions: metrics?.conversions || 0,
-          conversions_value: metrics?.conversionsValue || 0,
-          ctr: metrics?.ctr || 0,
-          average_cpc_micros: metrics?.averageCpc || 0,
+          campaign_id: String(campaign.id ?? ''),
+          campaign_name: String(campaign.name ?? ''),
+          status: String(campaign.status ?? ''),
+          campaign_type: String(campaign.advertisingChannelType ?? ''),
+          budget_amount_micros: budget?.amountMicros ?? 0,
+          budget_type: String(budget?.type ?? 'UNSPECIFIED'),
+          bidding_strategy_type: String(campaign.biddingStrategyType ?? 'UNSPECIFIED'),
+          start_date: campaign.startDate ? String(campaign.startDate) : null,
+          end_date: campaign.endDate ? String(campaign.endDate) : null,
+          target_cpa_micros: targetCpa?.targetCpaMicros ?? null,
+          target_roas: targetRoas?.targetRoas ?? null,
+          impressions: metrics?.impressions ?? 0,
+          clicks: metrics?.clicks ?? 0,
+          cost_micros: metrics?.costMicros ?? 0,
+          conversions: metrics?.conversions ?? 0,
+          conversions_value: metrics?.conversionsValue ?? 0,
+          ctr: metrics?.ctr ?? 0,
+          average_cpc_micros: metrics?.averageCpc ?? 0,
           last_synced_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         }, {
@@ -332,26 +652,28 @@ export class GoogleAdsManagementController {
 
   private static async saveAdGroups(adAccountId: string, adGroups: unknown[]): Promise<void> {
     for (const result of adGroups) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const typedResult = result as Record<string, any>;
-      const adGroup = typedResult.adGroup;
-      const campaign = typedResult.campaign;
-      const metrics = typedResult.metrics;
+      const typedResult = getRecord(result);
+      if (!typedResult) continue;
+
+      const adGroup = getRecord(typedResult.adGroup);
+      const campaign = getRecord(typedResult.campaign);
+      const metrics = getRecord(typedResult.metrics);
+      if (!adGroup || !campaign) continue;
 
       await supabase
         .from('google_ads_ad_groups')
         .upsert({
           ad_account_id: adAccountId,
-          campaign_id: campaign.id.toString(),
-          ad_group_id: adGroup.id.toString(),
-          ad_group_name: adGroup.name,
-          status: adGroup.status,
-          type: adGroup.type,
-          cpc_bid_micros: adGroup.cpcBidMicros,
-          impressions: metrics?.impressions || 0,
-          clicks: metrics?.clicks || 0,
-          cost_micros: metrics?.costMicros || 0,
-          conversions: metrics?.conversions || 0,
+          campaign_id: String(campaign.id ?? ''),
+          ad_group_id: String(adGroup.id ?? ''),
+          ad_group_name: String(adGroup.name ?? ''),
+          status: String(adGroup.status ?? ''),
+          type: adGroup.type ? String(adGroup.type) : null,
+          cpc_bid_micros: adGroup.cpcBidMicros ?? 0,
+          impressions: metrics?.impressions ?? 0,
+          clicks: metrics?.clicks ?? 0,
+          cost_micros: metrics?.costMicros ?? 0,
+          conversions: metrics?.conversions ?? 0,
           last_synced_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         }, {
@@ -362,31 +684,35 @@ export class GoogleAdsManagementController {
 
   private static async saveKeywords(adAccountId: string, keywords: unknown[]): Promise<void> {
     for (const result of keywords) {
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const typedResult = result as Record<string, any>;
-      const criterion = typedResult.adGroupCriterion;
-      const campaign = typedResult.campaign;
-      const adGroup = typedResult.adGroup;
-      const metrics = typedResult.metrics;
+      const typedResult = getRecord(result);
+      if (!typedResult) continue;
 
-      if (!criterion || !criterion.keyword) continue;
+      const criterion = getRecord(typedResult.adGroupCriterion);
+      const campaign = getRecord(typedResult.campaign);
+      const adGroup = getRecord(typedResult.adGroup);
+      const metrics = getRecord(typedResult.metrics);
+      if (!criterion || !campaign || !adGroup) continue;
+
+      const keyword = getRecord(criterion.keyword);
+      const qualityInfo = getRecord(criterion.qualityInfo);
+      if (!keyword) continue;
 
       await supabase
         .from('google_ads_keywords')
         .upsert({
           ad_account_id: adAccountId,
-          ad_group_id: adGroup.id.toString(),
-          campaign_id: campaign.id.toString(),
-          criterion_id: criterion.criterionId.toString(),
-          keyword_text: criterion.keyword.text,
-          match_type: criterion.keyword.matchType,
-          status: criterion.status,
-          cpc_bid_micros: criterion.cpcBidMicros,
-          quality_score: criterion.qualityInfo?.qualityScore,
-          impressions: metrics?.impressions || 0,
-          clicks: metrics?.clicks || 0,
-          cost_micros: metrics?.costMicros || 0,
-          conversions: metrics?.conversions || 0,
+          ad_group_id: String(adGroup.id ?? ''),
+          campaign_id: String(campaign.id ?? ''),
+          criterion_id: String(criterion.criterionId ?? ''),
+          keyword_text: String(keyword.text ?? ''),
+          match_type: String(keyword.matchType ?? ''),
+          status: String(criterion.status ?? ''),
+          cpc_bid_micros: criterion.cpcBidMicros ?? 0,
+          quality_score: qualityInfo?.qualityScore ?? null,
+          impressions: metrics?.impressions ?? 0,
+          clicks: metrics?.clicks ?? 0,
+          cost_micros: metrics?.costMicros ?? 0,
+          conversions: metrics?.conversions ?? 0,
           last_synced_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         }, {
@@ -397,31 +723,38 @@ export class GoogleAdsManagementController {
 
   private static async saveAds(adAccountId: string, ads: unknown[]): Promise<void> {
     for (const result of ads) {
-      const typedResult = result as Record<string, any>;
-      const adGroupAd = typedResult.adGroupAd;
-      const ad = adGroupAd?.ad;
-      const campaign = typedResult.campaign;
-      const adGroup = typedResult.adGroup;
-      const metrics = typedResult.metrics;
+      const typedResult = getRecord(result);
+      if (!typedResult) continue;
 
-      if (!ad) continue;
+      const adGroupAd = getRecord(typedResult.adGroupAd);
+      const campaign = getRecord(typedResult.campaign);
+      const adGroup = getRecord(typedResult.adGroup);
+      const metrics = getRecord(typedResult.metrics);
+
+      const ad = adGroupAd ? getRecord(adGroupAd.ad) : null;
+      if (!ad || !campaign || !adGroup) continue;
+
+      const responsiveSearchAd = getRecord(ad.responsiveSearchAd);
+      const headlines = responsiveSearchAd ? getArray(responsiveSearchAd.headlines) : [];
+      const descriptions = responsiveSearchAd ? getArray(responsiveSearchAd.descriptions) : [];
+      const finalUrls = getArray(ad.finalUrls);
 
       await supabase
         .from('google_ads_ads')
         .upsert({
           ad_account_id: adAccountId,
-          ad_group_id: adGroup.id.toString(),
-          campaign_id: campaign.id.toString(),
-          ad_id: ad.id.toString(),
-          ad_type: ad.type,
-          status: adGroupAd.status,
-          headlines: ad.responsiveSearchAd?.headlines || [],
-          descriptions: ad.responsiveSearchAd?.descriptions || [],
-          final_urls: ad.finalUrls || [],
-          impressions: metrics?.impressions || 0,
-          clicks: metrics?.clicks || 0,
-          cost_micros: metrics?.costMicros || 0,
-          conversions: metrics?.conversions || 0,
+          ad_group_id: String(adGroup.id ?? ''),
+          campaign_id: String(campaign.id ?? ''),
+          ad_id: String(ad.id ?? ''),
+          ad_type: String(ad.type ?? ''),
+          status: String(adGroupAd?.status ?? ''),
+          headlines,
+          descriptions,
+          final_urls: finalUrls,
+          impressions: metrics?.impressions ?? 0,
+          clicks: metrics?.clicks ?? 0,
+          cost_micros: metrics?.costMicros ?? 0,
+          conversions: metrics?.conversions ?? 0,
           last_synced_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         }, {
@@ -432,22 +765,25 @@ export class GoogleAdsManagementController {
 
   private static async saveConversions(adAccountId: string, conversions: unknown[]): Promise<void> {
     for (const result of conversions) {
-      const typedResult = result as Record<string, any>;
-      const conversionAction = typedResult.conversionAction;
+      const typedResult = getRecord(result);
+      if (!typedResult) continue;
 
+      const conversionAction = getRecord(typedResult.conversionAction);
       if (!conversionAction) continue;
+
+      const valueSettings = getRecord(conversionAction.valueSettings);
 
       await supabase
         .from('google_ads_conversions')
         .upsert({
           ad_account_id: adAccountId,
-          conversion_action_id: conversionAction.id.toString(),
-          conversion_action_name: conversionAction.name,
-          conversion_type: conversionAction.type,
-          category: conversionAction.category,
-          status: conversionAction.status,
-          default_value: conversionAction.valueSettings?.defaultValue,
-          default_currency_code: conversionAction.valueSettings?.defaultCurrencyCode,
+          conversion_action_id: String(conversionAction.id ?? ''),
+          conversion_action_name: String(conversionAction.name ?? ''),
+          conversion_type: String(conversionAction.type ?? ''),
+          category: conversionAction.category ? String(conversionAction.category) : null,
+          status: String(conversionAction.status ?? ''),
+          default_value: valueSettings?.defaultValue ?? null,
+          default_currency_code: valueSettings?.defaultCurrencyCode ? String(valueSettings.defaultCurrencyCode) : null,
           last_synced_at: new Date().toISOString(),
           updated_at: new Date().toISOString(),
         }, {

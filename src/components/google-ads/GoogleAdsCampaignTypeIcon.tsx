@@ -35,17 +35,17 @@ export default function GoogleAdsCampaignTypeIcon({
   const getColor = () => {
     switch (campaignType) {
       case 'SEARCH':
-        return 'text-blue-600';
+        return 'text-info';
       case 'DISPLAY':
-        return 'text-purple-600';
+        return 'text-primary';
       case 'SHOPPING':
-        return 'text-green-600';
+        return 'text-success';
       case 'VIDEO':
-        return 'text-red-600';
+        return 'text-error';
       case 'PERFORMANCE_MAX':
-        return 'text-orange-600';
+        return 'text-warning';
       default:
-        return 'text-gray-600';
+        return 'text-neutral-600';
     }
   };
 

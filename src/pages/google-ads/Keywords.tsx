@@ -1,13 +1,72 @@
+import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
 import { useGoogleAdsAccount, useGoogleAdsKeywords } from '../../hooks/useGoogleAdsData';
 import { GoogleAdsManagementService } from '../../services/GoogleAdsManagementService';
 import GoogleAdsStatusBadge from '../../components/google-ads/GoogleAdsStatusBadge';
 import GoogleAdsEmptyState from '../../components/google-ads/GoogleAdsEmptyState';
+import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
+import type { ZohoFilterData } from '../../components/filters/FilterSlidebar';
+import { countActiveZohoFilters, matchesZohoFilters } from '../../utils/zohoFilters';
 
 export default function GoogleAdsKeywords() {
+  const navigate = useNavigate();
   const { data: profile } = useProfile();
   const { account } = useGoogleAdsAccount(profile?.id || '');
   const { keywords, loading } = useGoogleAdsKeywords(account?.id || '');
+
+  const [showZohoFilters, setShowZohoFilters] = useState(false);
+  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData>({ fieldFilters: [] });
+  const [activeZohoFiltersCount, setActiveZohoFiltersCount] = useState(0);
+
+  const handleApplyZohoFilters = (filters: ZohoFilterData) => {
+    setZohoFilters(filters);
+    setActiveZohoFiltersCount(countActiveZohoFilters(filters));
+    setShowZohoFilters(false);
+  };
+
+  const handleClearZohoFilters = () => {
+    setZohoFilters({ fieldFilters: [] });
+    setActiveZohoFiltersCount(0);
+  };
+
+  const filteredKeywords = keywords.filter((keyword) => matchesZohoFilters(keyword, zohoFilters));
+
+  type SortField = 'keywordText' | 'matchType' | 'status' | 'qualityScore' | 'impressions' | 'clicks' | 'costMicros';
+  const [sortField, setSortField] = useState<SortField>('impressions');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('desc');
+
+  const handleSort = (field: SortField) => {
+    if (sortField === field) {
+      setSortDirection((prev) => (prev === 'asc' ? 'desc' : 'asc'));
+      return;
+    }
+    setSortField(field);
+    setSortDirection('asc');
+  };
+
+  const sortedKeywords = useMemo(() => {
+    const copy = [...filteredKeywords];
+    const dir = sortDirection === 'asc' ? 1 : -1;
+
+    copy.sort((a, b) => {
+      const av = a[sortField];
+      const bv = b[sortField];
+      if (typeof av === 'number' && typeof bv === 'number') return (av - bv) * dir;
+      const as = String(av ?? '').toLowerCase();
+      const bs = String(bv ?? '').toLowerCase();
+      return as.localeCompare(bs) * dir;
+    });
+
+    return copy;
+  }, [filteredKeywords, sortDirection, sortField]);
+
+  const renderSortIcon = (field: SortField) => {
+    if (sortField !== field) return <i className="fas fa-sort ml-2 text-neutral-400"></i>;
+    return (
+      <i className={`fas ${sortDirection === 'asc' ? 'fa-sort-up' : 'fa-sort-down'} ml-2 text-neutral-600`}></i>
+    );
+  };
 
   return (
     <div className="mx-auto w-full max-w-7xl">
@@ -22,33 +81,103 @@ export default function GoogleAdsKeywords() {
       </div>
 
       <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
+        <div className="flex items-center justify-between mb-6">
+          <button
+            type="button"
+            onClick={() => setShowZohoFilters(true)}
+            className="inline-flex items-center px-4 py-2 bg-background-secondary border rounded-lg shadow-sm hover:bg-background-secondary/80 transition-colors"
+          >
+            <i className="fas fa-filter mr-2 text-neutral-700"></i>
+            <span className="text-sm font-medium text-neutral-900">Filters</span>
+            {activeZohoFiltersCount > 0 && (
+              <span className="ml-2 text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
+                {activeZohoFiltersCount}
+              </span>
+            )}
+          </button>
+
+          {activeZohoFiltersCount > 0 && (
+            <button
+              type="button"
+              onClick={handleClearZohoFilters}
+              className="text-sm text-neutral-600 hover:text-neutral-900"
+            >
+              Clear filters
+            </button>
+          )}
+        </div>
+
+        {showZohoFilters && profile && (
+          <ZohoStyleFilterPanel
+            entityType="google_ads_keywords"
+            userRole={profile.role}
+            userId={profile.id}
+            onApplyFilters={handleApplyZohoFilters}
+            onClearFilters={handleClearZohoFilters}
+            activeFilterCount={activeZohoFiltersCount}
+            onClose={() => setShowZohoFilters(false)}
+          />
+        )}
+
         {loading ? (
           <div className="flex items-center justify-center py-12">
             <i className="fas fa-spinner fa-spin text-2xl text-primary"></i>
           </div>
-        ) : keywords.length === 0 ? (
+        ) : filteredKeywords.length === 0 ? (
           <GoogleAdsEmptyState
             icon="fas fa-key"
-            title="No Keywords Found"
-            description="Sync your data to see keywords."
+            title={keywords.length === 0 ? "No Keywords Found" : "No Matching Keywords"}
+            description={keywords.length === 0 ? "Sync your data to see keywords." : "Try adjusting your filters."}
           />
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full">
               <thead>
-                <tr className="border-b border-gray-200">
-                  <th className="px-6 py-3 text-left text-xs font-medium text-neutral-600 uppercase">Keyword</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-neutral-600 uppercase">Match Type</th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-neutral-600 uppercase">Status</th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase">Quality Score</th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase">Impressions</th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase">Clicks</th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase">Cost</th>
+                <tr className="border-b border-neutral-200">
+                  <th className="px-6 py-3 text-left text-xs font-medium text-neutral-600 uppercase">
+                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('keywordText')}>
+                      Keyword {renderSortIcon('keywordText')}
+                    </button>
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-neutral-600 uppercase">
+                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('matchType')}>
+                      Match Type {renderSortIcon('matchType')}
+                    </button>
+                  </th>
+                  <th className="px-6 py-3 text-left text-xs font-medium text-neutral-600 uppercase">
+                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('status')}>
+                      Status {renderSortIcon('status')}
+                    </button>
+                  </th>
+                  <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase">
+                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('qualityScore')}>
+                      Quality Score {renderSortIcon('qualityScore')}
+                    </button>
+                  </th>
+                  <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase">
+                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('impressions')}>
+                      Impressions {renderSortIcon('impressions')}
+                    </button>
+                  </th>
+                  <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase">
+                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('clicks')}>
+                      Clicks {renderSortIcon('clicks')}
+                    </button>
+                  </th>
+                  <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase">
+                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('costMicros')}>
+                      Cost {renderSortIcon('costMicros')}
+                    </button>
+                  </th>
                 </tr>
               </thead>
               <tbody>
-                {keywords.map((keyword) => (
-                  <tr key={keyword.criterionId} className="hover:bg-gray-50">
+                {sortedKeywords.map((keyword) => (
+                  <tr
+                    key={keyword.criterionId}
+                    className="hover:bg-neutral-50 cursor-pointer"
+                    onClick={() => navigate(`/google-ads/keywords/${keyword.criterionId}`)}
+                  >
                     <td className="px-6 py-4 text-sm font-medium text-neutral-900">{keyword.keywordText}</td>
                     <td className="px-6 py-4 text-sm">{keyword.matchType}</td>
                     <td className="px-6 py-4"><GoogleAdsStatusBadge status={keyword.status} /></td>

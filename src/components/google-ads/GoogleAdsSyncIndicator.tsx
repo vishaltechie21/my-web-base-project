@@ -30,15 +30,15 @@ export default function GoogleAdsSyncIndicator({
   };
 
   const getFreshnessColor = () => {
-    if (!lastSyncedAt) return 'text-error';
+    if (!lastSyncedAt) return 'bg-error';
 
     const now = new Date();
     const diffMs = now.getTime() - lastSyncedAt.getTime();
     const diffHours = diffMs / (1000 * 60 * 60);
 
-    if (diffHours < 1) return 'text-success';
-    if (diffHours < 3) return 'text-warning';
-    return 'text-error';
+    if (diffHours < 1) return 'bg-success';
+    if (diffHours < 3) return 'bg-warning';
+    return 'bg-error';
   };
 
   const handleSync = async () => {

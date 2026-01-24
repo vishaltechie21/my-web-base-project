@@ -8,9 +8,13 @@ router.post('/sync/all', GoogleAdsManagementController.syncAllData);
 
 // Data retrieval routes (from cache)
 router.get('/campaigns/:adAccountId', GoogleAdsManagementController.getCampaigns);
+router.get('/campaigns/:adAccountId/:campaignId', GoogleAdsManagementController.getCampaignById);
 router.get('/ad-groups/:adAccountId', GoogleAdsManagementController.getAdGroups);
+router.get('/ad-groups/:adAccountId/:adGroupId', GoogleAdsManagementController.getAdGroupById);
 router.get('/keywords/:adAccountId', GoogleAdsManagementController.getKeywords);
+router.get('/keywords/:adAccountId/:criterionId', GoogleAdsManagementController.getKeywordById);
 router.get('/ads/:adAccountId', GoogleAdsManagementController.getAds);
+router.get('/ads/:adAccountId/:adId', GoogleAdsManagementController.getAdById);
 router.get('/conversions/:adAccountId', GoogleAdsManagementController.getConversions);
 
 // Report routes

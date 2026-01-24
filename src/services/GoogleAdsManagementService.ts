@@ -44,6 +44,20 @@ export class GoogleAdsManagementService {
     return data.campaigns || [];
   }
 
+  static async getCampaignById(adAccountId: string, campaignId: string): Promise<GoogleAdsCampaign> {
+    const response = await fetch(
+      `${this.baseUrl}/api/google-ads-management/campaigns/${adAccountId}/${campaignId}`
+    );
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to fetch campaign');
+    }
+
+    const data = await response.json();
+    return data.campaign;
+  }
+
   static async getAdGroups(
     adAccountId: string,
     campaignId?: string
@@ -61,6 +75,20 @@ export class GoogleAdsManagementService {
 
     const data = await response.json();
     return data.adGroups || [];
+  }
+
+  static async getAdGroupById(adAccountId: string, adGroupId: string): Promise<GoogleAdsAdGroup> {
+    const response = await fetch(
+      `${this.baseUrl}/api/google-ads-management/ad-groups/${adAccountId}/${adGroupId}`
+    );
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to fetch ad group');
+    }
+
+    const data = await response.json();
+    return data.adGroup;
   }
 
   static async getKeywords(
@@ -89,6 +117,20 @@ export class GoogleAdsManagementService {
     return data.keywords || [];
   }
 
+  static async getKeywordById(adAccountId: string, criterionId: string): Promise<GoogleAdsKeyword> {
+    const response = await fetch(
+      `${this.baseUrl}/api/google-ads-management/keywords/${adAccountId}/${criterionId}`
+    );
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to fetch keyword');
+    }
+
+    const data = await response.json();
+    return data.keyword;
+  }
+
   static async getAds(
     adAccountId: string,
     adGroupId?: string,
@@ -113,6 +155,18 @@ export class GoogleAdsManagementService {
 
     const data = await response.json();
     return data.ads || [];
+  }
+
+  static async getAdById(adAccountId: string, adId: string): Promise<GoogleAdsAd> {
+    const response = await fetch(`${this.baseUrl}/api/google-ads-management/ads/${adAccountId}/${adId}`);
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to fetch ad');
+    }
+
+    const data = await response.json();
+    return data.ad;
   }
 
   static async getConversions(adAccountId: string): Promise<GoogleAdsConversionAction[]> {

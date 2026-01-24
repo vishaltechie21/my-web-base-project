@@ -40,7 +40,7 @@ export default function GoogleAdsConversions() {
               </thead>
               <tbody>
                 {conversions.map((conv) => (
-                  <tr key={conv.conversionActionId} className="hover:bg-gray-50">
+                  <tr key={conv.conversionActionId} className="hover:bg-neutral-50">
                     <td className="px-6 py-4 text-sm font-medium text-neutral-900">{conv.conversionActionName}</td>
                     <td className="px-6 py-4 text-sm">{conv.conversionType}</td>
                     <td className="px-6 py-4 text-sm">{conv.category}</td>

@@ -1,3 +1,5 @@
+import { useNavigate } from 'react-router-dom';
+
 interface GoogleAdsMetricCardProps {
   title: string;
   value: string | number;
@@ -5,6 +7,8 @@ interface GoogleAdsMetricCardProps {
   change?: string;
   changeType?: 'increase' | 'decrease' | 'neutral';
   subtitle?: string;
+  to?: string;
+  onClick?: () => void;
 }
 
 export default function GoogleAdsMetricCard({
@@ -14,7 +18,11 @@ export default function GoogleAdsMetricCard({
   change,
   changeType = 'neutral',
   subtitle,
+  to,
+  onClick,
 }: GoogleAdsMetricCardProps) {
+  const navigate = useNavigate();
+
   const getChangeColor = () => {
     switch (changeType) {
       case 'increase':
@@ -22,12 +30,39 @@ export default function GoogleAdsMetricCard({
       case 'decrease':
         return 'text-error';
       default:
-        return 'text-gray-500';
+        return 'text-neutral-500';
+    }
+  };
+
+  const isClickable = Boolean(to || onClick);
+
+  const handleClick = () => {
+    if (onClick) {
+      onClick();
+      return;
+    }
+    if (to) {
+      navigate(to);
     }
   };
 
   return (
-    <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+    <div
+      className={`bg-background-secondary p-6 rounded-lg shadow-lg border ${isClickable ? 'cursor-pointer hover:shadow-xl transition-shadow' : ''}`}
+      onClick={isClickable ? handleClick : undefined}
+      role={isClickable ? 'button' : undefined}
+      tabIndex={isClickable ? 0 : undefined}
+      onKeyDown={
+        isClickable
+          ? (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                handleClick();
+              }
+            }
+          : undefined
+      }
+    >
       <div className="flex items-center justify-between">
         <div className="flex-1">
           <p className="text-sm text-neutral-600 mb-1">{title}</p>

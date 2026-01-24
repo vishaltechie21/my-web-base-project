@@ -39,9 +39,13 @@ import HrmsProfileSettings from './pages/hrms/ProfileSettings'
 import GoogleAdsCallback from './pages/integrations/GoogleAdsCallback'
 import GoogleAdsDashboard from './pages/google-ads/Dashboard'
 import GoogleAdsCampaigns from './pages/google-ads/Campaigns'
+import GoogleAdsCampaignDetails from './pages/google-ads/CampaignDetails'
 import GoogleAdsAdGroups from './pages/google-ads/AdGroups'
+import GoogleAdsAdGroupDetails from './pages/google-ads/AdGroupDetails'
 import GoogleAdsKeywords from './pages/google-ads/Keywords'
+import GoogleAdsKeywordDetails from './pages/google-ads/KeywordDetails'
 import GoogleAdsAds from './pages/google-ads/Ads'
+import GoogleAdsAdDetails from './pages/google-ads/AdDetails'
 import GoogleAdsReports from './pages/google-ads/Reports'
 import GoogleAdsConversions from './pages/google-ads/Conversions'
 import GoogleAdsAudiences from './pages/google-ads/Audiences'
@@ -349,10 +353,24 @@ export default function App() {
                             </FeatureGuard>
                           </RoleGuard>
                         } />
+                        <Route path="/google-ads/campaigns/:campaignId" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <GoogleAdsCampaignDetails />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
                         <Route path="/google-ads/ad-groups" element={
                           <RoleGuard allowedRoles={['organization']}>
                             <FeatureGuard feature="integrations">
                               <GoogleAdsAdGroups />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/google-ads/ad-groups/:adGroupId" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <GoogleAdsAdGroupDetails />
                             </FeatureGuard>
                           </RoleGuard>
                         } />
@@ -363,10 +381,24 @@ export default function App() {
                             </FeatureGuard>
                           </RoleGuard>
                         } />
+                        <Route path="/google-ads/keywords/:criterionId" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <GoogleAdsKeywordDetails />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
                         <Route path="/google-ads/ads" element={
                           <RoleGuard allowedRoles={['organization']}>
                             <FeatureGuard feature="integrations">
                               <GoogleAdsAds />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/google-ads/ads/:adId" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <GoogleAdsAdDetails />
                             </FeatureGuard>
                           </RoleGuard>
                         } />
