@@ -414,4 +414,328 @@ export class GoogleAdsAPI {
       return [];
     }
   }
+
+  // Campaign Management Methods
+  static async getCampaignsWithMetrics(accessToken: string, customerId: string, startDate?: string, endDate?: string): Promise<any[]> {
+    const developerToken = this.getDeveloperToken();
+    if (!developerToken) {
+      throw new Error('Google Ads developer token is not configured');
+    }
+
+    const defaultStartDate = startDate || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0].replace(/-/g, '');
+    const defaultEndDate = endDate || new Date().toISOString().split('T')[0].replace(/-/g, '');
+
+    const query = `
+      SELECT 
+        campaign.id,
+        campaign.name,
+        campaign.status,
+        campaign.advertising_channel_type,
+        campaign_budget.amount_micros,
+        campaign_budget.type,
+        campaign.bidding_strategy_type,
+        campaign.start_date,
+        campaign.end_date,
+        campaign.target_cpa.target_cpa_micros,
+        campaign.target_roas.target_roas,
+        metrics.impressions,
+        metrics.clicks,
+        metrics.cost_micros,
+        metrics.conversions,
+        metrics.conversions_value,
+        metrics.ctr,
+        metrics.average_cpc
+      FROM campaign
+      WHERE campaign.status != 'REMOVED'
+        AND segments.date BETWEEN '${defaultStartDate}' AND '${defaultEndDate}'
+      ORDER BY campaign.name
+    `;
+
+    const response = await fetch(
+      `${API_CONFIG.GOOGLE_ADS.BASE_URL}/customers/${customerId}/googleAds:search`,
+      {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'developer-token': developerToken,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ query }),
+      }
+    );
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('❌ Backend: Failed to fetch campaigns:', errorText);
+      throw new Error(`Failed to fetch campaigns: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data.results || [];
+  }
+
+  static async getAdGroups(accessToken: string, customerId: string, campaignId?: string, startDate?: string, endDate?: string): Promise<any[]> {
+    const developerToken = this.getDeveloperToken();
+    if (!developerToken) {
+      throw new Error('Google Ads developer token is not configured');
+    }
+
+    const defaultStartDate = startDate || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0].replace(/-/g, '');
+    const defaultEndDate = endDate || new Date().toISOString().split('T')[0].replace(/-/g, '');
+
+    const campaignFilter = campaignId ? `AND campaign.id = ${campaignId}` : '';
+
+    const query = `
+      SELECT 
+        ad_group.id,
+        ad_group.name,
+        ad_group.status,
+        ad_group.type,
+        ad_group.cpc_bid_micros,
+        campaign.id,
+        campaign.name,
+        metrics.impressions,
+        metrics.clicks,
+        metrics.cost_micros,
+        metrics.conversions
+      FROM ad_group
+      WHERE ad_group.status != 'REMOVED'
+        ${campaignFilter}
+        AND segments.date BETWEEN '${defaultStartDate}' AND '${defaultEndDate}'
+      ORDER BY ad_group.name
+    `;
+
+    const response = await fetch(
+      `${API_CONFIG.GOOGLE_ADS.BASE_URL}/customers/${customerId}/googleAds:search`,
+      {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'developer-token': developerToken,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ query }),
+      }
+    );
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('❌ Backend: Failed to fetch ad groups:', errorText);
+      throw new Error(`Failed to fetch ad groups: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data.results || [];
+  }
+
+  static async getKeywordsWithMetrics(accessToken: string, customerId: string, adGroupId?: string, startDate?: string, endDate?: string): Promise<any[]> {
+    const developerToken = this.getDeveloperToken();
+    if (!developerToken) {
+      throw new Error('Google Ads developer token is not configured');
+    }
+
+    const defaultStartDate = startDate || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0].replace(/-/g, '');
+    const defaultEndDate = endDate || new Date().toISOString().split('T')[0].replace(/-/g, '');
+
+    const adGroupFilter = adGroupId ? `AND ad_group.id = ${adGroupId}` : '';
+
+    const query = `
+      SELECT 
+        ad_group_criterion.criterion_id,
+        ad_group_criterion.keyword.text,
+        ad_group_criterion.keyword.match_type,
+        ad_group_criterion.status,
+        ad_group_criterion.cpc_bid_micros,
+        ad_group_criterion.quality_info.quality_score,
+        campaign.id,
+        campaign.name,
+        ad_group.id,
+        ad_group.name,
+        metrics.impressions,
+        metrics.clicks,
+        metrics.cost_micros,
+        metrics.conversions
+      FROM keyword_view
+      WHERE ad_group_criterion.type = 'KEYWORD'
+        AND ad_group_criterion.status != 'REMOVED'
+        ${adGroupFilter}
+        AND segments.date BETWEEN '${defaultStartDate}' AND '${defaultEndDate}'
+      ORDER BY metrics.clicks DESC
+      LIMIT 1000
+    `;
+
+    const response = await fetch(
+      `${API_CONFIG.GOOGLE_ADS.BASE_URL}/customers/${customerId}/googleAds:search`,
+      {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'developer-token': developerToken,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ query }),
+      }
+    );
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('❌ Backend: Failed to fetch keywords:', errorText);
+      throw new Error(`Failed to fetch keywords: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data.results || [];
+  }
+
+  static async getAds(accessToken: string, customerId: string, adGroupId?: string, startDate?: string, endDate?: string): Promise<any[]> {
+    const developerToken = this.getDeveloperToken();
+    if (!developerToken) {
+      throw new Error('Google Ads developer token is not configured');
+    }
+
+    const defaultStartDate = startDate || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0].replace(/-/g, '');
+    const defaultEndDate = endDate || new Date().toISOString().split('T')[0].replace(/-/g, '');
+
+    const adGroupFilter = adGroupId ? `AND ad_group.id = ${adGroupId}` : '';
+
+    const query = `
+      SELECT 
+        ad_group_ad.ad.id,
+        ad_group_ad.ad.type,
+        ad_group_ad.status,
+        ad_group_ad.ad.responsive_search_ad.headlines,
+        ad_group_ad.ad.responsive_search_ad.descriptions,
+        ad_group_ad.ad.final_urls,
+        ad_group.id,
+        ad_group.name,
+        campaign.id,
+        campaign.name,
+        metrics.impressions,
+        metrics.clicks,
+        metrics.cost_micros,
+        metrics.conversions
+      FROM ad_group_ad
+      WHERE ad_group_ad.status != 'REMOVED'
+        ${adGroupFilter}
+        AND segments.date BETWEEN '${defaultStartDate}' AND '${defaultEndDate}'
+      ORDER BY metrics.impressions DESC
+      LIMIT 500
+    `;
+
+    const response = await fetch(
+      `${API_CONFIG.GOOGLE_ADS.BASE_URL}/customers/${customerId}/googleAds:search`,
+      {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'developer-token': developerToken,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ query }),
+      }
+    );
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('❌ Backend: Failed to fetch ads:', errorText);
+      throw new Error(`Failed to fetch ads: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data.results || [];
+  }
+
+  static async getConversionActionsWithMetrics(accessToken: string, customerId: string): Promise<any[]> {
+    const developerToken = this.getDeveloperToken();
+    if (!developerToken) {
+      throw new Error('Google Ads developer token is not configured');
+    }
+
+    const query = `
+      SELECT 
+        conversion_action.id,
+        conversion_action.name,
+        conversion_action.type,
+        conversion_action.category,
+        conversion_action.status,
+        conversion_action.value_settings.default_value,
+        conversion_action.value_settings.default_currency_code
+      FROM conversion_action
+      WHERE conversion_action.status = 'ENABLED'
+      ORDER BY conversion_action.name
+    `;
+
+    const response = await fetch(
+      `${API_CONFIG.GOOGLE_ADS.BASE_URL}/customers/${customerId}/googleAds:search`,
+      {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'developer-token': developerToken,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ query }),
+      }
+    );
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('❌ Backend: Failed to fetch conversion actions:', errorText);
+      throw new Error(`Failed to fetch conversion actions: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data.results || [];
+  }
+
+  static async getSearchTerms(accessToken: string, customerId: string, startDate?: string, endDate?: string): Promise<any[]> {
+    const developerToken = this.getDeveloperToken();
+    if (!developerToken) {
+      throw new Error('Google Ads developer token is not configured');
+    }
+
+    const defaultStartDate = startDate || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0].replace(/-/g, '');
+    const defaultEndDate = endDate || new Date().toISOString().split('T')[0].replace(/-/g, '');
+
+    const query = `
+      SELECT
+        segments.search_term,
+        campaign.id,
+        campaign.name,
+        ad_group.id,
+        ad_group.name,
+        segments.search_term_match_type,
+        metrics.impressions,
+        metrics.clicks,
+        metrics.cost_micros,
+        metrics.conversions
+      FROM search_term_view
+      WHERE segments.date BETWEEN '${defaultStartDate}' AND '${defaultEndDate}'
+        AND metrics.impressions > 0
+      ORDER BY metrics.clicks DESC
+      LIMIT 500
+    `;
+
+    const response = await fetch(
+      `${API_CONFIG.GOOGLE_ADS.BASE_URL}/customers/${customerId}/googleAds:search`,
+      {
+        method: 'POST',
+        headers: {
+          'Authorization': `Bearer ${accessToken}`,
+          'developer-token': developerToken,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({ query }),
+      }
+    );
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('❌ Backend: Failed to fetch search terms:', errorText);
+      throw new Error(`Failed to fetch search terms: ${response.status}`);
+    }
+
+    const data = await response.json();
+    return data.results || [];
+  }
 }

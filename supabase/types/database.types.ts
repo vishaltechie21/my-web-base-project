@@ -1263,6 +1263,7 @@ export type Database = {
           ad_network: string | null
           ad_platform: string | null
           advertised_phone_number: string | null
+          ai_mode_enabled: boolean | null
           area_in_yards: string | null
           assigned_to: string | null
           call_count: number | null
@@ -1328,6 +1329,7 @@ export type Database = {
           ad_network?: string | null
           ad_platform?: string | null
           advertised_phone_number?: string | null
+          ai_mode_enabled?: boolean | null
           area_in_yards?: string | null
           assigned_to?: string | null
           call_count?: number | null
@@ -1393,6 +1395,7 @@ export type Database = {
           ad_network?: string | null
           ad_platform?: string | null
           advertised_phone_number?: string | null
+          ai_mode_enabled?: boolean | null
           area_in_yards?: string | null
           assigned_to?: string | null
           call_count?: number | null
@@ -1948,7 +1951,7 @@ export type Database = {
           {
             foreignKeyName: "organization_tata_tele_config_organization_id_fkey"
             columns: ["organization_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]
           },
@@ -2764,6 +2767,8 @@ export type Database = {
           bank_account_number: string | null
           bank_ifsc: string | null
           biometric_id: string | null
+          callerdesk_member_id: number | null
+          callerdesk_token: string | null
           city: string | null
           created_at: string
           current_call_id: string | null
@@ -2785,6 +2790,7 @@ export type Database = {
           features: string[] | null
           hr_manager_id: string | null
           id: string
+          is_approved: boolean | null
           is_available_for_calls: boolean | null
           last_attendance_sync: string | null
           last_seen: string | null
@@ -2804,7 +2810,7 @@ export type Database = {
           pincode: string | null
           preferences: Json | null
           profile_image: string | null
-          profile_type: Database["public"]["Enums"]["profile_type"] | null
+          profile_type: string | null
           reporting_manager_id: string | null
           resume_path: string | null
           role: Database["public"]["Enums"]["crm_role"]
@@ -2822,6 +2828,8 @@ export type Database = {
           bank_account_number?: string | null
           bank_ifsc?: string | null
           biometric_id?: string | null
+          callerdesk_member_id?: number | null
+          callerdesk_token?: string | null
           city?: string | null
           created_at?: string
           current_call_id?: string | null
@@ -2845,6 +2853,7 @@ export type Database = {
           features?: string[] | null
           hr_manager_id?: string | null
           id?: string
+          is_approved?: boolean | null
           is_available_for_calls?: boolean | null
           last_attendance_sync?: string | null
           last_seen?: string | null
@@ -2864,7 +2873,7 @@ export type Database = {
           pincode?: string | null
           preferences?: Json | null
           profile_image?: string | null
-          profile_type?: Database["public"]["Enums"]["profile_type"] | null
+          profile_type?: string | null
           reporting_manager_id?: string | null
           resume_path?: string | null
           role?: Database["public"]["Enums"]["crm_role"]
@@ -2882,6 +2891,8 @@ export type Database = {
           bank_account_number?: string | null
           bank_ifsc?: string | null
           biometric_id?: string | null
+          callerdesk_member_id?: number | null
+          callerdesk_token?: string | null
           city?: string | null
           created_at?: string
           current_call_id?: string | null
@@ -2905,6 +2916,7 @@ export type Database = {
           features?: string[] | null
           hr_manager_id?: string | null
           id?: string
+          is_approved?: boolean | null
           is_available_for_calls?: boolean | null
           last_attendance_sync?: string | null
           last_seen?: string | null
@@ -2924,7 +2936,7 @@ export type Database = {
           pincode?: string | null
           preferences?: Json | null
           profile_image?: string | null
-          profile_type?: Database["public"]["Enums"]["profile_type"] | null
+          profile_type?: string | null
           reporting_manager_id?: string | null
           resume_path?: string | null
           role?: Database["public"]["Enums"]["crm_role"]
@@ -3104,6 +3116,7 @@ export type Database = {
         | "accountant"
         | "receptionist"
         | "it"
+        | "trainer"
       task_status: "open" | "closed"
       task_type: "call" | "meeting" | "email"
       unit_release_request_status:
@@ -3302,14 +3315,7 @@ export const Constants = {
       onboarding_status: ["pending", "in_progress", "completed", "rejected"],
       payroll_sync_status: ["success", "failed", "partial"],
       payroll_sync_type: ["salary", "incentive", "attendance", "full"],
-      plot_status: [
-        "available",
-        "sold",
-        "hold",
-        "strong_hold",
-        "registry",
-        "resell",
-      ],
+      plot_status: ["available", "sold", "hold", "strong_hold", "registry", "resell"],
       profile_type: [
         "site_manager",
         "engineer",
