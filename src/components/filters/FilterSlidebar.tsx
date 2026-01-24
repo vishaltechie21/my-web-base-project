@@ -59,6 +59,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   const [organizations, setOrganizations] = useState<Array<{ id: string, name: string }>>([])
   const [agents, setAgents] = useState<Array<{ id: string, name: string, manager_id: string, manager_name: string }>>([])
   const [managers, setManagers] = useState<Array<{ id: string, name: string }>>([])
+  const [statusOptions, setStatusOptions] = useState<string[]>([])
   const [subsources, setSubsources] = useState<string[]>([])
   const [formNames, setFormNames] = useState<string[]>([])
   const [projectBlocks, setProjectBlocks] = useState<Array<{ id: string, name: string }>>([])
@@ -212,6 +213,58 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       console.error('Failed to persist block scope:', error)
     }
   }, [inventoryScope, normalizedEntityType, blockScopeStorageKey])
+
+  // Fetch organization lead statuses
+  useEffect(() => {
+    const fetchStatusOptions = async () => {
+      // Determine which organization ID to use
+      let effectiveOrgId = organizationId
+
+      // If no organizationId is provided but user is an organization/manager/agent, 
+      // we might need to fetch it from their profile if not passed in props
+      if (!effectiveOrgId && userRole !== 'administrator') {
+        const savedSession = localStorage.getItem('user_session')
+        if (savedSession) {
+          try {
+            const parsed = JSON.parse(savedSession)
+            if (parsed.organization_id) {
+              effectiveOrgId = parsed.organization_id
+            }
+          } catch (e) {
+            console.error('Error parsing session for status options:', e)
+          }
+        }
+      }
+
+      if (effectiveOrgId && (normalizedEntityType === 'leads' || normalizedEntityType === 'deals')) {
+        try {
+          const { data, error } = await supabase
+            .from('users')
+            .select('lead_statuses')
+            .eq('id', effectiveOrgId)
+            .single()
+
+          if (!error && data?.lead_statuses && Array.isArray(data.lead_statuses)) {
+            // Include default statuses + custom organization statuses
+            const defaults = ['Not Contacted', 'Attempted to Contact', 'Contacted', 'Qualified', 'Unqualified']
+            const allStatuses = [...new Set([...defaults, ...data.lead_statuses])]
+            setStatusOptions(allStatuses)
+          } else {
+            // Fallback to defaults
+            setStatusOptions(['Not Contacted', 'Attempted to Contact', 'Contacted', 'Qualified', 'Unqualified'])
+          }
+        } catch (error) {
+          console.error('Error fetching status options:', error)
+          setStatusOptions(['Not Contacted', 'Attempted to Contact', 'Contacted', 'Qualified', 'Unqualified'])
+        }
+      } else {
+        // Default statuses for admin or other entities
+        setStatusOptions(['Not Contacted', 'Attempted to Contact', 'Contacted', 'Qualified', 'Unqualified'])
+      }
+    }
+
+    fetchStatusOptions()
+  }, [organizationId, userRole, normalizedEntityType])
 
   // Fetch organizations for admin users in leads, deals, and activities pages
   useEffect(() => {
@@ -588,7 +641,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           type: 'multiselect',
           operator: 'include',
           value: [],
-          options: ['Not Contacted', 'Attempted to Contact', 'Contacted', 'Qualified', 'Unqualified'],
+          options: statusOptions.length > 0 ? statusOptions : ['Not Contacted', 'Attempted to Contact', 'Contacted', 'Qualified', 'Unqualified'],
           active: false
         },
         {
@@ -1319,14 +1372,16 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     }
   }, [agents, userRole, normalizedEntityType])
 
-  // Update fieldFilters when subsources or formNames are loaded
+  // Update fieldFilters when statusOptions change
   useEffect(() => {
-    if (normalizedEntityType === 'leads' && (subsources.length > 0 || formNames.length > 0)) {
+    if ((normalizedEntityType === 'leads' || normalizedEntityType === 'deals') && statusOptions.length > 0) {
       const newFilters = getFieldFilters()
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-  }, [subsources, formNames, normalizedEntityType])
+  }, [statusOptions, normalizedEntityType])
+
+  // Update fieldFilters when subsources or formNames are loaded
 
   // Update fieldFilters when agents are loaded for calls
   useEffect(() => {

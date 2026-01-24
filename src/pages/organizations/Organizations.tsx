@@ -15,6 +15,7 @@ import Swal from 'sweetalert2'
 import PasswordInput from '../../components/PasswordInput'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
 import OrganizationPasswordReset from '../../components/organizations/OrganizationPasswordReset'
+import LeadStatusManagement from '../../components/organizations/LeadStatusManagement'
 
 const MAX_PROFILE_IMAGE_BYTES = 250 * 1024
 const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 250KB or smaller.'
@@ -995,11 +996,11 @@ export default function Organizations() {
               <p className="mt-1 sm:mt-2 text-sm sm:text-base lg:text-lg text-neutral-600">Manage organization and administrative privileges</p>
             </div>
           </div>
-        
+
         </div>
       </div>
 
-     
+
 
       {/* Error Message */}
       {error && (
@@ -1137,7 +1138,7 @@ export default function Organizations() {
       )}
 
       {showStatusModal && selectedOrganizationForStatus && (
-        <StatusManagementModal
+        <LeadStatusManagement
           organization={organizations.find(org => org.id === selectedOrganizationForStatus)!}
           onClose={() => {
             setShowStatusModal(false)
@@ -1228,7 +1229,7 @@ function OrganizationBox({
               <p className="text-sm text-neutral-500">{org.email}</p>
             </div>
           </div>
-          
+
         </div>
       </div>
 
@@ -1348,13 +1349,6 @@ function OrganizationBox({
             <i className="fas fa-check-square mr-1"></i>
             Features
           </button>
-          {/* <button
-            onClick={() => onManageStatuses()}
-            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
-          >
-            <i className="fas fa-tags mr-1"></i>
-            Status KKK
-          </button> */}
           <button
             onClick={() => onEditOrganization()}
             className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
@@ -1362,7 +1356,6 @@ function OrganizationBox({
             <i className="fas fa-edit mr-1"></i>
             Edit
           </button>
-         
         </div>
 
         <div className="flex flex-wrap gap-2 mt-2">
@@ -1380,13 +1373,13 @@ function OrganizationBox({
             <i className="fas fa-warehouse mr-1"></i>
             Inventory
           </button>
-          {/* <button
-            onClick={() => onDeleteOrganization()}
-            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-error bg-error-light rounded-md hover:bg-error-light transition-colors cursor-pointer"
+          <button
+            onClick={() => onManageStatuses()}
+            className="flex-1 min-w-[100px] px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
           >
-            <i className="fas fa-trash mr-1"></i>
-            Delete
-          </button> */}
+            <i className="fas fa-tags mr-1"></i>
+            Lead Status
+          </button>
         </div>
       </div>
     </div>
@@ -1659,8 +1652,8 @@ function CreateManagerModal({
                   }}
                   maxLength={MAX_NAME_LENGTH}
                   className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${managerNameError
-                      ? 'border-error focus:ring-error focus:border-error'
-                      : 'border-neutral-300 focus:ring-success focus:border-success'
+                    ? 'border-error focus:ring-error focus:border-error'
+                    : 'border-neutral-300 focus:ring-success focus:border-success'
                     }`}
                   placeholder="Enter manager name"
                   required
@@ -1683,8 +1676,8 @@ function CreateManagerModal({
                   onChange={(e) => handleInputChange('email', e.target.value)}
                   maxLength={MAX_EMAIL_LENGTH}
                   className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${managerEmailError
-                      ? 'border-error focus:ring-error focus:border-error'
-                      : 'border-neutral-300 focus:ring-success focus:border-success'
+                    ? 'border-error focus:ring-error focus:border-error'
+                    : 'border-neutral-300 focus:ring-success focus:border-success'
                     }`}
                   placeholder="Enter email address"
                   required
@@ -1707,8 +1700,8 @@ function CreateManagerModal({
                   minLength={MIN_PASSWORD_LENGTH}
                   maxLength={MAX_PASSWORD_LENGTH}
                   className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${managerPasswordError
-                      ? 'border-error focus:ring-error focus:border-error'
-                      : 'border-neutral-300 focus:ring-success focus:border-success'
+                    ? 'border-error focus:ring-error focus:border-error'
+                    : 'border-neutral-300 focus:ring-success focus:border-success'
                     }`}
                   placeholder="Enter Password"
                   required
@@ -1830,8 +1823,8 @@ function CreateManagerModal({
                             }}
                             maxLength={MAX_NAME_LENGTH}
                             className={`w-full px-3 sm:px-4 py-2 sm:py-2.5 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${agentNameErrors[index]
-                                ? 'border-error focus:ring-error focus:border-error'
-                                : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                              ? 'border-error focus:ring-error focus:border-error'
+                              : 'border-neutral-300 focus:ring-primary focus:border-primary'
                               }`}
                             placeholder="Enter agent name"
                             required
@@ -1853,8 +1846,8 @@ function CreateManagerModal({
                             onChange={(event) => handleAgentChange(index, 'email', event.target.value)}
                             maxLength={MAX_EMAIL_LENGTH}
                             className={`w-full px-3 sm:px-4 py-2 sm:py-2.5 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${agentEmailErrors[index]
-                                ? 'border-error focus:ring-error focus:border-error'
-                                : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                              ? 'border-error focus:ring-error focus:border-error'
+                              : 'border-neutral-300 focus:ring-primary focus:border-primary'
                               }`}
                             placeholder="agent@example.com"
                             required
@@ -1876,8 +1869,8 @@ function CreateManagerModal({
                             minLength={MIN_PASSWORD_LENGTH}
                             maxLength={MAX_PASSWORD_LENGTH}
                             className={`w-full px-3 sm:px-4 py-2 sm:py-2.5 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${agentPasswordErrors[index]
-                                ? 'border-error focus:ring-error focus:border-error'
-                                : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                              ? 'border-error focus:ring-error focus:border-error'
+                              : 'border-neutral-300 focus:ring-primary focus:border-primary'
                               }`}
                             placeholder={`Between ${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} characters`}
                             required
@@ -2143,8 +2136,8 @@ function CreateAgentModal({
                 }}
                 maxLength={MAX_NAME_LENGTH}
                 className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${agentNameError
-                    ? 'border-error focus:ring-error focus:border-error'
-                    : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                  ? 'border-error focus:ring-error focus:border-error'
+                  : 'border-neutral-300 focus:ring-primary focus:border-primary'
                   }`}
                 placeholder="Enter agent name"
                 required
@@ -2170,8 +2163,8 @@ function CreateAgentModal({
                 }}
                 maxLength={MAX_EMAIL_LENGTH}
                 className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${agentEmailError
-                    ? 'border-error focus:ring-error focus:border-error'
-                    : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                  ? 'border-error focus:ring-error focus:border-error'
+                  : 'border-neutral-300 focus:ring-primary focus:border-primary'
                   }`}
                 placeholder="Enter email address"
                 required
@@ -2197,8 +2190,8 @@ function CreateAgentModal({
                 minLength={MIN_PASSWORD_LENGTH}
                 maxLength={MAX_PASSWORD_LENGTH}
                 className={`w-full px-3 sm:px-4 py-2 sm:py-3 border rounded-lg sm:rounded-xl focus:ring-2 transition-colors duration-200 ${agentPasswordError
-                    ? 'border-error focus:ring-error focus:border-error'
-                    : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                  ? 'border-error focus:ring-error focus:border-error'
+                  : 'border-neutral-300 focus:ring-primary focus:border-primary'
                   }`}
                 placeholder="Enter Password"
                 required
@@ -2526,133 +2519,6 @@ function FeatureManagementModal({
 }
 
 // Status Management Modal Component
-function StatusManagementModal({
-  organization,
-  onClose,
-  onUpdateStatuses
-}: {
-  organization: CrmUserProfile
-  onClose: () => void
-  onUpdateStatuses: (organizationId: string, statuses: string[]) => void
-}) {
-  const [selectedStatuses, setSelectedStatuses] = useState<string[]>([])
-  const [loading, setLoading] = useState(true)
-
-  // Load current statuses
-  useEffect(() => {
-    const loadStatuses = async () => {
-      try {
-        const statuses = await OrganizationLeadStatusService.getOrganizationStatuses(organization.id)
-        setSelectedStatuses(statuses.filter(s => !OrganizationLeadStatusService.getDefaultStatuses().includes(s)))
-        setLoading(false)
-      } catch (err) {
-        console.error('Error loading statuses:', err)
-        setLoading(false)
-      }
-    }
-    loadStatuses()
-  }, [organization.id])
-
-  const handleStatusToggle = (status: string) => {
-    setSelectedStatuses(prev =>
-      prev.includes(status)
-        ? prev.filter(s => s !== status)
-        : [...prev, status]
-    )
-  }
-
-  const handleSave = async () => {
-    await onUpdateStatuses(organization.id, selectedStatuses)
-    onClose()
-  }
-
-  if (loading) {
-    return (
-      <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-        <div className="absolute inset-0 backdrop-blur-sm transition-opacity" style={{ backgroundColor: 'var(--color-background-overlay)', backdropFilter: 'blur(4px)' }} onClick={onClose} aria-hidden="true" />
-        <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full p-6">
-          <p className="text-center text-neutral-600">Loading statuses...</p>
-        </div>
-      </div>
-    )
-  }
-
-  return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-      {/* Backdrop */}
-      <div
-        className="absolute inset-0 backdrop-blur-sm transition-opacity"
-        style={{
-          backgroundColor: 'var(--color-background-overlay)',
-          backdropFilter: 'blur(4px)'
-        }}
-        onClick={onClose}
-        aria-hidden="true"
-      />
-
-      {/* Modal */}
-      <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[95vh] overflow-hidden transform transition-all flex flex-col">
-        {/* Header */}
-        <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4 text-white flex-shrink-0">
-          <div className="flex items-center justify-between">
-            <div>
-              <h2 className="text-xl font-bold">Manage Lead Statuses</h2>
-              <p className="text-gray-50 text-base font-semibold mt-1">{organization.name}</p>
-            </div>
-            <button
-              onClick={onClose}
-              className="text-white hover:text-neutral-200 transition-colors"
-            >
-              <i className="fas fa-times text-xl"></i>
-            </button>
-          </div>
-        </div>
-
-        {/* Content */}
-        <div className="p-6 overflow-y-auto flex-1 min-h-0">
-          <div className="space-y-4">
-            {OrganizationLeadStatusService.getAvailableStatusOptions().map((statusMeta) => {
-              const isSelected = selectedStatuses.includes(statusMeta.status)
-              return (
-                <div key={statusMeta.status} className="flex items-start space-x-3 p-4 border border-neutral-200 rounded-lg">
-                  <input
-                    type="checkbox"
-                    id={`status-${statusMeta.status}`}
-                    checked={isSelected}
-                    onChange={() => handleStatusToggle(statusMeta.status)}
-                    className="mt-1 h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded"
-                  />
-                  <div className="flex-1">
-                    <label htmlFor={`status-${statusMeta.status}`} className="text-sm font-medium text-neutral-900 cursor-pointer">
-                      {statusMeta.status}
-                    </label>
-                    <p className="text-sm text-neutral-500 mt-1 capitalize">{statusMeta.category.replace(/_/g, ' ')}</p>
-                  </div>
-                </div>
-              )
-            })}
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div className="px-6 py-4 bg-neutral-50 border-t border-neutral-200 flex items-center justify-end space-x-3">
-          <button
-            onClick={onClose}
-            className="px-4 py-2 bg-neutral-600 text-white text-sm font-medium rounded-md hover:bg-neutral-700 transition-colors"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={handleSave}
-            className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors cursor-pointer"
-          >
-            Save Statuses
-          </button>
-        </div>
-      </div>
-    </div>
-  )
-}
 
 // Edit Organization Modal Component
 function EditOrganizationModal({

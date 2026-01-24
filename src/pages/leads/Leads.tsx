@@ -1724,6 +1724,10 @@ export default function Leads() {
         return 'bg-error-light text-error-dark border-error-light'
       case 'Junk Lead':
         return 'bg-error-light text-error-dark border-error-light'
+      case 'Low Budget':
+        return 'bg-neutral-100 text-neutral-600 border-neutral-200'
+      case 'Follow Up':
+        return 'bg-info-light text-info-dark border-info-light'
       default:
         return 'bg-error-light text-error-dark border-error-light'
     }
@@ -1743,6 +1747,10 @@ export default function Leads() {
         return 'fa-times-circle'
       case 'Junk Lead':
         return 'fa-ban'
+      case 'Low Budget':
+        return 'fa-wallet'
+      case 'Follow Up':
+        return 'fa-history'
       default:
         return 'fa-exclamation-triangle'
     }
@@ -2487,76 +2495,76 @@ export default function Leads() {
                         <div className='flex flex-row items-center '>
 
                           {profile?.role === 'administrator' && (
-                          <div className="relative flex items-center border border-gray-300 rounded-md">
-                            {/* Select Toggle Button */}
-                            <button
-                              onClick={() => setIsSelectionMode(!isSelectionMode)}
-                              className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md transition-all duration-200 ${isSelectionMode
+                            <div className="relative flex items-center border border-gray-300 rounded-md">
+                              {/* Select Toggle Button */}
+                              <button
+                                onClick={() => setIsSelectionMode(!isSelectionMode)}
+                                className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md transition-all duration-200 ${isSelectionMode
                                   ? 'bg-primary/10 text-primary'
                                   : 'bg-white text-neutral-700 hover:bg-neutral-50'
-                                }
+                                  }
     `}
-                              title="Select rows"
-                            >
-                              {/* Square checkbox icon (like screenshot) */}
-                              <span
-                                className={`inline-flex items-center justify-center w-4 h-4 rounded-sm border ${isSelectionMode
+                                title="Select rows"
+                              >
+                                {/* Square checkbox icon (like screenshot) */}
+                                <span
+                                  className={`inline-flex items-center justify-center w-4 h-4 rounded-sm border ${isSelectionMode
                                     ? 'bg-primary border-primary'
                                     : 'border-neutral-400'
-                                  }
+                                    }
       `}
-                              >
-                                {isSelectionMode && (
-                                  <i className="fas fa-check text-white text-[10px]" />
-                                )}
-                              </span>
-
-                              <span>Select</span>
-
-                              {/* Selected count */}
-                              {selectedLeads.size > 0 && (
-                                <span className="ml-1 text-xs font-semibold text-primary">
-                                  ({selectedLeads.size})
+                                >
+                                  {isSelectionMode && (
+                                    <i className="fas fa-check text-white text-[10px]" />
+                                  )}
                                 </span>
-                              )}
-                            </button>
 
-                            {/* Dropdown */}
-                            {isSelectionMode && (
-                              <div
-                                className="absolute left-0 top-full mt-1 w-56 bg-white border border-neutral-200 rounded-md shadow-lg z-50"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <button
-                                  onClick={() => {
-                                    const pageIds = paginatedRows.map(row => row.id)
-                                    setSelectedLeads(prev => new Set([...prev, ...pageIds]))
-                                  }}
-                                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/10"
-                                >
-                                  <i className="fas fa-check-circle text-success" />
-                                  Select all on page
-                                </button>
+                                <span>Select</span>
 
-                                <button
-                                  onClick={() => {
-                                    setSelectedLeads(new Set())
-                                    setIsSelectionMode(false)
-                                  }}
-                                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-error hover:bg-error/10 border-t border-neutral-200"
-                                >
-                                  <i className="fas fa-times-circle" />
-                                  Clear selection
-                                </button>
-
+                                {/* Selected count */}
                                 {selectedLeads.size > 0 && (
-                                  <div className="px-4 py-2 text-xs text-neutral-500 border-t bg-neutral-50">
-                                    Selection active
-                                  </div>
+                                  <span className="ml-1 text-xs font-semibold text-primary">
+                                    ({selectedLeads.size})
+                                  </span>
                                 )}
-                              </div>
-                            )}
-                          </div>
+                              </button>
+
+                              {/* Dropdown */}
+                              {isSelectionMode && (
+                                <div
+                                  className="absolute left-0 top-full mt-1 w-56 bg-white border border-neutral-200 rounded-md shadow-lg z-50"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <button
+                                    onClick={() => {
+                                      const pageIds = paginatedRows.map(row => row.id)
+                                      setSelectedLeads(prev => new Set([...prev, ...pageIds]))
+                                    }}
+                                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/10"
+                                  >
+                                    <i className="fas fa-check-circle text-success" />
+                                    Select all on page
+                                  </button>
+
+                                  <button
+                                    onClick={() => {
+                                      setSelectedLeads(new Set())
+                                      setIsSelectionMode(false)
+                                    }}
+                                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-error hover:bg-error/10 border-t border-neutral-200"
+                                  >
+                                    <i className="fas fa-times-circle" />
+                                    Clear selection
+                                  </button>
+
+                                  {selectedLeads.size > 0 && (
+                                    <div className="px-4 py-2 text-xs text-neutral-500 border-t bg-neutral-50">
+                                      Selection active
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
                           )}
 
 

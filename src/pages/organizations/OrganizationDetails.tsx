@@ -29,6 +29,8 @@ import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import PasswordInput from '../../components/PasswordInput'
 import { formatDate } from '../../utils/dateFormat'
 import OrganizationPasswordReset from '../../components/organizations/OrganizationPasswordReset'
+import LeadStatusManagement from '../../components/organizations/LeadStatusManagement'
+import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
 
 export default function OrganizationDetails() {
   const { id } = useParams<{ id: string }>()
@@ -67,6 +69,7 @@ export default function OrganizationDetails() {
   const [assignmentType, setAssignmentType] = useState<'all' | 'specific'>('all')
   const [selectedAgentsForReassign, setSelectedAgentsForReassign] = useState<string[]>([])
   const [availableAgentsForReassign, setAvailableAgentsForReassign] = useState<CrmUserProfile[]>([])
+  const [showStatusModal, setShowStatusModal] = useState(false)
 
   useEffect(() => {
     if (id) {
@@ -1131,6 +1134,15 @@ export default function OrganizationDetails() {
               }`}>
               {organization.status === 'active' ? 'Active' : 'Suspended'}
             </div>
+            <div className="flex items-center space-x-3">
+              <button
+                onClick={() => setShowStatusModal(true)}
+                className="px-4 py-2 bg-primary text-white text-sm font-medium rounded-md hover:bg-primary-dark transition-colors cursor-pointer flex items-center"
+              >
+                <i className="fas fa-tags mr-2"></i>
+                Lead Status
+              </button>
+            </div>
           </div>
         </div>
       </div>
@@ -1400,6 +1412,34 @@ export default function OrganizationDetails() {
             setSelectedManagerForAgent(null)
           }}
           onCreateAgent={handleCreateAgent}
+        />
+      )}
+
+      {showStatusModal && organization && (
+        <LeadStatusManagement
+          organization={organization}
+          onClose={() => setShowStatusModal(false)}
+          onUpdateStatuses={async (orgId, statuses) => {
+            try {
+              await OrganizationLeadStatusService.saveOrganizationStatuses(orgId, statuses)
+              await fetchOrganizationDetails()
+              await Swal.fire({
+                title: 'Success!',
+                text: 'Lead statuses have been updated successfully.',
+                icon: 'success',
+                timer: 2000,
+                showConfirmButton: false
+              })
+            } catch (err) {
+              console.error('Error updating statuses:', err)
+              await Swal.fire({
+                title: 'Error!',
+                text: err instanceof Error ? err.message : 'Failed to update statuses',
+                icon: 'error',
+                confirmButtonText: 'OK'
+              })
+            }
+          }}
         />
       )}
 

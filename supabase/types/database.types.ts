@@ -145,6 +145,82 @@ export type Database = {
           },
         ]
       }
+      ai_call_logs: {
+        Row: {
+          agent_id: string
+          call_duration: number | null
+          call_end_time: string | null
+          call_start_time: string
+          call_status: string
+          conversation_transcript: Json | null
+          created_at: string | null
+          id: string
+          lead_id: string | null
+          organization_id: string
+          phone_number: string
+          session_id: string
+          smartflo_call_id: string | null
+          tokens_used: number | null
+          updated_at: string | null
+        }
+        Insert: {
+          agent_id: string
+          call_duration?: number | null
+          call_end_time?: string | null
+          call_start_time: string
+          call_status?: string
+          conversation_transcript?: Json | null
+          created_at?: string | null
+          id?: string
+          lead_id?: string | null
+          organization_id: string
+          phone_number: string
+          session_id: string
+          smartflo_call_id?: string | null
+          tokens_used?: number | null
+          updated_at?: string | null
+        }
+        Update: {
+          agent_id?: string
+          call_duration?: number | null
+          call_end_time?: string | null
+          call_start_time?: string
+          call_status?: string
+          conversation_transcript?: Json | null
+          created_at?: string | null
+          id?: string
+          lead_id?: string | null
+          organization_id?: string
+          phone_number?: string
+          session_id?: string
+          smartflo_call_id?: string | null
+          tokens_used?: number | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_call_logs_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_call_logs_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_call_logs_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       appraisal_feedbacks: {
         Row: {
           added_by: string
@@ -926,6 +1002,387 @@ export type Database = {
           },
         ]
       }
+      google_ads_ad_groups: {
+        Row: {
+          ad_account_id: string
+          ad_group_id: string
+          ad_group_name: string
+          campaign_id: string
+          clicks: number | null
+          conversions: number | null
+          cost_micros: number | null
+          cpc_bid_micros: number | null
+          created_at: string | null
+          id: string
+          impressions: number | null
+          last_synced_at: string | null
+          status: string
+          type: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          ad_account_id: string
+          ad_group_id: string
+          ad_group_name: string
+          campaign_id: string
+          clicks?: number | null
+          conversions?: number | null
+          cost_micros?: number | null
+          cpc_bid_micros?: number | null
+          created_at?: string | null
+          id?: string
+          impressions?: number | null
+          last_synced_at?: string | null
+          status: string
+          type?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          ad_account_id?: string
+          ad_group_id?: string
+          ad_group_name?: string
+          campaign_id?: string
+          clicks?: number | null
+          conversions?: number | null
+          cost_micros?: number | null
+          cpc_bid_micros?: number | null
+          created_at?: string | null
+          id?: string
+          impressions?: number | null
+          last_synced_at?: string | null
+          status?: string
+          type?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "google_ads_ad_groups_ad_account_id_fkey"
+            columns: ["ad_account_id"]
+            isOneToOne: false
+            referencedRelation: "ad_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      google_ads_ads: {
+        Row: {
+          ad_account_id: string
+          ad_group_id: string
+          ad_id: string
+          ad_type: string
+          campaign_id: string
+          clicks: number | null
+          conversions: number | null
+          cost_micros: number | null
+          created_at: string | null
+          descriptions: Json | null
+          final_urls: Json | null
+          headlines: Json | null
+          id: string
+          impressions: number | null
+          last_synced_at: string | null
+          status: string
+          updated_at: string | null
+        }
+        Insert: {
+          ad_account_id: string
+          ad_group_id: string
+          ad_id: string
+          ad_type: string
+          campaign_id: string
+          clicks?: number | null
+          conversions?: number | null
+          cost_micros?: number | null
+          created_at?: string | null
+          descriptions?: Json | null
+          final_urls?: Json | null
+          headlines?: Json | null
+          id?: string
+          impressions?: number | null
+          last_synced_at?: string | null
+          status: string
+          updated_at?: string | null
+        }
+        Update: {
+          ad_account_id?: string
+          ad_group_id?: string
+          ad_id?: string
+          ad_type?: string
+          campaign_id?: string
+          clicks?: number | null
+          conversions?: number | null
+          cost_micros?: number | null
+          created_at?: string | null
+          descriptions?: Json | null
+          final_urls?: Json | null
+          headlines?: Json | null
+          id?: string
+          impressions?: number | null
+          last_synced_at?: string | null
+          status?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "google_ads_ads_ad_account_id_fkey"
+            columns: ["ad_account_id"]
+            isOneToOne: false
+            referencedRelation: "ad_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      google_ads_campaigns: {
+        Row: {
+          ad_account_id: string
+          average_cpc_micros: number | null
+          bidding_strategy_type: string | null
+          budget_amount_micros: number | null
+          budget_type: string | null
+          campaign_id: string
+          campaign_name: string
+          campaign_type: string
+          clicks: number | null
+          conversions: number | null
+          conversions_value: number | null
+          cost_micros: number | null
+          created_at: string | null
+          ctr: number | null
+          end_date: string | null
+          id: string
+          impressions: number | null
+          last_synced_at: string | null
+          start_date: string | null
+          status: string
+          target_cpa_micros: number | null
+          target_roas: number | null
+          updated_at: string | null
+        }
+        Insert: {
+          ad_account_id: string
+          average_cpc_micros?: number | null
+          bidding_strategy_type?: string | null
+          budget_amount_micros?: number | null
+          budget_type?: string | null
+          campaign_id: string
+          campaign_name: string
+          campaign_type: string
+          clicks?: number | null
+          conversions?: number | null
+          conversions_value?: number | null
+          cost_micros?: number | null
+          created_at?: string | null
+          ctr?: number | null
+          end_date?: string | null
+          id?: string
+          impressions?: number | null
+          last_synced_at?: string | null
+          start_date?: string | null
+          status: string
+          target_cpa_micros?: number | null
+          target_roas?: number | null
+          updated_at?: string | null
+        }
+        Update: {
+          ad_account_id?: string
+          average_cpc_micros?: number | null
+          bidding_strategy_type?: string | null
+          budget_amount_micros?: number | null
+          budget_type?: string | null
+          campaign_id?: string
+          campaign_name?: string
+          campaign_type?: string
+          clicks?: number | null
+          conversions?: number | null
+          conversions_value?: number | null
+          cost_micros?: number | null
+          created_at?: string | null
+          ctr?: number | null
+          end_date?: string | null
+          id?: string
+          impressions?: number | null
+          last_synced_at?: string | null
+          start_date?: string | null
+          status?: string
+          target_cpa_micros?: number | null
+          target_roas?: number | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "google_ads_campaigns_ad_account_id_fkey"
+            columns: ["ad_account_id"]
+            isOneToOne: false
+            referencedRelation: "ad_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      google_ads_conversions: {
+        Row: {
+          ad_account_id: string
+          category: string | null
+          conversion_action_id: string
+          conversion_action_name: string
+          conversion_type: string
+          created_at: string | null
+          default_currency_code: string | null
+          default_value: number | null
+          id: string
+          last_synced_at: string | null
+          status: string
+          updated_at: string | null
+        }
+        Insert: {
+          ad_account_id: string
+          category?: string | null
+          conversion_action_id: string
+          conversion_action_name: string
+          conversion_type: string
+          created_at?: string | null
+          default_currency_code?: string | null
+          default_value?: number | null
+          id?: string
+          last_synced_at?: string | null
+          status: string
+          updated_at?: string | null
+        }
+        Update: {
+          ad_account_id?: string
+          category?: string | null
+          conversion_action_id?: string
+          conversion_action_name?: string
+          conversion_type?: string
+          created_at?: string | null
+          default_currency_code?: string | null
+          default_value?: number | null
+          id?: string
+          last_synced_at?: string | null
+          status?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "google_ads_conversions_ad_account_id_fkey"
+            columns: ["ad_account_id"]
+            isOneToOne: false
+            referencedRelation: "ad_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      google_ads_keywords: {
+        Row: {
+          ad_account_id: string
+          ad_group_id: string
+          campaign_id: string
+          clicks: number | null
+          conversions: number | null
+          cost_micros: number | null
+          cpc_bid_micros: number | null
+          created_at: string | null
+          criterion_id: string
+          id: string
+          impressions: number | null
+          keyword_text: string
+          last_synced_at: string | null
+          match_type: string
+          quality_score: number | null
+          status: string
+          updated_at: string | null
+        }
+        Insert: {
+          ad_account_id: string
+          ad_group_id: string
+          campaign_id: string
+          clicks?: number | null
+          conversions?: number | null
+          cost_micros?: number | null
+          cpc_bid_micros?: number | null
+          created_at?: string | null
+          criterion_id: string
+          id?: string
+          impressions?: number | null
+          keyword_text: string
+          last_synced_at?: string | null
+          match_type: string
+          quality_score?: number | null
+          status: string
+          updated_at?: string | null
+        }
+        Update: {
+          ad_account_id?: string
+          ad_group_id?: string
+          campaign_id?: string
+          clicks?: number | null
+          conversions?: number | null
+          cost_micros?: number | null
+          cpc_bid_micros?: number | null
+          created_at?: string | null
+          criterion_id?: string
+          id?: string
+          impressions?: number | null
+          keyword_text?: string
+          last_synced_at?: string | null
+          match_type?: string
+          quality_score?: number | null
+          status?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "google_ads_keywords_ad_account_id_fkey"
+            columns: ["ad_account_id"]
+            isOneToOne: false
+            referencedRelation: "ad_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      google_ads_sync_history: {
+        Row: {
+          ad_account_id: string
+          completed_at: string | null
+          created_at: string | null
+          error_message: string | null
+          id: string
+          records_synced: number | null
+          started_at: string | null
+          status: string
+          sync_type: string
+        }
+        Insert: {
+          ad_account_id: string
+          completed_at?: string | null
+          created_at?: string | null
+          error_message?: string | null
+          id?: string
+          records_synced?: number | null
+          started_at?: string | null
+          status: string
+          sync_type: string
+        }
+        Update: {
+          ad_account_id?: string
+          completed_at?: string | null
+          created_at?: string | null
+          error_message?: string | null
+          id?: string
+          records_synced?: number | null
+          started_at?: string | null
+          status?: string
+          sync_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "google_ads_sync_history_ad_account_id_fkey"
+            columns: ["ad_account_id"]
+            isOneToOne: false
+            referencedRelation: "ad_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       holidays: {
         Row: {
           created_at: string
@@ -1263,6 +1720,7 @@ export type Database = {
           ad_network: string | null
           ad_platform: string | null
           advertised_phone_number: string | null
+          ai_mode_enabled: boolean | null
           area_in_yards: string | null
           assigned_to: string | null
           call_count: number | null
@@ -1328,6 +1786,7 @@ export type Database = {
           ad_network?: string | null
           ad_platform?: string | null
           advertised_phone_number?: string | null
+          ai_mode_enabled?: boolean | null
           area_in_yards?: string | null
           assigned_to?: string | null
           call_count?: number | null
@@ -1393,6 +1852,7 @@ export type Database = {
           ad_network?: string | null
           ad_platform?: string | null
           advertised_phone_number?: string | null
+          ai_mode_enabled?: boolean | null
           area_in_yards?: string | null
           assigned_to?: string | null
           call_count?: number | null
@@ -1948,7 +2408,7 @@ export type Database = {
           {
             foreignKeyName: "organization_tata_tele_config_organization_id_fkey"
             columns: ["organization_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]
           },
@@ -2764,6 +3224,8 @@ export type Database = {
           bank_account_number: string | null
           bank_ifsc: string | null
           biometric_id: string | null
+          callerdesk_member_id: number | null
+          callerdesk_token: string | null
           city: string | null
           created_at: string
           current_call_id: string | null
@@ -2785,6 +3247,7 @@ export type Database = {
           features: string[] | null
           hr_manager_id: string | null
           id: string
+          is_approved: boolean | null
           is_available_for_calls: boolean | null
           last_attendance_sync: string | null
           last_seen: string | null
@@ -2804,7 +3267,7 @@ export type Database = {
           pincode: string | null
           preferences: Json | null
           profile_image: string | null
-          profile_type: Database["public"]["Enums"]["profile_type"] | null
+          profile_type: string | null
           reporting_manager_id: string | null
           resume_path: string | null
           role: Database["public"]["Enums"]["crm_role"]
@@ -2822,6 +3285,8 @@ export type Database = {
           bank_account_number?: string | null
           bank_ifsc?: string | null
           biometric_id?: string | null
+          callerdesk_member_id?: number | null
+          callerdesk_token?: string | null
           city?: string | null
           created_at?: string
           current_call_id?: string | null
@@ -2845,6 +3310,7 @@ export type Database = {
           features?: string[] | null
           hr_manager_id?: string | null
           id?: string
+          is_approved?: boolean | null
           is_available_for_calls?: boolean | null
           last_attendance_sync?: string | null
           last_seen?: string | null
@@ -2864,7 +3330,7 @@ export type Database = {
           pincode?: string | null
           preferences?: Json | null
           profile_image?: string | null
-          profile_type?: Database["public"]["Enums"]["profile_type"] | null
+          profile_type?: string | null
           reporting_manager_id?: string | null
           resume_path?: string | null
           role?: Database["public"]["Enums"]["crm_role"]
@@ -2882,6 +3348,8 @@ export type Database = {
           bank_account_number?: string | null
           bank_ifsc?: string | null
           biometric_id?: string | null
+          callerdesk_member_id?: number | null
+          callerdesk_token?: string | null
           city?: string | null
           created_at?: string
           current_call_id?: string | null
@@ -2905,6 +3373,7 @@ export type Database = {
           features?: string[] | null
           hr_manager_id?: string | null
           id?: string
+          is_approved?: boolean | null
           is_available_for_calls?: boolean | null
           last_attendance_sync?: string | null
           last_seen?: string | null
@@ -2924,7 +3393,7 @@ export type Database = {
           pincode?: string | null
           preferences?: Json | null
           profile_image?: string | null
-          profile_type?: Database["public"]["Enums"]["profile_type"] | null
+          profile_type?: string | null
           reporting_manager_id?: string | null
           resume_path?: string | null
           role?: Database["public"]["Enums"]["crm_role"]
@@ -3018,6 +3487,53 @@ export type Database = {
           },
         ]
       }
+      whatsapp_data: {
+        Row: {
+          approved_template_name: string | null
+          created_at: string | null
+          id: string
+          is_chat_added: boolean | null
+          last_message_sent_at: string | null
+          metadata: Json | null
+          organization_id: string | null
+          phone_number: string
+          template_status: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          approved_template_name?: string | null
+          created_at?: string | null
+          id?: string
+          is_chat_added?: boolean | null
+          last_message_sent_at?: string | null
+          metadata?: Json | null
+          organization_id?: string | null
+          phone_number: string
+          template_status?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          approved_template_name?: string | null
+          created_at?: string | null
+          id?: string
+          is_chat_added?: boolean | null
+          last_message_sent_at?: string | null
+          metadata?: Json | null
+          organization_id?: string | null
+          phone_number?: string
+          template_status?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_data_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -3104,6 +3620,7 @@ export type Database = {
         | "accountant"
         | "receptionist"
         | "it"
+        | "trainer"
       task_status: "open" | "closed"
       task_type: "call" | "meeting" | "email"
       unit_release_request_status:
