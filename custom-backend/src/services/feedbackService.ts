@@ -34,14 +34,9 @@ export class FeedbackService {
    * Get Feedback List based on Role
    */
   static async getFeedbackList(userId: string, orgId: string, role: string, filters: any = {}): Promise<Feedback[]> {
-    // Note: Using explicit foreign key names to resolve ambiguous relationships with users table
     let query = supabase
       .from('feedback')
-      .select(`
-        *,
-        sender:users!feedback_sender_id_fkey(id, full_name, email, role),
-        recipient:users!feedback_recipient_id_fkey(id, full_name)
-      `)
+      .select('*')
       .eq('organization_id', orgId)
       .order('updated_at', { ascending: false });
 
@@ -61,10 +56,33 @@ export class FeedbackService {
       query = query.eq('sender_id', userId);
     }
 
-    const { data, error } = await query;
+    const { data: feedbackList, error } = await query;
     if (error) throw new Error(`Failed to fetch feedback: ${error.message}`);
+
+    // Manually fetch sender and recipient details since we can't join with public.users directly
+    if (feedbackList && feedbackList.length > 0) {
+      const userIds = new Set<string>();
+      feedbackList.forEach((f: any) => {
+        if (f.sender_id) userIds.add(f.sender_id);
+        if (f.recipient_id) userIds.add(f.recipient_id);
+      });
+
+      const { data: users } = await supabase
+        .from('users')
+        .select('id, full_name, email, role')
+        .in('id', Array.from(userIds));
+
+      if (users) {
+        const userMap = new Map(users.map(u => [u.id, u]));
+        return feedbackList.map((f: any) => ({
+          ...f,
+          sender: f.sender_id ? userMap.get(f.sender_id) : null,
+          recipient: f.recipient_id ? userMap.get(f.recipient_id) : null
+        })) as Feedback[];
+      }
+    }
     
-    return data as Feedback[];
+    return feedbackList as Feedback[];
   }
 
   /**
@@ -73,39 +91,46 @@ export class FeedbackService {
   static async getFeedbackDetails(feedbackId: string): Promise<Feedback> {
     const { data: feedback, error } = await supabase
       .from('feedback')
-      .select(`
-        *,
-        sender:users!feedback_sender_id_fkey(id, full_name, email, role),
-        recipient:users!feedback_recipient_id_fkey(id, full_name)
-      `)
+      .select('*')
       .eq('id', feedbackId)
       .single();
 
     if (error || !feedback) throw new Error('Feedback not found');
 
-    // Enrich messages with sender info if needed
-    // Since messages are JSONB, they only have sender_id. 
-    // We might want to fetch user details for those IDs if we want to show names in UI.
-    // For now, returning as is. The UI might need to resolve IDs or we assume sender is mostly the feedback sender or current user.
+    // Fetch sender and recipient details
+    const userIds = new Set<string>();
+    if (feedback.sender_id) userIds.add(feedback.sender_id);
+    if (feedback.recipient_id) userIds.add(feedback.recipient_id);
     
-    // Optional: Fetch user names for message senders
+    // Also gather message sender IDs
     if (feedback.messages && feedback.messages.length > 0) {
-        const senderIds = [...new Set(feedback.messages.map((m: any) => m.sender_id))];
-        const { data: users } = await supabase
-            .from('users') // Assuming 'users' view or table is accessible
-            .select('id, full_name, role')
-            .in('id', senderIds);
-        
-        if (users) {
-            const userMap = new Map(users.map(u => [u.id, u]));
-            feedback.messages = feedback.messages.map((m: any) => ({
-                ...m,
-                sender: userMap.get(m.sender_id)
-            }));
-        }
+        feedback.messages.forEach((m: any) => {
+            if (m.sender_id) userIds.add(m.sender_id);
+        });
     }
 
-    return feedback as Feedback;
+    const { data: users } = await supabase
+        .from('users')
+        .select('id, full_name, email, role')
+        .in('id', Array.from(userIds));
+
+    let userMap = new Map();
+    if (users) {
+        userMap = new Map(users.map(u => [u.id, u]));
+    }
+
+    // Enrich feedback object
+    const enrichedFeedback = {
+        ...feedback,
+        sender: feedback.sender_id ? userMap.get(feedback.sender_id) : null,
+        recipient: feedback.recipient_id ? userMap.get(feedback.recipient_id) : null,
+        messages: feedback.messages?.map((m: any) => ({
+            ...m,
+            sender: m.sender_id ? userMap.get(m.sender_id) : null
+        })) || []
+    };
+
+    return enrichedFeedback as Feedback;
   }
 
   /**
