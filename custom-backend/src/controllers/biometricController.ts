@@ -14,7 +14,7 @@ export class BiometricController {
       const { deviceId } = req.params;
 
       if (!deviceId) {
-        res.status(400).json({ error: 'Missing required parameter: deviceId' });
+        res.status(400).json({ error: 'Missing required parameter: deviceId', message: 'Missing required parameter: deviceId' });
         return;
       }
 
@@ -26,12 +26,12 @@ export class BiometricController {
         .single();
 
       if (deviceError || !device) {
-        res.status(404).json({ error: 'Biometric device not found' });
+        res.status(404).json({ error: 'Biometric device not found', message: 'Biometric device not found' });
         return;
       }
 
       if (!device.is_active) {
-        res.status(400).json({ error: 'Biometric device is not active' });
+        res.status(400).json({ error: 'Biometric device is not active', message: 'Biometric device is not active' });
         return;
       }
 
@@ -128,7 +128,7 @@ export class BiometricController {
       const { fromDate, toDate } = req.body;
 
       if (!deviceId || !fromDate || !toDate) {
-        res.status(400).json({ error: 'Missing required parameters: deviceId, fromDate, toDate' });
+        res.status(400).json({ error: 'Missing required parameters: deviceId, fromDate, toDate', message: 'Missing required parameters: deviceId, fromDate, toDate' });
         return;
       }
 
@@ -167,7 +167,7 @@ export class BiometricController {
       const { deviceId } = req.params;
 
       if (!deviceId) {
-        res.status(400).json({ error: 'Missing required parameter: deviceId' });
+        res.status(400).json({ error: 'Missing required parameter: deviceId', message: 'Missing required parameter: deviceId' });
         return;
       }
 
@@ -179,7 +179,7 @@ export class BiometricController {
         .single();
 
       if (deviceError || !device) {
-        res.status(404).json({ error: 'Biometric device not found' });
+        res.status(404).json({ error: 'Biometric device not found', message: 'Biometric device not found' });
         return;
       }
 

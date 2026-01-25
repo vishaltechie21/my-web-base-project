@@ -89,7 +89,7 @@ import CreateHr from './pages/organizations/hr/CreateHr'
 import AssignHr from './pages/organizations/hr/AssignHr'
 import HrEmployees from './pages/hr/HrEmployees'
 import HrLeaves from './pages/hr/HrLeaves'
-import HrAttendance from './pages/hr/HrAttendance'
+
 import ManualAttendance from './pages/hrms/ManualAttendance'
 import LeavePolicy from './pages/hrms/leaves/LeavePolicy'
 import LeaveApprovals from './pages/hrms/leaves/LeaveApprovals'
@@ -665,7 +665,7 @@ export default function App() {
                         <Route path="/hr/attendance" element={
                           <FeatureGuard feature="hrms">
                             <RoleGuard allowedRoles={['hr']}>
-                              <HrAttendance />
+                              <Attendance />
                             </RoleGuard>
                           </FeatureGuard>
                         } />
