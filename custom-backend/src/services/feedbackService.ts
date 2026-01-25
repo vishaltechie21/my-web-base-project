@@ -34,12 +34,13 @@ export class FeedbackService {
    * Get Feedback List based on Role
    */
   static async getFeedbackList(userId: string, orgId: string, role: string, filters: any = {}): Promise<Feedback[]> {
+    // Note: Using explicit foreign key names to resolve ambiguous relationships with users table
     let query = supabase
       .from('feedback')
       .select(`
         *,
-        sender:sender_id(id, full_name, email, role),
-        recipient:recipient_id(id, full_name)
+        sender:users!feedback_sender_id_fkey(id, full_name, email, role),
+        recipient:users!feedback_recipient_id_fkey(id, full_name)
       `)
       .eq('organization_id', orgId)
       .order('updated_at', { ascending: false });
@@ -74,8 +75,8 @@ export class FeedbackService {
       .from('feedback')
       .select(`
         *,
-        sender:sender_id(id, full_name, email, role),
-        recipient:recipient_id(id, full_name)
+        sender:users!feedback_sender_id_fkey(id, full_name, email, role),
+        recipient:users!feedback_recipient_id_fkey(id, full_name)
       `)
       .eq('id', feedbackId)
       .single();

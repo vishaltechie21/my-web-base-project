@@ -95,6 +95,9 @@ import LeavePolicy from './pages/hrms/leaves/LeavePolicy'
 import LeaveApprovals from './pages/hrms/leaves/LeaveApprovals'
 import LeaveApply from './pages/hrms/leaves/LeaveApply'
 import LeaveBalance from './pages/hrms/leaves/LeaveBalance'
+import FeedbackList from './pages/feedback/FeedbackList'
+import CreateFeedback from './pages/feedback/CreateFeedback'
+import FeedbackDetail from './pages/feedback/FeedbackDetail'
 import { useProfile } from './hooks/useProfile'
 import { RoleBasedRedirect } from './components/layout/RoleBasedRedirect'
 
@@ -669,6 +672,11 @@ export default function App() {
                             </RoleGuard>
                           </FeatureGuard>
                         } />
+
+                        {/* Feedback Routes */}
+                        <Route path="/feedback" element={<FeedbackList />} />
+                        <Route path="/feedback/create" element={<CreateFeedback />} />
+                        <Route path="/feedback/:id" element={<FeedbackDetail />} />
 
                         {/* Role-based routes - Agent */}
                         <Route path="/agent/dashboard" element={

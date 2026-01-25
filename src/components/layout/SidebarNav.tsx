@@ -341,6 +341,13 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         </div>
       )}
 
+      {/* Feedback Section - Always visible */}
+      <div>
+        <div className={`space-y-2 ${collapsed ? 'items-center' : ''}`}>
+          <NavItem to="/feedback" icon={<i className="fas fa-comment-dots" aria-hidden></i>} label="Feedback" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+        </div>
+      </div>
+
       {/* Platform Integrations Section */}
       {hasIntegrationsFeature && profile?.role === 'organization' && (
         <div>

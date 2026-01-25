@@ -313,6 +313,17 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       )}
 
+      {/* Feedback - Always visible */}
+      <div>
+        <NavItem
+          to="/feedback"
+          icon={<i className="fas fa-comment-dots" aria-hidden></i>}
+          label="Feedback"
+          onClick={onNavigate}
+          collapsed={collapsed}
+        />
+      </div>
+
       {/* Boarding (Onboarding + Offboarding) - Permission controlled */}
       {showBoarding && (
         <div>
