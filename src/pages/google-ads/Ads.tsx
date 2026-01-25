@@ -1,35 +1,27 @@
-import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
-import { useGoogleAdsAccount, useGoogleAdsAds } from '../../hooks/useGoogleAdsData';
+import { useGoogleAdsAccount, useGoogleAdsAds, useGoogleAdsSync } from '../../hooks/useGoogleAdsData';
 import GoogleAdsStatusBadge from '../../components/google-ads/GoogleAdsStatusBadge';
 import GoogleAdsEmptyState from '../../components/google-ads/GoogleAdsEmptyState';
-import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
-import type { ZohoFilterData } from '../../components/filters/FilterSlidebar';
-import { countActiveZohoFilters, matchesZohoFilters } from '../../utils/zohoFilters';
+import GoogleAdsSyncIndicator from '../../components/google-ads/GoogleAdsSyncIndicator';
 
 export default function GoogleAdsAds() {
   const navigate = useNavigate();
   const { data: profile } = useProfile();
   const { account } = useGoogleAdsAccount(profile?.id || '');
-  const { ads, loading } = useGoogleAdsAds(account?.id || '');
+  const { ads, loading, refresh } = useGoogleAdsAds(account?.id || '');
+  const { syncing, syncAll } = useGoogleAdsSync(account?.id || '');
 
-  const [showZohoFilters, setShowZohoFilters] = useState(false);
-  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData>({ fieldFilters: [] });
-  const [activeZohoFiltersCount, setActiveZohoFiltersCount] = useState(0);
-
-  const handleApplyZohoFilters = (filters: ZohoFilterData) => {
-    setZohoFilters(filters);
-    setActiveZohoFiltersCount(countActiveZohoFilters(filters));
-    setShowZohoFilters(false);
+  const handleSync = async () => {
+    if (account?.id) {
+      await syncAll();
+      await refresh();
+    }
   };
 
-  const handleClearZohoFilters = () => {
-    setZohoFilters({ fieldFilters: [] });
-    setActiveZohoFiltersCount(0);
-  };
 
-  const filteredAds = ads.filter((ad) => matchesZohoFilters(ad, zohoFilters));
+  // const filteredAds = ads.filter((ad) => matchesZohoFilters(ad, zohoFilters));
+  const filteredAds = ads;
 
   return (
     <div className="mx-auto w-full max-w-7xl">
@@ -43,44 +35,18 @@ export default function GoogleAdsAds() {
         </div>
       </div>
 
+      <div className="mb-6">
+        <GoogleAdsSyncIndicator
+          lastSyncedAt={null}
+          onSync={handleSync}
+          syncing={syncing}
+        />
+      </div>
+
       <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
-        <div className="flex items-center justify-between mb-6">
-          <button
-            type="button"
-            onClick={() => setShowZohoFilters(true)}
-            className="inline-flex items-center px-4 py-2 bg-background-secondary border rounded-lg shadow-sm hover:bg-background-secondary/80 transition-colors"
-          >
-            <i className="fas fa-filter mr-2 text-neutral-700"></i>
-            <span className="text-sm font-medium text-neutral-900">Filters</span>
-            {activeZohoFiltersCount > 0 && (
-              <span className="ml-2 text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
-                {activeZohoFiltersCount}
-              </span>
-            )}
-          </button>
 
-          {activeZohoFiltersCount > 0 && (
-            <button
-              type="button"
-              onClick={handleClearZohoFilters}
-              className="text-sm text-neutral-600 hover:text-neutral-900"
-            >
-              Clear filters
-            </button>
-          )}
-        </div>
 
-        {showZohoFilters && profile && (
-          <ZohoStyleFilterPanel
-            entityType="google_ads_ads"
-            userRole={profile.role}
-            userId={profile.id}
-            onApplyFilters={handleApplyZohoFilters}
-            onClearFilters={handleClearZohoFilters}
-            activeFilterCount={activeZohoFiltersCount}
-            onClose={() => setShowZohoFilters(false)}
-          />
-        )}
+
 
         {loading ? (
           <div className="flex items-center justify-center py-12">
@@ -89,8 +55,10 @@ export default function GoogleAdsAds() {
         ) : filteredAds.length === 0 ? (
           <GoogleAdsEmptyState
             icon="fas fa-ad"
-            title={ads.length === 0 ? "No Ads Found" : "No Matching Ads"}
-            description={ads.length === 0 ? "Sync your data to see ads." : "Try adjusting your filters."}
+            title="No Ads Found"
+            description="Sync your data to see ads."
+            actionLabel="Sync Now"
+            onAction={handleSync}
           />
         ) : (
           <div className="space-y-4">

@@ -5,9 +5,7 @@ import { useGoogleAdsAccount, useGoogleAdsBiddingStrategies, useGoogleAdsSync } 
 import { GoogleAdsManagementService } from '../../services/GoogleAdsManagementService';
 import GoogleAdsEmptyState from '../../components/google-ads/GoogleAdsEmptyState';
 import GoogleAdsSyncIndicator from '../../components/google-ads/GoogleAdsSyncIndicator';
-import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
-import type { ZohoFilterData } from '../../components/filters/FilterSlidebar';
-import { countActiveZohoFilters, matchesZohoFilters } from '../../utils/zohoFilters';
+
 
 type SortField = 'biddingStrategyType' | 'campaignCount' | 'totalBudgetMicros' | 'totalImpressions' | 'totalClicks' | 'totalCostMicros' | 'totalConversions' | 'avgCtr';
 
@@ -58,10 +56,7 @@ export default function GoogleAdsBiddingStrategies() {
   const { biddingStrategies, loading, refresh } = useGoogleAdsBiddingStrategies(account?.id || '');
   const { syncing, syncAll } = useGoogleAdsSync(account?.id || '');
 
-  // Filter state
-  const [showZohoFilters, setShowZohoFilters] = useState(false);
-  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData>({ fieldFilters: [] });
-  const [activeZohoFiltersCount, setActiveZohoFiltersCount] = useState(0);
+
 
   // Sorting state
   const [sortField, setSortField] = useState<SortField>('campaignCount');
@@ -77,16 +72,7 @@ export default function GoogleAdsBiddingStrategies() {
     }
   };
 
-  const handleApplyZohoFilters = (filters: ZohoFilterData) => {
-    setZohoFilters(filters);
-    setActiveZohoFiltersCount(countActiveZohoFilters(filters));
-    setShowZohoFilters(false);
-  };
 
-  const handleClearZohoFilters = () => {
-    setZohoFilters({ fieldFilters: [] });
-    setActiveZohoFiltersCount(0);
-  };
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -119,7 +105,7 @@ export default function GoogleAdsBiddingStrategies() {
   };
 
   // Filter and sort bidding strategies
-  const filteredStrategies = biddingStrategies.filter((strategy) => matchesZohoFilters(strategy, zohoFilters));
+  const filteredStrategies = biddingStrategies;
 
   const sortedStrategies = useMemo(() => {
     const copy = [...filteredStrategies];
@@ -185,44 +171,9 @@ export default function GoogleAdsBiddingStrategies() {
         />
       </div>
 
-      {/* Filters */}
-      <div className="flex items-center justify-between mb-6">
-        <button
-          type="button"
-          onClick={() => setShowZohoFilters(true)}
-          className="inline-flex items-center px-4 py-2 bg-background-secondary border rounded-lg shadow-sm hover:bg-background-secondary/80 transition-colors"
-        >
-          <i className="fas fa-filter mr-2 text-neutral-700"></i>
-          <span className="text-sm font-medium text-neutral-900">Filters</span>
-          {activeZohoFiltersCount > 0 && (
-            <span className="ml-2 text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
-              {activeZohoFiltersCount}
-            </span>
-          )}
-        </button>
 
-        {activeZohoFiltersCount > 0 && (
-          <button
-            type="button"
-            onClick={handleClearZohoFilters}
-            className="text-sm text-neutral-600 hover:text-neutral-900"
-          >
-            Clear filters
-          </button>
-        )}
-      </div>
 
-      {showZohoFilters && profile && (
-        <ZohoStyleFilterPanel
-          entityType="google_ads_bidding_strategies"
-          userRole={profile.role}
-          userId={profile.id}
-          onApplyFilters={handleApplyZohoFilters}
-          onClearFilters={handleClearZohoFilters}
-          activeFilterCount={activeZohoFiltersCount}
-          onClose={() => setShowZohoFilters(false)}
-        />
-      )}
+
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-6 gap-4 mb-6">
@@ -388,13 +339,12 @@ export default function GoogleAdsBiddingStrategies() {
                                         {campaign.campaignName}
                                       </span>
                                       <span
-                                        className={`text-xs px-2 py-0.5 rounded-full ${
-                                          campaign.status === 'ENABLED'
-                                            ? 'bg-success/10 text-success'
-                                            : campaign.status === 'PAUSED'
+                                        className={`text-xs px-2 py-0.5 rounded-full ${campaign.status === 'ENABLED'
+                                          ? 'bg-success/10 text-success'
+                                          : campaign.status === 'PAUSED'
                                             ? 'bg-warning/10 text-warning'
                                             : 'bg-neutral-100 text-neutral-600'
-                                        }`}
+                                          }`}
                                       >
                                         {campaign.status === 'ENABLED' ? 'Active' : campaign.status === 'PAUSED' ? 'Paused' : campaign.status}
                                       </span>

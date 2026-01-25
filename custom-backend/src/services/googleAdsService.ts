@@ -889,4 +889,38 @@ export class GoogleAdsAPI {
     const data = await response.json();
     return (data as { results?: unknown[] }).results || [];
   }
+
+  static async refreshAccessToken(refreshToken: string): Promise<{ access_token: string; expires_in: number }> {
+    console.log('🔄 Backend: Refreshing Google Ads access token...');
+    
+    const clientId = process.env.VITE_GOOGLE_ADS_CLIENT_ID || process.env.GOOGLE_ADS_CLIENT_ID || '';
+    const clientSecret = process.env.VITE_GOOGLE_ADS_CLIENT_SECRET || process.env.GOOGLE_ADS_CLIENT_SECRET || '';
+
+    if (!clientId || !clientSecret) {
+      throw new Error('Google Ads Client ID or Secret is missing in environment variables');
+    }
+
+    const params = new URLSearchParams({
+      client_id: clientId,
+      client_secret: clientSecret,
+      refresh_token: refreshToken,
+      grant_type: 'refresh_token',
+    });
+
+    const response = await fetch('https://oauth2.googleapis.com/token', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+      body: params,
+    });
+
+    if (!response.ok) {
+      const errorText = await response.text();
+      console.error('❌ Backend: Failed to refresh token:', errorText);
+      throw new Error(`Failed to refresh token: ${response.status} - ${errorText}`);
+    }
+
+    const data = await response.json();
+    console.log('✅ Backend: Successfully refreshed access token');
+    return data as { access_token: string; expires_in: number };
+  }
 }

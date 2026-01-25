@@ -1,12 +1,21 @@
 import { useProfile } from '../../hooks/useProfile';
-import { useGoogleAdsAccount, useGoogleAdsConversions } from '../../hooks/useGoogleAdsData';
+import { useGoogleAdsAccount, useGoogleAdsConversions, useGoogleAdsSync } from '../../hooks/useGoogleAdsData';
 import GoogleAdsStatusBadge from '../../components/google-ads/GoogleAdsStatusBadge';
 import GoogleAdsEmptyState from '../../components/google-ads/GoogleAdsEmptyState';
+import GoogleAdsSyncIndicator from '../../components/google-ads/GoogleAdsSyncIndicator';
 
 export default function GoogleAdsConversions() {
   const { data: profile } = useProfile();
   const { account } = useGoogleAdsAccount(profile?.id || '');
-  const { conversions, loading } = useGoogleAdsConversions(account?.id || '');
+  const { conversions, loading, refresh } = useGoogleAdsConversions(account?.id || '');
+  const { syncing, syncAll } = useGoogleAdsSync(account?.id || '');
+
+  const handleSync = async () => {
+    if (account?.id) {
+      await syncAll();
+      await refresh();
+    }
+  };
 
   return (
     <div className="mx-auto w-full max-w-7xl">
@@ -20,13 +29,27 @@ export default function GoogleAdsConversions() {
         </div>
       </div>
 
+      <div className="mb-6">
+        <GoogleAdsSyncIndicator
+          lastSyncedAt={null}
+          onSync={handleSync}
+          syncing={syncing}
+        />
+      </div>
+
       <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
         {loading ? (
           <div className="flex items-center justify-center py-12">
             <i className="fas fa-spinner fa-spin text-2xl text-primary"></i>
           </div>
         ) : conversions.length === 0 ? (
-          <GoogleAdsEmptyState icon="fas fa-trophy" title="No Conversions Found" description="Sync your data to see conversion actions." />
+          <GoogleAdsEmptyState
+            icon="fas fa-trophy"
+            title="No Conversions Found"
+            description="Sync your data to see conversion actions."
+            actionLabel="Sync Now"
+            onAction={handleSync}
+          />
         ) : (
           <div className="overflow-x-auto">
             <table className="min-w-full">

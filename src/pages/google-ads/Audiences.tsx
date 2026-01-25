@@ -5,9 +5,7 @@ import { GoogleAdsManagementService } from '../../services/GoogleAdsManagementSe
 import GoogleAdsEmptyState from '../../components/google-ads/GoogleAdsEmptyState';
 import GoogleAdsSyncIndicator from '../../components/google-ads/GoogleAdsSyncIndicator';
 import GoogleAdsStatusBadge from '../../components/google-ads/GoogleAdsStatusBadge';
-import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
-import type { ZohoFilterData } from '../../components/filters/FilterSlidebar';
-import { countActiveZohoFilters, matchesZohoFilters } from '../../utils/zohoFilters';
+
 import type { GoogleAdsAudience } from '../../types/google-ads';
 
 type SortField = 'audienceName' | 'audienceType' | 'size' | 'status';
@@ -57,9 +55,7 @@ export default function GoogleAdsAudiences() {
   const [loading, setLoading] = useState(true);
 
   // Filter state
-  const [showZohoFilters, setShowZohoFilters] = useState(false);
-  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData>({ fieldFilters: [] });
-  const [activeZohoFiltersCount, setActiveZohoFiltersCount] = useState(0);
+
 
   // Sorting state
   const [sortField, setSortField] = useState<SortField>('audienceName');
@@ -76,10 +72,10 @@ export default function GoogleAdsAudiences() {
       // For now, we'll create audience data based on campaign targeting
       // In a full implementation, this would call a dedicated audiences API endpoint
       const campaigns = await GoogleAdsManagementService.getCampaigns(account.id);
-      
+
       // Create audience segments based on campaign types and targeting
       const audienceMap = new Map<string, GoogleAdsAudience>();
-      
+
       // Add audience types based on campaign types
       const audienceTypes = [
         { type: 'REMARKETING', name: 'Website Visitors', description: 'Users who visited your website' },
@@ -88,7 +84,7 @@ export default function GoogleAdsAudiences() {
         { type: 'CUSTOM_INTENT', name: 'Custom Intent Audience', description: 'Users based on search behavior' },
         { type: 'AFFINITY', name: 'Affinity Audience', description: 'Users based on interests' },
       ];
-      
+
       // Generate audience data based on campaigns
       for (const campaign of campaigns) {
         if (campaign.status === 'ENABLED') {
@@ -123,7 +119,7 @@ export default function GoogleAdsAudiences() {
           }
         }
       }
-      
+
       setAudiences(Array.from(audienceMap.values()));
     } catch (err) {
       console.error('Error fetching audiences:', err);
@@ -143,16 +139,7 @@ export default function GoogleAdsAudiences() {
     }
   };
 
-  const handleApplyZohoFilters = (filters: ZohoFilterData) => {
-    setZohoFilters(filters);
-    setActiveZohoFiltersCount(countActiveZohoFilters(filters));
-    setShowZohoFilters(false);
-  };
 
-  const handleClearZohoFilters = () => {
-    setZohoFilters({ fieldFilters: [] });
-    setActiveZohoFiltersCount(0);
-  };
 
   const handleSort = (field: SortField) => {
     if (sortField === field) {
@@ -173,7 +160,7 @@ export default function GoogleAdsAudiences() {
   };
 
   // Filter and sort audiences
-  const filteredAudiences = audiences.filter((audience) => matchesZohoFilters(audience, zohoFilters));
+  const filteredAudiences = audiences;
 
   const sortedAudiences = useMemo(() => {
     const copy = [...filteredAudiences];
@@ -229,44 +216,9 @@ export default function GoogleAdsAudiences() {
         />
       </div>
 
-      {/* Filters */}
-      <div className="flex items-center justify-between mb-6">
-        <button
-          type="button"
-          onClick={() => setShowZohoFilters(true)}
-          className="inline-flex items-center px-4 py-2 bg-background-secondary border rounded-lg shadow-sm hover:bg-background-secondary/80 transition-colors"
-        >
-          <i className="fas fa-filter mr-2 text-neutral-700"></i>
-          <span className="text-sm font-medium text-neutral-900">Filters</span>
-          {activeZohoFiltersCount > 0 && (
-            <span className="ml-2 text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
-              {activeZohoFiltersCount}
-            </span>
-          )}
-        </button>
 
-        {activeZohoFiltersCount > 0 && (
-          <button
-            type="button"
-            onClick={handleClearZohoFilters}
-            className="text-sm text-neutral-600 hover:text-neutral-900"
-          >
-            Clear filters
-          </button>
-        )}
-      </div>
 
-      {showZohoFilters && profile && (
-        <ZohoStyleFilterPanel
-          entityType="google_ads_audiences"
-          userRole={profile.role}
-          userId={profile.id}
-          onApplyFilters={handleApplyZohoFilters}
-          onClearFilters={handleClearZohoFilters}
-          activeFilterCount={activeZohoFiltersCount}
-          onClose={() => setShowZohoFilters(false)}
-        />
-      )}
+
 
       {/* Summary Cards */}
       <div className="grid grid-cols-1 md:grid-cols-3 gap-4 mb-6">
@@ -338,7 +290,15 @@ export default function GoogleAdsAudiences() {
                 {sortedAudiences.map((audience) => (
                   <tr
                     key={audience.audienceId}
-                    className="hover:bg-neutral-50 transition-colors"
+                    className="hover:bg-neutral-50 transition-colors cursor-pointer"
+                    onClick={() => {
+                      // For now we don't have a details page for audiences, so we can just log or show a toast
+                      // But to make it "clickable" visually, we add the class. 
+                      // If user wants navigation, we would need to know the route.
+                      // Assuming the user just wants the visual feedback and potentially future navigation.
+                      // Let's add a placeholder navigation or alert for now if no specific route exists.
+                      window.open(`https://ads.google.com/aw/audiences`, '_blank');
+                    }}
                   >
                     <td className="px-6 py-4">
                       <div className="flex items-center">

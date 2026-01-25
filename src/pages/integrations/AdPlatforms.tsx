@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
 import { supabase } from '../../../supabase/lib/supabase';
 import { googleAdsAPI } from '../../lib/google-ads-api';
+import { GoogleAdsManagementService } from '../../services/GoogleAdsManagementService';
 import { metaAdsAPI } from '../../lib/meta-ads-api';
 import { linkedinAdsAPI } from '../../lib/linkedin-ads-api';
 import { xAdsAPI } from '../../lib/x-ads-api';
@@ -57,6 +58,12 @@ export default function AdPlatforms() {
   const [showNoBrokerModal, setShowNoBrokerModal] = useState(false);
   const [showMagicBricksModal, setShowMagicBricksModal] = useState(false);
   const [editingHousingConfig, setEditingHousingConfig] = useState<HousingConfig | null>(null);
+  const [lastSyncResult, setLastSyncResult] = useState<{
+    accountName: string;
+    data: any;
+    timestamp: Date;
+  } | null>(null);
+  const [showSyncJson, setShowSyncJson] = useState(false);
 
   // Load ad accounts and housing configs
   useEffect(() => {
@@ -147,58 +154,77 @@ export default function AdPlatforms() {
       // Show loading
       Swal.fire({
         title: 'Syncing...',
-        text: `Fetching leads from ${account.platform === 'google_ads' ? 'Google Ads' : 'Meta Ads'} account`,
+        text: `Fetching data from ${account.platform === 'google_ads' ? 'Google Ads' : 'Meta Ads'} account`,
         allowOutsideClick: false,
         didOpen: () => {
           Swal.showLoading();
         },
       });
 
-      // Get access token from database
-      const { data: accountData, error: fetchError } = await supabase
-        .from('ad_accounts')
-        .select('access_token, refresh_token')
-        .eq('id', account.id)
-        .single();
+      let result;
 
-      if (fetchError || !accountData?.access_token) {
-        throw new Error('Access token not found. Please reconnect the account.');
+      if (account.platform === 'google_ads') {
+        // Use Management Service for Google Ads (Full Data Sync)
+        result = await GoogleAdsManagementService.syncAllData(account.id);
+
+        // Update last sync time
+        // Note: syncAllData backend update usually handles this, but we can do it here too just in case or rely on reloading.
+        // Actually the backend syncAllData updates the ad_account last_sync_at.
+      } else {
+        // Existing Lead Sync logic for Meta
+        // Get access token from database
+        const { data: accountData, error: fetchError } = await supabase
+          .from('ad_accounts')
+          .select('access_token, refresh_token')
+          .eq('id', account.id)
+          .single();
+
+        if (fetchError || !accountData?.access_token) {
+          throw new Error('Access token not found. Please reconnect the account.');
+        }
+
+        const endpoint = `${API_BASE_URL}/api/facebook-leadads/fetch-leads`;
+
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            accessToken: accountData.access_token,
+            accountId: account.account_id,
+            userId: user?.id
+          }),
+        });
+
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.error || 'Failed to sync account');
+        }
+
+        result = await response.json();
+
+        // Update last sync time manually for leads sync
+        await supabase
+          .from('ad_accounts')
+          .update({ last_sync_at: new Date().toISOString() })
+          .eq('id', account.id);
       }
 
-      // Call backend to sync leads
-      const endpoint = account.platform === 'google_ads'
-        ? `${API_BASE_URL}/api/google-ads/fetch-leads`
-        : `${API_BASE_URL}/api/facebook-leadads/fetch-leads`;
-
-      const response = await fetch(endpoint, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: JSON.stringify({
-          accessToken: accountData.access_token,
-          accountId: account.account_id,
-          customerId: account.account_id, // For Google Ads
-          userId: user?.id
-        }),
+      setLastSyncResult({
+        accountName: account.account_name,
+        data: result,
+        timestamp: new Date()
       });
+      setShowSyncJson(true);
 
-      if (!response.ok) {
-        const error = await response.json();
-        throw new Error(error.error || 'Failed to sync account');
-      }
-
-      const result = await response.json();
-
-      // Update last sync time
-      await supabase
-        .from('ad_accounts')
-        .update({ last_sync_at: new Date().toISOString() })
-        .eq('id', account.id);
+      const count = account.platform === 'google_ads'
+        ? (result as any).recordsSynced
+        : (result as any).count;
 
       await Swal.fire({
         title: 'Sync Complete!',
-        text: `Successfully synced ${result.count || 0} leads from ${account.account_name}`,
+        text: `Successfully synced ${count || 0} records from ${account.account_name}`,
         icon: 'success',
         confirmButtonColor: '#2d65bc',
       });
@@ -206,6 +232,12 @@ export default function AdPlatforms() {
       loadAdAccounts();
     } catch (err) {
       console.error('Error syncing account:', err);
+
+      // Also show error in the JSON visualizer if possible, or just the alert
+      // User specifically wanted payload which implies success or error response details?
+      // If error is thrown, we might catch it here.
+      // If we have an error object with response data, we could setLastSyncResult.
+
       await Swal.fire({
         title: 'Sync Failed',
         text: err instanceof Error ? err.message : 'Failed to sync account',
@@ -892,6 +924,46 @@ export default function AdPlatforms() {
               </table>
             </div>
           </div>
+        </div>
+      )}
+
+      {/* Sync Result Section */}
+      {lastSyncResult && (
+        <div className="mb-8 bg-white border border-neutral-200 rounded-lg shadow-sm overflow-hidden">
+          <div className="px-6 py-4 flex items-center justify-between bg-neutral-50 border-b border-neutral-200">
+            <div>
+              <h3 className="text-lg font-semibold text-neutral-900">
+                Last Sync Result: {lastSyncResult.accountName}
+              </h3>
+              <p className="text-sm text-neutral-500">
+                {lastSyncResult.timestamp.toLocaleTimeString()}
+              </p>
+            </div>
+            <button
+              onClick={() => setShowSyncJson(!showSyncJson)}
+              className="flex items-center text-sm font-medium text-primary hover:text-primary-dark transition-colors"
+            >
+              {showSyncJson ? (
+                <>
+                  <i className="fas fa-chevron-up mr-2"></i>
+                  Hide JSON
+                </>
+              ) : (
+                <>
+                  <i className="fas fa-chevron-down mr-2"></i>
+                  Show JSON
+                </>
+              )}
+            </button>
+          </div>
+
+          {showSyncJson && (
+            <div className="p-6 bg-neutral-900 overflow-x-auto">
+              <pre className="text-xs text-green-400 font-mono leading-relaxed">
+                {JSON.stringify(lastSyncResult.data, null, 2)}
+              </pre>
+            </div>
+          )}
         </div>
       )}
 

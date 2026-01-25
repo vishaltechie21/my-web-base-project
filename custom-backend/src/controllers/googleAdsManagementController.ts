@@ -258,29 +258,73 @@ export class GoogleAdsManagementController {
 
       try {
         // Refresh access token if needed
-        const accessToken = adAccount.access_token; // TODO: Implement token refresh logic
+        let accessToken = adAccount.access_token;
+        const refreshToken = adAccount.refresh_token;
+
+        if (refreshToken) {
+          const now = new Date();
+          const expiresAt = adAccount.token_expires_at ? new Date(adAccount.token_expires_at) : null;
+          
+          // Refresh if expired or expires in less than 5 minutes, or if no expiry date is set
+          if (!expiresAt || now.getTime() + 5 * 60 * 1000 >= expiresAt.getTime()) {
+            console.log('🔄 Backend: Token expired or expiring soon, refreshing...');
+            try {
+              const tokenData = await GoogleAdsAPI.refreshAccessToken(refreshToken);
+              accessToken = tokenData.access_token;
+              
+              // Update DB with new token
+              const { error: updateError } = await supabase
+                .from('ad_accounts')
+                .update({
+                  access_token: accessToken,
+                  token_expires_at: new Date(Date.now() + tokenData.expires_in * 1000).toISOString()
+                })
+                .eq('id', adAccountId);
+
+              if (updateError) {
+                console.error('❌ Backend: Failed to update token in database:', updateError);
+              } else {
+                console.log('✅ Backend: Token refreshed and database updated successfully');
+              }
+            } catch (refreshError) {
+              console.error('❌ Backend: Failed to refresh token:', refreshError);
+              // If refresh fails, we'll try with the existing token, but it will likely fail
+              // Log error to sync history
+              if (syncRecord) {
+                await supabase
+                  .from('google_ads_sync_history')
+                  .update({
+                    error_message: `Token refresh failed: ${refreshError instanceof Error ? refreshError.message : 'Unknown error'}`
+                  })
+                  .eq('id', syncRecord.id);
+              }
+            }
+          }
+        } else {
+          console.warn('⚠️ Backend: No refresh token found for account. Token refresh skipped.');
+        }
 
         const customerId = adAccount.account_id;
 
         // Sync campaigns
         const campaigns = await GoogleAdsAPI.getCampaignsWithMetrics(accessToken, customerId);
-        await this.saveCampaigns(adAccountId, campaigns);
+        await GoogleAdsManagementController.saveCampaigns(adAccountId, campaigns);
 
         // Sync ad groups
         const adGroups = await GoogleAdsAPI.getAdGroups(accessToken, customerId);
-        await this.saveAdGroups(adAccountId, adGroups);
+        await GoogleAdsManagementController.saveAdGroups(adAccountId, adGroups);
 
         // Sync keywords
         const keywords = await GoogleAdsAPI.getKeywordsWithMetrics(accessToken, customerId);
-        await this.saveKeywords(adAccountId, keywords);
+        await GoogleAdsManagementController.saveKeywords(adAccountId, keywords);
 
         // Sync ads
         const ads = await GoogleAdsAPI.getAds(accessToken, customerId);
-        await this.saveAds(adAccountId, ads);
+        await GoogleAdsManagementController.saveAds(adAccountId, ads);
 
         // Sync conversions
         const conversions = await GoogleAdsAPI.getConversionActionsWithMetrics(accessToken, customerId);
-        await this.saveConversions(adAccountId, conversions);
+        await GoogleAdsManagementController.saveConversions(adAccountId, conversions);
 
         const totalRecords = campaigns.length + adGroups.length + keywords.length + ads.length + conversions.length;
 
