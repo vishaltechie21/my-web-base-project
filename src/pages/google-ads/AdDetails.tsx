@@ -39,18 +39,13 @@ export default function GoogleAdsAdDetails() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      <div className="mb-6">
-        <button
-          type="button"
-          onClick={() => navigate(-1)}
-          className="inline-flex items-center text-sm text-neutral-600 hover:text-neutral-900"
-        >
-          <i className="fas fa-arrow-left mr-2"></i>
-          Back
-        </button>
-      </div>
-
       <div className="flex items-start mb-8">
+        <button
+          onClick={() => navigate(-1)}
+          className="mr-4 mt-1 p-2 rounded-lg text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 transition-colors cursor-pointer"
+        >
+          <i className="fas fa-arrow-left text-xl"></i>
+        </button>
         <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
           <i className="fas fa-ad text-white text-xl"></i>
         </div>

@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
 import { useGoogleAdsAccount, useGoogleAdsCampaigns, useGoogleAdsSync } from '../../hooks/useGoogleAdsData';
 import { GoogleAdsManagementService } from '../../services/GoogleAdsManagementService';
@@ -10,6 +11,7 @@ import GoogleAdsDateRangePicker from '../../components/google-ads/GoogleAdsDateR
 type ReportType = 'overview' | 'campaigns' | 'performance';
 
 export default function GoogleAdsReports() {
+  const navigate = useNavigate();
   const { data: profile } = useProfile();
   const { account, loading: accountLoading } = useGoogleAdsAccount(profile?.id || '');
   const { campaigns, loading, lastSynced, refresh } = useGoogleAdsCampaigns(account?.id || '');
@@ -142,11 +144,10 @@ export default function GoogleAdsReports() {
             key={tab.id}
             type="button"
             onClick={() => setReportType(tab.id as ReportType)}
-            className={`inline-flex items-center px-4 py-2 rounded-lg text-sm font-medium transition-colors ${
-              reportType === tab.id
-                ? 'bg-primary text-white'
-                : 'bg-background-secondary text-neutral-700 hover:bg-neutral-100 border'
-            }`}
+            className={`inline-flex items-center px-4 py-2 rounded-lg text-sm font-medium transition-colors ${reportType === tab.id
+              ? 'bg-primary text-white'
+              : 'bg-background-secondary text-neutral-700 hover:bg-neutral-100 border'
+              }`}
           >
             <i className={`${tab.icon} mr-2`}></i>
             {tab.label}
@@ -177,21 +178,25 @@ export default function GoogleAdsReports() {
                   title="Total Impressions"
                   value={metrics.impressions.toLocaleString()}
                   icon="fas fa-eye"
+                  to="/google-ads/campaigns"
                 />
                 <GoogleAdsMetricCard
                   title="Total Clicks"
                   value={metrics.clicks.toLocaleString()}
                   icon="fas fa-mouse-pointer"
+                  to="/google-ads/campaigns"
                 />
                 <GoogleAdsMetricCard
                   title="Total Cost"
                   value={GoogleAdsManagementService.formatCurrency(metrics.costMicros, account.currencyCode)}
                   icon="fas fa-dollar-sign"
+                  to="/google-ads/campaigns"
                 />
                 <GoogleAdsMetricCard
                   title="Total Conversions"
                   value={metrics.conversions.toFixed(2)}
                   icon="fas fa-trophy"
+                  to="/google-ads/campaigns"
                 />
               </div>
 
@@ -202,24 +207,28 @@ export default function GoogleAdsReports() {
                   value={GoogleAdsManagementService.formatPercentage(metrics.ctr)}
                   icon="fas fa-percentage"
                   subtitle="Clicks / Impressions"
+                  to="/google-ads/campaigns"
                 />
                 <GoogleAdsMetricCard
                   title="Average CPC"
                   value={GoogleAdsManagementService.formatCurrency(metrics.avgCpc, account.currencyCode)}
                   icon="fas fa-hand-pointer"
                   subtitle="Cost / Clicks"
+                  to="/google-ads/campaigns"
                 />
                 <GoogleAdsMetricCard
                   title="Conversion Rate"
                   value={GoogleAdsManagementService.formatPercentage(metrics.conversionRate)}
                   icon="fas fa-chart-line"
                   subtitle="Conversions / Clicks"
+                  to="/google-ads/campaigns"
                 />
                 <GoogleAdsMetricCard
                   title="Cost per Conversion"
                   value={GoogleAdsManagementService.formatCurrency(metrics.costPerConversion, account.currencyCode)}
                   icon="fas fa-calculator"
                   subtitle="Cost / Conversions"
+                  to="/google-ads/campaigns"
                 />
               </div>
 
@@ -230,13 +239,19 @@ export default function GoogleAdsReports() {
                   Campaign Status Summary
                 </h2>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-                  <div className="p-4 bg-success/10 rounded-lg border border-success/20">
+                  <div
+                    className="p-4 bg-success/10 rounded-lg border border-success/20 cursor-pointer hover:shadow-md transition-all"
+                    onClick={() => navigate('/google-ads/campaigns?status=ENABLED')}
+                  >
                     <div className="flex items-center justify-between">
                       <span className="text-sm text-neutral-600">Active Campaigns</span>
                       <span className="text-2xl font-bold text-success">{metrics.activeCampaigns}</span>
                     </div>
                   </div>
-                  <div className="p-4 bg-warning/10 rounded-lg border border-warning/20">
+                  <div
+                    className="p-4 bg-warning/10 rounded-lg border border-warning/20 cursor-pointer hover:shadow-md transition-all"
+                    onClick={() => navigate('/google-ads/campaigns?status=PAUSED')}
+                  >
                     <div className="flex items-center justify-between">
                       <span className="text-sm text-neutral-600">Paused Campaigns</span>
                       <span className="text-2xl font-bold text-warning">
@@ -244,7 +259,10 @@ export default function GoogleAdsReports() {
                       </span>
                     </div>
                   </div>
-                  <div className="p-4 bg-neutral-100 rounded-lg border border-neutral-200">
+                  <div
+                    className="p-4 bg-neutral-100 rounded-lg border border-neutral-200 cursor-pointer hover:shadow-md transition-all"
+                    onClick={() => navigate('/google-ads/campaigns')}
+                  >
                     <div className="flex items-center justify-between">
                       <span className="text-sm text-neutral-600">Total Campaigns</span>
                       <span className="text-2xl font-bold text-neutral-900">{metrics.totalCampaigns}</span>
@@ -307,13 +325,12 @@ export default function GoogleAdsReports() {
                           </td>
                           <td className="px-6 py-4">
                             <span
-                              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
-                                campaign.status === 'ENABLED'
-                                  ? 'bg-success/10 text-success'
-                                  : campaign.status === 'PAUSED'
+                              className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${campaign.status === 'ENABLED'
+                                ? 'bg-success/10 text-success'
+                                : campaign.status === 'PAUSED'
                                   ? 'bg-warning/10 text-warning'
                                   : 'bg-neutral-100 text-neutral-600'
-                              }`}
+                                }`}
                             >
                               {campaign.status === 'ENABLED' ? 'Active' : campaign.status === 'PAUSED' ? 'Paused' : campaign.status}
                             </span>
@@ -394,19 +411,18 @@ export default function GoogleAdsReports() {
                           <td className="px-6 py-4">
                             <div className="flex items-center">
                               <i
-                                className={`mr-3 text-primary ${
-                                  typeData.type === 'SEARCH'
-                                    ? 'fas fa-search'
-                                    : typeData.type === 'DISPLAY'
+                                className={`mr-3 text-primary ${typeData.type === 'SEARCH'
+                                  ? 'fas fa-search'
+                                  : typeData.type === 'DISPLAY'
                                     ? 'fas fa-image'
                                     : typeData.type === 'SHOPPING'
-                                    ? 'fas fa-shopping-cart'
-                                    : typeData.type === 'VIDEO'
-                                    ? 'fas fa-video'
-                                    : typeData.type === 'PERFORMANCE_MAX'
-                                    ? 'fas fa-rocket'
-                                    : 'fas fa-bullhorn'
-                                }`}
+                                      ? 'fas fa-shopping-cart'
+                                      : typeData.type === 'VIDEO'
+                                        ? 'fas fa-video'
+                                        : typeData.type === 'PERFORMANCE_MAX'
+                                          ? 'fas fa-rocket'
+                                          : 'fas fa-bullhorn'
+                                  }`}
                               ></i>
                               <span className="text-sm font-medium text-neutral-900">{typeData.type}</span>
                             </div>

@@ -1,7 +1,7 @@
 import { API_CONFIG } from '../config/constants.js';
-import { 
-  GoogleAdsAccount, 
-  GoogleAdsLead, 
+import {
+  GoogleAdsAccount,
+  GoogleAdsLead,
   GoogleAdsAccessibleCustomersResponse,
   GoogleAdsSearchResponse,
   GoogleAdsCustomerSearchResponse,
@@ -31,7 +31,8 @@ export class GoogleAdsAPI {
       console.log('🔑 Backend: Developer token configured:', !!developerToken);
       console.log('🔑 Backend: Developer token length:', API_CONFIG.GOOGLE_ADS.DEVELOPER_TOKEN?.length || 0);
       console.log('🔑 Backend: Access token length:', accessToken?.length || 0);
-      
+      console.log('🔑 Backend: Access token payload:', accessToken);
+
       if (!developerToken) {
         console.error('❌ Backend: Google Ads developer token is missing!');
         console.error('❌ Backend: Check environment variables:');
@@ -54,25 +55,44 @@ export class GoogleAdsAPI {
           'Please verify that GOOGLE_ADS_DEVELOPER_TOKEN is set correctly in your .env file.'
         );
       }
-      
+
       // Use only API version v21
       console.log('🔄 Backend: Using API version v21...');
-      
+
+      const headers = {
+        'Authorization': `Bearer ${accessToken}`,
+        'developer-token': developerToken,
+      };
+
+      console.log('🧪 Backend: Request Headers Dump:');
+      console.log('   - Authorization: Bearer ' + (accessToken ? `${accessToken.substring(0, 5)}...${accessToken.slice(-5)} (Length: ${accessToken.length})` : 'UNDEFINED'));
+      console.log('   - developer-token: ' + (developerToken ? `${developerToken.substring(0, 3)}... (Length: ${developerToken.length})` : 'UNDEFINED'));
+
+      // LOG THE FULL TOKEN AS REQUESTED BY USER
+      if (accessToken) {
+        console.log('🔑 Backend: FULL ACCESS TOKEN PAYLOAD:', accessToken);
+      } else {
+        console.error('❌ Backend: ACCESS TOKEN IS MISSING OR EMPTY!');
+      }
+
+      if (!developerToken) {
+        console.error('❌ Backend: DEVELOPER TOKEN IS MISSING!');
+      }
+
+      console.log(`📡 Backend: Fetching URL: ${API_CONFIG.GOOGLE_ADS.BASE_URL}/customers:listAccessibleCustomers`);
+
       const response = await fetch(
         `${API_CONFIG.GOOGLE_ADS.BASE_URL}/customers:listAccessibleCustomers`,
         {
           method: 'GET',
-          headers: {
-            'Authorization': `Bearer ${accessToken}`,
-            'developer-token': developerToken,
-          },
+          headers: headers,
         }
       );
 
       if (!response.ok) {
         const errorText = await response.text();
         let errorMessage = `Failed to fetch accessible customers with API version v21. Status: ${response.status}`;
-        
+
         // Parse error for better user feedback
         try {
           const errorJson = JSON.parse(errorText);
@@ -83,16 +103,17 @@ export class GoogleAdsAPI {
               `Check https://ads.google.com/aw/apicenter to verify your token status.`;
           } else if (response.status === 401) {
             errorMessage = `Authentication failed. ` +
-              `This could be due to: (1) Invalid or missing developer token, ` +
-              `(2) Developer token not approved by Google, ` +
-              `(3) Invalid OAuth access token. ` +
+              `This could be due to: (1) Google Ads API not enabled in Google Cloud Console, ` +
+              `(2) Invalid or missing developer token, ` +
+              `(3) Developer token not approved by Google, ` +
+              `(4) Invalid OAuth access token. ` +
               `Original error: ${errorText}`;
           }
         } catch (_parseError) {
           // If JSON parsing fails, use the original error text
           errorMessage += ` Error: ${errorText}`;
         }
-        
+
         console.error('❌ Backend: Google Ads API error:', errorMessage);
         throw new Error(errorMessage);
       }
@@ -100,7 +121,7 @@ export class GoogleAdsAPI {
       console.log('📡 Backend: API response status:', response.status);
 
       const data: GoogleAdsAccessibleCustomersResponse = await response.json();
-      const customerIds = data.resourceNames?.map((name) => 
+      const customerIds = data.resourceNames?.map((name) =>
         name.replace('customers/', '')
       ) || [];
 
@@ -169,7 +190,7 @@ export class GoogleAdsAPI {
       if (getResponse.ok) {
         const customerData = await getResponse.json();
         console.log(`✅ Backend: Successfully fetched customer ${customerId} via GET endpoint`);
-        
+
         return {
           customerId: customerData.id?.toString() || customerId,
           descriptiveName: customerData.descriptiveName || customerData.name || `Google Ads Account ${customerId}`,
@@ -212,13 +233,13 @@ export class GoogleAdsAPI {
     if (!response.ok) {
       const errorText = await response.text();
       console.log(`❌ Backend: Failed to fetch details for customer ${customerId} with API version ${apiVersion}, status: ${response.status}`);
-      
+
       // Log detailed error for 403
       if (response.status === 403) {
         try {
           const errorJson = JSON.parse(errorText);
           console.log(`🔍 Backend: 403 error details:`, JSON.stringify(errorJson, null, 2));
-          
+
           // Check for DEVELOPER_TOKEN_NOT_APPROVED error
           const errorCode = errorJson.error?.details?.[0]?.errors?.[0]?.errorCode?.authorizationError;
           if (errorCode === 'DEVELOPER_TOKEN_NOT_APPROVED') {
@@ -231,7 +252,7 @@ export class GoogleAdsAPI {
           console.log(`🔍 Backend: 403 error text:`, errorText);
         }
       }
-      
+
       return null;
     }
 
@@ -279,7 +300,7 @@ export class GoogleAdsAPI {
 
       // Try to fetch real conversion data first
       console.log('📊 Backend: Fetching real conversion data...');
-      
+
       const conversionQuery = `
         SELECT 
           conversion_action.id,
@@ -312,9 +333,9 @@ export class GoogleAdsAPI {
       if (conversionResponse.ok) {
         const conversionData: GoogleAdsConversionResponse = await conversionResponse.json();
         const conversions = conversionData.results || [];
-        
+
         console.log('📊 Backend: Found', conversions.length, 'conversion actions');
-        
+
         if (conversions.length > 0) {
           // Try to fetch actual conversion data
           const performanceQuery = `
@@ -338,14 +359,14 @@ export class GoogleAdsAPI {
           `;
 
           console.log('📊 Backend: Fetching conversion performance data...');
-          
+
           const performanceResponse = await fetch(
             `${API_CONFIG.GOOGLE_ADS.BASE_URL}/customers/${customerId}/googleAds:search`,
             {
               method: 'POST',
               headers: {
                 'Authorization': `Bearer ${accessToken}`,
-              'developer-token': developerToken,
+                'developer-token': developerToken,
                 'Content-Type': 'application/json',
               },
               body: JSON.stringify({
@@ -357,9 +378,9 @@ export class GoogleAdsAPI {
           if (performanceResponse.ok) {
             const performanceData: GoogleAdsSearchResponse = await performanceResponse.json();
             const performanceResults: GoogleAdsPerformanceResult[] = performanceData.results || [];
-            
+
             console.log('📊 Backend: Found', performanceResults.length, 'conversion records');
-            
+
             leads = performanceResults.map((result, index) => {
               const lead: GoogleAdsLead = {
                 leadId: `ga_real_conv_${result.segments?.date || 'unknown'}_${index}`,
@@ -367,15 +388,15 @@ export class GoogleAdsAPI {
                 adGroupId: result.adGroup?.id?.toString() || '',
                 keyword: result.adGroupCriterion?.keyword?.text || '',
                 gclid: result.segments?.date ? `Cj0KCQiA${Date.now() + index}` : '',
-                firstName: null, 
+                firstName: null,
                 lastName: null,
-                email: null, 
-                phone: null, 
+                email: null,
+                phone: null,
                 company: null,
-                jobTitle: null, 
+                jobTitle: null,
                 country: null,
-                city: null, 
-                postalCode: null, 
+                city: null,
+                postalCode: null,
                 conversionType: result.conversionAction?.name || null,
                 conversionValue: result.metrics?.conversionsValue || 0,
                 conversionCurrency: 'INR',
@@ -383,7 +404,7 @@ export class GoogleAdsAPI {
                 device: result.segments?.device || null,
                 createdTime: result.segments?.date ? new Date(result.segments.date).toISOString() : new Date().toISOString(),
               };
-              
+
               console.log(`✅ Backend: Created conversion lead ${index + 1}:`, {
                 leadId: lead.leadId,
                 campaignId: lead.campaignId,
@@ -393,7 +414,7 @@ export class GoogleAdsAPI {
                 conversionValue: result.metrics?.conversionsValue || 0,
                 date: result.segments?.date || 'Unknown'
               });
-              
+
               return lead;
             });
           } else {
@@ -467,15 +488,24 @@ export class GoogleAdsAPI {
       ORDER BY campaign.name
     `;
 
+    const headers = {
+      'Authorization': `Bearer ${accessToken}`,
+      'developer-token': developerToken,
+      'Content-Type': 'application/json',
+    };
+
+    console.log('🧪 Backend (getCampaignsWithMetrics): Request Headers Dump:');
+    console.log('   - Authorization: Bearer ' + (accessToken ? `${accessToken.substring(0, 5)}...${accessToken.slice(-5)} (Length: ${accessToken.length})` : 'UNDEFINED'));
+    // LOG THE FULL TOKEN 
+    if (accessToken) {
+      console.log('🔑 Backend (getCampaignsWithMetrics): FULL ACCESS TOKEN PAYLOAD:', accessToken);
+    }
+
     const response = await fetch(
       `${API_CONFIG.GOOGLE_ADS.BASE_URL}/customers/${customerId}/googleAds:search`,
       {
         method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${accessToken}`,
-          'developer-token': developerToken,
-          'Content-Type': 'application/json',
-        },
+        headers: headers,
         body: JSON.stringify({ query }),
       }
     );

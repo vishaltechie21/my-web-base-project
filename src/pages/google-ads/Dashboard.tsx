@@ -240,7 +240,8 @@ export default function GoogleAdsDashboard() {
                 {topCampaigns.map((campaign, index) => (
                   <tr
                     key={campaign.campaignId}
-                    className={`${index % 2 === 0 ? 'bg-background-secondary' : 'bg-neutral-50'} hover:bg-neutral-100 transition-colors`}
+                    className={`${index % 2 === 0 ? 'bg-background-secondary' : 'bg-neutral-50'} hover:bg-neutral-100 transition-colors cursor-pointer`}
+                    onClick={() => navigate(`/google-ads/campaigns/${campaign.campaignId}`)}
                   >
                     <td className="px-4 py-3 text-sm font-medium text-neutral-900">
                       {campaign.campaignName}
