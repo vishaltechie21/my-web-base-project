@@ -2,6 +2,7 @@
 // Handles integration with biometric attendance devices
 
 import { supabase } from '../config/database.js';
+import axios from 'axios';
 
 export interface BiometricDevice {
   id: string;
@@ -69,15 +70,15 @@ export class BiometricService {
   static async testConnection(device: BiometricDevice): Promise<BiometricConnectionTest> {
     try {
       if (device.device_type === 'api_based' && device.api_endpoint) {
-        const response = await fetch(`${device.api_endpoint}/health`, {
-          method: 'GET',
+        const response = await axios.get(`${device.api_endpoint}/health`, {
           headers: {
             'Authorization': device.api_key ? `Bearer ${device.api_key}` : '',
             'Content-Type': 'application/json'
-          }
+          },
+          validateStatus: () => true // Allow any status to be handled manually
         });
 
-        if (response.ok) {
+        if (response.status >= 200 && response.status < 300) {
           return {
             success: true,
             message: 'Connection successful'
@@ -85,11 +86,12 @@ export class BiometricService {
         } else {
           return {
             success: false,
-            message: `Connection failed: ${response.statusText}`
+            message: `Connection failed: ${response.statusText || response.status}`
           };
         }
       } else {
         // For physical devices, we assume connection is always available
+        // Note: Real implementation for ZKT/SOAP is in SoapBiometricService
         return {
           success: true,
           message: 'Device connection available'
@@ -117,19 +119,14 @@ export class BiometricService {
         if (startDate) url.searchParams.append('start_date', startDate);
         if (endDate) url.searchParams.append('end_date', endDate);
 
-        const response = await fetch(url.toString(), {
-          method: 'GET',
+        const response = await axios.get(url.toString(), {
           headers: {
             'Authorization': device.api_key ? `Bearer ${device.api_key}` : '',
             'Content-Type': 'application/json'
           }
         });
 
-        if (!response.ok) {
-          throw new Error(`API request failed: ${response.statusText}`);
-        }
-
-        const data = await response.json();
+        const data = response.data;
         return data.attendance || [];
       } else {
         // For other device types, return empty array (would need device-specific implementation)

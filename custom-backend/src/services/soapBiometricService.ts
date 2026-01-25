@@ -93,6 +93,46 @@ export class SoapBiometricService {
         }
     }
 
+    public static async testConnection(device: BiometricDevice): Promise<{ success: boolean; message: string }> {
+        try {
+            // Ensure URL is valid
+            let apiUrl = device.api_endpoint || '';
+            if (apiUrl && !apiUrl.startsWith('http://') && !apiUrl.startsWith('https://')) {
+                apiUrl = `http://${apiUrl}`;
+            }
+
+            if (!apiUrl) {
+                return { success: false, message: 'Device API URL is missing' };
+            }
+
+            // Try a simple GET first to check reachability (many SOAP endpoints return a wsdl or info on GET)
+            // If that fails, we try the SOAP request
+            try {
+                await axios.get(apiUrl, { timeout: 5000 });
+                return { success: true, message: 'Device reachable' };
+            } catch (e) {
+                // GET failed, try POST with minimal payload (SOAP)
+                console.log('GET probe failed, trying SOAP probe...');
+            }
+
+            // Try fetching logs for a very short interval (1 minute) to test auth/soap
+            const now = new Date();
+            const fromStr = this.formatDateForSoap(now);
+            const toStr = this.formatDateForSoap(now);
+            
+            await this.fetchSoapLogs(device, fromStr, toStr);
+            
+            return { success: true, message: 'Connection and authentication successful' };
+
+        } catch (error) {
+            console.error(`Test connection failed for device ${device.device_name}:`, error);
+            return { 
+                success: false, 
+                message: error instanceof Error ? error.message : 'Connection failed' 
+            };
+        }
+    }
+
     public static async forceSyncDevice(deviceId: string, fromDate: Date, toDate: Date): Promise<{ success: boolean; message: string; records: number; logs?: RawLog[]; requestXml?: string; responseXml?: string; processingReport?: ProcessingReportItem[] }> {
         try {
             const { data: device, error } = await supabase
@@ -279,7 +319,7 @@ export class SoapBiometricService {
                 console.log(`Fetching ${apiUrl} [${from} to ${to}] (Attempt ${attempt}/3)`);
                 const response = await axios.post(apiUrl, soapBody, {
                     headers: {
-                        'Content-Type': 'application/soap+xml; charset=utf-8'
+                        'Content-Type': 'application/soap+xml; charset=utf-8; action="http://tempuri.org/GetTransactionsLog"'
                     },
                     timeout: 45000 // 45s timeout
                 });
@@ -295,6 +335,18 @@ export class SoapBiometricService {
             }
         }
         throw new Error(`SOAP API Failed after 3 attempts: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
+    }
+
+    private static formatDateForSoap(date: Date): string {
+        // Format: YYYY-MM-DD HH:mm:ss
+        const pad = (n: number) => n.toString().padStart(2, '0');
+        const yyyy = date.getFullYear();
+        const MM = pad(date.getMonth() + 1);
+        const dd = pad(date.getDate());
+        const HH = pad(date.getHours());
+        const mm = pad(date.getMinutes());
+        const ss = pad(date.getSeconds());
+        return `${yyyy}-${MM}-${dd} ${HH}:${mm}:${ss}`;
     }
 
     /**
@@ -615,12 +667,4 @@ export class SoapBiometricService {
         });
     }
 
-    private static formatDateForSoap(date: Date): string {
-        const yyyy = date.getFullYear();
-        const MM = String(date.getMonth() + 1).padStart(2, '0');
-        const dd = String(date.getDate()).padStart(2, '0');
-        const HH = String(date.getHours()).padStart(2, '0');
-        const mm = String(date.getMinutes()).padStart(2, '0');
-        return `${yyyy}-${MM}-${dd} ${HH}:${mm}`;
-    }
 }

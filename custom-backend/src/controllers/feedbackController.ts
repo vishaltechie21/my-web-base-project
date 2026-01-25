@@ -1,0 +1,131 @@
+import { Request, Response } from 'express';
+import { FeedbackService } from '../services/feedbackService.js';
+import { supabase } from '../config/database.js';
+
+export class FeedbackController {
+  
+  static async createFeedback(req: Request, res: Response): Promise<void> {
+    try {
+      const userId = (req as any).userId;
+      
+      if (!userId) {
+        res.status(401).json({ error: 'Unauthorized' });
+        return;
+      }
+
+      // Fetch organization_id from user
+      const { data: user, error: userError } = await supabase
+        .from('users')
+        .select('organization_id')
+        .eq('id', userId)
+        .single();
+
+      if (userError || !user) {
+         res.status(401).json({ error: 'User not found' });
+         return;
+      }
+
+      const orgId = user.organization_id;
+
+      const feedback = await FeedbackService.createFeedback(userId, orgId, req.body);
+      res.status(201).json({ data: feedback, message: 'Feedback submitted successfully' });
+    } catch (error: any) {
+      console.error('Create Feedback Error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  }
+
+  static async getFeedbackList(req: Request, res: Response): Promise<void> {
+    try {
+      const userId = (req as any).userId;
+      const role = (req as any).userRole;
+
+      if (!userId) {
+        res.status(401).json({ error: 'Unauthorized' });
+        return;
+      }
+
+      // Fetch organization_id from user
+      const { data: user, error: userError } = await supabase
+        .from('users')
+        .select('organization_id')
+        .eq('id', userId)
+        .single();
+
+      if (userError || !user) {
+         res.status(401).json({ error: 'User not found' });
+         return;
+      }
+      
+      const orgId = user.organization_id;
+
+      const filters = {
+        status: req.query.status,
+        type: req.query.type,
+        priority: req.query.priority
+      };
+
+      const feedbackList = await FeedbackService.getFeedbackList(userId, orgId, role, filters);
+      res.status(200).json({ data: feedbackList });
+    } catch (error: any) {
+      console.error('Get Feedback List Error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  }
+
+  static async getFeedbackDetails(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      if (!id) {
+         res.status(400).json({ error: 'ID is required' });
+         return;
+      }
+      const data = await FeedbackService.getFeedbackDetails(id);
+      
+      res.status(200).json({ data });
+    } catch (error: any) {
+      console.error('Get Feedback Details Error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  }
+
+  static async sendMessage(req: Request, res: Response): Promise<void> {
+    try {
+      const userId = (req as any).userId;
+      if (!userId) {
+        res.status(401).json({ error: 'Unauthorized' });
+        return;
+      }
+
+      const message = await FeedbackService.sendMessage(userId, req.body);
+      res.status(201).json({ data: message });
+    } catch (error: any) {
+      console.error('Send Message Error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  }
+
+  static async updateStatus(req: Request, res: Response): Promise<void> {
+    try {
+      const { id } = req.params;
+      const { status } = req.body;
+      
+      if (!id) {
+        res.status(400).json({ error: 'ID is required' });
+        return;
+      }
+
+      const role = (req as any).userRole;
+      if (!['administrator', 'hr', 'manager', 'organization'].includes(role)) {
+         res.status(403).json({ error: 'Permission denied' });
+         return;
+      }
+
+      await FeedbackService.updateStatus(id, status);
+      res.status(200).json({ message: 'Status updated successfully' });
+    } catch (error: any) {
+      console.error('Update Status Error:', error);
+      res.status(500).json({ error: error.message });
+    }
+  }
+}
