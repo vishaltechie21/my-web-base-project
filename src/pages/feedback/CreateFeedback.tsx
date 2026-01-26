@@ -47,134 +47,187 @@ export default function CreateFeedback() {
   };
 
   return (
-    <div className="max-w-2xl mx-auto p-6">
-      <div className="mb-6">
-        <button
-          onClick={() => navigate('/feedback')}
-          className="text-gray-600 hover:text-gray-900 flex items-center gap-2"
-        >
-          ← Back to List
-        </button>
-      </div>
+    <div className="min-h-screen bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
+      <div className="max-w-3xl mx-auto">
+        <div className="mb-6 flex items-center justify-between">
+          <button
+            onClick={() => navigate('/feedback')}
+            className="text-gray-500 hover:text-gray-900 flex items-center gap-2 transition-colors"
+          >
+            <i className="fas fa-arrow-left"></i> Back to List
+          </button>
+        </div>
 
-      <div className="bg-white rounded shadow p-6">
-        <h1 className="text-2xl font-bold mb-6">Create New Feedback</h1>
-
-        {error && (
-          <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit} className="space-y-4">
-          {/* Title */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Title</label>
-            <input
-              type="text"
-              name="title"
-              required
-              value={formData.title}
-              onChange={handleChange}
-              className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 focus:ring-blue-500 focus:border-blue-500"
-              placeholder="Brief title"
-            />
-          </div>
-
-          {/* Type & Priority */}
-          <div className="grid grid-cols-2 gap-4">
-            <div>
-              <label className="block text-sm font-medium text-gray-700">Type</label>
-              <select
-                name="type"
-                value={formData.type}
-                onChange={handleChange}
-                className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 focus:ring-blue-500 focus:border-blue-500"
-              >
-                <option value="suggestion">Suggestion</option>
-                <option value="complaint">Complaint</option>
-                <option value="appreciation">Appreciation</option>
-                <option value="issue">Issue</option>
-              </select>
+        <div className="bg-white rounded-xl shadow-lg border border-gray-200 overflow-hidden">
+          {/* Header */}
+          <div className="bg-primary px-6 py-4 flex items-center">
+            <div className="w-10 h-10 bg-white/20 rounded-lg flex items-center justify-center text-white mr-4">
+              <i className="fas fa-edit text-xl"></i>
             </div>
-
             <div>
-              <label className="block text-sm font-medium text-gray-700">Priority</label>
-              <select
-                name="priority"
-                value={formData.priority}
-                onChange={handleChange}
-                className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 focus:ring-blue-500 focus:border-blue-500"
-              >
-                <option value="low">Low</option>
-                <option value="medium">Medium</option>
-                <option value="high">High</option>
-              </select>
+              <h1 className="text-xl font-bold text-white">New Feedback</h1>
+              <p className="text-white/80 text-sm">Submit your complaints, suggestions, or appreciation.</p>
             </div>
           </div>
 
-          {/* Recipient Type */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Recipient</label>
-            <select
-              name="recipient_type"
-              value={formData.recipient_type}
-              onChange={handleChange}
-              className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 focus:ring-blue-500 focus:border-blue-500"
-            >
-              <option value="hr">HR</option>
-              <option value="manager">My Manager</option>
-              <option value="organization">Organization</option>
-              {/* <option value="individual">Specific Person</option> */}
-            </select>
-          </div>
+          <div className="p-8">
+            {error && (
+              <div className="bg-red-50 border-l-4 border-red-400 p-4 mb-6 rounded-r">
+                <div className="flex">
+                  <div className="flex-shrink-0">
+                    <i className="fas fa-exclamation-circle text-red-400"></i>
+                  </div>
+                  <div className="ml-3">
+                    <p className="text-sm text-red-700">{error}</p>
+                  </div>
+                </div>
+              </div>
+            )}
 
-          {/* Description */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700">Description</label>
-            <textarea
-              name="description"
-              required
-              rows={5}
-              value={formData.description}
-              onChange={handleChange}
-              className="mt-1 block w-full border border-gray-300 rounded-md shadow-sm p-2 focus:ring-blue-500 focus:border-blue-500"
-              placeholder="Detailed description..."
-            />
-          </div>
+            <form onSubmit={handleSubmit} className="space-y-6">
 
-          {/* Anonymous Toggle */}
-          <div className="flex items-center">
-            <input
-              type="checkbox"
-              name="is_anonymous"
-              id="is_anonymous"
-              checked={formData.is_anonymous}
-              onChange={handleChange}
-              className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-gray-300 rounded"
-            />
-            <label htmlFor="is_anonymous" className="ml-2 block text-sm text-gray-900">
-              Submit Anonymously
-            </label>
-          </div>
+              {/* Title */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">Subject / Title</label>
+                <div className="relative rounded-md shadow-sm">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <i className="fas fa-heading text-gray-400"></i>
+                  </div>
+                  <input
+                    type="text"
+                    name="title"
+                    required
+                    value={formData.title}
+                    onChange={handleChange}
+                    className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md focus:ring-primary focus:border-primary sm:text-sm"
+                    placeholder="Briefly describe the topic..."
+                  />
+                </div>
+              </div>
 
-          <div className="pt-4 flex justify-end">
-            <button
-              type="button"
-              onClick={() => navigate('/feedback')}
-              className="mr-3 px-4 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50"
-            >
-              Cancel
-            </button>
-            <button
-              type="submit"
-              disabled={loading}
-              className="px-4 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-blue-600 hover:bg-blue-700 disabled:opacity-50"
-            >
-              {loading ? 'Submitting...' : 'Submit Feedback'}
-            </button>
+              {/* Grid for Type and Priority */}
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Feedback Type</label>
+                  <div className="relative rounded-md shadow-sm">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                      <i className="fas fa-tag text-gray-400"></i>
+                    </div>
+                    <select
+                      name="type"
+                      value={formData.type}
+                      onChange={handleChange}
+                      className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md focus:ring-primary focus:border-primary sm:text-sm"
+                    >
+                      <option value="suggestion">Suggestion 💡</option>
+                      <option value="complaint">Complaint ⚠️</option>
+                      <option value="appreciation">Appreciation ❤️</option>
+                      <option value="issue">Issue 🐛</option>
+                    </select>
+                  </div>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">Priority Level</label>
+                  <div className="relative rounded-md shadow-sm">
+                    <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                      <i className="fas fa-sort-amount-up text-gray-400"></i>
+                    </div>
+                    <select
+                      name="priority"
+                      value={formData.priority}
+                      onChange={handleChange}
+                      className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md focus:ring-primary focus:border-primary sm:text-sm"
+                    >
+                      <option value="low">Low</option>
+                      <option value="medium">Medium</option>
+                      <option value="high">High</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* Recipient Type */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">Recipient</label>
+                <div className="relative rounded-md shadow-sm">
+                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                    <i className="fas fa-user-friends text-gray-400"></i>
+                  </div>
+                  <select
+                    name="recipient_type"
+                    value={formData.recipient_type}
+                    onChange={handleChange}
+                    className="block w-full pl-10 pr-3 py-2 border border-gray-300 rounded-md focus:ring-primary focus:border-primary sm:text-sm"
+                  >
+                    <option value="hr">Human Resources (HR)</option>
+                    <option value="manager">My Manager</option>
+                  </select>
+                </div>
+                <p className="mt-1 text-xs text-gray-500">Choose who should receive this feedback.</p>
+              </div>
+
+              {/* Description */}
+              <div>
+                <label className="block text-sm font-semibold text-gray-700 mb-2">Detailed Description</label>
+                <div className="mt-1">
+                  <textarea
+                    name="description"
+                    required
+                    rows={6}
+                    value={formData.description}
+                    onChange={handleChange}
+                    className="shadow-sm focus:ring-primary focus:border-primary block w-full sm:text-sm border border-gray-300 rounded-md p-3"
+                    placeholder="Please provide as much detail as possible..."
+                  />
+                </div>
+              </div>
+
+              {/* Anonymous Toggle */}
+              <div className="flex items-center bg-gray-50 p-4 rounded-md border border-gray-200">
+                <div className="flex items-center h-5">
+                  <input
+                    type="checkbox"
+                    name="is_anonymous"
+                    id="is_anonymous"
+                    checked={formData.is_anonymous}
+                    onChange={handleChange}
+                    className="focus:ring-primary h-4 w-4 text-primary border-gray-300 rounded"
+                  />
+                </div>
+                <div className="ml-3 text-sm">
+                  <label htmlFor="is_anonymous" className="font-medium text-gray-700 select-none cursor-pointer">Submit Anonymously</label>
+                  <p className="text-gray-500">If selected, your name will be hidden from the recipient.</p>
+                </div>
+              </div>
+
+              <div className="pt-6 flex justify-end border-t border-gray-100">
+                <button
+                  type="button"
+                  onClick={() => navigate('/feedback')}
+                  className="mr-3 px-6 py-2 border border-gray-300 shadow-sm text-sm font-medium rounded-md text-gray-700 bg-white hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500"
+                >
+                  Cancel
+                </button>
+                <button
+                  type="submit"
+                  disabled={loading}
+                  className="px-6 py-2 border border-transparent shadow-sm text-sm font-medium rounded-md text-white bg-primary hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-primary disabled:opacity-50 flex items-center"
+                >
+                  {loading ? (
+                    <>
+                      <i className="fas fa-spinner fa-spin mr-2"></i> Submitting...
+                    </>
+                  ) : (
+                    <>
+                      <i className="fas fa-paper-plane mr-2"></i> Submit Feedback
+                    </>
+                  )}
+                </button>
+              </div>
+            </form>
           </div>
-        </form>
+        </div>
       </div>
     </div>
   );

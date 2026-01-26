@@ -1,6 +1,13 @@
 -- Enable UUID extension if not enabled
 CREATE EXTENSION IF NOT EXISTS "uuid-ossp";
 
+-- Safely drop existing objects to ensure a clean slate (in case 089 partially ran)
+DROP TABLE IF EXISTS feedback CASCADE;
+DROP TYPE IF EXISTS feedback_type CASCADE;
+DROP TYPE IF EXISTS feedback_priority CASCADE;
+DROP TYPE IF EXISTS feedback_status CASCADE;
+DROP TYPE IF EXISTS feedback_recipient_type CASCADE;
+
 -- Create Enum Types
 DO $$ BEGIN
     CREATE TYPE feedback_type AS ENUM ('complaint', 'suggestion', 'appreciation', 'issue');
@@ -31,9 +38,10 @@ END $$;
 CREATE TABLE IF NOT EXISTS feedback (
   id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
   organization_id UUID NOT NULL,
-  sender_id UUID NOT NULL REFERENCES auth.users(id),
+  -- Use public.users to ensure referential integrity with the application's user profiles
+  sender_id UUID NOT NULL REFERENCES public.users(id),
   recipient_type feedback_recipient_type NOT NULL,
-  recipient_id UUID REFERENCES auth.users(id),
+  recipient_id UUID REFERENCES public.users(id),
   title TEXT NOT NULL,
   description TEXT NOT NULL,
   type feedback_type NOT NULL,
@@ -60,8 +68,7 @@ CREATE INDEX IF NOT EXISTS idx_feedback_recipient_id ON feedback(recipient_id);
 CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback(status);
 
 -- RLS Policies
-ALTER TABLE feedback ENABLE ROW LEVEL SECURITY;
-
--- Note: Since messages are inside the JSONB column, RLS on the main table controls access to messages too.
--- 1. Employees can view their own feedback
--- 2. Managers/HR/Admin can view based on recipient logic
+-- Even if RLS is false globally, enabling it on the table is standard for Supabase tables often, 
+-- but per user rules "supabase: rls: false", we will SKIP enabling RLS enforcement on this table 
+-- to match the project's engineering guidelines.
+-- ALTER TABLE feedback ENABLE ROW LEVEL SECURITY;

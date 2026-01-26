@@ -3,16 +3,17 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
 import { FeedbackService } from '../../services/feedbackService';
 import type { Feedback, FeedbackMessage, FeedbackStatus } from '../../types/feedback';
+import { supabase } from '../../../supabase/lib/supabase';
 
 export default function FeedbackDetail() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const { data: user } = useProfile();
-  
+
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  
+
   // Chat state
   const [newMessage, setNewMessage] = useState('');
   const [sending, setSending] = useState(false);
@@ -20,6 +21,36 @@ export default function FeedbackDetail() {
 
   useEffect(() => {
     loadFeedback();
+
+    if (!id) return;
+
+    // Real-time subscription for message updates
+    const channel = supabase
+      .channel(`feedback_chat_${id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'UPDATE',
+          schema: 'public',
+          table: 'feedback',
+          filter: `id=eq.${id}`,
+        },
+        async (payload: any) => {
+          // When a change occurs (new message added to JSONB), reload the feedback to get full details
+          // We reload instead of just appending from payload because payload only gives raw JSONB,
+          // but we need enriched sender details (names, etc.) which come from the Service.
+          // To be more efficient, we could optimistically update if we are the sender, but for others we fetch.
+          // For simplicity and correctness, we re-fetch the details.
+          const service = new FeedbackService(user!); // user exists if we are here usually
+          const updatedData = await service.getFeedbackDetails(id);
+          setFeedback(updatedData);
+        }
+      )
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
   }, [id, user]);
 
   useEffect(() => {
@@ -51,21 +82,32 @@ export default function FeedbackDetail() {
     setSending(true);
     try {
       const service = new FeedbackService(user);
-      const message = await service.sendMessage({
+      await service.sendMessage({
         feedback_id: id,
         content: newMessage,
         is_internal: false // TODO: Add checkbox for internal notes if user is admin/hr
       });
 
-      // Optimistic update or reload
-      // For simplicity, we just reload or append manually if structure matches
-      // But reloading is safer to get updated 'updated_at' etc.
-      // Or just append to local state:
+      // Optimistic update:
+      // We manually construct the message object to show it immediately.
+      // Note: Real-time subscription will also trigger a re-fetch shortly, ensuring consistency.
+      const optimisticMessage: any = {
+        id: 'temp-' + Date.now(),
+        content: newMessage,
+        sender_id: user.id,
+        created_at: new Date().toISOString(),
+        sender: {
+          id: user.id,
+          full_name: user.name || user.email?.split('@')[0] || 'Me'
+        },
+        attachments: []
+      };
+
       setFeedback(prev => {
         if (!prev) return prev;
         return {
           ...prev,
-          messages: [...(prev.messages || []), { ...message, sender: { id: user.id, full_name: user.name || 'Me' } }]
+          messages: [...(prev.messages || []), optimisticMessage]
         };
       });
       setNewMessage('');
@@ -91,35 +133,58 @@ export default function FeedbackDetail() {
 
   const canManageStatus = ['administrator', 'hr', 'manager', 'organization'].includes(user?.role || '');
 
-  if (loading) return <div className="p-6">Loading...</div>;
-  if (!feedback) return <div className="p-6">Feedback not found</div>;
+  if (loading) return (
+    <div className="flex justify-center items-center h-screen bg-gray-50">
+      <div className="animate-spin rounded-full h-12 w-12 border-b-2 border-primary"></div>
+    </div>
+  );
+
+  if (!feedback) return (
+    <div className="flex flex-col items-center justify-center h-screen bg-gray-50">
+      <i className="fas fa-exclamation-triangle text-4xl text-yellow-500 mb-4"></i>
+      <h2 className="text-xl font-bold text-gray-700">Feedback not found</h2>
+      <button onClick={() => navigate('/feedback')} className="mt-4 text-primary hover:underline">Return to list</button>
+    </div>
+  );
 
   return (
-    <div className="flex flex-col h-full bg-gray-50">
+    <div className="flex flex-col h-[calc(100vh-64px)] bg-gray-50">
       {/* Header */}
-      <div className="bg-white shadow-sm border-b px-6 py-4 flex justify-between items-center">
+      <div className="bg-white shadow-sm border-b px-6 py-4 flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 z-10">
         <div className="flex items-center gap-4">
-          <button onClick={() => navigate('/feedback')} className="text-gray-500 hover:text-gray-700">
-            ← Back
+          <button
+            onClick={() => navigate('/feedback')}
+            className="w-10 h-10 rounded-full flex items-center justify-center text-gray-500 hover:text-gray-900 hover:bg-gray-100 transition-colors"
+            title="Back to List"
+          >
+            <i className="fas fa-arrow-left"></i>
           </button>
           <div>
-            <h1 className="text-xl font-bold text-gray-900">{feedback.title}</h1>
-            <div className="text-sm text-gray-500 flex gap-4 mt-1">
-              <span className="capitalize">Type: {feedback.type}</span>
-              <span className="capitalize">Priority: {feedback.priority}</span>
-              <span>{new Date(feedback.created_at).toLocaleDateString()}</span>
+            <div className="flex items-center gap-3">
+              <h1 className="text-xl font-bold text-gray-900">{feedback.title}</h1>
+              <span className={`px-2 py-0.5 text-xs font-medium rounded-full border ${feedback.priority === 'high' ? 'bg-red-50 text-red-700 border-red-200' :
+                feedback.priority === 'medium' ? 'bg-yellow-50 text-yellow-700 border-yellow-200' :
+                  'bg-green-50 text-green-700 border-green-200'
+                }`}>
+                {feedback.priority.toUpperCase()}
+              </span>
+            </div>
+            <div className="text-sm text-gray-500 flex flex-wrap gap-x-4 gap-y-1 mt-1">
+              <span className="capitalize flex items-center"><i className="fas fa-tag text-gray-400 mr-1.5"></i> {feedback.type}</span>
+              <span className="flex items-center"><i className="far fa-calendar-alt text-gray-400 mr-1.5"></i> {new Date(feedback.created_at).toLocaleDateString()}</span>
+              {feedback.is_anonymous && <span className="flex items-center text-amber-600"><i className="fas fa-user-secret mr-1.5"></i> Anonymous</span>}
             </div>
           </div>
         </div>
 
-        <div className="flex items-center gap-4">
-          <div className="flex items-center">
-            <span className="mr-2 text-sm text-gray-600">Status:</span>
+        <div className="flex items-center gap-4 ml-auto">
+          <div className="flex items-center bg-gray-50 px-3 py-1.5 rounded-lg border border-gray-200">
+            <span className="mr-2 text-xs font-semibold text-gray-500 uppercase tracking-wide">Status</span>
             {canManageStatus ? (
               <select
                 value={feedback.status}
                 onChange={(e) => handleStatusChange(e.target.value as FeedbackStatus)}
-                className="border-gray-300 rounded-md shadow-sm text-sm focus:ring-blue-500 focus:border-blue-500"
+                className="bg-transparent border-none text-sm font-medium text-gray-900 focus:ring-0 cursor-pointer py-0 pl-0 pr-8 capitalize"
               >
                 <option value="new">New</option>
                 <option value="in_progress">In Progress</option>
@@ -128,7 +193,7 @@ export default function FeedbackDetail() {
                 <option value="closed">Closed</option>
               </select>
             ) : (
-              <span className="px-2 py-1 bg-gray-100 rounded text-sm font-medium capitalize">{feedback.status.replace('_', ' ')}</span>
+              <span className="text-sm font-medium text-gray-900 capitalize px-1">{feedback.status.replace('_', ' ')}</span>
             )}
           </div>
         </div>
@@ -136,86 +201,151 @@ export default function FeedbackDetail() {
 
       <div className="flex-1 overflow-hidden flex flex-col md:flex-row">
         {/* Main Content (Chat) */}
-        <div className="flex-1 flex flex-col min-w-0 bg-white border-r">
-            {/* Description Section */}
-            <div className="p-6 border-b bg-gray-50">
-                <h3 className="text-sm font-medium text-gray-700 mb-2">Description</h3>
-                <p className="text-gray-800 whitespace-pre-wrap">{feedback.description}</p>
+        <div className="flex-1 flex flex-col min-w-0 bg-white shadow-xl m-4 rounded-xl border border-gray-200 overflow-hidden">
+          {/* Description Section */}
+          <div className="p-6 border-b bg-gray-50/50">
+            <div className="flex items-start gap-3">
+              <div className="flex-shrink-0 mt-1">
+                <i className="fas fa-quote-left text-gray-300 text-xl"></i>
+              </div>
+              <div>
+                <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Description</h3>
+                <p className="text-gray-800 whitespace-pre-wrap leading-relaxed">{feedback.description}</p>
+              </div>
             </div>
+          </div>
 
-            {/* Messages Area */}
-            <div className="flex-1 overflow-y-auto p-6 space-y-4">
-                {feedback.messages && feedback.messages.length > 0 ? (
-                    feedback.messages.map((msg) => {
-                        const isMe = msg.sender_id === user?.id;
-                        return (
-                            <div key={msg.id} className={`flex ${isMe ? 'justify-end' : 'justify-start'}`}>
-                                <div className={`max-w-[80%] rounded-lg p-3 ${
-                                    isMe ? 'bg-blue-100 text-blue-900' : 'bg-gray-100 text-gray-900'
-                                }`}>
-                                    <div className="text-xs text-gray-500 mb-1 flex justify-between gap-4">
-                                        <span className="font-semibold">{msg.sender?.full_name || 'Unknown'}</span>
-                                        <span>{new Date(msg.created_at).toLocaleString()}</span>
-                                    </div>
-                                    <p className="whitespace-pre-wrap text-sm">{msg.content}</p>
-                                </div>
-                            </div>
-                        );
-                    })
-                ) : (
-                    <div className="text-center text-gray-500 py-10">No messages yet.</div>
-                )}
-                <div ref={messagesEndRef} />
-            </div>
+          {/* Messages Area */}
+          <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-white">
+            {feedback.messages && feedback.messages.length > 0 ? (
+              feedback.messages.map((msg) => {
+                const isMe = msg.sender_id === user?.id;
+                const senderName = isMe ? 'You' : (msg.sender?.full_name || 'Unknown User');
+                const senderInitial = senderName.charAt(0).toUpperCase();
 
-            {/* Input Area */}
-            <div className="p-4 border-t bg-white">
-                <form onSubmit={handleSendMessage} className="flex gap-2">
-                    <input
-                        type="text"
-                        value={newMessage}
-                        onChange={(e) => setNewMessage(e.target.value)}
-                        placeholder="Type a message..."
-                        className="flex-1 border-gray-300 rounded-md shadow-sm focus:ring-blue-500 focus:border-blue-500"
-                        disabled={sending}
-                    />
-                    <button
-                        type="submit"
-                        disabled={sending || !newMessage.trim()}
-                        className="bg-blue-600 text-white px-4 py-2 rounded-md hover:bg-blue-700 disabled:opacity-50"
-                    >
-                        Send
-                    </button>
-                </form>
+                return (
+                  <div key={msg.id} className={`flex gap-3 ${isMe ? 'flex-row-reverse' : 'flex-row'}`}>
+                    {/* Avatar */}
+                    <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shadow-sm ${isMe ? 'bg-blue-100 text-blue-700' : 'bg-gray-200 text-gray-600'
+                      }`}>
+                      {senderInitial}
+                    </div>
+
+                    <div className={`flex flex-col max-w-[75%] ${isMe ? 'items-end' : 'items-start'}`}>
+                      <div className={`rounded-2xl px-5 py-3 shadow-sm ${isMe
+                        ? 'bg-blue-600 text-white rounded-br-none'
+                        : 'bg-gray-100 text-gray-800 rounded-bl-none border border-gray-200'
+                        }`}>
+                        <p className="whitespace-pre-wrap text-sm leading-relaxed">{msg.content}</p>
+                      </div>
+                      <div className="text-[10px] text-gray-400 mt-1.5 flex gap-2">
+                        <span className="font-medium">{senderName}</span>
+                        <span>•</span>
+                        <span>{new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                      </div>
+                    </div>
+                  </div>
+                );
+              })
+            ) : (
+              <div className="flex flex-col items-center justify-center h-full text-gray-400">
+                <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mb-3">
+                  <i className="far fa-comments text-2xl text-gray-300"></i>
+                </div>
+                <p>No messages yet.</p>
+                <p className="text-sm">Start the conversation below.</p>
+              </div>
+            )}
+            <div ref={messagesEndRef} />
+          </div>
+
+          {/* Input Area */}
+          <div className="p-4 bg-white border-t border-gray-100">
+            <form onSubmit={handleSendMessage} className="flex gap-2 items-end max-w-4xl mx-auto">
+              <div className="flex-1 relative bg-gray-100 rounded-3xl flex items-center px-4 py-2 focus-within:ring-2 focus-within:ring-blue-500 focus-within:bg-gray-50 transition-colors">
+                <textarea
+                  value={newMessage}
+                  onChange={(e) => setNewMessage(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === 'Enter' && !e.shiftKey) {
+                      e.preventDefault();
+                      handleSendMessage(e);
+                    }
+                  }}
+                  placeholder="Type a message..."
+                  className="w-full bg-transparent border-none focus:ring-0 p-0 resize-none text-gray-800 placeholder-gray-500 leading-relaxed max-h-32 focus:outline-none"
+                  rows={1}
+                  style={{ minHeight: '24px' }}
+                  disabled={sending}
+                />
+              </div>
+              <button
+                type="submit"
+                disabled={sending || !newMessage.trim()}
+                className="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 disabled:opacity-50 disabled:hover:bg-blue-600 shadow-md transition-all transform active:scale-95 flex-shrink-0"
+                title="Send Message"
+              >
+                {sending ? <i className="fas fa-spinner fa-spin text-sm"></i> : <i className="fas fa-paper-plane text-sm pl-0.5"></i>}
+              </button>
+            </form>
+            <div className="text-[10px] text-gray-400 mt-2 text-center select-none">
+              Press <strong>Enter</strong> to send
             </div>
+          </div>
         </div>
 
-        {/* Sidebar Info (Optional) */}
-        <div className="w-80 bg-gray-50 p-6 hidden md:block overflow-y-auto">
-            <h3 className="font-medium text-gray-900 mb-4">Details</h3>
-            
-            <div className="space-y-4">
-                <div>
-                    <label className="text-xs font-medium text-gray-500 uppercase">Sender</label>
-                    <div className="mt-1 text-sm text-gray-900">
-                        {feedback.is_anonymous ? 'Anonymous' : feedback.sender?.full_name || 'Unknown'}
-                    </div>
-                </div>
+        {/* Sidebar Info */}
+        <div className="w-80 bg-white border-l border-gray-200 hidden md:flex flex-col overflow-y-auto">
+          <div className="p-6 border-b border-gray-100">
+            <h3 className="font-bold text-gray-800 mb-1">Feedback Details</h3>
+            <p className="text-xs text-gray-500">Additional information</p>
+          </div>
 
-                <div>
-                    <label className="text-xs font-medium text-gray-500 uppercase">Recipient</label>
-                    <div className="mt-1 text-sm text-gray-900">
-                        {feedback.recipient_type === 'individual' ? feedback.recipient?.full_name : <span className="capitalize">{feedback.recipient_type}</span>}
-                    </div>
+          <div className="p-6 space-y-6">
+            <div>
+              <label className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 block">Sender</label>
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-full bg-purple-100 text-purple-600 flex items-center justify-center text-xs font-bold">
+                  {feedback.is_anonymous ? '?' : (feedback.sender?.full_name?.charAt(0) || 'U')}
                 </div>
-
                 <div>
-                    <label className="text-xs font-medium text-gray-500 uppercase">Organization ID</label>
-                    <div className="mt-1 text-sm text-gray-500 font-mono truncate" title={feedback.organization_id}>
-                        {feedback.organization_id}
-                    </div>
+                  <p className="text-sm font-medium text-gray-900">
+                    {feedback.is_anonymous ? 'Anonymous' : feedback.sender?.full_name || 'Unknown'}
+                  </p>
+                  {!feedback.is_anonymous && feedback.sender?.email && (
+                    <p className="text-xs text-gray-500">{feedback.sender.email}</p>
+                  )}
                 </div>
+              </div>
             </div>
+
+            <div>
+              <label className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 block">Recipient</label>
+              <div className="flex items-center gap-3">
+                <div className="w-8 h-8 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center text-xs font-bold">
+                  <i className="fas fa-user-tag"></i>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-gray-900 capitalize">
+                    {feedback.recipient_type === 'individual' ? feedback.recipient?.full_name : feedback.recipient_type}
+                  </p>
+                  <p className="text-xs text-gray-500">Assigned To</p>
+                </div>
+              </div>
+            </div>
+
+            <div className="pt-6 border-t border-gray-100">
+              <label className="text-xs font-bold text-gray-400 uppercase tracking-wider mb-2 block">Organization</label>
+              <div className="bg-gray-50 p-3 rounded-lg border border-gray-200">
+                <div className="flex items-center gap-2 mb-1">
+                  <i className="fas fa-building text-gray-400 text-xs"></i>
+                  <p className="text-xs font-mono text-gray-600 truncate w-full" title={feedback.organization_id}>
+                    ID: {feedback.organization_id}
+                  </p>
+                </div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </div>

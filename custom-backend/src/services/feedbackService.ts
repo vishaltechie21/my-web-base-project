@@ -46,7 +46,7 @@ export class FeedbackService {
     if (filters.priority) query = query.eq('priority', filters.priority);
 
     // Role-based Access Control logic
-    if (role === 'administrator' || role === 'hr') {
+    if (role === 'administrator' || role === 'hr' || role === 'organization') {
       // See all
     } else if (role === 'manager') {
       // See own sent, or sent to them
@@ -81,7 +81,7 @@ export class FeedbackService {
         })) as Feedback[];
       }
     }
-    
+
     return feedbackList as Feedback[];
   }
 
@@ -101,33 +101,33 @@ export class FeedbackService {
     const userIds = new Set<string>();
     if (feedback.sender_id) userIds.add(feedback.sender_id);
     if (feedback.recipient_id) userIds.add(feedback.recipient_id);
-    
+
     // Also gather message sender IDs
     if (feedback.messages && feedback.messages.length > 0) {
-        feedback.messages.forEach((m: any) => {
-            if (m.sender_id) userIds.add(m.sender_id);
-        });
+      feedback.messages.forEach((m: any) => {
+        if (m.sender_id) userIds.add(m.sender_id);
+      });
     }
 
     const { data: users } = await supabase
-        .from('users')
-        .select('id, full_name, email, role')
-        .in('id', Array.from(userIds));
+      .from('users')
+      .select('id, full_name, email, role')
+      .in('id', Array.from(userIds));
 
     let userMap = new Map();
     if (users) {
-        userMap = new Map(users.map(u => [u.id, u]));
+      userMap = new Map(users.map(u => [u.id, u]));
     }
 
     // Enrich feedback object
     const enrichedFeedback = {
-        ...feedback,
-        sender: feedback.sender_id ? userMap.get(feedback.sender_id) : null,
-        recipient: feedback.recipient_id ? userMap.get(feedback.recipient_id) : null,
-        messages: feedback.messages?.map((m: any) => ({
-            ...m,
-            sender: m.sender_id ? userMap.get(m.sender_id) : null
-        })) || []
+      ...feedback,
+      sender: feedback.sender_id ? userMap.get(feedback.sender_id) : null,
+      recipient: feedback.recipient_id ? userMap.get(feedback.recipient_id) : null,
+      messages: feedback.messages?.map((m: any) => ({
+        ...m,
+        sender: m.sender_id ? userMap.get(m.sender_id) : null
+      })) || []
     };
 
     return enrichedFeedback as Feedback;
@@ -160,7 +160,7 @@ export class FeedbackService {
     // 2. Update with new messages array
     const { error: updateError } = await supabase
       .from('feedback')
-      .update({ 
+      .update({
         messages: updatedMessages,
         updated_at: new Date().toISOString()
         // potentially update status if needed
