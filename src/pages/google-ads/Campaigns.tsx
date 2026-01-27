@@ -18,10 +18,12 @@ export default function GoogleAdsCampaigns() {
   const { account, loading: accountLoading } = useGoogleAdsAccount(profile?.id || '');
   const { campaigns, loading, lastSynced, refresh } = useGoogleAdsCampaigns(account?.id || '');
   const { syncing, syncAll } = useGoogleAdsSync(account?.id || '');
-  
+
   const [showZohoFilters, setShowZohoFilters] = useState(false);
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData>({ fieldFilters: [] });
   const [activeZohoFiltersCount, setActiveZohoFiltersCount] = useState(0);
+  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false);
+  const [isFilterHovered, setIsFilterHovered] = useState(false);
 
   const handleSync = async () => {
     if (account?.id) {
@@ -152,195 +154,208 @@ export default function GoogleAdsCampaigns() {
   }
 
   return (
-    <div className="mx-auto w-full max-w-7xl">
-      {/* Header */}
-      <div className="flex items-start mb-8">
-        <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-          <i className="fas fa-bullhorn text-white text-xl"></i>
-        </div>
-        <div className="flex-1">
-          <h1 className="text-4xl font-bold text-neutral-800 mb-2">Campaigns</h1>
-          <p className="text-neutral-600 text-lg">Manage your Google Ads campaigns</p>
-        </div>
-      </div>
-
-      {/* Sync Indicator */}
-      <div className="mb-6">
-        <GoogleAdsSyncIndicator
-          lastSyncedAt={lastSynced}
-          onSync={handleSync}
-          syncing={syncing}
-        />
-      </div>
-
-      <div className="flex items-center justify-between mb-6">
-        <button
-          type="button"
-          onClick={() => setShowZohoFilters(true)}
-          className="inline-flex items-center px-4 py-2 bg-background-secondary border rounded-lg shadow-sm hover:bg-background-secondary/80 transition-colors"
-        >
-          <i className="fas fa-filter mr-2 text-neutral-700"></i>
-          <span className="text-sm font-medium text-neutral-900">Filters</span>
-          {activeZohoFiltersCount > 0 && (
-            <span className="ml-2 text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
-              {activeZohoFiltersCount}
-            </span>
-          )}
-        </button>
-
-        {activeZohoFiltersCount > 0 && (
-          <button
-            type="button"
-            onClick={handleClearZohoFilters}
-            className="text-sm text-neutral-600 hover:text-neutral-900"
-          >
-            Clear filters
-          </button>
-        )}
-      </div>
-
+    <div className="flex w-full min-h-0 overflow-x-hidden">
+      {/* Filter Sidebar */}
       {showZohoFilters && profile && (
-        <ZohoStyleFilterPanel
-          entityType="google_ads_campaigns"
-          userRole={profile.role}
-          userId={profile.id}
-          onApplyFilters={handleApplyZohoFilters}
-          onClearFilters={handleClearZohoFilters}
-          activeFilterCount={activeZohoFiltersCount}
-          onClose={() => setShowZohoFilters(false)}
-        />
-      )}
-
-      {/* Campaigns Table */}
-      <div className="bg-background-secondary rounded-lg shadow-lg border">
-        {loading ? (
-          <div className="flex items-center justify-center py-12">
-            <i className="fas fa-spinner fa-spin text-2xl text-primary"></i>
-          </div>
-        ) : filteredCampaigns.length === 0 ? (
-          <GoogleAdsEmptyState
-            icon="fas fa-bullhorn"
-            title={campaigns.length === 0 ? "No Campaigns Found" : "No Matching Campaigns"}
-            description={campaigns.length === 0 ? "Sync your data to see campaigns." : "Try adjusting your filters."}
-            actionLabel={campaigns.length === 0 ? "Sync Now" : undefined}
-            onAction={campaigns.length === 0 ? handleSync : undefined}
+        <div
+          className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
+          onMouseEnter={() => setIsFilterHovered(true)}
+          onMouseLeave={() => setIsFilterHovered(false)}
+        >
+          <ZohoStyleFilterPanel
+            entityType="google_ads_campaigns"
+            userRole={profile.role}
+            userId={profile.id}
+            onApplyFilters={handleApplyZohoFilters}
+            onClearFilters={handleClearZohoFilters}
+            activeFilterCount={activeZohoFiltersCount}
+            isCollapsed={isFilterCollapsed && !isFilterHovered}
+            onClose={() => setShowZohoFilters(false)}
           />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full">
-              <thead>
-                <tr className="border-b border-neutral-200 bg-neutral-50">
-                  <th className="px-6 py-3 text-left text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('campaignName')}>
-                      Campaign {renderSortIcon('campaignName')}
-                    </button>
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('campaignType')}>
-                      Type {renderSortIcon('campaignType')}
-                    </button>
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('status')}>
-                      Status {renderSortIcon('status')}
-                    </button>
-                  </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('budgetAmountMicros')}>
-                      Budget {renderSortIcon('budgetAmountMicros')}
-                    </button>
-                  </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('impressions')}>
-                      Impressions {renderSortIcon('impressions')}
-                    </button>
-                  </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('clicks')}>
-                      Clicks {renderSortIcon('clicks')}
-                    </button>
-                  </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('costMicros')}>
-                      Cost {renderSortIcon('costMicros')}
-                    </button>
-                  </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('conversions')}>
-                      Conversions {renderSortIcon('conversions')}
-                    </button>
-                  </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('ctr')}>
-                      CTR {renderSortIcon('ctr')}
-                    </button>
-                  </th>
-                  <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                    <button type="button" className="inline-flex items-center" onClick={() => handleSort('averageCpcMicros')}>
-                      CPC {renderSortIcon('averageCpcMicros')}
-                    </button>
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-background-secondary divide-y divide-neutral-200">
-                {sortedCampaigns.map((campaign) => (
-                  <tr
-                    key={campaign.campaignId}
-                    className="hover:bg-neutral-50 transition-colors cursor-pointer"
-                    onClick={() => navigate(`/google-ads/campaigns/${campaign.campaignId}`)}
-                  >
-                    <td className="px-6 py-4">
-                      <div className="text-sm font-medium text-neutral-900">
-                        {campaign.campaignName}
-                      </div>
-                      <div className="text-xs text-neutral-500">
-                        {campaign.biddingStrategyType}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 text-sm">
-                      <div className="flex items-center">
-                        <GoogleAdsCampaignTypeIcon campaignType={campaign.campaignType} className="mr-2" />
-                        <span className="text-xs text-neutral-600">{getCampaignTypeLabel(campaign.campaignType)}</span>
-                      </div>
-                    </td>
-                    <td className="px-6 py-4">
-                      <GoogleAdsStatusBadge status={campaign.status} />
-                    </td>
-                    <td className="px-6 py-4 text-sm text-right text-neutral-900">
-                      {GoogleAdsManagementService.formatCurrency(campaign.budgetAmountMicros || 0, account.currencyCode)}
-                    </td>
-                    <td className="px-6 py-4 text-sm text-right text-neutral-900">
-                      {(campaign.impressions || 0).toLocaleString()}
-                    </td>
-                    <td className="px-6 py-4 text-sm text-right text-neutral-900">
-                      {(campaign.clicks || 0).toLocaleString()}
-                    </td>
-                    <td className="px-6 py-4 text-sm text-right text-neutral-900">
-                      {GoogleAdsManagementService.formatCurrency(campaign.costMicros || 0, account.currencyCode)}
-                    </td>
-                    <td className="px-6 py-4 text-sm text-right text-neutral-900">
-                      {(campaign.conversions || 0).toFixed(2)}
-                    </td>
-                    <td className="px-6 py-4 text-sm text-right text-neutral-900">
-                      {GoogleAdsManagementService.formatPercentage(campaign.ctr || 0)}
-                    </td>
-                    <td className="px-6 py-4 text-sm text-right text-neutral-900">
-                      {GoogleAdsManagementService.formatCurrency(campaign.averageCpcMicros || 0, account.currencyCode)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </div>
-
-      {/* Summary */}
-      {filteredCampaigns.length > 0 && (
-        <div className="mt-4 text-sm text-neutral-600">
-          Showing {filteredCampaigns.length} of {campaigns.length} campaigns
         </div>
       )}
+
+      {/* Main Content */}
+      <div className="flex-1 min-w-0">
+        <div className="mx-auto w-full max-w-7xl">
+          {/* Header */}
+          <div className="flex items-start mb-8">
+            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <i className="fas fa-bullhorn text-white text-xl"></i>
+            </div>
+            <div className="flex-1">
+              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Campaigns</h1>
+              <p className="text-neutral-600 text-lg">Manage your Google Ads campaigns</p>
+            </div>
+          </div>
+
+          {/* Sync Indicator */}
+          <div className="mb-6">
+            <GoogleAdsSyncIndicator
+              lastSyncedAt={lastSynced}
+              onSync={handleSync}
+              syncing={syncing}
+            />
+          </div>
+
+          <div className="flex items-center justify-between mb-6">
+            <button
+              type="button"
+              onClick={() => setShowZohoFilters(!showZohoFilters)}
+              className="inline-flex items-center px-4 py-2 bg-background-secondary border rounded-lg shadow-sm hover:bg-background-secondary/80 transition-colors"
+            >
+              <i className="fas fa-filter mr-2 text-neutral-700"></i>
+              <span className="text-sm font-medium text-neutral-900">{showZohoFilters ? 'Hide Filters' : 'Filters'}</span>
+              {activeZohoFiltersCount > 0 && (
+                <span className="ml-2 text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
+                  {activeZohoFiltersCount}
+                </span>
+              )}
+            </button>
+
+            {activeZohoFiltersCount > 0 && (
+              <button
+                type="button"
+                onClick={handleClearZohoFilters}
+                className="text-sm text-neutral-600 hover:text-neutral-900"
+              >
+                Clear filters
+              </button>
+            )}
+          </div>
+
+          {/* Campaigns Table */}
+          <div className="bg-background-secondary rounded-lg shadow-lg border">
+            {loading ? (
+              <div className="flex items-center justify-center py-12">
+                <i className="fas fa-spinner fa-spin text-2xl text-primary"></i>
+              </div>
+            ) : filteredCampaigns.length === 0 ? (
+              <GoogleAdsEmptyState
+                icon="fas fa-bullhorn"
+                title={campaigns.length === 0 ? "No Campaigns Found" : "No Matching Campaigns"}
+                description={campaigns.length === 0 ? "Sync your data to see campaigns." : "Try adjusting your filters."}
+                actionLabel={campaigns.length === 0 ? "Sync Now" : undefined}
+                onAction={campaigns.length === 0 ? handleSync : undefined}
+              />
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="min-w-full">
+                  <thead>
+                    <tr className="border-b border-neutral-200 bg-neutral-50">
+                      <th className="px-6 py-3 text-left text-xs font-medium text-neutral-600 uppercase tracking-wider">
+                        <button type="button" className="inline-flex items-center" onClick={() => handleSort('campaignName')}>
+                          Campaign {renderSortIcon('campaignName')}
+                        </button>
+                      </th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-neutral-600 uppercase tracking-wider">
+                        <button type="button" className="inline-flex items-center" onClick={() => handleSort('campaignType')}>
+                          Type {renderSortIcon('campaignType')}
+                        </button>
+                      </th>
+                      <th className="px-6 py-3 text-left text-xs font-medium text-neutral-600 uppercase tracking-wider">
+                        <button type="button" className="inline-flex items-center" onClick={() => handleSort('status')}>
+                          Status {renderSortIcon('status')}
+                        </button>
+                      </th>
+                      <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
+                        <button type="button" className="inline-flex items-center" onClick={() => handleSort('budgetAmountMicros')}>
+                          Budget {renderSortIcon('budgetAmountMicros')}
+                        </button>
+                      </th>
+                      <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
+                        <button type="button" className="inline-flex items-center" onClick={() => handleSort('impressions')}>
+                          Impressions {renderSortIcon('impressions')}
+                        </button>
+                      </th>
+                      <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
+                        <button type="button" className="inline-flex items-center" onClick={() => handleSort('clicks')}>
+                          Clicks {renderSortIcon('clicks')}
+                        </button>
+                      </th>
+                      <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
+                        <button type="button" className="inline-flex items-center" onClick={() => handleSort('costMicros')}>
+                          Cost {renderSortIcon('costMicros')}
+                        </button>
+                      </th>
+                      <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
+                        <button type="button" className="inline-flex items-center" onClick={() => handleSort('conversions')}>
+                          Conversions {renderSortIcon('conversions')}
+                        </button>
+                      </th>
+                      <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
+                        <button type="button" className="inline-flex items-center" onClick={() => handleSort('ctr')}>
+                          CTR {renderSortIcon('ctr')}
+                        </button>
+                      </th>
+                      <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
+                        <button type="button" className="inline-flex items-center" onClick={() => handleSort('averageCpcMicros')}>
+                          CPC {renderSortIcon('averageCpcMicros')}
+                        </button>
+                      </th>
+                    </tr>
+                  </thead>
+                  <tbody className="bg-background-secondary divide-y divide-neutral-200">
+                    {sortedCampaigns.map((campaign) => (
+                      <tr
+                        key={campaign.campaignId}
+                        className="hover:bg-neutral-50 transition-colors cursor-pointer"
+                        onClick={() => navigate(`/google-ads/campaigns/${campaign.campaignId}`)}
+                      >
+                        <td className="px-6 py-4">
+                          <div className="text-sm font-medium text-neutral-900">
+                            {campaign.campaignName}
+                          </div>
+                          <div className="text-xs text-neutral-500">
+                            {campaign.biddingStrategyType}
+                          </div>
+                        </td>
+                        <td className="px-6 py-4 text-sm">
+                          <div className="flex items-center">
+                            <GoogleAdsCampaignTypeIcon campaignType={campaign.campaignType} className="mr-2" />
+                            <span className="text-xs text-neutral-600">{getCampaignTypeLabel(campaign.campaignType)}</span>
+                          </div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <GoogleAdsStatusBadge status={campaign.status} />
+                        </td>
+                        <td className="px-6 py-4 text-sm text-right text-neutral-900">
+                          {GoogleAdsManagementService.formatCurrency(campaign.budgetAmountMicros || 0, account.currencyCode)}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-right text-neutral-900">
+                          {(campaign.impressions || 0).toLocaleString()}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-right text-neutral-900">
+                          {(campaign.clicks || 0).toLocaleString()}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-right text-neutral-900">
+                          {GoogleAdsManagementService.formatCurrency(campaign.costMicros || 0, account.currencyCode)}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-right text-neutral-900">
+                          {(campaign.conversions || 0).toFixed(2)}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-right text-neutral-900">
+                          {GoogleAdsManagementService.formatPercentage(campaign.ctr || 0)}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-right text-neutral-900">
+                          {GoogleAdsManagementService.formatCurrency(campaign.averageCpcMicros || 0, account.currencyCode)}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* Summary */}
+          {filteredCampaigns.length > 0 && (
+            <div className="mt-4 text-sm text-neutral-600">
+              Showing {filteredCampaigns.length} of {campaigns.length} campaigns
+            </div>
+          )}
+        </div>
+      </div>
     </div>
   );
 }
