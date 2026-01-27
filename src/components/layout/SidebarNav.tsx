@@ -131,7 +131,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       setWhatsappOpen(true)
     }
     if (pathname.includes('/google-ads')) {
-      setIntegrationsOpen(true)
       setGoogleAdsOpen(true)
     }
   }, [location.pathname])
@@ -226,7 +225,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     setCallsOpen((prev) => (section === 'calls' ? !prev : false))
     setTasksOpen((prev) => (section === 'tasks' ? !prev : false))
     // Keep integrations open when toggling WhatsApp or Google Ads (since they're nested under integrations)
-    setIntegrationsOpen((prev) => (section === 'integrations' ? !prev : (section === 'whatsapp' || section === 'googleAds' ? prev : false)))
+    setIntegrationsOpen((prev) => (section === 'integrations' ? !prev : (section === 'whatsapp' ? prev : false)))
     setWhatsappOpen((prev) => (section === 'whatsapp' ? !prev : false))
     setGoogleAdsOpen((prev) => (section === 'googleAds' ? !prev : false))
     setRulesOpen((prev) => (section === 'rules' ? !prev : false))
@@ -382,192 +381,208 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   </div>
                 )}
               </div>
-              <div>
-                <SectionHeader
-                  title="Google Ads"
-                  icon={<i className="fab fa-google"></i>}
-                  isOpen={googleAdsOpen}
-                  onClick={() => toggleSection('googleAds')}
-                  collapsed={collapsed}
-                  disabled={navigationGuard.disabled}
-                  onDisabledAttempt={handleDisabledNavigationAttempt}
-                />
-                {!collapsed && googleAdsOpen && (
-                  <div className="mt-2 space-y-2 pl-6">
-                    <NavItem to="/google-ads/dashboard" icon={<i className="fas fa-chart-line" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-                    <NavItem to="/google-ads/campaigns" icon={<i className="fas fa-bullhorn" aria-hidden></i>} label="Campaigns" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-                    <NavItem to="/google-ads/ad-groups" icon={<i className="fas fa-layer-group" aria-hidden></i>} label="Ad Groups" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-                    <NavItem to="/google-ads/keywords" icon={<i className="fas fa-key" aria-hidden></i>} label="Keywords" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-                    <NavItem to="/google-ads/ads" icon={<i className="fas fa-ad" aria-hidden></i>} label="Ads" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-                    <NavItem to="/google-ads/conversions" icon={<i className="fas fa-trophy" aria-hidden></i>} label="Conversions" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-                    <NavItem to="/google-ads/reports" icon={<i className="fas fa-chart-bar" aria-hidden></i>} label="Reports" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-                    <NavItem to="/google-ads/search-terms" icon={<i className="fas fa-search" aria-hidden></i>} label="Search Terms" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-                    <NavItem to="/google-ads/audiences" icon={<i className="fas fa-users" aria-hidden></i>} label="Audiences" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-                    <NavItem to="/google-ads/bidding" icon={<i className="fas fa-dollar-sign" aria-hidden></i>} label="Bidding" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-                  </div>
-                )}
-              </div>
             </div>
           )}
         </div>
       )}
 
       {/* Rules Management Section */}
-      {hasAssignmentRulesFeature && profile?.role === 'organization' && (
-        <div>
-          <SectionHeader
-            title="Rules Management"
-            icon={<i className="fas fa-sitemap"></i>}
-            isOpen={rulesOpen}
-            onClick={() => toggleSection('rules')}
-            collapsed={collapsed}
-            disabled={navigationGuard.disabled}
-            onDisabledAttempt={handleDisabledNavigationAttempt}
-          />
-          {!collapsed && rulesOpen && (
-            <div className="mt-2 space-y-2 pl-6">
-              <NavItem to={getRoleBasedRoute('/lead-management', profile?.role)} icon={<i className="fas fa-route" aria-hidden></i>} label="Rules" onClick={onNavigate} collapsed={collapsed} end={true} {...guardProps} />
-            </div>
-          )}
-        </div>
-      )}
+      {
+        hasAssignmentRulesFeature && profile?.role === 'organization' && (
+          <div>
+            <SectionHeader
+              title="Rules Management"
+              icon={<i className="fas fa-sitemap"></i>}
+              isOpen={rulesOpen}
+              onClick={() => toggleSection('rules')}
+              collapsed={collapsed}
+              disabled={navigationGuard.disabled}
+              onDisabledAttempt={handleDisabledNavigationAttempt}
+            />
+            {!collapsed && rulesOpen && (
+              <div className="mt-2 space-y-2 pl-6">
+                <NavItem to={getRoleBasedRoute('/lead-management', profile?.role)} icon={<i className="fas fa-route" aria-hidden></i>} label="Rules" onClick={onNavigate} collapsed={collapsed} end={true} {...guardProps} />
+              </div>
+            )}
+          </div>
+        )
+      }
 
       {/* Team Management Section */}
-      {hasTeamManagementFeature && (showTeamSection || showManagerOrgSection) && (
-        <div>
-          <SectionHeader
-            title="Team Management"
-            icon={<i className="fas fa-users-cog"></i>}
-            isOpen={teamOpen}
-            onClick={() => toggleSection('team')}
-            collapsed={collapsed}
-            disabled={navigationGuard.disabled}
-            onDisabledAttempt={handleDisabledNavigationAttempt}
-          />
-          {!collapsed && teamOpen && (
-            <div className="mt-2 space-y-2 pl-6">
-              {showTeamSection && (
-                <NavItem to={getRoleBasedRoute('/my-organization', profile?.role)} icon={<i className="fas fa-users" aria-hidden></i>} label="Team Members" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-              )}
-              {showManagerOrgSection && (
-                <NavItem
-                  to={getRoleBasedRoute('/manager/my-team', profile?.role)}
-                  icon={<i className="fas fa-users" aria-hidden></i>}
-                  label="My Team"
-                  onClick={onNavigate}
-                  collapsed={collapsed}
-                  {...guardProps}
-                />
-              )}
-            </div>
-          )}
-        </div>
-      )}
+      {
+        hasTeamManagementFeature && (showTeamSection || showManagerOrgSection) && (
+          <div>
+            <SectionHeader
+              title="Team Management"
+              icon={<i className="fas fa-users-cog"></i>}
+              isOpen={teamOpen}
+              onClick={() => toggleSection('team')}
+              collapsed={collapsed}
+              disabled={navigationGuard.disabled}
+              onDisabledAttempt={handleDisabledNavigationAttempt}
+            />
+            {!collapsed && teamOpen && (
+              <div className="mt-2 space-y-2 pl-6">
+                {showTeamSection && (
+                  <NavItem to={getRoleBasedRoute('/my-organization', profile?.role)} icon={<i className="fas fa-users" aria-hidden></i>} label="Team Members" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                )}
+                {showManagerOrgSection && (
+                  <NavItem
+                    to={getRoleBasedRoute('/manager/my-team', profile?.role)}
+                    icon={<i className="fas fa-users" aria-hidden></i>}
+                    label="My Team"
+                    onClick={onNavigate}
+                    collapsed={collapsed}
+                    {...guardProps}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+        )
+      }
 
       {/* Inventory Management Section */}
-      {hasInventoryManagementFeature && ['administrator', 'organization', 'manager', 'agent'].includes(profile?.role || '') && (
-        <div>
-          <SectionHeader
-            title={['administrator', 'agent'].includes(profile?.role || '') ? 'Units' : 'Inventory Management'}
-            icon={<i className="fas fa-warehouse"></i>}
-            isOpen={inventoryOpen}
-            onClick={() => toggleSection('inventory')}
-            collapsed={collapsed}
-            disabled={navigationGuard.disabled}
-            onDisabledAttempt={handleDisabledNavigationAttempt}
-          />
-          {!collapsed && inventoryOpen && (
-            <div className="mt-2 space-y-2 pl-6">
-              {profile?.role !== 'administrator' && profile?.role !== 'agent' && (
+      {
+        hasInventoryManagementFeature && ['administrator', 'organization', 'manager', 'agent'].includes(profile?.role || '') && (
+          <div>
+            <SectionHeader
+              title={['administrator', 'agent'].includes(profile?.role || '') ? 'Units' : 'Inventory Management'}
+              icon={<i className="fas fa-warehouse"></i>}
+              isOpen={inventoryOpen}
+              onClick={() => toggleSection('inventory')}
+              collapsed={collapsed}
+              disabled={navigationGuard.disabled}
+              onDisabledAttempt={handleDisabledNavigationAttempt}
+            />
+            {!collapsed && inventoryOpen && (
+              <div className="mt-2 space-y-2 pl-6">
+                {profile?.role !== 'administrator' && profile?.role !== 'agent' && (
+                  <NavItem
+                    to={getRoleBasedRoute('/projects', profile?.role)}
+                    icon={<i className="fas fa-warehouse" aria-hidden></i>}
+                    label="Projects"
+                    onClick={onNavigate}
+                    collapsed={collapsed}
+                    {...guardProps}
+                  />
+                )}
                 <NavItem
-                  to={getRoleBasedRoute('/projects', profile?.role)}
-                  icon={<i className="fas fa-warehouse" aria-hidden></i>}
-                  label="Projects"
+                  to={getRoleBasedRoute('/inventory/overdue-units', profile?.role)}
+                  icon={<i className="fas fa-clock" aria-hidden></i>}
+                  label="Overdue Units"
                   onClick={onNavigate}
                   collapsed={collapsed}
                   {...guardProps}
                 />
-              )}
-              <NavItem
-                to={getRoleBasedRoute('/inventory/overdue-units', profile?.role)}
-                icon={<i className="fas fa-clock" aria-hidden></i>}
-                label="Overdue Units"
-                onClick={onNavigate}
-                collapsed={collapsed}
-                {...guardProps}
-              />
-              {profile?.role === 'manager' && (
-                <NavItem
-                  to={getRoleBasedRoute('/deals/unit-release-requests', profile?.role)}
-                  icon={<i className="fas fa-unlock" aria-hidden></i>}
-                  label="Unit Release Requests"
-                  onClick={onNavigate}
-                  collapsed={collapsed}
-                  {...guardProps}
-                />
-              )}
-            </div>
-          )}
-        </div>
-      )}
+                {profile?.role === 'manager' && (
+                  <NavItem
+                    to={getRoleBasedRoute('/deals/unit-release-requests', profile?.role)}
+                    icon={<i className="fas fa-unlock" aria-hidden></i>}
+                    label="Unit Release Requests"
+                    onClick={onNavigate}
+                    collapsed={collapsed}
+                    {...guardProps}
+                  />
+                )}
+              </div>
+            )}
+          </div>
+        )
+      }
 
       {/* Organizations Section - Only shown to administrators */}
-      {showOrgSection && (
-        <div>
-          <SectionHeader
-            title="Organizations"
-            icon={<i className="fas fa-building"></i>}
-            isOpen={orgOpen}
-            onClick={() => toggleSection('org')}
-            collapsed={collapsed}
-            disabled={navigationGuard.disabled}
-            onDisabledAttempt={handleDisabledNavigationAttempt}
-          />
-          {!collapsed && orgOpen && (
-            <div className="mt-2 space-y-2 pl-6">
-              <NavItem to={getRoleBasedRoute('/organizations', profile?.role)} icon={<i className="fas fa-building" aria-hidden></i>} label="My Organizations" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-              <NavItem to={getRoleBasedRoute('/organizations/tokens', profile?.role)} icon={<i className="fas fa-key" aria-hidden></i>} label="Integration Tokens" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-              {/* Temporarily hide analytics for administrators until feature is ready */}
-            </div>
-          )}
-        </div>
-      )}
+      {
+        showOrgSection && (
+          <div>
+            <SectionHeader
+              title="Organizations"
+              icon={<i className="fas fa-building"></i>}
+              isOpen={orgOpen}
+              onClick={() => toggleSection('org')}
+              collapsed={collapsed}
+              disabled={navigationGuard.disabled}
+              onDisabledAttempt={handleDisabledNavigationAttempt}
+            />
+            {!collapsed && orgOpen && (
+              <div className="mt-2 space-y-2 pl-6">
+                <NavItem to={getRoleBasedRoute('/organizations', profile?.role)} icon={<i className="fas fa-building" aria-hidden></i>} label="My Organizations" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                <NavItem to={getRoleBasedRoute('/organizations/tokens', profile?.role)} icon={<i className="fas fa-key" aria-hidden></i>} label="Integration Tokens" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                {/* Temporarily hide analytics for administrators until feature is ready */}
+              </div>
+            )}
+          </div>
+        )
+      }
 
       {/* Independent Team Section - For administrator and organization */}
-      {(profile?.role === 'administrator' || profile?.role === 'organization') && (
-        <div>
-          <SectionHeader
-            title="Independent Team"
-            icon={<i className="fas fa-users"></i>}
-            isOpen={independentOpen}
-            onClick={() => toggleSection('independent')}
-            collapsed={collapsed}
-            disabled={navigationGuard.disabled}
-            onDisabledAttempt={handleDisabledNavigationAttempt}
-          />
-          {!collapsed && independentOpen && (
-            <div className="mt-2 space-y-2 pl-6">
-              <NavItem
-                to={getRoleBasedRoute('/channel-partners', profile?.role)}
-                icon={<i className="fas fa-handshake" aria-hidden></i>}
-                label="Manage Channel Partner"
-                onClick={onNavigate}
-                collapsed={collapsed}
-                {...guardProps}
-              />
-              <NavItem
-                to={getRoleBasedRoute('/independent-team', profile?.role)}
-                icon={<i className="fas fa-user-friends" aria-hidden></i>}
-                label="Manage Independent Team"
-                onClick={onNavigate}
-                collapsed={collapsed}
-                {...guardProps}
-              />
-            </div>
-          )}
-        </div>
-      )}
+      {
+        (profile?.role === 'administrator' || profile?.role === 'organization') && (
+          <div>
+            <SectionHeader
+              title="Independent Team"
+              icon={<i className="fas fa-users"></i>}
+              isOpen={independentOpen}
+              onClick={() => toggleSection('independent')}
+              collapsed={collapsed}
+              disabled={navigationGuard.disabled}
+              onDisabledAttempt={handleDisabledNavigationAttempt}
+            />
+            {!collapsed && independentOpen && (
+              <div className="mt-2 space-y-2 pl-6">
+                <NavItem
+                  to={getRoleBasedRoute('/channel-partners', profile?.role)}
+                  icon={<i className="fas fa-handshake" aria-hidden></i>}
+                  label="Manage Channel Partner"
+                  onClick={onNavigate}
+                  collapsed={collapsed}
+                  {...guardProps}
+                />
+                <NavItem
+                  to={getRoleBasedRoute('/independent-team', profile?.role)}
+                  icon={<i className="fas fa-user-friends" aria-hidden></i>}
+                  label="Manage Independent Team"
+                  onClick={onNavigate}
+                  collapsed={collapsed}
+                  {...guardProps}
+                />
+              </div>
+            )}
+          </div>
+        )
+      }
 
-    </div>
+      {/* Google Ads Section */}
+      {
+        hasIntegrationsFeature && profile?.role === 'organization' && (
+          <div>
+            <SectionHeader
+              title="Google Ads"
+              icon={<i className="fab fa-google"></i>}
+              isOpen={googleAdsOpen}
+              onClick={() => toggleSection('googleAds')}
+              collapsed={collapsed}
+              disabled={navigationGuard.disabled}
+              onDisabledAttempt={handleDisabledNavigationAttempt}
+            />
+            {!collapsed && googleAdsOpen && (
+              <div className="mt-2 space-y-2 pl-6">
+                <NavItem to="/google-ads/dashboard" icon={<i className="fas fa-chart-line" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                <NavItem to="/google-ads/campaigns" icon={<i className="fas fa-bullhorn" aria-hidden></i>} label="Campaigns" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                <NavItem to="/google-ads/ad-groups" icon={<i className="fas fa-layer-group" aria-hidden></i>} label="Ad Groups" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                <NavItem to="/google-ads/keywords" icon={<i className="fas fa-key" aria-hidden></i>} label="Keywords" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                <NavItem to="/google-ads/ads" icon={<i className="fas fa-ad" aria-hidden></i>} label="Ads" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                <NavItem to="/google-ads/conversions" icon={<i className="fas fa-trophy" aria-hidden></i>} label="Conversions" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                <NavItem to="/google-ads/reports" icon={<i className="fas fa-chart-bar" aria-hidden></i>} label="Reports" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                <NavItem to="/google-ads/search-terms" icon={<i className="fas fa-search" aria-hidden></i>} label="Search Terms" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                <NavItem to="/google-ads/audiences" icon={<i className="fas fa-users" aria-hidden></i>} label="Audiences" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                <NavItem to="/google-ads/bidding" icon={<i className="fas fa-dollar-sign" aria-hidden></i>} label="Bidding" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              </div>
+            )}
+          </div>
+        )
+      }
+
+    </div >
   )
 }

@@ -48,6 +48,7 @@ import GoogleAdsAds from './pages/google-ads/Ads'
 import GoogleAdsAdDetails from './pages/google-ads/AdDetails'
 import GoogleAdsReports from './pages/google-ads/Reports'
 import GoogleAdsConversions from './pages/google-ads/Conversions'
+import GoogleAdsConversionDetails from './pages/google-ads/ConversionDetails'
 import GoogleAdsAudiences from './pages/google-ads/Audiences'
 import GoogleAdsBiddingStrategies from './pages/google-ads/BiddingStrategies'
 import GoogleAdsSearchTerms from './pages/google-ads/SearchTerms'
@@ -413,6 +414,13 @@ export default function App() {
                           <RoleGuard allowedRoles={['organization']}>
                             <FeatureGuard feature="integrations">
                               <GoogleAdsConversions />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/google-ads/conversions/:conversionId" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <GoogleAdsConversionDetails />
                             </FeatureGuard>
                           </RoleGuard>
                         } />

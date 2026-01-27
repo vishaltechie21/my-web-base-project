@@ -1,3 +1,4 @@
+import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
 import { useGoogleAdsAccount, useGoogleAdsConversions, useGoogleAdsSync } from '../../hooks/useGoogleAdsData';
 import GoogleAdsStatusBadge from '../../components/google-ads/GoogleAdsStatusBadge';
@@ -5,6 +6,7 @@ import GoogleAdsEmptyState from '../../components/google-ads/GoogleAdsEmptyState
 import GoogleAdsSyncIndicator from '../../components/google-ads/GoogleAdsSyncIndicator';
 
 export default function GoogleAdsConversions() {
+  const navigate = useNavigate();
   const { data: profile } = useProfile();
   const { account } = useGoogleAdsAccount(profile?.id || '');
   const { conversions, loading, refresh } = useGoogleAdsConversions(account?.id || '');
@@ -63,7 +65,11 @@ export default function GoogleAdsConversions() {
               </thead>
               <tbody>
                 {conversions.map((conv) => (
-                  <tr key={conv.conversionActionId} className="hover:bg-neutral-50">
+                  <tr
+                    key={conv.conversionActionId}
+                    className="hover:bg-neutral-50 cursor-pointer"
+                    onClick={() => navigate(`/google-ads/conversions/${conv.conversionActionId}`)}
+                  >
                     <td className="px-6 py-4 text-sm font-medium text-neutral-900">{conv.conversionActionName}</td>
                     <td className="px-6 py-4 text-sm">{conv.conversionType}</td>
                     <td className="px-6 py-4 text-sm">{conv.category}</td>
