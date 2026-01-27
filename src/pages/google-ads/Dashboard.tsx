@@ -70,8 +70,8 @@ export default function GoogleAdsDashboard() {
     <div className="mx-auto w-full max-w-7xl">
       {/* Header */}
       <div className="flex items-start mb-8">
-        <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-          <i className="fas fa-google text-white text-xl"></i>
+        <div className="w-12 h-12  rounded-xl flex items-center justify-center mr-4 shadow-lg">
+          <img src="/google-ads-logo.png" alt="Google Ads" className="w-8 h-8" />
         </div>
         <div className="flex-1">
           <h1 className="text-4xl font-bold text-neutral-800 mb-2">Google Ads Dashboard</h1>
