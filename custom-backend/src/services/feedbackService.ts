@@ -69,7 +69,7 @@ export class FeedbackService {
 
       const { data: users } = await supabase
         .from('users')
-        .select('id, full_name, email, role')
+        .select('id, full_name:name, email, role')
         .in('id', Array.from(userIds));
 
       if (users) {
@@ -111,7 +111,7 @@ export class FeedbackService {
 
     const { data: users } = await supabase
       .from('users')
-      .select('id, full_name, email, role')
+      .select('id, full_name:name, email, role')
       .in('id', Array.from(userIds));
 
     let userMap = new Map();

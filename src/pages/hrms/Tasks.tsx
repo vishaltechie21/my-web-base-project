@@ -1,9 +1,10 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useRef } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { HrmsTaskService } from '../../services/hrmsTaskService'
 import { EmployeeService } from '../../services/employeeService'
 import { HrManagementService } from '../../services/hrManagementService'
+import { DocumentService } from '../../services/documentService'
 import { supabase } from '../../../supabase/lib/supabase'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
@@ -58,6 +59,22 @@ export default function Tasks() {
     update_reminder_hours: 24
   })
   const [createFormErrors, setCreateFormErrors] = useState<{ title?: string; description?: string }>({})
+
+  // File upload state
+  const [selectedFiles, setSelectedFiles] = useState<File[]>([])
+  const [uploadStatus, setUploadStatus] = useState<string>('')
+  const fileInputRef = useRef<HTMLInputElement>(null)
+
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files && e.target.files.length > 0) {
+      const newFiles = Array.from(e.target.files)
+      setSelectedFiles(prev => [...prev, ...newFiles])
+    }
+  }
+
+  const handleRemoveFile = (index: number) => {
+    setSelectedFiles(prev => prev.filter((_, i) => i !== index))
+  }
 
   // Filter state
   const [showFilters, setShowFilters] = useState(false)
@@ -372,33 +389,26 @@ export default function Tasks() {
 
     try {
       // Ensure due_date is properly formatted in ISO 8601 format with timezone
-      // datetime-local returns YYYY-MM-DDTHH:mm in local time, need to convert to ISO string with timezone
       let formattedDueDate = createForm.due_date
       if (formattedDueDate) {
         if (!formattedDueDate.includes('T')) {
-          // If date doesn't have time component, add default time (end of day) in local timezone
           const localDate = new Date(`${formattedDueDate}T23:59:59`)
           formattedDueDate = localDate.toISOString()
         } else if (formattedDueDate.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/)) {
-          // If format is YYYY-MM-DDTHH:mm, convert from local time to ISO string
-          // datetime-local value is in local time, create Date object and convert to ISO
           const localDate = new Date(formattedDueDate)
-          // Check if date is valid
           if (isNaN(localDate.getTime())) {
             throw new Error('Invalid due date format')
           }
           formattedDueDate = localDate.toISOString()
         } else if (formattedDueDate.match(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}$/)) {
-          // If format is YYYY-MM-DDTHH:mm:ss, convert from local time to ISO string
           const localDate = new Date(formattedDueDate)
           if (isNaN(localDate.getTime())) {
             throw new Error('Invalid due date format')
           }
           formattedDueDate = localDate.toISOString()
         } else if (formattedDueDate.includes('Z') || formattedDueDate.includes('+') || formattedDueDate.includes('-', 10)) {
-          // Already in ISO format with timezone, use as is - no conversion needed
+          // Already in ISO format
         } else {
-          // Fallback: try to parse as local date and convert to ISO
           const localDate = new Date(formattedDueDate)
           if (isNaN(localDate.getTime())) {
             throw new Error('Invalid due date format')
@@ -407,12 +417,47 @@ export default function Tasks() {
         }
       }
 
+      // Upload files first
+      const attachments: { file_url: string; file_name: string; file_type: string }[] = []
+      if (selectedFiles.length > 0) {
+        setUploadStatus('Uploading attachments...')
+        const docService = new DocumentService(profile)
+
+        for (const file of selectedFiles) {
+          try {
+            const doc = await docService.uploadDocument(
+              profile.id,
+              file,
+              'other',
+              {
+                title: `Task Attachment: ${file.name}`,
+                is_confidential: false,
+                metadata: {
+                  description: 'Attached to task',
+                  source: 'task_attachment'
+                }
+              }
+            )
+
+            attachments.push({
+              file_url: `doc_id:${doc.id}`,
+              file_name: doc.file_name,
+              file_type: doc.mime_type
+            })
+          } catch (uploadErr) {
+            console.error('Failed to upload file:', file.name, uploadErr)
+            // Continue with other files even if one fails
+          }
+        }
+      }
+
       const taskService = new HrmsTaskService(profile)
       await taskService.createTask({
         ...createForm,
         title: trimmedTitle,
         description: trimmedDescription,
-        due_date: formattedDueDate
+        due_date: formattedDueDate,
+        attachments
       })
 
       await Swal.fire({
@@ -423,6 +468,8 @@ export default function Tasks() {
       })
 
       setShowCreateModal(false)
+      setSelectedFiles([])
+      setUploadStatus('')
       setCreateForm({
         title: '',
         description: '',
@@ -599,6 +646,38 @@ export default function Tasks() {
     return `${datePart} ${timePart}`
   }
 
+  const handleViewAttachment = async (attachment: { file_url: string; file_name: string }) => {
+    if (!profile) return
+    try {
+      if (attachment.file_url.startsWith('doc_id:')) {
+        const docId = attachment.file_url.split(':')[1]
+        const docService = new DocumentService(profile)
+
+        // Show loading toast or indicator if needed, but for now just wait
+        const url = await docService.getDocumentDataUrl(docId)
+
+        // Create a temporary link to trigger download/view
+        const link = document.createElement('a')
+        link.href = url
+        link.download = attachment.file_name
+        link.target = '_blank'
+        document.body.appendChild(link)
+        link.click()
+        document.body.removeChild(link)
+      } else {
+        window.open(attachment.file_url, '_blank')
+      }
+    } catch (error) {
+      console.error('Error viewing attachment:', error)
+      await Swal.fire({
+        title: 'Error',
+        text: 'Failed to view attachment. It may have been deleted.',
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+    }
+  }
+
   if (loading) {
     return <Loader />
   }
@@ -709,8 +788,8 @@ export default function Tasks() {
                 <button
                   onClick={() => setActiveTab('current')}
                   className={`${activeTab === 'current'
-                      ? 'border-primary text-primary'
-                      : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
+                    ? 'border-primary text-primary'
+                    : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
                     } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center`}
                 >
                   Current Tasks
@@ -722,8 +801,8 @@ export default function Tasks() {
                 <button
                   onClick={() => setActiveTab('completed')}
                   className={`${activeTab === 'completed'
-                      ? 'border-primary text-primary'
-                      : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
+                    ? 'border-primary text-primary'
+                    : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
                     } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center`}
                 >
                   Completed Tasks
@@ -1052,10 +1131,76 @@ export default function Tasks() {
                 </p>
               </div>
 
+              {/* Attachments */}
+              <div>
+                <label className="block text-sm font-medium text-neutral-700 mb-2">
+                  Attachments
+                </label>
+                <div
+                  className="border-2 border-dashed border-neutral-300 rounded-lg p-4 hover:bg-neutral-50 transition-colors cursor-pointer text-center"
+                  onClick={() => fileInputRef.current?.click()}
+                >
+                  <input
+                    type="file"
+                    multiple
+                    className="hidden"
+                    ref={fileInputRef}
+                    onChange={handleFileChange}
+                  />
+                  <div className="flex flex-col items-center justify-center">
+                    <i className="fas fa-cloud-upload-alt text-3xl text-neutral-400 mb-2"></i>
+                    <p className="text-sm font-medium text-neutral-600">
+                      Click to upload documents
+                    </p>
+                    <p className="text-xs text-neutral-500 mt-1">
+                      Supports PDF, Images, Excel, Word (Max 10MB)
+                    </p>
+                  </div>
+                </div>
+
+                {/* Selected Files List */}
+                {selectedFiles.length > 0 && (
+                  <div className="mt-4 space-y-2">
+                    {selectedFiles.map((file, index) => (
+                      <div key={index} className="flex items-center justify-between p-3 bg-neutral-50 rounded-lg border border-neutral-200">
+                        <div className="flex items-center min-w-0">
+                          <div className="w-8 h-8 rounded-lg bg-white border border-neutral-200 flex items-center justify-center text-neutral-500 mr-3 shadow-sm">
+                            <i className="fas fa-file"></i>
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-neutral-700 truncate">{file.name}</p>
+                            <p className="text-xs text-neutral-500">{(file.size / 1024).toFixed(1)} KB</p>
+                          </div>
+                        </div>
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleRemoveFile(index);
+                          }}
+                          className="p-1 hover:bg-white rounded-full text-neutral-400 hover:text-error transition-all ml-2"
+                        >
+                          <i className="fas fa-times"></i>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Upload Status */}
+                {uploadStatus && (
+                  <div className="mt-2 text-sm text-primary flex items-center">
+                    <i className="fas fa-spinner fa-spin mr-2"></i>
+                    {uploadStatus}
+                  </div>
+                )}
+              </div>
+
               <div className="flex justify-end space-x-3 pt-4 border-t border-neutral-200">
                 <button
                   onClick={() => {
                     setShowCreateModal(false)
+                    setSelectedFiles([])
+                    setUploadStatus('')
                     setCreateForm({
                       title: '',
                       description: '',
@@ -1215,6 +1360,39 @@ export default function Tasks() {
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-1">Latest Status Note</label>
                   <p className="text-neutral-600">{selectedTask.status_update_note}</p>
+                </div>
+              )}
+
+              {selectedTask.attachments && selectedTask.attachments.length > 0 && (
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-2 flex items-center gap-2">
+                    <i className="fas fa-paperclip text-neutral-500"></i>
+                    Attachments
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    {selectedTask.attachments.map((attachment, index) => (
+                      <div key={index} className="flex items-center justify-between p-3 bg-neutral-50 rounded-lg border border-neutral-200">
+                        <div className="flex items-center min-w-0">
+                          <div className="w-8 h-8 rounded-lg bg-white border border-neutral-200 flex items-center justify-center text-primary mr-3 shadow-sm">
+                            <i className="fas fa-file-alt"></i>
+                          </div>
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-neutral-700 truncate" title={attachment.file_name}>
+                              {attachment.file_name}
+                            </p>
+                            <p className="text-xs text-neutral-500 uppercase">{attachment.file_type.split('/')[1] || 'FILE'}</p>
+                          </div>
+                        </div>
+                        <button
+                          onClick={() => handleViewAttachment(attachment)}
+                          className="p-1.5 hover:bg-white rounded-lg text-primary hover:text-primary-dark transition-all ml-2 border border-transparent hover:border-neutral-200 shadow-sm"
+                          title="View/Download"
+                        >
+                          <i className="fas fa-download"></i>
+                        </button>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
 

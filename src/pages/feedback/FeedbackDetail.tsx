@@ -2,7 +2,8 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
 import { FeedbackService } from '../../services/feedbackService';
-import type { Feedback, FeedbackMessage, FeedbackStatus } from '../../types/feedback';
+import { DocumentService } from '../../services/documentService';
+import type { Feedback, FeedbackMessage, FeedbackStatus, FeedbackAttachment } from '../../types/feedback';
 import { supabase } from '../../../supabase/lib/supabase';
 
 export default function FeedbackDetail() {
@@ -75,6 +76,35 @@ export default function FeedbackDetail() {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
   };
 
+  const handleDownload = async (attachment: FeedbackAttachment) => {
+    if (!user) return;
+    try {
+      let downloadUrl = attachment.file_url;
+
+      if (attachment.file_url.startsWith('doc_id:')) {
+        const docId = attachment.file_url.split(':')[1];
+        const docService = new DocumentService(user);
+        const blob = await docService.downloadDocument(docId);
+        downloadUrl = URL.createObjectURL(blob);
+      }
+
+      // Trigger download
+      const link = document.createElement('a');
+      link.href = downloadUrl;
+      link.download = attachment.file_name;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+
+      if (attachment.file_url.startsWith('doc_id:')) {
+        setTimeout(() => URL.revokeObjectURL(downloadUrl), 100);
+      }
+    } catch (err: any) {
+      console.error('Download failed', err);
+      alert('Failed to download attachment: ' + err.message);
+    }
+  };
+
   const handleSendMessage = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!user || !id || !newMessage.trim()) return;
@@ -125,6 +155,8 @@ export default function FeedbackDetail() {
       await service.updateStatus(id, newStatus);
       if (feedback) {
         setFeedback({ ...feedback, status: newStatus });
+        // Optionally force reload to ensure consistency if needed
+        // loadFeedback();
       }
     } catch (err: any) {
       alert('Failed to update status: ' + err.message);
@@ -208,89 +240,133 @@ export default function FeedbackDetail() {
               <div className="flex-shrink-0 mt-1">
                 <i className="fas fa-quote-left text-gray-300 text-xl"></i>
               </div>
-              <div>
+              <div className="flex-1">
                 <h3 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-1">Description</h3>
                 <p className="text-gray-800 whitespace-pre-wrap leading-relaxed">{feedback.description}</p>
+
+                {/* Attachments */}
+                {feedback.attachments && feedback.attachments.length > 0 && (
+                  <div className="mt-4 pt-4 border-t border-gray-200">
+                    <h4 className="text-xs font-bold text-gray-500 uppercase tracking-wider mb-2">Attachments ({feedback.attachments.length})</h4>
+                    <div className="flex flex-wrap gap-3">
+                      {feedback.attachments.map((file, idx) => (
+                        <button
+                          key={idx}
+                          onClick={() => handleDownload(file)}
+                          className="group flex items-center px-3 py-2 bg-white border border-gray-200 rounded-lg shadow-sm hover:border-primary hover:shadow-md transition-all text-left"
+                          title="Click to download"
+                        >
+                          <div className="w-8 h-8 rounded-lg bg-gray-100 text-gray-500 flex items-center justify-center mr-3 group-hover:bg-blue-50 group-hover:text-blue-600 transition-colors">
+                            <i className={`fas ${file.file_type.includes('image') ? 'fa-image' : file.file_type.includes('pdf') ? 'fa-file-pdf' : 'fa-file-alt'}`}></i>
+                          </div>
+                          <div>
+                            <p className="text-sm font-medium text-gray-700 group-hover:text-blue-600 truncate max-w-[150px]">{file.file_name}</p>
+                            <p className="text-[10px] text-gray-400 uppercase">Download</p>
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
               </div>
             </div>
           </div>
 
           {/* Messages Area */}
-          <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-white">
-            {feedback.messages && feedback.messages.length > 0 ? (
-              feedback.messages.map((msg) => {
-                const isMe = msg.sender_id === user?.id;
-                const senderName = isMe ? 'You' : (msg.sender?.full_name || 'Unknown User');
-                const senderInitial = senderName.charAt(0).toUpperCase();
-
-                return (
-                  <div key={msg.id} className={`flex gap-3 ${isMe ? 'flex-row-reverse' : 'flex-row'}`}>
-                    {/* Avatar */}
-                    <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shadow-sm ${isMe ? 'bg-blue-100 text-blue-700' : 'bg-gray-200 text-gray-600'
-                      }`}>
-                      {senderInitial}
-                    </div>
-
-                    <div className={`flex flex-col max-w-[75%] ${isMe ? 'items-end' : 'items-start'}`}>
-                      <div className={`rounded-2xl px-5 py-3 shadow-sm ${isMe
-                        ? 'bg-blue-600 text-white rounded-br-none'
-                        : 'bg-gray-100 text-gray-800 rounded-bl-none border border-gray-200'
-                        }`}>
-                        <p className="whitespace-pre-wrap text-sm leading-relaxed">{msg.content}</p>
-                      </div>
-                      <div className="text-[10px] text-gray-400 mt-1.5 flex gap-2">
-                        <span className="font-medium">{senderName}</span>
-                        <span>•</span>
-                        <span>{new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
-                      </div>
-                    </div>
-                  </div>
-                );
-              })
-            ) : (
-              <div className="flex flex-col items-center justify-center h-full text-gray-400">
-                <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mb-3">
-                  <i className="far fa-comments text-2xl text-gray-300"></i>
+          <div className="flex-1 overflow-y-auto p-6 space-y-6 bg-white relative">
+            {feedback.status === 'closed' && (
+              <div className="absolute inset-0 flex items-center justify-center pointer-events-none opacity-5 z-0">
+                <div className="transform -rotate-12 text-9xl font-black text-gray-900 select-none border-8 border-gray-900 p-8 rounded-3xl">
+                  CLOSED
                 </div>
-                <p>No messages yet.</p>
-                <p className="text-sm">Start the conversation below.</p>
               </div>
             )}
-            <div ref={messagesEndRef} />
+
+            <div className="relative z-10 space-y-6">
+              {feedback.messages && feedback.messages.length > 0 ? (
+                feedback.messages.map((msg) => {
+                  const isMe = msg.sender_id === user?.id;
+                  const senderName = isMe ? 'You' : (msg.sender?.full_name || 'Unknown User');
+                  const senderInitial = senderName.charAt(0).toUpperCase();
+
+                  return (
+                    <div key={msg.id} className={`flex gap-3 ${isMe ? 'flex-row-reverse' : 'flex-row'}`}>
+                      {/* Avatar */}
+                      <div className={`flex-shrink-0 w-8 h-8 rounded-full flex items-center justify-center text-xs font-bold shadow-sm ${isMe ? 'bg-blue-100 text-blue-700' : 'bg-gray-200 text-gray-600'
+                        }`}>
+                        {senderInitial}
+                      </div>
+
+                      <div className={`flex flex-col max-w-[75%] ${isMe ? 'items-end' : 'items-start'}`}>
+                        <div className={`rounded-2xl px-5 py-3 shadow-sm ${isMe
+                          ? 'bg-blue-600 text-white rounded-br-none'
+                          : 'bg-gray-100 text-gray-800 rounded-bl-none border border-gray-200'
+                          }`}>
+                          <p className="whitespace-pre-wrap text-sm leading-relaxed">{msg.content}</p>
+                        </div>
+                        <div className="text-[10px] text-gray-400 mt-1.5 flex gap-2">
+                          <span className="font-medium">{senderName}</span>
+                          <span>•</span>
+                          <span>{new Date(msg.created_at).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })}</span>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })
+              ) : (
+                <div className="flex flex-col items-center justify-center h-full text-gray-400 py-12">
+                  <div className="w-16 h-16 bg-gray-50 rounded-full flex items-center justify-center mb-3">
+                    <i className="far fa-comments text-2xl text-gray-300"></i>
+                  </div>
+                  <p>No messages yet.</p>
+                  {feedback.status !== 'closed' && <p className="text-sm">Start the conversation below.</p>}
+                </div>
+              )}
+              <div ref={messagesEndRef} />
+            </div>
           </div>
 
           {/* Input Area */}
           <div className="p-4 bg-white border-t border-gray-100">
-            <form onSubmit={handleSendMessage} className="flex gap-2 items-end max-w-4xl mx-auto">
-              <div className="flex-1 relative bg-gray-100 rounded-3xl flex items-center px-4 py-2 focus-within:ring-2 focus-within:ring-blue-500 focus-within:bg-gray-50 transition-colors">
-                <textarea
-                  value={newMessage}
-                  onChange={(e) => setNewMessage(e.target.value)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' && !e.shiftKey) {
-                      e.preventDefault();
-                      handleSendMessage(e);
-                    }
-                  }}
-                  placeholder="Type a message..."
-                  className="w-full bg-transparent border-none focus:ring-0 p-0 resize-none text-gray-800 placeholder-gray-500 leading-relaxed max-h-32 focus:outline-none"
-                  rows={1}
-                  style={{ minHeight: '24px' }}
-                  disabled={sending}
-                />
+            {feedback.status === 'closed' ? (
+              <div className="p-4 bg-gray-50 border border-gray-200 rounded-2xl flex items-center justify-center text-gray-500 gap-2">
+                <i className="fas fa-lock text-gray-400"></i>
+                <span className="text-sm font-medium">This conversation is closed.</span>
               </div>
-              <button
-                type="submit"
-                disabled={sending || !newMessage.trim()}
-                className="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 disabled:opacity-50 disabled:hover:bg-blue-600 shadow-md transition-all transform active:scale-95 flex-shrink-0"
-                title="Send Message"
-              >
-                {sending ? <i className="fas fa-spinner fa-spin text-sm"></i> : <i className="fas fa-paper-plane text-sm pl-0.5"></i>}
-              </button>
-            </form>
-            <div className="text-[10px] text-gray-400 mt-2 text-center select-none">
-              Press <strong>Enter</strong> to send
-            </div>
+            ) : (
+              <>
+                <form onSubmit={handleSendMessage} className="flex gap-2 items-end max-w-4xl mx-auto">
+                  <div className="flex-1 relative bg-gray-100 rounded-3xl flex items-center px-4 py-2 focus-within:ring-2 focus-within:ring-blue-500 focus-within:bg-gray-50 transition-colors">
+                    <textarea
+                      value={newMessage}
+                      onChange={(e) => setNewMessage(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' && !e.shiftKey) {
+                          e.preventDefault();
+                          handleSendMessage(e);
+                        }
+                      }}
+                      placeholder="Type a message..."
+                      className="w-full bg-transparent border-none focus:ring-0 p-0 resize-none text-gray-800 placeholder-gray-500 leading-relaxed max-h-32 focus:outline-none"
+                      rows={1}
+                      style={{ minHeight: '24px' }}
+                      disabled={sending}
+                    />
+                  </div>
+                  <button
+                    type="submit"
+                    disabled={sending || !newMessage.trim()}
+                    className="w-10 h-10 rounded-full bg-blue-600 text-white flex items-center justify-center hover:bg-blue-700 disabled:opacity-50 disabled:hover:bg-blue-600 shadow-md transition-all transform active:scale-95 flex-shrink-0"
+                    title="Send Message"
+                  >
+                    {sending ? <i className="fas fa-spinner fa-spin text-sm"></i> : <i className="fas fa-paper-plane text-sm pl-0.5"></i>}
+                  </button>
+                </form>
+                <div className="text-[10px] text-gray-400 mt-2 text-center select-none">
+                  Press <strong>Enter</strong> to send
+                </div>
+              </>
+            )}
           </div>
         </div>
 

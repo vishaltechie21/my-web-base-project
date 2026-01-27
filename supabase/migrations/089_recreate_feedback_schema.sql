@@ -72,3 +72,7 @@ CREATE INDEX IF NOT EXISTS idx_feedback_status ON feedback(status);
 -- but per user rules "supabase: rls: false", we will SKIP enabling RLS enforcement on this table 
 -- to match the project's engineering guidelines.
 -- ALTER TABLE feedback ENABLE ROW LEVEL SECURITY;
+
+
+-- for the document table
+ALTER TABLE hrms_tasks ADD COLUMN IF NOT EXISTS attachments JSONB DEFAULT '[]'::jsonb;

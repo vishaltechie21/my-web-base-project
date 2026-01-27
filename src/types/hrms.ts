@@ -195,6 +195,7 @@ export interface HrmsTask {
   performance_impacted: boolean
   notes: string | null
   status_update_note: string | null
+  attachments?: { file_url: string; file_name: string; file_type: string }[]
   created_at: string
   updated_at: string
   // Joined data
@@ -212,6 +213,7 @@ export interface CreateHrmsTaskData {
   due_date: string
   update_reminder_hours?: number
   notes?: string
+  attachments?: { file_url: string; file_name: string; file_type: string }[]
 }
 
 export interface UpdateHrmsTaskData {
