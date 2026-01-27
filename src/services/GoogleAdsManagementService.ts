@@ -233,4 +233,92 @@ export class GoogleAdsManagementService {
     if (conversions === 0) return 0;
     return costMicros / conversions / 1000000;
   }
+  // Optimization
+  static async getNegativeKeywordSuggestions(
+    adAccountId: string,
+    campaignId?: string
+  ): Promise<any[]> {
+    const response = await fetch(`${this.baseUrl}/api/google-ads-optimization/negative-suggestions`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        adAccountId,
+        campaignId
+      }),
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to fetch negative keyword suggestions');
+    }
+
+    const data = await response.json();
+    return data.suggestions || [];
+  }
+
+  static async applyNegativeKeyword(
+    adAccountId: string,
+    params: {
+      campaignId: string
+      adGroupId?: string
+      keywordText: string
+      matchType: 'EXACT' | 'PHRASE' | 'BROAD'
+      level: 'CAMPAIGN' | 'AD_GROUP'
+    }
+  ): Promise<any> {
+    const response = await fetch(`${this.baseUrl}/api/google-ads-optimization/apply-negative-keyword`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+      },
+      body: JSON.stringify({
+        adAccountId,
+        ...params
+      }),
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || 'Failed to apply negative keyword');
+    }
+
+    return await response.json();
+  }
+
+  // Phase 2: Audience & Location Insights
+  static async getAudienceInsights(adAccountId: string): Promise<any> {
+    const response = await fetch(`${this.baseUrl}/api/google-ads-optimization/insights/audience`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ adAccountId })
+    });
+    if (!response.ok) throw new Error('Failed to fetch audience insights');
+    return await response.json();
+  }
+
+  static async getLocationInsights(adAccountId: string): Promise<any> {
+    const response = await fetch(`${this.baseUrl}/api/google-ads-optimization/insights/location`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ adAccountId })
+    });
+    if (!response.ok) throw new Error('Failed to fetch location insights');
+    const data = await response.json();
+    return data.locations || [];
+
+  }
+
+  // Phase 3: Alerts
+  static async getAccountAlerts(adAccountId: string): Promise<any[]> {
+    const response = await fetch(`${this.baseUrl}/api/google-ads-optimization/alerts`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ adAccountId })
+    });
+    if (!response.ok) throw new Error('Failed to fetch account alerts');
+    const data = await response.json();
+    return data.alerts || [];
+  }
 }

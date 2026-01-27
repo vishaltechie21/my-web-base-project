@@ -50,6 +50,7 @@ import { SERVER_CONFIG } from './src/config/constants.js';
 import { KeepAliveService } from './src/services/keepAliveService.js';
 import googleAdsRoutes from './src/routes/googleAds.js';
 import googleAdsManagementRoutes from './src/routes/googleAdsManagement.js';
+import googleAdsOptimizationRoutes from './src/routes/googleAdsOptimization.js';
 import webhookRoutes from './src/routes/webhooks.js';
 import notificationRoutes from './src/routes/notifications.js';
 import xAdsRoutes from './src/routes/xAds.js';
@@ -302,6 +303,7 @@ app.post('/callerdesk/webhook/:token', async (req, res) => {
 // Routes
 app.use('/api/google-ads', googleAdsRoutes);
 app.use('/api/google-ads-management', googleAdsManagementRoutes);
+app.use('/api/google-ads-optimization', googleAdsOptimizationRoutes);
 app.use('/webhook', webhookRoutes);
 app.use('/webhooks', notificationRoutes);
 

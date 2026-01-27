@@ -577,6 +577,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                 <NavItem to="/google-ads/search-terms" icon={<i className="fas fa-search" aria-hidden></i>} label="Search Terms" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
                 <NavItem to="/google-ads/audiences" icon={<i className="fas fa-users" aria-hidden></i>} label="Audiences" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
                 <NavItem to="/google-ads/bidding" icon={<i className="fas fa-dollar-sign" aria-hidden></i>} label="Bidding" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                <NavItem to="/google-ads/optimization" icon={<i className="fas fa-magic" aria-hidden></i>} label="Optimization" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               </div>
             )}
           </div>

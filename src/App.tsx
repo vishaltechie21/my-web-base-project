@@ -52,6 +52,7 @@ import GoogleAdsConversionDetails from './pages/google-ads/ConversionDetails'
 import GoogleAdsAudiences from './pages/google-ads/Audiences'
 import GoogleAdsBiddingStrategies from './pages/google-ads/BiddingStrategies'
 import GoogleAdsSearchTerms from './pages/google-ads/SearchTerms'
+import GoogleAdsOptimization from './pages/google-ads/Optimization'
 import MetaAdsCallback from './pages/integrations/MetaAdsCallback'
 import LinkedInAdsCallback from './pages/integrations/LinkedInAdsCallback'
 import XAdsCallback from './pages/integrations/XAdsCallback'
@@ -435,6 +436,13 @@ export default function App() {
                           <RoleGuard allowedRoles={['organization']}>
                             <FeatureGuard feature="integrations">
                               <GoogleAdsBiddingStrategies />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/google-ads/optimization" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <GoogleAdsOptimization />
                             </FeatureGuard>
                           </RoleGuard>
                         } />
