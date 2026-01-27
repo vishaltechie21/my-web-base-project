@@ -700,11 +700,14 @@ export class CallerDeskService {
         console.warn('⚠️ [CallerDeskService] deskphone (virtual number) is not configured. This may cause the call to fail.');
       }
 
-      // CallerDesk click_to_call_v2 endpoint with required parameters
-      // Parameters: calling_party_a (agent), calling_party_b (customer), deskphone (virtual number), authcode
+      // Priority 1: v4 with member_id (Newer, more reliable)
+      const memberId = request.memberId;
+      const v4Url = memberId ? `${baseUrl}/click_to_call_v4?authcode=${encodeURIComponent(config.api_key)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=1&member_id=${encodeURIComponent(memberId)}` : null;
+
+      // Priority 2: click_to_call_v2 with calling_party_a/b
       const makeCallUrl = `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(config.api_key)}&calling_party_a=${encodeURIComponent(agentNumber)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=${encodeURIComponent(callFromDid)}`;
 
-      // Fallback endpoints to try if click_to_call_v2 doesn't work
+      // Fallback endpoints
       const fallbackUrls = [
         // Alternative endpoint format (with hyphens)
         `${baseUrl}/click-to-call-v2?authcode=${encodeURIComponent(config.api_key)}&calling_party_a=${encodeURIComponent(agentNumber)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=${encodeURIComponent(callFromDid)}`,
@@ -712,7 +715,7 @@ export class CallerDeskService {
         `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(config.api_key)}&member_name=${encodeURIComponent(memberName)}&member_num=${encodeURIComponent(agentNumber)}&destination_number=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=${encodeURIComponent(callFromDid)}`
       ];
 
-      const makeCallUrls = [makeCallUrl, ...fallbackUrls];
+      const makeCallUrls = [v4Url, makeCallUrl, ...fallbackUrls].filter(Boolean) as string[];
 
       let apiCallId = callId;
       let callResponseData = null;
@@ -988,6 +991,12 @@ export class CallerDeskService {
       // Try to find agent by phone number if agent_id is not provided
       let agentId = payload.agent_id || null;
 
+      // Optimization: use existing call log's agent_id if available to avoid DB lookup
+      if (!agentId && existingCall?.agent_id) {
+        agentId = existingCall.agent_id;
+        console.log(`✅ [CallerDeskService] Resolved agent from existing call log: ${agentId}`);
+      }
+
       if (!agentId && agentPhoneToMatch) {
         console.log(`🔍 [CallerDeskService] Attempting to resolve matching agent for phone: ${agentPhoneToMatch}`);
 
@@ -1144,19 +1153,26 @@ export class CallerDeskService {
         console.log(`ℹ️ [CallerDeskService] Agent Answer detected (LegA: ${legAPicked}, Hangup: ${hangupCauseAgentAnswer}) - Will trigger popup.`);
       }
 
-      if ((hadConversation || legAPicked || hangupCauseAgentAnswer) && leadId && agentId && this.io) {
-        console.log(`📡 [CallerDeskService] Emitting call-completed event for lead ${leadId}, agent ${agentId} (Real-time)`);
+      console.log(`🔌 [CallerDeskService] Pre-emission check: io=${!!this.io}, leadId=${!!leadId}, agentId=${!!agentId}, hadConversation=${hadConversation}, legAPicked=${legAPicked}`);
 
-        this.io.emit('call-completed', {
-          leadId,
-          agentId,
-          organizationId,
-          callId: callId,
-          callStatus,
-          callDuration: callDuration,
-          recordingUrl: recordingUrl || null,
-          timestamp: new Date().toISOString()
-        });
+      if ((hadConversation || legAPicked || hangupCauseAgentAnswer || callStatus === 'missed' || callStatus === 'answered' || callStatus === 'completed') && leadId && agentId) {
+        if (this.io) {
+          console.log(`📡 [CallerDeskService] Emitting call-completed event for lead ${leadId}, agent ${agentId} (Real-time)`);
+          this.io.emit('call-completed', {
+            leadId,
+            agentId,
+            organizationId,
+            callId: callId,
+            callStatus,
+            callDuration: callDuration,
+            recordingUrl: recordingUrl || null,
+            timestamp: new Date().toISOString()
+          });
+        } else {
+          console.warn('⚠️ [CallerDeskService] Cannot emit call-completed: Socket.IO (this.io) is NOT initialized');
+        }
+      } else {
+        console.log('ℹ️ [CallerDeskService] Skipping real-time emission - does not meet criteria or missing IDs.');
       }
       // -------------------------------
 

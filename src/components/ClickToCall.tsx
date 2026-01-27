@@ -233,14 +233,50 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
   const handleCall = async (platform: 'tata_tele' | 'callerdesk') => {
     setShowMenu(false);
 
+    const normalizedStatus = (currentStatus || 'Not Contacted').trim();
+    const statusLower = normalizedStatus.toLowerCase();
+
+    // Trigger for uncontacted OR those already attempted but not yet contacted
+    const isUncontacted = !normalizedStatus ||
+      statusLower === 'not contacted' ||
+      statusLower === 'new' ||
+      statusLower === 'uncontacted';
+    const isAttempted = statusLower === 'attempted to contact';
+
+    let statusTimeout: NodeJS.Timeout | null = null;
+
+    if (onStatusChangeInitiated && (isUncontacted || isAttempted)) {
+      const nextStatus = isUncontacted ? 'Attempted to Contact' : 'Contacted';
+      console.log(`🕒 [ClickToCall] Timer started: Will show "${nextStatus}" popup in 3.5s...`);
+
+      statusTimeout = setTimeout(() => {
+        console.log(`⏰ [ClickToCall] Timer reached: triggering "${nextStatus}" popup now.`);
+        onStatusChangeInitiated(normalizedStatus, nextStatus);
+
+        // Show a more obvious toast
+        void Swal.fire({
+          title: 'Direct Status Update',
+          text: `Opening status change to "${nextStatus}"`,
+          icon: 'info',
+          toast: true,
+          position: 'top-end',
+          timer: 4000,
+          timerProgressBar: true,
+          showConfirmButton: false
+        });
+      }, 3500);
+    }
+
     const orgToken = user?.organization_token || user?.organization_token_inherited;
 
     if (!orgToken) {
+      if (statusTimeout) clearTimeout(statusTimeout);
       showErrorAlert('Organization token not found');
       return;
     }
 
     if (!assignedAgentId) {
+      if (statusTimeout) clearTimeout(statusTimeout);
       setError('No agent assigned to this lead. Please assign an agent first.');
       return;
     }
@@ -248,6 +284,8 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
     try {
       setIsCalling(true);
       setSuccess(null);
+      setError(null);
+
       let result;
 
       if (platform === 'tata_tele') {
@@ -359,13 +397,21 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
       if (result.success) {
         setSuccess(`Call initiated! ID: ${result.callId}`);
         await createCallTimelineEvent(leadId, phoneNumber, 'outbound', undefined, 0);
-
         setTimeout(() => setSuccess(null), 15000);
       } else {
+        // Clear status timeout if call failed
+        if (statusTimeout) {
+          clearTimeout(statusTimeout);
+          console.log('🚫 [ClickToCall] Call failed, cancelled status change popup');
+        }
         const errorMessage = result.message || result.error || 'Failed to initiate call';
         showErrorAlert(errorMessage);
       }
     } catch (err) {
+      if (statusTimeout) {
+        clearTimeout(statusTimeout);
+        console.log('🚫 [ClickToCall] Error occurred, cancelled status change popup');
+      }
       console.error('Error initiating call:', err);
       showErrorAlert('Failed to initiate call');
     } finally {

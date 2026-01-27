@@ -795,18 +795,15 @@ export default function LeadProfile() {
 
                 // Check lead status and show appropriate modal
                 if (currentLead.status === 'Not Contacted') {
-                    // Show status change modal: Not Contacted → Attempted to Contact
-                    console.log('✅ [LeadProfile] Lead status is "Not Contacted", showing status change modal')
+                    // Handled by ClickToCall timer at start of call - don't trigger on webhook completion
+                    console.log('ℹ️ [LeadProfile] Lead status is "Not Contacted" - Skipping webhook popup (handled by ClickToCall)')
 
-                    setPendingStatusChange({
-                        oldStatus: 'Not Contacted',
-                        newStatus: 'Attempted to Contact',
-                        callDetails
-                    })
-
-                    setShowStatusChangeModal(true)
-                    console.log('✅ [LeadProfile] Status change modal opened for call completion')
-
+                    // setPendingStatusChange({
+                    //     oldStatus: 'Not Contacted',
+                    //     newStatus: 'Attempted to Contact',
+                    //     callDetails
+                    // })
+                    // setShowStatusChangeModal(true)
                 } else if (currentLead.status === 'Attempted to Contact') {
                     // Show status change modal for Attempted to Contact -> Contacted
                     console.log(`✅ [LeadProfile] Lead status is "${currentLead.status}", showing status change modal`)

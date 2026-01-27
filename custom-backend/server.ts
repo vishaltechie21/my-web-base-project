@@ -106,6 +106,23 @@ const JSON_BODY_LIMIT = '600kb';
 
 app.use(cors());
 
+// Middleware to debug and fix CallerDesk Content-Type
+app.use((req, res, next) => {
+  if (req.url.includes('/callerdesk/webhook') || req.url.includes('/webhooks/callerdesk')) {
+    console.log('🔍 [Pre-Parser] CallerDesk request detected');
+    console.log('🔍 [Pre-Parser] Headers:', JSON.stringify(req.headers));
+
+    // Fix for missing content-type or wrong content-type
+    // Some webhook providers send JSON but with text/plain or no content-type
+    const contentType = req.headers['content-type'];
+    if (!contentType || contentType.includes('text/plain')) {
+      console.log('⚠️ [Pre-Parser] Missing or potentially wrong Content-Type, defaulting to application/json');
+      req.headers['content-type'] = 'application/json';
+    }
+  }
+  next();
+});
+
 // JSON body parser - MUST be before routes to parse CallerDesk webhook payloads
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
@@ -681,7 +698,8 @@ server.listen(SERVER_CONFIG.PORT, () => {
   const INTEGRATION_KEY = process.env.CALLERDESK_INTEGRATION_KEY || '249785e1feb2e24ce12d58d46cb63a608dda';
 
   console.log(`🚀 RushClick CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
-  console.log(`📊 Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
+  console.log(`� Server Version: ${new Date().toISOString()} (CallerDesk Content-Type Fix Applied)`);
+  console.log(`�📊 Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
   console.log(`🔌 Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
   console.log(`📞 CallerDesk Webhook (Local): http://localhost:${SERVER_CONFIG.PORT}/callerdesk/webhook/${INTEGRATION_KEY}`);
   console.log(`📞 CallerDesk Webhook (Integration Key): http://localhost:${SERVER_CONFIG.PORT}/webhooks/callerdesk/${INTEGRATION_KEY}`);
