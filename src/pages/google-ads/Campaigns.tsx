@@ -24,6 +24,7 @@ export default function GoogleAdsCampaigns() {
   const [activeZohoFiltersCount, setActiveZohoFiltersCount] = useState(0);
   const [isFilterCollapsed, setIsFilterCollapsed] = useState(false);
   const [isFilterHovered, setIsFilterHovered] = useState(false);
+  const [searchTerm, setSearchTerm] = useState('');
 
   const handleSync = async () => {
     if (account?.id) {
@@ -68,7 +69,21 @@ export default function GoogleAdsCampaigns() {
     }
   };
 
-  const filteredCampaigns = campaigns.filter((campaign) => matchesZohoFilters(campaign, zohoFilters));
+  const filteredCampaigns = useMemo(() => {
+    return campaigns.filter((campaign) => {
+      const matchesFilter = matchesZohoFilters(campaign, zohoFilters);
+      if (!matchesFilter) return false;
+
+      if (!searchTerm) return true;
+      const s = searchTerm.toLowerCase();
+      return (
+        campaign.campaignName.toLowerCase().includes(s) ||
+        campaign.campaignType.toLowerCase().includes(s) ||
+        campaign.status.toLowerCase().includes(s) ||
+        campaign.biddingStrategyType?.toLowerCase().includes(s)
+      );
+    });
+  }, [campaigns, zohoFilters, searchTerm]);
 
   type SortField =
     | 'campaignName'
@@ -179,13 +194,52 @@ export default function GoogleAdsCampaigns() {
       <div className="flex-1 min-w-0">
         <div className="mx-auto w-full max-w-7xl">
           {/* Header */}
-          <div className="flex items-start mb-8">
-            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-              <i className="fas fa-bullhorn text-white text-xl"></i>
+          <div className="flex items-start justify-between mb-8">
+            <div className="flex items-start">
+              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                <i className="fas fa-bullhorn text-white text-xl"></i>
+              </div>
+              <div className="flex-1">
+                <h1 className="text-4xl font-bold text-neutral-800 mb-2">Campaigns</h1>
+                <p className="text-neutral-600 text-lg">Manage your Google Ads campaigns</p>
+              </div>
             </div>
-            <div className="flex-1">
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Campaigns</h1>
-              <p className="text-neutral-600 text-lg">Manage your Google Ads campaigns</p>
+
+            <div className="flex items-center gap-3">
+              {activeZohoFiltersCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleClearZohoFilters}
+                  className="text-sm text-neutral-600 hover:text-neutral-900 mr-2"
+                >
+                  Clear filters
+                </button>
+              )}
+
+              <div className="relative">
+                <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                <input
+                  type="text"
+                  placeholder="Search campaigns..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                  className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64 text-sm"
+                />
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowZohoFilters(!showZohoFilters)}
+                className="inline-flex items-center px-4 py-2 bg-background-secondary border rounded-lg shadow-sm hover:bg-background-secondary/80 transition-colors"
+              >
+                <i className="fas fa-filter mr-2 text-neutral-700"></i>
+                <span className="text-sm font-medium text-neutral-900">{showZohoFilters ? 'Hide Filters' : 'Filters'}</span>
+                {activeZohoFiltersCount > 0 && (
+                  <span className="ml-2 text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
+                    {activeZohoFiltersCount}
+                  </span>
+                )}
+              </button>
             </div>
           </div>
 
@@ -198,31 +252,6 @@ export default function GoogleAdsCampaigns() {
             />
           </div>
 
-          <div className="flex items-center justify-between mb-6">
-            <button
-              type="button"
-              onClick={() => setShowZohoFilters(!showZohoFilters)}
-              className="inline-flex items-center px-4 py-2 bg-background-secondary border rounded-lg shadow-sm hover:bg-background-secondary/80 transition-colors"
-            >
-              <i className="fas fa-filter mr-2 text-neutral-700"></i>
-              <span className="text-sm font-medium text-neutral-900">{showZohoFilters ? 'Hide Filters' : 'Filters'}</span>
-              {activeZohoFiltersCount > 0 && (
-                <span className="ml-2 text-xs font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
-                  {activeZohoFiltersCount}
-                </span>
-              )}
-            </button>
-
-            {activeZohoFiltersCount > 0 && (
-              <button
-                type="button"
-                onClick={handleClearZohoFilters}
-                className="text-sm text-neutral-600 hover:text-neutral-900"
-              >
-                Clear filters
-              </button>
-            )}
-          </div>
 
           {/* Campaigns Table */}
           <div className="bg-background-secondary rounded-lg shadow-lg border">
