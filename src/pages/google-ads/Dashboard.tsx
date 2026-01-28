@@ -69,29 +69,30 @@ export default function GoogleAdsDashboard() {
   return (
     <div className="mx-auto w-full max-w-7xl">
       {/* Header */}
-      <div className="flex items-start mb-8">
-        <div className="w-12 h-12  rounded-xl flex items-center justify-center mr-4 shadow-lg">
-          <img src="/google-ads-logo.png" alt="Google Ads" className="w-8 h-8" />
+      <div className="flex items-center justify-between mb-8">
+        <div className="flex items-center">
+          <div className="w-12 h-12 rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <img src="/google-ads-logo.png" alt="Google Ads" className="w-8 h-8" />
+          </div>
+          <div>
+            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Google Ads Dashboard</h1>
+            <p className="text-neutral-600 text-lg">
+              {account.descriptiveName} ({account.customerId})
+            </p>
+          </div>
         </div>
-        <div className="flex-1">
-          <h1 className="text-4xl font-bold text-neutral-800 mb-2">Google Ads Dashboard</h1>
-          <p className="text-neutral-600 text-lg">
-            {account.descriptiveName} ({account.customerId})
-          </p>
+        {/* Sync Indicator */}
+        <div>
+          <GoogleAdsSyncIndicator
+            lastSyncedAt={lastSynced}
+            onSync={handleSync}
+            syncing={syncing}
+          />
         </div>
-      </div>
-
-      {/* Sync Indicator */}
-      <div className="mb-8 flex justify-between items-center">
-        <GoogleAdsSyncIndicator
-          lastSyncedAt={lastSynced}
-          onSync={handleSync}
-          syncing={syncing}
-        />
       </div>
 
       {/* Metric Cards */}
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-4 mb-8">
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 mb-8">
         <GoogleAdsMetricCard
           title="Total Impressions"
           value={totalImpressions.toLocaleString()}
@@ -105,24 +106,25 @@ export default function GoogleAdsDashboard() {
           to="/google-ads/campaigns"
         />
         <GoogleAdsMetricCard
-          title="Total Cost"
-          value={GoogleAdsManagementService.formatCurrency(totalCostMicros, account.currencyCode)}
-          icon="fas fa-dollar-sign"
+          title="Average CTR"
+          value={GoogleAdsManagementService.formatPercentage(avgCTR)}
+          icon="fas fa-percentage"
           to="/google-ads/campaigns"
         />
         <GoogleAdsMetricCard
-          title="Total Conversions"
-          value={totalConversions.toFixed(2)}
-          icon="fas fa-trophy"
+          title="Active Campaigns"
+          value={enabledCount.toString()}
+          icon="fas fa-play-circle"
           to="/google-ads/campaigns"
         />
       </div>
 
-      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
+      {/* Commented out money-related cards 
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3 mb-8">
         <GoogleAdsMetricCard
-          title="Average CTR"
-          value={GoogleAdsManagementService.formatPercentage(avgCTR)}
-          icon="fas fa-percentage"
+          title="Total Cost"
+          value={GoogleAdsManagementService.formatCurrency(totalCostMicros, account.currencyCode)}
+          icon="fas fa-dollar-sign"
           to="/google-ads/campaigns"
         />
         <GoogleAdsMetricCard
@@ -138,6 +140,7 @@ export default function GoogleAdsDashboard() {
           to="/google-ads/campaigns"
         />
       </div>
+      */}
 
       {/* Campaign Status Breakdown */}
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
