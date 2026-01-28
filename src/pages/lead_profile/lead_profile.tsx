@@ -824,7 +824,7 @@ export default function LeadProfile() {
                     console.log(`✅ [LeadProfile] Lead status is "${currentLead.status}", showing status change modal`)
 
                     setPendingStatusChange({
-                        oldStatus: currentLead.status,
+                        oldStatus: currentLead.status || '',
                         newStatus: 'Contacted',
                         callDetails
                     })
