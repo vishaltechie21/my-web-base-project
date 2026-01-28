@@ -47,6 +47,7 @@ import WebhookIntegrations from './pages/integrations/WebhookIntegrations'
 import WhatsAppTemplates from './pages/integrations/WhatsAppTemplates'
 import WhatsAppConversations from './pages/integrations/WhatsAppConversations'
 import WhatsAppHistory from './pages/integrations/WhatsAppHistory'
+import WhatsAppWorkflow from './pages/integrations/WhatsAppWorkflow'
 import LiveMessages from './pages/messages/LiveMessages'
 
 import CallManagementPage from './pages/calls/CallManagement'
@@ -329,6 +330,13 @@ export default function App() {
                           <RoleGuard allowedRoles={['organization']}>
                             <FeatureGuard feature="integrations">
                               <WhatsAppHistory />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/integrations/whatsapp/workflow" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <WhatsAppWorkflow />
                             </FeatureGuard>
                           </RoleGuard>
                         } />
@@ -1045,6 +1053,20 @@ export default function App() {
                           <RoleGuard allowedRoles={['organization']}>
                             <FeatureGuard feature="integrations">
                               <WhatsAppConversations />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/organization/integrations/whatsapp/workflow" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <WhatsAppWorkflow />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/organization/integrations/whatsapp/data" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <WhatsAppHistory />
                             </FeatureGuard>
                           </RoleGuard>
                         } />

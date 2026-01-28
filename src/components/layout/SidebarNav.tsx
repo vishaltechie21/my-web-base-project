@@ -388,6 +388,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   <div className="mt-2 space-y-2 pl-6">
                     <NavItem to={getRoleBasedRoute('/integrations/whatsapp/templates', profile?.role)} icon={<i className="fas fa-file-alt" aria-hidden></i>} label="Templates" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
                     <NavItem to={getRoleBasedRoute('/integrations/whatsapp/conversations', profile?.role)} icon={<i className="fas fa-comments" aria-hidden></i>} label="Conversations" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                    <NavItem to={getRoleBasedRoute('/integrations/whatsapp/workflow', profile?.role)} icon={<i className="fas fa-project-diagram" aria-hidden></i>} label="Workflow" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
                     <NavItem to={getRoleBasedRoute('/integrations/whatsapp/data', profile?.role)} icon={<i className="fas fa-history" aria-hidden></i>} label="Data History" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
                   </div>
 

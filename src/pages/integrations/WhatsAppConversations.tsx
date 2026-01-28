@@ -295,7 +295,7 @@ export default function WhatsAppConversations() {
           <div className="flex items-center justify-between mb-6">
             <h1 className="text-2xl font-bold text-neutral-800 flex items-center">
               <i className="fab fa-whatsapp text-green-500 mr-3 text-3xl"></i>
-              WhatsApp
+              Maxpine CRM
             </h1>
             <div className={`px-3 py-1 rounded-full text-[10px] font-bold tracking-wider ${socketConnected ? 'bg-green-100 text-green-600' : 'bg-red-100 text-red-600'}`}>
               {socketConnected ? '• CONNECTED' : '• RECONNECTING'}
@@ -373,7 +373,7 @@ export default function WhatsAppConversations() {
             <div className="w-24 h-24 bg-white rounded-full flex items-center justify-center shadow-xl mb-6 text-green-500">
               <i className="fab fa-whatsapp text-5xl"></i>
             </div>
-            <h2 className="text-2xl font-bold text-neutral-800 mb-2">WhatsApp for Business</h2>
+            <h2 className="text-2xl font-bold text-neutral-800 mb-2">Maxpine CRM</h2>
             <p className="text-neutral-500 max-w-sm">
               Select a lead from the sidebar to start corresponding with them in real-time.
             </p>
