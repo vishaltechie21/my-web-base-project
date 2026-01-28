@@ -1,10 +1,33 @@
-// API Base URL configuration
-// If VITE_API_BASE_URL is empty string or not set, use relative URLs (same origin)
-// This allows nginx to proxy /api/ requests to the backend internally
-const API_BASE_URL =
-  import.meta.env.VITE_API_BASE_URL ||
-  (import.meta.env.DEV
-    ? 'https://maxpine-crm-es6v.onrender.com'
-    : ''); // Empty string = relative URLs for production (nginx handles routing)
+// Local backend URL used during development
+const LOCALHOST_API_BASE_URL = 'http://localhost:3002';
 
-export { API_BASE_URL };
+// Render production deployment URL
+export const PRODUCTION_API_BASE_URL = 'https://crm.maxpinetechnology.com';
+
+// Optional override via Vite environment variables (e.g. VITE_API_BASE_URL)
+const ENV_API_BASE_URL = typeof import.meta !== 'undefined' && import.meta.env
+  ? import.meta.env.VITE_API_BASE_URL as string | undefined
+  : undefined;
+
+function resolveApiBaseUrl(): string {
+  if (ENV_API_BASE_URL && ENV_API_BASE_URL.trim().length > 0) {
+    return ENV_API_BASE_URL.trim();
+  }
+
+  if (typeof window !== 'undefined') {
+    const hostname = window.location.hostname;
+    const isLocalHost = hostname === 'localhost' || hostname === '127.0.0.1';
+
+    if (isLocalHost) {
+      return LOCALHOST_API_BASE_URL;
+    }
+  }
+
+  return PRODUCTION_API_BASE_URL;
+}
+
+export const API_BASE_URL = resolveApiBaseUrl();
+
+// ✅ CallerDesk external API base URL
+export const CALLERDESK_API_BASE_URL = 'https://app.callerdesk.io/api';
+

@@ -1,0 +1,120 @@
+import type { FieldFilter, ZohoFilterData } from '../components/filters/FilterSlidebar'
+
+type GenericRow = Record<string, unknown>
+
+const asRecord = (value: unknown): GenericRow =>
+  typeof value === 'object' && value !== null ? (value as GenericRow) : {}
+
+const matchesSingleFilter = (row: GenericRow, filter: FieldFilter): boolean => {
+  const fieldValue = row[filter.field]
+
+  // Text filters
+  if (filter.type === 'text') {
+    const filterValue = typeof filter.value === 'string' ? filter.value.trim().toLowerCase() : ''
+    if (!filterValue) return true
+    const rowValue = String(fieldValue ?? '').toLowerCase()
+    return rowValue.includes(filterValue)
+  }
+
+  // Select / Multiselect
+  if (filter.type === 'select') {
+    const filterValue = typeof filter.value === 'string' ? filter.value.trim() : ''
+    if (!filterValue) return true
+    return String(fieldValue ?? '') === filterValue
+  }
+
+  if (filter.type === 'multiselect') {
+    if (!Array.isArray(filter.value) || filter.value.length === 0) return true
+    const rowValue = String(fieldValue ?? '')
+    return filter.value.includes(rowValue)
+  }
+
+  // Date filters
+  if (filter.type === 'date') {
+    const filterValue = typeof filter.value === 'string' ? filter.value.trim() : ''
+    if (!filterValue) return true
+    if (fieldValue === null || fieldValue === undefined || fieldValue === '') return false
+    try {
+      const rowDate = new Date(String(fieldValue)).toISOString().split('T')[0]
+      return rowDate === filterValue
+    } catch {
+      return false
+    }
+  }
+
+  if (filter.type === 'daterange') {
+    if (!filter.value || typeof filter.value !== 'object' || !('from' in filter.value) || !('to' in filter.value)) {
+      return true
+    }
+    if (fieldValue === null || fieldValue === undefined || fieldValue === '') return false
+
+    try {
+      const rowDate = new Date(String(fieldValue))
+      if (isNaN(rowDate.getTime())) return false
+
+      let match = true
+      const from = typeof filter.value.from === 'string' ? filter.value.from.trim() : ''
+      const to = typeof filter.value.to === 'string' ? filter.value.to.trim() : ''
+
+      if (from) {
+        const fromDate = new Date(from)
+        if (isNaN(fromDate.getTime())) return false
+        match = match && rowDate >= fromDate
+      }
+
+      if (to) {
+        const toDate = new Date(to)
+        if (isNaN(toDate.getTime())) return false
+        toDate.setHours(23, 59, 59, 999)
+        match = match && rowDate <= toDate
+      }
+
+      return match
+    } catch {
+      return false
+    }
+  }
+
+  // Number filters: treat as ">= value" (same pattern as Leads/Deals pages)
+  if (filter.type === 'number') {
+    if (typeof filter.value !== 'number' || Number.isNaN(filter.value)) return true
+    if (fieldValue === null || fieldValue === undefined || fieldValue === '') return false
+    const numValue = Number(fieldValue)
+    if (Number.isNaN(numValue)) return false
+    return numValue >= filter.value
+  }
+
+  return true
+}
+
+export const countActiveZohoFilters = (filters: ZohoFilterData): number =>
+  Array.isArray(filters.fieldFilters) ? filters.fieldFilters.filter((f) => f.active).length : 0
+
+export const matchesZohoFilters = <T extends object>(row: T, filters: ZohoFilterData): boolean => {
+  if (!filters.fieldFilters || filters.fieldFilters.length === 0) return true
+  const record = asRecord(row)
+
+  const activeFilters = filters.fieldFilters.filter((f) => f.active)
+  if (activeFilters.length === 0) return true
+
+  const includeFilters = activeFilters.filter((f) => f.operator === 'include')
+  const excludeFilters = activeFilters.filter((f) => f.operator === 'exclude')
+
+  // Exclude filters: AND logic - if any exclude filter matches, row is excluded
+  const excludeMatch = excludeFilters.every((filter) => !matchesSingleFilter(record, filter))
+  if (!excludeMatch) return false
+
+  // Include filters:
+  // - OR logic within same field (multiple filters for same field)
+  // - AND logic between different fields
+  if (includeFilters.length === 0) return true
+
+  const filtersByField = new Map<string, FieldFilter[]>()
+  for (const filter of includeFilters) {
+    if (!filtersByField.has(filter.field)) filtersByField.set(filter.field, [])
+    filtersByField.get(filter.field)!.push(filter)
+  }
+
+  return Array.from(filtersByField.values()).every((fieldFilters) => fieldFilters.some((f) => matchesSingleFilter(record, f)))
+}
+

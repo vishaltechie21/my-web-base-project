@@ -24,6 +24,7 @@ export default function OnboardingDashboard() {
   })
   const [onboardings, setOnboardings] = useState<OnboardingListItem[]>([])
   const [filterStatus, setFilterStatus] = useState<OnboardingStatus | 'all'>('all')
+  const [canCreate, setCanCreate] = useState(false)
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
@@ -73,15 +74,17 @@ export default function OnboardingDashboard() {
       setLoading(true)
       try {
         const service = new OnboardingManagementService(profile)
-        const [dashboardStats, onboardingList] = await Promise.all([
+        const [dashboardStats, onboardingList, hasChecklist] = await Promise.all([
           service.getDashboardStats(organizationId || undefined),
           service.getOnboardingList(
             filterStatus !== 'all' ? { status: filterStatus } : undefined,
             organizationId || undefined
-          )
+          ),
+          service.hasDefaultChecklist(boardingType, organizationId || undefined)
         ])
         setStats(dashboardStats)
         setOnboardings(onboardingList)
+        setCanCreate(hasChecklist)
       } catch (error) {
         console.error('Error loading onboarding data:', error)
       } finally {
@@ -90,7 +93,7 @@ export default function OnboardingDashboard() {
     }
 
     loadData()
-  }, [profile, filterStatus, organizationId])
+  }, [profile, filterStatus, organizationId, boardingType])
 
   const handleApplyFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters)
@@ -224,62 +227,6 @@ export default function OnboardingDashboard() {
               <div className="flex-1">
                 <div className="flex items-center gap-3 mb-2">
                   <h1 className="text-4xl font-bold text-neutral-800">Boarding Dashboard</h1>
-                  {/* Boarding Type Dropdown */}
-                  <div className="relative">
-                    <button
-                      type="button"
-                      onClick={() => setShowBoardingDropdown(!showBoardingDropdown)}
-                      className="flex items-center gap-2 px-4 py-2 bg-background-secondary border border-neutral-300 rounded-lg hover:bg-neutral-100 transition-colors"
-                    >
-                      <i className={`fas ${boardingType === 'onboarding' ? 'fa-user-plus' : 'fa-user-minus'} text-neutral-600`}></i>
-                      <span className="text-neutral-800 font-medium">
-                        {boardingType === 'onboarding' ? 'Onboarding' : 'Offboarding'}
-                      </span>
-                      <i className={`fas fa-chevron-down text-neutral-600 text-xs transition-transform ${showBoardingDropdown ? 'rotate-180' : ''}`}></i>
-                    </button>
-                    {showBoardingDropdown && (
-                      <>
-                        <div
-                          className="fixed inset-0 z-10"
-                          onClick={() => setShowBoardingDropdown(false)}
-                        ></div>
-                        <div className="absolute top-full left-0 mt-2 w-48 bg-white border border-neutral-200 rounded-lg shadow-lg z-20">
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setBoardingType('onboarding')
-                              setShowBoardingDropdown(false)
-                              navigate('/hrms/onboarding')
-                            }}
-                            className={`w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-neutral-50 transition-colors ${boardingType === 'onboarding' ? 'bg-primary/5 text-primary' : 'text-neutral-700'
-                              }`}
-                          >
-                            <i className="fas fa-user-plus text-neutral-600"></i>
-                            <span className="font-medium">Onboarding</span>
-                            {boardingType === 'onboarding' && (
-                              <i className="fas fa-check ml-auto text-primary"></i>
-                            )}
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => {
-                              setBoardingType('offboarding')
-                              setShowBoardingDropdown(false)
-                              navigate('/hrms/offboarding')
-                            }}
-                            className={`w-full text-left px-4 py-3 flex items-center gap-3 hover:bg-neutral-50 transition-colors border-t border-neutral-200 ${boardingType === 'offboarding' ? 'bg-primary/5 text-primary' : 'text-neutral-700'
-                              }`}
-                          >
-                            <i className="fas fa-user-minus text-neutral-600"></i>
-                            <span className="font-medium">Offboarding</span>
-                            {boardingType === 'offboarding' && (
-                              <i className="fas fa-check ml-auto text-primary"></i>
-                            )}
-                          </button>
-                        </div>
-                      </>
-                    )}
-                  </div>
                 </div>
                 <p className="text-neutral-600 text-lg">
                   {boardingType === 'onboarding' ? 'Manage employee onboarding process' : 'Manage employee offboarding process'}
@@ -310,11 +257,16 @@ export default function OnboardingDashboard() {
               </button>
               {(['administrator', 'organization', 'hr'].includes(profile?.role || '')) && (
                 <button
-                  onClick={() => navigate('/hrms/onboarding/create')}
-                  className="bg-primary text-white px-6 py-3 rounded-lg hover:bg-primary-dark transition-colors flex items-center"
+                  onClick={() => navigate(`/hrms/${boardingType}/create`)}
+                  disabled={!canCreate}
+                  title={!canCreate ? `Please create a default ${boardingType} checklist first` : ''}
+                  className={`px-6 py-3 rounded-lg transition-colors flex items-center ${canCreate
+                    ? 'bg-primary text-white hover:bg-primary-dark'
+                    : 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
+                    }`}
                 >
                   <i className="fas fa-plus mr-2"></i>
-                  Create New Onboarding
+                  Create New {boardingType === 'onboarding' ? 'Onboarding' : 'Offboarding'}
                 </button>
               )}
             </div>
@@ -535,9 +487,9 @@ export default function OnboardingDashboard() {
                           <td className="px-3 py-4 whitespace-nowrap">
                             <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold capitalize ${getStatusColor(onboarding.status)}`}>
                               <i className={`fas ${onboarding.status === 'completed' ? 'fa-check-circle' :
-                                  onboarding.status === 'in_progress' ? 'fa-spinner' :
-                                    onboarding.status === 'rejected' ? 'fa-times-circle' :
-                                      'fa-clock'
+                                onboarding.status === 'in_progress' ? 'fa-spinner' :
+                                  onboarding.status === 'rejected' ? 'fa-times-circle' :
+                                    'fa-clock'
                                 } mr-1.5`}></i>
                               {onboarding.status.replace('_', ' ')}
                             </span>

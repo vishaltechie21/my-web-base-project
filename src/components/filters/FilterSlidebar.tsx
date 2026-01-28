@@ -23,10 +23,34 @@ export interface ZohoFilterData {
 export interface ZohoStyleFilterPanelHandle {
   syncDealStageFilter: (stage: string) => void
   syncLeadSourceFilter: (source: string) => void
+  clearFilters: () => void
 }
 
 interface ZohoStyleFilterPanelProps {
-  entityType: 'leads' | 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed' | 'activities' | 'activities-closed' | 'deals' | 'deals-won' | 'deals-lost' | 'deals-reopen' | 'inventory' | 'attendance' | 'documents' | 'employees' | 'teams'
+  entityType:
+    | 'leads'
+    | 'calls'
+    | 'calls-all'
+    | 'calls-missed'
+    | 'calls-completed'
+    | 'activities'
+    | 'activities-closed'
+    | 'deals'
+    | 'deals-won'
+    | 'deals-lost'
+    | 'deals-reopen'
+    | 'inventory'
+    | 'attendance'
+    | 'documents'
+    | 'employees'
+    | 'teams'
+    | 'google_ads_campaigns'
+    | 'google_ads_ad_groups'
+    | 'google_ads_keywords'
+    | 'google_ads_ads'
+    | 'google_ads_search_terms'
+    | 'google_ads_bidding_strategies'
+    | 'google_ads_audiences'
   userRole: string
   userId: string
   organizationId?: string
@@ -58,6 +82,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   const [organizations, setOrganizations] = useState<Array<{ id: string, name: string }>>([])
   const [agents, setAgents] = useState<Array<{ id: string, name: string, manager_id: string, manager_name: string }>>([])
   const [managers, setManagers] = useState<Array<{ id: string, name: string }>>([])
+  const [statusOptions, setStatusOptions] = useState<string[]>([])
   const [subsources, setSubsources] = useState<string[]>([])
   const [formNames, setFormNames] = useState<string[]>([])
   const [projectBlocks, setProjectBlocks] = useState<Array<{ id: string, name: string }>>([])
@@ -212,6 +237,58 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     }
   }, [inventoryScope, normalizedEntityType, blockScopeStorageKey])
 
+  // Fetch organization lead statuses
+  useEffect(() => {
+    const fetchStatusOptions = async () => {
+      // Determine which organization ID to use
+      let effectiveOrgId = organizationId
+
+      // If no organizationId is provided but user is an organization/manager/agent, 
+      // we might need to fetch it from their profile if not passed in props
+      if (!effectiveOrgId && userRole !== 'administrator') {
+        const savedSession = localStorage.getItem('user_session')
+        if (savedSession) {
+          try {
+            const parsed = JSON.parse(savedSession)
+            if (parsed.organization_id) {
+              effectiveOrgId = parsed.organization_id
+            }
+          } catch (e) {
+            console.error('Error parsing session for status options:', e)
+          }
+        }
+      }
+
+      if (effectiveOrgId && (normalizedEntityType === 'leads' || normalizedEntityType === 'deals')) {
+        try {
+          const { data, error } = await supabase
+            .from('users')
+            .select('lead_statuses')
+            .eq('id', effectiveOrgId)
+            .single()
+
+          if (!error && data?.lead_statuses && Array.isArray(data.lead_statuses)) {
+            // Include default statuses + custom organization statuses
+            const defaults = ['Not Contacted', 'Attempted to Contact', 'Contacted', 'Qualified', 'Unqualified']
+            const allStatuses = [...new Set([...defaults, ...data.lead_statuses])]
+            setStatusOptions(allStatuses)
+          } else {
+            // Fallback to defaults
+            setStatusOptions(['Not Contacted', 'Attempted to Contact', 'Contacted', 'Qualified', 'Unqualified'])
+          }
+        } catch (error) {
+          console.error('Error fetching status options:', error)
+          setStatusOptions(['Not Contacted', 'Attempted to Contact', 'Contacted', 'Qualified', 'Unqualified'])
+        }
+      } else {
+        // Default statuses for admin or other entities
+        setStatusOptions(['Not Contacted', 'Attempted to Contact', 'Contacted', 'Qualified', 'Unqualified'])
+      }
+    }
+
+    fetchStatusOptions()
+  }, [organizationId, userRole, normalizedEntityType])
+
   // Fetch organizations for admin users in leads, deals, and activities pages
   useEffect(() => {
     if (userRole === 'administrator' && (normalizedEntityType === 'leads' || normalizedEntityType === 'deals' || normalizedEntityType === 'activities')) {
@@ -325,7 +402,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
             .from('users')
             .select('id, name')
             .eq('organization_id', organizationId)
-            .in('role', ['manager', 'agent'])
+            .in('role', ['manager', 'agent', 'hr', 'other'])
             .order('name')
 
           // For manager role, only show their team
@@ -587,7 +664,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           type: 'multiselect',
           operator: 'include',
           value: [],
-          options: ['Not Contacted', 'Attempted to Contact', 'Contacted', 'Qualified', 'Unqualified'],
+          options: statusOptions.length > 0 ? statusOptions : ['Not Contacted', 'Attempted to Contact', 'Contacted', 'Qualified', 'Unqualified'],
           active: false
         },
         {
@@ -769,8 +846,364 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           active: false
         }
       ]
-    } else if (normalizedEntityType === 'calls') {
+    } else if (normalizedEntityType === 'google_ads_campaigns') {
       return [
+        {
+          id: 'campaignName',
+          field: 'campaignName',
+          label: 'Campaign',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'status',
+          field: 'status',
+          label: 'Status',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['ENABLED', 'PAUSED', 'REMOVED'],
+          active: false
+        },
+        {
+          id: 'campaignType',
+          field: 'campaignType',
+          label: 'Type',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['SEARCH', 'DISPLAY', 'SHOPPING', 'PERFORMANCE_MAX', 'VIDEO', 'DISCOVERY', 'LOCAL', 'SMART', 'APP'],
+          active: false
+        },
+        {
+          id: 'impressions',
+          field: 'impressions',
+          label: 'Impressions ≥',
+          type: 'number',
+          operator: 'include',
+          value: 0,
+          active: false
+        },
+        {
+          id: 'clicks',
+          field: 'clicks',
+          label: 'Clicks ≥',
+          type: 'number',
+          operator: 'include',
+          value: 0,
+          active: false
+        },
+        {
+          id: 'conversions',
+          field: 'conversions',
+          label: 'Conversions ≥',
+          type: 'number',
+          operator: 'include',
+          value: 0,
+          active: false
+        }
+      ]
+    } else if (normalizedEntityType === 'google_ads_ad_groups') {
+      return [
+        {
+          id: 'adGroupName',
+          field: 'adGroupName',
+          label: 'Ad Group',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'status',
+          field: 'status',
+          label: 'Status',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['ENABLED', 'PAUSED', 'REMOVED'],
+          active: false
+        },
+        {
+          id: 'campaignId',
+          field: 'campaignId',
+          label: 'Campaign ID',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'impressions',
+          field: 'impressions',
+          label: 'Impressions ≥',
+          type: 'number',
+          operator: 'include',
+          value: 0,
+          active: false
+        },
+        {
+          id: 'clicks',
+          field: 'clicks',
+          label: 'Clicks ≥',
+          type: 'number',
+          operator: 'include',
+          value: 0,
+          active: false
+        }
+      ]
+    } else if (normalizedEntityType === 'google_ads_keywords') {
+      return [
+        {
+          id: 'keywordText',
+          field: 'keywordText',
+          label: 'Keyword',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'matchType',
+          field: 'matchType',
+          label: 'Match Type',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['EXACT', 'PHRASE', 'BROAD'],
+          active: false
+        },
+        {
+          id: 'status',
+          field: 'status',
+          label: 'Status',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['ENABLED', 'PAUSED', 'REMOVED'],
+          active: false
+        },
+        {
+          id: 'impressions',
+          field: 'impressions',
+          label: 'Impressions ≥',
+          type: 'number',
+          operator: 'include',
+          value: 0,
+          active: false
+        },
+        {
+          id: 'clicks',
+          field: 'clicks',
+          label: 'Clicks ≥',
+          type: 'number',
+          operator: 'include',
+          value: 0,
+          active: false
+        }
+      ]
+    } else if (normalizedEntityType === 'google_ads_ads') {
+      return [
+        {
+          id: 'adType',
+          field: 'adType',
+          label: 'Ad Type',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'status',
+          field: 'status',
+          label: 'Status',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['ENABLED', 'PAUSED', 'REMOVED'],
+          active: false
+        },
+        {
+          id: 'campaignId',
+          field: 'campaignId',
+          label: 'Campaign ID',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'adGroupId',
+          field: 'adGroupId',
+          label: 'Ad Group ID',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'impressions',
+          field: 'impressions',
+          label: 'Impressions ≥',
+          type: 'number',
+          operator: 'include',
+          value: 0,
+          active: false
+        }
+      ]
+    } else if (normalizedEntityType === 'google_ads_search_terms') {
+      return [
+        {
+          id: 'searchTerm',
+          field: 'searchTerm',
+          label: 'Search Term',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'campaignName',
+          field: 'campaignName',
+          label: 'Campaign',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'adGroupName',
+          field: 'adGroupName',
+          label: 'Ad Group',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'matchType',
+          field: 'matchType',
+          label: 'Match Type',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['EXACT', 'PHRASE', 'BROAD', 'NEAR_EXACT', 'NEAR_PHRASE'],
+          active: false
+        },
+        {
+          id: 'impressions',
+          field: 'impressions',
+          label: 'Impressions ≥',
+          type: 'number',
+          operator: 'include',
+          value: 0,
+          active: false
+        },
+        {
+          id: 'clicks',
+          field: 'clicks',
+          label: 'Clicks ≥',
+          type: 'number',
+          operator: 'include',
+          value: 0,
+          active: false
+        }
+      ]
+    } else if (normalizedEntityType === 'google_ads_bidding_strategies') {
+      return [
+        {
+          id: 'biddingStrategyType',
+          field: 'biddingStrategyType',
+          label: 'Strategy Type',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: [
+            'MAXIMIZE_CONVERSIONS',
+            'MAXIMIZE_CONVERSION_VALUE',
+            'TARGET_CPA',
+            'TARGET_ROAS',
+            'TARGET_SPEND',
+            'MAXIMIZE_CLICKS',
+            'MANUAL_CPC',
+            'ENHANCED_CPC',
+            'TARGET_IMPRESSION_SHARE'
+          ],
+          active: false
+        },
+        {
+          id: 'campaignCount',
+          field: 'campaignCount',
+          label: 'Campaigns ≥',
+          type: 'number',
+          operator: 'include',
+          value: 0,
+          active: false
+        },
+        {
+          id: 'totalImpressions',
+          field: 'totalImpressions',
+          label: 'Total Impressions ≥',
+          type: 'number',
+          operator: 'include',
+          value: 0,
+          active: false
+        }
+      ]
+    } else if (normalizedEntityType === 'google_ads_audiences') {
+      return [
+        {
+          id: 'audienceName',
+          field: 'audienceName',
+          label: 'Audience Name',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'audienceType',
+          field: 'audienceType',
+          label: 'Audience Type',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: [
+            'REMARKETING',
+            'SIMILAR',
+            'CUSTOM_INTENT',
+            'CUSTOM_AFFINITY',
+            'IN_MARKET',
+            'AFFINITY',
+            'DETAILED_DEMOGRAPHICS',
+            'CUSTOMER_MATCH'
+          ],
+          active: false
+        },
+        {
+          id: 'status',
+          field: 'status',
+          label: 'Status',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['ENABLED', 'PAUSED', 'REMOVED'],
+          active: false
+        },
+        {
+          id: 'size',
+          field: 'size',
+          label: 'Size ≥',
+          type: 'number',
+          operator: 'include',
+          value: 0,
+          active: false
+        }
+      ]
+    } else if (normalizedEntityType === 'calls') {
+      const baseFilters: FieldFilter[] = [
         {
           id: 'call_type',
           field: 'call_type',
@@ -800,6 +1233,16 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           active: false
         },
         {
+          id: 'has_recording',
+          field: 'recording_url',
+          label: 'Has Recording',
+          type: 'select',
+          operator: 'include',
+          value: '',
+          options: ['Yes', 'No'],
+          active: false
+        },
+        {
           id: 'date_range',
           field: 'created_at',
           label: 'Date Range',
@@ -809,6 +1252,22 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           active: false
         }
       ]
+
+      if (agents.length > 0) {
+        const agentFilter: FieldFilter = {
+          id: 'agent_id',
+          field: 'agent_id',
+          label: 'Agent',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: agents.map(a => a.name),
+          active: false
+        }
+        return [...baseFilters, agentFilter]
+      }
+
+      return baseFilters
     } else if (normalizedEntityType === 'deals') {
       const baseFilters: FieldFilter[] = [
         {
@@ -1180,25 +1639,6 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           value: [],
           options: ['present', 'absent', 'half_day', 'on_leave'],
           active: false
-        },
-        {
-          id: 'attendance_source',
-          field: 'attendance_source',
-          label: 'Source',
-          type: 'multiselect',
-          operator: 'include',
-          value: [],
-          options: ['biometric', 'manual', 'mobile_app'],
-          active: false
-        },
-        {
-          id: 'date_range',
-          field: 'date',
-          label: 'Date Range',
-          type: 'daterange',
-          operator: 'include',
-          value: { from: '', to: '' },
-          active: false
         }
       ]
       return filters
@@ -1311,14 +1751,16 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     }
   }, [agents, userRole, normalizedEntityType])
 
-  // Update fieldFilters when subsources or formNames are loaded
+  // Update fieldFilters when statusOptions change
   useEffect(() => {
-    if (normalizedEntityType === 'leads' && (subsources.length > 0 || formNames.length > 0)) {
+    if ((normalizedEntityType === 'leads' || normalizedEntityType === 'deals') && statusOptions.length > 0) {
       const newFilters = getFieldFilters()
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-  }, [subsources, formNames, normalizedEntityType])
+  }, [statusOptions, normalizedEntityType])
+
+  // Update fieldFilters when subsources or formNames are loaded
 
   // Update fieldFilters when agents are loaded for calls
   useEffect(() => {
@@ -1351,44 +1793,19 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     }
   }, [projectBlocks, plotSizes, normalizedEntityType])
 
+  // Update fieldFilters when agents are loaded for calls
+  useEffect(() => {
+    if (normalizedEntityType === 'calls' && agents.length > 0) {
+      const newFilters = getFieldFilters()
+      const mergedFilters = mergeSavedFilters(newFilters)
+      setFieldFilters(mergedFilters)
+    }
+  }, [agents, normalizedEntityType])
+
   // Filter search results
   const filteredFieldFilters = fieldFilters.filter(filter =>
     filter.label.toLowerCase().includes(searchTerm.toLowerCase())
   )
-
-  // Expose methods via ref
-  useImperativeHandle(ref, () => ({
-    syncDealStageFilter: (stage: string) => {
-      setFieldFilters(prev =>
-        prev.map(filter => {
-          if (filter.id === 'deal_stage') {
-            const value = stage === 'all' ? [] : [stage]
-            return {
-              ...filter,
-              value,
-              active: value.length > 0
-            }
-          }
-          return filter
-        })
-      )
-    },
-    syncLeadSourceFilter: (source: string) => {
-      setFieldFilters(prev =>
-        prev.map(filter => {
-          if (filter.id === 'lead_source') {
-            const value = source === 'all' ? [] : [source]
-            return {
-              ...filter,
-              value,
-              active: value.length > 0
-            }
-          }
-          return filter
-        })
-      )
-    }
-  }))
 
   // Update field filter
   const updateFieldFilter = (filterId: string, updates: Partial<FieldFilter>) => {
@@ -1605,8 +2022,8 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     onApplyFilters(filterData)
   }
 
-  // Clear all filters
-  const handleClearAllFilters = () => {
+  // Reset local filter state (internal helper)
+  const resetLocalState = () => {
     setFieldFilters(prev => prev.map(f => ({
       ...f,
       active: false,
@@ -1631,7 +2048,11 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     } catch (error) {
       console.error('Failed to clear saved filters:', error)
     }
+  }
 
+  // Clear all filters (triggered from UI)
+  const handleClearAllFilters = () => {
+    resetLocalState()
     onClearFilters()
 
     // Close the sidebar when resetting filters
@@ -1639,6 +2060,41 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       onClose()
     }
   }
+
+  // Expose methods via ref
+  useImperativeHandle(ref, () => ({
+    syncDealStageFilter: (stage: string) => {
+      setFieldFilters(prev =>
+        prev.map(filter => {
+          if (filter.id === 'deal_stage') {
+            const value = stage === 'all' ? [] : [stage]
+            return {
+              ...filter,
+              value,
+              active: value.length > 0
+            }
+          }
+          return filter
+        })
+      )
+    },
+    syncLeadSourceFilter: (source: string) => {
+      setFieldFilters(prev =>
+        prev.map(filter => {
+          if (filter.id === 'lead_source') {
+            const value = source === 'all' ? [] : [source]
+            return {
+              ...filter,
+              value,
+              active: value.length > 0
+            }
+          }
+          return filter
+        })
+      )
+    },
+    clearFilters: resetLocalState
+  }))
 
   // Click outside detection to close sidebar
   useEffect(() => {
@@ -1889,6 +2345,24 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
                         }
                         className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200"
                       />
+                    )}
+
+                    {/* Select Input */}
+                    {filter.type === 'select' && (
+                      <select
+                        value={typeof filter.value === 'string' ? filter.value : ''}
+                        onChange={(e) =>
+                          updateFieldFilter(filter.id, { value: e.target.value })
+                        }
+                        className="w-full px-3 py-2 text-sm border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary/20 focus:border-primary transition-all duration-200"
+                      >
+                        <option value="">Select...</option>
+                        {filter.options?.map(option => (
+                          <option key={option} value={option}>
+                            {option}
+                          </option>
+                        ))}
+                      </select>
                     )}
 
                     {/* Multi-Select with Checkboxes */}

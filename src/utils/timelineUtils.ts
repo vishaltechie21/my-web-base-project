@@ -79,7 +79,12 @@ export async function createAutoTimelineEvent(data: AutoTimelineEventData): Prom
 
     // Dispatch custom event to notify timeline components to refresh
     window.dispatchEvent(new CustomEvent('timelineEventCreated', {
-      detail: { leadId: data.leadId, eventId }
+      detail: {
+        leadId: data.leadId,
+        eventId,
+        eventType: data.eventType,
+        eventSubtype: data.eventSubtype
+      }
     }))
 
     console.log('Timeline event created successfully:', eventId)

@@ -15,7 +15,7 @@ const formatLocalDate = (date: Date): string => {
 }
 
 export class AttendanceService {
-  constructor(private user: CrmUserProfile) {}
+  constructor(private user: CrmUserProfile) { }
 
   /**
    * Get attendance records for a user within date range
@@ -50,6 +50,40 @@ export class AttendanceService {
       return (data as AttendanceRecord[]) || []
     } catch (error) {
       console.error('Error in getAttendanceRecords:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Get attendance records for multiple users within date range (Bulk)
+   */
+  async getBulkAttendanceRecords(
+    userIds: string[],
+    startDate: Date,
+    endDate: Date
+  ): Promise<AttendanceRecord[]> {
+    try {
+      if (userIds.length === 0) return []
+
+      const startDateStr = formatLocalDate(startDate)
+      const endDateStr = formatLocalDate(endDate)
+
+      const { data, error } = await supabase
+        .from('attendance')
+        .select('*')
+        .in('user_id', userIds)
+        .gte('date', startDateStr)
+        .lte('date', endDateStr)
+        .order('date', { ascending: false })
+
+      if (error) {
+        console.error('Error fetching bulk attendance records:', error)
+        throw new Error(`Failed to fetch bulk attendance records: ${error.message}`)
+      }
+
+      return (data as AttendanceRecord[]) || []
+    } catch (error) {
+      console.error('Error in getBulkAttendanceRecords:', error)
       throw error
     }
   }

@@ -24,7 +24,7 @@ CREATE TABLE IF NOT EXISTS public.biometric_devices (
   device_type text NOT NULL,
   api_endpoint text NULL,
   api_key text NULL,
-  location text NOT NULL,
+  location text NULL,
   is_active boolean NOT NULL DEFAULT true,
   last_sync_at timestamptz NULL,
   sync_frequency text NOT NULL DEFAULT 'daily' CHECK (sync_frequency IN ('realtime', 'hourly', 'daily')),
@@ -74,3 +74,8 @@ COMMENT ON COLUMN public.biometric_devices.sync_frequency IS 'How often to sync:
 COMMENT ON COLUMN public.biometric_sync_logs.sync_type IS 'Type of sync: attendance, users, or full';
 COMMENT ON COLUMN public.biometric_sync_logs.records_processed IS 'Total records processed during sync';
 
+-- 8) Grant permissions
+GRANT ALL ON public.biometric_devices TO authenticated;
+GRANT ALL ON public.biometric_devices TO service_role;
+GRANT ALL ON public.biometric_sync_logs TO authenticated;
+GRANT ALL ON public.biometric_sync_logs TO service_role;

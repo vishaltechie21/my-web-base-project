@@ -595,6 +595,7 @@ export default function PlatformConfigModal({
 
           {/* Platform URL */}
           <div className="mb-4">
+            <div className="hidden">
             <label htmlFor="platform-url" className="block text-sm font-medium text-neutral-700 mb-2">
               Platform URL <span className="text-error">*</span>
             </label>
@@ -610,7 +611,6 @@ export default function PlatformConfigModal({
                 }}
                 className="flex-1 px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                 placeholder="e.g., example.com/contact or example.com/"
-                required
                 disabled={loading || (platformName === 'Housing.com' && !!platform)}
                 readOnly={platformName === 'Housing.com' && !!platform}
               />
@@ -638,6 +638,7 @@ export default function PlatformConfigModal({
             <p className="mt-1 text-sm text-neutral-500">
               Enter the full URL or path where leads originate from
             </p>
+            </div>
 
             {/* Housing.com Specific Credentials */}
             {platformName === 'Housing.com' && (

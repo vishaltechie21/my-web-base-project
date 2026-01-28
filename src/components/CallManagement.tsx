@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '../../supabase/lib/supabase';
 import { useProfile } from '../hooks/useProfile';
@@ -56,11 +56,80 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const location = useLocation();
   const [callLogs, setCallLogs] = useState<TataTeleCallLog[]>([]);
   const [availableAgents, setAvailableAgents] = useState<TataTeleAgent[]>([]);
+  const [allAgents, setAllAgents] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
+  
   const [error, setError] = useState<string | null>(null);
   const [selectedCall, setSelectedCall] = useState<TataTeleCallLog | null>(null);
   const [initiatingCall, setInitiatingCall] = useState(false);
   const [showOutcomeModal, setShowOutcomeModal] = useState(false);
+  const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const handlePlayAudio = (e: React.MouseEvent, callId: string, url: string) => {
+    e.stopPropagation();
+
+    if (playingAudioId === callId) {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+      setPlayingAudioId(null);
+    } else {
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+
+      const audio = new Audio(url);
+      audio.onended = () => {
+        setPlayingAudioId(null);
+        audioRef.current = null;
+      };
+
+      audio.onerror = () => {
+        console.error('Error playing audio');
+        setPlayingAudioId(null);
+        audioRef.current = null;
+        Swal.fire({
+          title: 'Playback Error',
+          text: 'Could not play the recording. The format might not be supported.',
+          icon: 'error',
+          toast: true,
+          position: 'top-end',
+          showConfirmButton: false,
+          timer: 3000
+        });
+      };
+
+      audio.play().catch(err => {
+        console.error('Error playing audio:', err);
+        setPlayingAudioId(null);
+        audioRef.current = null;
+      });
+
+      audioRef.current = audio;
+      setPlayingAudioId(callId);
+    }
+  };
+
+  // Fetch all agents for mapping IDs to names in filters
+  useEffect(() => {
+    const fetchAllAgents = async () => {
+      if (!user?.organization_id && !user?.id) return;
+
+      const { data } = await supabase
+        .from('users')
+        .select('id, name')
+        .eq('organization_id', user.organization_id || user.id)
+        .eq('role', 'agent');
+
+      if (data) {
+        setAllAgents(data.map(a => ({ id: a.id, name: a.name || 'Unknown Agent' })));
+      }
+    };
+
+    fetchAllAgents();
+  }, [user]);
 
   // Enhanced state for filtering and stats
   const [filters, setFilters] = useState<CallFilters>({
@@ -319,6 +388,33 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             }
           }
 
+          // Has Recording filter
+          else if (filter.id === 'has_recording' && typeof filter.value === 'string' && filter.value) {
+            const isYes = filter.value === 'Yes';
+            const isInclude = filter.operator !== 'exclude';
+
+            // Has Recording = Yes (Include) OR No (Exclude) => Duration > 0
+            if ((isYes && isInclude) || (!isYes && !isInclude)) {
+              query = query.gt('call_duration', 0);
+            }
+            // Has Recording = No (Include) OR Yes (Exclude) => Duration <= 0 (or null) - currently just checking 0
+            else {
+              query = query.eq('call_duration', 0);
+            }
+          }
+
+          // Agent filter
+          else if (filter.id === 'agent_id' && Array.isArray(filter.value) && filter.value.length > 0) {
+            if (filter.operator === 'exclude') {
+              // For exclude, we use the not filter with in operator
+              // Format: (val1,val2,val3)
+              const valueString = `(${filter.value.join(',')})`;
+              query = query.not('agent_id', 'in', valueString);
+            } else {
+              query = query.in('agent_id', filter.value);
+            }
+          }
+
           // Date range filter - handle both include and exclude
           else if (filter.id === 'date_range' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
             if (filter.operator === 'exclude') {
@@ -519,6 +615,31 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                 query = query.not('called_number', 'ilike', `%${filter.value}%`);
               } else {
                 query = query.ilike('called_number', `%${filter.value}%`);
+              }
+            }
+
+            // Has Recording filter
+            else if (filter.id === 'has_recording' && typeof filter.value === 'string' && filter.value) {
+              const isYes = filter.value === 'Yes';
+              const isInclude = filter.operator !== 'exclude';
+
+              // Has Recording = Yes (Include) OR No (Exclude) => Duration > 0
+              if ((isYes && isInclude) || (!isYes && !isInclude)) {
+                query = query.gt('call_duration', 0);
+              }
+              // Has Recording = No (Include) OR Yes (Exclude) => Duration <= 0 (or null) - currently just checking 0
+              else {
+                query = query.eq('call_duration', 0);
+              }
+            }
+
+            // Agent filter
+            else if (filter.id === 'agent_id' && Array.isArray(filter.value) && filter.value.length > 0) {
+              if (filter.operator === 'exclude') {
+                const valueString = `(${filter.value.join(',')})`;
+                query = query.not('agent_id', 'in', valueString);
+              } else {
+                query = query.in('agent_id', filter.value);
               }
             }
 
@@ -783,7 +904,15 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0;
           if (isActive) {
-            subFilters = f.value as string[];
+            // Map agent IDs to names for agent filters
+            if (f.id === 'agent_id' || f.id === 'assigned_to') {
+              subFilters = (f.value as string[]).map(id => {
+                const agent = allAgents.find(a => a.id === id);
+                return agent ? agent.name : id;
+              });
+            } else {
+              subFilters = f.value as string[];
+            }
           }
         } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
           isActive = Boolean(f.value.from || f.value.to);
@@ -825,7 +954,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     }
 
     return filterDetails;
-  }, [filters.searchTerm, filters.callType, filters.callStatus, filters.agentId, filters.leadId, availableAgents, zohoFilters]);
+  }, [filters.searchTerm, filters.callType, filters.callStatus, filters.agentId, filters.leadId, availableAgents, zohoFilters, allAgents]);
 
   // Get active filter names for backward compatibility
   const activeFilterNames = useMemo(() => {
@@ -856,6 +985,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       navigate(`/agent/calls/${call.id}`);
     } else if (user?.role === 'manager') {
       navigate(`/manager/calls/${call.id}`);
+    } else if (user?.role === 'other') {
+      navigate(`/hrms/recordings/${call.id}`);
     } else {
       navigate(`/calls/${call.id}`);
     }
@@ -906,7 +1037,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                 <div>
                   <h1 className="text-4xl font-bold text-neutral-800 mb-2">Call Management</h1>
                   <p className="text-neutral-600 text-lg">
-                    Manage inbound and outbound calls with Tata Tele integration
+                    Manage inbound and outbound calls with your telephony integration
                   </p>
                 </div>
               </div>
@@ -1423,11 +1554,24 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                               <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
                                 {call.tata_agent_name || call.users?.name || 'Unknown'}
                               </td>
+
                               <td className="px-6 py-4 whitespace-nowrap">
                                 {call.recording_url ? (
-                                  <i className="fas fa-volume-up text-success"></i>
+                                  <button
+                                    disabled={!call.call_duration || call.call_duration === 0}
+                                    onClick={(e) => handlePlayAudio(e, call.id, call.recording_url!)}
+                                    className={`transition-colors duration-200 focus:outline-none ${(!call.call_duration || call.call_duration === 0)
+                                        ? 'text-success opacity-50 cursor-not-allowed'
+                                        : playingAudioId === call.id
+                                          ? 'text-primary scale-110'
+                                          : 'text-success hover:text-success-dark hover:scale-110'
+                                      }`}
+                                    title={(!call.call_duration || call.call_duration === 0) ? "No recording (0s duration)" : (playingAudioId === call.id ? "Pause Recording" : "Play Recording")}
+                                  >
+                                    <i className={`fas ${playingAudioId === call.id ? 'fa-pause-circle' : 'fa-play-circle'} text-2xl`}></i>
+                                  </button>
                                 ) : (
-                                  <i className="fas fa-volume-mute text-neutral-400"></i>
+                                  <i className="fas fa-volume-mute text-neutral-300 text-xl" title="No recording available"></i>
                                 )}
                               </td>
                               <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">

@@ -134,6 +134,9 @@ export default function CallDetails() {
       if (user.role === 'organization') {
         // Organization can see all calls in their org
         hasAccess = true;
+      } else if (user.role === 'other' && user.profile_type === 'trainer') {
+        // Trainer can see all calls (since they are essentially an admin for calls)
+        hasAccess = true;
       } else if (user.role === 'agent') {
         // Agent can see their own calls
         if (callData.agent_id === user.id) {
@@ -494,8 +497,8 @@ export default function CallDetails() {
           {/* Call Details */}
           <div className="space-y-4">
 
-            
-            
+
+
 
             <div>
 
@@ -851,7 +854,8 @@ export default function CallDetails() {
 
 
       {/* Raw Webhook JSON for Verification */}
-      {callDetails.webhook_metadata && (
+      {/* comment by anish */}
+      {/* {callDetails.webhook_metadata && (
         <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
           <details className="group">
             <summary className="cursor-pointer text-lg font-semibold text-neutral-700 hover:text-primary transition-colors flex items-center">
@@ -866,7 +870,7 @@ export default function CallDetails() {
             </div>
           </details>
         </div>
-      )}
+      )} */}
     </div>
   );
 }
