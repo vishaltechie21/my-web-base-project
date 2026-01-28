@@ -214,6 +214,7 @@ export class CallerDeskService {
     }
   }
 
+
   /**
    * Get available agents for call routing
    */
@@ -379,7 +380,7 @@ export class CallerDeskService {
       const { data: organization, error: orgError } = await supabase
         .from('users')
         .select('id, name, role')
-        .eq('organization_token', request.organizationToken)
+        .eq('callerdesk_token', request.organizationToken)
         .eq('role', 'organization')
         .single();
 
@@ -700,11 +701,14 @@ export class CallerDeskService {
         console.warn('⚠️ [CallerDeskService] deskphone (virtual number) is not configured. This may cause the call to fail.');
       }
 
-      // CallerDesk click_to_call_v2 endpoint with required parameters
-      // Parameters: calling_party_a (agent), calling_party_b (customer), deskphone (virtual number), authcode
+      // Priority 1: v4 with member_id (Newer, more reliable)
+      const memberId = request.memberId;
+      const v4Url = memberId ? `${baseUrl}/click_to_call_v4?authcode=${encodeURIComponent(config.api_key)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=1&member_id=${encodeURIComponent(memberId)}` : null;
+
+      // Priority 2: click_to_call_v2 with calling_party_a/b
       const makeCallUrl = `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(config.api_key)}&calling_party_a=${encodeURIComponent(agentNumber)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=${encodeURIComponent(callFromDid)}`;
 
-      // Fallback endpoints to try if click_to_call_v2 doesn't work
+      // Fallback endpoints
       const fallbackUrls = [
         // Alternative endpoint format (with hyphens)
         `${baseUrl}/click-to-call-v2?authcode=${encodeURIComponent(config.api_key)}&calling_party_a=${encodeURIComponent(agentNumber)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=${encodeURIComponent(callFromDid)}`,
@@ -712,7 +716,7 @@ export class CallerDeskService {
         `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(config.api_key)}&member_name=${encodeURIComponent(memberName)}&member_num=${encodeURIComponent(agentNumber)}&destination_number=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=${encodeURIComponent(callFromDid)}`
       ];
 
-      const makeCallUrls = [makeCallUrl, ...fallbackUrls];
+      const makeCallUrls = [v4Url, makeCallUrl, ...fallbackUrls].filter(Boolean) as string[];
 
       let apiCallId = callId;
       let callResponseData = null;
@@ -988,6 +992,12 @@ export class CallerDeskService {
       // Try to find agent by phone number if agent_id is not provided
       let agentId = payload.agent_id || null;
 
+      // Optimization: use existing call log's agent_id if available to avoid DB lookup
+      if (!agentId && existingCall?.agent_id) {
+        agentId = existingCall.agent_id;
+        console.log(`✅ [CallerDeskService] Resolved agent from existing call log: ${agentId}`);
+      }
+
       if (!agentId && agentPhoneToMatch) {
         console.log(`🔍 [CallerDeskService] Attempting to resolve matching agent for phone: ${agentPhoneToMatch}`);
 
@@ -1137,26 +1147,22 @@ export class CallerDeskService {
       // Check for strict Agent Answer in hangup_cause (e.g. "ANSWER(16-Agent)")
       const hangupCauseAgentAnswer = payload.hangup_cause?.includes('ANSWER(16-Agent)') || false;
 
-      // Use Boolean() to be explicit. Check > 5 to avoid short garbage strings.
       const legAPicked = Boolean(payload.LegA_Picked_time && String(payload.LegA_Picked_time).length > 5);
 
-      if (legAPicked || hangupCauseAgentAnswer) {
-        console.log(`ℹ️ [CallerDeskService] Agent Answer detected (LegA: ${legAPicked}, Hangup: ${hangupCauseAgentAnswer}) - Will trigger popup.`);
-      }
-
-      if ((hadConversation || legAPicked || hangupCauseAgentAnswer) && leadId && agentId && this.io) {
-        console.log(`📡 [CallerDeskService] Emitting call-completed event for lead ${leadId}, agent ${agentId} (Real-time)`);
-
-        this.io.emit('call-completed', {
-          leadId,
-          agentId,
-          organizationId,
-          callId: callId,
-          callStatus,
-          callDuration: callDuration,
-          recordingUrl: recordingUrl || null,
-          timestamp: new Date().toISOString()
-        });
+      if ((hadConversation || legAPicked || hangupCauseAgentAnswer || callStatus === 'missed' || callStatus === 'answered' || callStatus === 'completed') && leadId && agentId) {
+        if (this.io) {
+          console.log(`📡 [CallerDeskService] Emitting call-completed: lead=${leadId}, status=${callStatus}`);
+          this.io.emit('call-completed', {
+            leadId,
+            agentId,
+            organizationId,
+            callId: callId,
+            callStatus,
+            callDuration: callDuration,
+            recordingUrl: recordingUrl || null,
+            timestamp: new Date().toISOString()
+          });
+        }
       }
       // -------------------------------
 
@@ -1205,8 +1211,6 @@ export class CallerDeskService {
           throw updateError;
         }
 
-        console.log('✅ [CallerDeskService] Call log updated successfully');
-
         // If call ended, clear agent's current_call_id
         if (callStatus === 'completed' || callStatus === 'failed' || callStatus === 'busy' ||
           callStatus === 'no_answer' || callStatus === 'missed') {
@@ -1217,36 +1221,27 @@ export class CallerDeskService {
               .from('users')
               .update({ current_call_id: null })
               .eq('id', targetAgentId);
-            console.log(`🧹 [CallerDeskService] Cleared current_call_id for agent: ${targetAgentId}`);
           }
         }
       } else {
         // Create new call log
-        console.log('📝 [CallerDeskService] Creating new call log (Webhook initiated)');
-        const { data: newCallLog, error: insertError } = await supabase
+        const { error: insertError } = await supabase
           .from('call_logs')
-          .insert(callLogData)
-          .select()
-          .single();
+          .insert(callLogData);
 
         if (insertError) {
           console.error('❌ [CallerDeskService] Error creating call log:', insertError);
           throw insertError;
         }
 
-        console.log('✅ [CallerDeskService] Call log created successfully:', newCallLog?.id);
-
         // If this is an outbound call and we have an agent, mark them as busy
         if (callType === 'outbound' && agentId && callStatus !== 'completed' && callStatus !== 'failed') {
           await supabase
             .from('users')
-            .update({ current_call_id: payload.call_id })
+            .update({ current_call_id: payload.call_id || (payload as any).CallSid })
             .eq('id', agentId);
-          console.log(`🔒 [CallerDeskService] Marked agent ${agentId} as busy with call ${payload.call_id}`);
         }
       }
-
-      console.log('✅ [CallerDeskService] Successfully processed CallerDesk webhook');
     } catch (error) {
       console.error('💥 [CallerDeskService] Error processing CallerDesk webhook:', error);
       // Re-throw to allow controller to handle it

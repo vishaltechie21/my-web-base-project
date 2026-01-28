@@ -359,7 +359,11 @@ export default function LeadProfileHeader({
                             leadName={displayName}
                             assignedAgentId={assignedUser?.id}
                             currentStatus={lead.status}
-                            onStatusChangeInitiated={(oldS, newS) => onInitiateStatusChange({ oldStatus: oldS, newStatus: newS })}
+                            onStatusChangeInitiated={(oldS, newS) => {
+                                onInitiateStatusChange({ oldStatus: oldS, newStatus: newS })
+                                onToggleStatusChangeModal(true)
+                            }}
+                            disabled={areTopActionsTemporarilyDisabled}
                         />
                     )}
 
