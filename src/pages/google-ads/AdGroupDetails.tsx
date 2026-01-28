@@ -79,10 +79,10 @@ export default function GoogleAdsAdGroupDetails() {
             <div className="grid grid-cols-1 gap-6 lg:grid-cols-4">
               <GoogleAdsMetricCard title="Impressions" value={(adGroup.impressions || 0).toLocaleString()} icon="fas fa-eye" />
               <GoogleAdsMetricCard title="Clicks" value={(adGroup.clicks || 0).toLocaleString()} icon="fas fa-mouse-pointer" />
-              <GoogleAdsMetricCard
-                title="Cost"
-                value={GoogleAdsManagementService.formatCurrency(adGroup.costMicros || 0, account?.currencyCode)}
-                icon="fas fa-dollar-sign"
+              <GoogleAdsMetricCard 
+                title="CTR" 
+                value={GoogleAdsManagementService.formatPercentage((adGroup.impressions || 0) > 0 ? (adGroup.clicks || 0) / (adGroup.impressions || 0) : 0)} 
+                icon="fas fa-percentage" 
               />
               <GoogleAdsMetricCard title="Conversions" value={(adGroup.conversions || 0).toFixed(2)} icon="fas fa-trophy" />
             </div>
@@ -98,10 +98,8 @@ export default function GoogleAdsAdGroupDetails() {
                   <span className="font-medium text-neutral-900">{adGroup.type || '—'}</span>
                 </div>
                 <div className="flex items-center justify-between">
-                  <span className="text-neutral-600">CPC bid</span>
-                  <span className="font-medium text-neutral-900">
-                    {GoogleAdsManagementService.formatCurrency(adGroup.cpcBidMicros || 0, account?.currencyCode)}
-                  </span>
+                  <span className="text-neutral-600">Ad Group ID</span>
+                  <span className="font-medium text-neutral-900">{adGroup.adGroupId}</span>
                 </div>
               </div>
             </div>

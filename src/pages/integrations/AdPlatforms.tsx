@@ -792,7 +792,15 @@ export default function AdPlatforms() {
                 <tbody className="bg-white divide-y divide-neutral-200">
                   {/* Ad Accounts */}
                   {adAccounts.map((account) => (
-                    <tr key={account.id}>
+                    <tr 
+                      key={account.id}
+                      className={account.platform === 'google_ads' ? 'cursor-pointer hover:bg-neutral-50' : ''}
+                      onClick={() => {
+                        if (account.platform === 'google_ads') {
+                          navigate('/google-ads/dashboard');
+                        }
+                      }}
+                    >
                       <td className="px-6 py-4 whitespace-nowrap">
                         <div className="flex items-center">
                           {account.platform === 'google_ads' ? (
@@ -829,7 +837,10 @@ export default function AdPlatforms() {
                         <div className="flex items-center gap-2">
                           {(account.platform === 'google_ads' || account.platform === 'meta_ads') && account.account_id !== 'pending' && (
                             <button
-                              onClick={() => handleSyncAccount(account)}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleSyncAccount(account);
+                              }}
                               className="text-primary hover:text-primary-dark"
                               title="Sync Account"
                             >
@@ -837,7 +848,10 @@ export default function AdPlatforms() {
                             </button>
                           )}
                           <button
-                            onClick={() => handleDeleteAccount(account)}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteAccount(account);
+                            }}
                             className="text-error hover:text-error-dark"
                             title="Delete Account"
                           >

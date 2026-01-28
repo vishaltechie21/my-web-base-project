@@ -83,9 +83,9 @@ export default function GoogleAdsKeywordDetails() {
               <GoogleAdsMetricCard title="Impressions" value={(keyword.impressions || 0).toLocaleString()} icon="fas fa-eye" />
               <GoogleAdsMetricCard title="Clicks" value={(keyword.clicks || 0).toLocaleString()} icon="fas fa-mouse-pointer" />
               <GoogleAdsMetricCard
-                title="Cost"
-                value={GoogleAdsManagementService.formatCurrency(keyword.costMicros || 0, account?.currencyCode)}
-                icon="fas fa-dollar-sign"
+                title="CTR"
+                value={GoogleAdsManagementService.formatPercentage((keyword.impressions || 0) > 0 ? (keyword.clicks || 0) / (keyword.impressions || 0) : 0)}
+                icon="fas fa-percentage"
               />
               <GoogleAdsMetricCard title="Conversions" value={(keyword.conversions || 0).toFixed(2)} icon="fas fa-trophy" />
             </div>

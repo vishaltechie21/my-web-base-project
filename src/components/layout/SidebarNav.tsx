@@ -225,7 +225,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     setCallsOpen((prev) => (section === 'calls' ? !prev : false))
     setTasksOpen((prev) => (section === 'tasks' ? !prev : false))
     // Keep integrations open when toggling WhatsApp or Google Ads (since they're nested under integrations)
-    setIntegrationsOpen((prev) => (section === 'integrations' ? !prev : (section === 'whatsapp' ? prev : false)))
+    setIntegrationsOpen((prev) => (section === 'integrations' ? !prev : (section === 'whatsapp' || section === 'googleAds' ? prev : false)))
     setWhatsappOpen((prev) => (section === 'whatsapp' ? !prev : false))
     setGoogleAdsOpen((prev) => (section === 'googleAds' ? !prev : false))
     setRulesOpen((prev) => (section === 'rules' ? !prev : false))
@@ -378,6 +378,27 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   <div className="mt-2 space-y-2 pl-6">
                     <NavItem to={getRoleBasedRoute('/integrations/whatsapp/templates', profile?.role)} icon={<i className="fas fa-file-alt" aria-hidden></i>} label="Templates" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
                     <NavItem to={getRoleBasedRoute('/integrations/whatsapp/conversations', profile?.role)} icon={<i className="fas fa-comments" aria-hidden></i>} label="Conversations" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                  </div>
+                )}
+              </div>
+              <div>
+                <SectionHeader
+                  title="Google Ads"
+                  icon={<i className="fab fa-google"></i>}
+                  isOpen={googleAdsOpen}
+                  onClick={() => toggleSection('googleAds')}
+                  collapsed={collapsed}
+                  disabled={navigationGuard.disabled}
+                  onDisabledAttempt={handleDisabledNavigationAttempt}
+                />
+                {!collapsed && googleAdsOpen && (
+                  <div className="mt-2 space-y-2 pl-6">
+                    <NavItem to="/google-ads/dashboard" icon={<i className="fas fa-chart-line" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                    <NavItem to="/google-ads/campaigns" icon={<i className="fas fa-bullhorn" aria-hidden></i>} label="Campaigns" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                    <NavItem to="/google-ads/ad-groups" icon={<i className="fas fa-layer-group" aria-hidden></i>} label="Ad Groups" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                    <NavItem to="/google-ads/keywords" icon={<i className="fas fa-key" aria-hidden></i>} label="Keywords" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                    <NavItem to="/google-ads/ads" icon={<i className="fas fa-ad" aria-hidden></i>} label="Ads" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                    <NavItem to="/google-ads/conversions" icon={<i className="fas fa-trophy" aria-hidden></i>} label="Conversions" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
                   </div>
                 )}
               </div>
@@ -546,33 +567,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   collapsed={collapsed}
                   {...guardProps}
                 />
-              </div>
-            )}
-          </div>
-        )
-      }
-
-      {/* Google Ads Section */}
-      {
-        hasIntegrationsFeature && profile?.role === 'organization' && (
-          <div>
-            <SectionHeader
-              title="Google Ads"
-              icon={<i className="fab fa-google"></i>}
-              isOpen={googleAdsOpen}
-              onClick={() => toggleSection('googleAds')}
-              collapsed={collapsed}
-              disabled={navigationGuard.disabled}
-              onDisabledAttempt={handleDisabledNavigationAttempt}
-            />
-            {!collapsed && googleAdsOpen && (
-              <div className="mt-2 space-y-2 pl-6">
-                <NavItem to="/google-ads/dashboard" icon={<i className="fas fa-chart-line" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-                <NavItem to="/google-ads/campaigns" icon={<i className="fas fa-bullhorn" aria-hidden></i>} label="Campaigns" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-                <NavItem to="/google-ads/ad-groups" icon={<i className="fas fa-layer-group" aria-hidden></i>} label="Ad Groups" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-                <NavItem to="/google-ads/keywords" icon={<i className="fas fa-key" aria-hidden></i>} label="Keywords" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-                <NavItem to="/google-ads/ads" icon={<i className="fas fa-ad" aria-hidden></i>} label="Ads" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-                <NavItem to="/google-ads/conversions" icon={<i className="fas fa-trophy" aria-hidden></i>} label="Conversions" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               </div>
             )}
           </div>
