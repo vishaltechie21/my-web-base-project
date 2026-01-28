@@ -107,9 +107,9 @@ export default function GoogleAdsCampaignDetails() {
               <GoogleAdsMetricCard title="Impressions" value={(campaign.impressions || 0).toLocaleString()} icon="fas fa-eye" />
               <GoogleAdsMetricCard title="Clicks" value={(campaign.clicks || 0).toLocaleString()} icon="fas fa-mouse-pointer" />
               <GoogleAdsMetricCard
-                title="Cost"
-                value={GoogleAdsManagementService.formatCurrency(campaign.costMicros || 0, account?.currencyCode)}
-                icon="fas fa-dollar-sign"
+                title="CTR"
+                value={GoogleAdsManagementService.formatPercentage(campaign.ctr || 0)}
+                icon="fas fa-percentage"
               />
               <GoogleAdsMetricCard title="Conversions" value={(campaign.conversions || 0).toFixed(2)} icon="fas fa-trophy" />
             </div>
@@ -126,9 +126,9 @@ export default function GoogleAdsCampaignDetails() {
                     <span className="font-medium text-neutral-900">{campaign.biddingStrategyType}</span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-neutral-600">Budget</span>
+                    <span className="text-neutral-600">Campaign Type</span>
                     <span className="font-medium text-neutral-900">
-                      {GoogleAdsManagementService.formatCurrency(campaign.budgetAmountMicros || 0, account?.currencyCode)}
+                      {getCampaignTypeLabel(campaign.campaignType)}
                     </span>
                   </div>
                 </div>
@@ -164,9 +164,9 @@ export default function GoogleAdsCampaignDetails() {
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-neutral-600">Avg CPC</span>
+                    <span className="text-neutral-600">Conversion Rate</span>
                     <span className="font-medium text-neutral-900">
-                      {GoogleAdsManagementService.formatCurrency(campaign.averageCpcMicros || 0, account?.currencyCode)}
+                      {GoogleAdsManagementService.formatPercentage((campaign.clicks || 0) > 0 ? (campaign.conversions || 0) / (campaign.clicks || 1) : 0)}
                     </span>
                   </div>
                 </div>

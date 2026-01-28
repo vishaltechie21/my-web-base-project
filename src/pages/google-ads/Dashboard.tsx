@@ -229,9 +229,6 @@ export default function GoogleAdsDashboard() {
                     Clicks
                   </th>
                   <th className="px-4 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                    Cost
-                  </th>
-                  <th className="px-4 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
                     Conversions
                   </th>
                   <th className="px-4 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
@@ -260,9 +257,6 @@ export default function GoogleAdsDashboard() {
                     </td>
                     <td className="px-4 py-3 text-sm text-right text-neutral-900">
                       {(campaign.clicks || 0).toLocaleString()}
-                    </td>
-                    <td className="px-4 py-3 text-sm text-right text-neutral-900">
-                      {GoogleAdsManagementService.formatCurrency(campaign.costMicros || 0, account.currencyCode)}
                     </td>
                     <td className="px-4 py-3 text-sm text-right text-neutral-900">
                       {(campaign.conversions || 0).toFixed(2)}

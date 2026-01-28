@@ -25,17 +25,16 @@ export default function GoogleAdsAds() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      <div className="flex items-start mb-8">
-        <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-          <i className="fas fa-ad text-white text-xl"></i>
+      <div className="flex items-center justify-between mb-8">
+        <div className="flex items-center">
+          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+            <i className="fas fa-ad text-white text-xl"></i>
+          </div>
+          <div>
+            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Ads</h1>
+            <p className="text-neutral-600 text-lg">View your Google Ads</p>
+          </div>
         </div>
-        <div className="flex-1">
-          <h1 className="text-4xl font-bold text-neutral-800 mb-2">Ads</h1>
-          <p className="text-neutral-600 text-lg">View your Google Ads</p>
-        </div>
-      </div>
-
-      <div className="mb-6">
         <GoogleAdsSyncIndicator
           lastSyncedAt={null}
           onSync={handleSync}

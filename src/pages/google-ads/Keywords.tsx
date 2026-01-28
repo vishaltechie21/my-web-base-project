@@ -205,11 +205,6 @@ export default function GoogleAdsKeywords() {
                           Clicks {renderSortIcon('clicks')}
                         </button>
                       </th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase">
-                        <button type="button" className="inline-flex items-center" onClick={() => handleSort('costMicros')}>
-                          Cost {renderSortIcon('costMicros')}
-                        </button>
-                      </th>
                     </tr>
                   </thead>
                   <tbody>
@@ -225,7 +220,6 @@ export default function GoogleAdsKeywords() {
                         <td className="px-6 py-4 text-sm text-right">{keyword.qualityScore || 'N/A'}</td>
                         <td className="px-6 py-4 text-sm text-right">{(keyword.impressions || 0).toLocaleString()}</td>
                         <td className="px-6 py-4 text-sm text-right">{(keyword.clicks || 0).toLocaleString()}</td>
-                        <td className="px-6 py-4 text-sm text-right">{GoogleAdsManagementService.formatCurrency(keyword.costMicros || 0, account?.currencyCode)}</td>
                       </tr>
                     ))}
                   </tbody>

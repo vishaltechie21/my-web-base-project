@@ -244,7 +244,7 @@ export default function GoogleAdsCampaigns() {
           </div>
 
           {/* Sync Indicator */}
-          <div className="mb-6">
+          <div className="mb-6 flex justify-end">
             <GoogleAdsSyncIndicator
               lastSyncedAt={lastSynced}
               onSync={handleSync}
@@ -288,11 +288,6 @@ export default function GoogleAdsCampaigns() {
                         </button>
                       </th>
                       <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                        <button type="button" className="inline-flex items-center" onClick={() => handleSort('budgetAmountMicros')}>
-                          Budget {renderSortIcon('budgetAmountMicros')}
-                        </button>
-                      </th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
                         <button type="button" className="inline-flex items-center" onClick={() => handleSort('impressions')}>
                           Impressions {renderSortIcon('impressions')}
                         </button>
@@ -303,11 +298,6 @@ export default function GoogleAdsCampaigns() {
                         </button>
                       </th>
                       <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                        <button type="button" className="inline-flex items-center" onClick={() => handleSort('costMicros')}>
-                          Cost {renderSortIcon('costMicros')}
-                        </button>
-                      </th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
                         <button type="button" className="inline-flex items-center" onClick={() => handleSort('conversions')}>
                           Conversions {renderSortIcon('conversions')}
                         </button>
@@ -315,11 +305,6 @@ export default function GoogleAdsCampaigns() {
                       <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
                         <button type="button" className="inline-flex items-center" onClick={() => handleSort('ctr')}>
                           CTR {renderSortIcon('ctr')}
-                        </button>
-                      </th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase tracking-wider">
-                        <button type="button" className="inline-flex items-center" onClick={() => handleSort('averageCpcMicros')}>
-                          CPC {renderSortIcon('averageCpcMicros')}
                         </button>
                       </th>
                     </tr>
@@ -349,25 +334,16 @@ export default function GoogleAdsCampaigns() {
                           <GoogleAdsStatusBadge status={campaign.status} />
                         </td>
                         <td className="px-6 py-4 text-sm text-right text-neutral-900">
-                          {GoogleAdsManagementService.formatCurrency(campaign.budgetAmountMicros || 0, account.currencyCode)}
-                        </td>
-                        <td className="px-6 py-4 text-sm text-right text-neutral-900">
                           {(campaign.impressions || 0).toLocaleString()}
                         </td>
                         <td className="px-6 py-4 text-sm text-right text-neutral-900">
                           {(campaign.clicks || 0).toLocaleString()}
                         </td>
                         <td className="px-6 py-4 text-sm text-right text-neutral-900">
-                          {GoogleAdsManagementService.formatCurrency(campaign.costMicros || 0, account.currencyCode)}
-                        </td>
-                        <td className="px-6 py-4 text-sm text-right text-neutral-900">
                           {(campaign.conversions || 0).toFixed(2)}
                         </td>
                         <td className="px-6 py-4 text-sm text-right text-neutral-900">
                           {GoogleAdsManagementService.formatPercentage(campaign.ctr || 0)}
-                        </td>
-                        <td className="px-6 py-4 text-sm text-right text-neutral-900">
-                          {GoogleAdsManagementService.formatCurrency(campaign.averageCpcMicros || 0, account.currencyCode)}
                         </td>
                       </tr>
                     ))}

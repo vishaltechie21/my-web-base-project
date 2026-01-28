@@ -184,11 +184,6 @@ export default function GoogleAdsAdGroups() {
                         </button>
                       </th>
                       <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase">
-                        <button type="button" className="inline-flex items-center" onClick={() => handleSort('cpcBidMicros')}>
-                          CPC Bid {renderSortIcon('cpcBidMicros')}
-                        </button>
-                      </th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase">
                         <button type="button" className="inline-flex items-center" onClick={() => handleSort('impressions')}>
                           Impressions {renderSortIcon('impressions')}
                         </button>
@@ -196,11 +191,6 @@ export default function GoogleAdsAdGroups() {
                       <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase">
                         <button type="button" className="inline-flex items-center" onClick={() => handleSort('clicks')}>
                           Clicks {renderSortIcon('clicks')}
-                        </button>
-                      </th>
-                      <th className="px-6 py-3 text-right text-xs font-medium text-neutral-600 uppercase">
-                        <button type="button" className="inline-flex items-center" onClick={() => handleSort('costMicros')}>
-                          Cost {renderSortIcon('costMicros')}
                         </button>
                       </th>
                     </tr>
@@ -214,10 +204,8 @@ export default function GoogleAdsAdGroups() {
                       >
                         <td className="px-6 py-4 text-sm font-medium text-neutral-900">{adGroup.adGroupName}</td>
                         <td className="px-6 py-4"><GoogleAdsStatusBadge status={adGroup.status} /></td>
-                        <td className="px-6 py-4 text-sm text-right">{GoogleAdsManagementService.formatCurrency(adGroup.cpcBidMicros || 0, account?.currencyCode)}</td>
                         <td className="px-6 py-4 text-sm text-right">{(adGroup.impressions || 0).toLocaleString()}</td>
                         <td className="px-6 py-4 text-sm text-right">{(adGroup.clicks || 0).toLocaleString()}</td>
-                        <td className="px-6 py-4 text-sm text-right">{GoogleAdsManagementService.formatCurrency(adGroup.costMicros || 0, account?.currencyCode)}</td>
                       </tr>
                     ))}
                   </tbody>
