@@ -39,6 +39,7 @@ console.log("Callerdesk Key:", process.env.CALLERDESK_API_KEY ? "Loaded ✅" : "
 console.log("Callerdesk Secret:", process.env.CALLERDESK_API_SECRET ? "Loaded ✅" : "Missing ❌");
 console.log("Callerdesk Integration Key:", process.env.CALLERDESK_INTEGRATION_KEY ? "Loaded ✅" : "Missing ❌");
 console.log("Callerdesk Login ID:", process.env.CALLERDESK_LOGIN_ID ? "Loaded ✅" : "Missing ❌");
+console.log("Google Ads Developer Token:", (process.env.GOOGLE_ADS_DEVELOPER_TOKEN || process.env.VITE_GOOGLE_ADS_DEVELOPER_TOKEN) ? "Loaded ✅" : "Missing ❌");
 console.log("Env mode:", process.env.NODE_ENV || "development");
 
 import express from 'express';
@@ -48,6 +49,8 @@ import { Server as SocketIOServer, Socket } from 'socket.io';
 import { SERVER_CONFIG } from './src/config/constants.js';
 import { KeepAliveService } from './src/services/keepAliveService.js';
 import googleAdsRoutes from './src/routes/googleAds.js';
+import googleAdsManagementRoutes from './src/routes/googleAdsManagement.js';
+import googleAdsOptimizationRoutes from './src/routes/googleAdsOptimization.js';
 import webhookRoutes from './src/routes/webhooks.js';
 import notificationRoutes from './src/routes/notifications.js';
 import xAdsRoutes from './src/routes/xAds.js';
@@ -265,6 +268,8 @@ app.post('/api/callerdesk/webhook/:token', async (req, res) => {
 
 // Routes
 app.use('/api/google-ads', googleAdsRoutes);
+app.use('/api/google-ads-management', googleAdsManagementRoutes);
+app.use('/api/google-ads-optimization', googleAdsOptimizationRoutes);
 app.use('/webhook', webhookRoutes);
 app.use('/webhooks', notificationRoutes);
 
@@ -668,6 +673,13 @@ server.listen(SERVER_CONFIG.PORT, () => {
 
   // Start quotation expiry scheduled check
   QuotationExpiryService.startScheduledCheck();
+
+  // Start Google Ads hourly sync job
+  import('./src/jobs/googleAdsSyncJob.js').then(({ initializeGoogleAdsSyncJob }) => {
+    initializeGoogleAdsSyncJob();
+  }).catch((error) => {
+    console.error('❌ Failed to initialize Google Ads sync job:', error);
+  });
 
   // Start keep-alive service only if explicitly enabled (for Render.com free tier)
   // For Digital Ocean VPS, this is not needed

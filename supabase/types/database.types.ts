@@ -3819,14 +3819,7 @@ export const Constants = {
       onboarding_status: ["pending", "in_progress", "completed", "rejected"],
       payroll_sync_status: ["success", "failed", "partial"],
       payroll_sync_type: ["salary", "incentive", "attendance", "full"],
-      plot_status: [
-        "available",
-        "sold",
-        "hold",
-        "strong_hold",
-        "registry",
-        "resell",
-      ],
+      plot_status: ["available", "sold", "hold", "strong_hold", "registry", "resell"],
       profile_type: [
         "site_manager",
         "engineer",

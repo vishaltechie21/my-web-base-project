@@ -27,7 +27,30 @@ export interface ZohoStyleFilterPanelHandle {
 }
 
 interface ZohoStyleFilterPanelProps {
-  entityType: 'leads' | 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed' | 'activities' | 'activities-closed' | 'deals' | 'deals-won' | 'deals-lost' | 'deals-reopen' | 'inventory' | 'attendance' | 'documents' | 'employees' | 'teams'
+  entityType:
+    | 'leads'
+    | 'calls'
+    | 'calls-all'
+    | 'calls-missed'
+    | 'calls-completed'
+    | 'activities'
+    | 'activities-closed'
+    | 'deals'
+    | 'deals-won'
+    | 'deals-lost'
+    | 'deals-reopen'
+    | 'inventory'
+    | 'attendance'
+    | 'documents'
+    | 'employees'
+    | 'teams'
+    | 'google_ads_campaigns'
+    | 'google_ads_ad_groups'
+    | 'google_ads_keywords'
+    | 'google_ads_ads'
+    | 'google_ads_search_terms'
+    | 'google_ads_bidding_strategies'
+    | 'google_ads_audiences'
   userRole: string
   userId: string
   organizationId?: string
@@ -820,6 +843,362 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           operator: 'include',
           value: [],
           options: ['active', 'suspended'],
+          active: false
+        }
+      ]
+    } else if (normalizedEntityType === 'google_ads_campaigns') {
+      return [
+        {
+          id: 'campaignName',
+          field: 'campaignName',
+          label: 'Campaign',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'status',
+          field: 'status',
+          label: 'Status',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['ENABLED', 'PAUSED', 'REMOVED'],
+          active: false
+        },
+        {
+          id: 'campaignType',
+          field: 'campaignType',
+          label: 'Type',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['SEARCH', 'DISPLAY', 'SHOPPING', 'PERFORMANCE_MAX', 'VIDEO', 'DISCOVERY', 'LOCAL', 'SMART', 'APP'],
+          active: false
+        },
+        {
+          id: 'impressions',
+          field: 'impressions',
+          label: 'Impressions ≥',
+          type: 'number',
+          operator: 'include',
+          value: 0,
+          active: false
+        },
+        {
+          id: 'clicks',
+          field: 'clicks',
+          label: 'Clicks ≥',
+          type: 'number',
+          operator: 'include',
+          value: 0,
+          active: false
+        },
+        {
+          id: 'conversions',
+          field: 'conversions',
+          label: 'Conversions ≥',
+          type: 'number',
+          operator: 'include',
+          value: 0,
+          active: false
+        }
+      ]
+    } else if (normalizedEntityType === 'google_ads_ad_groups') {
+      return [
+        {
+          id: 'adGroupName',
+          field: 'adGroupName',
+          label: 'Ad Group',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'status',
+          field: 'status',
+          label: 'Status',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['ENABLED', 'PAUSED', 'REMOVED'],
+          active: false
+        },
+        {
+          id: 'campaignId',
+          field: 'campaignId',
+          label: 'Campaign ID',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'impressions',
+          field: 'impressions',
+          label: 'Impressions ≥',
+          type: 'number',
+          operator: 'include',
+          value: 0,
+          active: false
+        },
+        {
+          id: 'clicks',
+          field: 'clicks',
+          label: 'Clicks ≥',
+          type: 'number',
+          operator: 'include',
+          value: 0,
+          active: false
+        }
+      ]
+    } else if (normalizedEntityType === 'google_ads_keywords') {
+      return [
+        {
+          id: 'keywordText',
+          field: 'keywordText',
+          label: 'Keyword',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'matchType',
+          field: 'matchType',
+          label: 'Match Type',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['EXACT', 'PHRASE', 'BROAD'],
+          active: false
+        },
+        {
+          id: 'status',
+          field: 'status',
+          label: 'Status',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['ENABLED', 'PAUSED', 'REMOVED'],
+          active: false
+        },
+        {
+          id: 'impressions',
+          field: 'impressions',
+          label: 'Impressions ≥',
+          type: 'number',
+          operator: 'include',
+          value: 0,
+          active: false
+        },
+        {
+          id: 'clicks',
+          field: 'clicks',
+          label: 'Clicks ≥',
+          type: 'number',
+          operator: 'include',
+          value: 0,
+          active: false
+        }
+      ]
+    } else if (normalizedEntityType === 'google_ads_ads') {
+      return [
+        {
+          id: 'adType',
+          field: 'adType',
+          label: 'Ad Type',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'status',
+          field: 'status',
+          label: 'Status',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['ENABLED', 'PAUSED', 'REMOVED'],
+          active: false
+        },
+        {
+          id: 'campaignId',
+          field: 'campaignId',
+          label: 'Campaign ID',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'adGroupId',
+          field: 'adGroupId',
+          label: 'Ad Group ID',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'impressions',
+          field: 'impressions',
+          label: 'Impressions ≥',
+          type: 'number',
+          operator: 'include',
+          value: 0,
+          active: false
+        }
+      ]
+    } else if (normalizedEntityType === 'google_ads_search_terms') {
+      return [
+        {
+          id: 'searchTerm',
+          field: 'searchTerm',
+          label: 'Search Term',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'campaignName',
+          field: 'campaignName',
+          label: 'Campaign',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'adGroupName',
+          field: 'adGroupName',
+          label: 'Ad Group',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'matchType',
+          field: 'matchType',
+          label: 'Match Type',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['EXACT', 'PHRASE', 'BROAD', 'NEAR_EXACT', 'NEAR_PHRASE'],
+          active: false
+        },
+        {
+          id: 'impressions',
+          field: 'impressions',
+          label: 'Impressions ≥',
+          type: 'number',
+          operator: 'include',
+          value: 0,
+          active: false
+        },
+        {
+          id: 'clicks',
+          field: 'clicks',
+          label: 'Clicks ≥',
+          type: 'number',
+          operator: 'include',
+          value: 0,
+          active: false
+        }
+      ]
+    } else if (normalizedEntityType === 'google_ads_bidding_strategies') {
+      return [
+        {
+          id: 'biddingStrategyType',
+          field: 'biddingStrategyType',
+          label: 'Strategy Type',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: [
+            'MAXIMIZE_CONVERSIONS',
+            'MAXIMIZE_CONVERSION_VALUE',
+            'TARGET_CPA',
+            'TARGET_ROAS',
+            'TARGET_SPEND',
+            'MAXIMIZE_CLICKS',
+            'MANUAL_CPC',
+            'ENHANCED_CPC',
+            'TARGET_IMPRESSION_SHARE'
+          ],
+          active: false
+        },
+        {
+          id: 'campaignCount',
+          field: 'campaignCount',
+          label: 'Campaigns ≥',
+          type: 'number',
+          operator: 'include',
+          value: 0,
+          active: false
+        },
+        {
+          id: 'totalImpressions',
+          field: 'totalImpressions',
+          label: 'Total Impressions ≥',
+          type: 'number',
+          operator: 'include',
+          value: 0,
+          active: false
+        }
+      ]
+    } else if (normalizedEntityType === 'google_ads_audiences') {
+      return [
+        {
+          id: 'audienceName',
+          field: 'audienceName',
+          label: 'Audience Name',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'audienceType',
+          field: 'audienceType',
+          label: 'Audience Type',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: [
+            'REMARKETING',
+            'SIMILAR',
+            'CUSTOM_INTENT',
+            'CUSTOM_AFFINITY',
+            'IN_MARKET',
+            'AFFINITY',
+            'DETAILED_DEMOGRAPHICS',
+            'CUSTOMER_MATCH'
+          ],
+          active: false
+        },
+        {
+          id: 'status',
+          field: 'status',
+          label: 'Status',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['ENABLED', 'PAUSED', 'REMOVED'],
+          active: false
+        },
+        {
+          id: 'size',
+          field: 'size',
+          label: 'Size ≥',
+          type: 'number',
+          operator: 'include',
+          value: 0,
           active: false
         }
       ]
