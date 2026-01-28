@@ -159,9 +159,9 @@ app.post('/webhook', (req, res) => {
 });
 
 // CallerDesk Tokenized Webhook Route
-// POST /callerdesk/webhook/:token
+// POST /api/callerdesk/webhook/:token
 // Secure webhook endpoint that validates token before processing
-app.post('/callerdesk/webhook/:token', async (req, res) => {
+app.post('/api/callerdesk/webhook/:token', async (req, res) => {
   try {
     const { token } = req.params;
 
