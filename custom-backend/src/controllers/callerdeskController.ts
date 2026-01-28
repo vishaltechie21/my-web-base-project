@@ -197,7 +197,7 @@ export class CallerDeskController {
       const { data: organization, error: orgError } = await supabase
         .from('users')
         .select('id, name, role')
-        .eq('organization_token', organizationToken)
+        .eq('callerdesk_token', organizationToken)
         .eq('role', 'organization')
         .single();
 
@@ -394,7 +394,7 @@ export class CallerDeskController {
       const { data: organization, error: orgError } = await supabase
         .from('users')
         .select('id')
-        .eq('organization_token', organizationToken)
+        .eq('callerdesk_token', organizationToken)
         .eq('role', 'organization')
         .single();
 
@@ -436,7 +436,7 @@ export class CallerDeskController {
       const { data: organization, error: orgError } = await supabase
         .from('users')
         .select('id')
-        .eq('organization_token', organizationToken)
+        .eq('callerdesk_token', organizationToken)
         .eq('role', 'organization')
         .single();
 
@@ -470,7 +470,7 @@ export class CallerDeskController {
       const { data: organization, error: orgError } = await supabase
         .from('users')
         .select('id')
-        .eq('organization_token', organizationToken)
+        .eq('callerdesk_token', organizationToken)
         .eq('role', 'organization')
         .single();
 
@@ -516,7 +516,7 @@ export class CallerDeskController {
       const { data: organization, error: orgError } = await supabase
         .from('users')
         .select('id, name, role')
-        .eq('organization_token', organizationToken)
+        .eq('callerdesk_token', organizationToken)
         .eq('role', 'organization')
         .single();
 

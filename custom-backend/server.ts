@@ -106,42 +106,9 @@ const JSON_BODY_LIMIT = '600kb';
 
 app.use(cors());
 
-// Middleware to debug and fix CallerDesk Content-Type
-app.use((req, res, next) => {
-  if (req.url.includes('/callerdesk/webhook') || req.url.includes('/webhooks/callerdesk')) {
-    console.log('🔍 [Pre-Parser] CallerDesk request detected');
-    console.log('🔍 [Pre-Parser] Headers:', JSON.stringify(req.headers));
-
-    // Fix for missing content-type or wrong content-type
-    // Some webhook providers send JSON but with text/plain or no content-type
-    const contentType = req.headers['content-type'];
-    if (!contentType || contentType.includes('text/plain')) {
-      console.log('⚠️ [Pre-Parser] Missing or potentially wrong Content-Type, defaulting to application/json');
-      req.headers['content-type'] = 'application/json';
-    }
-  }
-  next();
-});
-
-// JSON body parser - MUST be before routes to parse CallerDesk webhook payloads
+// JSON body parser - MUST be before routes
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
-
-// Debug middleware for CallerDesk webhook (only log for specific route)
-app.use('/callerdesk/webhook', (req, res, next) => {
-  console.log('🔍 [Server] CallerDesk webhook request received');
-  console.log('🔍 [Server] Method:', req.method);
-  console.log('🔍 [Server] URL:', req.url);
-  console.log('🔍 [Server] Content-Type:', req.headers['content-type']);
-  // Log body availability
-  if (req.body && Object.keys(req.body).length > 0) {
-    console.log('🔍 [Server] Body parsed successfully:', JSON.stringify(req.body).substring(0, 500));
-  } else {
-    console.log('🔍 [Server] Body is empty or not parsed. Check Content-Type header.');
-  }
-  next();
-});
-
 
 // General health check endpoint
 app.get('/health', (req, res) => {
@@ -198,21 +165,12 @@ app.post('/callerdesk/webhook/:token', async (req, res) => {
   try {
     const { token } = req.params;
 
-    // Enhanced logging for debugging
-    console.log('\n📞 ========== CALLERDESK WEBHOOK RECEIVED ==========');
-    console.log('📅 Timestamp:', new Date().toISOString());
-    console.log('🔑 Token:', token);
-    console.log('📦 Request Method:', req.method);
-    console.log('🌐 Request URL:', req.url);
-    console.log('📋 Content-Type:', req.headers['content-type']);
-
     // Validate that we have a body
     if (req.body === undefined || req.body === null) {
-      console.warn('⚠️ [Server] Request body is undefined or null');
       req.body = {};
     }
 
-    console.log('📨 [Server] Payload:', JSON.stringify(req.body, null, 2));
+    console.log(`📞 [Server] CallerDesk Webhook: ${req.body.CallSid || req.body.call_id || 'no-id'} (${req.body.Status || req.body.status || 'no-status'})`);
 
     // 1. Resolve Organization ID
     // Check if token matches integration_key in config table OR organization_token in users table
@@ -229,28 +187,24 @@ app.post('/callerdesk/webhook/:token', async (req, res) => {
 
     if (config) {
       organizationId = config.organization_id;
-      console.log('✅ [Server] Matched Organization via Integration Key');
     } else {
       // Try organization_token second
       const { data: userOrg } = await supabase
         .from('users')
         .select('id')
-        .eq('organization_token', token)
+        .eq('callerdesk_token', token)
         .eq('role', 'organization')
         .maybeSingle();
 
       if (userOrg) {
         organizationId = userOrg.id;
-        console.log('✅ [Server] Matched Organization via Organization Token');
       }
     }
 
     if (!organizationId) {
-      console.error('❌ [Server] No active CallerDesk configuration found for token:', token);
+      console.error('❌ [Server] No active CallerDesk configuration found for token');
       return res.status(404).send('Error processing webhook: Organization configuration not found');
     }
-
-    console.log('🏢 [Server] Processing webhook for organization ID:', organizationId);
 
     // 2. Normalize Payload
     // Check if it's the custom/legacy format (UpperCamelCase keys)
@@ -282,7 +236,7 @@ app.post('/callerdesk/webhook/:token', async (req, res) => {
         call_id: payload.CallSid || payload.call_id,
         from_number: payload.SourceNumber || payload.from_number || '',
         to_number: payload.DestinationNumber || payload.to_number || '',
-        dial_whom_number: payload.DialWhomNumber, // specific for OB mapping
+        dial_whom_number: payload.DialWhomNumber,
         start_time: cleanTime(payload.StartTime) || new Date().toISOString(),
         end_time: cleanTime(payload.EndTime),
         duration: parseInt(payload.CallDuration || '0', 10),
@@ -290,17 +244,13 @@ app.post('/callerdesk/webhook/:token', async (req, res) => {
         direction: direction,
         recording_url: payload.CallRecordingUrl || payload.recording_url,
         event_type: 'call_report',
-        // Preserve other fields just in case
         ...payload
       };
-      console.log('📊 [Server] Normalized Payload:', JSON.stringify(payload, null, 2));
     }
 
     // Process with CallerDeskService
     await CallerDeskService.processWebhook(payload, organizationId);
 
-    console.log('✅ [Server] Webhook processed successfully');
-    console.log('==========================================\n');
     return res.status(200).send('Webhook received successfully');
 
   } catch (error) {
@@ -309,7 +259,6 @@ app.post('/callerdesk/webhook/:token', async (req, res) => {
       message: error instanceof Error ? error.message : 'Unknown error',
       stack: error instanceof Error ? error.stack : undefined
     });
-    console.log('==========================================\n');
     return res.status(500).send('Error processing webhook');
   }
 });

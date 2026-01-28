@@ -214,6 +214,7 @@ export class CallerDeskService {
     }
   }
 
+
   /**
    * Get available agents for call routing
    */
@@ -379,7 +380,7 @@ export class CallerDeskService {
       const { data: organization, error: orgError } = await supabase
         .from('users')
         .select('id, name, role')
-        .eq('organization_token', request.organizationToken)
+        .eq('callerdesk_token', request.organizationToken)
         .eq('role', 'organization')
         .single();
 
@@ -1146,18 +1147,11 @@ export class CallerDeskService {
       // Check for strict Agent Answer in hangup_cause (e.g. "ANSWER(16-Agent)")
       const hangupCauseAgentAnswer = payload.hangup_cause?.includes('ANSWER(16-Agent)') || false;
 
-      // Use Boolean() to be explicit. Check > 5 to avoid short garbage strings.
       const legAPicked = Boolean(payload.LegA_Picked_time && String(payload.LegA_Picked_time).length > 5);
-
-      if (legAPicked || hangupCauseAgentAnswer) {
-        console.log(`ℹ️ [CallerDeskService] Agent Answer detected (LegA: ${legAPicked}, Hangup: ${hangupCauseAgentAnswer}) - Will trigger popup.`);
-      }
-
-      console.log(`🔌 [CallerDeskService] Pre-emission check: io=${!!this.io}, leadId=${!!leadId}, agentId=${!!agentId}, hadConversation=${hadConversation}, legAPicked=${legAPicked}`);
 
       if ((hadConversation || legAPicked || hangupCauseAgentAnswer || callStatus === 'missed' || callStatus === 'answered' || callStatus === 'completed') && leadId && agentId) {
         if (this.io) {
-          console.log(`📡 [CallerDeskService] Emitting call-completed event for lead ${leadId}, agent ${agentId} (Real-time)`);
+          console.log(`📡 [CallerDeskService] Emitting call-completed: lead=${leadId}, status=${callStatus}`);
           this.io.emit('call-completed', {
             leadId,
             agentId,
@@ -1168,11 +1162,7 @@ export class CallerDeskService {
             recordingUrl: recordingUrl || null,
             timestamp: new Date().toISOString()
           });
-        } else {
-          console.warn('⚠️ [CallerDeskService] Cannot emit call-completed: Socket.IO (this.io) is NOT initialized');
         }
-      } else {
-        console.log('ℹ️ [CallerDeskService] Skipping real-time emission - does not meet criteria or missing IDs.');
       }
       // -------------------------------
 
@@ -1221,8 +1211,6 @@ export class CallerDeskService {
           throw updateError;
         }
 
-        console.log('✅ [CallerDeskService] Call log updated successfully');
-
         // If call ended, clear agent's current_call_id
         if (callStatus === 'completed' || callStatus === 'failed' || callStatus === 'busy' ||
           callStatus === 'no_answer' || callStatus === 'missed') {
@@ -1233,36 +1221,27 @@ export class CallerDeskService {
               .from('users')
               .update({ current_call_id: null })
               .eq('id', targetAgentId);
-            console.log(`🧹 [CallerDeskService] Cleared current_call_id for agent: ${targetAgentId}`);
           }
         }
       } else {
         // Create new call log
-        console.log('📝 [CallerDeskService] Creating new call log (Webhook initiated)');
-        const { data: newCallLog, error: insertError } = await supabase
+        const { error: insertError } = await supabase
           .from('call_logs')
-          .insert(callLogData)
-          .select()
-          .single();
+          .insert(callLogData);
 
         if (insertError) {
           console.error('❌ [CallerDeskService] Error creating call log:', insertError);
           throw insertError;
         }
 
-        console.log('✅ [CallerDeskService] Call log created successfully:', newCallLog?.id);
-
         // If this is an outbound call and we have an agent, mark them as busy
         if (callType === 'outbound' && agentId && callStatus !== 'completed' && callStatus !== 'failed') {
           await supabase
             .from('users')
-            .update({ current_call_id: payload.call_id })
+            .update({ current_call_id: payload.call_id || (payload as any).CallSid })
             .eq('id', agentId);
-          console.log(`🔒 [CallerDeskService] Marked agent ${agentId} as busy with call ${payload.call_id}`);
         }
       }
-
-      console.log('✅ [CallerDeskService] Successfully processed CallerDesk webhook');
     } catch (error) {
       console.error('💥 [CallerDeskService] Error processing CallerDesk webhook:', error);
       // Re-throw to allow controller to handle it

@@ -42,11 +42,12 @@ interface ClickToCallProps {
   className?: string;
   currentStatus?: string | null;
   onStatusChangeInitiated?: (oldStatus: string, newStatus: string) => void;
+  disabled?: boolean;
 }
 
 
 
-export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, assignedAgentId, className = '', currentStatus, onStatusChangeInitiated }: ClickToCallProps) {
+export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, assignedAgentId, className = '', currentStatus, onStatusChangeInitiated, disabled }: ClickToCallProps) {
   const { data: user } = useProfile();
   const [isCalling, setIsCalling] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
@@ -236,6 +237,8 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
     const normalizedStatus = (currentStatus || 'Not Contacted').trim();
     const statusLower = normalizedStatus.toLowerCase();
 
+    console.log(`🖱️ [ClickToCall] Button clicked. Status: "${currentStatus}". Normalized: "${normalizedStatus}". Platform: ${platform}`);
+
     // Trigger for uncontacted OR those already attempted but not yet contacted
     const isUncontacted = !normalizedStatus ||
       statusLower === 'not contacted' ||
@@ -243,29 +246,11 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
       statusLower === 'uncontacted';
     const isAttempted = statusLower === 'attempted to contact';
 
+    console.log(`🔍 [ClickToCall] Status checks - isUncontacted: ${isUncontacted}, isAttempted: ${isAttempted}, callbackDefined: ${!!onStatusChangeInitiated}`);
+
     let statusTimeout: NodeJS.Timeout | null = null;
 
-    if (onStatusChangeInitiated && (isUncontacted || isAttempted)) {
-      const nextStatus = isUncontacted ? 'Attempted to Contact' : 'Contacted';
-      console.log(`🕒 [ClickToCall] Timer started: Will show "${nextStatus}" popup in 3.5s...`);
-
-      statusTimeout = setTimeout(() => {
-        console.log(`⏰ [ClickToCall] Timer reached: triggering "${nextStatus}" popup now.`);
-        onStatusChangeInitiated(normalizedStatus, nextStatus);
-
-        // Show a more obvious toast
-        void Swal.fire({
-          title: 'Direct Status Update',
-          text: `Opening status change to "${nextStatus}"`,
-          icon: 'info',
-          toast: true,
-          position: 'top-end',
-          timer: 4000,
-          timerProgressBar: true,
-          showConfirmButton: false
-        });
-      }, 3500);
-    }
+    const nextStatus = isUncontacted ? 'Attempted to Contact' : 'Contacted';
 
     const orgToken = user?.organization_token || user?.organization_token_inherited;
 
@@ -398,12 +383,40 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
         setSuccess(`Call initiated! ID: ${result.callId}`);
         await createCallTimelineEvent(leadId, phoneNumber, 'outbound', undefined, 0);
         setTimeout(() => setSuccess(null), 15000);
-      } else {
-        // Clear status timeout if call failed
-        if (statusTimeout) {
-          clearTimeout(statusTimeout);
-          console.log('🚫 [ClickToCall] Call failed, cancelled status change popup');
+
+        // Trigger status change popup if appropriate (MOVED HERE inside success block)
+        if (onStatusChangeInitiated && (isUncontacted || isAttempted)) {
+          console.log(`✅ [ClickToCall] Call success (${result.callId}): Triggering "${nextStatus}" popup.`);
+
+          // Small delay to ensure UI feels natural after "Call initiated!" toast
+          setTimeout(() => {
+            onStatusChangeInitiated(normalizedStatus, nextStatus);
+
+            // Show a more obvious toast
+            void Swal.fire({
+              title: 'Direct Status Update',
+              text: `Opening status change to "${nextStatus}"`,
+              icon: 'info',
+              toast: true,
+              position: 'top-end',
+              timer: 3000,
+              timerProgressBar: true,
+              showConfirmButton: false,
+              didOpen: (toast) => {
+                toast.addEventListener('mouseenter', Swal.stopTimer)
+                toast.addEventListener('mouseleave', Swal.resumeTimer)
+                // Ensure high z-index
+                if (toast.parentElement) {
+                  toast.parentElement.style.zIndex = '100000';
+                }
+              }
+            });
+          }, 500); // 500ms delay
+        } else {
+          console.log(`ℹ️ [ClickToCall] Call success but popup skipped. Reason: ${!onStatusChangeInitiated ? 'Callback Missing' : 'Condition False'}. Checks: isUncontacted=${isUncontacted}, isAttempted=${isAttempted}`);
         }
+
+      } else {
         const errorMessage = result.message || result.error || 'Failed to initiate call';
         showErrorAlert(errorMessage);
       }
@@ -424,8 +437,8 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
       <button
         ref={buttonRef}
         onClick={handleButtonClick}
-        disabled={isCalling || !phoneNumber}
-        className={`w-10 h-10 rounded-full font-medium text-sm flex items-center justify-center transition-all duration-200 shadow-lg ${isCalling || !phoneNumber
+        disabled={isCalling || !phoneNumber || disabled}
+        className={`w-10 h-10 rounded-full font-medium text-sm flex items-center justify-center transition-all duration-200 shadow-lg ${isCalling || !phoneNumber || disabled
           ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed shadow-none'
           : 'bg-success text-white hover:bg-success-dark cursor-pointer hover:shadow-xl hover:scale-105'
           }`}

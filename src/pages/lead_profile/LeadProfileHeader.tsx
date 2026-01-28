@@ -363,6 +363,7 @@ export default function LeadProfileHeader({
                                 onInitiateStatusChange({ oldStatus: oldS, newStatus: newS })
                                 onToggleStatusChangeModal(true)
                             }}
+                            disabled={areTopActionsTemporarilyDisabled}
                         />
                     )}
 
