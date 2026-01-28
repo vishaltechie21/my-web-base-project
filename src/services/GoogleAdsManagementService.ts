@@ -9,7 +9,7 @@ import type {
 } from '../types/google-ads';
 
 export class GoogleAdsManagementService {
-  private static baseUrl = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3002';
+  private static baseUrl = import.meta.env.VITE_APP_URL;
 
   // Sync operations
   static async syncAllData(adAccountId: string): Promise<GoogleAdsSyncResponse> {
