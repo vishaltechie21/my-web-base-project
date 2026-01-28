@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
 import { useProfile } from '../../hooks/useProfile';
-import { useGoogleAdsAccount, useGoogleAdsSearchTerms } from '../../hooks/useGoogleAdsData';
+import { useGoogleAdsAccount, useGoogleAdsSearchTerms, useGoogleAdsSync } from '../../hooks/useGoogleAdsData';
 import { GoogleAdsManagementService } from '../../services/GoogleAdsManagementService';
 import GoogleAdsEmptyState from '../../components/google-ads/GoogleAdsEmptyState';
+import GoogleAdsSyncIndicator from '../../components/google-ads/GoogleAdsSyncIndicator';
 import GoogleAdsDateRangePicker from '../../components/google-ads/GoogleAdsDateRangePicker';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import type { ZohoFilterData } from '../../components/filters/FilterSlidebar';
@@ -25,6 +26,14 @@ export default function GoogleAdsSearchTerms() {
     dateRange.startDate,
     dateRange.endDate
   );
+  const { syncing, syncAll } = useGoogleAdsSync(account?.id || '');
+
+  const handleSync = async () => {
+    if (account?.id) {
+      await syncAll();
+      await refresh(dateRange.startDate, dateRange.endDate);
+    }
+  };
 
   // Filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false);
@@ -175,6 +184,11 @@ export default function GoogleAdsSearchTerms() {
             </div>
 
             <div className="flex items-center gap-3">
+              <GoogleAdsSyncIndicator
+                lastSyncedAt={account?.lastSyncAt ? new Date(account.lastSyncAt) : null}
+                onSync={handleSync}
+                syncing={syncing}
+              />
               {activeZohoFiltersCount > 0 && (
                 <button
                   type="button"
@@ -209,6 +223,8 @@ export default function GoogleAdsSearchTerms() {
                   </span>
                 )}
               </button>
+
+
             </div>
           </div>
 

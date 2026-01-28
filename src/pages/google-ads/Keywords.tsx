@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
-import { useGoogleAdsAccount, useGoogleAdsKeywords } from '../../hooks/useGoogleAdsData';
+import { useGoogleAdsAccount, useGoogleAdsKeywords, useGoogleAdsSync } from '../../hooks/useGoogleAdsData';
 import { GoogleAdsManagementService } from '../../services/GoogleAdsManagementService';
 import GoogleAdsStatusBadge from '../../components/google-ads/GoogleAdsStatusBadge';
+import GoogleAdsSyncIndicator from '../../components/google-ads/GoogleAdsSyncIndicator';
 import GoogleAdsEmptyState from '../../components/google-ads/GoogleAdsEmptyState';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import type { ZohoFilterData } from '../../components/filters/FilterSlidebar';
@@ -13,7 +14,15 @@ export default function GoogleAdsKeywords() {
   const navigate = useNavigate();
   const { data: profile } = useProfile();
   const { account } = useGoogleAdsAccount(profile?.id || '');
-  const { keywords, loading } = useGoogleAdsKeywords(account?.id || '');
+  const { keywords, loading, refresh } = useGoogleAdsKeywords(account?.id || '');
+  const { syncing, syncAll } = useGoogleAdsSync(account?.id || '');
+
+  const handleSync = async () => {
+    if (account?.id) {
+      await syncAll();
+      await refresh();
+    }
+  };
 
   const [showZohoFilters, setShowZohoFilters] = useState(false);
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData>({ fieldFilters: [] });
@@ -121,6 +130,11 @@ export default function GoogleAdsKeywords() {
             </div>
 
             <div className="flex items-center gap-3">
+              <GoogleAdsSyncIndicator
+                lastSyncedAt={account?.lastSyncAt ? new Date(account.lastSyncAt) : null}
+                onSync={handleSync}
+                syncing={syncing}
+              />
               {activeZohoFiltersCount > 0 && (
                 <button
                   type="button"
@@ -155,6 +169,8 @@ export default function GoogleAdsKeywords() {
                   </span>
                 )}
               </button>
+
+
             </div>
           </div>
 

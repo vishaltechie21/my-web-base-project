@@ -206,6 +206,11 @@ export default function GoogleAdsCampaigns() {
             </div>
 
             <div className="flex items-center gap-3">
+              <GoogleAdsSyncIndicator
+                lastSyncedAt={lastSynced}
+                onSync={handleSync}
+                syncing={syncing}
+              />
               {activeZohoFiltersCount > 0 && (
                 <button
                   type="button"
@@ -240,17 +245,12 @@ export default function GoogleAdsCampaigns() {
                   </span>
                 )}
               </button>
+
+
             </div>
           </div>
 
-          {/* Sync Indicator */}
-          <div className="mb-6 flex justify-end">
-            <GoogleAdsSyncIndicator
-              lastSyncedAt={lastSynced}
-              onSync={handleSync}
-              syncing={syncing}
-            />
-          </div>
+
 
 
           {/* Campaigns Table */}
