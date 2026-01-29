@@ -68,7 +68,7 @@ export class TataTeleService {
   /**
    * Set Socket.IO instance for emitting real-time events
    */
-  static setSocketIO(socketIO: any): void {
+  static setSocketIO(socketIO: unknown): void {
     this.io = socketIO;
     console.log('✅ Socket.IO instance set for TataTeleService');
   }

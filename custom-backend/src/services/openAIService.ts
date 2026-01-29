@@ -13,7 +13,7 @@ if (!apiKey) {
 const openai = apiKey ? new OpenAI({ apiKey }) : null;
 
 // Store conversation context per call
-const conversationContexts = new Map<string, Array<{ role: 'user' | 'assistant' | 'system'; content: string }>>();
+const conversationContexts = new Map<string, Array<{ role: 'user' | 'assistant' | 'system' | 'tool'; content: string | null; tool_calls?: unknown[]; tool_call_id?: string; name?: string }>>();
 
 // Define OpenAI functions for CRM updates
 const functions = [
@@ -85,7 +85,7 @@ export const openAIService = {
     try {
       // Get or create conversation context
       const contextKey = callSid;
-      let conversation = conversationContexts.get(contextKey) || [];
+      let conversation: Array<{ role: 'user' | 'assistant' | 'system' | 'tool'; content: string | null; tool_calls?: unknown[]; tool_call_id?: string; name?: string }> = conversationContexts.get(contextKey) || [];
 
       // Add system message with CRM context
       if (conversation.length === 0) {
@@ -93,13 +93,13 @@ export const openAIService = {
 
         // Add CRM data context
         if (params.leadData && typeof params.leadData === 'object') {
-          const lead = params.leadData as Record<string, any>;
+          const lead = params.leadData as Record<string, unknown>;
           systemPrompt += `\n\nLead Information:\n- Name: ${lead.full_name || lead.name || 'Not provided'}\n- Phone: ${lead.phone || 'Not provided'}\n- Email: ${lead.email || 'Not provided'}\n- Current Status: ${lead.status || 'Not provided'}\n- Previous Description: ${lead.description || 'None'}`;
         }
 
         if (params.projectsData && params.projectsData.length > 0) {
           systemPrompt += `\n\nAvailable Projects:\n${params.projectsData.map((p: unknown) => {
-            const project = p as Record<string, any>;
+            const project = p as Record<string, unknown>;
             return `- ${project.name || project.project_name || 'Unknown'}: ${project.description || 'No description'}`;
           }).join('\n')}`;
         }
@@ -121,8 +121,8 @@ export const openAIService = {
       // Call OpenAI with function calling
       const completion = await openai.chat.completions.create({
         model: 'gpt-4o-mini', // Using gpt-4o-mini for better function calling
-        messages: conversation as any,
-        functions: functions as any,
+        messages: conversation as Parameters<typeof openai.chat.completions.create>[0]['messages'],
+        functions: functions as Array<Record<string, unknown>>,
         function_call: 'auto',
         max_tokens: 200,
         temperature: 0.8,
@@ -150,16 +150,16 @@ export const openAIService = {
               // Add function result to conversation
               conversation.push({
                 role: 'assistant',
-                content: null as any,
-                tool_calls: [toolCall] as any
-              } as any);
+                content: null,
+                tool_calls: [toolCall]
+              });
 
               conversation.push({
                 role: 'tool',
                 tool_call_id: toolCall.id,
                 name: functionName,
                 content: JSON.stringify({ success: true, message: 'Lead description updated successfully' })
-              } as any);
+              });
             } catch (error) {
               console.error('Error updating lead description:', error);
             }
@@ -175,21 +175,21 @@ export const openAIService = {
               // Add function result to conversation
               conversation.push({
                 role: 'assistant',
-                content: null as any,
-                tool_calls: [toolCall] as any
-              } as any);
+                content: null,
+                tool_calls: [toolCall]
+              });
 
               conversation.push({
                 role: 'tool',
                 tool_call_id: toolCall.id,
                 name: functionName,
                 content: JSON.stringify(projectInfo || { error: 'Project not found' })
-              } as any);
+              });
 
               // Generate a new response with the project information
               const followUpCompletion = await openai.chat.completions.create({
                 model: 'gpt-4o-mini',
-                messages: conversation as any,
+                messages: conversation as Parameters<typeof openai.chat.completions.create>[0]['messages'],
                 max_tokens: 200,
                 temperature: 0.8,
               });
@@ -216,7 +216,7 @@ export const openAIService = {
   /**
    * Finalize conversation and create summary
    */
-  finalizeConversation: async (callSid: string, context: Record<string, any>): Promise<void> => {
+  finalizeConversation: async (callSid: string, context: Record<string, unknown>): Promise<void> => {
     const conversation = conversationContexts.get(callSid);
     if (!conversation || !context.leadId) {
       return;

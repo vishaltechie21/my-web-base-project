@@ -60,7 +60,7 @@ export class OnboardingService {
   static async createOnboarding(
     currentUser: OnboardingUser,
     data: CreateOnboardingRequest
-  ): Promise<{ user: any; onboarding: any }> {
+  ): Promise<{ user: Record<string, unknown>; onboarding: Record<string, unknown> }> {
     const organizationId = currentUser.organization_id || currentUser.id;
 
     // Check if email exists
@@ -152,9 +152,9 @@ export class OnboardingService {
     }
 
     // Initialize progress
-    const checklistItems = defaultChecklist.items as any[];
-    const progress: Record<string, any> = {};
-    checklistItems.forEach((item: any) => {
+    const checklistItems = defaultChecklist.items as Array<{ id: string; [key: string]: unknown }>;
+    const progress: Record<string, { completed: boolean }> = {};
+    checklistItems.forEach((item: { id: string; [key: string]: unknown }) => {
       progress[item.id] = { completed: false };
     });
 
@@ -228,10 +228,10 @@ export class OnboardingService {
 
     return {
       total: data?.length || 0,
-      pending: data?.filter((d: any) => d.status === 'pending').length || 0,
-      in_progress: data?.filter((d: any) => d.status === 'in_progress').length || 0,
-      completed: data?.filter((d: any) => d.status === 'completed').length || 0,
-      rejected: data?.filter((d: any) => d.status === 'rejected').length || 0
+      pending: data?.filter((d: { status: string }) => d.status === 'pending').length || 0,
+      in_progress: data?.filter((d: { status: string }) => d.status === 'in_progress').length || 0,
+      completed: data?.filter((d: { status: string }) => d.status === 'completed').length || 0,
+      rejected: data?.filter((d: { status: string }) => d.status === 'rejected').length || 0
     };
   }
 }

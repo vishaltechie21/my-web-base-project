@@ -277,8 +277,8 @@ export class TaskKpiService {
     return (data ?? []).map(this.mapKpiRecordToResult);
   }
 
-  private static mapKpiRecordToResult(record: any): EmployeeKpiResult {
-    const metadata = record.notes ? JSON.parse(record.notes) : {};
+  private static mapKpiRecordToResult(record: Record<string, unknown>): EmployeeKpiResult {
+    const metadata = record.notes ? JSON.parse(record.notes as string) : {};
     const [periodType, periodValue] = (record.period as string).split(':');
 
     return {
@@ -304,7 +304,7 @@ export class TaskKpiService {
     }
 
     const assignedTo = data.assigned_to as string;
-    const dueDate = new Date(data.due_date as string);
+    const _dueDate = new Date(data.due_date as string);
 
     await this.calculateEmployeeKpi(assignedTo, 'daily');
     await this.calculateEmployeeKpi(assignedTo, 'weekly');
