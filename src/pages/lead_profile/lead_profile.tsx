@@ -2068,14 +2068,14 @@ export default function LeadProfile() {
 
         // Validate website/web_page URLs
         if (formData.website?.trim()) {
-            const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([\/\w .-]*)\/?$/
+            const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)[/]?$/
             if (!urlPattern.test(formData.website.trim()) && !formData.website.trim().startsWith('www.')) {
                 additionalErrors.push('Website must be a valid URL (e.g., example.com or https://example.com)')
             }
         }
 
         if (formData.web_page?.trim()) {
-            const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([\/\w .-]*)\/?$/
+            const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)[/]?$/
             if (!urlPattern.test(formData.web_page.trim()) && !formData.web_page.trim().startsWith('www.')) {
                 additionalErrors.push('Web page must be a valid URL (e.g., example.com or https://example.com)')
             }
@@ -2315,7 +2315,7 @@ const renderEditableField = (label: string, value: string | null | undefined, fi
         if ((fieldName === 'website' || fieldName === 'web_page') && trimmedValue) {
             try {
                 // Allow URLs with or without protocol
-                const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([\/\w .-]*)\/?$/
+                const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)[/]?$/
                 if (!urlPattern.test(trimmedValue) && !trimmedValue.startsWith('www.')) {
                     return 'Please enter a valid URL (e.g., example.com or https://example.com)'
                 }
@@ -2862,6 +2862,7 @@ const handleDeleteLead = async () => {
             )
         }
     }
+}
 
     return (
         <div className="mx-auto w-full max-w-7xl">
@@ -3050,5 +3051,4 @@ const handleDeleteLead = async () => {
             />
         </div>
     )
-}
 }
