@@ -141,12 +141,7 @@ export class LeadSourceStatsService {
 
       // Build queries that exclude Website leads to avoid double counting
       // Website leads are counted separately (from ad_platform = 'website' OR lead_source containing 'Website')
-<<<<<<< HEAD
       const buildNonWebsiteQuery = (baseQuery: ReturnType<typeof buildCountQuery>) => {
-=======
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const buildNonWebsiteQuery = (baseQuery: any) => {
->>>>>>> 121b3c8440a7321746951e1c2d2fdad7691e0ee6
         // Exclude leads that have ad_platform = 'website' OR lead_source containing 'Website'
         // We need: (ad_platform != 'website' OR ad_platform IS NULL) AND lead_source NOT ILIKE '%website%'
         // Use OR to include NULL ad_platform values, then exclude those with 'Website' in lead_source
