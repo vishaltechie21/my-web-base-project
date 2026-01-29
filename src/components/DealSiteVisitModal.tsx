@@ -4,7 +4,7 @@ import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
 import { ProjectService } from '../services/projectService'
 import { useProfile } from '../hooks/useProfile'
-import { useFeatures } from './layout/FeatureProvider'
+import { useFeatures } from '../hooks/useFeatures'
 import { formatDate } from '../utils/dateFormat'
 import type { Project } from '../types/project'
 

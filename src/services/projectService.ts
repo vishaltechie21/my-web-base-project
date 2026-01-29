@@ -12,7 +12,9 @@ import type {
   UpdatePlotData,
   CreateBlockData,
   UpdateBlockData,
-  HoldEntry
+  HoldEntry,
+  OverdueUnit,
+  PlotStatus
 } from '../types/project'
 import { unitTimelineService } from './unitTimelineService'
 import { timelineService } from './timelineService'
@@ -300,7 +302,7 @@ export class ProjectService {
   /**
    * Get overdue strong hold units for the current user
    */
-  static async getOverdueUnits(user: CrmUserProfile): Promise<any[]> {
+  static async getOverdueUnits(user: CrmUserProfile): Promise<OverdueUnit[]> {
     try {
       const isAdministrator = user.role === 'administrator'
       const organizationId = !isAdministrator ? this.getOrganizationId(user) : null
@@ -351,7 +353,7 @@ export class ProjectService {
         throw new Error(`Failed to fetch overdue units: ${error.message}`)
       }
 
-      return data || []
+      return (data || []) as unknown as OverdueUnit[]
     } catch (error) {
       console.error('Error in getOverdueUnits:', error)
       throw error
@@ -366,7 +368,7 @@ export class ProjectService {
       const isAdministrator = user.role === 'administrator'
       // If administrator, should we require an organization_id in the payload?
       // For now, let's assume administrators can only create projects if they are in an organization context
-      const organizationId = !isAdministrator ? this.getOrganizationId(user) : (data as any).organization_id
+      const organizationId = !isAdministrator ? this.getOrganizationId(user) : (data as CreateProjectData & { organization_id?: string }).organization_id
 
       if (!organizationId) {
         throw new Error('Organization ID not found. Administrators must provide an organization_id.')
@@ -1192,7 +1194,7 @@ export class ProjectService {
       return
     }
 
-    let newStatus = 'available'
+    let newStatus: PlotStatus = 'available'
     let newHoldBy: string | null = null
     let newHoldValidTill: string | null = null
     let shouldRelease = true
@@ -1213,7 +1215,7 @@ export class ProjectService {
           const names = currentUnit.hold_by as string[]
           holdEntries = names.map(name => ({ name, till: null }))
         }
-      } catch (e) {
+      } catch (_e) {
         // If parsing fails, treat as simple string/array
         const str = String(currentUnit.hold_by)
         const names = str.split(',').map(s => s.trim()).filter(Boolean)
@@ -1229,7 +1231,7 @@ export class ProjectService {
         // If we removed someone, and there are still people left, keep it on hold
         if (holdEntries.length > 0) {
           shouldRelease = false
-          newStatus = currentUnit.status // Keep existing status (hold/strong_hold)
+          newStatus = currentUnit.status as PlotStatus // Keep existing status (hold/strong_hold)
           newHoldBy = JSON.stringify(holdEntries)
 
           // Recalculate global hold_valid_till
@@ -1249,7 +1251,7 @@ export class ProjectService {
     await this.updatePlot(
       plotId,
       {
-        status: shouldRelease ? 'available' : (newStatus as any),
+        status: shouldRelease ? ('available' as PlotStatus) : newStatus,
         hold_by: shouldRelease ? null : newHoldBy,
         hold_valid_till: shouldRelease ? null : newHoldValidTill
       },
@@ -1404,7 +1406,7 @@ export class ProjectService {
 
       if (isTransitionToExclusive && previousHoldBy) {
         // Parse holdBy to get lead IDs
-        let holdEntries: any[] = []
+        let holdEntries: HoldEntry[] = []
         try {
           const holdByStr = typeof previousHoldBy === 'string' ? previousHoldBy : JSON.stringify(previousHoldBy)
           if (holdByStr.trim().startsWith('[')) {
@@ -1438,7 +1440,9 @@ export class ProjectService {
               const verified = plotHoldEntries.find(h => h.otp_verified === true)
               if (verified) winningLeadId = verified.lead_id || null
             }
-          } catch (e) { }
+          } catch (_e) {
+            // ignore
+          }
         }
 
         const losers = holdEntries
@@ -1472,6 +1476,8 @@ export class ProjectService {
             // Create timeline events and send notifications for losers
             for (const loser of losers) {
               const leadId = loser.lead_id || loser.leadId
+              if (!leadId) continue
+
               const agentId = loser.agent_id || loser.agentId
 
               try {
@@ -1807,7 +1813,7 @@ export class ProjectService {
   /**
    * Delete a plot
    */
-  static async deletePlot(plotId: string, user: CrmUserProfile): Promise<void> {
+  static async deletePlot(_plotId: string, _user: CrmUserProfile): Promise<void> {
     // Unit deletion is disabled
     throw new Error('Unit deletion is disabled')
   }
@@ -2180,13 +2186,13 @@ export class ProjectService {
    * Cleans up expired holds for a list of plots.
    * Modifies plot objects in place and returns an array of update promises.
    */
-  static cleanupExpiredHolds(plots: Plot[]): PromiseLike<any>[] {
+  static cleanupExpiredHolds(plots: Plot[]): PromiseLike<void>[] {
     const now = new Date()
-    const updatesPromises: PromiseLike<any>[] = []
+    const updatesPromises: PromiseLike<void>[] = []
 
     plots.forEach(plot => {
       let isModified = false
-      let newHoldBy: any = plot.hold_by
+      let newHoldBy: string | string[] | null = plot.hold_by
       let newStatus = plot.status
       let newHoldValidTill = plot.hold_valid_till
       const expiredLeadIds: string[] = []
@@ -2229,7 +2235,7 @@ export class ProjectService {
             // For legacy holds, we need to find which leads were holding this plot
             updatesPromises.push(this.removePlotFromAllLeads(plot.id))
           }
-        } catch (e) {
+        } catch {
           if (plot.hold_valid_till && new Date(plot.hold_valid_till) <= now) {
             isModified = true
             newStatus = 'available'
@@ -2241,7 +2247,7 @@ export class ProjectService {
       }
 
       if (isModified) {
-        plot.status = newStatus as any
+        plot.status = newStatus
         plot.hold_by = newHoldBy
         plot.hold_valid_till = newHoldValidTill
 
@@ -2308,7 +2314,7 @@ export class ProjectService {
       const allUnitsReleased = nextIds.length === 0 && !finalPlotId && !finalPrimaryPlotId
       const isNegotiationOrQuotation = lead.deal_stage === 'Negotiation' || lead.deal_stage === 'Quotation'
 
-      const updatePayload: any = {
+      const updatePayload: Record<string, unknown> = {
         plot_ids: nextIds,
         plot_id: finalPlotId,
         primary_plot_id: finalPrimaryPlotId
@@ -2379,13 +2385,15 @@ export class ProjectService {
       try {
         const parsed = JSON.parse(trimmed)
         if (Array.isArray(parsed)) {
-          return parsed.map((h: any) => {
+          return parsed.map((h: unknown) => {
             if (typeof h === 'string') return h
-            if (typeof h === 'object' && h !== null && 'name' in h) return String(h.name)
+            if (typeof h === 'object' && h !== null && 'name' in h) return String((h as { name: unknown }).name)
             return String(h)
           }).join(', ')
         }
-      } catch (e) { }
+      } catch (_e) {
+        // ignore
+      }
     }
 
     return trimmed

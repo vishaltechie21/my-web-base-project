@@ -926,7 +926,7 @@ export class DashboardService {
   /**
    * Get recent leads with agent assignment data for managers
    */
-  private async getRecentLeadsWithAgentInfo(): Promise<any[]> {
+  private async getRecentLeadsWithAgentInfo(): Promise<LeadRow[]> {
     if (this.user?.role !== 'manager') {
       return []
     }
@@ -969,7 +969,7 @@ export class DashboardService {
 
     return leadsData
       .sort((a, b) => new Date(b.created_at).getTime() - new Date(a.created_at).getTime())
-      .slice(0, 10)
+      .slice(0, 10) as unknown as LeadRow[]
   }
 
   /**
@@ -1523,7 +1523,8 @@ export class DashboardService {
       const activityMap = new Map<string, { count: number, orgName: string, timestamp: string }>()
 
       recentLeads.forEach(lead => {
-        const orgName = (lead.organizations as any)?.name || 'Unknown Organization'
+        const orgNameRaw = (lead.organizations as unknown as Record<string, unknown>)?.name
+        const orgName = typeof orgNameRaw === 'string' ? orgNameRaw : 'Unknown Organization'
         const date = new Date(lead.created_at)
         const dateKey = date.toDateString()
 

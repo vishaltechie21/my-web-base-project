@@ -43,7 +43,11 @@ export interface AssignmentAgent {
 export interface AssignmentLead {
   id: string;
   organization_id: string;
+  status?: string;
+  project_interested?: string;
+  agent_id?: string;
   // Add other fields as needed for assignment logic
+  [key: string]: unknown;
 }
 
 // Manager interface
@@ -64,7 +68,7 @@ export interface Agent {
   email: string;
   role: 'agent';
   status: string;
-  parent_id?: string; // Manager ID
+  parent_id?: string | null; // Manager ID
 }
 
 // Manager selection interface for UI
@@ -98,4 +102,12 @@ export interface ManagerGroup {
 export interface AssignmentRuleWithGroups extends AssignmentRule {
   managerGroups: ManagerGroup[];
   individualAgents: Agent[];
+}
+
+export interface ManagerAgentPerformance {
+  totalAgents: number;
+  totalLeads: number;
+  activeLeads: number;
+  convertedLeads: number;
+  conversionRate: string;
 }

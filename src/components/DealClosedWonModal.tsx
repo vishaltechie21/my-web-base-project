@@ -7,8 +7,9 @@ import { unitReleaseRequestService } from '../services/unitReleaseRequestService
 import { SaleService } from '../services/saleService'
 import { QuotationService } from '../services/quotationService'
 import { NumberInput } from './NumberInput'
-import { useFeatures } from './layout/FeatureProvider'
+import { useFeatures } from '../hooks/useFeatures'
 import { useProfile } from '../hooks/useProfile'
+import type { HoldEntry } from '../types/project'
 import { DEAL_VALUE_DIGIT_LIMIT, formatDealValueInput, isDealValueWithinLimit } from '../utils/dealValue'
 import Loader from './Loader'
 import { API_BASE_URL } from '../api'
@@ -64,9 +65,9 @@ const getFormattedHoldBy = (holdBy: string | null | undefined): string => {
   try {
     const holdByStr = typeof holdBy === 'string' ? holdBy : JSON.stringify(holdBy)
     if (holdByStr.trim().startsWith('[')) {
-      const holds = JSON.parse(holdByStr)
+      const holds = JSON.parse(holdByStr) as Array<string | HoldEntry>
       if (Array.isArray(holds)) {
-        return holds.map((h: any) => typeof h === 'string' ? h : h.name).join(', ')
+        return holds.map((h) => typeof h === 'string' ? h : h.name).join(', ')
       }
     }
     return holdByStr
@@ -594,7 +595,7 @@ export default function DealClosedWonModal({
           didOpen: bringSwalToFront
         })
       }
-    } catch (error: any) {
+    } catch (_error) {
       await Swal.fire({
         title: 'Error',
         text: 'Failed to verify OTP. Please try again.',
@@ -783,10 +784,10 @@ export default function DealClosedWonModal({
       } else {
         throw new Error(result.message || 'Failed to generate OTP')
       }
-    } catch (error: any) {
+    } catch (_error) {
       Swal.fire({
         title: 'Error',
-        text: error.message || 'Failed to start OTP verification',
+        text: 'Failed to start OTP verification',
         icon: 'error',
         didOpen: bringSwalToFront
       })

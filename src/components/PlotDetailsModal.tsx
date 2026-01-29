@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom'
 import { useProfile } from '../hooks/useProfile'
 import { ProjectService } from '../services/projectService'
 import { ProjectAgentService } from '../services/projectAgentService'
-import type { Plot, CreatePlotData, UpdatePlotData, PlotStatus } from '../types/project'
+import type { Plot, CreatePlotData, UpdatePlotData, PlotStatus, HoldEntry } from '../types/project'
 import { NumberInput } from './NumberInput'
 import Swal from 'sweetalert2'
 import { supabase } from '../../supabase/lib/supabase'
@@ -127,7 +127,7 @@ export default function PlotDetailsModal({
   const [userSuggestions, setUserSuggestions] = useState<string[]>([])
   const [showOtpModal, setShowOtpModal] = useState(false)
   const [isOtpVerifying, setIsOtpVerifying] = useState(false)
-  const [pendingSaveData, setPendingSaveData] = useState<any>(null)
+  const [pendingSaveData, setPendingSaveData] = useState<Record<string, unknown> | null>(null)
 
   const defaultUserName = profile?.name ?? ''
   const [isHoldByValid, setIsHoldByValid] = useState(true)
@@ -317,9 +317,9 @@ export default function PlotDetailsModal({
           if (Array.isArray(plot.hold_by)) return plot.hold_by.join(', ')
           if (typeof plot.hold_by === 'string' && plot.hold_by.trim().startsWith('[')) {
             try {
-              const parsed = JSON.parse(plot.hold_by)
+              const parsed = JSON.parse(plot.hold_by) as Array<string | HoldEntry>
               if (Array.isArray(parsed)) {
-                return parsed.map(h => typeof h === 'string' ? h : (h as any).name || '').join(', ')
+                return parsed.map(h => typeof h === 'string' ? h : h.name || '').join(', ')
               }
             } catch (e) { }
           }
@@ -698,12 +698,12 @@ export default function PlotDetailsModal({
       // If OTP was verified, we need to ensure the hold entry is marked as verified
       let finalHoldBy = holdByValue
       if (otpVerified && isHoldStatus && holdByValue) {
-        let holdEntries: any[] = []
+        let holdEntries: HoldEntry[] = []
         if (plot?.hold_by) {
           try {
             const holdByStr = typeof plot.hold_by === 'string' ? plot.hold_by : JSON.stringify(plot.hold_by)
             if (holdByStr.trim().startsWith('[')) {
-              holdEntries = JSON.parse(holdByStr)
+              holdEntries = JSON.parse(holdByStr) as HoldEntry[]
             } else {
               holdEntries = holdByValue.split(',').map(name => ({ name: name.trim(), till: holdValidTillIso }))
             }
@@ -812,8 +812,8 @@ export default function PlotDetailsModal({
         try {
           const holdByStr = typeof plot.hold_by === 'string' ? plot.hold_by : JSON.stringify(plot.hold_by)
           if (holdByStr.trim().startsWith('[')) {
-            const holds = JSON.parse(holdByStr)
-            const entryWithLead = holds.find((h: any) => h.lead_id)
+            const holds = JSON.parse(holdByStr) as HoldEntry[]
+            const entryWithLead = holds.find((h) => h.lead_id)
             if (entryWithLead) leadId = entryWithLead.lead_id
           }
         } catch (e) { }
@@ -839,7 +839,7 @@ export default function PlotDetailsModal({
           icon: 'error'
         })
       }
-    } catch (error: any) {
+    } catch (_error) {
       await Swal.fire({
         title: 'Error',
         text: 'Failed to verify OTP. Please try again.',
@@ -869,8 +869,8 @@ export default function PlotDetailsModal({
           try {
             const holdByStr = typeof plot.hold_by === 'string' ? plot.hold_by : JSON.stringify(plot.hold_by)
             if (holdByStr.trim().startsWith('[')) {
-              const holds = JSON.parse(holdByStr)
-              const entryWithLead = holds.find((h: any) => h.lead_id)
+              const holds = JSON.parse(holdByStr) as HoldEntry[]
+              const entryWithLead = holds.find((h) => h.lead_id)
               if (entryWithLead) leadId = entryWithLead.lead_id
             }
           } catch (e) { }
@@ -892,10 +892,10 @@ export default function PlotDetailsModal({
         } else {
           throw new Error(result.message || 'Failed to generate OTP')
         }
-      } catch (error: any) {
+      } catch (_error) {
         Swal.fire({
           title: 'Error',
-          text: error.message || 'Failed to start OTP verification',
+          text: 'Failed to start OTP verification',
           icon: 'error'
         })
       } finally {
@@ -1807,7 +1807,7 @@ export default function PlotDetailsModal({
           isOpen={showOtpModal}
           onClose={() => setShowOtpModal(false)}
           onVerify={handleVerifyOtp}
-          onResend={() => handleSubmit({ preventDefault: () => { } } as any)}
+          onResend={() => handleSubmit({ preventDefault: () => { } } as React.FormEvent)}
           loading={isOtpVerifying}
           action={formData.status}
         />

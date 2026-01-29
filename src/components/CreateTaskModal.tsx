@@ -316,7 +316,7 @@ export default function CreateTaskModal({
     }
   }, [isOpen, onClose, asPage])
 
-  const handleTimeFocus = (e: any) => {
+  const handleTimeFocus = (e: React.FocusEvent<HTMLSelectElement>) => {
     e.currentTarget.scrollIntoView({ block: 'center', behavior: 'smooth' })
   }
   const taskTypes = [

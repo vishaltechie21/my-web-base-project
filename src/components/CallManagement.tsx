@@ -496,7 +496,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
       // Pre-compute manager agent filters so we can reuse across multiple count queries
       let managerAgentIds: string[] = [];
-      let managerPhoneVariants: string[] = [];
+      const managerPhoneVariants: string[] = [];
 
       if (user?.role === 'manager') {
         const { data: teamAgents } = await supabase

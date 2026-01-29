@@ -237,7 +237,7 @@ export class GoogleAdsManagementService {
   static async getNegativeKeywordSuggestions(
     adAccountId: string,
     campaignId?: string
-  ): Promise<any[]> {
+  ): Promise<Record<string, unknown>[]> {
     const response = await fetch(`${this.baseUrl}/api/google-ads-optimization/negative-suggestions`, {
       method: 'POST',
       headers: {
@@ -267,7 +267,7 @@ export class GoogleAdsManagementService {
       matchType: 'EXACT' | 'PHRASE' | 'BROAD'
       level: 'CAMPAIGN' | 'AD_GROUP'
     }
-  ): Promise<any> {
+  ): Promise<Record<string, unknown>> {
     const response = await fetch(`${this.baseUrl}/api/google-ads-optimization/apply-negative-keyword`, {
       method: 'POST',
       headers: {
@@ -288,7 +288,7 @@ export class GoogleAdsManagementService {
   }
 
   // Phase 2: Audience & Location Insights
-  static async getAudienceInsights(adAccountId: string): Promise<any> {
+  static async getAudienceInsights(adAccountId: string): Promise<Record<string, unknown>> {
     const response = await fetch(`${this.baseUrl}/api/google-ads-optimization/insights/audience`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -298,7 +298,7 @@ export class GoogleAdsManagementService {
     return await response.json();
   }
 
-  static async getLocationInsights(adAccountId: string): Promise<any> {
+  static async getLocationInsights(adAccountId: string): Promise<Record<string, unknown>[]> {
     const response = await fetch(`${this.baseUrl}/api/google-ads-optimization/insights/location`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -307,11 +307,10 @@ export class GoogleAdsManagementService {
     if (!response.ok) throw new Error('Failed to fetch location insights');
     const data = await response.json();
     return data.locations || [];
-
   }
 
   // Phase 3: Alerts
-  static async getAccountAlerts(adAccountId: string): Promise<any[]> {
+  static async getAccountAlerts(adAccountId: string): Promise<Record<string, unknown>[]> {
     const response = await fetch(`${this.baseUrl}/api/google-ads-optimization/alerts`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },

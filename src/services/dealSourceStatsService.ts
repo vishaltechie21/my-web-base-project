@@ -1,5 +1,9 @@
 import { supabase } from '../../supabase/lib/supabase'
 
+// Helper to derive the query builder type without importing private types
+const _queryBuilderTypeHelper = supabase.from('leads').select('id', { count: 'exact', head: true })
+type SupabaseQueryBuilder = typeof _queryBuilderTypeHelper
+
 export interface DealSourceStats {
   source: string
   count: number
@@ -73,13 +77,10 @@ export class DealSourceStatsService {
       const { count: totalCount } = await totalQuery
       const total = totalCount || 0
 
-      // Build queries that exclude Website deals to avoid double counting
-      // Website deals are counted separately (from ad_platform = 'website' OR lead_source containing 'Website')
-      const buildNonWebsiteQuery = (baseQuery: any) => {
-        // Exclude deals that have ad_platform = 'website' OR lead_source containing 'Website'
-        // We need: (ad_platform != 'website' OR ad_platform IS NULL) AND lead_source NOT ILIKE '%website%'
-        // Use OR to include NULL ad_platform values, then exclude those with 'Website' in lead_source
-        return baseQuery
+      // Helper to add non-website filters to a query
+      // Exclude deals that have ad_platform = 'website' OR lead_source containing 'Website'
+      const addNonWebsiteFilters = (query: SupabaseQueryBuilder) => {
+        return query
           .or('ad_platform.neq.website,ad_platform.is.null')
           .not('lead_source', 'ilike', '%website%')
       }
@@ -101,7 +102,7 @@ export class DealSourceStatsService {
         // Match Excel Import, Import, Excel, CSV, Upload variations
         query = query.or('lead_source.ilike.%excel import%,lead_source.ilike.%import%,lead_source.ilike.%excel%,lead_source.ilike.%csv%,lead_source.ilike.%upload%')
 
-        return buildNonWebsiteQuery(query)
+        return addNonWebsiteFilters(query)
       }
 
       // Build Google query excluding Website leads
@@ -115,7 +116,7 @@ export class DealSourceStatsService {
           query = query.eq('assigned_to', agentId)
         }
         query = query.or('lead_source.ilike.%google%,lead_source.ilike.%ads%')
-        return buildNonWebsiteQuery(query)
+        return addNonWebsiteFilters(query)
       }
 
       // Build Meta query excluding Website leads
@@ -129,7 +130,7 @@ export class DealSourceStatsService {
           query = query.eq('assigned_to', agentId)
         }
         query = query.or('lead_source.ilike.%facebook%,lead_source.ilike.%meta%')
-        return buildNonWebsiteQuery(query)
+        return addNonWebsiteFilters(query)
       }
 
       const buildManualQuery = () => {
@@ -142,7 +143,7 @@ export class DealSourceStatsService {
           query = query.eq('assigned_to', agentId)
         }
         query = query.or('lead_source.ilike.%manual%,lead_source.eq.Manual Entry,lead_source.eq.Manual,lead_source.eq.Cold Call,lead_source.eq.External Referral,lead_source.eq.Web Research')
-        return buildNonWebsiteQuery(query)
+        return addNonWebsiteFilters(query)
       }
 
       const buildIVRQuery = () => {
@@ -157,7 +158,7 @@ export class DealSourceStatsService {
         // Match leads where lead_source contains 'inbound' or 'ivr' (case-insensitive)
         // This matches "Inbound Call" leads from Tata Tele webhooks
         query = query.or('lead_source.ilike.%inbound%,lead_source.ilike.%ivr%')
-        return buildNonWebsiteQuery(query)
+        return addNonWebsiteFilters(query)
       }
 
       const buildHousingQuery = () => {
@@ -172,7 +173,7 @@ export class DealSourceStatsService {
         // Match housing.com, Housing, and any housing-related sources
         // Use OR to match both 'housing.com' and 'housing' patterns (matching filter logic)
         query = query.or('lead_source.ilike.%housing.com%,lead_source.ilike.%housing%')
-        return buildNonWebsiteQuery(query)
+        return addNonWebsiteFilters(query)
       }
 
       // Build Website query - includes both ad_platform = 'website' AND lead_source containing 'Website'
@@ -278,7 +279,7 @@ export class DealSourceStatsService {
   /**
    * Debug function to show which deals fall into each category
    */
-  static debugDealCategorization(organizationId?: string): void {
+  static debugDealCategorization(): void {
     console.log('🔍 DEBUG: Deal Source Categorization Analysis')
     console.log('==========================================')
 

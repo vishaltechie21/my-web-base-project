@@ -234,8 +234,14 @@ class UnitReleaseRequestService {
     const pendingMap = new Map<string, { id: string; plot_number: string; reason: string; requestedBy: string }>()
     if (data) {
       for (const r of data) {
-        const request = r as any
-        const plot = request.plot as { plot_number?: string } | null
+        const request = r as unknown as {
+          id: string
+          plot_id: string
+          plot: { plot_number: string } | null
+          reason: string | null
+          requested_by_user: { name: string } | null
+        }
+        const plot = request.plot
         const plotNumber = plot?.plot_number || request.plot_id
         const requesterName = request.requested_by_user?.name || 'Unknown'
         pendingMap.set(request.plot_id, {
@@ -389,7 +395,6 @@ class UnitReleaseRequestService {
       // Fetch unit data and project information
       let projectId: string | null = null
       let projectName: string | null = null
-      let unitStatus: string | null = null
       if (mappedRequest.plot_id) {
         const { data: unitData } = await supabase
           .from('plots')
@@ -398,7 +403,6 @@ class UnitReleaseRequestService {
           .single()
 
         if (unitData) {
-          unitStatus = unitData.status
           if (unitData.project_id) {
             projectId = unitData.project_id
             const { data: projectData } = await supabase
@@ -522,7 +526,7 @@ class UnitReleaseRequestService {
       throw new Error('Failed to update release request')
     }
 
-    const requesterName = (pendingRequest as any).requested_by_user?.name
+    const requesterName = (pendingRequest as unknown as UnitReleaseRequestWithRelations).requested_by_user?.name
 
     if (payload.action === 'approve') {
       const parsedReason = this.parseReleaseReason(requestRow.reason)

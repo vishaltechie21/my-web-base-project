@@ -4,14 +4,14 @@ import { useProfile } from '../../hooks/useProfile'
 import type { CrmUserProfile, CRMFeature } from '../../types/user'
 import { hasFeatureSync, getUserFeatures } from '../../utils/features'
 
-interface FeatureContextType {
+export interface FeatureContextType {
   user: CrmUserProfile | null
   features: CRMFeature[]
   hasFeature: (feature: CRMFeature) => boolean
   isLoading: boolean
 }
 
-const FeatureContext = createContext<FeatureContextType | undefined>(undefined)
+export const FeatureContext = createContext<FeatureContextType | undefined>(undefined)
 
 export function FeatureProvider({ children }: { children: ReactNode }) {
   const { data: user, loading } = useProfile()
@@ -70,12 +70,4 @@ export function FeatureProvider({ children }: { children: ReactNode }) {
       {children}
     </FeatureContext.Provider>
   )
-}
-
-export function useFeatures() {
-  const context = useContext(FeatureContext)
-  if (context === undefined) {
-    throw new Error('useFeatures must be used within a FeatureProvider')
-  }
-  return context
 }

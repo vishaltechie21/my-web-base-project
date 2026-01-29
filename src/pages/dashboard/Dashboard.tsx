@@ -20,7 +20,12 @@ import { formatDate } from '../../utils/dateFormat'
 type LeadRow = Database['public']['Tables']['leads']['Row']
 type UserRow = Database['public']['Tables']['users']['Row']
 
-interface TeamMemberWithPerformance extends UserRow {
+interface TeamMemberWithPerformance {
+  id: string;
+  name: string;
+  email: string;
+  role: string;
+  status: string;
   performance?: {
     totalLeads?: number;
     qualifiedLeads?: number;
@@ -88,7 +93,20 @@ export default function Dashboard() {
 
       console.log('Manager team members loaded:', teamMembers)
       console.log('Performance metrics loaded:', performanceMetrics)
-      setManagerTeamMembers(teamMembers)
+      // Map ManagerTeamMember to TeamMemberWithPerformance
+      const mappedMembers: TeamMemberWithPerformance[] = teamMembers.map(member => ({
+        id: member.id,
+        name: member.name,
+        email: member.email,
+        role: member.role,
+        status: member.status,
+        performance: {
+          totalLeads: member.performance.totalLeads,
+          qualifiedLeads: member.performance.convertedLeads,
+          conversionRate: parseFloat(member.performance.conversionRate)
+        }
+      }));
+      setManagerTeamMembers(mappedMembers)
       setManagerConversionRate(performanceMetrics?.conversionRate || 0)
     } catch (error) {
       console.error('Failed to load manager data:', error)
@@ -2316,7 +2334,20 @@ function IndividualAgentSections({ user }: { user: CrmUserProfile | null }) {
       try {
         const managerService = new ManagerService(user)
         const agentsData = await managerService.getTeamMembers()
-        setAgents(agentsData)
+        // Map ManagerTeamMember to TeamMemberWithPerformance
+        const mappedAgents: TeamMemberWithPerformance[] = agentsData.map(member => ({
+          id: member.id,
+          name: member.name,
+          email: member.email,
+          role: member.role,
+          status: member.status,
+          performance: {
+            totalLeads: member.performance.totalLeads,
+            qualifiedLeads: member.performance.convertedLeads,
+            conversionRate: parseFloat(member.performance.conversionRate)
+          }
+        }));
+        setAgents(mappedAgents)
       } catch (error) {
         console.error('Error fetching agents:', error)
       } finally {

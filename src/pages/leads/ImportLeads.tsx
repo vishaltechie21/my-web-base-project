@@ -585,7 +585,7 @@ export default function ImportLeads() {
       })
 
       // 1. Static Validation
-      let validationMap = new Map<number, RowValidationInfo>()
+      const validationMap = new Map<number, RowValidationInfo>()
       for (let i = 0; i < mapped.length; i++) {
         const errors = validateLead(mapped[i], json[i])
         if (Object.keys(errors).length > 0) {
@@ -848,7 +848,7 @@ export default function ImportLeads() {
       }
 
       // Update Last Assigned Agent's order
-      let lastUsedIndex = (nextAgentIndex - 1 + validAgents.length) % validAgents.length
+      const lastUsedIndex = (nextAgentIndex - 1 + validAgents.length) % validAgents.length
       const lastUsedAgent = validAgents[lastUsedIndex]
       const newMaxOrder = maxOrder >= 2100000000 ? 1 : maxOrder + 1
 

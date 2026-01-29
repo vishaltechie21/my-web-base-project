@@ -2,7 +2,6 @@
 // Functions to send HRMS-related notifications
 
 import { NotificationService } from '../services/notificationService'
-import type { CreateNotificationRequest } from '../types/notification'
 
 /**
  * Notify employee about birthday
@@ -92,8 +91,7 @@ export async function notifyLeaveRequest(
  * Notify about leave approval
  */
 export async function notifyLeaveApproval(
-  userId: string,
-  leaveRequestId: string
+  userId: string
 ): Promise<void> {
   try {
     await NotificationService.createNotification({

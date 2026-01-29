@@ -258,7 +258,7 @@ export default function ClickToCall({
 
     console.log(`🔍 [ClickToCall] Status checks - isUncontacted: ${isUncontacted}, isAttempted: ${isAttempted}, callbackDefined: ${!!onStatusChangeInitiated}`);
 
-    let statusTimeout: NodeJS.Timeout | null = null;
+    const statusTimeout: NodeJS.Timeout | null = null;
 
     const nextStatus = isUncontacted ? 'Attempted to Contact' : 'Contacted';
 

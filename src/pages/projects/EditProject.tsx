@@ -7,8 +7,6 @@ import { ProjectService } from '../../services/projectService'
 import { ProjectAgentService } from '../../services/projectAgentService'
 import type { UpdateProjectData, ProjectWithPlots, Block, UpdateBlockData, CreateBlockData } from '../../types/project'
 import { NumberInput } from '../../components/NumberInput'
-import PlotHandlingModal from '../../components/PlotHandlingModal'
-import PlotReassignmentWizard, { type PlotReassignment } from '../../components/PlotReassignmentWizard'
 import PlotDistributionIndicator from '../../components/PlotDistributionIndicator'
 import UnitDistributionModal from '../../components/UnitDistributionModal'
 import Swal from 'sweetalert2'
@@ -61,7 +59,7 @@ export default function EditProject() {
   const [formSubmitted, setFormSubmitted] = useState(false)
   const [hasFormChanges, setHasFormChanges] = useState(false)
   const [guardFormOpen, setGuardFormOpen] = useState(false)
-  const pendingNavigationRef = useRef<{ to: string; options?: any } | null>(null)
+  const pendingNavigationRef = useRef<{ to: string; options?: unknown } | null>(null)
 
   // State for new blocks being created (not yet saved to database)
   const [newBlocks, setNewBlocks] = useState<CreateBlockData[]>([])
@@ -81,16 +79,6 @@ export default function EditProject() {
   // State for block form validation errors
   const [blockFormErrors, setBlockFormErrors] = useState<Partial<Record<keyof CreateBlockData, string>>>({})
 
-  // State to track existing plots count (for safety checks when adding first block)
-  const [existingPlotsCount, setExistingPlotsCount] = useState(0)
-
-  // State for plot handling modal
-  const [showPlotHandlingModal, setShowPlotHandlingModal] = useState(false)
-  const [plotHandlingOption, setPlotHandlingOption] = useState<'keep' | 'reassign' | 'clear' | null>(null)
-
-  // State for plot reassignment wizard
-  const [showReassignmentWizard, setShowReassignmentWizard] = useState(false)
-
   // State for unit distribution modal
   const [showDistributionModal, setShowDistributionModal] = useState(false)
 
@@ -103,7 +91,6 @@ export default function EditProject() {
     setAssignedAgentIds,
     initialAssignedAgentIds,
     loadingAgents,
-    protectedAgentIds,
     lockedAgentIds,
     lockAgents
   } = useProjectAgents(id, profile)
@@ -112,6 +99,54 @@ export default function EditProject() {
   const backNavigationUrl = useMemo(() => {
     return getBackNavigationUrl(searchParams, profile, project)
   }, [searchParams, profile, project])
+
+  const fetchProject = useCallback(async () => {
+    if (!id || !profile) return
+
+    try {
+      setLoading(true)
+      setGuardFormOpen(false)
+      const projectData = await ProjectService.getProject(id, profile)
+      setProject(projectData)
+      setFormData({
+        name: projectData.name,
+        description: projectData.description || '',
+        address: projectData.address,
+        number_of_plots: projectData.number_of_plots
+      })
+      setBlocks(projectData.blocks || [])
+      setBlockEdits({})
+      setBlockErrors({})
+      setBlockSectionError(null)
+      setFormSubmitted(false)
+      setHasFormChanges(false)
+      setGuardFormOpen(true)
+
+      // Reset new blocks and block form when fetching project
+      setNewBlocks([])
+      setBlockForm({
+        name: '',
+        number_of_plots: 0,
+        grid_rows: 0,
+        grid_cols: 0,
+        plot_number_series_start: ''
+      })
+      setShowBlockForm(false)
+      setBlockFormErrors({})
+
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Failed to fetch project'
+      void Swal.fire({
+        title: 'Error',
+        text: errorMessage,
+        icon: 'error',
+        confirmButtonText: 'OK'
+      })
+      navigate(backNavigationUrl)
+    } finally {
+      setLoading(false)
+    }
+  }, [id, profile, navigate, backNavigationUrl])
 
   useEffect(() => {
     if (profile && profile.role !== 'organization') {
@@ -123,7 +158,7 @@ export default function EditProject() {
     if (id && profile && !profileLoading) {
       void fetchProject()
     }
-  }, [id, profile, profileLoading])
+  }, [id, profile, profileLoading, fetchProject])
 
   /**
    * Auto-calculate grid dimensions for blocks when number_of_plots changes
@@ -364,154 +399,6 @@ export default function EditProject() {
     setShowBlockForm(false)
   }
 
-  /**
-   * Handle plot handling modal option selection
-   */
-  const handlePlotHandlingOption = async (option: 'keep' | 'reassign' | 'clear') => {
-    setShowPlotHandlingModal(false)
-    setPlotHandlingOption(option)
-
-    if (option === 'keep') {
-      // Option A: Keep existing plots unassigned
-      // No action needed, just allow block creation to proceed
-      setShowBlockForm(true)
-    } else if (option === 'reassign') {
-      // Option B: Reassign to blocks (wizard)
-      // Check if blocks exist (can't reassign if no blocks created yet)
-      if (blocks.length === 0) {
-        void Swal.fire({
-          title: 'No Blocks Available',
-          text: 'Please create blocks first before reassigning plots. The reassignment wizard will open automatically after you create and save your first block.',
-          icon: 'info',
-          confirmButtonText: 'OK'
-        })
-        // Keep plotHandlingOption as 'reassign' so we can trigger wizard after block creation
-        setShowBlockForm(true)
-      } else {
-        setShowReassignmentWizard(true)
-      }
-    } else if (option === 'clear') {
-      // Option C: Clear and start fresh
-      // Double confirmation for destructive action
-      if (!profile || !id) {
-        void Swal.fire({
-          title: 'Error',
-          text: 'User profile or project ID not found',
-          icon: 'error',
-          confirmButtonText: 'OK'
-        })
-        return
-      }
-
-      const result = await Swal.fire({
-        title: '⚠️ Delete All Plots?',
-        html: `
-          <div style="text-align: left;">
-            <p><strong>This will permanently delete all ${existingPlotsCount} existing plots.</strong></p>
-            <br>
-            <p class="text-error font-bold">This action CANNOT be undone!</p>
-            <br>
-            <p>Are you absolutely sure you want to proceed?</p>
-          </div>
-        `,
-        icon: 'warning',
-        showCancelButton: true,
-        confirmButtonText: 'Yes, Delete All Plots',
-        cancelButtonText: 'Cancel',
-        confirmButtonColor: 'var(--color-error)',
-        cancelButtonColor: 'var(--color-gray-500)',
-        reverseButtons: true,
-        focusCancel: true
-      })
-
-      if (result.isConfirmed) {
-        try {
-          setSubmitting(true)
-          const plotsCountBeforeDelete = existingPlotsCount
-          await ProjectService.deletePlotsByProjectId(id, profile)
-
-          // Refresh project data to update plots count
-          await fetchProject()
-
-          setShowBlockForm(true)
-
-          void Swal.fire({
-            title: 'Plots Deleted',
-            text: `All ${plotsCountBeforeDelete} plots have been deleted successfully.`,
-            icon: 'success',
-            confirmButtonText: 'OK'
-          })
-        } catch (error) {
-          const errorMessage = error instanceof Error ? error.message : 'Failed to delete plots'
-          void Swal.fire({
-            title: 'Error',
-            text: errorMessage,
-            icon: 'error',
-            confirmButtonText: 'OK'
-          })
-          setPlotHandlingOption(null)
-        } finally {
-          setSubmitting(false)
-        }
-      } else {
-        // User cancelled, reset option
-        setPlotHandlingOption(null)
-      }
-    }
-  }
-
-  /**
-   * Handle plot handling modal cancel
-   */
-  const handlePlotHandlingCancel = () => {
-    setShowPlotHandlingModal(false)
-    setPlotHandlingOption(null)
-  }
-
-  /**
-   * Handle plot reassignment wizard completion
-   */
-  const handleReassignmentComplete = async (reassignments: PlotReassignment[]) => {
-    if (!profile || !id) {
-      void Swal.fire({
-        title: 'Error',
-        text: 'User profile or project ID not found',
-        icon: 'error',
-        confirmButtonText: 'OK'
-      })
-      return
-    }
-
-    try {
-      setSubmitting(true)
-      await ProjectService.bulkReassignPlotsToBlocks(reassignments, profile)
-
-      // Refresh project data to get updated plots
-      await fetchProject()
-
-      setShowReassignmentWizard(false)
-      setShowBlockForm(true)
-
-      void Swal.fire({
-        title: 'Success',
-        text: `Successfully reassigned ${reassignments.length} ${reassignments.length === 1 ? 'plot' : 'plots'} to blocks.`,
-        icon: 'success',
-        confirmButtonText: 'OK'
-      })
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Failed to reassign plots'
-      void Swal.fire({
-        title: 'Error',
-        text: errorMessage,
-        icon: 'error',
-        confirmButtonText: 'OK'
-      })
-    } finally {
-
-      setSubmitting(false)
-    }
-  }
-
   const handleDistributionConfirm = (
     blockUpdates: Record<string, number>,
     newBlocksList: CreateBlockData[]
@@ -545,13 +432,6 @@ export default function EditProject() {
     // Clear error if resolved
     // Effect hook will re-validate and likely clear it
   }
-
-  /**
-   * Get unassigned plots for wizard
-   */
-  const unassignedPlots = useMemo(() => {
-    return project?.plots?.filter(p => p.block_id === null) || []
-  }, [project?.plots])
 
   /**
    * Validate block totals in real-time
@@ -673,60 +553,6 @@ export default function EditProject() {
     }
   }
 
-  const fetchProject = async () => {
-    if (!id || !profile) return
-
-    try {
-      setLoading(true)
-      setGuardFormOpen(false)
-      const projectData = await ProjectService.getProject(id, profile)
-      setProject(projectData)
-      setFormData({
-        name: projectData.name,
-        description: projectData.description || '',
-        address: projectData.address,
-        number_of_plots: projectData.number_of_plots
-      })
-      setBlocks(projectData.blocks || [])
-      setBlockEdits({})
-      setBlockErrors({})
-      setBlockSectionError(null)
-      setFormSubmitted(false)
-      setHasFormChanges(false)
-      setGuardFormOpen(true)
-
-      // Track existing plots count for safety checks
-      setExistingPlotsCount(projectData.plots?.length || 0)
-
-      // Reset new blocks and block form when fetching project
-      setNewBlocks([])
-      setBlockForm({
-        name: '',
-        number_of_plots: 0,
-        grid_rows: 0,
-        grid_cols: 0,
-        plot_number_series_start: ''
-      })
-      setShowBlockForm(false)
-      setBlockFormErrors({})
-
-      // Reset plot handling state
-      setShowPlotHandlingModal(false)
-      setPlotHandlingOption(null)
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Failed to fetch project'
-      void Swal.fire({
-        title: 'Error',
-        text: errorMessage,
-        icon: 'error',
-        confirmButtonText: 'OK'
-      })
-      navigate(backNavigationUrl)
-    } finally {
-      setLoading(false)
-    }
-  }
-
 
   const updateField = (field: keyof UpdateProjectData, value: string | number) => {
     let sanitizedValue: string | number = value
@@ -832,7 +658,6 @@ export default function EditProject() {
       // Validate existing blocks
       blocks.forEach(block => {
         const edits = blockEdits[block.id] || {}
-        const blockName = edits.name !== undefined ? edits.name : block.name
         const blockPlots = edits.number_of_plots !== undefined ? edits.number_of_plots : block.number_of_plots
         const blockRows = edits.grid_rows !== undefined ? edits.grid_rows : block.grid_rows
         const blockCols = edits.grid_cols !== undefined ? edits.grid_cols : block.grid_cols
@@ -1598,13 +1423,7 @@ export default function EditProject() {
                   <button
                     type="button"
                     onClick={() => {
-                      // Check if this is the first block and project has existing plots
-                      const isFirstBlock = blocks.length === 0 && newBlocks.length === 0
-                      const hasExistingPlots = existingPlotsCount > 0
-
-                      // Removed plot handling modal - blocks are created directly with auto-assignment
-
-                      // Otherwise, toggle block form normally
+                      // Toggle block form normally
                       if (showBlockForm) {
                         resetBlockForm()
                       }
@@ -1691,7 +1510,7 @@ export default function EditProject() {
                           value={blockForm.number_of_plots > 0 ? blockForm.number_of_plots : ''}
                           min={0}
                           onChange={(e) => {
-                            let inputValue = e.target.value
+                            const inputValue = e.target.value
                             // Limit to 4 characters first
                             if (inputValue.length > 4) {
                               return
@@ -2367,31 +2186,8 @@ export default function EditProject() {
             />
           )
         }
-
-        {/* Plot Handling Modal */}
-        <PlotHandlingModal
-          isOpen={showPlotHandlingModal}
-          existingPlotsCount={existingPlotsCount}
-          onSelectOption={handlePlotHandlingOption}
-          onCancel={handlePlotHandlingCancel}
-        />
-
-        {/* Plot Reassignment Wizard */}
-        {
-          project && (
-            <PlotReassignmentWizard
-              isOpen={showReassignmentWizard}
-              plots={unassignedPlots}
-              blocks={blocks}
-              onClose={() => {
-                setShowReassignmentWizard(false)
-                setPlotHandlingOption(null)
-              }}
-              onComplete={handleReassignmentComplete}
-            />
-          )
-        }
       </div >
     </div >
   )
 }
+

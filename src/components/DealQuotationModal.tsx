@@ -9,7 +9,7 @@ import { QuotationService } from '../services/quotationService'
 import { useProfile } from '../hooks/useProfile'
 import { NumberInput } from './NumberInput'
 import { UnitSelectionList } from './UnitSelectionList'
-import { useFeatures } from './layout/FeatureProvider'
+import { useFeatures } from '../hooks/useFeatures'
 import { formatDate } from '../utils/dateFormat'
 import { validateNotesInput, sanitizeNotesInput } from '../utils/inputSanitizers'
 import type { Project, ProjectWithPlots, Plot, HoldEntry } from '../types/project'
@@ -389,13 +389,13 @@ export default function DealQuotationModal({
           try {
             const holdByStr = typeof plot.hold_by === 'string' ? plot.hold_by : JSON.stringify(plot.hold_by)
             if (holdByStr.trim().startsWith('[')) {
-              const holds = JSON.parse(holdByStr)
-              if (Array.isArray(holds)) {
-                return holds.some((h: any) => {
-                  const name = typeof h === 'string' ? h : h.name
-                  return name.toLowerCase() === currentUserName.trim().toLowerCase()
-                })
-              }
+            const holds = JSON.parse(holdByStr) as Array<string | HoldEntry>
+            if (Array.isArray(holds)) {
+              return holds.some((h) => {
+                const name = typeof h === 'string' ? h : h.name
+                return name.toLowerCase() === currentUserName.trim().toLowerCase()
+              })
+            }
             }
             return holdByStr.split(',').map(s => s.trim().toLowerCase()).includes(currentUserName.trim().toLowerCase())
           } catch (e) {
@@ -840,7 +840,7 @@ export default function DealQuotationModal({
       let initialExpiryDate = ''
       let initialNotes = ''
       let initialUnitIds = new Set<string>()
-      let initialUnitPrices = new Map<string, string>()
+      const initialUnitPrices = new Map<string, string>()
 
       if (latestQuotation) {
         // Load from quotation table

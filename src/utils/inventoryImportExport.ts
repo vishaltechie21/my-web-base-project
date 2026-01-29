@@ -688,7 +688,7 @@ export const executeImport = async (
   // Count existing plots before import
   const existingPlotsBeforeImport = project.plots?.length || 0
 
-  const loadingModal = Swal.fire({
+  Swal.fire({
     title: 'Importing Units...',
     text: 'Please wait while we import your units.',
     allowOutsideClick: false,
@@ -777,7 +777,7 @@ export const executeImport = async (
             const position = await findNextAvailableGridPosition(project.id, currentBlockId, project)
             gridRow = position.row
             gridCol = position.col
-          } catch (gridError) {
+          } catch {
             // If grid is full, we can't create. But maybe we can update?
             // Proceed with null gridRow/Col - createPlot will fail if required, 
             // but we can try update in the catch block.
@@ -855,7 +855,7 @@ export const executeImport = async (
               }
               continue // Recovered successfully
             }
-          } catch (upsertError) {
+          } catch {
             // Update failed too, or plot didn't exist (so it was a legitimate creation error)
             // console.error('Upsert failed logic:', upsertError)
           }
@@ -1072,8 +1072,9 @@ export const exportFilteredResults = async (
       return
     }
 
+    
     // Show loading indicator (don't await, so it doesn't block)
-    const loadingModal = Swal.fire({
+    Swal.fire({
       title: 'Preparing Export...',
       text: 'Please wait while we prepare your data.',
       allowOutsideClick: false,

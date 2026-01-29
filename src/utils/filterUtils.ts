@@ -1,5 +1,4 @@
-import { supabase } from '../../supabase/lib/supabase'
-import type { FilterCondition, FilterGroup, FilterResult, FilterValidationError } from '../types/filter'
+import type { FilterCondition, FilterGroup, FilterValidationError } from '../types/filter'
 import type { Database } from '../../supabase/types/database.types'
 import * as XLSX from 'xlsx'
 
@@ -117,10 +116,11 @@ export class FilterUtils {
         return false
       case 'is today':
         return this.isSameDay(new Date(String(fieldValue)), new Date())
-      case 'is yesterday':
+      case 'is yesterday': {
         const yesterday = new Date()
         yesterday.setDate(yesterday.getDate() - 1)
         return this.isSameDay(new Date(String(fieldValue)), yesterday)
+      }
       case 'is this week':
         return this.isThisWeek(new Date(String(fieldValue)))
       case 'is last week':

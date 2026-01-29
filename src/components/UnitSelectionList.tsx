@@ -1,5 +1,5 @@
 import Tooltip from './Tooltip'
-import type { Plot } from '../types/project'
+import type { Plot, HoldEntry } from '../types/project'
 import { formatDatePreserveInput } from '../utils/dateFormat'
 
 interface UnitSelectionListProps {
@@ -86,14 +86,14 @@ export function UnitSelectionList({
       minimumFractionDigits: value % 1 === 0 ? 0 : 2
     })
 
-  const getHoldByDisplay = (holdBy: any): string => {
+  const getHoldByDisplay = (holdBy: string | Array<string | HoldEntry> | null | undefined): string => {
     if (!holdBy) return ''
     try {
       const holdByStr = typeof holdBy === 'string' ? holdBy : JSON.stringify(holdBy)
       if (holdByStr.trim().startsWith('[')) {
-        const holds = JSON.parse(holdByStr)
+        const holds = JSON.parse(holdByStr) as Array<string | HoldEntry>
         if (Array.isArray(holds)) {
-          return holds.map((h: any) => typeof h === 'string' ? h : h.name).join(', ')
+          return holds.map((h) => typeof h === 'string' ? h : h.name).join(', ')
         }
       }
       return holdByStr
@@ -135,7 +135,7 @@ export function UnitSelectionList({
 
     if (unit.hold_by) {
       let holdCount = 0
-      let displayHold = ''
+      const displayHold = ''
 
       try {
         const holdByStr = typeof unit.hold_by === 'string' ? unit.hold_by : JSON.stringify(unit.hold_by)

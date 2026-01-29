@@ -19,7 +19,7 @@ interface StatusChangeModalProps {
     call_status: string
     duration: string | number
     recording_url: string
-    [key: string]: any
+    [key: string]: unknown
   }
 }
 

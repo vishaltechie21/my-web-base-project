@@ -2175,7 +2175,7 @@ function EditAgentModal({
     status: agent.status,
     phone: agent.phone || '',
     is_available_for_calls: agent.is_available_for_calls || false,
-    is_available_for_callerdesk: agent.preferences?.is_available_for_callerdesk || false,
+    is_available_for_callerdesk: Boolean((agent.preferences as Record<string, unknown> | null)?.is_available_for_callerdesk) || false,
     callerdesk_member_id: agent.callerdesk_member_id || ''
   })
   const [loading, setLoading] = useState(false)

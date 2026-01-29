@@ -667,10 +667,10 @@ export default function DealNegotiationPlotModal({
         } else {
           throw new Error(result.message || 'Failed to generate OTP')
         }
-      } catch (error: any) {
+      } catch (_error) {
         Swal.fire({
           title: 'Error',
-          text: error.message || 'Failed to start OTP verification',
+          text: 'Failed to start OTP verification',
           icon: 'error'
         })
       } finally {
@@ -706,7 +706,7 @@ export default function DealNegotiationPlotModal({
           didOpen: bringSwalToFront
         })
       }
-    } catch (error: any) {
+    } catch (_error) {
       await Swal.fire({
         title: 'Error',
         text: 'Failed to verify OTP. Please try again.',

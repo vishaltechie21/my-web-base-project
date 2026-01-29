@@ -4,7 +4,16 @@ export interface HoldEntry {
   name: string
   till: string | null
   lead_id?: string
+  leadId?: string
+  agent_id?: string
+  agentId?: string
   otp_verified?: boolean
+}
+
+export interface OverdueUnit extends Plot {
+  projects: { id: string, name: string, organization_id?: string }
+  blocks: { id: string, name: string } | null
+  leads: { id: string, full_name: string, deal_stage: string }[]
 }
 
 // Project interface matching database schema
@@ -59,6 +68,7 @@ export interface Plot {
 // Project with plots (for detail view)
 // blocks array is included but can be empty for projects without blocks (backward compatible)
 export interface ProjectWithPlots extends Project {
+  assigned_agents: never[]
   plots: Plot[]
   blocks: Block[]
 }

@@ -82,7 +82,7 @@ function migrateLegacyFormat(): SampleFileData[] {
         return migrated
       }
     }
-  } catch (error) {
+  } catch {
     // Ignore migration errors
   }
   return []
@@ -103,7 +103,7 @@ export function loadSampleFileFormats(): SampleFileData[] {
     
     // Try to migrate legacy format
     return migrateLegacyFormat()
-  } catch (error) {
+  } catch {
     // Return empty array on error
     return []
   }
@@ -115,7 +115,7 @@ export function loadSampleFileFormats(): SampleFileData[] {
 export function saveSampleFileFormats(formats: SampleFileData[]): void {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(formats))
-  } catch (error) {
+  } catch {
     // Handle storage errors (e.g., quota exceeded)
     throw new Error('Failed to save sample file format. Storage may be full.')
   }

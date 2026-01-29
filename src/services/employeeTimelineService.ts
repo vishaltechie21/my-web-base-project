@@ -74,12 +74,6 @@ class EmployeeTimelineService {
         throw new Error('You do not have permission to view this employee timeline')
       }
 
-      // Get user's organization
-      let organizationId = this.user.organization_id || this.user.id
-      if (this.user.role === 'agent' && this.user.organization_id) {
-        organizationId = this.user.organization_id
-      }
-
       // Get timeline events with creator information
       const { data: events, error } = await supabase
         .from('employee_timeline_events')
