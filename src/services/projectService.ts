@@ -5,6 +5,7 @@ import type {
   Project,
   Block,
   Plot,
+  PlotHoldCleanupInput,
   ProjectWithPlots,
   CreateProjectData,
   UpdateProjectData,
@@ -2187,7 +2188,7 @@ export class ProjectService {
    * Cleans up expired holds for a list of plots.
    * Modifies plot objects in place and returns an array of update promises.
    */
-  static cleanupExpiredHolds(plots: Plot[]): PromiseLike<void>[] {
+  static cleanupExpiredHolds(plots: PlotHoldCleanupInput[]): PromiseLike<void>[] {
     const now = new Date()
     const updatesPromises: PromiseLike<void>[] = []
 
