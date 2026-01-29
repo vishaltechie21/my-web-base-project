@@ -1,19 +1,22 @@
 import { API_BASE_URL } from '../api';
 
+export interface AICallLeadData {
+  full_name?: string;
+  email?: string;
+  phone?: string;
+  status?: string;
+  description?: string;
+  // Allow additional scalar fields for future AI context without using `any`
+  [key: string]: string | number | boolean | null | undefined;
+}
+
 export interface AICallInitiateRequest {
   organizationToken: string;
   leadId?: string;
   phoneNumber: string;
   agentId: string;
   leadName?: string;
-  leadData?: {
-    full_name?: string;
-    email?: string;
-    phone?: string;
-    status?: string;
-    description?: string;
-    [key: string]: any;
-  };
+  leadData?: AICallLeadData;
 }
 
 export interface AICallInitiateResponse {
@@ -98,7 +101,7 @@ class AICallingAPI {
       fetch('http://127.0.0.1:7245/ingest/5a952894-6276-4043-87c0-a79087b1940d',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'ai-calling-api.ts:81',message:'After fetch - response received',data:{status:response.status,statusText:response.statusText,ok:response.ok},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'F'})}).catch(()=>{});
       // #endregion
 
-      const data = await response.json();
+      const data = await response.json() as AICallInitiateResponse;
       
       // #region agent log
       fetch('http://127.0.0.1:7245/ingest/5a952894-6276-4043-87c0-a79087b1940d',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'ai-calling-api.ts:85',message:'Response JSON parsed',data:{success:data.success,error:data.error,message:data.message},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'F'})}).catch(()=>{});
@@ -122,8 +125,8 @@ class AICallingAPI {
   async getCallStatus(callSid: string): Promise<AICallStatus | null> {
     try {
       const response = await this.fetchWithAuth(`/api/ai-calling/status/${callSid}`);
-      const data = await response.json();
-      return data.data || null;
+      const data = await response.json() as { data?: AICallStatus | null };
+      return data.data ?? null;
     } catch (error) {
       console.error('Error fetching call status:', error);
       return null;
