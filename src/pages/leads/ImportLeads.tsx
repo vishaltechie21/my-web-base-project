@@ -5,11 +5,10 @@ import Swal from 'sweetalert2'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import LeadsPreviewTable from '../../components/LeadsPreviewTable'
-import { sendBulkImportNotification, sendLeadAssignmentNotifications } from '../../utils/notifications'
+import { sendBulkImportNotification } from '../../utils/notifications'
 import { useProfile } from '../../hooks/useProfile'
 import { createAutoTimelineEvent } from '../../utils/timelineUtils'
 import { RuleManagementService } from '../../services/ruleManagementService'
-import { AssignmentService } from '../../services/assignmentService'
 import type { AssignmentRule } from '../../types/assignment'
 import {
   loadSampleFileFormats,
@@ -41,11 +40,6 @@ function normalizePhone(phone: string | null | undefined): string | null {
     return normalized
   }
   return normalized.replace(/\+/g, '') || null
-}
-
-function normalizeEmail(email: string | null | undefined): string | null {
-  if (!email) return null
-  return email.toLowerCase().trim() || null
 }
 
 async function checkDuplicateLeadsBulk(
