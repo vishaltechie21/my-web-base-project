@@ -43,6 +43,11 @@
     --color-info-light: rgb(224, 242, 254);
     --color-info-dark: rgb(11, 132, 186);
 
+    /* Resell (Teal Mix) - Mixed with Green */
+    --color-resell: color-mix(in srgb, var(--color-info), var(--color-success) 60%);
+    --color-resell-light: color-mix(in srgb, var(--color-resell), transparent 90%);
+    --color-resell-dark: color-mix(in srgb, var(--color-resell), black 20%);
+
     /* Chart Purple (for Leads visualization) */
     --color-chart-purple: rgb(168, 85, 247);
 
@@ -98,14 +103,17 @@
 
   .line-clamp-1 {
     -webkit-line-clamp: 1;
+    line-clamp: 1;
   }
 
   .line-clamp-2 {
     -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
 
   .line-clamp-3 {
     -webkit-line-clamp: 3;
+    line-clamp: 3;
   }
 
   .break-words {
@@ -400,6 +408,27 @@
 
   .bg-info-dark {
     background-color: var(--color-info-dark);
+  }
+
+  /* Resell Utilities - Professional Mix */
+  .bg-resell {
+    background-color: var(--color-resell);
+  }
+
+  .text-resell {
+    color: var(--color-resell);
+  }
+
+  .border-resell {
+    border-color: var(--color-resell);
+  }
+
+  .bg-resell-light {
+    background-color: var(--color-resell-light);
+  }
+
+  .bg-resell-dark {
+    background-color: var(--color-resell-dark);
   }
 
   /* Neutral Colors - Theme Gray */
@@ -783,6 +812,7 @@ input[type="number"] {
     opacity: 0;
     transform: translate(-50%, -10px);
   }
+
   100% {
     opacity: 1;
     transform: translate(-50%, 0);
@@ -792,4 +822,3 @@ input[type="number"] {
 .animate-slide-down {
   animation: slideDown 0.35s ease-out;
 }
-

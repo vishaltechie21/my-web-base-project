@@ -50,10 +50,10 @@ const STATUS_STYLES: Record<
     dot: 'bg-info'
   },
   resell: {
-    badge: 'bg-teal-600 text-white',
-    text: 'text-teal-600',
-    border: 'border-teal-600',
-    dot: 'bg-teal-600'
+    badge: 'bg-resell text-white',
+    text: 'text-resell',
+    border: 'border-resell',
+    dot: 'bg-resell'
   }
 }
 
