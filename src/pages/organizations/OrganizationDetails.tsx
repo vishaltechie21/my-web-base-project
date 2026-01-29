@@ -1013,7 +1013,7 @@ export default function OrganizationDetails() {
     setShowEditAgentModal(true)
   }
 
-  const handleUpdateAgent = async (agentData: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean, preferences?: any, callerdesk_member_id?: string }) => {
+  const handleUpdateAgent = async (agentData: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean, preferences?: Record<string, unknown>, callerdesk_member_id?: string }) => {
     if (!selectedAgentForEdit) return
 
     try {
@@ -1023,7 +1023,7 @@ export default function OrganizationDetails() {
         status: string
         phone?: string
         is_available_for_calls?: boolean
-        preferences?: any
+        preferences?: Record<string, unknown>
         callerdesk_member_id?: string
       }> = {
         name: agentData.name,
@@ -1690,7 +1690,7 @@ function EditAgentModal({
 }: {
   agent: CrmUserProfile
   onClose: () => void
-  onUpdate: (data: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean; preferences?: any; callerdesk_member_id?: string }) => void
+  onUpdate: (data: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean; preferences?: Record<string, unknown>; callerdesk_member_id?: string }) => void
 }) {
   const [formData, setFormData] = useState({
     name: agent.name,
@@ -1961,6 +1961,10 @@ function AddAgentModal({
       const error = validateInputLength(value, 'email')
       setAgentEmailError(error)
     }
+    if (field === 'password') {
+      const error = validatePasswordLength(value)
+      setAgentPasswordError(error)
+    }
   }
 
   return (
@@ -2226,6 +2230,10 @@ function AddManagerModal({
 
   const handleInputChange = (field: string, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }))
+    if (field === 'name') {
+      const error = validateNameInput(value)
+      setManagerNameError(error)
+    }
     if (field === 'email') {
       const error = validateInputLength(value, 'email')
       setManagerEmailError(error)
@@ -2414,10 +2422,18 @@ function AddManagerModal({
                       onChange={(event) => handleAgentChange(index, 'password', event.target.value)}
                       minLength={MIN_PASSWORD_LENGTH}
                       maxLength={MAX_PASSWORD_LENGTH}
-                      className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+                      className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${agentPasswordErrors[index]
+                        ? 'border-error focus:ring-error'
+                        : 'border-neutral-300 focus:ring-success'
+                        }`}
                       placeholder={`Between ${MIN_PASSWORD_LENGTH}-${MAX_PASSWORD_LENGTH} characters`}
                       required
                     />
+                    {agentPasswordErrors[index] && (
+                      <p className="mt-1 text-xs text-error" role="alert">
+                        {agentPasswordErrors[index]}
+                      </p>
+                    )}
                   </div>
                 </div>
               ))}

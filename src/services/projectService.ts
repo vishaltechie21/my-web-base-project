@@ -291,7 +291,8 @@ export class ProjectService {
       return {
         ...(projectData as Project),
         plots: (plotsData as Plot[]) || [],
-        blocks: (blocksData as Block[]) || []
+        blocks: (blocksData as Block[]) || [],
+        assigned_agents: []
       }
     } catch (error) {
       console.error('Error in getProject:', error)

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { CrmRole, OrganizationPermission, CRMFeature } from '../../types/user'
-import { CORE_PERMISSIONS, getAvailablePermissions, HRMS_PERMISSIONS, PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
+import { CORE_PERMISSIONS, HRMS_PERMISSIONS, PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
 import { getAvailableFeatures, FEATURE_DESCRIPTIONS, FEATURE_ICONS } from '../../utils/features'
 import { sendOrganizationWelcomeNotification } from '../../utils/notifications'
 import { DefaultRulesService } from '../../services/defaultRulesService'
@@ -18,7 +18,6 @@ import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 
 const AVAILABLE_FEATURES = getAvailableFeatures()
-const AVAILABLE_PERMISSIONS = getAvailablePermissions()
 const AVAILABLE_STATUS_OPTIONS = OrganizationLeadStatusService.getAvailableStatusOptions()
 
 // Employee permissions that should be combined
@@ -101,7 +100,6 @@ export default function AddOrganization() {
   const [managerEmailErrors, setManagerEmailErrors] = useState<Record<string, string | null>>({})
   const [managerPasswordErrors, setManagerPasswordErrors] = useState<Record<string, string | null>>({})
   const [managerPhoneErrors, setManagerPhoneErrors] = useState<Record<string, string | null>>({})
-  const [agentPhoneErrors, setAgentPhoneErrors] = useState<Record<string, string | null>>({})
   const [organizationEmailValidationError, setOrganizationEmailValidationError] = useState<string | null>(null)
   const [organizationPasswordError, setOrganizationPasswordError] = useState<string | null>(null)
 
@@ -146,7 +144,7 @@ export default function AddOrganization() {
     denyText: 'Discard Changes',
     cancelText: 'Cancel',
     icon: 'warning',
-    onConfirm: async (to, options) => {
+    onConfirm: async () => {
       // Trigger form submission
       const formElement = document.querySelector('form') as HTMLFormElement | null
       if (formElement) {
@@ -1973,13 +1971,6 @@ function PlannedUsersEditor({
       if (target.length !== rows.length) onChange(target)
     }
   }, [desiredCount, existing, onChange, subId])
-
-  function addUserRow(): void {
-    const limit = Math.max(1, desiredCount)
-    const current = (existing ?? []).length
-    if (current >= limit) return
-    onChange([...(existing ?? []), { id: crypto.randomUUID(), managerId: subId, name: '', email: '', password: '', phone: '', profileImage: null }])
-  }
 
   function removeRow(id: string): void {
     onChange((existing ?? []).filter((u) => u.id !== id))

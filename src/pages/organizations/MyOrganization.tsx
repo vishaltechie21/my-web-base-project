@@ -92,7 +92,7 @@ export default function MyOrganization() {
   const [agentToDelete, setAgentToDelete] = useState<CrmUserProfile | null>(null)
   const [showTransferAgentsModal, setShowTransferAgentsModal] = useState(false)
   const [selectedManagerForTransfer, setSelectedManagerForTransfer] = useState<CrmUserProfile | null>(null)
-  const [agentLeadsToReassign, setAgentLeadsToReassign] = useState<any[]>([])
+  const [agentLeadsToReassign, setAgentLeadsToReassign] = useState<Lead[]>([])
   const [selectedManagerForLeadReassign, setSelectedManagerForLeadReassign] = useState<string>('')
   const [assignmentMethod, setAssignmentMethod] = useState<'random' | 'round_robin'>('round_robin')
   const [assignmentType, setAssignmentType] = useState<'all' | 'specific'>('all')

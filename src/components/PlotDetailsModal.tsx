@@ -814,7 +814,7 @@ export default function PlotDetailsModal({
           if (holdByStr.trim().startsWith('[')) {
             const holds = JSON.parse(holdByStr) as HoldEntry[]
             const entryWithLead = holds.find((h) => h.lead_id)
-            if (entryWithLead) leadId = entryWithLead.lead_id
+            if (entryWithLead && entryWithLead.lead_id) leadId = entryWithLead.lead_id
           }
         } catch (e) { }
       }
@@ -871,7 +871,7 @@ export default function PlotDetailsModal({
             if (holdByStr.trim().startsWith('[')) {
               const holds = JSON.parse(holdByStr) as HoldEntry[]
               const entryWithLead = holds.find((h) => h.lead_id)
-              if (entryWithLead) leadId = entryWithLead.lead_id
+              if (entryWithLead && entryWithLead.lead_id) leadId = entryWithLead.lead_id
             }
           } catch (e) { }
         }
