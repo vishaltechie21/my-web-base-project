@@ -4,6 +4,9 @@ export interface HoldEntry {
   name: string
   till: string | null
   lead_id?: string
+  leadId?: string
+  agent_id?: string
+  agentId?: string
   otp_verified?: boolean
 }
 

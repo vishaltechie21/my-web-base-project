@@ -5,8 +5,7 @@ import type {
   QuotationWithItems,
   CreateQuotationInput,
   UpdateQuotationInput,
-  CreateQuotationItemInput,
-  UpdateQuotationItemInput
+  CreateQuotationItemInput
 } from '../types/quotation'
 
 export class QuotationService {

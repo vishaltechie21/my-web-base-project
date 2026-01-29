@@ -78,7 +78,7 @@ export async function reloadSchemaCache(): Promise<void> {
     } else {
       console.log('✅ Schema cache reload signal sent');
     }
-  } catch (err) {
+  } catch {
     console.log('ℹ️ Schema cache reload not available (this is normal for hosted Supabase)');
   }
 }
