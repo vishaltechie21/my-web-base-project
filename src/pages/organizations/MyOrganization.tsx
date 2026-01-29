@@ -1378,8 +1378,6 @@ export default function MyOrganization() {
 
   const totalAgents = allOrganizationAgents.length
 
-  // const createdDate = formatDate(organization.created_at)
-
   return (
     <div className="flex w-full min-h-0 overflow-x-hidden">
       {/* Filter Sidebar */}
