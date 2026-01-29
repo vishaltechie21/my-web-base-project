@@ -851,8 +851,6 @@ const generateTimeSlots = (): string[] => {
     return slots
 }
 
-const timeOptions = generateTimeSlots()
-
 type LeadProfileOverviewProps = {
     lead: LeadRow
     profile: CrmUserProfile | null

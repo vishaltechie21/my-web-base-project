@@ -524,7 +524,6 @@ export default function LeadProfile() {
 
     // Organization statuses state
     const [organizationStatuses, setOrganizationStatuses] = useState<string[]>([])
-    const [loadingStatuses, setLoadingStatuses] = useState(false)
 
     const refreshLead = useCallback(async () => {
         if (!id) {
@@ -599,15 +598,12 @@ export default function LeadProfile() {
             setError(null)
 
             if (leadRecord.organization_id && !leadRecord.is_deal) {
-                setLoadingStatuses(true)
                 try {
                     const statuses = await OrganizationLeadStatusService.getOrganizationStatuses(leadRecord.organization_id)
                     setOrganizationStatuses(statuses)
                 } catch (statusError) {
                     console.error('Error fetching organization statuses:', statusError)
                     setOrganizationStatuses(OrganizationLeadStatusService.LEGACY_STATUSES)
-                } finally {
-                    setLoadingStatuses(false)
                 }
             } else {
                 setOrganizationStatuses(OrganizationLeadStatusService.LEGACY_STATUSES)
@@ -694,7 +690,15 @@ export default function LeadProfile() {
                     throw error
                 }
 
-                const plots = (data ?? []) as any[]
+                const plots = (data ?? []) as {
+                    id: string;
+                    plot_number: string;
+                    status: string;
+                    hold_by: string | null;
+                    hold_valid_till: string | null;
+                    projects: { name: string } | null | { name: string }[];
+                    blocks: { name: string } | null | { name: string }[];
+                }[]
 
                 // Trigger lazy cleanup for these plots
                 const cleanupPromises = ProjectService.cleanupExpiredHolds(plots)
@@ -736,7 +740,7 @@ export default function LeadProfile() {
         } finally {
             setUnitHoldLoading(false)
         }
-    }, [hasInventoryFeature, lead?.id, lead?.plot_id, lead?.plot_ids, lead?.primary_plot_id])
+    }, [hasInventoryFeature, lead?.id, lead?.plot_id, lead?.plot_ids, lead?.primary_plot_id, refreshLead])
 
     useEffect(() => {
         void refreshLead()
@@ -947,7 +951,7 @@ export default function LeadProfile() {
         if (lead?.id) {
             void loadTaskCounts()
         }
-    }, [lead?.id])
+    }, [lead?.id, loadTaskCounts])
 
     // Initialize form data when lead is loaded
     useEffect(() => {
@@ -1358,9 +1362,7 @@ export default function LeadProfile() {
         return () => {
             document.removeEventListener('click', handleLinkClick, true)
         }
-    }, [isEditing, unsavedChanges])
-
-    // Intercept clicks outside individual editing fields
+    }, [isEditing, unsavedChanges, handleSaveLead, handleCancelEdit]) clicks outside individual editing fields
     useEffect(() => {
         // Only intercept if we have editing fields with unsaved changes
         const editingFieldsArray = Array.from(editingFields)
@@ -1885,7 +1887,7 @@ export default function LeadProfile() {
         }
 
         fetchAssignableUsers()
-    }, [profile?.id, profile?.role])
+    }, [profile?.id, profile?.role, profile])
 
     // Handle deal/lead reassignment
     const handleReassign = async (newAgentId: string, newAgentName: string) => {
@@ -2057,15 +2059,14 @@ export default function LeadProfile() {
         }
 
         // Validate website/web_page URLs
-        if (formData.website?.trim()) {
-            const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([\/\w .-]*)*\/?$/
+            const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)*\/?$/
             if (!urlPattern.test(formData.website.trim()) && !formData.website.trim().startsWith('www.')) {
                 additionalErrors.push('Website must be a valid URL (e.g., example.com or https://example.com)')
             }
         }
 
         if (formData.web_page?.trim()) {
-            const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([\/\w .-]*)*\/?$/
+            const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)*\/?$/
             if (!urlPattern.test(formData.web_page.trim()) && !formData.web_page.trim().startsWith('www.')) {
                 additionalErrors.push('Web page must be a valid URL (e.g., example.com or https://example.com)')
             }
@@ -2305,7 +2306,7 @@ export default function LeadProfile() {
             if ((fieldName === 'website' || fieldName === 'web_page') && trimmedValue) {
                 try {
                     // Allow URLs with or without protocol
-                    const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([\/\w .-]*)*\/?$/
+                    const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)*\/?$/
                     if (!urlPattern.test(trimmedValue) && !trimmedValue.startsWith('www.')) {
                         return 'Please enter a valid URL (e.g., example.com or https://example.com)'
                     }
