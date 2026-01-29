@@ -43,6 +43,13 @@ export interface CallerDeskCallLog {
   call_end_time: string | null;
 }
 
+interface CallerDeskMemberApi {
+  member_id: string;
+  member_name: string;
+  member_phone: string | null;
+  [key: string]: string | number | boolean | null | undefined;
+}
+
 export interface TestConnectionRequest {
   organizationToken: string;
   apiKey: string;
@@ -116,11 +123,11 @@ class CallerDeskAPI {
         throw new Error(`Failed to fetch members: ${response.statusText}`);
       }
 
-      const data = await response.json();
+      const data = await response.json() as { members?: CallerDeskMemberApi[] };
 
       if (data && Array.isArray(data.members)) {
         // Transform to our internal interface
-        return data.members.map((m: any) => ({
+        return data.members.map((m: CallerDeskMemberApi): CallerDeskAgent => ({
           agent_id: m.member_id,
           agent_name: m.member_name,
           agent_phone: m.member_phone,
@@ -199,7 +206,7 @@ class CallerDeskAPI {
           message: 'CallerDesk connection successful! (Member list access verified)',
         };
       }
-    } catch (e) {
+    } catch (_error) {
       // ignore
     }
 

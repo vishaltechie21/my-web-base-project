@@ -54,7 +54,7 @@ export class WhatsAppWebhook {
 
                             if (value.messages && value.messages.length > 0) {
                                 for (const message of value.messages) {
-                                    await WhatsAppWebhook.processIncomingMessage(message, value);
+                                    await WhatsAppWebhook.processIncomingMessage(message);
                                 }
                             } else if (value.statuses) {
                                 // Handle message status updates (sent, delivered, read)
@@ -78,9 +78,11 @@ export class WhatsAppWebhook {
     /**
      * Process individual incoming message
      */
-    private static async processIncomingMessage(message: any, value: any): Promise<void> {
-        const from = message.from; // Sender phone number
-        const text = message.text?.body;
+    private static async processIncomingMessage(message: unknown): Promise<void> {
+        if (!message || typeof message !== 'object') return;
+        const msg = message as Record<string, any>;
+        const from = msg.from; // Sender phone number
+        const text = msg.text?.body;
 
         console.log(`📩 Processing WhatsApp message from ${from}: ${text || '[Non-text message]'}`);
 
@@ -111,21 +113,21 @@ export class WhatsAppWebhook {
                 .select('metadata')
                 .eq('phone_number', from)
                 .single();
-            
+
             const existingMetadata = existingData?.metadata || {};
             const existingMessages = Array.isArray(existingMetadata.messages) ? existingMetadata.messages : [];
-            
+
             // 2. Append new message
             const newMessage = {
-                id: message.id,
+                id: msg.id,
                 direction: 'incoming',
-                message: text || `[${message.type}]`,
+                message: text || `[${msg.type}]`,
                 timestamp: new Date().toISOString(),
                 status: 'delivered',
-                type: message.type,
-                sender_name: message.from
+                type: msg.type,
+                sender_name: msg.from
             };
-            
+
             const updatedMessages = [...existingMessages, newMessage];
 
             // 3. Upsert with updated history
@@ -138,19 +140,19 @@ export class WhatsAppWebhook {
                     organization_id: lead?.organization_id,
                     metadata: {
                         ...existingMetadata,
-                        last_message: text || `[${message.type}]`,
+                        last_message: text || `[${msg.type}]`,
                         last_message_at: new Date().toISOString(),
                         direction: 'incoming',
-                        message_id: message.id,
-                        sender_name: message.from,
+                        message_id: msg.id,
+                        sender_name: msg.from,
                         messages: updatedMessages // Store history in metadata
                     }
                 }, { onConflict: 'phone_number' });
-                
-             console.log('📝 Updated whatsapp_data with new message history');
+
+            console.log('📝 Updated whatsapp_data with new message history');
 
         } catch (dbError) {
-             console.error('⚠️ Failed to update whatsapp_data:', dbError);
+            console.error('⚠️ Failed to update whatsapp_data:', dbError);
         }
 
         if (lead) {
@@ -166,14 +168,14 @@ export class WhatsAppWebhook {
                     event_type: 'whatsapp',
                     event_subtype: 'whatsapp_received',
                     title: 'WhatsApp Message Received',
-                    description: text || `Received a ${message.type} message on WhatsApp`,
+                    description: text || `Received a ${msg.type} message on WhatsApp`,
                     metadata: {
                         platform: 'whatsapp',
                         phone_number: from,
-                        message_id: message.id,
-                        timestamp: message.timestamp,
-                        type: message.type,
-                        raw_message: message
+                        message_id: msg.id,
+                        timestamp: msg.timestamp,
+                        type: msg.type,
+                        raw_message: msg
                     },
                     event_date: new Date().toISOString(),
                     priority: 'normal',
@@ -198,7 +200,7 @@ export class WhatsAppWebhook {
                         lead_id: lead.id,
                         full_name: lead.full_name,
                         phone_number: from,
-                        message: text || `[${message.type}]`,
+                        message: text || `[${msg.type}]`,
                         timestamp: new Date().toISOString(),
                         organization_id: lead.organization_id
                     });

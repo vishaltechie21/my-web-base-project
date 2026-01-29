@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import type { Database } from '../../supabase/types/database.types'
+import { supabase } from '../../supabase/lib/supabase'
 
 
 

@@ -65,6 +65,7 @@ import { WhatsAppWebhook } from './src/webhook/whatsappWebhook.js';
 import notificationWebhookRoutes from './src/routes/notificationWebhook.js';
 import emailRoutes from './src/routes/email.js';
 import tataTeleRoutes from './src/routes/tataTele.js';
+import aiCallingRoutes from './src/routes/aiCalling.js';
 import callerdeskRoutes from './src/routes/callerdesk.js';
 import { CallerDeskService } from './src/services/callerdeskService.js';
 import { supabase } from './src/config/database.js';
@@ -113,6 +114,35 @@ app.use(cors());
 app.use(express.json({ limit: '10mb' }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
+// Debug middleware for CallerDesk webhook (only log for specific route)
+app.use('/callerdesk/webhook', (req, res, next) => {
+  console.log('🔍 [Server] CallerDesk webhook request received');
+  console.log('🔍 [Server] Method:', req.method);
+  console.log('🔍 [Server] URL:', req.url);
+  console.log('🔍 [Server] Content-Type:', req.headers['content-type']);
+  // Log body availability
+  if (req.body && Object.keys(req.body).length > 0) {
+    console.log('🔍 [Server] Body parsed successfully:', JSON.stringify(req.body).substring(0, 500));
+  } else {
+    console.log('🔍 [Server] Body is empty or not parsed. Check Content-Type header.');
+  }
+  next();
+});
+
+// Debug middleware to log all requests to /api/ai-calling
+app.use((req, res, next) => {
+  if (req.path.startsWith('/api/ai-calling')) {
+    console.log('🔍 [DEBUG] Request to /api/ai-calling:', {
+      method: req.method,
+      path: req.path,
+      url: req.url,
+      hasBody: !!req.body,
+      bodyKeys: req.body ? Object.keys(req.body) : 'null',
+      contentType: req.headers['content-type']
+    });
+  }
+  next();
+});
 // General health check endpoint
 app.get('/health', (req, res) => {
   res.json({
@@ -293,6 +323,10 @@ app.use('/api/onboarding', onboardingRoutes);
 app.use('/api/offboarding', offboardingRoutes);
 app.use('/api/housing', housingRoutes);
 app.use('/api/otp', otpRoutes);
+// Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts
+console.log('🔧 [DEBUG] Registering AI calling routes at /api/ai-calling');
+app.use('/api/ai-calling', aiCallingRoutes);
+console.log('🔧 [DEBUG] AI calling routes registered');
 app.use('/', tataTeleRoutes);
 app.use('/', callerdeskRoutes);
 app.use('/', payrollRoutes);
@@ -630,7 +664,7 @@ app.get('/api/debug/meta-config/:organizationId', async (req, res) => {
 });
 
 // Global error handler for JSON parsing and other errors (must be after all routes)
-app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction): void => {
+app.use((err: unknown, req: express.Request, res: express.Response, _next: express.NextFunction): void => {
   // Handle JSON parsing errors
   if (err instanceof SyntaxError && 'body' in err) {
     console.error('❌ [Server] JSON parsing error:', err.message);

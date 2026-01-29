@@ -7,8 +7,6 @@ import { CallerDeskService } from '../services/callerdeskService.js';
 import {
   CallerDeskWebhookPayload,
   CallInitiationRequest,
-  CallInitiationResponse,
-  CallRoutingRequest,
   CallRoutingResponse
 } from '../types/callerdesk.js';
 

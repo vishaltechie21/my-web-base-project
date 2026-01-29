@@ -1,8 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useProfile } from '../hooks/useProfile';
-import { tataTeleAPI } from '../lib/tata-tele-api';
+import { tataTeleAPI, type InitiateCallResponse } from '../lib/tata-tele-api';
+import { aiCallingAPI, type AICallInitiateResponse } from '../lib/ai-calling-api';
 import { callerdeskAPI } from '../lib/callerdesk-api';
+import { useAIMode } from './AIModeToggle';
 import { createCallTimelineEvent } from '../utils/timelineUtils';
 import { supabase } from '../../supabase/lib/supabase';
 import Swal from 'sweetalert2';
@@ -45,10 +47,18 @@ interface ClickToCallProps {
   disabled?: boolean;
 }
 
-
-
-export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, assignedAgentId, className = '', currentStatus, onStatusChangeInitiated, disabled }: ClickToCallProps) {
+export default function ClickToCall({
+  leadId,
+  phoneNumber,
+  leadName,
+  assignedAgentId,
+  className = '',
+  currentStatus,
+  onStatusChangeInitiated,
+  disabled
+}: ClickToCallProps) {
   const { data: user } = useProfile();
+  const { aiModeEnabled } = useAIMode();
   const [isCalling, setIsCalling] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -274,20 +284,39 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
       let result;
 
       if (platform === 'tata_tele') {
-        const availableAgents = await tataTeleAPI.getAvailableAgents(orgToken);
-        const assignedAgent = availableAgents.find(a => a.agent_id === assignedAgentId);
+        // Check if AI Mode is enabled
+        if (aiModeEnabled) {
+          // Use AI calling - no need to check Tata Tele agents
+          console.log(`🤖 [ClickToCall] Initiating AI call with agent ID: ${assignedAgentId}`);
+          result = await aiCallingAPI.initiateCall({
+            organizationToken: orgToken,
+            leadId,
+            phoneNumber,
+            agentId: assignedAgentId,
+            leadName: leadName || undefined
+          });
+        } else {
+          // Use Tata Tele - need to check available agents
+          console.log(`📞 [ClickToCall] Initiating Tata Tele call`);
+          
+          const availableAgents = await tataTeleAPI.getAvailableAgents(orgToken);
+          console.log(`📊 [ClickToCall] Available agents: ${availableAgents.length}`);
+          
+          const assignedAgent = availableAgents.find(a => a.agent_id === assignedAgentId);
 
-        if (!assignedAgent) {
-          showErrorAlert('The assigned agent is not available. Please try again later or assign a different agent.');
-          return;
+          if (!assignedAgent) {
+            showErrorAlert('The assigned agent is not available. Please try again later or assign a different agent.');
+            return;
+          }
+
+          console.log(`✅ [ClickToCall] Using assigned agent: ${assignedAgent.agent_name} (ID: ${assignedAgent.agent_id})`);
+          result = await tataTeleAPI.initiateCall({
+            organizationToken: orgToken,
+            leadId,
+            phoneNumber,
+            agentId: assignedAgent.agent_id
+          });
         }
-
-        result = await tataTeleAPI.initiateCall({
-          organizationToken: orgToken,
-          leadId,
-          phoneNumber,
-          agentId: assignedAgent.agent_id
-        });
       } else {
         // CallerDesk Logic - Strict adherence to user rules
         console.log('Using CallerDesk integration for user:', user.id);
@@ -380,13 +409,28 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
       }
 
       if (result.success) {
-        setSuccess(`Call initiated! ID: ${result.callId}`);
-        await createCallTimelineEvent(leadId, phoneNumber, 'outbound', undefined, 0);
+        // Type-safe property access based on response type
+        const callId = 'callSid' in result ? result.callSid : ('callId' in result ? result.callId : '');
+        const isAICall = 'callSid' in result;
+        setSuccess(`Call initiated successfully! ${isAICall ? 'AI agent will handle the call.' : `Call ID: ${callId}`}`);
+
+        // Create timeline event for the call
+        try {
+          await createCallTimelineEvent(
+            leadId,
+            phoneNumber,
+            'outbound',
+            undefined,
+            0
+          );
+        } catch (timelineError) {
+          console.error('⚠️ Failed to create timeline event (call still initiated):', timelineError);
+        }
         setTimeout(() => setSuccess(null), 15000);
 
         // Trigger status change popup if appropriate (MOVED HERE inside success block)
         if (onStatusChangeInitiated && (isUncontacted || isAttempted)) {
-          console.log(`✅ [ClickToCall] Call success (${result.callId}): Triggering "${nextStatus}" popup.`);
+          console.log(`✅ [ClickToCall] Call success (${callId || 'unknown-id'}): Triggering "${nextStatus}" popup.`);
 
           // Small delay to ensure UI feels natural after "Call initiated!" toast
           setTimeout(() => {
