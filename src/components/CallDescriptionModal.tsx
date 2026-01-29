@@ -16,7 +16,7 @@ interface CallDescriptionModalProps {
     call_status: string
     duration: string | number
     recording_url: string
-    [key: string]: any
+    [key: string]: string | number | undefined | null
   }
 }
 
@@ -27,9 +27,16 @@ export default function CallDescriptionModal({
   onClose,
   onSuccess,
   leadId,
-  lead,
+  lead: _lead,
   callDetails
 }: CallDescriptionModalProps) {
+  // Use lead.id instead of passing prop if needed, or just suppress usage warning if intended for future use.
+  // Actually the error was specifically "lead" is unused. leadId IS used.
+  // Let's just prefix it with _ to satisfy the linter if we want to keep the prop for API compatibility or future use, 
+  // OR just remove it from destructuring if not needed.
+  // The user rule says "Allowed unused args must match /^_/u".
+  // So we can destructure it as _lead.
+
   const [description, setDescription] = useState('')
   const [isSaving, setIsSaving] = useState(false)
 
@@ -206,11 +213,10 @@ export default function CallDescriptionModal({
               onChange={handleDescriptionChange}
               placeholder="Provide a detailed explanation about the call. Describe what happened, what was discussed, and any relevant context..."
               rows={6}
-              className={`w-full px-4 py-3 border-2 rounded-lg focus:ring-2 focus:ring-primary transition-all duration-200 text-sm resize-none ${
-                trimmedLength > 0 && !isDescriptionValid
-                  ? 'border-error focus:border-error'
-                  : 'border-neutral-300 focus:border-primary'
-              }`}
+              className={`w-full px-4 py-3 border-2 rounded-lg focus:ring-2 focus:ring-primary transition-all duration-200 text-sm resize-none ${trimmedLength > 0 && !isDescriptionValid
+                ? 'border-error focus:border-error'
+                : 'border-neutral-300 focus:border-primary'
+                }`}
             />
             <div className="flex justify-between items-center mt-2">
               {remainingChars > 0 ? (
