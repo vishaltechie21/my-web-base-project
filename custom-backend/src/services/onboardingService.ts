@@ -1,5 +1,5 @@
 import { supabase } from '../config/database.js';
-import { hashPassword, generateTempPassword } from '../utils/passwordHash.js';
+
 import crypto from 'crypto';
 
 interface OnboardingUser {
@@ -41,16 +41,16 @@ export class OnboardingService {
   private static async generateEmployeeId(organizationId: string): Promise<string> {
     const today = new Date();
     const datePrefix = `EMP-${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getDate()).padStart(2, '0')}`;
-    
+
     const { data: existingEmployees } = await supabase
       .from('users')
       .select('employee_id')
       .eq('organization_id', organizationId)
       .like('employee_id', `${datePrefix}%`);
-    
+
     const count = (existingEmployees?.length || 0) + 1;
     const sequence = String(count).padStart(3, '0');
-    
+
     return `${datePrefix}-${sequence}`;
   }
 
@@ -199,7 +199,7 @@ export class OnboardingService {
         .from('users')
         .select('id')
         .eq('reporting_manager_id', currentUser.id);
-      
+
       const teamMemberIds = teamMembers?.map(m => m.id) || [];
       if (teamMemberIds.length > 0) {
         query = query.in('user_id', teamMemberIds);
@@ -211,7 +211,7 @@ export class OnboardingService {
         .from('users')
         .select('id')
         .eq('organization_id', organizationId);
-      
+
       const orgUserIds = orgUsers?.map(u => u.id) || [];
       if (orgUserIds.length > 0) {
         query = query.in('user_id', orgUserIds);

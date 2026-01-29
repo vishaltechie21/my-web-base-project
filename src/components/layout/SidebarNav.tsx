@@ -195,6 +195,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const hasTeamManagementFeature = hasFeature('team_management')
   const hasInventoryManagementFeature = hasFeature('inventory_management')
   const hasOrganizationsManagementFeature = hasFeature('organizations_management')
+  const hasLiveMessagesFeature = hasFeature('live_messages')
 
   // Organizations section - only for administrators with the feature
   const showOrgSection = profile?.role === 'administrator' && hasOrganizationsManagementFeature
@@ -346,6 +347,22 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         </div>
       )}
 
+      {/* Live Messages Section */}
+      {hasLiveMessagesFeature && (
+        <div>
+          <div className={`space-y-2 ${collapsed ? 'items-center' : ''}`}>
+             <NavItem 
+               to={getRoleBasedRoute('/live-messages', profile?.role)} 
+               icon={<i className="fab fa-whatsapp" aria-hidden></i>} 
+               label="Live Messages" 
+               onClick={onNavigate} 
+               collapsed={collapsed} 
+               {...guardProps} 
+             />
+          </div>
+        </div>
+      )}
+
       {/* Platform Integrations Section */}
       {hasIntegrationsFeature && profile?.role === 'organization' && (
         <div>
@@ -378,7 +395,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   <div className="mt-2 space-y-2 pl-6">
                     <NavItem to={getRoleBasedRoute('/integrations/whatsapp/templates', profile?.role)} icon={<i className="fas fa-file-alt" aria-hidden></i>} label="Templates" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
                     <NavItem to={getRoleBasedRoute('/integrations/whatsapp/conversations', profile?.role)} icon={<i className="fas fa-comments" aria-hidden></i>} label="Conversations" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                    <NavItem to={getRoleBasedRoute('/integrations/whatsapp/workflow', profile?.role)} icon={<i className="fas fa-project-diagram" aria-hidden></i>} label="Workflow" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
                   </div>
+
                 )}
               </div>
               <div>

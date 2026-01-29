@@ -64,8 +64,8 @@ const functions = [
 
 interface GenerateResponseParams {
   leadId?: string | undefined;
-  leadData?: any;
-  projectsData?: any;
+  leadData?: unknown;
+  projectsData?: unknown[];
   organizationToken: string;
 }
 
@@ -77,7 +77,7 @@ export const openAIService = {
     userMessage: string,
     callSid: string,
     params: GenerateResponseParams
-  ): Promise<{ text: string; functionCalls?: any[] }> => {
+  ): Promise<{ text: string; functionCalls?: Record<string, unknown>[] }> => {
     if (!openai) {
       throw new Error('OpenAI not configured');
     }
@@ -90,14 +90,18 @@ export const openAIService = {
       // Add system message with CRM context
       if (conversation.length === 0) {
         let systemPrompt = AI_PROMPTS.system;
-        
+
         // Add CRM data context
-        if (params.leadData) {
-          systemPrompt += `\n\nLead Information:\n- Name: ${params.leadData.full_name || params.leadData.name || 'Not provided'}\n- Phone: ${params.leadData.phone || 'Not provided'}\n- Email: ${params.leadData.email || 'Not provided'}\n- Current Status: ${params.leadData.status || 'Not provided'}\n- Previous Description: ${params.leadData.description || 'None'}`;
+        if (params.leadData && typeof params.leadData === 'object') {
+          const lead = params.leadData as Record<string, any>;
+          systemPrompt += `\n\nLead Information:\n- Name: ${lead.full_name || lead.name || 'Not provided'}\n- Phone: ${lead.phone || 'Not provided'}\n- Email: ${lead.email || 'Not provided'}\n- Current Status: ${lead.status || 'Not provided'}\n- Previous Description: ${lead.description || 'None'}`;
         }
 
         if (params.projectsData && params.projectsData.length > 0) {
-          systemPrompt += `\n\nAvailable Projects:\n${params.projectsData.map((p: any) => `- ${p.name || p.project_name || 'Unknown'}: ${p.description || 'No description'}`).join('\n')}`;
+          systemPrompt += `\n\nAvailable Projects:\n${params.projectsData.map((p: unknown) => {
+            const project = p as Record<string, any>;
+            return `- ${project.name || project.project_name || 'Unknown'}: ${project.description || 'No description'}`;
+          }).join('\n')}`;
         }
 
         conversation.push({
@@ -126,7 +130,7 @@ export const openAIService = {
 
       const message = completion.choices[0]?.message;
       let responseText = message?.content || 'I apologize, but I could not generate a response.';
-      const functionCalls: any[] = [];
+      const functionCalls: Record<string, unknown>[] = [];
 
       // Handle function calls (tool_calls in newer API)
       if (message?.tool_calls && message.tool_calls.length > 0) {
@@ -139,18 +143,17 @@ export const openAIService = {
               await crmDataService.updateLeadDescription(
                 params.leadId,
                 functionArgs.summary,
-                functionArgs.requirements,
-                params.organizationToken
+                functionArgs.requirements
               );
               functionCalls.push({ name: functionName, args: functionArgs });
-              
+
               // Add function result to conversation
               conversation.push({
                 role: 'assistant',
                 content: null as any,
                 tool_calls: [toolCall] as any
               } as any);
-              
+
               conversation.push({
                 role: 'tool',
                 tool_call_id: toolCall.id,
@@ -166,16 +169,16 @@ export const openAIService = {
                 functionArgs.projectName,
                 params.organizationToken
               );
-              
+
               functionCalls.push({ name: functionName, args: functionArgs });
-              
+
               // Add function result to conversation
               conversation.push({
                 role: 'assistant',
                 content: null as any,
                 tool_calls: [toolCall] as any
               } as any);
-              
+
               conversation.push({
                 role: 'tool',
                 tool_call_id: toolCall.id,
@@ -213,7 +216,7 @@ export const openAIService = {
   /**
    * Finalize conversation and create summary
    */
-  finalizeConversation: async (callSid: string, context: any): Promise<void> => {
+  finalizeConversation: async (callSid: string, context: Record<string, any>): Promise<void> => {
     const conversation = conversationContexts.get(callSid);
     if (!conversation || !context.leadId) {
       return;
@@ -244,13 +247,12 @@ export const openAIService = {
         });
 
         const summary = summaryCompletion.choices[0]?.message?.content || '';
-        
+
         // Update lead description with final summary
         await crmDataService.updateLeadDescription(
-          context.leadId,
+          context.leadId as string,
           summary,
-          undefined,
-          context.organizationToken
+          undefined
         );
       }
     } catch (error) {

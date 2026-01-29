@@ -57,3 +57,17 @@ export interface SendTemplateMessageRequest {
   templateName: string;
   templateParams?: string[];
 }
+
+export interface WhatsAppData {
+  id?: string;
+  organization_id?: string;
+  phone_number: string;
+  is_chat_added: boolean;
+  approved_template_name?: string;
+  template_status?: string;
+  last_message_sent_at?: string;
+  metadata?: any;
+  created_at?: string;
+  updated_at?: string;
+}
+

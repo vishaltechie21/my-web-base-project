@@ -300,7 +300,7 @@ export class ProjectService {
   /**
    * Get overdue strong hold units for the current user
    */
-  static async getOverdueUnits(user: CrmUserProfile): Promise<any[]> {
+  static async getOverdueUnits(user: CrmUserProfile): Promise<unknown[]> {
     try {
       const isAdministrator = user.role === 'administrator'
       const organizationId = !isAdministrator ? this.getOrganizationId(user) : null
@@ -366,7 +366,7 @@ export class ProjectService {
       const isAdministrator = user.role === 'administrator'
       // If administrator, should we require an organization_id in the payload?
       // For now, let's assume administrators can only create projects if they are in an organization context
-      const organizationId = !isAdministrator ? this.getOrganizationId(user) : (data as any).organization_id
+      const organizationId = !isAdministrator ? this.getOrganizationId(user) : (data as { organization_id?: string }).organization_id
 
       if (!organizationId) {
         throw new Error('Organization ID not found. Administrators must provide an organization_id.')
@@ -1213,7 +1213,7 @@ export class ProjectService {
           const names = currentUnit.hold_by as string[]
           holdEntries = names.map(name => ({ name, till: null }))
         }
-      } catch (e) {
+      } catch {
         // If parsing fails, treat as simple string/array
         const str = String(currentUnit.hold_by)
         const names = str.split(',').map(s => s.trim()).filter(Boolean)
@@ -1249,7 +1249,7 @@ export class ProjectService {
     await this.updatePlot(
       plotId,
       {
-        status: shouldRelease ? 'available' : (newStatus as any),
+        status: shouldRelease ? 'available' : (newStatus as Plot['status']),
         hold_by: shouldRelease ? null : newHoldBy,
         hold_valid_till: shouldRelease ? null : newHoldValidTill
       },
@@ -1375,8 +1375,8 @@ export class ProjectService {
               }
             }
           }
-        } catch (e) {
-          console.error('Error filtering hold_by for strong hold update:', e)
+        } catch {
+          console.error('Error filtering hold_by for strong hold update')
         }
       }
 
@@ -1404,14 +1404,14 @@ export class ProjectService {
 
       if (isTransitionToExclusive && previousHoldBy) {
         // Parse holdBy to get lead IDs
-        let holdEntries: any[] = []
+        let holdEntries: HoldEntry[] = []
         try {
           const holdByStr = typeof previousHoldBy === 'string' ? previousHoldBy : JSON.stringify(previousHoldBy)
           if (holdByStr.trim().startsWith('[')) {
             holdEntries = JSON.parse(holdByStr)
           }
-        } catch (e) {
-          console.error('Error parsing hold_by for lead stage update:', e)
+        } catch {
+          console.error('Error parsing hold_by for lead stage update')
         }
 
         // Identify the winner (for Strong Hold, it's the one who just got it; for Sold, everyone is a loser)
@@ -1424,8 +1424,8 @@ export class ProjectService {
               const verified = newHoldEntries.find(h => h.otp_verified === true)
               if (verified) winningLeadId = verified.lead_id || null
             }
-          } catch (e) {
-            console.error('Error parsing new hold_by for winner identification:', e)
+          } catch {
+            console.error('Error parsing new hold_by for winner identification')
           }
         }
 
@@ -1438,7 +1438,9 @@ export class ProjectService {
               const verified = plotHoldEntries.find(h => h.otp_verified === true)
               if (verified) winningLeadId = verified.lead_id || null
             }
-          } catch (e) { }
+          } catch {
+            // Ignore parsing error
+          }
         }
 
         const losers = holdEntries
@@ -1473,6 +1475,8 @@ export class ProjectService {
             for (const loser of losers) {
               const leadId = loser.lead_id || loser.leadId
               const agentId = loser.agent_id || loser.agentId
+
+              if (!leadId) continue // Skip if for some reason leadId is missing
 
               try {
                 // Determine reason for loss
@@ -1516,8 +1520,8 @@ export class ProjectService {
                     organization_id: project.organization_id || user.organization_id
                   })
                 }
-              } catch (e) {
-                console.error(`Error processing loss for lead ${leadId}:`, e)
+              } catch {
+                console.error(`Error processing loss for lead ${leadId}`)
               }
             }
           }
@@ -1538,8 +1542,8 @@ export class ProjectService {
                 organization_id: project.organization_id || user.organization_id
               })
             }
-          } catch (e) {
-            console.error('Error sending success notification to winner:', e)
+          } catch {
+            console.error('Error sending success notification to winner')
           }
         }
       }
@@ -1807,7 +1811,7 @@ export class ProjectService {
   /**
    * Delete a plot
    */
-  static async deletePlot(plotId: string, user: CrmUserProfile): Promise<void> {
+  static async deletePlot(_plotId: string, _user: CrmUserProfile): Promise<void> {
     // Unit deletion is disabled
     throw new Error('Unit deletion is disabled')
   }

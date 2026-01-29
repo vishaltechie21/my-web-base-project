@@ -598,7 +598,6 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                         setCallDescriptionDetails(null)
                     }}
                     leadId={lead.id}
-                    lead={lead}
                     callDetails={callDescriptionDetails}
                 />
             )}

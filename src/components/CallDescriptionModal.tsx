@@ -11,12 +11,12 @@ interface CallDescriptionModalProps {
   onClose: () => void
   onSuccess: () => void
   leadId: string
-  lead: LeadRow
+
   callDetails?: {
     call_status: string
     duration: string | number
     recording_url: string
-    [key: string]: any
+    [key: string]: unknown
   }
 }
 
@@ -27,7 +27,6 @@ export default function CallDescriptionModal({
   onClose,
   onSuccess,
   leadId,
-  lead,
   callDetails
 }: CallDescriptionModalProps) {
   const [description, setDescription] = useState('')
@@ -206,11 +205,10 @@ export default function CallDescriptionModal({
               onChange={handleDescriptionChange}
               placeholder="Provide a detailed explanation about the call. Describe what happened, what was discussed, and any relevant context..."
               rows={6}
-              className={`w-full px-4 py-3 border-2 rounded-lg focus:ring-2 focus:ring-primary transition-all duration-200 text-sm resize-none ${
-                trimmedLength > 0 && !isDescriptionValid
-                  ? 'border-error focus:border-error'
-                  : 'border-neutral-300 focus:border-primary'
-              }`}
+              className={`w-full px-4 py-3 border-2 rounded-lg focus:ring-2 focus:ring-primary transition-all duration-200 text-sm resize-none ${trimmedLength > 0 && !isDescriptionValid
+                ? 'border-error focus:border-error'
+                : 'border-neutral-300 focus:border-primary'
+                }`}
             />
             <div className="flex justify-between items-center mt-2">
               {remainingChars > 0 ? (

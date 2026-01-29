@@ -7,8 +7,7 @@ import type {
   OnboardingStatus,
   CreateOnboardingData,
   OnboardingDashboardStats,
-  OnboardingListItem,
-  OnboardingSource
+  OnboardingListItem
 } from '../types/hrms'
 import { DocumentService } from './documentService'
 import { createEmployeeTimelineEvent } from '../utils/employeeTimelineUtils'

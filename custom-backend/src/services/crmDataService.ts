@@ -8,7 +8,7 @@ if (!supabaseUrl || !supabaseServiceKey) {
   console.warn('⚠️ Supabase credentials not found. CRM data access will be limited.');
 }
 
-const supabase = supabaseUrl && supabaseServiceKey 
+const supabase = supabaseUrl && supabaseServiceKey
   ? createClient(supabaseUrl, supabaseServiceKey)
   : null;
 
@@ -16,7 +16,7 @@ export const crmDataService = {
   /**
    * Get lead data
    */
-  getLeadData: async (leadId: string, organizationToken: string): Promise<any> => {
+  getLeadData: async (leadId: string): Promise<Record<string, any> | null> => {
     if (!supabase) {
       return null;
     }
@@ -34,7 +34,7 @@ export const crmDataService = {
       }
 
       return data;
-    } catch (error) {
+    } catch (error: unknown) { // Changed to unknown
       console.error('Error in getLeadData:', error);
       return null;
     }
@@ -46,8 +46,7 @@ export const crmDataService = {
   updateLeadDescription: async (
     leadId: string,
     summary: string,
-    requirements?: any,
-    organizationToken?: string
+    requirements?: Record<string, any>
   ): Promise<boolean> => {
     if (!supabase) {
       return false;
@@ -62,20 +61,20 @@ export const crmDataService = {
         .single();
 
       const currentDescription = currentLead?.description || '';
-      
+
       // Append new summary with timestamp
-      const timestamp = new Date().toLocaleString('en-IN', { 
+      const timestamp = new Date().toLocaleString('en-IN', {
         timeZone: 'Asia/Kolkata',
         dateStyle: 'short',
         timeStyle: 'short'
       });
-      
+
       let newDescription = currentDescription;
       if (currentDescription) {
         newDescription += '\n\n';
       }
       newDescription += `[AI Call - ${timestamp}]\n${summary}`;
-      
+
       if (requirements) {
         newDescription += `\n\nRequirements: ${JSON.stringify(requirements, null, 2)}`;
       }
@@ -101,7 +100,7 @@ export const crmDataService = {
   /**
    * Get projects data
    */
-  getProjectsData: async (organizationToken: string): Promise<any[]> => {
+  getProjectsData: async (organizationToken: string): Promise<Record<string, any>[]> => {
     if (!supabase) {
       return [];
     }
@@ -140,7 +139,7 @@ export const crmDataService = {
   /**
    * Get project information by name
    */
-  getProjectInfo: async (projectName: string, organizationToken: string): Promise<any> => {
+  getProjectInfo: async (projectName: string, organizationToken: string): Promise<Record<string, any> | null> => {
     if (!supabase) {
       return null;
     }
