@@ -127,7 +127,8 @@ export default function Activities() {
     if (searchLeadId) {
       try {
         sessionStorage.setItem("activitiesLeadId", searchLeadId);
-      } catch {}
+      } catch {
+      }
     }
   }, [searchLeadId]);
 

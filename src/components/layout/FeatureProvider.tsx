@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react'
+import { createContext, useEffect, useState } from 'react'
 import type { ReactNode } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import type { CrmUserProfile, CRMFeature } from '../../types/user'
