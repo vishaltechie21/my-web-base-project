@@ -1,11 +1,12 @@
 import { useEffect, useState, useMemo } from 'react'
 import { useProfile } from '../../../hooks/useProfile'
-import { TaskPerformanceService, type EmployeeKpi, type OrganizationKpi, type PeriodType } from '../../../services/performanceService'
+import { type EmployeeKpi, type OrganizationKpi, type PeriodType } from '../../../services/performanceService'
 import { EmployeeService } from '../../../services/employeeService'
 import { HrmsTaskService } from '../../../services/hrmsTaskService'
 import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer, Cell } from 'recharts'
 import Loader from '../../../components/Loader'
 import { startOfDay, startOfWeek, startOfMonth, isAfter } from 'date-fns'
+import { type CrmUserProfile } from '../../../types/user'
 
 export default function MyPerformance() {
   const { data: profile } = useProfile()
@@ -34,7 +35,7 @@ export default function MyPerformance() {
 
           try {
             // 1. Get Employees
-            let employees: any[] = []
+            let employees: CrmUserProfile[] = []
             if (profile.role === 'organization') {
               employees = await employeeService.getEmployeesByOrganization(organizationId)
             } else {
@@ -108,8 +109,8 @@ export default function MyPerformance() {
                 user_name: emp.name,
                 user_email: emp.email,
                 user_role: emp.role,
-                hr_manager_id: emp.hr_manager_id,
-                reporting_manager_id: emp.reporting_manager_id,
+                hr_manager_id: emp.hr_manager_id ?? null,
+                reporting_manager_id: emp.reporting_manager_id ?? null,
                 period_type: period,
                 period_value: startDate.toISOString(),
                 total_tasks: total,

@@ -275,7 +275,7 @@ export default function LeadUnitHoldCard({
                   }
                 }
                 // else legacy string - keep as is
-              } catch (e) {
+              } catch (_e) {
                 // parsing failed, keep defaults
               }
             }
