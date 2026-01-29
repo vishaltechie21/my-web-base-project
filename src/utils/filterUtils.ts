@@ -23,7 +23,7 @@ export class FilterUtils {
    * Evaluate a filter group against a lead row
    */
   private static evaluateFilterGroup(row: LeadRow, filterGroup: FilterGroup): boolean {
-    const results = filterGroup.conditions.map(condition => 
+    const results = filterGroup.conditions.map(condition =>
       this.evaluateCondition(row, condition)
     )
 
@@ -151,78 +151,78 @@ export class FilterUtils {
   private static isThisWeek(date: Date): boolean {
     const now = new Date()
     const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone
-    
+
     // Get start of current week in user's timezone
     const startOfWeek = this.getStartOfWeekInTimezone(now, userTimezone)
     const endOfWeek = this.getEndOfWeekInTimezone(now, userTimezone)
-    
+
     // Convert the date to user's timezone for comparison
     const dateInUserTz = this.convertToUserTimezone(date, userTimezone)
-    
+
     return dateInUserTz >= startOfWeek && dateInUserTz <= endOfWeek
   }
 
   private static isLastWeek(date: Date): boolean {
     const now = new Date()
     const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone
-    
+
     // Get last week boundaries in user's timezone
     const lastWeekStart = this.getStartOfWeekInTimezone(now, userTimezone)
     lastWeekStart.setDate(lastWeekStart.getDate() - 7)
-    
+
     const lastWeekEnd = this.getEndOfWeekInTimezone(now, userTimezone)
     lastWeekEnd.setDate(lastWeekEnd.getDate() - 7)
-    
+
     // Convert the date to user's timezone for comparison
     const dateInUserTz = this.convertToUserTimezone(date, userTimezone)
-    
+
     return dateInUserTz >= lastWeekStart && dateInUserTz <= lastWeekEnd
   }
 
   private static isThisMonth(date: Date): boolean {
     const now = new Date()
     const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone
-    
+
     // Get current month boundaries in user's timezone
     const nowInUserTz = this.convertToUserTimezone(now, userTimezone)
     const dateInUserTz = this.convertToUserTimezone(date, userTimezone)
-    
-    return dateInUserTz.getMonth() === nowInUserTz.getMonth() && 
-           dateInUserTz.getFullYear() === nowInUserTz.getFullYear()
+
+    return dateInUserTz.getMonth() === nowInUserTz.getMonth() &&
+      dateInUserTz.getFullYear() === nowInUserTz.getFullYear()
   }
 
   private static isLastMonth(date: Date): boolean {
     const now = new Date()
     const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone
-    
+
     // Get last month boundaries in user's timezone
     const nowInUserTz = this.convertToUserTimezone(now, userTimezone)
     const lastMonth = new Date(nowInUserTz.getFullYear(), nowInUserTz.getMonth() - 1)
     const dateInUserTz = this.convertToUserTimezone(date, userTimezone)
-    
-    return dateInUserTz.getMonth() === lastMonth.getMonth() && 
-           dateInUserTz.getFullYear() === lastMonth.getFullYear()
+
+    return dateInUserTz.getMonth() === lastMonth.getMonth() &&
+      dateInUserTz.getFullYear() === lastMonth.getFullYear()
   }
 
   private static isThisYear(date: Date): boolean {
     const now = new Date()
     const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone
-    
+
     // Compare years in user's timezone
     const nowInUserTz = this.convertToUserTimezone(now, userTimezone)
     const dateInUserTz = this.convertToUserTimezone(date, userTimezone)
-    
+
     return dateInUserTz.getFullYear() === nowInUserTz.getFullYear()
   }
 
   private static isLastYear(date: Date): boolean {
     const now = new Date()
     const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone
-    
+
     // Compare years in user's timezone
     const nowInUserTz = this.convertToUserTimezone(now, userTimezone)
     const dateInUserTz = this.convertToUserTimezone(date, userTimezone)
-    
+
     return dateInUserTz.getFullYear() === nowInUserTz.getFullYear() - 1
   }
 
@@ -231,7 +231,7 @@ export class FilterUtils {
    */
   private static getDateStringInUserTimezone(date: Date): string {
     const userTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone
-    return new Intl.DateTimeFormat('en-CA', { 
+    return new Intl.DateTimeFormat('en-CA', {
       timeZone: userTimezone,
       year: 'numeric',
       month: '2-digit',
@@ -338,12 +338,12 @@ export class FilterUtils {
    * Export filtered data
    */
   static async exportFilteredData(
-    rows: LeadRow[], 
-    filterGroup: FilterGroup, 
+    rows: LeadRow[],
+    filterGroup: FilterGroup,
     format: 'csv' | 'excel' | 'json' = 'csv'
   ): Promise<void> {
     const filteredRows = this.applyFilters(rows, filterGroup)
-    
+
     if (format === 'csv') {
       this.exportToCSV(filteredRows)
     } else if (format === 'json') {
@@ -402,7 +402,7 @@ export class FilterUtils {
     // Process data rows
     const processedRows = rows.map(row => {
       const processedRow: Record<string, string> = {}
-      
+
       headerMapping.forEach(mapping => {
         const { csvHeader, dbField } = mapping
         let value: string = ''
@@ -421,7 +421,7 @@ export class FilterUtils {
         } else {
           // Handle regular fields
           const rawValue = (row as Record<string, unknown>)[dbField]
-          
+
           if (rawValue === null || rawValue === undefined) {
             value = ''
           } else if (dbField.includes('_at') || dbField.includes('date') || dbField.includes('time')) {
@@ -444,7 +444,7 @@ export class FilterUtils {
             } else {
               value = String(rawValue)
             }
-            
+
             // For CSV export, prefix with ' to force Excel to treat as text
             // This prevents Excel from converting back to scientific notation
             if (value && value !== '') {
@@ -471,7 +471,7 @@ export class FilterUtils {
     // Create CSV content
     const csvContent = [
       headers.join(','),
-      ...processedRows.map(row => 
+      ...processedRows.map(row =>
         headers.map(header => {
           const value = row[header] || ''
           // Escape quotes and wrap in quotes
@@ -513,11 +513,11 @@ export class FilterUtils {
     // Prepare data for Excel export
     const excelData = rows.map(row => {
       const processedRow: Record<string, string | number> = {}
-      
+
       // Map database fields to user-friendly column names
       Object.keys(row).forEach(key => {
         const value = (row as Record<string, unknown>)[key]
-        
+
         // Handle null/undefined values
         if (value === null || value === undefined) {
           processedRow[key] = ''
@@ -565,7 +565,7 @@ export class FilterUtils {
           processedRow[key] = value as string | number
         }
       })
-      
+
       return processedRow
     })
 
@@ -606,10 +606,10 @@ export class FilterUtils {
 
     // Generate Excel file and trigger download
     const excelBuffer = XLSX.write(workbook, { bookType: 'xlsx', type: 'array' })
-    const blob = new Blob([excelBuffer], { 
-      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' 
+    const blob = new Blob([excelBuffer], {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'
     })
-    
+
     const url = window.URL.createObjectURL(blob)
     const link = document.createElement('a')
     link.href = url
@@ -633,7 +633,7 @@ export class FilterUtils {
   static parseFilterURL(): FilterGroup | null {
     const params = new URLSearchParams(window.location.search)
     const filtersParam = params.get('filters')
-    
+
     if (filtersParam) {
       try {
         return JSON.parse(filtersParam)
@@ -642,7 +642,7 @@ export class FilterUtils {
         return null
       }
     }
-    
+
     return null
   }
 

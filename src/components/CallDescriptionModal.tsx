@@ -11,11 +11,12 @@ interface CallDescriptionModalProps {
   onClose: () => void
   onSuccess: () => void
   leadId: string
-  lead: LeadRow
+
   callDetails?: {
     call_status: string
     duration: string | number
     recording_url: string
+
     [key: string]: string | number | undefined | null
   }
 }

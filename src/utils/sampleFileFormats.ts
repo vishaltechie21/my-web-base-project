@@ -100,7 +100,7 @@ export function loadSampleFileFormats(): SampleFileData[] {
         return parsed
       }
     }
-    
+
     // Try to migrate legacy format
     return migrateLegacyFormat()
   } catch {
@@ -129,7 +129,7 @@ export function createSampleFileFormat(
   columns: string[]
 ): SampleFileData {
   const headers = columns.map(col => COLUMN_DEFINITIONS[col] || col)
-  
+
   return {
     id: generateId(),
     name: name.trim(),
@@ -147,20 +147,20 @@ export function addSampleFileFormat(
   columns: string[]
 ): SampleFileData {
   const formats = loadSampleFileFormats()
-  
+
   // Check for duplicate name (case-insensitive)
   const duplicate = formats.find(
     f => f.name.toLowerCase() === name.trim().toLowerCase()
   )
-  
+
   if (duplicate) {
     throw new Error('A custom sample file with this name already exists')
   }
-  
+
   const newFormat = createSampleFileFormat(name, columns)
   formats.push(newFormat)
   saveSampleFileFormats(formats)
-  
+
   return newFormat
 }
 
@@ -179,7 +179,7 @@ export function deleteSampleFileFormat(id: string): void {
 export function isFormatNameUnique(name: string, excludeId?: string): boolean {
   const formats = loadSampleFileFormats()
   const trimmedName = name.trim().toLowerCase()
-  
+
   return !formats.some(
     f => f.name.toLowerCase() === trimmedName && f.id !== excludeId
   )
@@ -193,21 +193,21 @@ export function validateFormatName(name: string): {
   error?: string
 } {
   const trimmed = name.trim()
-  
+
   if (!trimmed) {
     return {
       isValid: false,
       error: 'File name is required'
     }
   }
-  
+
   if (trimmed.length > 30) {
     return {
       isValid: false,
       error: 'File name must be 30 characters or fewer'
     }
   }
-  
+
   // Check if at least one alphabet character exists
   const hasAlphabet = /[a-zA-Z]/.test(trimmed)
   if (!hasAlphabet) {
@@ -216,14 +216,14 @@ export function validateFormatName(name: string): {
       error: 'File name must contain at least one alphabet character'
     }
   }
-  
+
   if (!isFormatNameUnique(trimmed)) {
     return {
       isValid: false,
       error: 'A custom sample file with this name already exists'
     }
   }
-  
+
   return { isValid: true }
 }
 

@@ -26,9 +26,9 @@ export const PLOT_STATUS_COLORS: Record<string, { bg: string; text: string; bord
     border: 'border-info'
   },
   resell: {
-    bg: 'bg-info',
+    bg: 'bg-resell',
     text: 'text-white',
-    border: 'border-info'
+    border: 'border-resell'
   }
 }
 
@@ -38,7 +38,7 @@ export const STATUS_COLOR_TOKENS: Record<string, string> = {
   hold: 'var(--color-warning)',
   strong_hold: 'var(--color-chart-purple)',
   registry: 'var(--color-info)',
-  resell: 'var(--color-info)',
+  resell: 'var(--color-resell)',
   empty: 'var(--color-gray-200)'
 }
 

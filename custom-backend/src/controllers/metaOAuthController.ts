@@ -7,8 +7,8 @@ import { supabase } from '../config/database.js';
 ============================ */
 
 const API_VERSION = 'v20.0';
-const CLIENT_ID = process.env.VITE_META_ADS_CLIENT_ID || process.env.META_ADS_CLIENT_ID || '703002289277536';
-const CLIENT_SECRET = process.env.VITE_META_ADS_CLIENT_SECRET || process.env.META_ADS_CLIENT_SECRET || '6e55fc6550814abc3974d10ce9d3ecaa';
+const CLIENT_ID = process.env.VITE_META_ADS_CLIENT_ID || process.env.META_ADS_CLIENT_ID || '1609098250515624';
+const CLIENT_SECRET = process.env.VITE_META_ADS_CLIENT_SECRET || process.env.META_ADS_CLIENT_SECRET || 'a92bf4662d31649f1e52454addcde99a';
 const FRONTEND_URL = process.env.VITE_APP_URL || process.env.FRONTEND_URL || 'https://crm.maxpinetechnology.com';
 
 interface MetaTokenResponse {

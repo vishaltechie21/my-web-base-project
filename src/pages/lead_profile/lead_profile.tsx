@@ -1370,7 +1370,7 @@ export default function LeadProfile() {
         }
     }, [isEditing, unsavedChanges])
 
-    // Clicks outside individual editing fields
+    // Handle clicks outside individual editing fields
     useEffect(() => {
         // Only intercept if we have editing fields with unsaved changes
         const editingFieldsArray = Array.from(editingFields)
@@ -2068,494 +2068,428 @@ export default function LeadProfile() {
 
         // Validate website/web_page URLs
         if (formData.website?.trim()) {
-            const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)*\/?$/
+            const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([\/\w .-]*)\/?$/
             if (!urlPattern.test(formData.website.trim()) && !formData.website.trim().startsWith('www.')) {
                 additionalErrors.push('Website must be a valid URL (e.g., example.com or https://example.com)')
             }
         }
 
         if (formData.web_page?.trim()) {
-            const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)*\/?$/
+            const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([\/\w .-]*)\/?$/
             if (!urlPattern.test(formData.web_page.trim()) && !formData.web_page.trim().startsWith('www.')) {
                 additionalErrors.push('Web page must be a valid URL (e.g., example.com or https://example.com)')
             }
         }
 
         // Validate Twitter handle
-        if (formData.twitter?.trim()) {
-            const twitterPattern = /^@?[A-Za-z0-9_]{1,15}$/
-            if (!twitterPattern.test(formData.twitter.trim())) {
-                additionalErrors.push('Twitter handle must be 1-15 characters (letters, numbers, or underscore). Optional @ prefix.')
-            }
-        }
-
-        const validationErrors = collectLeadValidationErrors(formData)
-        const allErrors = [...validationErrors, ...additionalErrors]
-
-        if (allErrors.length > 0) {
-            await Swal.fire({
-                title: 'Invalid Input',
-                html: `<ul class="text-left space-y-1">${allErrors.map(error => `<li>${error}</li>`).join('')}</ul>`,
-                icon: 'warning',
-                confirmButtonText: 'OK',
-                confirmButtonColor: '#6366f1'
-            })
-            return
-        }
-
-        try {
-            const oldData = { ...lead }
-
-            // Normalize WhatsApp and mobile numbers to ensure consistent +91 prefix format
-            const whatsappDigits = extractWhatsappDigits(formData.skype_id ?? '')
-            const normalizedWhatsapp = buildWhatsappValue(whatsappDigits)  // returns string | null
-
-            const mobileDigits = extractWhatsappDigits(formData.mobile ?? '')
-            const normalizedMobile = buildWhatsappValue(mobileDigits)  // returns string | null
-
-            const { data, error } = await supabase  // Add data to destructuring
-                .from('leads')
-                .update({
-                    // ...existing fields...
-                    message: formData.message,  // Add this line
-                    salutation: formData.salutation,
-                    first_name: formData.first_name,
-                    last_name: formData.last_name,
-                    full_name: formData.full_name,
-                    company: formData.company,
-                    email: formData.email,
-                    phone: lead.phone, // Phone field is non-editable, preserve original value
-                    status: formData.status,
-                    industry: formData.industry,
-                    title: formData.title,
-                    secondary_email: formData.secondary_email,
-                    mobile: normalizedMobile,
-                    date_of_birth: formData.date_of_birth,
-                    fax: formData.fax,
-                    website: formData.website,
-                    web_page: formData.web_page,
-                    street: formData.street,
-                    city: formData.city,
-                    state: formData.state,
-                    postal_code: formData.postal_code,
-                    country: formData.country,
-                    twitter: formData.twitter,
-                    skype_id: normalizedWhatsapp,
-                    email_opt_out: formData.email_opt_out,
-                    priority: formData.priority,
-                    currency: formData.currency,
-                    private: formData.private,
-                    description: formData.description,
-                    date: formData.date,
-                    time: formData.time,
-                    project_interested: formData.project_interested,
-                    number_of_visitor: formData.number_of_visitor,
-                })
-                .eq('id', lead.id)
-                .select()  // Add select() to return updated data
-
-            if (error) throw error
-
-            // Update local state with returned data
-            if (data && data[0]) {
-                setLead(data[0])
-                setFormData(data[0])
-                // Reset original form data after successful save
-                setOriginalFormData(data[0])
-            }
-            // Clear form errors on successful save
-            setFormErrors({})
-            setIsEditing(false)
-            // Clear form context to enable navbar immediately
-            setIsFormActive(false)
-            setFormType(null)
-            setHasUserInteracted(false)
-
-            // Create timeline event for the update (exclude phone from changes as it's non-editable)
-            const newDataWithoutPhone = { ...formData, phone: lead.phone }
-            await createLeadUpdateTimelineEvent(lead.id, oldData, newDataWithoutPhone)
-
-            await Swal.fire({
-                title: 'Success!',
-                text: 'Lead updated successfully',
-                icon: 'success',
-                timer: 2000,
-                showConfirmButton: false
-            })
-        } catch (error) {
-            console.error('Error updating lead:', error)
-            await Swal.fire({
-                title: 'Error!',
-                text: 'Failed to update lead. Please try again.',
-                icon: 'error'
-            })
+    if (formData.twitter?.trim()) {
+        const twitterPattern = /^@?[A-Za-z0-9_]{1,15}$/
+        if (!twitterPattern.test(formData.twitter.trim())) {
+            additionalErrors.push('Twitter handle must be 1-15 characters (letters, numbers, or underscore). Optional @ prefix.')
         }
     }
 
-    // Update function refs when they're defined (runs on every render to keep refs up to date)
-    useEffect(() => {
-        handleSaveLeadRef.current = handleSaveLead
-        handleCancelEditRef.current = handleCancelEdit
-    })
+    const validationErrors = collectLeadValidationErrors(formData)
+    const allErrors = [...validationErrors, ...additionalErrors]
 
-    // Helper function to render editable field
-    const renderEditableField = (label: string, value: string | null | undefined, fieldName: keyof LeadRow, type: 'text' | 'email' | 'tel' | 'date' = 'text') => {
-        // Individual field edit buttons are always enabled (not disabled for closed deals)
-        // Phone field is always non-editable
-        if (fieldName === 'phone') {
+    if (allErrors.length > 0) {
+        await Swal.fire({
+            title: 'Invalid Input',
+            html: `<ul class="text-left space-y-1">${allErrors.map(error => `<li>${error}</li>`).join('')}</ul>`,
+            icon: 'warning',
+            confirmButtonText: 'OK',
+            confirmButtonColor: '#6366f1'
+        })
+        return
+    }
+
+    try {
+        const oldData = { ...lead }
+
+        // Normalize WhatsApp and mobile numbers to ensure consistent +91 prefix format
+        const whatsappDigits = extractWhatsappDigits(formData.skype_id ?? '')
+        const normalizedWhatsapp = buildWhatsappValue(whatsappDigits)  // returns string | null
+
+        const mobileDigits = extractWhatsappDigits(formData.mobile ?? '')
+        const normalizedMobile = buildWhatsappValue(mobileDigits)  // returns string | null
+
+        const { data, error } = await supabase  // Add data to destructuring
+            .from('leads')
+            .update({
+                // ...existing fields...
+                message: formData.message,  // Add this line
+                salutation: formData.salutation,
+                first_name: formData.first_name,
+                last_name: formData.last_name,
+                full_name: formData.full_name,
+                company: formData.company,
+                email: formData.email,
+                phone: lead.phone, // Phone field is non-editable, preserve original value
+                status: formData.status,
+                industry: formData.industry,
+                title: formData.title,
+                secondary_email: formData.secondary_email,
+                mobile: normalizedMobile,
+                date_of_birth: formData.date_of_birth,
+                fax: formData.fax,
+                website: formData.website,
+                web_page: formData.web_page,
+                street: formData.street,
+                city: formData.city,
+                state: formData.state,
+                postal_code: formData.postal_code,
+                country: formData.country,
+                twitter: formData.twitter,
+                skype_id: normalizedWhatsapp,
+                email_opt_out: formData.email_opt_out,
+                priority: formData.priority,
+                currency: formData.currency,
+                private: formData.private,
+                description: formData.description,
+                date: formData.date,
+                time: formData.time,
+                project_interested: formData.project_interested,
+                number_of_visitor: formData.number_of_visitor,
+            })
+            .eq('id', lead.id)
+            .select()  // Add select() to return updated data
+
+        if (error) throw error
+
+        // Update local state with returned data
+        if (data && data[0]) {
+            setLead(data[0])
+            setFormData(data[0])
+            // Reset original form data after successful save
+            setOriginalFormData(data[0])
+        }
+        // Clear form errors on successful save
+        setFormErrors({})
+        setIsEditing(false)
+        // Clear form context to enable navbar immediately
+        setIsFormActive(false)
+        setFormType(null)
+        setHasUserInteracted(false)
+
+        // Create timeline event for the update (exclude phone from changes as it's non-editable)
+        const newDataWithoutPhone = { ...formData, phone: lead.phone }
+        await createLeadUpdateTimelineEvent(lead.id, oldData, newDataWithoutPhone)
+
+        await Swal.fire({
+            title: 'Success!',
+            text: 'Lead updated successfully',
+            icon: 'success',
+            timer: 2000,
+            showConfirmButton: false
+        })
+    } catch (error) {
+        console.error('Error updating lead:', error)
+        await Swal.fire({
+            title: 'Error!',
+            text: 'Failed to update lead. Please try again.',
+            icon: 'error'
+        })
+    }
+}
+
+// Update function refs when they're defined (runs on every render to keep refs up to date)
+useEffect(() => {
+    handleSaveLeadRef.current = handleSaveLead
+    handleCancelEditRef.current = handleCancelEdit
+})
+
+// Helper function to render editable field
+const renderEditableField = (label: string, value: string | null | undefined, fieldName: keyof LeadRow, type: 'text' | 'email' | 'tel' | 'date' = 'text') => {
+    // Individual field edit buttons are always enabled (not disabled for closed deals)
+    // Phone field is always non-editable
+    if (fieldName === 'phone') {
+        return (
+            <div>
+                <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
+                <p className="text-neutral-900">{value ?? '-'}</p>
+            </div>
+        )
+    }
+
+    const isAlphaField = ALPHA_ONLY_FIELDS.has(fieldName)
+    const isPostalField = fieldName === 'postal_code'
+    const isStreetField = fieldName === 'street'
+    const isFaxField = fieldName === 'fax'
+
+    const FIELD_MAX_LENGTH: Partial<Record<keyof LeadRow, number>> = {
+        first_name: MAX_NAME_LENGTH,
+        last_name: MAX_NAME_LENGTH,
+        title: MAX_TITLE_LENGTH,
+        company: MAX_COMPANY_LENGTH,
+        email: MAX_EMAIL_LENGTH,
+        secondary_email: MAX_EMAIL_LENGTH,
+        street: MAX_ADDRESS_LENGTH,
+        city: MAX_GENERAL_TEXT_LENGTH,
+        state: MAX_GENERAL_TEXT_LENGTH,
+        country: MAX_GENERAL_TEXT_LENGTH,
+        website: MAX_GENERAL_TEXT_LENGTH,
+        web_page: MAX_GENERAL_TEXT_LENGTH,
+        twitter: 15,
+        postal_code: 6
+    }
+
+    const getSanitizedValue = (inputValue: string) => {
+        if (isAlphaField) {
+            return sanitizeAlphaInput(inputValue)
+        }
+        if (isPostalField) {
+            return sanitizePostalInput(inputValue)
+        }
+        if (isStreetField) {
+            return sanitizeAlphaNumericInput(inputValue)
+        }
+        if (isFaxField) {
+            return sanitizeFaxInput(inputValue)
+        }
+        if (fieldName === 'title') {
+            return sanitizeTitleInput(inputValue)
+        }
+        return inputValue
+    }
+
+    const validateField = (fieldName: keyof LeadRow, value: string): string | null => {
+        const trimmedValue = value.trim()
+
+        // Validate on blur/change for real-time feedback
+        if (fieldName === 'postal_code' && trimmedValue) {
+            if (!POSTAL_CODE_REGEX.test(trimmedValue)) {
+                return 'Postal Code must be exactly 6 digits'
+            }
+        }
+
+        if (ALPHA_ONLY_FIELDS.has(fieldName) && trimmedValue) {
+            if (!LETTERS_ONLY_REGEX.test(trimmedValue)) {
+                return `${FIELD_LABELS[fieldName as string] || 'Field'} must contain only letters`
+            }
+        }
+
+        if ((fieldName === 'email' || fieldName === 'secondary_email') && trimmedValue) {
+            if (!EMAIL_REGEX.test(trimmedValue)) {
+                return `${FIELD_LABELS[fieldName as string] || 'Email'} must be a valid email address`
+            }
+        }
+
+        // Validate street address - must include alphabetic characters
+        if (fieldName === 'street' && trimmedValue) {
+            if (!/[A-Za-z]/.test(trimmedValue)) {
+                return 'Street address must include alphabetic characters'
+            }
+        }
+
+        // Validate date of birth - cannot be in the future
+        if (fieldName === 'date_of_birth' && trimmedValue) {
+            const selectedDate = new Date(trimmedValue)
+            const today = new Date()
+            today.setHours(23, 59, 59, 999) // Set to end of today
+            if (selectedDate > today) {
+                return 'Date of birth cannot be in the future'
+            }
+        }
+
+        // Validate phone - must be valid format (10-13 digits, or 12 digits if starts with +91)
+        if (fieldName === 'phone' && trimmedValue) {
+            const phoneDigits = trimmedValue.replace(/\D/g, '')
+            if (trimmedValue.startsWith('+91')) {
+                if (phoneDigits.length !== 12) {
+                    return 'Phone number must be exactly 10 digits after +91 (e.g., +919876543210)'
+                }
+            } else if (phoneDigits.length < 10 || phoneDigits.length > 13) {
+                return 'Phone number must be between 10 and 13 digits'
+            }
+        }
+
+        // Validate mobile - if provided, must be exactly 10 digits after +91
+        if (fieldName === 'mobile' && trimmedValue) {
+            const mobileDigits = extractWhatsappDigits(trimmedValue)
+            if (mobileDigits.length > 0 && mobileDigits.length !== 10) {
+                return 'Mobile number must be exactly 10 digits'
+            }
+        }
+
+        // Validate website/web_page - should be valid URL format if provided
+        if ((fieldName === 'website' || fieldName === 'web_page') && trimmedValue) {
+            try {
+                // Allow URLs with or without protocol
+                const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([\/\w .-]*)\/?$/
+                if (!urlPattern.test(trimmedValue) && !trimmedValue.startsWith('www.')) {
+                    return 'Please enter a valid URL (e.g., example.com or https://example.com)'
+                }
+            } catch {
+                return 'Please enter a valid URL'
+            }
+        }
+
+        // Validate Twitter handle - should start with @ or be valid format
+        if (fieldName === 'twitter' && trimmedValue) {
+            const twitterPattern = /^@?[A-Za-z0-9_]{1,15}$/
+            if (!twitterPattern.test(trimmedValue)) {
+                return 'Twitter handle must be 1-15 characters (letters, numbers, or underscore). Optional @ prefix.'
+            }
+        }
+
+        return null
+    }
+
+    // Global edit mode - show input field
+    if (isEditing) {
+        if (fieldName === 'skype_id' || fieldName === 'mobile') {
+            const currentValue = (formData[fieldName] !== undefined ? formData[fieldName] : lead?.[fieldName]) as string | null | undefined
+            const digits = extractWhatsappDigits(currentValue)
+
             return (
                 <div>
                     <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
-                    <p className="text-neutral-900">{value ?? '-'}</p>
-                </div>
-            )
-        }
-
-        const isAlphaField = ALPHA_ONLY_FIELDS.has(fieldName)
-        const isPostalField = fieldName === 'postal_code'
-        const isStreetField = fieldName === 'street'
-        const isFaxField = fieldName === 'fax'
-
-        const FIELD_MAX_LENGTH: Partial<Record<keyof LeadRow, number>> = {
-            first_name: MAX_NAME_LENGTH,
-            last_name: MAX_NAME_LENGTH,
-            title: MAX_TITLE_LENGTH,
-            company: MAX_COMPANY_LENGTH,
-            email: MAX_EMAIL_LENGTH,
-            secondary_email: MAX_EMAIL_LENGTH,
-            street: MAX_ADDRESS_LENGTH,
-            city: MAX_GENERAL_TEXT_LENGTH,
-            state: MAX_GENERAL_TEXT_LENGTH,
-            country: MAX_GENERAL_TEXT_LENGTH,
-            website: MAX_GENERAL_TEXT_LENGTH,
-            web_page: MAX_GENERAL_TEXT_LENGTH,
-            twitter: 15,
-            postal_code: 6
-        }
-
-        const getSanitizedValue = (inputValue: string) => {
-            if (isAlphaField) {
-                return sanitizeAlphaInput(inputValue)
-            }
-            if (isPostalField) {
-                return sanitizePostalInput(inputValue)
-            }
-            if (isStreetField) {
-                return sanitizeAlphaNumericInput(inputValue)
-            }
-            if (isFaxField) {
-                return sanitizeFaxInput(inputValue)
-            }
-            if (fieldName === 'title') {
-                return sanitizeTitleInput(inputValue)
-            }
-            return inputValue
-        }
-
-        const validateField = (fieldName: keyof LeadRow, value: string): string | null => {
-            const trimmedValue = value.trim()
-
-            // Validate on blur/change for real-time feedback
-            if (fieldName === 'postal_code' && trimmedValue) {
-                if (!POSTAL_CODE_REGEX.test(trimmedValue)) {
-                    return 'Postal Code must be exactly 6 digits'
-                }
-            }
-
-            if (ALPHA_ONLY_FIELDS.has(fieldName) && trimmedValue) {
-                if (!LETTERS_ONLY_REGEX.test(trimmedValue)) {
-                    return `${FIELD_LABELS[fieldName as string] || 'Field'} must contain only letters`
-                }
-            }
-
-            if ((fieldName === 'email' || fieldName === 'secondary_email') && trimmedValue) {
-                if (!EMAIL_REGEX.test(trimmedValue)) {
-                    return `${FIELD_LABELS[fieldName as string] || 'Email'} must be a valid email address`
-                }
-            }
-
-            // Validate street address - must include alphabetic characters
-            if (fieldName === 'street' && trimmedValue) {
-                if (!/[A-Za-z]/.test(trimmedValue)) {
-                    return 'Street address must include alphabetic characters'
-                }
-            }
-
-            // Validate date of birth - cannot be in the future
-            if (fieldName === 'date_of_birth' && trimmedValue) {
-                const selectedDate = new Date(trimmedValue)
-                const today = new Date()
-                today.setHours(23, 59, 59, 999) // Set to end of today
-                if (selectedDate > today) {
-                    return 'Date of birth cannot be in the future'
-                }
-            }
-
-            // Validate phone - must be valid format (10-13 digits, or 12 digits if starts with +91)
-            if (fieldName === 'phone' && trimmedValue) {
-                const phoneDigits = trimmedValue.replace(/\D/g, '')
-                if (trimmedValue.startsWith('+91')) {
-                    if (phoneDigits.length !== 12) {
-                        return 'Phone number must be exactly 10 digits after +91 (e.g., +919876543210)'
-                    }
-                } else if (phoneDigits.length < 10 || phoneDigits.length > 13) {
-                    return 'Phone number must be between 10 and 13 digits'
-                }
-            }
-
-            // Validate mobile - if provided, must be exactly 10 digits after +91
-            if (fieldName === 'mobile' && trimmedValue) {
-                const mobileDigits = extractWhatsappDigits(trimmedValue)
-                if (mobileDigits.length > 0 && mobileDigits.length !== 10) {
-                    return 'Mobile number must be exactly 10 digits'
-                }
-            }
-
-            // Validate website/web_page - should be valid URL format if provided
-            if ((fieldName === 'website' || fieldName === 'web_page') && trimmedValue) {
-                try {
-                    // Allow URLs with or without protocol
-                    const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)*\/?$/
-                    if (!urlPattern.test(trimmedValue) && !trimmedValue.startsWith('www.')) {
-                        return 'Please enter a valid URL (e.g., example.com or https://example.com)'
-                    }
-                } catch {
-                    return 'Please enter a valid URL'
-                }
-            }
-
-            // Validate Twitter handle - should start with @ or be valid format
-            if (fieldName === 'twitter' && trimmedValue) {
-                const twitterPattern = /^@?[A-Za-z0-9_]{1,15}$/
-                if (!twitterPattern.test(trimmedValue)) {
-                    return 'Twitter handle must be 1-15 characters (letters, numbers, or underscore). Optional @ prefix.'
-                }
-            }
-
-            return null
-        }
-
-        // Global edit mode - show input field
-        if (isEditing) {
-            if (fieldName === 'skype_id' || fieldName === 'mobile') {
-                const currentValue = (formData[fieldName] !== undefined ? formData[fieldName] : lead?.[fieldName]) as string | null | undefined
-                const digits = extractWhatsappDigits(currentValue)
-
-                return (
-                    <div>
-                        <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
-                        <div className="flex rounded-lg shadow-sm">
-                            <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
-                                +91
-                            </span>
-                            <input
-                                type="tel"
-                                value={digits}
-                                onChange={(e) => {
-                                    const nextDigits = sanitizeWhatsappInputDigits(e.target.value)
-                                    setFormData(prev => ({
-                                        ...prev,
-                                        [fieldName]: buildWhatsappValue(nextDigits)
-                                    }))
-                                    if (formErrors[fieldName]) {
-                                        setFormErrors(prev => {
-                                            const newErrors = { ...prev }
-                                            delete newErrors[fieldName]
-                                            return newErrors
-                                        })
-                                    }
-                                }}
-                                onBlur={(e) => {
-                                    const error = validateField(fieldName, buildWhatsappValue(extractWhatsappDigits(e.target.value)) || '')
-                                    if (error) {
-                                        setFormErrors(prev => ({ ...prev, [fieldName]: error }))
-                                    } else {
-                                        setFormErrors(prev => {
-                                            const newErrors = { ...prev }
-                                            delete newErrors[fieldName]
-                                            return newErrors
-                                        })
-                                    }
-                                }}
-                                maxLength={10}
-                                placeholder="9876543210"
-                                title={digits}
-                                className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${formErrors[fieldName]
-                                    ? 'border-error focus:ring-error focus:border-error'
-                                    : 'border-neutral-300'
-                                    }`}
-                                aria-invalid={!!formErrors[fieldName]}
-                                aria-describedby={formErrors[fieldName] ? `${fieldName}-error` : undefined}
-                            />
-                        </div>
-                        {formErrors[fieldName] && (
-                            <p id={`${fieldName}-error`} className="mt-1 text-xs text-error" role="alert">
-                                {formErrors[fieldName]}
-                            </p>
-                        )}
-                        {!formErrors[fieldName] && (
-                            <p className="mt-1 text-xs text-neutral-500">Enter up to 10 digits.</p>
-                        )}
+                    <div className="flex rounded-lg shadow-sm">
+                        <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
+                            +91
+                        </span>
+                        <input
+                            type="tel"
+                            value={digits}
+                            onChange={(e) => {
+                                const nextDigits = sanitizeWhatsappInputDigits(e.target.value)
+                                setFormData(prev => ({
+                                    ...prev,
+                                    [fieldName]: buildWhatsappValue(nextDigits)
+                                }))
+                                if (formErrors[fieldName]) {
+                                    setFormErrors(prev => {
+                                        const newErrors = { ...prev }
+                                        delete newErrors[fieldName]
+                                        return newErrors
+                                    })
+                                }
+                            }}
+                            onBlur={(e) => {
+                                const error = validateField(fieldName, buildWhatsappValue(extractWhatsappDigits(e.target.value)) || '')
+                                if (error) {
+                                    setFormErrors(prev => ({ ...prev, [fieldName]: error }))
+                                } else {
+                                    setFormErrors(prev => {
+                                        const newErrors = { ...prev }
+                                        delete newErrors[fieldName]
+                                        return newErrors
+                                    })
+                                }
+                            }}
+                            maxLength={10}
+                            placeholder="9876543210"
+                            title={digits}
+                            className={`flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${formErrors[fieldName]
+                                ? 'border-error focus:ring-error focus:border-error'
+                                : 'border-neutral-300'
+                                }`}
+                            aria-invalid={!!formErrors[fieldName]}
+                            aria-describedby={formErrors[fieldName] ? `${fieldName}-error` : undefined}
+                        />
                     </div>
-                )
-            }
-            const fieldError = formErrors[fieldName]
-            const hasError = !!fieldError
-
-            return (
-                <div>
-                    <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
-                    <input
-                        type={isPostalField ? 'text' : type}
-                        value={(formData[fieldName] as string) || ''}
-                        onChange={(e) => {
-                            let val = getSanitizedValue(e.target.value)
-                            const max = isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)
-                            val = val.slice(0, max)
-                            setFormData(prev => ({ ...prev, [fieldName]: val }))
-                            const fieldTypeMap: Partial<Record<keyof LeadRow, 'email' | 'phone' | 'company' | 'address' | 'text' | 'title'>> = {
-                                email: 'email', secondary_email: 'email', company: 'company', street: 'address', city: 'text', state: 'text', country: 'text', title: 'title', website: 'text', web_page: 'text', twitter: 'text'
-                            }
-                            const typeKey = fieldTypeMap[fieldName] || 'text'
-                            const limitMsg = validateInputLength(val, typeKey)
-                            if (limitMsg) {
-                                setFormErrors(prev => ({ ...prev, [fieldName]: limitMsg }))
-                                return
-                            }
-                            const otherError = validateField(fieldName, val)
-                            if (otherError) {
-                                setFormErrors(prev => ({ ...prev, [fieldName]: otherError }))
-                            } else {
-                                setFormErrors(prev => { const ne = { ...prev }; delete ne[fieldName]; return ne })
-                            }
-                        }}
-                        onBlur={(e) => {
-                            const error = validateField(fieldName, e.target.value)
-                            if (error) {
-                                setFormErrors(prev => ({ ...prev, [fieldName]: error }))
-                            } else {
-                                setFormErrors(prev => { const ne = { ...prev }; delete ne[fieldName]; return ne })
-                            }
-                        }}
-                        title={(formData[fieldName] as string) || ''}
-                        className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${hasError
-                            ? 'border-error focus:ring-error focus:border-error'
-                            : 'border-neutral-300'
-                            }`}
-                        maxLength={isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)}
-                        inputMode={isPostalField ? 'numeric' : undefined}
-                        aria-invalid={hasError}
-                        aria-describedby={hasError ? `${fieldName}-error` : undefined}
-                    />
-                    {hasError && (
+                    {formErrors[fieldName] && (
                         <p id={`${fieldName}-error`} className="mt-1 text-xs text-error" role="alert">
-                            {fieldError}
+                            {formErrors[fieldName]}
                         </p>
                     )}
-                    {isPostalField && !hasError && (
-                        <p className="mt-1 text-xs text-neutral-500">Enter a 6-digit postal code.</p>
+                    {!formErrors[fieldName] && (
+                        <p className="mt-1 text-xs text-neutral-500">Enter up to 10 digits.</p>
                     )}
                 </div>
             )
         }
+        const fieldError = formErrors[fieldName]
+        const hasError = !!fieldError
 
-        // Individual edit mode - show input with save/cancel buttons in top right
-        if (editingFields.has(fieldName)) {
-            if (fieldName === 'skype_id' || fieldName === 'mobile') {
-                const currentValue = individualFieldValues[fieldName] ?? (lead?.[fieldName] as string | null | undefined)
-                const digits = extractWhatsappDigits(currentValue || '')
+        return (
+            <div>
+                <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
+                <input
+                    type={isPostalField ? 'text' : type}
+                    value={(formData[fieldName] as string) || ''}
+                    onChange={(e) => {
+                        let val = getSanitizedValue(e.target.value)
+                        const max = isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)
+                        val = val.slice(0, max)
+                        setFormData(prev => ({ ...prev, [fieldName]: val }))
+                        const fieldTypeMap: Partial<Record<keyof LeadRow, 'email' | 'phone' | 'company' | 'address' | 'text' | 'title'>> = {
+                            email: 'email', secondary_email: 'email', company: 'company', street: 'address', city: 'text', state: 'text', country: 'text', title: 'title', website: 'text', web_page: 'text', twitter: 'text'
+                        }
+                        const typeKey = fieldTypeMap[fieldName] || 'text'
+                        const limitMsg = validateInputLength(val, typeKey)
+                        if (limitMsg) {
+                            setFormErrors(prev => ({ ...prev, [fieldName]: limitMsg }))
+                            return
+                        }
+                        const otherError = validateField(fieldName, val)
+                        if (otherError) {
+                            setFormErrors(prev => ({ ...prev, [fieldName]: otherError }))
+                        } else {
+                            setFormErrors(prev => { const ne = { ...prev }; delete ne[fieldName]; return ne })
+                        }
+                    }}
+                    onBlur={(e) => {
+                        const error = validateField(fieldName, e.target.value)
+                        if (error) {
+                            setFormErrors(prev => ({ ...prev, [fieldName]: error }))
+                        } else {
+                            setFormErrors(prev => { const ne = { ...prev }; delete ne[fieldName]; return ne })
+                        }
+                    }}
+                    title={(formData[fieldName] as string) || ''}
+                    className={`w-full px-3 py-2 border rounded-lg focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${hasError
+                        ? 'border-error focus:ring-error focus:border-error'
+                        : 'border-neutral-300'
+                        }`}
+                    maxLength={isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)}
+                    inputMode={isPostalField ? 'numeric' : undefined}
+                    aria-invalid={hasError}
+                    aria-describedby={hasError ? `${fieldName}-error` : undefined}
+                />
+                {hasError && (
+                    <p id={`${fieldName}-error`} className="mt-1 text-xs text-error" role="alert">
+                        {fieldError}
+                    </p>
+                )}
+                {isPostalField && !hasError && (
+                    <p className="mt-1 text-xs text-neutral-500">Enter a 6-digit postal code.</p>
+                )}
+            </div>
+        )
+    }
 
-                return (
-                    <div className="relative" data-field-edit-container={fieldName}>
-                        <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
-                        <div className="flex rounded-lg shadow-sm">
-                            <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
-                                +91
-                            </span>
-                            <input
-                                type="tel"
-                                value={digits}
-                                onChange={(e) => {
-                                    const nextDigits = sanitizeWhatsappInputDigits(e.target.value)
-                                    setIndividualFieldValues(prev => ({
-                                        ...prev,
-                                        [fieldName]: buildWhatsappValue(nextDigits)
-                                    }))
-                                }}
-                                maxLength={10}
-                                placeholder="9876543210"
-                                title={digits}
-                                className="flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap"
-                                autoFocus
-                                data-field-input={fieldName}
-                            />
-                        </div>
-                        <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls={fieldName}>
-                            <button
-                                onClick={() => handleIndividualFieldSave(fieldName)}
-                                className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                                title="Save"
-                                data-field-save={fieldName}
-                            >
-                                <i className="fas fa-check text-sm"></i>
-                            </button>
-                            <button
-                                onClick={() => handleCancelIndividualEdit(fieldName)}
-                                className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                                title="Cancel"
-                                data-field-cancel={fieldName}
-                            >
-                                <i className="fas fa-times text-sm"></i>
-                            </button>
-                        </div>
-                    </div>
-                )
-            }
+    // Individual edit mode - show input with save/cancel buttons in top right
+    if (editingFields.has(fieldName)) {
+        if (fieldName === 'skype_id' || fieldName === 'mobile') {
+            const currentValue = individualFieldValues[fieldName] ?? (lead?.[fieldName] as string | null | undefined)
+            const digits = extractWhatsappDigits(currentValue || '')
+
             return (
                 <div className="relative" data-field-edit-container={fieldName}>
                     <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
-                    <input
-                        type={isPostalField ? 'text' : type}
-                        value={individualFieldValues[fieldName] || ''}
-                        onChange={(e) => {
-                            let val = getSanitizedValue(e.target.value)
-                            const max = isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)
-                            val = val.slice(0, max)
-                            setIndividualFieldValues(prev => ({ ...prev, [fieldName]: val }))
-                            const fieldTypeMap: Partial<Record<keyof LeadRow, 'email' | 'phone' | 'company' | 'address' | 'text' | 'title'>> = {
-                                email: 'email', secondary_email: 'email', company: 'company', street: 'address', city: 'text', state: 'text', country: 'text', title: 'title', website: 'text', web_page: 'text', twitter: 'text'
-                            }
-                            const typeKey = fieldTypeMap[fieldName] || 'text'
-                            const limitMsg = validateInputLength(val, typeKey)
-                            if (limitMsg) {
-                                setFormErrors(prev => ({ ...prev, [fieldName]: limitMsg }))
-                            } else {
-                                const otherError = validateField(fieldName, val)
-                                setFormErrors(prev => {
-                                    const ne = { ...prev }
-                                    if (otherError) ne[fieldName] = otherError; else delete ne[fieldName]
-                                    return ne
-                                })
-                            }
-                        }}
-                        title={individualFieldValues[fieldName] || ''}
-                        className={`w-full px-3 py-2 border rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${formErrors[fieldName] ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300'}`}
-                        autoFocus
-                        data-field-input={fieldName}
-                        maxLength={isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)}
-                        inputMode={isPostalField ? 'numeric' : undefined}
-                        aria-invalid={!!formErrors[fieldName]}
-                        aria-describedby={formErrors[fieldName] ? `${fieldName}-error` : undefined}
-                    />
-                    {formErrors[fieldName] && (
-                        <p id={`${fieldName}-error`} className="mt-1 text-xs text-error" role="alert">{formErrors[fieldName]}</p>
-                    )}
-                    {formErrors[fieldName] && (
-                        <p id={`${fieldName}-error`} className="mt-1 text-xs text-error" role="alert">{formErrors[fieldName]}</p>
-                    )}
-                    {isPostalField && (
-                        <p className="mt-1 text-xs text-neutral-500">Enter a 6-digit postal code.</p>
-                    )}
+                    <div className="flex rounded-lg shadow-sm">
+                        <span className="inline-flex items-center px-3 rounded-l-lg border border-r-0 border-neutral-300 bg-neutral-50 text-neutral-700 text-sm font-medium">
+                            +91
+                        </span>
+                        <input
+                            type="tel"
+                            value={digits}
+                            onChange={(e) => {
+                                const nextDigits = sanitizeWhatsappInputDigits(e.target.value)
+                                setIndividualFieldValues(prev => ({
+                                    ...prev,
+                                    [fieldName]: buildWhatsappValue(nextDigits)
+                                }))
+                            }}
+                            maxLength={10}
+                            placeholder="9876543210"
+                            title={digits}
+                            className="flex-1 block w-full min-w-0 rounded-none rounded-r-lg px-3 py-2 border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap"
+                            autoFocus
+                            data-field-input={fieldName}
+                        />
+                    </div>
                     <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls={fieldName}>
                         <button
                             onClick={() => handleIndividualFieldSave(fieldName)}
@@ -2577,163 +2511,144 @@ export default function LeadProfile() {
                 </div>
             )
         }
-
-        // View mode - show value with edit icon
         return (
-            <div>
+            <div className="relative" data-field-edit-container={fieldName}>
                 <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
-                <div className="flex items-center gap-3 group">
-                    <Tooltip content={value || ''} className="flex-1 min-w-0 block" maxLength={50}>
-                        <p className="text-neutral-900 flex-1 min-w-0 truncate overflow-hidden text-ellipsis whitespace-nowrap">{value ?? '-'}</p>
-                    </Tooltip>
-                    {!isEditing && (
-                        <button
-                            onClick={() => handleStartIndividualEdit(fieldName)}
-                            className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 px-2 py-1.5 text-neutral-600 hover:text-primary rounded hover:bg-neutral-100 flex-shrink-0 cursor-pointer"
-                            title="Edit"
-                        >
-                            <i className="fas fa-edit text-sm"></i>
-                        </button>
-                    )}
+                <input
+                    type={isPostalField ? 'text' : type}
+                    value={individualFieldValues[fieldName] || ''}
+                    onChange={(e) => {
+                        let val = getSanitizedValue(e.target.value)
+                        const max = isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)
+                        val = val.slice(0, max)
+                        setIndividualFieldValues(prev => ({ ...prev, [fieldName]: val }))
+                        const fieldTypeMap: Partial<Record<keyof LeadRow, 'email' | 'phone' | 'company' | 'address' | 'text' | 'title'>> = {
+                            email: 'email', secondary_email: 'email', company: 'company', street: 'address', city: 'text', state: 'text', country: 'text', title: 'title', website: 'text', web_page: 'text', twitter: 'text'
+                        }
+                        const typeKey = fieldTypeMap[fieldName] || 'text'
+                        const limitMsg = validateInputLength(val, typeKey)
+                        if (limitMsg) {
+                            setFormErrors(prev => ({ ...prev, [fieldName]: limitMsg }))
+                        } else {
+                            const otherError = validateField(fieldName, val)
+                            setFormErrors(prev => {
+                                const ne = { ...prev }
+                                if (otherError) ne[fieldName] = otherError; else delete ne[fieldName]
+                                return ne
+                            })
+                        }
+                    }}
+                    title={individualFieldValues[fieldName] || ''}
+                    className={`w-full px-3 py-2 border rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary truncate overflow-hidden text-ellipsis whitespace-nowrap ${formErrors[fieldName] ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300'}`}
+                    autoFocus
+                    data-field-input={fieldName}
+                    maxLength={isPostalField ? 6 : (FIELD_MAX_LENGTH[fieldName] ?? MAX_GENERAL_TEXT_LENGTH)}
+                    inputMode={isPostalField ? 'numeric' : undefined}
+                    aria-invalid={!!formErrors[fieldName]}
+                    aria-describedby={formErrors[fieldName] ? `${fieldName}-error` : undefined}
+                />
+                {formErrors[fieldName] && (
+                    <p id={`${fieldName}-error`} className="mt-1 text-xs text-error" role="alert">{formErrors[fieldName]}</p>
+                )}
+                {formErrors[fieldName] && (
+                    <p id={`${fieldName}-error`} className="mt-1 text-xs text-error" role="alert">{formErrors[fieldName]}</p>
+                )}
+                {isPostalField && (
+                    <p className="mt-1 text-xs text-neutral-500">Enter a 6-digit postal code.</p>
+                )}
+                <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls={fieldName}>
+                    <button
+                        onClick={() => handleIndividualFieldSave(fieldName)}
+                        className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                        title="Save"
+                        data-field-save={fieldName}
+                    >
+                        <i className="fas fa-check text-sm"></i>
+                    </button>
+                    <button
+                        onClick={() => handleCancelIndividualEdit(fieldName)}
+                        className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                        title="Cancel"
+                        data-field-cancel={fieldName}
+                    >
+                        <i className="fas fa-times text-sm"></i>
+                    </button>
                 </div>
             </div>
         )
     }
 
-    // Helper function to get color classes for cards
-    const getColorClasses = (colorType: 'primary' | 'success' | 'info' | 'warning' | 'error') => {
-        const colorMap = {
-            primary: {
-                bg: 'bg-gradient-to-br from-primary/5 to-primary/10',
-                border: 'border-primary/20',
-                text: 'text-primary'
-            },
-            success: {
-                bg: 'bg-gradient-to-br from-success/5 to-success/10',
-                border: 'border-success/20',
-                text: 'text-success'
-            },
-            info: {
-                bg: 'bg-gradient-to-br from-info/5 to-info/10',
-                border: 'border-info/20',
-                text: 'text-info'
-            },
-            warning: {
-                bg: 'bg-gradient-to-br from-warning/5 to-warning/10',
-                border: 'border-warning/20',
-                text: 'text-warning'
-            },
-            error: {
-                bg: 'bg-gradient-to-br from-error/5 to-error/10',
-                border: 'border-error/20',
-                text: 'text-error'
-            }
+    // View mode - show value with edit icon
+    return (
+        <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">{label}</label>
+            <div className="flex items-center gap-3 group">
+                <Tooltip content={value || ''} className="flex-1 min-w-0 block" maxLength={50}>
+                    <p className="text-neutral-900 flex-1 min-w-0 truncate overflow-hidden text-ellipsis whitespace-nowrap">{value ?? '-'}</p>
+                </Tooltip>
+                {!isEditing && (
+                    <button
+                        onClick={() => handleStartIndividualEdit(fieldName)}
+                        className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 px-2 py-1.5 text-neutral-600 hover:text-primary rounded hover:bg-neutral-100 flex-shrink-0 cursor-pointer"
+                        title="Edit"
+                    >
+                        <i className="fas fa-edit text-sm"></i>
+                    </button>
+                )}
+            </div>
+        </div>
+    )
+}
+
+// Helper function to get color classes for cards
+const getColorClasses = (colorType: 'primary' | 'success' | 'info' | 'warning' | 'error') => {
+    const colorMap = {
+        primary: {
+            bg: 'bg-gradient-to-br from-primary/5 to-primary/10',
+            border: 'border-primary/20',
+            text: 'text-primary'
+        },
+        success: {
+            bg: 'bg-gradient-to-br from-success/5 to-success/10',
+            border: 'border-success/20',
+            text: 'text-success'
+        },
+        info: {
+            bg: 'bg-gradient-to-br from-info/5 to-info/10',
+            border: 'border-info/20',
+            text: 'text-info'
+        },
+        warning: {
+            bg: 'bg-gradient-to-br from-warning/5 to-warning/10',
+            border: 'border-warning/20',
+            text: 'text-warning'
+        },
+        error: {
+            bg: 'bg-gradient-to-br from-error/5 to-error/10',
+            border: 'border-error/20',
+            text: 'text-error'
         }
-        return colorMap[colorType]
     }
+    return colorMap[colorType]
+}
 
-    // Helper function to render editable card (for card view when not in global edit mode)
-    const renderEditableCard = (
-        label: string,
-        value: string | null | undefined,
-        fieldName: keyof LeadRow,
-        icon: string,
-        colorType: 'primary' | 'success' | 'info' | 'warning' | 'error',
-        type: 'text' | 'email' | 'tel' | 'date' = 'text'
-    ) => {
-        const colors = getColorClasses(colorType)
+// Helper function to render editable card (for card view when not in global edit mode)
+const renderEditableCard = (
+    label: string,
+    value: string | null | undefined,
+    fieldName: keyof LeadRow,
+    icon: string,
+    colorType: 'primary' | 'success' | 'info' | 'warning' | 'error',
+    type: 'text' | 'email' | 'tel' | 'date' = 'text'
+) => {
+    const colors = getColorClasses(colorType)
 
-        // Phone field is always non-editable
-        if (fieldName === 'phone') {
-            return (
-                <div className={`${colors.bg} rounded-lg p-4 border ${colors.border} group hover:shadow-lg transition-all duration-200 relative overflow-hidden`}>
-                    <div className="flex items-center mb-2">
-                        <i className={`fas ${icon} ${colors.text} mr-2`}></i>
-                        <h3 className="text-sm font-medium text-neutral-600">{label}</h3>
-                    </div>
-                    <div className="w-full min-w-0 overflow-hidden">
-                        <Tooltip
-                            content={value || ''}
-                            className="w-full min-w-0 block"
-                            maxLength={25}
-                        >
-                            <p className="text-lg font-semibold text-neutral-900 select-none truncate overflow-hidden text-ellipsis whitespace-nowrap w-full">
-                                {value ?? '-'}
-                            </p>
-                        </Tooltip>
-                    </div>
-                </div>
-            )
-        }
-
-        // Format display value for special cases
-        const getDisplayValue = () => {
-            if (!value) return '-'
-            if (fieldName === 'date_of_birth') {
-                const formatted = formatDate(value)
-                return formatted === '--/--/----' ? value : formatted
-            }
-            if (fieldName === 'twitter' && !value.startsWith('@')) {
-                return `@${value}`
-            }
-            return value
-        }
-
-        const displayValue = getDisplayValue()
-
-        // If individually editing this field, show edit form instead of card
-        if (editingFields.has(fieldName)) {
-            // For date fields, convert to YYYY-MM-DD format for input
-            const inputValue: string = (individualFieldValues[fieldName] ?? '')
-
-            return (
-                <div className={`${colors.bg} rounded-lg p-4 border ${colors.border} relative`} data-field-edit-container={fieldName}>
-                    <div className="flex items-center mb-2">
-                        <i className={`${icon.startsWith('fab') ? 'fab' : 'fas'} ${icon} ${colors.text} mr-2`}></i>
-                        <h3 className="text-sm font-medium text-neutral-600">{label}</h3>
-                    </div>
-                    <input
-                        type={type}
-                        value={inputValue}
-                        data-field-input={fieldName}
-                        onChange={(e) => {
-                            let val = e.target.value
-                            // For Twitter, remove @ prefix if user types it
-                            if (fieldName === 'twitter' && val.startsWith('@')) {
-                                val = val.substring(1)
-                            }
-                            setIndividualFieldValues(prev => ({ ...prev, [fieldName]: val }))
-                        }}
-                        className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary"
-                        autoFocus
-                    />
-                    <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls={fieldName}>
-                        <button
-                            onClick={() => handleIndividualFieldSave(fieldName)}
-                            className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                            title="Save"
-                            data-field-save={fieldName}
-                        >
-                            <i className="fas fa-check text-sm"></i>
-                        </button>
-                        <button
-                            onClick={() => handleCancelIndividualEdit(fieldName)}
-                            className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
-                            title="Cancel"
-                            data-field-cancel={fieldName}
-                        >
-                            <i className="fas fa-times text-sm"></i>
-                        </button>
-                    </div>
-                </div>
-            )
-        }
-
-        // Normal card view with edit icon on hover
+    // Phone field is always non-editable
+    if (fieldName === 'phone') {
         return (
             <div className={`${colors.bg} rounded-lg p-4 border ${colors.border} group hover:shadow-lg transition-all duration-200 relative overflow-hidden`}>
                 <div className="flex items-center mb-2">
-                    <i className={`${icon.startsWith('fab') ? 'fab' : 'fas'} ${icon} ${colors.text} mr-2`}></i>
+                    <i className={`fas ${icon} ${colors.text} mr-2`}></i>
                     <h3 className="text-sm font-medium text-neutral-600">{label}</h3>
                 </div>
                 <div className="w-full min-w-0 overflow-hidden">
@@ -2743,124 +2658,208 @@ export default function LeadProfile() {
                         maxLength={25}
                     >
                         <p className="text-lg font-semibold text-neutral-900 select-none truncate overflow-hidden text-ellipsis whitespace-nowrap w-full">
-                            {displayValue}
+                            {value ?? '-'}
                         </p>
                     </Tooltip>
                 </div>
-                {!isEditing && (
+            </div>
+        )
+    }
+
+    // Format display value for special cases
+    const getDisplayValue = () => {
+        if (!value) return '-'
+        if (fieldName === 'date_of_birth') {
+            const formatted = formatDate(value)
+            return formatted === '--/--/----' ? value : formatted
+        }
+        if (fieldName === 'twitter' && !value.startsWith('@')) {
+            return `@${value}`
+        }
+        return value
+    }
+
+    const displayValue = getDisplayValue()
+
+    // If individually editing this field, show edit form instead of card
+    if (editingFields.has(fieldName)) {
+        // For date fields, convert to YYYY-MM-DD format for input
+        const inputValue: string = (individualFieldValues[fieldName] ?? '')
+
+        return (
+            <div className={`${colors.bg} rounded-lg p-4 border ${colors.border} relative`} data-field-edit-container={fieldName}>
+                <div className="flex items-center mb-2">
+                    <i className={`${icon.startsWith('fab') ? 'fab' : 'fas'} ${icon} ${colors.text} mr-2`}></i>
+                    <h3 className="text-sm font-medium text-neutral-600">{label}</h3>
+                </div>
+                <input
+                    type={type}
+                    value={inputValue}
+                    data-field-input={fieldName}
+                    onChange={(e) => {
+                        let val = e.target.value
+                        // For Twitter, remove @ prefix if user types it
+                        if (fieldName === 'twitter' && val.startsWith('@')) {
+                            val = val.substring(1)
+                        }
+                        setIndividualFieldValues(prev => ({ ...prev, [fieldName]: val }))
+                    }}
+                    className="w-full px-3 py-2 border border-neutral-300 rounded-lg bg-white focus:ring-2 focus:ring-primary focus:border-primary"
+                    autoFocus
+                />
+                <div className="absolute top-2 right-2 flex items-center gap-1.5" data-field-edit-controls={fieldName}>
                     <button
-                        onClick={() => handleStartIndividualEdit(fieldName)}
-                        className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-2 right-2 px-2 py-1 text-neutral-600 hover:text-primary rounded hover:bg-white/50 cursor-pointer"
-                        title="Edit"
+                        onClick={() => handleIndividualFieldSave(fieldName)}
+                        className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                        title="Save"
+                        data-field-save={fieldName}
                     >
-                        <i className="fas fa-edit text-sm"></i>
+                        <i className="fas fa-check text-sm"></i>
                     </button>
-                )}
-            </div>
-        )
-    }
-    if (loading) {
-        return (
-            <div className="mx-auto w-full max-w-7xl">
-                <div className="p-12 text-center">
-                    <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-                        <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-                    </div>
-                    <p className="text-neutral-600 text-lg">Loading lead details...</p>
+                    <button
+                        onClick={() => handleCancelIndividualEdit(fieldName)}
+                        className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                        title="Cancel"
+                        data-field-cancel={fieldName}
+                    >
+                        <i className="fas fa-times text-sm"></i>
+                    </button>
                 </div>
             </div>
         )
     }
 
-    if (error || !lead) {
-        return (
-            <div className="mx-auto w-full max-w-7xl">
-                <div className="p-6 bg-error-light border border-error-light rounded-lg m-6">
-                    <div className="flex items-center">
-                        <i className="fas fa-exclamation-triangle text-error mr-3"></i>
-                        <div>
-                            <h3 className="text-error-dark font-semibold">Error Loading Lead</h3>
-                            <p className="text-error">{error || 'Lead not found'}</p>
-                        </div>
+    // Normal card view with edit icon on hover
+    return (
+        <div className={`${colors.bg} rounded-lg p-4 border ${colors.border} group hover:shadow-lg transition-all duration-200 relative overflow-hidden`}>
+            <div className="flex items-center mb-2">
+                <i className={`${icon.startsWith('fab') ? 'fab' : 'fas'} ${icon} ${colors.text} mr-2`}></i>
+                <h3 className="text-sm font-medium text-neutral-600">{label}</h3>
+            </div>
+            <div className="w-full min-w-0 overflow-hidden">
+                <Tooltip
+                    content={value || ''}
+                    className="w-full min-w-0 block"
+                    maxLength={25}
+                >
+                    <p className="text-lg font-semibold text-neutral-900 select-none truncate overflow-hidden text-ellipsis whitespace-nowrap w-full">
+                        {displayValue}
+                    </p>
+                </Tooltip>
+            </div>
+            {!isEditing && (
+                <button
+                    onClick={() => handleStartIndividualEdit(fieldName)}
+                    className="opacity-0 group-hover:opacity-100 transition-opacity duration-200 absolute top-2 right-2 px-2 py-1 text-neutral-600 hover:text-primary rounded hover:bg-white/50 cursor-pointer"
+                    title="Edit"
+                >
+                    <i className="fas fa-edit text-sm"></i>
+                </button>
+            )}
+        </div>
+    )
+}
+if (loading) {
+    return (
+        <div className="mx-auto w-full max-w-7xl">
+            <div className="p-12 text-center">
+                <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
+                    <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
+                </div>
+                <p className="text-neutral-600 text-lg">Loading lead details...</p>
+            </div>
+        </div>
+    )
+}
+
+if (error || !lead) {
+    return (
+        <div className="mx-auto w-full max-w-7xl">
+            <div className="p-6 bg-error-light border border-error-light rounded-lg m-6">
+                <div className="flex items-center">
+                    <i className="fas fa-exclamation-triangle text-error mr-3"></i>
+                    <div>
+                        <h3 className="text-error-dark font-semibold">Error Loading Lead</h3>
+                        <p className="text-error">{error || 'Lead not found'}</p>
                     </div>
                 </div>
             </div>
-        )
-    }
+        </div>
+    )
+}
 
-    const handleDeleteLead = async () => {
-        if (!lead || !profile || profile.role !== 'administrator') return
+const handleDeleteLead = async () => {
+    if (!lead || !profile || profile.role !== 'administrator') return
 
-        const result = await Swal.fire({
-            title: 'Delete Lead?',
-            text: "You are about to permanently delete this lead. This action cannot be undone.",
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#d3322f',
-            cancelButtonColor: '#3085d6',
-            confirmButtonText: 'Yes, delete it!'
-        })
+    const result = await Swal.fire({
+        title: 'Delete Lead?',
+        text: "You are about to permanently delete this lead. This action cannot be undone.",
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonColor: '#d3322f',
+        cancelButtonColor: '#3085d6',
+        confirmButtonText: 'Yes, delete it!'
+    })
 
-        if (result.isConfirmed) {
-            try {
-                // Delete related records first to avoid foreign key constraints
-                // 1. Delete call logs
-                const { error: callLogsError } = await supabase
-                    .from('call_logs')
-                    .delete()
-                    .eq('lead_id', lead.id)
+    if (result.isConfirmed) {
+        try {
+            // Delete related records first to avoid foreign key constraints
+            // 1. Delete call logs
+            const { error: callLogsError } = await supabase
+                .from('call_logs')
+                .delete()
+                .eq('lead_id', lead.id)
 
-                if (callLogsError) {
-                    console.error('Error deleting call logs:', callLogsError)
-                    throw new Error('Failed to delete related call logs')
-                }
-
-                // 2. Delete timeline events (and presumably cascading notes)
-                const { error: timelineError } = await supabase
-                    .from('timeline_events')
-                    .delete()
-                    .eq('lead_id', lead.id)
-
-                if (timelineError) {
-                    console.error('Error deleting timeline events:', timelineError)
-                    throw new Error('Failed to delete related timeline events')
-                }
-
-                // 3. Delete tasks
-                const { error: tasksError } = await supabase
-                    .from('tasks')
-                    .delete()
-                    .eq('lead_id', lead.id)
-
-                // Ignore task error if table doesn't have lead_id or other issue, as call_logs is the primary blocker reported
-                if (tasksError) {
-                    console.log('Note: Error deleting tasks (might not be linked or exist):', tasksError)
-                }
-
-                // 4. Finally delete the lead
-                const { error } = await supabase
-                    .from('leads')
-                    .delete()
-                    .eq('id', lead.id)
-
-                if (error) {
-                    throw error
-                }
-
-                await Swal.fire(
-                    'Deleted!',
-                    'The lead has been deleted.',
-                    'success'
-                )
-                navigate('/leads')
-            } catch (error) {
-                console.error('Error deleting lead:', error)
-                await Swal.fire(
-                    'Error!',
-                    'Failed to delete the lead.',
-                    'error'
-                )
+            if (callLogsError) {
+                console.error('Error deleting call logs:', callLogsError)
+                throw new Error('Failed to delete related call logs')
             }
+
+            // 2. Delete timeline events (and presumably cascading notes)
+            const { error: timelineError } = await supabase
+                .from('timeline_events')
+                .delete()
+                .eq('lead_id', lead.id)
+
+            if (timelineError) {
+                console.error('Error deleting timeline events:', timelineError)
+                throw new Error('Failed to delete related timeline events')
+            }
+
+            // 3. Delete tasks
+            const { error: tasksError } = await supabase
+                .from('tasks')
+                .delete()
+                .eq('lead_id', lead.id)
+
+            // Ignore task error if table doesn't have lead_id or other issue, as call_logs is the primary blocker reported
+            if (tasksError) {
+                console.log('Note: Error deleting tasks (might not be linked or exist):', tasksError)
+            }
+
+            // 4. Finally delete the lead
+            const { error } = await supabase
+                .from('leads')
+                .delete()
+                .eq('id', lead.id)
+
+            if (error) {
+                throw error
+            }
+
+            await Swal.fire(
+                'Deleted!',
+                'The lead has been deleted.',
+                'success'
+            )
+            navigate('/leads')
+        } catch (error) {
+            console.error('Error deleting lead:', error)
+            await Swal.fire(
+                'Error!',
+                'Failed to delete the lead.',
+                'error'
+            )
         }
     }
 
@@ -3052,4 +3051,4 @@ export default function LeadProfile() {
         </div>
     )
 }
-
+}

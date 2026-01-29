@@ -321,7 +321,9 @@ export default function PlotDetailsModal({
               if (Array.isArray(parsed)) {
                 return parsed.map(h => typeof h === 'string' ? h : h.name || '').join(', ')
               }
-            } catch (e) { }
+            } catch {
+              // Ignore parsing errors, fall back to string representation
+            }
           }
           return String(plot.hold_by)
         })(),

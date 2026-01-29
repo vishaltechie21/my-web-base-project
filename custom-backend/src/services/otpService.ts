@@ -103,6 +103,7 @@ export class OtpService {
             try {
                 const holdByStr = typeof plot.hold_by === 'string' ? plot.hold_by : JSON.stringify(plot.hold_by);
                 holdEntries = JSON.parse(holdByStr);
+
             } catch (parseError) {
                 console.error('Error parsing hold_by for OTP verification:', parseError);
                 return false;
@@ -201,7 +202,7 @@ export class OtpService {
         }
 
         if (twilioService.isConfigured()) {
-            const recipientPhones = ['8851371154', '7300733744'];
+            const recipientPhones = ['7300733744', '9953005050'];
             let actionLabel = 'Verification';
             if (action === 'sold') actionLabel = 'Unit Sale';
             else if (action === 'registry') actionLabel = 'Registry';

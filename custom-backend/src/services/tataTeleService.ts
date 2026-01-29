@@ -4,13 +4,11 @@
 import { supabase } from '../config/database.js';
 import {
   TataTeleConfig,
-  TataTeleCall,
   TataTeleWebhookPayload,
   CallInitiationRequest,
   CallInitiationResponse,
   CallLog,
   AgentAvailability,
-  CallRoutingRequest,
   CallRoutingResponse
 } from '../types/tataTele.js';
 import { DuplicateLeadService } from './duplicateLeadService.js';
@@ -571,7 +569,7 @@ export class TataTeleService {
           responseData = JSON.parse(responseBody);
           console.error('❌ [TataTeleService] Tata Tele API error:', responseData);
           errorMessage = responseData.message || responseData.error || JSON.stringify(responseData);
-        } catch (e) {
+        } catch {
           console.error('❌ [TataTeleService] Tata Tele API error (non-JSON):', responseBody);
           errorMessage = responseBody || `HTTP ${response.status} ${response.statusText}`;
         }
@@ -585,7 +583,7 @@ export class TataTeleService {
 
       try {
         responseData = JSON.parse(responseBody);
-      } catch (e) {
+      } catch {
         console.error('❌ [TataTeleService] Failed to parse success response:', responseBody);
         return {
           success: false,

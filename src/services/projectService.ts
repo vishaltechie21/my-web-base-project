@@ -304,7 +304,11 @@ export class ProjectService {
   /**
    * Get overdue strong hold units for the current user
    */
+<<<<<<< HEAD
   static async getOverdueUnits(user: CrmUserProfile): Promise<OverdueUnit[]> {
+=======
+  static async getOverdueUnits(user: CrmUserProfile): Promise<unknown[]> {
+>>>>>>> 121b3c8440a7321746951e1c2d2fdad7691e0ee6
     try {
       const isAdministrator = user.role === 'administrator'
       const organizationId = !isAdministrator ? this.getOrganizationId(user) : null
@@ -370,7 +374,11 @@ export class ProjectService {
       const isAdministrator = user.role === 'administrator'
       // If administrator, should we require an organization_id in the payload?
       // For now, let's assume administrators can only create projects if they are in an organization context
+<<<<<<< HEAD
       const organizationId = !isAdministrator ? this.getOrganizationId(user) : (data as CreateProjectData & { organization_id?: string }).organization_id
+=======
+      const organizationId = !isAdministrator ? this.getOrganizationId(user) : (data as { organization_id?: string }).organization_id
+>>>>>>> 121b3c8440a7321746951e1c2d2fdad7691e0ee6
 
       if (!organizationId) {
         throw new Error('Organization ID not found. Administrators must provide an organization_id.')
@@ -1217,7 +1225,11 @@ export class ProjectService {
           const names = currentUnit.hold_by as string[]
           holdEntries = names.map(name => ({ name, till: null }))
         }
+<<<<<<< HEAD
       } catch (_e) {
+=======
+      } catch {
+>>>>>>> 121b3c8440a7321746951e1c2d2fdad7691e0ee6
         // If parsing fails, treat as simple string/array
         const str = String(currentUnit.hold_by)
         const names = str.split(',').map(s => s.trim()).filter(Boolean)
@@ -1253,7 +1265,11 @@ export class ProjectService {
     await this.updatePlot(
       plotId,
       {
+<<<<<<< HEAD
         status: shouldRelease ? ('available' as PlotStatus) : newStatus,
+=======
+        status: shouldRelease ? 'available' : (newStatus as Plot['status']),
+>>>>>>> 121b3c8440a7321746951e1c2d2fdad7691e0ee6
         hold_by: shouldRelease ? null : newHoldBy,
         hold_valid_till: shouldRelease ? null : newHoldValidTill
       },
@@ -1379,8 +1395,8 @@ export class ProjectService {
               }
             }
           }
-        } catch (e) {
-          console.error('Error filtering hold_by for strong hold update:', e)
+        } catch {
+          console.error('Error filtering hold_by for strong hold update')
         }
       }
 
@@ -1414,8 +1430,8 @@ export class ProjectService {
           if (holdByStr.trim().startsWith('[')) {
             holdEntries = JSON.parse(holdByStr)
           }
-        } catch (e) {
-          console.error('Error parsing hold_by for lead stage update:', e)
+        } catch {
+          console.error('Error parsing hold_by for lead stage update')
         }
 
         // Identify the winner (for Strong Hold, it's the one who just got it; for Sold, everyone is a loser)
@@ -1428,8 +1444,8 @@ export class ProjectService {
               const verified = newHoldEntries.find(h => h.otp_verified === true)
               if (verified) winningLeadId = verified.lead_id || null
             }
-          } catch (e) {
-            console.error('Error parsing new hold_by for winner identification:', e)
+          } catch {
+            console.error('Error parsing new hold_by for winner identification')
           }
         }
 
@@ -1442,8 +1458,13 @@ export class ProjectService {
               const verified = plotHoldEntries.find(h => h.otp_verified === true)
               if (verified) winningLeadId = verified.lead_id || null
             }
+<<<<<<< HEAD
           } catch (_e) {
             // ignore
+=======
+          } catch {
+            // Ignore parsing error
+>>>>>>> 121b3c8440a7321746951e1c2d2fdad7691e0ee6
           }
         }
 
@@ -1481,6 +1502,8 @@ export class ProjectService {
               if (!leadId) continue
 
               const agentId = loser.agent_id || loser.agentId
+
+              if (!leadId) continue // Skip if for some reason leadId is missing
 
               try {
                 // Determine reason for loss
@@ -1524,8 +1547,8 @@ export class ProjectService {
                     organization_id: project.organization_id || user.organization_id
                   })
                 }
-              } catch (e) {
-                console.error(`Error processing loss for lead ${leadId}:`, e)
+              } catch {
+                console.error(`Error processing loss for lead ${leadId}`)
               }
             }
           }
@@ -1546,8 +1569,8 @@ export class ProjectService {
                 organization_id: project.organization_id || user.organization_id
               })
             }
-          } catch (e) {
-            console.error('Error sending success notification to winner:', e)
+          } catch {
+            console.error('Error sending success notification to winner')
           }
         }
       }
