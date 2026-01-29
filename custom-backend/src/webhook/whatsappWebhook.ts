@@ -68,7 +68,17 @@ export class WhatsAppWebhook {
     /**
      * Process individual incoming message
      */
-    private static async processIncomingMessage(message: any, value: any): Promise<void> {
+    private static async processIncomingMessage(
+        message: {
+            from: string;
+            id: string;
+            timestamp: string;
+            type: string;
+            text?: { body: string };
+            [key: string]: unknown;
+        },
+        _value: unknown
+    ): Promise<void> {
         const from = message.from; // Sender phone number
         const text = message.text?.body;
 
