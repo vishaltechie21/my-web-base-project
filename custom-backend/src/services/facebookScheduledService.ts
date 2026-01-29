@@ -1,5 +1,4 @@
 import axios from 'axios';
-// @ts-ignore
 import * as cron from 'node-cron';
 import { MetaConfigService, MetaWebhookConfig } from './metaConfigService.js';
 
