@@ -28,7 +28,7 @@ export default function TaskListModal({
     if (isOpen) {
       loadTasks();
     }
-  }, [isOpen, leadId, status, loadTasks]);
+  }, [isOpen, leadId, status]);
 
   // Handle escape key
   useEffect(() => {

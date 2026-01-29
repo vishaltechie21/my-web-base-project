@@ -128,7 +128,7 @@ export default function TaskDetailsModal({
       document.removeEventListener('keydown', handleEscape)
       document.body.style.overflow = 'unset'
     }
-  }, [isOpen, isEditing, onClose, asPage, handleCancelEdit])
+  }, [isOpen, isEditing, onClose, asPage])
 
   useEffect(() => {
     return () => {

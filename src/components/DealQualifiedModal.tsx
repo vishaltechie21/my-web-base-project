@@ -35,7 +35,7 @@ export default function DealQualifiedModal({
     } else {
       setSelectedProjectId('')
     }
-  }, [isOpen, profile, loadProjects])
+  }, [isOpen, profile])
 
   useEffect(() => {
     if (isOpen && currentProjectName && projects.length > 0) {

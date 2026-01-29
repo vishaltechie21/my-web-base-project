@@ -197,7 +197,7 @@ export default function DealQuotationModal({
       setLeadAssignedTo(null)
       setUnitsLinkedToUserLeads(new Set())
     }
-  }, [isOpen, profile, currentPlotId, leadId, loadExistingNegotiationUnits, loadProjects, onSuccess])
+  }, [isOpen, profile, currentPlotId, leadId, onSuccess])
 
   // Load project details when project is selected
   useEffect(() => {
@@ -705,17 +705,7 @@ export default function DealQuotationModal({
     }
   }, [initialValues, isOpen, hasInventoryFeature])
 
-  useEffect(() => {
-    if (isOpen && currentProjectName && projects.length > 0) {
-      // Try to find project by current name
-      const project = projects.find(p => p.name === currentProjectName)
-      if (project) {
-        setSelectedProjectId(project.id)
-      }
-    }
-  }, [isOpen, currentProjectName, projects])
-
-  const loadExistingNegotiationUnits = async () => {
+  const loadExistingNegotiationUnits = useCallback(async () => {
     if (!hasInventoryFeature) {
       setExistingNegotiationUnits(new Set())
       setExistingNegotiationUnitDetails([])
@@ -788,7 +778,7 @@ export default function DealQuotationModal({
       setExistingNegotiationUnitDetails([])
       setKeepExistingUnits(true)
     }
-  }
+  }, [hasInventoryFeature, leadId, selectedUnitIds, unitPrices])
 
   const loadInitialValues = async (fetchedProjects?: Project[]) => {
     if (!hasInventoryFeature) {
@@ -936,7 +926,7 @@ export default function DealQuotationModal({
     }
   }
 
-  const loadPreviousQuotationUnits = async (fetchedProjects?: Project[]) => {
+  const loadPreviousQuotationUnits = useCallback(async (fetchedProjects?: Project[]) => {
     if (!hasInventoryFeature) return
 
     // Use provided projects or state projects
@@ -1059,9 +1049,9 @@ export default function DealQuotationModal({
       console.error('Error loading previous quotation units:', error)
       // Don't block the modal if this fails
     }
-  }
+  }, [hasInventoryFeature, leadId])
 
-  const loadProjects = async () => {
+  const loadProjects = useCallback(async () => {
     if (!profile) return
 
     setLoadingProjects(true)
@@ -1101,7 +1091,7 @@ export default function DealQuotationModal({
     } finally {
       setLoadingProjects(false)
     }
-  }
+  }, [profile, currentProjectName, loadPreviousQuotationUnits, loadInitialValues])
 
   const handleSave = async () => {
     if (!selectedProjectId) {

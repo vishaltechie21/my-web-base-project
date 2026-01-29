@@ -104,7 +104,7 @@ export default function PlatformConfigModal({
       setFormFieldsResult(null);
       setFormFieldsError(null);
     }
-  }, [isOpen, platform, platformName, profile, loadRules]);
+  }, [isOpen, platform, platformName, profile]);
 
   const loadRules = useCallback(async () => {
     // Get organization ID from profile
@@ -511,12 +511,6 @@ export default function PlatformConfigModal({
     }
   };
 
-  const handleEscape = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      onClose();
-    }
-  };
-
   useEffect(() => {
     if (isOpen) {
       document.addEventListener('keydown', handleEscape);
@@ -527,7 +521,7 @@ export default function PlatformConfigModal({
         document.body.style.overflow = 'unset';
       };
     }
-  }, [isOpen]);
+  }, [isOpen, handleEscape]);
 
   if (!isOpen) return null;
 
