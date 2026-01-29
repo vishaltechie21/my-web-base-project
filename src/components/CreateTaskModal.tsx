@@ -138,14 +138,6 @@ export default function CreateTaskModal({
     return `${year}-${month}-${day}`
   }
 
-  // Get current time in HH:MM format for min attribute when today is selected
-  const getCurrentTime = () => {
-    const now = new Date()
-    const hours = String(now.getHours()).padStart(2, '0')
-    const minutes = String(now.getMinutes()).padStart(2, '0')
-    return `${hours}:${minutes}`
-  }
-
   // Get minimum time (current time + 32 minutes) in HH:MM format
   // Uses currentTime state to ensure real-time updates
   const getMinimumTime = () => {
@@ -159,10 +151,10 @@ export default function CreateTaskModal({
   // Get valid minutes for a given hour - shows minutes starting from 32 minutes from now
   // Uses currentTime state for real-time updates
   // The first option (32 minutes) will be accepted by validation
-  const getValidMinutes = (selectedHour: number, isToday: boolean, dateStr?: string) => {
+  const getValidMinutes = (selectedHour: number, isToday: boolean) => {
     // If it's not today (future date), all minutes are valid
     if (!isToday) {
-      return Array.from({ length: 60 }, (_, i) => i)
+      return [...Array(60).keys()]
     }
     
     // For today (or when no date is selected, assume today), apply 32-minute minimum
@@ -178,12 +170,12 @@ export default function CreateTaskModal({
     
     // If selected hour is after minimum hour, all minutes are valid
     if (selectedHour > minHour) {
-      return Array.from({ length: 60 }, (_, i) => i)
+      return [...Array(60).keys()]
     }
     
     // If selected hour equals minimum hour, show minutes >= minMinute (32 minutes from now)
     // This ensures the first option shown is always valid and accepted
-    return Array.from({ length: 60 - minMinute }, (_, i) => i + minMinute)
+    return [...Array(60 - minMinute).keys()].map((i) => i + minMinute)
   }
 
   // Check if the selected due date is today
@@ -643,7 +635,6 @@ export default function CreateTaskModal({
       const baseDate = formData.meeting_date ? new Date(formData.meeting_date) : new Date()
       const meetingDateTime = new Date(baseDate)
       meetingDateTime.setHours(hours, minutes, 0, 0)
-      const now = new Date()
       const minTime = new Date(currentTime.getTime() + 32 * 60 * 1000) // Current time + 32 minutes
       // Round to nearest minute to avoid millisecond precision issues
       minTime.setSeconds(0, 0)
@@ -964,7 +955,7 @@ export default function CreateTaskModal({
                 >
                   <i className="fas fa-arrow-left text-xl"></i>
                 </button>
-                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                <div className={`w-12 h-12 ${getTaskTypeColor(selectedTaskType)} rounded-xl flex items-center justify-center mr-4 shadow-lg`}>
                   <i className={`${getTaskTypeIcon(selectedTaskType)} text-white text-xl`}></i>
                 </div>
                 <div>
@@ -1165,7 +1156,7 @@ export default function CreateTaskModal({
                                 {(() => {
                                   const isToday = isMeetingTodaySelected() || !formData.meeting_date
                                   const selectedHour = formData.meeting_time ? Number(formData.meeting_time.split(':')[0]) : (isToday ? getMinimumTime().hours : 0)
-                                  const validMinutes = getValidMinutes(selectedHour, isToday, formData.meeting_date)
+                                  const validMinutes = getValidMinutes(selectedHour, isToday)
                                   return validMinutes.map(m => <option key={m} value={String(m).padStart(2,'0')}>{String(m).padStart(2,'0')}</option>)
                                 })()}
                               </select>
@@ -1255,7 +1246,7 @@ export default function CreateTaskModal({
                                 {(() => {
                                   const isToday = isTodaySelected() || !formData.due_date
                                   const selectedHour = formData.due_time ? Number(formData.due_time.split(':')[0]) : (isToday ? getMinimumTime().hours : 0)
-                                  const validMinutes = getValidMinutes(selectedHour, isToday, formData.due_date)
+                                  const validMinutes = getValidMinutes(selectedHour, isToday)
                                   return validMinutes.map(m => <option key={m} value={String(m).padStart(2,'0')}>{String(m).padStart(2,'0')}</option>)
                                 })()}
                               </select>
@@ -1541,7 +1532,7 @@ export default function CreateTaskModal({
                           {(() => {
                             const isToday = isMeetingTodaySelected() || !formData.meeting_date
                             const selectedHour = formData.meeting_time ? Number(formData.meeting_time.split(':')[0]) : (isToday ? getMinimumTime().hours : 0)
-                            const validMinutes = getValidMinutes(selectedHour, isToday, formData.meeting_date)
+                            const validMinutes = getValidMinutes(selectedHour, isToday)
                             return validMinutes.map(m => <option key={m} value={String(m).padStart(2,'0')}>{String(m).padStart(2,'0')}</option>)
                           })()}
                         </select>
@@ -1624,7 +1615,7 @@ export default function CreateTaskModal({
                           {(() => {
                             const isToday = isTodaySelected() || !formData.due_date
                             const selectedHour = formData.due_time ? Number(formData.due_time.split(':')[0]) : (isToday ? getMinimumTime().hours : 0)
-                            const validMinutes = getValidMinutes(selectedHour, isToday, formData.due_date)
+                            const validMinutes = getValidMinutes(selectedHour, isToday)
                             return validMinutes.map(m => <option key={m} value={String(m).padStart(2,'0')}>{String(m).padStart(2,'0')}</option>)
                           })()}
                         </select>
