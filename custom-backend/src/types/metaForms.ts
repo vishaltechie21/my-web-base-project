@@ -9,7 +9,7 @@ export interface MetaForm {
   status: 'active' | 'inactive' | 'paused';
   webhook_url: string | null;
   assignment_rule: string | null;
-  settings: Record<string, any> | null;
+  settings: Record<string, unknown> | null;
   created_at: string | null;
   updated_at: string | null;
 }
@@ -23,7 +23,7 @@ export interface MetaFormInsert {
   status?: 'active' | 'inactive' | 'paused';
   webhook_url?: string | null;
   assignment_rule?: string | null;
-  settings?: Record<string, any> | null;
+  settings?: Record<string, unknown> | null;
 }
 
 export interface MetaFormUpdate {
@@ -32,7 +32,7 @@ export interface MetaFormUpdate {
   status?: 'active' | 'inactive' | 'paused';
   webhook_url?: string | null;
   assignment_rule?: string | null;
-  settings?: Record<string, any> | null;
+  settings?: Record<string, unknown> | null;
 }
 
 export interface MetaFormWithConfig extends MetaForm {

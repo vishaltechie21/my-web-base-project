@@ -342,11 +342,12 @@ app.post('/api/meta/set-organization', async (req, res) => {
 
     await facebookLeads.setOrganization(organization_id);
 
-    return res.json({
+    const response: Record<string, unknown> = {
       success: true,
       message: `Meta configuration loaded for organization ${organization_id}`,
       leadsStatus: facebookLeads.getStatus()
-    } as any);
+    };
+    return res.json(response);
   } catch (error) {
     console.error('Error setting organization:', error);
     return res.status(500).json({
@@ -823,9 +824,9 @@ io.on('connection', async (socket: Socket) => {
   });
 
   // Handle organization setup
-  socket.on('set-organization', async (data: any) => {
+  socket.on('set-organization', async (data: Record<string, unknown>) => {
     try {
-      const { organization_id } = data;
+      const organization_id = data.organization_id as string | undefined;
       if (!organization_id) {
         socket.emit('organization-error', { error: 'organization_id is required' });
         return;
@@ -846,9 +847,9 @@ io.on('connection', async (socket: Socket) => {
   });
 
   // Handle Meta Forms events
-  socket.on('get-meta-forms', async (data: any) => {
+  socket.on('get-meta-forms', async (data: Record<string, unknown>) => {
     try {
-      const { organization_id } = data;
+      const organization_id = data.organization_id as string | undefined;
       if (!organization_id) {
         socket.emit('meta-forms-error', { error: 'organization_id is required' });
         return;
@@ -870,13 +871,13 @@ io.on('connection', async (socket: Socket) => {
     }
   });
 
-  socket.on('disconnect', (reason: any) => {
+  socket.on('disconnect', (reason: string) => {
     console.log(`Client disconnected: ${socket.id} (Reason: ${reason}, Remaining: ${io.engine.clientsCount})`);
   });
 });
 
 // Handle Socket.IO connection errors
-io.on('connection_error', (err: any) => {
+io.on('connection_error', (err: Error) => {
   console.log('❌ Socket.IO Connection Error:', err.message);
   console.log('🔍 Error details:', err);
 });
