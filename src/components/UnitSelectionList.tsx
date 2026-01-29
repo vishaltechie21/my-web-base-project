@@ -73,7 +73,6 @@ export function UnitSelectionList({
   selectionMode = 'single',
   onSelect,
   className = '',
-  holdFallbackDate,
   allowedUnitIds,
   currentHoldByName,
   hidePriceInTooltip = false
@@ -97,7 +96,8 @@ export function UnitSelectionList({
         }
       }
       return holdByStr
-    } catch (e) {
+    } catch (error) {
+      console.error('Error parsing hold_by:', error)
       return String(holdBy)
     }
   }
@@ -135,7 +135,6 @@ export function UnitSelectionList({
 
     if (unit.hold_by) {
       let holdCount = 0
-      const displayHold = ''
 
       try {
         const holdByStr = typeof unit.hold_by === 'string' ? unit.hold_by : JSON.stringify(unit.hold_by)
@@ -147,7 +146,8 @@ export function UnitSelectionList({
         } else if (Array.isArray(unit.hold_by)) {
           holdCount = (unit.hold_by as string[]).length
         }
-      } catch (e) {
+      } catch (error) {
+        console.error('Error parsing hold count:', error)
         holdCount = 1 // Fallback
       }
 
