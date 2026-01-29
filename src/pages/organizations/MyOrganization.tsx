@@ -1388,8 +1388,6 @@ export default function MyOrganization() {
 
           className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative"
 
-          className={`w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
-
         >
           <ZohoStyleFilterPanel
             entityType="teams"
