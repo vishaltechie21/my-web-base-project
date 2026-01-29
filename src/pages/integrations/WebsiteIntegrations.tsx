@@ -1,5 +1,4 @@
 import { useState, useEffect } from 'react';
-import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
 import WebsiteConfigModal from '../../components/integrations/WebsiteConfigModal';
 import { WebsiteManagementService, type Website } from '../../services/websiteManagementService';
