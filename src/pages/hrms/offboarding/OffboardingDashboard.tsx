@@ -16,26 +16,20 @@ const STATUS_BADGE: Record<OnboardingStatus, string> = {
   rejected: 'bg-error/10 text-error'
 }
 
-const STATUS_LABELS: Array<{ value: OnboardingStatus | 'all'; label: string }> = [
-  { value: 'all', label: 'All statuses' },
-  { value: 'pending', label: 'Pending' },
-  { value: 'in_progress', label: 'In progress' },
-  { value: 'completed', label: 'Completed' },
-  { value: 'rejected', label: 'Rejected' }
-]
+
 
 export default function OffboardingDashboard() {
   const { data: profile } = useProfile()
-  const { organizationId } = useHRMSOrganization()
+
   const navigate = useNavigate()
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [offboardings, setOffboardings] = useState<OffboardingListItem[]>([])
   const [filterStatus, setFilterStatus] = useState<OnboardingStatus | 'all'>('all')
-  
+
   // Filter state
   const [showFilters, setShowFilters] = useState(false)
-  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
+  const [isFilterCollapsed] = useState(false)
   const [isFilterHovered, setIsFilterHovered] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
 
@@ -258,14 +252,14 @@ export default function OffboardingDashboard() {
                 setFilterStatus('all')
               }}
               className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'all'
-                  ? 'border-primary scale-105 shadow-xl'
-                  : 'border-transparent hover:border-primary/30 hover:shadow-xl'
+                ? 'border-primary scale-105 shadow-xl'
+                : 'border-transparent hover:border-primary/30 hover:shadow-xl'
                 }`}
             >
-          <div className="flex items-center justify-between mb-2">
-            <h3 className="text-sm font-medium text-neutral-600">Total</h3>
-            <i className="fas fa-users text-primary text-xl"></i>
-          </div>
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-sm font-medium text-neutral-600">Total</h3>
+                <i className="fas fa-users text-primary text-xl"></i>
+              </div>
               <p className="text-3xl font-bold text-neutral-900">{stats.total}</p>
             </button>
 
@@ -278,14 +272,14 @@ export default function OffboardingDashboard() {
                 setFilterStatus('pending')
               }}
               className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'pending'
-                  ? 'border-neutral-500 scale-105 shadow-xl'
-                  : 'border-transparent hover:border-neutral-300 hover:shadow-xl'
+                ? 'border-neutral-500 scale-105 shadow-xl'
+                : 'border-transparent hover:border-neutral-300 hover:shadow-xl'
                 }`}
             >
-          <div className="flex items-center justify-between mb-2">
-            <h3 className="text-sm font-medium text-neutral-600">Pending</h3>
-            <i className="fas fa-hourglass-start text-neutral-500 text-xl"></i>
-          </div>
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-sm font-medium text-neutral-600">Pending</h3>
+                <i className="fas fa-hourglass-start text-neutral-500 text-xl"></i>
+              </div>
               <p className="text-3xl font-bold text-neutral-600">{stats.pending}</p>
             </button>
 
@@ -298,14 +292,14 @@ export default function OffboardingDashboard() {
                 setFilterStatus('in_progress')
               }}
               className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'in_progress'
-                  ? 'border-warning scale-105 shadow-xl'
-                  : 'border-transparent hover:border-warning/30 hover:shadow-xl'
+                ? 'border-warning scale-105 shadow-xl'
+                : 'border-transparent hover:border-warning/30 hover:shadow-xl'
                 }`}
             >
-          <div className="flex items-center justify-between mb-2">
-            <h3 className="text-sm font-medium text-neutral-600">In Progress</h3>
-            <i className="fas fa-spinner text-warning text-xl"></i>
-          </div>
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-sm font-medium text-neutral-600">In Progress</h3>
+                <i className="fas fa-spinner text-warning text-xl"></i>
+              </div>
               <p className="text-3xl font-bold text-warning">{stats.in_progress}</p>
             </button>
 
@@ -318,14 +312,14 @@ export default function OffboardingDashboard() {
                 setFilterStatus('completed')
               }}
               className={`bg-background-secondary p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${filterStatus === 'completed'
-                  ? 'border-success scale-105 shadow-xl'
-                  : 'border-transparent hover:border-success/30 hover:shadow-xl'
+                ? 'border-success scale-105 shadow-xl'
+                : 'border-transparent hover:border-success/30 hover:shadow-xl'
                 }`}
             >
-          <div className="flex items-center justify-between mb-2">
-            <h3 className="text-sm font-medium text-neutral-600">Completed</h3>
-            <i className="fas fa-check-circle text-success text-xl"></i>
-          </div>
+              <div className="flex items-center justify-between mb-2">
+                <h3 className="text-sm font-medium text-neutral-600">Completed</h3>
+                <i className="fas fa-check-circle text-success text-xl"></i>
+              </div>
               <p className="text-3xl font-bold text-success">{stats.completed}</p>
             </button>
           </div>
@@ -340,90 +334,90 @@ export default function OffboardingDashboard() {
 
           {/* List */}
           <div className="bg-background-secondary border rounded-lg shadow-lg p-6">
-        <div className="flex items-center justify-between mb-4">
-          <h2 className="text-lg font-semibold text-neutral-900">Offboarding Requests</h2>
-          <p className="text-sm text-neutral-500">
-            Showing {filteredOffboardings.length} of {offboardings.length} records
-          </p>
-        </div>
+            <div className="flex items-center justify-between mb-4">
+              <h2 className="text-lg font-semibold text-neutral-900">Offboarding Requests</h2>
+              <p className="text-sm text-neutral-500">
+                Showing {filteredOffboardings.length} of {offboardings.length} records
+              </p>
+            </div>
 
-        {loading ? (
-          <Loader embedded />
-        ) : filteredOffboardings.length === 0 ? (
-          <div className="py-16 text-center text-neutral-600">
-            <p className="text-lg font-semibold text-neutral-800 mb-2">No offboarding records found</p>
-            <p className="text-neutral-500">Adjust your filters or create a new offboarding.</p>
-          </div>
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-neutral-200 text-sm">
-              <thead>
-                <tr className="text-left text-neutral-600">
-                  <th className="py-3 pr-4 font-medium">Employee</th>
-                  <th className="py-3 pr-4 font-medium">Exit Date</th>
-                  <th className="py-3 pr-4 font-medium">Assigned HR</th>
-                  <th className="py-3 pr-4 font-medium">Status</th>
-                  <th className="py-3 pr-4 font-medium">Checklist Progress</th>
-                  <th className="py-3 text-right font-medium">Actions</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-neutral-200 text-neutral-700">
-                {filteredOffboardings.map((item) => {
-                  const totalItems = item.checklist_template?.items.length ?? 0
-                  const completedItems = totalItems
-                    ? Object.values(item.progress || {}).filter((entry) => entry?.completed).length
-                    : 0
-
-                  return (
-                    <tr key={item.id} className="hover:bg-neutral-50 transition-colors">
-                      <td className="py-4 pr-4">
-                        <div className="font-semibold text-neutral-900">{item.user?.name || 'Unknown'}</div>
-                        <div className="text-xs text-neutral-500">{item.user?.email}</div>
-                      </td>
-                      <td className="py-4 pr-4 text-neutral-800">
-                        {formatDate(item.exit_date)}
-                      </td>
-                      <td className="py-4 pr-4 text-neutral-800">
-                        {item.assigned_hr?.name ? (
-                          <>
-                            <span className="font-medium">{item.assigned_hr.name}</span>
-                            <span className="block text-xs text-neutral-500">{item.assigned_hr.email}</span>
-                          </>
-                        ) : (
-                          <span className="text-neutral-500">Unassigned</span>
-                        )}
-                      </td>
-                      <td className="py-4 pr-4">
-                        <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${STATUS_BADGE[item.status]}`}>
-                          {item.status.replace('_', ' ')}
-                        </span>
-                      </td>
-                      <td className="py-4 pr-4 text-neutral-900">
-                        {totalItems > 0 ? (
-                          <span className="font-medium">
-                            {completedItems}/{totalItems} completed
-                          </span>
-                        ) : (
-                          <span className="text-neutral-500">No checklist</span>
-                        )}
-                      </td>
-                      <td className="py-4 text-right">
-                        <button
-                          type="button"
-                          onClick={() => navigate(`/hrms/offboarding/${item.id}`)}
-                          className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 px-4 py-2 text-sm text-neutral-700 hover:border-primary/40 hover:text-primary transition-colors"
-                        >
-                          <i className="fas fa-eye"></i>
-                          View Details
-                        </button>
-                      </td>
+            {loading ? (
+              <Loader embedded />
+            ) : filteredOffboardings.length === 0 ? (
+              <div className="py-16 text-center text-neutral-600">
+                <p className="text-lg font-semibold text-neutral-800 mb-2">No offboarding records found</p>
+                <p className="text-neutral-500">Adjust your filters or create a new offboarding.</p>
+              </div>
+            ) : (
+              <div className="overflow-x-auto">
+                <table className="min-w-full divide-y divide-neutral-200 text-sm">
+                  <thead>
+                    <tr className="text-left text-neutral-600">
+                      <th className="py-3 pr-4 font-medium">Employee</th>
+                      <th className="py-3 pr-4 font-medium">Exit Date</th>
+                      <th className="py-3 pr-4 font-medium">Assigned HR</th>
+                      <th className="py-3 pr-4 font-medium">Status</th>
+                      <th className="py-3 pr-4 font-medium">Checklist Progress</th>
+                      <th className="py-3 text-right font-medium">Actions</th>
                     </tr>
-                  )
-                })}
-              </tbody>
-            </table>
-          </div>
-          )}
+                  </thead>
+                  <tbody className="divide-y divide-neutral-200 text-neutral-700">
+                    {filteredOffboardings.map((item) => {
+                      const totalItems = item.checklist_template?.items.length ?? 0
+                      const completedItems = totalItems
+                        ? Object.values(item.progress || {}).filter((entry) => entry?.completed).length
+                        : 0
+
+                      return (
+                        <tr key={item.id} className="hover:bg-neutral-50 transition-colors">
+                          <td className="py-4 pr-4">
+                            <div className="font-semibold text-neutral-900">{item.user?.name || 'Unknown'}</div>
+                            <div className="text-xs text-neutral-500">{item.user?.email}</div>
+                          </td>
+                          <td className="py-4 pr-4 text-neutral-800">
+                            {formatDate(item.exit_date)}
+                          </td>
+                          <td className="py-4 pr-4 text-neutral-800">
+                            {item.assigned_hr?.name ? (
+                              <>
+                                <span className="font-medium">{item.assigned_hr.name}</span>
+                                <span className="block text-xs text-neutral-500">{item.assigned_hr.email}</span>
+                              </>
+                            ) : (
+                              <span className="text-neutral-500">Unassigned</span>
+                            )}
+                          </td>
+                          <td className="py-4 pr-4">
+                            <span className={`inline-flex items-center rounded-full px-3 py-1 text-xs font-semibold ${STATUS_BADGE[item.status]}`}>
+                              {item.status.replace('_', ' ')}
+                            </span>
+                          </td>
+                          <td className="py-4 pr-4 text-neutral-900">
+                            {totalItems > 0 ? (
+                              <span className="font-medium">
+                                {completedItems}/{totalItems} completed
+                              </span>
+                            ) : (
+                              <span className="text-neutral-500">No checklist</span>
+                            )}
+                          </td>
+                          <td className="py-4 text-right">
+                            <button
+                              type="button"
+                              onClick={() => navigate(`/hrms/offboarding/${item.id}`)}
+                              className="inline-flex items-center gap-2 rounded-lg border border-neutral-300 px-4 py-2 text-sm text-neutral-700 hover:border-primary/40 hover:text-primary transition-colors"
+                            >
+                              <i className="fas fa-eye"></i>
+                              View Details
+                            </button>
+                          </td>
+                        </tr>
+                      )
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
         </div>
       </div>

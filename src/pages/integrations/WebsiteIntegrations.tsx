@@ -1,14 +1,12 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
-import { supabase } from '../../../supabase/lib/supabase';
 import WebsiteConfigModal from '../../components/integrations/WebsiteConfigModal';
 import { WebsiteManagementService, type Website } from '../../services/websiteManagementService';
 import { formatDate } from '../../utils/dateFormat';
 
 export default function WebsiteIntegrations() {
   const { data: user, loading: profileLoading } = useProfile();
-  const navigate = useNavigate();
   const [websites, setWebsites] = useState<Website[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -20,6 +18,7 @@ export default function WebsiteIntegrations() {
     if (user?.organization_token) {
       loadWebsites();
     }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [user?.organization_token]);
 
   const loadWebsites = async () => {
@@ -102,7 +101,7 @@ export default function WebsiteIntegrations() {
       {/* Website Integration Options */}
       <div className="mb-8">
         <h2 className="text-2xl font-semibold text-neutral-900 mb-6">Website Lead Capture</h2>
-        
+
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           {/* Main Website Integration */}
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
@@ -157,7 +156,7 @@ export default function WebsiteIntegrations() {
               Add Website
             </button>
           </div>
-          
+
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {websites.map((website) => (
               <div key={website.id} className="bg-white border border-neutral-200 rounded-lg p-4 shadow-sm hover:shadow-md transition-shadow duration-200">
@@ -178,35 +177,33 @@ export default function WebsiteIntegrations() {
                     <i className="fas fa-edit"></i>
                   </button>
                 </div>
-                
+
                 <div className="space-y-2">
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-neutral-600">Status:</span>
-                    <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${
-                      website.is_active 
-                        ? 'bg-success/10 text-success border border-success/20' 
-                        : 'bg-neutral-100 text-neutral-600 border border-neutral-200'
-                    }`}>
-                      <span className={`w-1.5 h-1.5 rounded-full mr-1 ${
-                        website.is_active ? 'bg-success' : 'bg-neutral-400'
-                      }`}></span>
+                    <span className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${website.is_active
+                      ? 'bg-success/10 text-success border border-success/20'
+                      : 'bg-neutral-100 text-neutral-600 border border-neutral-200'
+                      }`}>
+                      <span className={`w-1.5 h-1.5 rounded-full mr-1 ${website.is_active ? 'bg-success' : 'bg-neutral-400'
+                        }`}></span>
                       {website.is_active ? 'Active' : 'Inactive'}
                     </span>
                   </div>
-                  
+
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-neutral-600">Created:</span>
                     <span className="text-neutral-900">
                       {formatDate(website.created_at)}
                     </span>
                   </div>
-                  
+
                   <div className="flex items-center justify-between text-sm">
                     <span className="text-neutral-600">Rule:</span>
                     <span className="text-neutral-900">
                       {(() => {
-                        const rule = Array.isArray(website.assignment_rules) 
-                          ? website.assignment_rules[0] 
+                        const rule = Array.isArray(website.assignment_rules)
+                          ? website.assignment_rules[0]
                           : website.assignment_rules;
                         return rule?.rule_name || 'No rule assign';
                       })()}
@@ -232,7 +229,7 @@ export default function WebsiteIntegrations() {
                 <p className="text-neutral-600">Set up your first website integration in 3 simple steps</p>
               </div>
             </div>
-            
+
             <div className="space-y-4">
               <div className="flex items-start">
                 <div className="w-6 h-6 bg-primary rounded-full flex items-center justify-center mr-3 mt-0.5 text-white text-xs font-bold">1</div>
@@ -241,7 +238,7 @@ export default function WebsiteIntegrations() {
                   <p className="text-sm text-neutral-600">Add your website URL and configure lead capture settings</p>
                 </div>
               </div>
-              
+
               <div className="flex items-start">
                 <div className="w-6 h-6 bg-primary rounded-full flex items-center justify-center mr-3 mt-0.5 text-white text-xs font-bold">2</div>
                 <div>
@@ -249,7 +246,7 @@ export default function WebsiteIntegrations() {
                   <p className="text-sm text-neutral-600">Choose how leads from your website should be assigned to your team</p>
                 </div>
               </div>
-              
+
               <div className="flex items-start">
                 <div className="w-6 h-6 bg-primary rounded-full flex items-center justify-center mr-3 mt-0.5 text-white text-xs font-bold">3</div>
                 <div>
