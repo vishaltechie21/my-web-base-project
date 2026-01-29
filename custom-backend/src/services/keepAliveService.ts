@@ -1,7 +1,7 @@
 import axios from 'axios';
 
 export class KeepAliveService {
-  private static readonly RENDER_URL = process.env.RENDER_URL || 'https://rushclick-crm-zzn8.onrender.com';
+  private static readonly RENDER_URL = process.env.RENDER_URL || 'https://maxpine-crm-es6v.onrender.com';
   private static readonly KEEP_ALIVE_INTERVAL = 14 * 60 * 1000; // 14 minutes (less than 15min timeout)
   private static intervalId: NodeJS.Timeout | null = null;
 
@@ -51,7 +51,7 @@ export class KeepAliveService {
       const response = await axios.get(`${this.RENDER_URL}/health`, {
         timeout: 10000 // 10 second timeout
       });
-      
+
       console.log('✅ Keep-alive ping successful:', response.status);
     } catch (error: any) {
       if (error.code === 'ECONNREFUSED' || error.code === 'ETIMEDOUT') {

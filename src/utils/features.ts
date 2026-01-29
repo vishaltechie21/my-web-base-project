@@ -16,7 +16,8 @@ export const FEATURE_DESCRIPTIONS: Record<CRMFeature, string> = {
   assignment_rules: 'Configure automated lead assignment rules',
   inventory_management: 'Manage real estate projects and plot inventory',
   hrms: 'Complete HRMS with employee management, attendance, leaves, performance, and payroll',
-  organizations_management: 'Create and manage organizations under administrator (Administrator-only)'
+  organizations_management: 'Create and manage organizations under administrator (Administrator-only)',
+  live_messages: 'Real-time WhatsApp messages for all leads'
 }
 
 // Feature icons for UI
@@ -31,7 +32,8 @@ export const FEATURE_ICONS: Record<CRMFeature, string> = {
   assignment_rules: 'fas fa-sitemap',
   inventory_management: 'fas fa-warehouse',
   hrms: 'fas fa-user-tie',
-  organizations_management: 'fas fa-building'
+  organizations_management: 'fas fa-building',
+  live_messages: 'fab fa-whatsapp'
 }
 
 // Cache for organization features to avoid repeated DB calls

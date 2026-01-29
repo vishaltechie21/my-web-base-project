@@ -51,7 +51,7 @@ export default function OverdueUnits() {
         if (!profile) return
         setLoading(true)
         try {
-            const data = await ProjectService.getOverdueUnits(profile)
+            const data = await ProjectService.getOverdueUnits(profile) as OverdueUnit[]
             setUnits(data)
 
             if (data.length > 0) {

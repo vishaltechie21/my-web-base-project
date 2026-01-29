@@ -21,7 +21,7 @@ const callContexts = new Map<string, {
   leadId?: string | undefined;
   agentId: string;
   organizationToken: string;
-  leadData?: any;
+  leadData?: unknown;
   startTime: Date;
 }>();
 
@@ -31,7 +31,7 @@ interface InitiateCallParams {
   phoneNumber: string;
   agentId: string;
   leadName?: string;
-  leadData?: any;
+  leadData?: unknown;
 }
 
 export const aiCallingService = {
@@ -64,7 +64,7 @@ export const aiCallingService = {
       if (!baseUrl) {
         throw new Error('BASE_URL, AI_CALLING_BASE_URL, or VITE_APP_URL must be set in environment variables');
       }
-      
+
       // Remove trailing slash if present
       baseUrl = baseUrl.replace(/\/$/, '');
 
@@ -96,12 +96,13 @@ export const aiCallingService = {
         callSid: call.sid,
         message: 'AI call initiated successfully'
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error initiating AI call:', error);
+      const errorMessage = error instanceof Error ? error.message : 'Failed to initiate call';
       return {
         success: false,
         callSid: '',
-        message: error.message || 'Failed to initiate call'
+        message: errorMessage
       };
     }
   },
@@ -109,7 +110,7 @@ export const aiCallingService = {
   /**
    * Handle when outbound call is answered
    */
-  handleOutboundCall: async (body: any): Promise<string> => {
+  handleOutboundCall: async (body: Record<string, any>): Promise<string> => {
     const twiml = new VoiceResponse();
     const callSid = body.CallSid;
 
@@ -119,8 +120,10 @@ export const aiCallingService = {
       // Load CRM data for this lead if available
       if (context.leadId) {
         try {
-          const crmData = await crmDataService.getLeadData(context.leadId, context.organizationToken);
-          context.leadData = { ...context.leadData, ...crmData };
+          const crmData = await crmDataService.getLeadData(context.leadId);
+          context.leadData = typeof context.leadData === 'object' && context.leadData !== null
+            ? { ...context.leadData as object, ...crmData as object }
+            : crmData;
         } catch (error) {
           console.error('Error loading CRM data:', error);
         }
@@ -151,7 +154,7 @@ export const aiCallingService = {
   /**
    * Handle speech gathering and AI response
    */
-  handleGather: async (body: any): Promise<string> => {
+  handleGather: async (body: Record<string, any>): Promise<string> => {
     const twiml = new VoiceResponse();
     const speechResult = body.SpeechResult || '';
     const callSid = body.CallSid || '';
@@ -161,8 +164,8 @@ export const aiCallingService = {
     if (speechResult && context) {
       try {
         // Get CRM data for context
-        const crmData = context.leadId 
-          ? await crmDataService.getLeadData(context.leadId, context.organizationToken)
+        const crmData = context.leadId
+          ? await crmDataService.getLeadData(context.leadId)
           : null;
 
         // Get projects data if needed
@@ -220,7 +223,7 @@ export const aiCallingService = {
   /**
    * Handle call status updates
    */
-  handleCallStatus: async (body: any): Promise<void> => {
+  handleCallStatus: async (body: Record<string, any>): Promise<void> => {
     const callStatus = body.CallStatus;
     const callSid = body.CallSid;
 
@@ -229,7 +232,7 @@ export const aiCallingService = {
     // Clean up conversation context when call ends
     if (callStatus === 'completed' || callStatus === 'failed' || callStatus === 'busy' || callStatus === 'no-answer') {
       const context = callContexts.get(callSid);
-      
+
       if (context) {
         // Finalize conversation summary and update CRM
         try {
@@ -248,7 +251,7 @@ export const aiCallingService = {
   /**
    * Get call status
    */
-  getCallStatus: async (callSid: string): Promise<any> => {
+  getCallStatus: async (callSid: string): Promise<Record<string, any> | null> => {
     const context = callContexts.get(callSid);
     if (!context) {
       return null;

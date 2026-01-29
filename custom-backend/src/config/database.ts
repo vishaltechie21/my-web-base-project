@@ -47,6 +47,8 @@ if (!SUPABASE_URL || !SUPABASE_SERVICE_ROLE_KEY) {
   throw new Error('Missing required Supabase environment variables. Please set either:\n1. SUPABASE_URL and SUPABASE_SERVICE_ROLE_KEY (production)\n2. VITE_SUPABASE_URL and VITE_SUPABASE_SERVICE_ROLE_KEY (development)');
 }
 
+console.log('✅ Backend Supabase URL:', SUPABASE_URL);
+
 // Create Supabase client with schema options to ensure fresh schema cache
 export const supabase = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
   db: {
@@ -76,7 +78,7 @@ export async function reloadSchemaCache(): Promise<void> {
     } else {
       console.log('✅ Schema cache reload signal sent');
     }
-  } catch (err) {
+  } catch {
     console.log('ℹ️ Schema cache reload not available (this is normal for hosted Supabase)');
   }
 }

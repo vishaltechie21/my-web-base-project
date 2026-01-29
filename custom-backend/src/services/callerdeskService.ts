@@ -4,17 +4,13 @@
 import { supabase } from '../config/database.js';
 import {
   CallerDeskConfig,
-  CallerDeskCall,
   CallerDeskWebhookPayload,
   CallInitiationRequest,
   CallInitiationResponse,
   CallLog,
   AgentAvailability,
-  CallRoutingRequest,
   CallRoutingResponse
 } from '../types/callerdesk.js';
-import { DuplicateLeadService } from './duplicateLeadService.js';
-import { LeadValidator } from '../utils/leadUtils.js';
 
 export class CallerDeskService {
   /** Socket.IO instance for real-time events */
@@ -175,7 +171,7 @@ export class CallerDeskService {
 
       try {
         responseData = JSON.parse(responseText);
-      } catch (e) {
+      } catch {
         console.error('❌ [CallerDeskService] Failed to parse response:', responseText);
         return {
           success: false,
@@ -647,7 +643,7 @@ export class CallerDeskService {
 
       try {
         statusResponseData = JSON.parse(statusResponseText);
-      } catch (e) {
+      } catch {
         console.error('❌ [CallerDeskService] Failed to parse status response:', statusResponseText);
         return {
           success: false,
@@ -758,7 +754,7 @@ export class CallerDeskService {
               // Continue to next method
               continue;
             }
-          } catch (e) {
+          } catch {
             console.warn(`⚠️ [CallerDeskService] Method ${i + 1} returned non-JSON response:`, callResponseText);
             // Continue to next method
             continue;
@@ -984,7 +980,7 @@ export class CallerDeskService {
           const date = new Date(timestamp);
           if (isNaN(date.getTime())) return null;
           return date.toISOString();
-        } catch (e) {
+        } catch {
           return null;
         }
       };

@@ -184,12 +184,12 @@ app.get('/webhook', (req, res) => {
 });
 
 app.post('/webhook', (req, res) => {
-  if (req.body.object === 'whatsapp_business_account') {
-    WhatsAppWebhook.handleWebhook(req, res);
-  } else {
-    FacebookLeadAdsWebhook.handleWebhook(req, res);
-  }
+  FacebookLeadAdsWebhook.handleWebhook(req, res);
 });
+
+// Dedicated WhatsApp webhook routes
+app.get('/whatsapp-webhook', WhatsAppWebhook.verifyWebhook);
+app.post('/whatsapp-webhook', WhatsAppWebhook.handleWebhook);
 
 // CallerDesk Tokenized Webhook Route
 // POST /api/callerdesk/webhook/:token
@@ -664,7 +664,7 @@ app.get('/api/debug/meta-config/:organizationId', async (req, res) => {
 });
 
 // Global error handler for JSON parsing and other errors (must be after all routes)
-app.use((err: unknown, req: express.Request, res: express.Response, next: express.NextFunction): void => {
+app.use((err: unknown, req: express.Request, res: express.Response, _next: express.NextFunction): void => {
   // Handle JSON parsing errors
   if (err instanceof SyntaxError && 'body' in err) {
     console.error('❌ [Server] JSON parsing error:', err.message);
@@ -704,6 +704,10 @@ server.listen(SERVER_CONFIG.PORT, () => {
   TataTeleService.setSocketIO(io);
   CallerDeskService.setSocketIO(io);
 
+  // Initialize WhatsAppWebhook with Socket.IO
+  WhatsAppWebhook.setSocketIO(io);
+
+
 
   // Start quotation expiry scheduled check
   QuotationExpiryService.startScheduledCheck();
@@ -716,11 +720,10 @@ server.listen(SERVER_CONFIG.PORT, () => {
   });
 
   // Start keep-alive service only if explicitly enabled (for Render.com free tier)
-  // For Digital Ocean VPS, this is not needed
-  if (process.env.NODE_ENV === 'production' && process.env.ENABLE_KEEP_ALIVE === 'true') {
+  if (process.env.ENABLE_KEEP_ALIVE === 'true' || process.env.RENDER_EXTERNAL_URL) {
     setTimeout(() => {
       KeepAliveService.start();
-    }, 30000);
+    }, 10000);
   }
 
   // Start Biometric Sync Scheduler

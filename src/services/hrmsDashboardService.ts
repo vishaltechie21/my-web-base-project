@@ -381,7 +381,11 @@ export class HrmsDashboardService {
 
       // Process recent appraisals
       const recentAppraisals = (appraisalsData.data || []).map((appraisal: Record<string, unknown>) => {
-        const userName = (appraisal.user as Record<string, unknown> | null)?.name;
+        const user = appraisal.user as Record<string, unknown> | Record<string, unknown>[] | null
+        const userName = Array.isArray(user)
+          ? (user[0] as Record<string, unknown> | undefined)?.name
+          : (user as Record<string, unknown> | null)?.name
+
         return {
           id: appraisal.id as string,
           user_id: appraisal.user_id as string,
@@ -390,7 +394,7 @@ export class HrmsDashboardService {
           overall_rating: appraisal.overall_rating as number,
           status: appraisal.status as string,
           end_date: appraisal.end_date as string
-        };
+        }
       })
 
       return {

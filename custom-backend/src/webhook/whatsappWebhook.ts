@@ -1,7 +1,17 @@
 import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
+import { Server } from 'socket.io';
 
 export class WhatsAppWebhook {
+    private static io: Server | null = null;
+
+    /**
+     * Set Socket.IO instance
+     */
+    static setSocketIO(io: Server) {
+        this.io = io;
+    }
+
     /**
      * Webhook verification (GET /webhook/whatsapp)
      */
@@ -44,7 +54,7 @@ export class WhatsAppWebhook {
 
                             if (value.messages && value.messages.length > 0) {
                                 for (const message of value.messages) {
-                                    await this.processIncomingMessage(message, value);
+                                    await WhatsAppWebhook.processIncomingMessage(message);
                                 }
                             } else if (value.statuses) {
                                 // Handle message status updates (sent, delivered, read)
@@ -81,12 +91,17 @@ export class WhatsAppWebhook {
     ): Promise<void> {
         const from = message.from; // Sender phone number
         const text = message.text?.body;
+    private static async processIncomingMessage(message: unknown): Promise<void> {
+        if (!message || typeof message !== 'object') return;
+        const msg = message as Record<string, any>;
+        const from = msg.from; // Sender phone number
+        const text = msg.text?.body;
 
         console.log(`📩 Processing WhatsApp message from ${from}: ${text || '[Non-text message]'}`);
 
         // Normalize phone number for searching (Meta numbers in webhooks usually don't have +)
-        // We'll search with both the raw number and a partially matched version
-        const normalizedPhone = from;
+        // We'll search with the last 10 digits to ensure matching across formats (with/without country code)
+        const normalizedPhone = from.length > 10 ? from.slice(-10) : from;
 
         console.log(`🔍 Searching for lead with phone matching: ${normalizedPhone}`);
 
@@ -103,6 +118,56 @@ export class WhatsAppWebhook {
 
         const lead = leads && leads.length > 0 ? leads[0] : null;
 
+        // Save/Update conversation in whatsapp_data
+        try {
+            // 1. Fetch existing metadata to preserve history
+            const { data: existingData } = await supabase
+                .from('whatsapp_data')
+                .select('metadata')
+                .eq('phone_number', from)
+                .single();
+
+            const existingMetadata = existingData?.metadata || {};
+            const existingMessages = Array.isArray(existingMetadata.messages) ? existingMetadata.messages : [];
+
+            // 2. Append new message
+            const newMessage = {
+                id: msg.id,
+                direction: 'incoming',
+                message: text || `[${msg.type}]`,
+                timestamp: new Date().toISOString(),
+                status: 'delivered',
+                type: msg.type,
+                sender_name: msg.from
+            };
+
+            const updatedMessages = [...existingMessages, newMessage];
+
+            // 3. Upsert with updated history
+            await supabase
+                .from('whatsapp_data')
+                .upsert({
+                    phone_number: from, // Raw number from webhook (usually includes country code without +)
+                    is_chat_added: true,
+                    updated_at: new Date().toISOString(),
+                    organization_id: lead?.organization_id,
+                    metadata: {
+                        ...existingMetadata,
+                        last_message: text || `[${msg.type}]`,
+                        last_message_at: new Date().toISOString(),
+                        direction: 'incoming',
+                        message_id: msg.id,
+                        sender_name: msg.from,
+                        messages: updatedMessages // Store history in metadata
+                    }
+                }, { onConflict: 'phone_number' });
+
+            console.log('📝 Updated whatsapp_data with new message history');
+
+        } catch (dbError) {
+            console.error('⚠️ Failed to update whatsapp_data:', dbError);
+        }
+
         if (lead) {
             console.log(`✅ Found lead for message: ${lead.full_name} (${lead.id})`);
 
@@ -113,17 +178,17 @@ export class WhatsAppWebhook {
                     lead_id: lead.id,
                     organization_id: lead.organization_id,
                     agent_id: lead.assigned_to || lead.organization_id, // Fallback to org id if no agent
-                    event_type: 'email',
-                    event_subtype: 'email_received',
+                    event_type: 'whatsapp',
+                    event_subtype: 'whatsapp_received',
                     title: 'WhatsApp Message Received',
-                    description: text || `Received a ${message.type} message on WhatsApp`,
+                    description: text || `Received a ${msg.type} message on WhatsApp`,
                     metadata: {
                         platform: 'whatsapp',
                         phone_number: from,
-                        message_id: message.id,
-                        timestamp: message.timestamp,
-                        type: message.type,
-                        raw_message: message
+                        message_id: msg.id,
+                        timestamp: msg.timestamp,
+                        type: msg.type,
+                        raw_message: msg
                     },
                     event_date: new Date().toISOString(),
                     priority: 'normal',
@@ -140,6 +205,19 @@ export class WhatsAppWebhook {
                     .from('leads')
                     .update({ updated_at: new Date().toISOString() })
                     .eq('id', lead.id);
+
+                // Emit socket event for real-time updates
+                if (WhatsAppWebhook.io) {
+                    console.log('📡 Emitting whatsapp-message-received event');
+                    WhatsAppWebhook.io.emit('whatsapp-message-received', {
+                        lead_id: lead.id,
+                        full_name: lead.full_name,
+                        phone_number: from,
+                        message: text || `[${msg.type}]`,
+                        timestamp: new Date().toISOString(),
+                        organization_id: lead.organization_id
+                    });
+                }
             }
         } else {
             console.log(`⚠️ No lead found for number ${from}.`);
@@ -150,3 +228,4 @@ export class WhatsAppWebhook {
         }
     }
 }
+
