@@ -125,7 +125,7 @@ export default function EmployeeProfile() {
       const employeeService = new EmployeeService(profile)
 
       // Update employee profile (includes basic info in users table)
-      await employeeService.updateEmployeeProfile(employee.id, formData as any)
+      await employeeService.updateEmployeeProfile(employee.id, formData)
 
       // Reload data
       const updatedEmp = await employeeService.getEmployeeById(employee.id)

@@ -1,4 +1,4 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect, useRef, useCallback } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import EmployeeTimelineService from '../../services/employeeTimelineService'
 import EmployeeTimelineEvent from './EmployeeTimelineEvent'
@@ -72,7 +72,7 @@ export default function EmployeeTimelineView({
     }
   }
 
-  const loadEvents = async () => {
+  const loadEvents = useCallback(async () => {
     if (!profile || !employeeId) {
       setLoading(false)
       return
@@ -94,11 +94,11 @@ export default function EmployeeTimelineView({
     } finally {
       setLoading(false)
     }
-  }
+  }, [profile, employeeId])
 
   useEffect(() => {
     void loadEvents()
-  }, [employeeId, profile])
+  }, [employeeId, profile, loadEvents])
 
   // Listen for timeline updates
   useEffect(() => {
@@ -113,7 +113,7 @@ export default function EmployeeTimelineView({
     return () => {
       window.removeEventListener('employee-timeline-event-created', handleTimelineUpdate as EventListener)
     }
-  }, [employeeId])
+  }, [employeeId, loadEvents])
 
   const mapEventType = (event: EmployeeTimelineEventRow): 'created' | 'joined' | 'attendance' | 'leave' | 'kpi' | 'appraisal' | 'document' | 'task_assigned' | 'task_completed' => {
     const eventType = event.event_type

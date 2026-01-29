@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useProfile } from '../../../hooks/useProfile'
 import { LeavePolicyService } from '../../../services/leavePolicyService'
 import { RoleGuard } from '../../../components/layout/RoleGuard'
@@ -19,7 +19,7 @@ export default function LeavePolicy() {
     requires_approval: true
   })
 
-  const loadLeaveTypes = async () => {
+  const loadLeaveTypes = useCallback(async () => {
     if (!profile) return
 
     setLoading(true)
@@ -49,11 +49,11 @@ export default function LeavePolicy() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [profile])
 
   useEffect(() => {
     void loadLeaveTypes()
-  }, [profile])
+  }, [profile, loadLeaveTypes])
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()

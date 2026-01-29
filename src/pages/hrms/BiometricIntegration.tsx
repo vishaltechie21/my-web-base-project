@@ -9,8 +9,8 @@ interface ApiPayloadLog {
   timestamp: string
   action: string
   deviceName: string
-  request: any
-  response: any
+  request: Record<string, unknown>
+  response: Record<string, unknown>
   status: 'success' | 'error' | 'pending'
 }
 
@@ -79,7 +79,7 @@ export default function BiometricIntegration() {
     loadSyncLogs()
   }, [selectedDevice, profile])
 
-  const addPayloadLog = (action: string, deviceName: string, request: any, response: any, status: 'success' | 'error') => {
+  const addPayloadLog = (action: string, deviceName: string, request: Record<string, unknown>, response: Record<string, unknown>, status: 'success' | 'error') => {
     const newLog: ApiPayloadLog = {
       id: Math.random().toString(36).substr(2, 9),
       timestamp: new Date().toISOString(),
@@ -529,7 +529,7 @@ export default function BiometricIntegration() {
               <label className="block text-sm font-medium text-neutral-700 mb-2">Sync Frequency</label>
               <select
                 value={deviceForm.sync_frequency}
-                onChange={(e) => setDeviceForm({ ...deviceForm, sync_frequency: e.target.value as any })}
+                onChange={(e) => setDeviceForm({ ...deviceForm, sync_frequency: e.target.value as 'realtime' | 'hourly' | 'daily' })}
                 className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               >
                 <option value="realtime">Real-time</option>

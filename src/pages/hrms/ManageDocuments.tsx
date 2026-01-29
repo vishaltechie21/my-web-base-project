@@ -182,7 +182,7 @@ export default function ManageDocuments() {
         }
 
         loadData()
-    }, [profile?.id, organizationId, selectedEmployee])
+    }, [profile?.id, organizationId, selectedEmployee, hasAccess, organizationLoading, profile, profileLoading])
 
     // Calculate document counts
     const documentCounts = useMemo(() => {

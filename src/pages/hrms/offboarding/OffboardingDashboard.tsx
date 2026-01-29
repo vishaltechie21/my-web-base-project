@@ -32,7 +32,7 @@ export default function OffboardingDashboard() {
   const [isFilterHovered, setIsFilterHovered] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
 
-  const allowedRoles: Array<string | undefined> = ['administrator', 'organization', 'hr', 'manager']
+  const allowedRoles = useMemo(() => ['administrator', 'organization', 'hr', 'manager'], [])
   const canCreate = profile ? ['administrator', 'organization', 'hr'].includes(profile.role) : false
 
   useEffect(() => {
@@ -54,7 +54,7 @@ export default function OffboardingDashboard() {
     }
 
     loadData()
-  }, [profile, filterStatus])
+  }, [profile, filterStatus, allowedRoles])
 
   const stats = useMemo(() => {
     return offboardings.reduce(
