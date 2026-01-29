@@ -1,4 +1,4 @@
-import axios, { AxiosError, AxiosResponse } from 'axios';
+import axios from 'axios';
 import type { WhatsAppMessage, WhatsAppResponse, WhatsAppError } from '../types/whatsapp.js';
 
 type JsonValue = string | number | boolean | null | JsonObject | JsonValue[];
@@ -48,7 +48,7 @@ export class WhatsAppService {
       console.log('📤 Sending WhatsApp message to:', messageData.to);
       console.log('💬 Message content:', messageData.text?.body);
 
-      const response: AxiosResponse<WhatsAppResponse> = await axios.post(
+      const response = await axios.post<WhatsAppResponse>(
         this.baseUrl,
         {
           messaging_product: 'whatsapp',
@@ -66,18 +66,16 @@ export class WhatsAppService {
       console.log('✅ WhatsApp message sent successfully:', response.data);
       return response.data;
 
-    } catch (error: AxiosError<WhatsAppError> | Error) {
-      if (axios.isAxiosError(error)) {
-        console.error('❌ Error sending WhatsApp message:', error.response?.data || error.message);
-        if (error.response?.data) {
-          const whatsappError = error.response.data;
-          throw new Error(`WhatsApp API Error: ${whatsappError.error.message} (Code: ${whatsappError.error.code})`);
-        }
-        throw new Error(`Failed to send WhatsApp message: ${error.message}`);
+    } catch (error: Error | { response?: { data?: WhatsAppError }; message?: string }) {
+      const responseData = 'response' in error ? error.response?.data : undefined;
+      const message = 'message' in error && error.message ? error.message : 'Unknown error';
+      console.error('Error sending WhatsApp message:', responseData || message);
+
+      if (responseData) {
+        throw new Error(`WhatsApp API Error: ${responseData.error.message} (Code: ${responseData.error.code})`);
       }
 
-      console.error('❌ Error sending WhatsApp message:', error.message);
-      throw new Error(`Failed to send WhatsApp message: ${error.message}`);
+      throw new Error(`Failed to send WhatsApp message: ${message}`);
     }
   }
 
@@ -130,7 +128,7 @@ export class WhatsAppService {
 
       console.log('📊 Fetching WhatsApp Business Account info...');
 
-      const response: AxiosResponse<JsonObject> = await axios.get(
+      const response = await axios.get<JsonObject>(
         `${this.businessApiUrl}/${this.businessAccountId}`,
         {
           headers: {
@@ -144,18 +142,16 @@ export class WhatsAppService {
       console.log('✅ WhatsApp Business Account info retrieved:', response.data);
       return response.data;
 
-    } catch (error: AxiosError<WhatsAppError> | Error) {
-      if (axios.isAxiosError(error)) {
-        console.error('❌ Error fetching WhatsApp Business Account info:', error.response?.data || error.message);
-        if (error.response?.data) {
-          const whatsappError = error.response.data;
-          throw new Error(`WhatsApp Business API Error: ${whatsappError.error.message} (Code: ${whatsappError.error.code})`);
-        }
-        throw new Error(`Failed to fetch WhatsApp Business Account info: ${error.message}`);
+    } catch (error: Error | { response?: { data?: WhatsAppError }; message?: string }) {
+      const responseData = 'response' in error ? error.response?.data : undefined;
+      const message = 'message' in error && error.message ? error.message : 'Unknown error';
+      console.error('❌ Error fetching WhatsApp Business Account info:', responseData || message);
+
+      if (responseData) {
+        throw new Error(`WhatsApp Business API Error: ${responseData.error.message} (Code: ${responseData.error.code})`);
       }
 
-      console.error('❌ Error fetching WhatsApp Business Account info:', error.message);
-      throw new Error(`Failed to fetch WhatsApp Business Account info: ${error.message}`);
+      throw new Error(`Failed to fetch WhatsApp Business Account info: ${message}`);
     }
   }
 
@@ -170,7 +166,7 @@ export class WhatsAppService {
 
       console.log('📋 Fetching message templates...');
 
-      const response: AxiosResponse<JsonObject> = await axios.get(
+      const response = await axios.get<JsonObject>(
         `${this.businessApiUrl}/${this.businessAccountId}/message_templates`,
         {
           headers: {
@@ -184,18 +180,16 @@ export class WhatsAppService {
       console.log('✅ Message templates retrieved:', response.data);
       return response.data;
 
-    } catch (error: AxiosError<WhatsAppError> | Error) {
-      if (axios.isAxiosError(error)) {
-        console.error('❌ Error fetching message templates:', error.response?.data || error.message);
-        if (error.response?.data) {
-          const whatsappError = error.response.data;
-          throw new Error(`WhatsApp Business API Error: ${whatsappError.error.message} (Code: ${whatsappError.error.code})`);
-        }
-        throw new Error(`Failed to fetch message templates: ${error.message}`);
+    } catch (error: Error | { response?: { data?: WhatsAppError }; message?: string }) {
+      const responseData = 'response' in error ? error.response?.data : undefined;
+      const message = 'message' in error && error.message ? error.message : 'Unknown error';
+      console.error('❌ Error fetching message templates:', responseData || message);
+
+      if (responseData) {
+        throw new Error(`WhatsApp Business API Error: ${responseData.error.message} (Code: ${responseData.error.code})`);
       }
 
-      console.error('❌ Error fetching message templates:', error.message);
-      throw new Error(`Failed to fetch message templates: ${error.message}`);
+      throw new Error(`Failed to fetch message templates: ${message}`);
     }
   }
 
@@ -210,7 +204,7 @@ export class WhatsAppService {
 
       console.log('📱 Fetching phone numbers...');
 
-      const response: AxiosResponse<JsonObject> = await axios.get(
+      const response = await axios.get<JsonObject>(
         `${this.businessApiUrl}/${this.businessAccountId}/phone_numbers`,
         {
           headers: {
@@ -224,18 +218,16 @@ export class WhatsAppService {
       console.log('✅ Phone numbers retrieved:', response.data);
       return response.data;
 
-    } catch (error: AxiosError<WhatsAppError> | Error) {
-      if (axios.isAxiosError(error)) {
-        console.error('❌ Error fetching phone numbers:', error.response?.data || error.message);
-        if (error.response?.data) {
-          const whatsappError = error.response.data;
-          throw new Error(`WhatsApp Business API Error: ${whatsappError.error.message} (Code: ${whatsappError.error.code})`);
-        }
-        throw new Error(`Failed to fetch phone numbers: ${error.message}`);
+    } catch (error: Error | { response?: { data?: WhatsAppError }; message?: string }) {
+      const responseData = 'response' in error ? error.response?.data : undefined;
+      const message = 'message' in error && error.message ? error.message : 'Unknown error';
+      console.error('❌ Error fetching phone numbers:', responseData || message);
+
+      if (responseData) {
+        throw new Error(`WhatsApp Business API Error: ${responseData.error.message} (Code: ${responseData.error.code})`);
       }
 
-      console.error('❌ Error fetching phone numbers:', error.message);
-      throw new Error(`Failed to fetch phone numbers: ${error.message}`);
+      throw new Error(`Failed to fetch phone numbers: ${message}`);
     }
   }
 
@@ -272,7 +264,7 @@ export class WhatsAppService {
       console.log('📋 Template:', templateName);
       console.log('🔧 Parameters:', templateParams);
 
-      const response: AxiosResponse<WhatsAppResponse> = await axios.post(
+      const response = await axios.post<WhatsAppResponse>(
         this.baseUrl,
         {
           messaging_product: 'whatsapp',
@@ -290,18 +282,16 @@ export class WhatsAppService {
       console.log('✅ WhatsApp template message sent successfully:', response.data);
       return response.data;
 
-    } catch (error: AxiosError<WhatsAppError> | Error) {
-      if (axios.isAxiosError(error)) {
-        console.error('❌ Error sending WhatsApp template message:', error.response?.data || error.message);
-        if (error.response?.data) {
-          const whatsappError = error.response.data;
-          throw new Error(`WhatsApp API Error: ${whatsappError.error.message} (Code: ${whatsappError.error.code})`);
-        }
-        throw new Error(`Failed to send WhatsApp template message: ${error.message}`);
+    } catch (error: Error | { response?: { data?: WhatsAppError }; message?: string }) {
+      const responseData = 'response' in error ? error.response?.data : undefined;
+      const message = 'message' in error && error.message ? error.message : 'Unknown error';
+      console.error('❌ Error sending WhatsApp template message:', responseData || message);
+
+      if (responseData) {
+        throw new Error(`WhatsApp API Error: ${responseData.error.message} (Code: ${responseData.error.code})`);
       }
 
-      console.error('❌ Error sending WhatsApp template message:', error.message);
-      throw new Error(`Failed to send WhatsApp template message: ${error.message}`);
+      throw new Error(`Failed to send WhatsApp template message: ${message}`);
     }
   }
 

@@ -239,7 +239,7 @@ export class CallerDeskService {
             .single();
 
           if (logError) {
-            console.error('❌ [CallerDeskService] Error fetching call log:', logError);
+            console.error(' [CallerDeskService] Error fetching call log:', logError);
           }
 
           const hasEnded = callLog && callLog.call_status &&
