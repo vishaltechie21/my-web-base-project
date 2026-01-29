@@ -18,9 +18,9 @@ router.post('/generate', async (req, res) => {
         await otpService.sendOtp(userId, otpCode, action, plotIds);
 
         return res.json({ success: true, message: 'OTP sent successfully' });
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error('Error generating OTP:', error);
-        return res.status(500).json({ success: false, message: error.message || 'Internal server error' });
+        return res.status(500).json({ success: false, message: (error as Error).message || 'Internal server error' });
     }
 });
 
@@ -42,9 +42,9 @@ router.post('/verify', async (req, res) => {
         } else {
             return res.status(400).json({ success: false, message: 'Invalid or expired OTP' });
         }
-    } catch (error: any) {
+    } catch (error: unknown) {
         console.error('Error verifying OTP:', error);
-        return res.status(500).json({ success: false, message: error.message || 'Internal server error' });
+        return res.status(500).json({ success: false, message: (error as Error).message || 'Internal server error' });
     }
 });
 

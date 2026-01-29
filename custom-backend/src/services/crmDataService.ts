@@ -16,7 +16,7 @@ export const crmDataService = {
   /**
    * Get lead data
    */
-  getLeadData: async (leadId: string): Promise<Record<string, any> | null> => {
+  getLeadData: async (leadId: string): Promise<Record<string, unknown> | null> => {
     if (!supabase) {
       return null;
     }
@@ -46,7 +46,7 @@ export const crmDataService = {
   updateLeadDescription: async (
     leadId: string,
     summary: string,
-    requirements?: Record<string, any>
+    requirements?: Record<string, unknown>
   ): Promise<boolean> => {
     if (!supabase) {
       return false;

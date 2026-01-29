@@ -25,7 +25,7 @@ async function scrapeFormFields(targetUrl: string, options: { navigationTimeoutM
   const navigationTimeoutMs = options.navigationTimeoutMs || 30000;
   const waitAfterLoadMs = options.waitAfterLoadMs || 1000;
 
-  const launchOptions: any = {
+  const launchOptions: { headless: boolean; args: string[]; executablePath?: string } = {
     headless: true,
     args: ['--no-sandbox', '--disable-setuid-sandbox', '--disable-dev-shm-usage', '--disable-gpu'],
   };
@@ -40,7 +40,7 @@ async function scrapeFormFields(targetUrl: string, options: { navigationTimeoutM
     await page.goto(targetUrl, { waitUntil: ['load', 'domcontentloaded', 'networkidle2'] });
     await new Promise((resolve) => setTimeout(resolve, waitAfterLoadMs));
 
-    const results: any = await page.evaluate(`(() => {
+    const results: { forms: unknown[]; unattachedFields: unknown[] } = await page.evaluate(`(() => {
       const getLabelTextForField = (field) => {
         const id = field.getAttribute('id');
         if (id) {
@@ -104,13 +104,13 @@ async function scrapeFormFields(targetUrl: string, options: { navigationTimeoutM
     })()`);
 
     const normalized = {
-      forms: results.forms.map((form: any) => ({
+      forms: results.forms.map((form: { index: number; id: string; name: string; method: string; action: string; fields: Array<{ bestLabel?: string; tag: string; type: string; name: string; id: string; placeholder: string; ariaLabel: string; labelText: string }> }) => ({
         index: form.index,
         id: form.id,
         name: form.name,
         method: form.method,
         action: form.action,
-        fields: form.fields.map((f: any) => ({
+        fields: form.fields.map((f: { bestLabel?: string; tag: string; type: string; name: string; id: string; placeholder: string; ariaLabel: string; labelText: string }) => ({
           bestLabel: pickBestLabel(f),
           tag: f.tag,
           type: f.type,
@@ -121,7 +121,7 @@ async function scrapeFormFields(targetUrl: string, options: { navigationTimeoutM
           labelText: f.labelText,
         })),
       })),
-      unattachedFields: results.unattachedFields.map((f: any) => ({
+      unattachedFields: results.unattachedFields.map((f: { bestLabel?: string; tag: string; type: string; name: string; id: string; placeholder: string; ariaLabel: string; labelText: string }) => ({
         bestLabel: pickBestLabel(f),
         tag: f.tag,
         type: f.type,

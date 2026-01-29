@@ -14,7 +14,7 @@ export class GoogleAdsOptimizationService {
         accessToken: string,
         customerId: string,
         campaignId?: string
-    ): Promise<any[]> {
+    ): Promise<Array<{ searchTerm: string; reason: string; [key: string]: unknown }>> {
         const developerToken = this.getDeveloperToken();
         if (!developerToken) {
             throw new Error('Google Ads developer token is not configured');
@@ -75,10 +75,10 @@ export class GoogleAdsOptimizationService {
         }
 
         const data = await response.json();
-        const results = (data as { results?: any[] }).results || [];
+        const results = (data as { results?: unknown[] }).results || [];
 
         // AI/Logic Processing for Suggestions
-        const suggestions: any[] = [];
+        const suggestions: Array<{ searchTerm: string; reason: string; costMicros: number; [key: string]: unknown }> = [];
 
         // Thresholds
         const HIGH_SPEND_THRESHOLD_MICROS = 10000000; // e.g., 10 units of currency
@@ -86,10 +86,11 @@ export class GoogleAdsOptimizationService {
         const HIGH_IMPRESSIONS_THRESHOLD = 500;
 
         for (const row of results) {
-            const searchTerm = row.searchTermView.searchTerm;
-            const metrics = row.metrics;
-            const campaign = row.campaign;
-            const adGroup = row.adGroup;
+            const rowData = row as any;
+            const searchTerm = rowData.searchTermView.searchTerm;
+            const metrics = rowData.metrics;
+            const campaign = rowData.campaign;
+            const adGroup = rowData.adGroup;
 
             const cost = parseInt(metrics.costMicros || '0');
             const conversions = parseFloat(metrics.conversions || '0');
@@ -140,11 +141,11 @@ export class GoogleAdsOptimizationService {
             matchType: 'EXACT' | 'PHRASE' | 'BROAD';
             level: 'CAMPAIGN' | 'AD_GROUP';
         }
-    ): Promise<any> {
+    ): Promise<Record<string, unknown>> {
         const developerToken = this.getDeveloperToken();
         const { campaignId, adGroupId, keywordText, matchType, level } = params;
 
-        const operation: any = {};
+        const operation: { create?: unknown; [key: string]: unknown } = {};
 
         if (level === 'AD_GROUP' && adGroupId) {
             // Add to Ad Group
