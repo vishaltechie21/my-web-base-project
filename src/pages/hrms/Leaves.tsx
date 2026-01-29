@@ -225,7 +225,7 @@ export default function Leaves() {
     }
 
     loadData()
-  }, [currentYear, profile, filteredTeamMemberId, refreshKey])
+  }, [currentYear, profile, filteredTeamMemberId, refreshKey, activeTab])
 
   const resetRequestForm = () => {
     setRequestForm(initialRequestForm)
@@ -590,7 +590,7 @@ export default function Leaves() {
           ].map((tab) => (
             <button
               key={tab.id}
-              onClick={() => setActiveTab(tab.id as any)}
+              onClick={() => setActiveTab(tab.id as 'requests' | 'calendar' | 'balance' | 'types')}
               className={`px-4 py-3 font-medium text-sm border-b-2 transition-colors cursor-pointer ${activeTab === tab.id
                 ? 'border-primary text-primary'
                 : 'border-transparent text-neutral-600 hover:text-neutral-900'
@@ -1895,8 +1895,8 @@ function HolidayFormModal({
           is_recurring: formData.is_recurring
         })
         onClose()
-      } catch (error) {
-        // Error already handled in parent
+      } catch (_error) {
+        console.error('Error saving holiday:', _error)
       } finally {
         setSaving(false)
       }
@@ -1925,8 +1925,8 @@ function HolidayFormModal({
         description: formData.description.trim() || undefined,
         is_recurring: formData.is_recurring
       })
-    } catch (error) {
-      // Error already handled in parent
+    } catch (_error) {
+      console.error('Error saving holiday:', _error)
     } finally {
       setSaving(false)
     }
