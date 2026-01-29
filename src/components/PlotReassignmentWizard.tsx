@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect, useMemo, useCallback } from 'react'
 import { createPortal } from 'react-dom'
 import type { Plot, Block } from '../types/project'
 import Swal from 'sweetalert2'
@@ -90,6 +90,14 @@ export default function PlotReassignmentWizard({
     }
   }, [isOpen])
 
+  const handleCancel = useCallback(() => {
+    if (currentStep === 1) {
+      onClose()
+    } else {
+      setCurrentStep(prev => (prev - 1) as WizardStep)
+    }
+  }, [currentStep, onClose])
+
   // Handle escape key
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
@@ -105,15 +113,7 @@ export default function PlotReassignmentWizard({
     return () => {
       document.removeEventListener('keydown', handleEscape)
     }
-  }, [isOpen])
-
-  const handleCancel = () => {
-    if (currentStep === 1) {
-      onClose()
-    } else {
-      setCurrentStep(prev => (prev - 1) as WizardStep)
-    }
-  }
+  }, [isOpen, handleCancel])
 
   const handlePlotToggle = (plotId: string) => {
     setSelectedPlotIds(prev => {

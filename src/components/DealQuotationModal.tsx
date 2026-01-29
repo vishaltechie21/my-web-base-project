@@ -197,7 +197,7 @@ export default function DealQuotationModal({
       setLeadAssignedTo(null)
       setUnitsLinkedToUserLeads(new Set())
     }
-  }, [isOpen, profile, currentPlotId])
+  }, [isOpen, profile, currentPlotId, leadId, loadExistingNegotiationUnits, loadProjects, onSuccess])
 
   // Load project details when project is selected
   useEffect(() => {
@@ -228,7 +228,7 @@ export default function DealQuotationModal({
     }
 
     void loadProjectDetails()
-  }, [selectedProjectId, profile, hasInventoryFeature])
+  }, [selectedProjectId, profile, hasInventoryFeature, selectedSectionId])
 
   // Handle existing negotiation units separately to avoid resetting section on unit selection
   useEffect(() => {
@@ -524,7 +524,7 @@ export default function DealQuotationModal({
     }
 
     return projectChanged || amountChanged || expiryChanged || notesChanged || unitIdsChanged || unitPricesChanged
-  }, [initialValues, selectedProjectId, quotationAmount, quotationDate, expiryDate, notes, selectedUnitIds, unitPrices])
+  }, [initialValues, selectedProjectId, quotationAmount, expiryDate, notes, selectedUnitIds, unitPrices])
 
   const handleUnitToggle = (unitId: string) => {
     const newSelectedIds = new Set(selectedUnitIds)

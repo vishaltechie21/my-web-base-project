@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { TaskService } from "../services/taskService";
 import type { TaskWithDetails, TaskStatus } from "../types/timeline";
 
@@ -28,7 +28,7 @@ export default function TaskListModal({
     if (isOpen) {
       loadTasks();
     }
-  }, [isOpen, leadId, status]);
+  }, [isOpen, leadId, status, loadTasks]);
 
   // Handle escape key
   useEffect(() => {
@@ -49,7 +49,7 @@ export default function TaskListModal({
     };
   }, [isOpen, onClose]);
 
-  const loadTasks = async () => {
+  const loadTasks = useCallback(async () => {
     setLoading(true);
     setError(null);
 
@@ -62,7 +62,7 @@ export default function TaskListModal({
     } finally {
       setLoading(false);
     }
-  };
+  }, [leadId, status]);
 
   const getTaskTypeIcon = (taskType: string) => {
     switch (taskType) {

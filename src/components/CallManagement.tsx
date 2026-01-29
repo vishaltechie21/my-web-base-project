@@ -684,7 +684,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     } finally {
       setLoading(false);
     }
-  }, [filters, callLimit, currentPage, orgToken, user, loadCallDataFromDatabase, loadStatisticsData]);
+  }, [filters, callLimit, orgToken, loadCallDataFromDatabase, loadStatisticsData]);
 
   useEffect(() => {
     console.log('🔍 CallManagement Debug:', {

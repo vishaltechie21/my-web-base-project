@@ -1,5 +1,5 @@
 import axios from 'axios';
-import type { WhatsAppMessage, WhatsAppResponse, WhatsAppError } from '../types/whatsapp.js';
+import type { WhatsAppMessage, WhatsAppResponse } from '../types/whatsapp.js';
 
 type JsonValue = string | number | boolean | null | JsonObject | JsonValue[];
 type JsonObject = { [key: string]: JsonValue };
