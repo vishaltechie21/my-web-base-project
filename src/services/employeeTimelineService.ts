@@ -74,11 +74,6 @@ class EmployeeTimelineService {
         throw new Error('You do not have permission to view this employee timeline')
       }
 
-<<<<<<< HEAD
-=======
-
-
->>>>>>> 121b3c8440a7321746951e1c2d2fdad7691e0ee6
       // Get timeline events with creator information
       const { data: events, error } = await supabase
         .from('employee_timeline_events')
