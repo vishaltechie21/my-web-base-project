@@ -13,7 +13,7 @@ NC='\033[0m'
 
 # ---------------- Baselines ----------------
 MAX_WARNINGS=90
-MAX_ERRORS=600
+MAX_ERRORS=590
 
 # ---------------- Paths ----------------
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
