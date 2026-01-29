@@ -2867,7 +2867,6 @@ export default function LeadProfile() {
                 latestReopenRequest={latestReopenRequest}
                 onLatestReopenRequestChange={setLatestReopenRequest}
                 onToggleReopenDealModal={setShowReopenDealModal}
-                onToggleCallModal={setShowCallModal}
                 onToggleConvertModal={setShowConvertModal}
                 onToggleReassignModal={setShowReassignModal}
                 onBack={() => navigate(-1)}
