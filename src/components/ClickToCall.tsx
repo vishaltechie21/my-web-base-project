@@ -4,7 +4,7 @@ import { useProfile } from '../hooks/useProfile';
 import { tataTeleAPI, type InitiateCallResponse } from '../lib/tata-tele-api';
 import { aiCallingAPI, type AICallInitiateResponse } from '../lib/ai-calling-api';
 import { callerdeskAPI } from '../lib/callerdesk-api';
-import { useAIMode } from './AIModeToggle';
+import { useAIMode } from '../hooks/useAIMode';
 import { createCallTimelineEvent } from '../utils/timelineUtils';
 import { supabase } from '../../supabase/lib/supabase';
 import Swal from 'sweetalert2';
@@ -298,10 +298,10 @@ export default function ClickToCall({
         } else {
           // Use Tata Tele - need to check available agents
           console.log(`📞 [ClickToCall] Initiating Tata Tele call`);
-          
+
           const availableAgents = await tataTeleAPI.getAvailableAgents(orgToken);
           console.log(`📊 [ClickToCall] Available agents: ${availableAgents.length}`);
-          
+
           const assignedAgent = availableAgents.find(a => a.agent_id === assignedAgentId);
 
           if (!assignedAgent) {

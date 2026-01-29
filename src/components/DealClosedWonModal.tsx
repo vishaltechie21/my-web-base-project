@@ -71,7 +71,7 @@ const getFormattedHoldBy = (holdBy: string | null | undefined): string => {
       }
     }
     return holdByStr
-  } catch (e) {
+  } catch {
     return String(holdBy)
   }
 }
@@ -151,40 +151,43 @@ export default function DealClosedWonModal({
   }
 
   // Update total amount based on unit sold prices
-  const updateTotalAmount = (unitIds: Set<string>, prices: Map<string, string>) => {
-    if (!hasInventoryFeature || unitIds.size === 0) {
-      return // Don't auto-calculate if no inventory feature or no units
-    }
-
-    let total = 0
-    let hasValidPrices = false
-    unitIds.forEach(unitId => {
-      const priceStr = prices.get(unitId) || ''
-      const price = Number(priceStr)
-      if (!isNaN(price) && price > 0) {
-        total += price
-        hasValidPrices = true
+  const updateTotalAmount = useCallback(
+    (unitIds: Set<string>, prices: Map<string, string>) => {
+      if (!hasInventoryFeature || unitIds.size === 0) {
+        return // Don't auto-calculate if no inventory feature or no units
       }
-    })
 
-    // Only update if we have valid prices for all units
-    if (hasValidPrices && unitIds.size > 0) {
-      const allPricesValid = Array.from(unitIds).every(unitId => {
+      let total = 0
+      let hasValidPrices = false
+      unitIds.forEach(unitId => {
         const priceStr = prices.get(unitId) || ''
         const price = Number(priceStr)
-        return !isNaN(price) && price > 0
+        if (!isNaN(price) && price > 0) {
+          total += price
+          hasValidPrices = true
+        }
       })
-      if (allPricesValid) {
-        setAmount(String(total))
-      } else {
-        // If some prices are missing, clear the total
-        if (amount && !amount.match(/^\d+$/)) {
-          // Keep manual entry if it doesn't look like auto-calculated
-          return
+
+      // Only update if we have valid prices for all units
+      if (hasValidPrices && unitIds.size > 0) {
+        const allPricesValid = Array.from(unitIds).every(unitId => {
+          const priceStr = prices.get(unitId) || ''
+          const price = Number(priceStr)
+          return !isNaN(price) && price > 0
+        })
+        if (allPricesValid) {
+          setAmount(String(total))
+        } else {
+          // If some prices are missing, clear the total
+          if (amount && !amount.match(/^\d+$/)) {
+            // Keep manual entry if it doesn't look like auto-calculated
+            return
+          }
         }
       }
-    }
-  }
+    },
+    [amount, hasInventoryFeature]
+  )
 
   // Validate unit sold price input (same validation as quotation price)
   const validateUnitSoldPrice = (price: string): string | null => {
@@ -451,7 +454,7 @@ export default function DealClosedWonModal({
     } finally {
       setIsLoadingDetails(false)
     }
-  }, [defaultUserName, hasInventoryFeature, leadId])
+  }, [defaultUserName, hasInventoryFeature, leadId, updateTotalAmount])
 
   useEffect(() => {
     if (isOpen) {
@@ -1497,6 +1500,7 @@ export default function DealClosedWonModal({
             disabled={
               isSaving ||
               !amount ||
+              !hasValuesChanged ||
               (hasInventoryFeature && (!plotIds.length || !soldTo.trim() || !soldBy.trim()))
             }
             className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
