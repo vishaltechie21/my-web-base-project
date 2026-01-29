@@ -518,7 +518,7 @@ export default function Attendance() {
     }
 
     loadData()
-  }, [profile?.id, organizationId])
+  }, [profile, profile?.id, organizationId, profileLoading, organizationLoading])
 
   // Sync todayAttendance from attendanceRecords if not set (for employees/managers)
   useEffect(() => {
@@ -539,7 +539,7 @@ export default function Attendance() {
         setEmployeeTodayAttendance(todayAttendanceMap)
       }
     }
-  }, [attendanceRecords, isEmployee, profile])
+  }, [attendanceRecords, isEmployee, profile, todayAttendance])
 
   // Apply filters and search to employees based on their attendance
   const filteredEmployees = useMemo(() => {
@@ -818,7 +818,7 @@ export default function Attendance() {
         }
 
         // Prepare updates for times
-        const updates: any = {}
+        const updates: Record<string, string | number> = {}
         let needsUpdate = false
 
         if (record.check_in_time !== checkInDateTime.toISOString()) {

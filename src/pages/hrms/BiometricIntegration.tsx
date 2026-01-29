@@ -79,14 +79,14 @@ export default function BiometricIntegration() {
     loadSyncLogs()
   }, [selectedDevice, profile])
 
-  const addPayloadLog = (action: string, deviceName: string, request: Record<string, unknown>, response: Record<string, unknown>, status: 'success' | 'error') => {
+  const addPayloadLog = (action: string, deviceName: string, request: Record<string, unknown>, response: unknown, status: 'success' | 'error') => {
     const newLog: ApiPayloadLog = {
       id: Math.random().toString(36).substr(2, 9),
       timestamp: new Date().toISOString(),
       action,
       deviceName,
       request,
-      response,
+      response: response as Record<string, unknown>,
       status
     }
     setPayloadLogs(prev => [newLog, ...prev])

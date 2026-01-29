@@ -27,7 +27,7 @@ export default function EmployeeTimelineView({
     hasSyncedInitialEventsRef.current = false
   }, [employeeId])
 
-  const syncInitialEvents = async () => {
+  const syncInitialEvents = useCallback(async () => {
     if (!profile || !employeeId || hasSyncedInitialEventsRef.current) return
 
     try {
@@ -70,7 +70,7 @@ export default function EmployeeTimelineView({
       console.error('Error syncing initial events:', error)
       // Don't throw - sync failures shouldn't break the UI
     }
-  }
+  }, [profile, employeeId])
 
   const loadEvents = useCallback(async () => {
     if (!profile || !employeeId) {
@@ -94,7 +94,7 @@ export default function EmployeeTimelineView({
     } finally {
       setLoading(false)
     }
-  }, [profile, employeeId])
+  }, [profile, employeeId, syncInitialEvents])
 
   useEffect(() => {
     void loadEvents()
