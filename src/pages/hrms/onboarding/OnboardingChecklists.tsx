@@ -124,7 +124,7 @@ export default function OnboardingChecklists() {
     }
   }
 
-  const defaultChecklistId = useMemo(() => checklists.find((list) => list.is_default)?.id, [checklists])
+
 
   if (!canManage) {
     return (
@@ -273,34 +273,34 @@ export default function OnboardingChecklists() {
             )}
           </div>
 
-  <div className="flex justify-end gap-3 pt-2">
-    <button
-      type="button"
-      onClick={resetForm}
-      className="rounded-lg border border-neutral-300 px-4 py-3 text-neutral-700 hover:bg-neutral-50 transition-colors"
-      disabled={submitting}
-    >
-      Reset
-    </button>
-    <button
-      type="submit"
-      disabled={submitting}
-      className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-white shadow-lg hover:bg-primary-dark disabled:opacity-60"
-    >
-      {submitting ? (
-        <>
-          <i className="fas fa-spinner fa-spin"></i>
-          Saving...
-        </>
-      ) : (
-        <>
-          <i className="fas fa-save"></i>
-          Save Checklist
-        </>
-      )}
-    </button>
-  </div>
-</form>
+          <div className="flex justify-end gap-3 pt-2">
+            <button
+              type="button"
+              onClick={resetForm}
+              className="rounded-lg border border-neutral-300 px-4 py-3 text-neutral-700 hover:bg-neutral-50 transition-colors"
+              disabled={submitting}
+            >
+              Reset
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="inline-flex items-center gap-2 rounded-lg bg-primary px-5 py-3 text-white shadow-lg hover:bg-primary-dark disabled:opacity-60"
+            >
+              {submitting ? (
+                <>
+                  <i className="fas fa-spinner fa-spin"></i>
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <i className="fas fa-save"></i>
+                  Save Checklist
+                </>
+              )}
+            </button>
+          </div>
+        </form>
 
         <div className="bg-background-secondary border rounded-lg shadow-lg p-6 space-y-4">
           <div className="flex items-center justify-between">
