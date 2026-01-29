@@ -163,7 +163,7 @@ export async function notifyAdPlatformLeadSync(syncData: AdPlatformSyncNotificat
 /**
  * Trigger notification webhook to send push notification
  */
-async function triggerNotificationWebhook(notification: any): Promise<void> {
+async function triggerNotificationWebhook(notification: Record<string, unknown>): Promise<void> {
   try {
     const webhookUrl = process.env.NOTIFICATION_WEBHOOK_URL || 'http://localhost:3002/webhook/notification/process';
     
