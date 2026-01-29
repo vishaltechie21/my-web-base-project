@@ -1,7 +1,7 @@
 import { GoogleAdsLead } from '../types/googleAds.js';
 import { MetaAdsLead } from '../types/metaAds.js';
 import { Lead } from '../types/database.js';
-import { DuplicateLeadService, LeadData } from '../services/duplicateLeadService.js';
+import { DuplicateLeadService, type DuplicateCheckResult, type LeadData } from '../services/duplicateLeadService.js';
 
 export class LeadValidator {
   static validateEmail(email: string | null | undefined): boolean {
@@ -76,12 +76,7 @@ export class LeadValidator {
   /**
    * Check for duplicate leads before creating a new one
    */
-  static async checkForDuplicates(leadData: LeadData): Promise<{
-    isDuplicate: boolean;
-    duplicateType: 'email' | 'mobile' | 'both' | 'none';
-    existingLead?: any;
-    message?: string;
-  }> {
+  static async checkForDuplicates(leadData: LeadData): Promise<DuplicateCheckResult> {
     return await DuplicateLeadService.checkForDuplicates(leadData);
   }
 
@@ -91,13 +86,13 @@ export class LeadValidator {
   static async validateLeadCreation(leadData: LeadData, duplicatePolicy: 'reject' | 'allow' | 'update' = 'reject'): Promise<{
     isValid: boolean;
     reason: string;
-    duplicateResult?: any;
+    duplicateResult?: DuplicateCheckResult;
   }> {
     const result = await DuplicateLeadService.shouldCreateLead(leadData, duplicatePolicy);
     return {
       isValid: result.shouldCreate,
       reason: result.reason,
-      duplicateResult: result.duplicateResult
+      ...(result.duplicateResult !== undefined && { duplicateResult: result.duplicateResult })
     };
   }
 
@@ -280,7 +275,7 @@ export class LeadTransformer {
 
   static cleanLeadData(leadData: Partial<Lead>): Partial<Lead> {
     return Object.fromEntries(
-      Object.entries(leadData).filter(([_, value]) =>
+      Object.entries(leadData).filter(([, value]) =>
         value !== null && value !== undefined && value !== ''
       )
     ) as Partial<Lead>;

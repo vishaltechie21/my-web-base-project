@@ -98,14 +98,17 @@
 
   .line-clamp-1 {
     -webkit-line-clamp: 1;
+    line-clamp: 1;
   }
 
   .line-clamp-2 {
     -webkit-line-clamp: 2;
+    line-clamp: 2;
   }
 
   .line-clamp-3 {
     -webkit-line-clamp: 3;
+    line-clamp: 3;
   }
 
   .break-words {
@@ -783,6 +786,7 @@ input[type="number"] {
     opacity: 0;
     transform: translate(-50%, -10px);
   }
+
   100% {
     opacity: 1;
     transform: translate(-50%, 0);
@@ -792,4 +796,3 @@ input[type="number"] {
 .animate-slide-down {
   animation: slideDown 0.35s ease-out;
 }
-
