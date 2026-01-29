@@ -1,6 +1,6 @@
 import { supabase } from '../../supabase/lib/supabase'
 import { timelineService, type TimelineEventWithNotes } from '../services/timelineService'
-import type { CreateTimelineEventData, TimelineEventType, TimelineEventSubtype } from '../types/timeline'
+import type { TimelineEventType, TimelineEventSubtype } from '../types/timeline'
 
 export interface AutoTimelineEventData {
   leadId: string
