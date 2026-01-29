@@ -65,7 +65,7 @@ export default function MissedCalls() {
   // Zoho-style filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false);
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null);
-  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false);
+  const [isFilterCollapsed] = useState(false);
   const [isFilterHovered, setIsFilterHovered] = useState(false);
 
   // Local search input state (doesn't trigger fetch)

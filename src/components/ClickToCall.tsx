@@ -54,7 +54,7 @@ export default function ClickToCall({
   const { aiModeEnabled } = useAIMode();
   const [isCalling, setIsCalling] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
-  const [error, setError] = useState<string | null>(null);
+  const [_error, setError] = useState<string | null>(null);
   const [showMenu, setShowMenu] = useState(false);
   const [tataTeleConfigured, setTataTeleConfigured] = useState(false);
   const [callerDeskConfigured, setCallerDeskConfigured] = useState(false);
@@ -447,10 +447,6 @@ export default function ClickToCall({
         showErrorAlert(errorMessage);
       }
     } catch (err) {
-      if (statusTimeout) {
-        clearTimeout(statusTimeout);
-        console.log('🚫 [ClickToCall] Error occurred, cancelled status change popup');
-      }
       console.error('Error initiating call:', err);
       showErrorAlert('Failed to initiate call');
     } finally {

@@ -342,7 +342,6 @@ export default function Deals() {
           setTotalDealsCount(0)
           setQualifiedCount(0)
           setSiteVisitCount(0)
-          setSideVisitCount(0)
           setQuotationCount(0)
           setNegotiationCount(0)
           setOtherDealsCount(0)

@@ -38,11 +38,6 @@ export default function Dashboard() {
   const { data: profile } = useProfile()
   const navigate = useNavigate()
 
-  // Helper to navigate with role-based routes
-  const navigateTo = (path: string) => {
-    navigate(getRoleBasedRoute(path, profile?.role))
-  }
-
   // State for System Analytics date range
   const [analyticsData, setAnalyticsData] = useState<SystemAnalyticsData[] | undefined>(dashboardData?.systemAnalytics)
   const [analyticsLoading, setAnalyticsLoading] = useState(false)
@@ -214,13 +209,6 @@ export default function Dashboard() {
           .or('is_deal.is.null,is_deal.eq.false')
           .eq('assigned_to', profile.id)
 
-        let otherCount = 0
-        if (!allLeadsError && allLeadsData) {
-          // Filter in memory: exclude "Contacted" and "Not Contacted" statuses
-          otherCount = allLeadsData.filter(lead =>
-            lead.status !== 'Contacted' && lead.status !== 'Not Contacted'
-          ).length
-        }
         const otherError = allLeadsError
 
         if (!isMounted) return
@@ -241,7 +229,6 @@ export default function Dashboard() {
 
         if (otherError) {
           console.error('Error fetching other leads count:', otherError)
-        } else {
         }
       } catch (error) {
         console.error('Error fetching lead counts:', error)
@@ -1444,16 +1431,25 @@ function getRoleSpecificSections(
                 </div>
                 <div>
                   <RecentLeadsList
-                    leads={recentLeads.map(lead => ({
-                      id: lead.id,
-                      full_name: lead.full_name,
-                      email: lead.email,
-                      status: lead.status,
-                      created_at: lead.created_at,
-                      lead_source: lead.lead_source,
-                      subsource: lead.subsource,
-                      assigned_user: (lead as any).assigned_user || null
-                    }))}
+                    leads={recentLeads.map(lead => {
+                      const assignedUser = 'assigned_user' in lead && lead.assigned_user && 
+                        typeof lead.assigned_user === 'object' &&
+                        'id' in lead.assigned_user &&
+                        'name' in lead.assigned_user &&
+                        'email' in lead.assigned_user
+                        ? lead.assigned_user as { id: string; name: string; email: string }
+                        : null;
+                      return {
+                        id: lead.id,
+                        full_name: lead.full_name,
+                        email: lead.email,
+                        status: lead.status,
+                        created_at: lead.created_at,
+                        lead_source: lead.lead_source,
+                        subsource: lead.subsource,
+                        assigned_user: assignedUser
+                      };
+                    })}
                     navigate={navigate as NavigateFunction}
                     showMoreButton={true}
                     profile={profile}

@@ -43,7 +43,6 @@ export default function GoogleAdsDashboard() {
   // Calculate aggregate metrics
   const totalImpressions = campaigns.reduce((sum, c) => sum + (c.impressions || 0), 0);
   const totalClicks = campaigns.reduce((sum, c) => sum + (c.clicks || 0), 0);
-  const totalCostMicros = campaigns.reduce((sum, c) => sum + (c.costMicros || 0), 0);
   const avgCTR = totalImpressions > 0 ? totalClicks / totalImpressions : 0;
 
   // Campaign status breakdown

@@ -339,7 +339,7 @@ export class MetaFormsService {
         console.log('⚠️ Trying form_name search as fallback...');
 
         // Try exact match first
-        const { data: formByName, error: nameError } = await supabase
+        let { data: formByName, error: nameError } = await supabase
           .from('meta_forms')
           .select('id, form_id, form_name, organization_id')
           .eq('form_name', formId)

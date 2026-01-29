@@ -1,8 +1,7 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { API_BASE_URL } from '../../api';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
-import { tataTeleAPI } from '../../lib/tata-tele-api';
 import PasswordInput from '../../components/PasswordInput';
 
 interface TataTeleConfig {
@@ -34,19 +33,15 @@ export default function TataTeleConfig() {
     is_active: true
   });
 
-  useEffect(() => {
-    if (user?.id) {
-      loadConfig();
-    }
-  }, [user?.id, loadConfig]);
-
-  const loadConfig = async () => {
+  const loadConfig = useCallback(async () => {
+    if (!user?.id) return;
+    
     try {
       setLoading(true);
       const { data, error } = await supabase
         .from('organization_tata_tele_config')
         .select('*')
-        .eq('organization_id', user?.id)
+        .eq('organization_id', user.id)
         .eq('calling_platform', 'tata_tele')
         .maybeSingle();
 
@@ -70,7 +65,13 @@ export default function TataTeleConfig() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user?.id]);
+
+  useEffect(() => {
+    if (user?.id) {
+      loadConfig();
+    }
+  }, [user?.id, loadConfig]);
 
   const handleSave = async () => {
     try {

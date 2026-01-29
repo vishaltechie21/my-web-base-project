@@ -904,7 +904,6 @@ process.on('SIGINT', () => {
 // Handle uncaught exceptions with recovery
 process.on('uncaughtException', (err) => {
   console.error('Uncaught Exception:', err.message);
-  errorCount++;
   KeepAliveService.stop();
 
   setTimeout(() => {
@@ -918,5 +917,4 @@ process.on('uncaughtException', (err) => {
 
 process.on('unhandledRejection', (reason) => {
   console.error('Unhandled Rejection:', reason);
-  errorCount++;
 });

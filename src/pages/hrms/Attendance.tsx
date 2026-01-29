@@ -766,7 +766,7 @@ export default function Attendance() {
   }
 
   // Manual attendance marking (for HR)
-  const handleManualAttendance = async () => {
+  const _handleManualAttendance = async () => {
     if (!profile || !canManageAttendance || !manualForm.employee_id) return
 
     try {
@@ -1441,9 +1441,6 @@ export default function Attendance() {
                       const today = new Date()
                       today.setHours(0, 0, 0, 0)
 
-                      const checkInTime = todayRecord?.check_in_time ? new Date(todayRecord.check_in_time) : null
-                      const timeDiff = checkInTime ? new Date().getTime() - checkInTime.getTime() : 0
-                      const hoursSinceCheckIn = timeDiff / (1000 * 60 * 60)
                       const rowBgColor = todayRecord ? 'bg-success/5' : (index % 2 === 0 ? 'bg-white' : 'bg-neutral-50/50')
 
                       return (

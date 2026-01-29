@@ -9,12 +9,12 @@ import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
-import { validateInputLength, sanitizeTitleInput, validateTitleInput } from '../../utils/inputSanitizers'
+import { validateInputLength, sanitizeTitleInput, validateTitleInput, MAX_TITLE_LENGTH } from '../../utils/inputSanitizers'
 
 // Extended type for documents with joined user relations
 interface HRMSDocumentWithRelations extends HRMSDocument {
   user?: { id: string; name: string; email?: string } | null
-  uploaded_by_user?: { id: string; name: string } | null
+  uploaded_by_user?: { id: string; name: string }
 }
 
 // Import useDebounce hook

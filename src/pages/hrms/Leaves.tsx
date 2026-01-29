@@ -2216,7 +2216,6 @@ function LeaveTypesTab({
       setShowCreateForm(false)
       setEditingType(null)
       setFormData(resetData)
-      setInitialFormData(resetData)
       setMaxDaysError(null)
       setNameError(null)
       return
@@ -2251,7 +2250,6 @@ function LeaveTypesTab({
       setShowCreateForm(false)
       setEditingType(null)
       setFormData(resetData)
-      setInitialFormData(resetData)
       setMaxDaysError(null)
       setNameError(null)
     }
