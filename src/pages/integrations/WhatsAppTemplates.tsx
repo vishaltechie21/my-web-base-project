@@ -233,7 +233,7 @@ export default function WhatsAppTemplates() {
   const [templates, setTemplates] = useState<WhatsAppTemplate[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [configStatus, setConfigStatus] = useState<{ configured: boolean, businessApiConfigured: boolean } | null>(null);
+  const [, setConfigStatus] = useState<{ configured: boolean, businessApiConfigured: boolean } | null>(null);
 
   const fetchData = async () => {
     setLoading(true);
@@ -251,9 +251,10 @@ export default function WhatsAppTemplates() {
       } else {
         setError('WhatsApp Business API not configured. Please set WHATSAPP_ACCESS_TOKEN and WHATSAPP_BUSINESS_ACCOUNT_ID environment variables.');
       }
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error fetching WhatsApp data:', err);
-      setError(err.message || 'Failed to connect to the server');
+      const message = err instanceof Error ? err.message : 'Failed to connect to the server';
+      setError(message);
     } finally {
       setLoading(false);
     }
