@@ -66,7 +66,6 @@ export default function Dashboard() {
 
   // State for manager-specific data
   const [managerTeamMembers, setManagerTeamMembers] = useState<TeamMemberWithPerformance[]>([])
-  const [managerConversionRate, setManagerConversionRate] = useState<number>(0)
   const [agentCount, setAgentCount] = useState<number>(0)
 
   // State for active card highlighting
@@ -76,8 +75,6 @@ export default function Dashboard() {
   const [nonContactedLeadsCount, setNonContactedLeadsCount] = useState<number>(0)
   // State for contacted leads count
   const [contactedLeadsCount, setContactedLeadsCount] = useState<number>(0)
-  // State for other leads count (status other than Contacted and Not Contacted)
-  const [otherLeadsCount, setOtherLeadsCount] = useState<number>(0)
   // Load manager-specific data
   const loadManagerData = useCallback(async () => {
     if (!user || user.role !== 'manager') return
@@ -190,7 +187,6 @@ export default function Dashboard() {
       if (!profile || profile.role !== 'agent') {
         setNonContactedLeadsCount(0)
         setContactedLeadsCount(0)
-        setOtherLeadsCount(0)
         return
       }
 
@@ -247,16 +243,13 @@ export default function Dashboard() {
 
         if (otherError) {
           console.error('Error fetching other leads count:', otherError)
-          setOtherLeadsCount(0)
         } else {
-          setOtherLeadsCount(otherCount || 0)
         }
       } catch (error) {
         console.error('Error fetching lead counts:', error)
         if (isMounted) {
           setNonContactedLeadsCount(0)
           setContactedLeadsCount(0)
-          setOtherLeadsCount(0)
         }
       }
     }

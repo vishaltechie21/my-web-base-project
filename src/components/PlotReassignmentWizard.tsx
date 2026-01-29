@@ -253,11 +253,6 @@ export default function PlotReassignmentWizard({
     }
   }
 
-  const handleBack = () => {
-    if (currentStep > 1) {
-      setCurrentStep(prev => (prev - 1) as WizardStep)
-    }
-  }
 
   const handleConfirm = async () => {
     setIsSubmitting(true)
