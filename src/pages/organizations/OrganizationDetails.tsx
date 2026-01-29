@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
@@ -10,7 +10,6 @@ import { hasPermission } from '../../utils/permissions'
 type Lead = Database['public']['Tables']['leads']['Row']
 
 import { UserService } from '../../services/userService'
-import { hashPassword } from '../../utils/hash'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
 import Loader from '../../components/Loader'
@@ -63,7 +62,7 @@ export default function OrganizationDetails() {
   const [selectedManagerForReassign, setSelectedManagerForReassign] = useState<string>('')
   const [showReassignAgentLeadsModal, setShowReassignAgentLeadsModal] = useState(false)
   const [agentToDelete, setAgentToDelete] = useState<CrmUserProfile | null>(null)
-  const [agentLeadsToReassign, setAgentLeadsToReassign] = useState<any[]>([])
+  const [agentLeadsToReassign, setAgentLeadsToReassign] = useState<Lead[]>([])
   const [selectedManagerForLeadReassign, setSelectedManagerForLeadReassign] = useState<string>('')
   const [assignmentMethod, setAssignmentMethod] = useState<'random' | 'round_robin'>('round_robin')
   const [assignmentType, setAssignmentType] = useState<'all' | 'specific'>('all')
@@ -71,13 +70,7 @@ export default function OrganizationDetails() {
   const [availableAgentsForReassign, setAvailableAgentsForReassign] = useState<CrmUserProfile[]>([])
   const [showStatusModal, setShowStatusModal] = useState(false)
 
-  useEffect(() => {
-    if (id) {
-      fetchOrganizationDetails()
-    }
-  }, [id])
-
-  const fetchOrganizationDetails = async () => {
+  const fetchOrganizationDetails = useCallback(async () => {
     try {
       setLoading(true)
       setError(null)
@@ -124,7 +117,13 @@ export default function OrganizationDetails() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [id])
+
+  useEffect(() => {
+    if (id) {
+      void fetchOrganizationDetails()
+    }
+  }, [fetchOrganizationDetails, id])
 
   const handleBack = () => {
     navigate(getRoleBasedRoute('/organizations', profile?.role))
@@ -463,9 +462,6 @@ export default function OrganizationDetails() {
         }
       }
 
-      // Hash the password using a simple hash function
-      const hashedPassword = await hashPassword(agentData.password)
-
       // Use backend API - password hashing happens on backend
       const result = await UserService.createAgent({
         name: agentData.name,
@@ -693,7 +689,7 @@ export default function OrganizationDetails() {
           .eq('role', 'agent')
 
         if (managerAgentError) {
-          throw new Error(`Failed to verify manager\'s agents: ${managerAgentError.message}`)
+          throw new Error(`Failed to verify manager's agents: ${managerAgentError.message}`)
         }
 
         if ((managerAgentCount ?? 0) <= 1) {
@@ -1549,7 +1545,6 @@ function EditManagerModal({
   const [loading, setLoading] = useState(false)
   const [managerNameError, setManagerNameError] = useState<string | null>(null)
   const [managerEmailError, setManagerEmailError] = useState<string | null>(null)
-  const [managerPasswordError, setManagerPasswordError] = useState<string | null>(null)
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
@@ -1571,10 +1566,6 @@ function EditManagerModal({
     if (field === 'email') {
       const error = validateInputLength(value, 'email')
       setManagerEmailError(error)
-    }
-    if (field === 'password') {
-      const error = validatePasswordLength(value)
-      setManagerPasswordError(error)
     }
   }
 
@@ -1741,6 +1732,10 @@ function EditAgentModal({
     if (field === 'name') {
       const error = validateNameInput(value)
       setAgentNameError(error)
+    }
+    if (field === 'email') {
+      const error = validateInputLength(value, 'email')
+      setAgentEmailError(error)
     }
   }
 
