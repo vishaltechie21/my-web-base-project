@@ -45,7 +45,7 @@ export default function CreateAssignmentRule() {
   const [allSelectedAgents, setAllSelectedAgents] = useState<Agent[]>([]);
   const [excludedAgents, setExcludedAgents] = useState<string[]>([]); // Agents excluded even if under manager
   const [ruleErrors, setRuleErrors] = useState<{ rule_name?: string; description?: string }>({});
-  const [protectedAgentIds, setProtectedAgentIds] = useState<Set<string>>(new Set());
+  const [, setProtectedAgentIds] = useState<Set<string>>(new Set());
   const [lockedAgentIds, setLockedAgentIds] = useState<Set<string>>(new Set()); // Agents that were saved with THIS rule and are permanently locked
 
   const navigateWithGuardRelease = useCallback(

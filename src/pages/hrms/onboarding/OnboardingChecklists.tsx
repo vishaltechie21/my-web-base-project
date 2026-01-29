@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useProfile } from '../../../hooks/useProfile'
 import { OnboardingService } from '../../../services/onboardingService'
 import type { ChecklistItem, OnboardingChecklist } from '../../../types/hrms'
