@@ -5,13 +5,12 @@ import { supabase } from '../../../supabase/lib/supabase';
 import { googleAdsAPI } from '../../lib/google-ads-api';
 import { GoogleAdsManagementService } from '../../services/GoogleAdsManagementService';
 import { metaAdsAPI } from '../../lib/meta-ads-api';
-import { linkedinAdsAPI } from '../../lib/linkedin-ads-api';
-import { xAdsAPI } from '../../lib/x-ads-api';
+// import { linkedinAdsAPI } from '../../lib/linkedin-ads-api';
+// import { xAdsAPI } from '../../lib/x-ads-api';
 import React from 'react';
 import Swal from 'sweetalert2';
 import RuleSelectionModal from '../../components/integrations/RuleSelectionModal';
 import PlatformConfigModal from '../../components/integrations/PlatformConfigModal';
-import { sendAdPlatformSyncNotification } from '../../utils/notifications';
 import { API_BASE_URL } from '../../api';
 
 interface AdAccount {
@@ -60,20 +59,13 @@ export default function AdPlatforms() {
   const [editingHousingConfig, setEditingHousingConfig] = useState<HousingConfig | null>(null);
   const [lastSyncResult, setLastSyncResult] = useState<{
     accountName: string;
-    data: any;
+    data: unknown;
     timestamp: Date;
   } | null>(null);
   const [showSyncJson, setShowSyncJson] = useState(false);
 
   // Load ad accounts and housing configs
-  useEffect(() => {
-    if (user?.id) {
-      loadAdAccounts();
-      loadHousingConfigs();
-    }
-  }, [user?.id]);
-
-  const loadAdAccounts = async () => {
+  const loadAdAccounts = React.useCallback(async () => {
     try {
       const { data, error } = await supabase
         .from('ad_accounts')
@@ -88,9 +80,9 @@ export default function AdPlatforms() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user?.id]);
 
-  const loadHousingConfigs = async () => {
+  const loadHousingConfigs = React.useCallback(async () => {
     try {
       const organizationId = user?.role === 'organization' ? user.id : user?.organization_id;
       if (!organizationId) return;
@@ -106,7 +98,14 @@ export default function AdPlatforms() {
     } catch (err) {
       console.error('Failed to load housing configs:', err);
     }
-  };
+  }, [user?.role, user?.id, user?.organization_id]);
+
+  useEffect(() => {
+    if (user?.id) {
+      loadAdAccounts();
+      loadHousingConfigs();
+    }
+  }, [user?.id, loadAdAccounts, loadHousingConfigs]);
 
   const handleDeleteAccount = async (account: AdAccount) => {
     const result = await Swal.fire({
@@ -219,8 +218,8 @@ export default function AdPlatforms() {
       setShowSyncJson(true);
 
       const count = account.platform === 'google_ads'
-        ? (result as any).recordsSynced
-        : (result as any).count;
+        ? (result as Record<string, unknown>).recordsSynced
+        : (result as Record<string, unknown>).count;
 
       await Swal.fire({
         title: 'Sync Complete!',
@@ -348,6 +347,7 @@ export default function AdPlatforms() {
     setShowRuleModal(true);
   };
 
+  /*
   const handleLinkLinkedInAds = () => {
     setSelectedPlatform({
       name: 'LinkedIn Ads',
@@ -399,8 +399,9 @@ export default function AdPlatforms() {
     });
     setShowRuleModal(true);
   };
+  */
 
-  const handleRuleSelected = async (ruleId: string) => {
+  const handleRuleSelected = async (_ruleId: string) => {
     try {
       if (selectedPlatform) {
         await selectedPlatform.handler();
@@ -792,7 +793,7 @@ export default function AdPlatforms() {
                 <tbody className="bg-white divide-y divide-neutral-200">
                   {/* Ad Accounts */}
                   {adAccounts.map((account) => (
-                    <tr 
+                    <tr
                       key={account.id}
                       className={account.platform === 'google_ads' ? 'cursor-pointer hover:bg-neutral-50' : ''}
                       onClick={() => {
