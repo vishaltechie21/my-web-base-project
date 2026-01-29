@@ -9,7 +9,7 @@ export interface StandardResponse<T = unknown> {
 }
 
 export class LeaveBalanceService {
-  constructor(private user: CrmUserProfile) {}
+  constructor(private user: CrmUserProfile) { }
 
   /**
    * Initialize leave balance for a new employee

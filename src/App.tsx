@@ -65,6 +65,11 @@ import WebsiteIntegrations from './pages/integrations/WebsiteIntegrations'
 import WebhookIntegrations from './pages/integrations/WebhookIntegrations'
 import WhatsAppTemplates from './pages/integrations/WhatsAppTemplates'
 import WhatsAppConversations from './pages/integrations/WhatsAppConversations'
+import WhatsAppHistory from './pages/integrations/WhatsAppHistory'
+import WhatsAppWorkflow from './pages/integrations/WhatsAppWorkflow'
+import WhatsAppWorkflowBuilder from './pages/integrations/WhatsAppWorkflowBuilder'
+import LiveMessages from './pages/messages/LiveMessages'
+
 import CallManagementPage from './pages/calls/CallManagement'
 import CallDetails from './pages/calls/CallDetails'
 import MissedCalls from './pages/calls/MissedCalls'
@@ -157,6 +162,13 @@ export default function App() {
                           <FeatureGuard feature="leads">
                             <LeadWhatsapp />
                           </FeatureGuard>
+                        } />
+                        <Route path="/live-messages" element={
+                          <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                            <FeatureGuard feature="live_messages">
+                              <LiveMessages />
+                            </FeatureGuard>
+                          </RoleGuard>
                         } />
                         <Route path="/deals" element={
                           <FeatureGuard feature="deals">
@@ -341,6 +353,28 @@ export default function App() {
                             </FeatureGuard>
                           </RoleGuard>
                         } />
+                        <Route path="/integrations/whatsapp/data" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <WhatsAppHistory />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/integrations/whatsapp/workflow" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <WhatsAppWorkflow />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/integrations/whatsapp/workflow/:id" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <WhatsAppWorkflowBuilder />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+
                         <Route path="/google-ads/dashboard" element={
                           <RoleGuard allowedRoles={['organization']}>
                             <FeatureGuard feature="integrations">
@@ -1179,6 +1213,20 @@ export default function App() {
                           <RoleGuard allowedRoles={['organization']}>
                             <FeatureGuard feature="integrations">
                               <WhatsAppConversations />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/organization/integrations/whatsapp/workflow" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <WhatsAppWorkflow />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/organization/integrations/whatsapp/data" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <WhatsAppHistory />
                             </FeatureGuard>
                           </RoleGuard>
                         } />

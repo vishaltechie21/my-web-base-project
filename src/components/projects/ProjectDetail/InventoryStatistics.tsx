@@ -105,8 +105,8 @@ export default function InventoryStatistics({ statusSummary }: InventoryStatisti
       </div>
       <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default uppercase">
         <div className="flex items-center">
-          <div className="w-12 h-12 rounded-xl flex items-center justify-center mr-4" style={{ backgroundColor: 'rgba(13, 148, 136, 0.1)' }}>
-            <i className="fas fa-sync-alt text-xl" style={{ color: '#0d9488' }}></i>
+          <div className="w-12 h-12 rounded-xl flex items-center justify-center mr-4" style={{ backgroundColor: 'var(--color-resell-light)' }}>
+            <i className="fas fa-sync-alt text-xl" style={{ color: 'var(--color-resell)' }}></i>
           </div>
           <div>
             <p className="text-sm font-medium text-neutral-600 lowercase first-letter:uppercase">Resell</p>

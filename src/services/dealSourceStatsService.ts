@@ -81,6 +81,14 @@ export class DealSourceStatsService {
       // Exclude deals that have ad_platform = 'website' OR lead_source containing 'Website'
       const addNonWebsiteFilters = (query: SupabaseQueryBuilder) => {
         return query
+      // Build queries that exclude Website deals to avoid double counting
+      // Website deals are counted separately (from ad_platform = 'website' OR lead_source containing 'Website')
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const buildNonWebsiteQuery = (baseQuery: any) => {
+        // Exclude deals that have ad_platform = 'website' OR lead_source containing 'Website'
+        // We need: (ad_platform != 'website' OR ad_platform IS NULL) AND lead_source NOT ILIKE '%website%'
+        // Use OR to include NULL ad_platform values, then exclude those with 'Website' in lead_source
+        return baseQuery
           .or('ad_platform.neq.website,ad_platform.is.null')
           .not('lead_source', 'ilike', '%website%')
       }
@@ -280,6 +288,7 @@ export class DealSourceStatsService {
    * Debug function to show which deals fall into each category
    */
   static debugDealCategorization(): void {
+  static debugDealCategorization(_organizationId?: string): void {
     console.log('🔍 DEBUG: Deal Source Categorization Analysis')
     console.log('==========================================')
 
