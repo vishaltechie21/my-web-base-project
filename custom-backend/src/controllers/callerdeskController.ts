@@ -197,7 +197,7 @@ export class CallerDeskController {
       const { data: organization, error: orgError } = await supabase
         .from('users')
         .select('id, name, role')
-        .eq('organization_token', organizationToken)
+        .eq('callerdesk_token', organizationToken)
         .eq('role', 'organization')
         .single();
 
@@ -334,7 +334,8 @@ export class CallerDeskController {
         customerNumber,
         callFromDid,
         campaignId,
-        campaignName
+        campaignName,
+        memberId
       } = req.body;
 
       console.log('📞 [CallerDeskController] Initiating outbound call');
@@ -358,7 +359,8 @@ export class CallerDeskController {
         customerNumber,
         callFromDid,
         campaignId,
-        campaignName
+        campaignName,
+        memberId
       };
 
       const result = await CallerDeskService.initiateOutboundCall(request);
@@ -392,7 +394,7 @@ export class CallerDeskController {
       const { data: organization, error: orgError } = await supabase
         .from('users')
         .select('id')
-        .eq('organization_token', organizationToken)
+        .eq('callerdesk_token', organizationToken)
         .eq('role', 'organization')
         .single();
 
@@ -434,7 +436,7 @@ export class CallerDeskController {
       const { data: organization, error: orgError } = await supabase
         .from('users')
         .select('id')
-        .eq('organization_token', organizationToken)
+        .eq('callerdesk_token', organizationToken)
         .eq('role', 'organization')
         .single();
 
@@ -468,7 +470,7 @@ export class CallerDeskController {
       const { data: organization, error: orgError } = await supabase
         .from('users')
         .select('id')
-        .eq('organization_token', organizationToken)
+        .eq('callerdesk_token', organizationToken)
         .eq('role', 'organization')
         .single();
 
@@ -514,7 +516,7 @@ export class CallerDeskController {
       const { data: organization, error: orgError } = await supabase
         .from('users')
         .select('id, name, role')
-        .eq('organization_token', organizationToken)
+        .eq('callerdesk_token', organizationToken)
         .eq('role', 'organization')
         .single();
 

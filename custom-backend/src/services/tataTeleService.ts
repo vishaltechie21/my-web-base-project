@@ -967,7 +967,7 @@ export class TataTeleService {
                   mobile: cleanedPhone,
                   organization_id: organizationId,
                   lead_source: 'Inbound Call',
-                  sub_source: callStatus ? (callStatus.charAt(0).toUpperCase() + callStatus.slice(1)) : 'Missed',
+                  subsource: callStatus ? (callStatus.charAt(0).toUpperCase() + callStatus.slice(1)) : 'Missed',
                   status: 'Contacted', // Set to "Contacted" since they actually called
                   priority: 'Normal' as const,
                   private: false,

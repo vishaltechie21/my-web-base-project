@@ -655,11 +655,11 @@ export default function CallerDeskConfig() {
                 </p>
                 <div className="flex items-center gap-2">
                   <code className="bg-white px-3 py-2 rounded text-xs flex-1 break-all">
-                    {API_BASE_URL}/callerdesk/webhook/{formData.integration_key || 'YOUR_INTEGRATION_KEY'}
+                    {API_BASE_URL}/api/callerdesk/webhook/{formData.integration_key || 'YOUR_INTEGRATION_KEY'}
                   </code>
                   <button
                     onClick={async () => {
-                      const webhookUrl = `${API_BASE_URL}/callerdesk/webhook/${formData.integration_key || ''}`;
+                      const webhookUrl = `${API_BASE_URL}/api/callerdesk/webhook/${formData.integration_key || ''}`;
                       try {
                         await navigator.clipboard.writeText(webhookUrl);
                         setSuccess('Webhook URL copied to clipboard!');
@@ -677,7 +677,7 @@ export default function CallerDeskConfig() {
                   </button>
                 </div>
                 <p className="text-xs text-gray-500 mt-1">
-                  Use this URL in your CallerDesk dashboard webhook settings. Production URL: <code className="bg-gray-100 px-1 rounded">{PRODUCTION_API_BASE_URL}/callerdesk/webhook/{formData.integration_key || 'YOUR_INTEGRATION_KEY'}</code>
+                  Use this URL in your CallerDesk dashboard webhook settings. Production URL: <code className="bg-gray-100 px-1 rounded">{PRODUCTION_API_BASE_URL}/api/callerdesk/webhook/{formData.integration_key || 'YOUR_INTEGRATION_KEY'}</code>
                 </p>
               </div>
 
