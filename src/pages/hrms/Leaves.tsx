@@ -1530,7 +1530,6 @@ function LeaveCalendarTab({
       {showHolidayForm && (
         <HolidayFormModal
           holiday={selectedHoliday}
-          profile={profile}
           onClose={() => {
             setShowHolidayForm(false)
             setSelectedHoliday(null)
