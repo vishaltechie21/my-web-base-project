@@ -7,12 +7,8 @@ import type {
   OnboardingStatus,
   CreateOnboardingData,
   OnboardingDashboardStats,
-<<<<<<< HEAD
   OnboardingListItem,
   OnboardingUserInfo
-=======
-  OnboardingListItem
->>>>>>> 121b3c8440a7321746951e1c2d2fdad7691e0ee6
 } from '../types/hrms'
 import { DocumentService } from './documentService'
 import { createEmployeeTimelineEvent } from '../utils/employeeTimelineUtils'

@@ -245,8 +245,6 @@ export default function Performance() {
         {activeTab === 'kpis' && (
           <KPIsTab
             kpis={employeeKpis}
-            templates={kpiTemplates}
-            employees={employees}
             canManage={canManageKPIs || false}
             onCreate={handleCreateKPI}
             onEdit={handleEditKPI}
@@ -255,7 +253,6 @@ export default function Performance() {
         {activeTab === 'appraisals' && (
           <AppraisalsTab
             appraisals={appraisals}
-            employees={employees}
             canManage={canManageAppraisals || false}
             onCreate={handleCreateAppraisal}
             onEdit={handleEditAppraisal}
@@ -299,15 +296,11 @@ export default function Performance() {
 
 function KPIsTab({
   kpis,
-  templates,
-  employees,
   canManage,
   onCreate,
   onEdit
 }: {
   kpis: EmployeeKPI[]
-  templates: KPITemplate[]
-  employees: CrmUserProfile[]
   canManage: boolean
   onCreate: () => void
   onEdit: (kpi: EmployeeKPI) => void
@@ -384,13 +377,11 @@ function KPIsTab({
 
 function AppraisalsTab({
   appraisals,
-  employees,
   canManage,
   onCreate,
   onEdit
 }: {
   appraisals: Appraisal[]
-  employees: CrmUserProfile[]
   canManage: boolean
   onCreate: () => void
   onEdit: (appraisal: Appraisal) => void
