@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import type { KeyboardEvent, MouseEvent } from 'react';
+import type { MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../hooks/useProfile';
 import { tataTeleAPI } from '../lib/tata-tele-api';
@@ -21,18 +21,6 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
   const [error, setError] = useState<string | null>(null);
   const [playingRecordingId, setPlayingRecordingId] = useState<string | null>(null);
   const navigate = useNavigate();
-
-  const handleNavigateToCallDetails = (callId: string) => {
-    if (!callId) return;
-
-    if (user?.role === 'agent') {
-      navigate(`/agent/calls/${callId}`);
-    } else if (user?.role === 'manager') {
-      navigate(`/manager/calls/${callId}`);
-    } else {
-      navigate(`/calls/${callId}`);
-    }
-  };
 
 
 
@@ -113,7 +101,7 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
     } finally {
       setLoading(false);
     }
-  }, [user?.organization_token, leadId, leadPhone, leadMobile, normalizePhoneNumber, user]);
+  }, [leadId, leadPhone, leadMobile, normalizePhoneNumber, user]);
 
   useEffect(() => {
     // Wait for profile to finish loading

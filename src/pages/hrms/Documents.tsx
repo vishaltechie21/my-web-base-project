@@ -9,7 +9,13 @@ import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
-import { validateInputLength, sanitizeTitleInput, validateTitleInput, MAX_TITLE_LENGTH } from '../../utils/inputSanitizers'
+import { validateInputLength, sanitizeTitleInput, validateTitleInput } from '../../utils/inputSanitizers'
+
+// Extended type for documents with joined user relations
+interface HRMSDocumentWithRelations extends HRMSDocument {
+  user?: { id: string; name: string; email?: string } | null
+  uploaded_by_user?: { id: string; name: string } | null
+}
 
 // Import useDebounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -47,7 +53,7 @@ export default function Documents() {
 
   // Filter state
   const [showFilters, setShowFilters] = useState(false)
-  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
+  const [isFilterCollapsed] = useState(false)
   const [isFilterHovered, setIsFilterHovered] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
   const [searchTerm, setSearchTerm] = useState('')
@@ -703,12 +709,13 @@ export default function Documents() {
                   className="flex transition-transform duration-300 ease-in-out"
                   style={{ transform: `translateX(-${currentIndex * 100}%)` }}
                 >
-                  {filteredDocuments.map((doc, index) => {
+                  {filteredDocuments.map((doc) => {
                     // Get employee name from joined data or employees list
-                    const employeeName = (doc as any).user?.name ||
+                    const docWithRelations = doc as HRMSDocumentWithRelations
+                    const employeeName = docWithRelations.user?.name ||
                       employees.find(e => e.id === doc.user_id)?.name ||
                       (doc.user_id === profile?.id ? profile?.name : 'Unknown')
-                    const uploadedByName = (doc as any).uploaded_by_user?.name || 'Unknown'
+                    const uploadedByName = docWithRelations.uploaded_by_user?.name || 'Unknown'
                     const isExpiringSoon = doc.expiry_date && new Date(doc.expiry_date) <= new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) && new Date(doc.expiry_date) > new Date()
                     const isExpired = doc.expiry_date && new Date(doc.expiry_date) < new Date()
 

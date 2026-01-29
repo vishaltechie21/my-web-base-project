@@ -413,7 +413,7 @@ function EmployeeFeatureManagementModal({
     try {
       await onUpdate(selectedFeatures)
       onClose()
-    } catch (error) {
+    } catch {
       // Error already handled in onUpdate
     } finally {
       setSaving(false)

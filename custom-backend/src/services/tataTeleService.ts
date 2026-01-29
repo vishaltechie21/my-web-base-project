@@ -834,7 +834,7 @@ export class TataTeleService {
         console.log(`🔍 [Outbound Call] Searching by: agent_phone=${agentPhone}, lead_phone=${leadPhone}, time>=${fiveMinutesAgo.toISOString()}`);
 
         // Try to find by exact call_id first
-        let { data: existingOutboundCall, error: outboundCallError } = await supabase
+        const { data: existingOutboundCall, error: outboundCallError } = await supabase
           .from('call_logs')
           .select('lead_id, agent_id, id')
           .eq('smartflo_call_id', callIdentifier)

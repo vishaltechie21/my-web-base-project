@@ -52,7 +52,6 @@ export default function CompletedCalls() {
   const { isAuthenticated, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const [callLogs, setCallLogs] = useState<CallLog[]>([]);
-  const [availableAgents, setAvailableAgents] = useState<Agent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -149,7 +148,6 @@ export default function CompletedCalls() {
       ) as string[];
 
       if (uniqueAgentIds.length === 0) {
-        setAvailableAgents([]);
         return;
       }
 
@@ -164,7 +162,6 @@ export default function CompletedCalls() {
       if (agentsError) {
         console.error('Error loading agents:', agentsError);
       } else {
-        setAvailableAgents(agentsData || []);
       }
     } catch (err) {
       console.error('Error loading agents:', err);
@@ -302,13 +299,6 @@ export default function CompletedCalls() {
   };
 
   // Filter and pagination handlers
-  const handleFilterChange = (key: keyof CallFilters, value: CallFilters[keyof CallFilters]) => {
-    setFilters(prev => ({
-      ...prev,
-      [key]: value
-    }));
-    setCurrentPage(1);
-  };
 
   const resetFilters = () => {
     setFilters({

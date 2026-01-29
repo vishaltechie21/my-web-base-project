@@ -1,8 +1,8 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useProfile } from '../hooks/useProfile';
-import { tataTeleAPI, type InitiateCallResponse } from '../lib/tata-tele-api';
-import { aiCallingAPI, type AICallInitiateResponse } from '../lib/ai-calling-api';
+import { tataTeleAPI } from '../lib/tata-tele-api';
+import { aiCallingAPI } from '../lib/ai-calling-api';
 import { callerdeskAPI } from '../lib/callerdesk-api';
 import { useAIMode } from '../hooks/useAIMode';
 import { createCallTimelineEvent } from '../utils/timelineUtils';
@@ -26,13 +26,6 @@ const normalizeForCallerDesk = (input?: string | null): string => {
   return value;
 };
 
-type OrganizationConfigRow = {
-  id: string;
-  organization_id: string;
-  calling_platform: string | null;
-  integration_key: string | null;
-  is_active: boolean | null;
-};
 
 
 
@@ -66,10 +59,7 @@ export default function ClickToCall({
   const [tataTeleConfigured, setTataTeleConfigured] = useState(false);
   const [callerDeskConfigured, setCallerDeskConfigured] = useState(false);
 
-
-
   const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
-  const [messagePosition, setMessagePosition] = useState({ top: 0, left: 0 });
 
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
@@ -79,34 +69,32 @@ export default function ClickToCall({
     if (!user?.id) return;
     const organizationId = user.organization_id || user.id;
 
-    try {
-      // Check Tata Tele
-      let tataConfig = null;
-      let tataError = null;
-
       try {
-        const result = await supabase
-          .from('organization_tata_tele_config')
-          .select('id, calling_platform')
-          .eq('organization_id', organizationId)
-          .eq('is_active', true)
-          .eq('calling_platform', 'tata_tele')
-          .maybeSingle();
+        // Check Tata Tele
+        let tataConfig = null;
 
-        tataConfig = result.data;
-        tataError = result.error;
-      } catch (err: unknown) {
-        // Fallback logic omitted for brevity as it was lengthy, assuming basic check is sufficient or reusing existing if absolutely needed.
-        // To keep it simple and robust, we'll try the basic check. If users rely on the fallback (no calling_platform col), they should migrate.
-        // But to be safe, I'll include a simple fallback.
-        const result = await supabase
-          .from('organization_tata_tele_config')
-          .select('id')
-          .eq('organization_id', organizationId)
-          .eq('is_active', true)
-          .maybeSingle();
-        tataConfig = result.data;
-      }
+        try {
+          const result = await supabase
+            .from('organization_tata_tele_config')
+            .select('id, calling_platform')
+            .eq('organization_id', organizationId)
+            .eq('is_active', true)
+            .eq('calling_platform', 'tata_tele')
+            .maybeSingle();
+
+          tataConfig = result.data;
+        } catch {
+          // Fallback logic omitted for brevity as it was lengthy, assuming basic check is sufficient or reusing existing if absolutely needed.
+          // To keep it simple and robust, we'll try the basic check. If users rely on the fallback (no calling_platform col), they should migrate.
+          // But to be safe, I'll include a simple fallback.
+          const result = await supabase
+            .from('organization_tata_tele_config')
+            .select('id')
+            .eq('organization_id', organizationId)
+            .eq('is_active', true)
+            .maybeSingle();
+          tataConfig = result.data;
+        }
 
       setTataTeleConfigured(!!tataConfig);
 
@@ -184,9 +172,6 @@ export default function ClickToCall({
   const userTataAvailable = user?.is_available_for_calls;
   const userCallerDeskAvailable = user?.preferences?.is_available_for_callerdesk;
 
-  const canUseTata = tataTeleConfigured && userTataAvailable;
-  const canUseCallerDesk = callerDeskConfigured && userCallerDeskAvailable;
-
   const handleButtonClick = async () => {
     if (isCalling || !phoneNumber) return;
 
@@ -258,20 +243,17 @@ export default function ClickToCall({
 
     console.log(`🔍 [ClickToCall] Status checks - isUncontacted: ${isUncontacted}, isAttempted: ${isAttempted}, callbackDefined: ${!!onStatusChangeInitiated}`);
 
-    const statusTimeout: NodeJS.Timeout | null = null;
 
     const nextStatus = isUncontacted ? 'Attempted to Contact' : 'Contacted';
 
     const orgToken = user?.organization_token || user?.organization_token_inherited;
 
     if (!orgToken) {
-      if (statusTimeout) clearTimeout(statusTimeout);
       showErrorAlert('Organization token not found');
       return;
     }
 
     if (!assignedAgentId) {
-      if (statusTimeout) clearTimeout(statusTimeout);
       setError('No agent assigned to this lead. Please assign an agent first.');
       return;
     }

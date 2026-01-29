@@ -139,7 +139,7 @@ export default function UnitReleaseRequestModal({
                           return holds.map(h => h.name).join(', ')
                         }
                         return unit.holdBy // Legacy string
-                      } catch (e) {
+                      } catch {
                         return unit.holdBy // Fallback
                       }
                     })()}

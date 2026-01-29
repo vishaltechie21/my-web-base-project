@@ -102,11 +102,7 @@ const io = new SocketIOServer(server, {
   allowEIO3: true           // Backward compatibility
 });
 
-// Global monitoring variables
-let errorCount = 0;
-
 // Middleware
-const JSON_BODY_LIMIT = '600kb';
 
 app.use(cors());
 

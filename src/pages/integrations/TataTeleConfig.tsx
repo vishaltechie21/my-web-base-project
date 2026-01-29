@@ -38,7 +38,7 @@ export default function TataTeleConfig() {
     if (user?.id) {
       loadConfig();
     }
-  }, [user?.id]);
+  }, [user?.id, loadConfig]);
 
   const loadConfig = async () => {
     try {
@@ -124,35 +124,6 @@ export default function TataTeleConfig() {
     }
   };
 
-  const handleTestConnection = async () => {
-    try {
-      setError(null);
-      setSuccess(null);
-
-      if (!user?.organization_token) {
-        setError('Organization token not found');
-        return;
-      }
-
-      // Test the API credentials by calling Tata Tele
-      const result = await tataTeleAPI.testConnection({
-        organizationToken: user.organization_token,
-        apiKey: formData.smartflo_api_key,
-        apiSecret: formData.smartflo_api_secret,
-        accountId: formData.smartflo_account_id,
-        phoneNumber: formData.smartflo_phone_number
-      });
-
-      if (result.success) {
-        setSuccess('Tata Tele connection test successful!');
-      } else {
-        setError(result.message || 'Connection test failed');
-      }
-    } catch (err) {
-      console.error('Error testing Tata Tele connection:', err);
-      setError('Failed to test Tata Tele connection');
-    }
-  };
 
   const handleInputChange = (field: keyof typeof formData, value: string | boolean) => {
     setFormData(prev => ({

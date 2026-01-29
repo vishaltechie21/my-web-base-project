@@ -135,7 +135,7 @@ export default function PayrollIntegration() {
 
       const result = await payrollService.testPayrollConnection(organizationId)
       alert(result.message)
-    } catch (error) {
+    } catch {
       alert('Connection test failed')
     } finally {
       setTesting(false)
@@ -154,7 +154,7 @@ export default function PayrollIntegration() {
       alert('Sync initiated successfully')
       // Reload data
       window.location.reload()
-    } catch (error) {
+    } catch {
       alert('Sync failed')
     } finally {
       setSyncing(false)

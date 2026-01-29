@@ -84,10 +84,7 @@ export default function Attendance() {
   // Define permission/role-based flags early (before useEffects that use them)
   // Organizations should only monitor attendance; HR or users with manage_attendance can manage attendance
   const canManageAttendance = (profile?.role === 'hr') || hasPermission('manage_attendance')
-  const canMarkAttendance = canManageAttendance
   const isEmployee = profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'other'
-  const isViewOnly = !canManageAttendance
-  const isAgent = profile?.role === 'agent'
 
   // Update current time every minute to refresh checkout countdown
   useEffect(() => {
@@ -1447,8 +1444,6 @@ export default function Attendance() {
                       const checkInTime = todayRecord?.check_in_time ? new Date(todayRecord.check_in_time) : null
                       const timeDiff = checkInTime ? new Date().getTime() - checkInTime.getTime() : 0
                       const hoursSinceCheckIn = timeDiff / (1000 * 60 * 60)
-                      const isEditDisabled = checkInTime && hoursSinceCheckIn < 5
-
                       const rowBgColor = todayRecord ? 'bg-success/5' : (index % 2 === 0 ? 'bg-white' : 'bg-neutral-50/50')
 
                       return (

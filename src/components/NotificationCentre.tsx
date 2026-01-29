@@ -12,7 +12,6 @@ interface NotificationCentreProps {
 
 export function NotificationCentre({ className = '' }: NotificationCentreProps) {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const { attemptNavigation } = useNavigationGuard();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [isOpen, setIsOpen] = useState(false);
@@ -26,7 +25,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
     if (user?.id) {
       loadNotifications();
     }
-  }, [user?.id]);
+  }, [user?.id, loadNotifications]);
 
   // Handle clicks outside the notification popup
   useEffect(() => {

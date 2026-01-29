@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useProfile } from '../../../hooks/useProfile'
-import { useHRMSOrganization } from '../../../hooks/useHRMSOrganization'
 import { OffboardingService } from '../../../services/offboardingService'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../../components/filters/ActiveFiltersIndicator'

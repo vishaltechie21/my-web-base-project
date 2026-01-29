@@ -7,7 +7,6 @@ import { ProjectAgentService } from '../services/projectAgentService'
 import type { Plot, CreatePlotData, UpdatePlotData, PlotStatus, HoldEntry } from '../types/project'
 import { NumberInput } from './NumberInput'
 import Swal from 'sweetalert2'
-import { supabase } from '../../supabase/lib/supabase'
 import UnitTimelineModal from './UnitTimelineModal'
 import {
   validateUnitNumber,
@@ -90,7 +89,6 @@ export default function PlotDetailsModal({
   blockId
 }: PlotDetailsModalProps) {
   const { data: profile } = useProfile()
-  const [searchParams] = useSearchParams()
   const [formData, setFormData] = useState<{
     plot_number: string
     status: PlotStatus
@@ -127,7 +125,6 @@ export default function PlotDetailsModal({
   const [userSuggestions, setUserSuggestions] = useState<string[]>([])
   const [showOtpModal, setShowOtpModal] = useState(false)
   const [isOtpVerifying, setIsOtpVerifying] = useState(false)
-  const [pendingSaveData, setPendingSaveData] = useState<Record<string, unknown> | null>(null)
 
   const defaultUserName = profile?.name ?? ''
   const [isHoldByValid, setIsHoldByValid] = useState(true)
@@ -709,7 +706,7 @@ export default function PlotDetailsModal({
             } else {
               holdEntries = holdByValue.split(',').map(name => ({ name: name.trim(), till: holdValidTillIso }))
             }
-          } catch (e) {
+          } catch {
             holdEntries = holdByValue.split(',').map(name => ({ name: name.trim(), till: holdValidTillIso }))
           }
         } else {
@@ -801,7 +798,6 @@ export default function PlotDetailsModal({
       })
     } finally {
       setSubmitting(false)
-      setPendingSaveData(null)
     }
   }
 
@@ -818,7 +814,9 @@ export default function PlotDetailsModal({
             const entryWithLead = holds.find((h) => h.lead_id)
             if (entryWithLead && entryWithLead.lead_id) leadId = entryWithLead.lead_id
           }
-        } catch (e) { }
+        } catch {
+          // Ignore parsing errors
+        }
       }
 
       const response = await fetch(`${API_BASE_URL}/api/otp/verify`, {
@@ -875,7 +873,9 @@ export default function PlotDetailsModal({
               const entryWithLead = holds.find((h) => h.lead_id)
               if (entryWithLead && entryWithLead.lead_id) leadId = entryWithLead.lead_id
             }
-          } catch (e) { }
+          } catch {
+            // Ignore parsing errors
+          }
         }
 
         const response = await fetch(`${API_BASE_URL}/api/otp/generate`, {
@@ -907,48 +907,6 @@ export default function PlotDetailsModal({
     }
 
     await executeSave()
-  }
-
-  const handleDelete = async () => {
-    if (!plot || !profile) return
-
-    const result = await Swal.fire({
-      title: 'Delete Unit?',
-      text: `Are you sure you want to delete plot "${plot.plot_number}"? This action cannot be undone.`,
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: 'var(--color-error)',
-      cancelButtonColor: 'var(--color-primary)',
-      confirmButtonText: 'Delete',
-      cancelButtonText: 'Cancel',
-      reverseButtons: true,
-      focusCancel: true
-    })
-
-    if (!result.isConfirmed) return
-
-    try {
-      setSubmitting(true)
-      await ProjectService.deletePlot(plot.id, profile)
-      void Swal.fire({
-        title: 'Success!',
-        text: 'Unit deleted successfully.',
-        icon: 'success',
-        confirmButtonText: 'OK'
-      })
-      onSave()
-      onClose()
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : 'Failed to delete plot'
-      void Swal.fire({
-        title: 'Error',
-        text: errorMessage,
-        icon: 'error',
-        confirmButtonText: 'OK'
-      })
-    } finally {
-      setSubmitting(false)
-    }
   }
 
   if (!isOpen) return null

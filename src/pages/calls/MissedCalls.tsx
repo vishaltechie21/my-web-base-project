@@ -58,7 +58,6 @@ export default function MissedCalls() {
     leadId: '',
     searchTerm: ''
   });
-  const [showFilters, setShowFilters] = useState(false);
   const [callLimit, setCallLimit] = useState(5);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCallsCount, setTotalCallsCount] = useState(0);

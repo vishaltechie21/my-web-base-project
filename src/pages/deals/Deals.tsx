@@ -66,7 +66,6 @@ export default function Deals() {
   const [totalDealsCount, setTotalDealsCount] = useState<number>(0)
   const [qualifiedCount, setQualifiedCount] = useState<number>(0)
   const [siteVisitCount, setSiteVisitCount] = useState<number>(0)
-  const [sideVisitCount, setSideVisitCount] = useState<number>(0)
   const [quotationCount, setQuotationCount] = useState<number>(0)
   const [negotiationCount, setNegotiationCount] = useState<number>(0)
   const [otherDealsCount, setOtherDealsCount] = useState<number>(0)
@@ -1167,7 +1166,6 @@ export default function Deals() {
     }
   }
 
-  const dealStages = ['Qualified', 'Site Visit', 'Quotation', 'Negotiation', 'Closed Won', 'Closed Lost']
 
   const headerIconName = useMemo(() => {
     if (viewType === 'won') return 'fa-check-circle'

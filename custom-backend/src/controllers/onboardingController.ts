@@ -47,8 +47,6 @@ export class OnboardingController {
         return;
       }
 
-      const organizationId = currentUser.organization_id || currentUser.id;
-
       const {
         name,
         email,
@@ -145,7 +143,7 @@ export class OnboardingController {
    */
   static async getOnboardingList(req: Request, res: Response): Promise<void> {
     try {
-      const { userId, userRole } = getRequestContext(req);
+      const { userId } = getRequestContext(req);
       
       if (!userId) {
         res.status(401).json({ success: false, error: 'Unauthorized' });
@@ -509,7 +507,7 @@ export class OnboardingController {
         return;
       }
 
-      const { onboarding_id, reason } = req.body;
+      const { onboarding_id } = req.body;
 
       if (!onboarding_id) {
         res.status(400).json({
@@ -733,7 +731,7 @@ export class OnboardingController {
         return;
       }
 
-      const { data: onboarding, error } = await supabase
+      const { data: onboarding } = await supabase
         .from('employee_onboarding')
         .select(`
           *,

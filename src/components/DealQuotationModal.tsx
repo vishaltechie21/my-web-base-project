@@ -398,7 +398,7 @@ export default function DealQuotationModal({
             }
             }
             return holdByStr.split(',').map(s => s.trim().toLowerCase()).includes(currentUserName.trim().toLowerCase())
-          } catch (e) {
+          } catch {
             return String(plot.hold_by).split(',').map(s => s.trim().toLowerCase()).includes(currentUserName.trim().toLowerCase())
           }
         })()
@@ -1583,7 +1583,7 @@ export default function DealQuotationModal({
               if (holdByStr.trim().startsWith('[')) {
                 try {
                   holdEntries = JSON.parse(holdByStr)
-                } catch (e) {
+                } catch {
                   holdEntries = []
                 }
               } else if (typeof currentUnit.hold_by === 'string') {

@@ -13,7 +13,6 @@ import { DashboardService } from '../../services/dashboardService'
 import { ManagerService } from '../../services/managerService'
 import { sendUserApprovalNotification } from '../../utils/notifications'
 import MissedCallNotifications from '../../components/MissedCallNotifications'
-import LeadSourceStats from '../../components/LeadSourceStats'
 import { supabase } from '../../../supabase/lib/supabase'
 import { formatDate } from '../../utils/dateFormat'
 
@@ -391,19 +390,14 @@ export default function Dashboard() {
           userRole: user?.role,
           metrics,
           navigate,
-          recentTasks,
-          recentLeads,
           managerTeamMembers,
-          managerConversionRate,
-          pipelineAnalyticsData,
           teamMembers,
           activeCard,
           setActiveCard,
           agentCount,
           profile,
           nonContactedLeadsCount,
-          contactedLeadsCount,
-          otherLeadsCount
+          contactedLeadsCount
         })}
       </div>
 
@@ -473,7 +467,7 @@ export default function Dashboard() {
                   </div>
                 </div>
                 <div className="flex-1">
-                  <PipelineAnalyticsChart data={pipelineAnalyticsData} loading={pipelineLoading} dateRange={pipelineDateRange} userRole={user?.role} />
+                  <PipelineAnalyticsChart data={pipelineAnalyticsData} loading={pipelineLoading} userRole={user?.role} />
                 </div>
               </div>
             </div>
@@ -568,7 +562,7 @@ const renderPipelineLegend = ({ payload }: LegendContentProps) => {
 }
 
 // Pipeline Analytics Chart Component - Shows different data based on user role
-function PipelineAnalyticsChart({ data, loading, dateRange, userRole }: {
+function PipelineAnalyticsChart({ data, loading, userRole }: {
   data?: Array<{
     month: string;
     // User count data for managers/organizations
@@ -585,7 +579,6 @@ function PipelineAnalyticsChart({ data, loading, dateRange, userRole }: {
     lostLead?: number;
   }>,
   loading?: boolean,
-  dateRange?: { startYear: number; startMonth: number; endYear: number; endMonth: number },
   userRole?: string | null
 }) {
 
@@ -809,13 +802,13 @@ function TeamMembersList({ members, navigate }: {
     })
   }
 
-  const handleManagerClick = (managerId: string) => {
+  const handleManagerClick = () => {
     if (navigate) {
       navigate(`/my-organization`)
     }
   }
 
-  const handleAgentClick = (agentId: string) => {
+  const handleAgentClick = () => {
     if (navigate) {
       navigate(`/my-organization`)
     }
@@ -829,7 +822,7 @@ function TeamMembersList({ members, navigate }: {
           <div
             key={member.id}
             className="bg-neutral-50 rounded-lg p-4 border border-neutral-200 ml-4 cursor-pointer hover:bg-primary-50 hover:border-primary transition-all duration-200 group"
-            onClick={() => handleAgentClick(member.id)}
+            onClick={() => handleAgentClick()}
           >
             <div className="flex items-center space-x-4">
               <div className="w-12 h-12 bg-neutral-400 rounded-full flex items-center justify-center group-hover:bg-primary transition-colors duration-200">
@@ -870,7 +863,7 @@ function TeamMembersList({ members, navigate }: {
             {/* Manager Card */}
             <div
               className="bg-gradient-to-r from-primary/10 to-primary/5 p-5 border-b border-neutral-200 cursor-pointer hover:from-primary/15 hover:to-primary/10 transition-all duration-200 group"
-              onClick={() => handleManagerClick(manager.id)}
+              onClick={() => handleManagerClick()}
             >
               <div className="flex items-center justify-between">
                 <div className="flex items-center space-x-4 flex-1 min-w-0">
@@ -920,7 +913,7 @@ function TeamMembersList({ members, navigate }: {
                   <div
                     key={agent.id}
                     className="bg-white rounded-lg p-3 border border-neutral-200 ml-6 cursor-pointer hover:bg-primary-50 hover:border-primary transition-all duration-200 group relative"
-                    onClick={() => handleAgentClick(agent.id)}
+                    onClick={() => handleAgentClick()}
                   >
                     <div className="flex items-center space-x-3">
                       <div className="w-10 h-10 bg-neutral-400 rounded-full flex items-center justify-center group-hover:bg-primary transition-colors duration-200 relative">
@@ -1199,28 +1192,19 @@ function getMetricsCards({
   userRole,
   metrics,
   navigate,
-  recentTasks,
-  recentLeads,
   managerTeamMembers,
-  managerConversionRate,
-  pipelineAnalyticsData,
   teamMembers,
   activeCard,
   setActiveCard,
   agentCount,
   profile,
   nonContactedLeadsCount,
-  contactedLeadsCount,
-  otherLeadsCount
+  contactedLeadsCount
 }: {
   userRole: string | null | undefined;
   metrics: DashboardMetrics;
   navigate: (path: string) => void;
-  recentTasks?: DashboardTask[];
-  recentLeads?: LeadRow[];
   managerTeamMembers?: TeamMemberWithPerformance[];
-  managerConversionRate?: number;
-  pipelineAnalyticsData?: PipelineAnalyticsData[];
   teamMembers?: UserRow[];
   activeCard?: string | null;
   setActiveCard?: (card: string | null) => void;
@@ -1228,7 +1212,6 @@ function getMetricsCards({
   profile?: CrmUserProfile | null;
   nonContactedLeadsCount?: number;
   contactedLeadsCount?: number;
-  otherLeadsCount?: number;
 }) {
 
   // Helper to navigate with role-based routes
@@ -1516,7 +1499,7 @@ function getRoleSpecificSections(
                     </div>
                   </div>
                   <div className="flex-1">
-                    <PipelineAnalyticsChart data={pipelineAnalyticsData} loading={pipelineLoading} dateRange={pipelineDateRange} userRole={user?.role} />
+                    <PipelineAnalyticsChart data={pipelineAnalyticsData} loading={pipelineLoading} userRole={user?.role} />
                   </div>
                 </div>
               </div>
