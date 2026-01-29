@@ -1884,7 +1884,7 @@ function EditAgentModal({
             <label className="flex items-center space-x-2">
               <input
                 type="checkbox"
-                checked={formData.is_available_for_callerdesk}
+                checked={!!formData.is_available_for_callerdesk}
                 onChange={(e) => setFormData(prev => ({ ...prev, is_available_for_callerdesk: e.target.checked }))}
                 className="rounded border-neutral-300 text-success focus:ring-success"
               />

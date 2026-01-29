@@ -1002,6 +1002,75 @@ export type Database = {
           },
         ]
       }
+      feedback: {
+        Row: {
+          attachments: Json | null
+          created_at: string | null
+          description: string
+          id: string
+          is_anonymous: boolean | null
+          messages: Json | null
+          organization_id: string
+          priority: Database["public"]["Enums"]["feedback_priority"]
+          recipient_id: string | null
+          recipient_type: Database["public"]["Enums"]["feedback_recipient_type"]
+          sender_id: string
+          status: Database["public"]["Enums"]["feedback_status"]
+          title: string
+          type: Database["public"]["Enums"]["feedback_type"]
+          updated_at: string | null
+        }
+        Insert: {
+          attachments?: Json | null
+          created_at?: string | null
+          description: string
+          id?: string
+          is_anonymous?: boolean | null
+          messages?: Json | null
+          organization_id: string
+          priority?: Database["public"]["Enums"]["feedback_priority"]
+          recipient_id?: string | null
+          recipient_type: Database["public"]["Enums"]["feedback_recipient_type"]
+          sender_id: string
+          status?: Database["public"]["Enums"]["feedback_status"]
+          title: string
+          type: Database["public"]["Enums"]["feedback_type"]
+          updated_at?: string | null
+        }
+        Update: {
+          attachments?: Json | null
+          created_at?: string | null
+          description?: string
+          id?: string
+          is_anonymous?: boolean | null
+          messages?: Json | null
+          organization_id?: string
+          priority?: Database["public"]["Enums"]["feedback_priority"]
+          recipient_id?: string | null
+          recipient_type?: Database["public"]["Enums"]["feedback_recipient_type"]
+          sender_id?: string
+          status?: Database["public"]["Enums"]["feedback_status"]
+          title?: string
+          type?: Database["public"]["Enums"]["feedback_type"]
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feedback_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feedback_sender_id_fkey"
+            columns: ["sender_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       google_ads_ad_groups: {
         Row: {
           ad_account_id: string
@@ -1564,6 +1633,7 @@ export type Database = {
         Row: {
           assigned_by: string
           assigned_to: string
+          attachments: Json | null
           completed_at: string | null
           completed_by: string | null
           created_at: string
@@ -1585,6 +1655,7 @@ export type Database = {
         Insert: {
           assigned_by: string
           assigned_to: string
+          attachments?: Json | null
           completed_at?: string | null
           completed_by?: string | null
           created_at?: string
@@ -1606,6 +1677,7 @@ export type Database = {
         Update: {
           assigned_by?: string
           assigned_to?: string
+          attachments?: Json | null
           completed_at?: string | null
           completed_by?: string | null
           created_at?: string
@@ -3534,6 +3606,88 @@ export type Database = {
           },
         ]
       }
+      whatsapp_workflow_steps: {
+        Row: {
+          created_at: string | null
+          delay_minutes: number | null
+          id: string
+          metadata: Json | null
+          step_order: number
+          template_name: string
+          updated_at: string | null
+          workflow_id: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          delay_minutes?: number | null
+          id?: string
+          metadata?: Json | null
+          step_order: number
+          template_name: string
+          updated_at?: string | null
+          workflow_id?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          delay_minutes?: number | null
+          id?: string
+          metadata?: Json | null
+          step_order?: number
+          template_name?: string
+          updated_at?: string | null
+          workflow_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_workflow_steps_workflow_id_fkey"
+            columns: ["workflow_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_workflows"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_workflows: {
+        Row: {
+          created_at: string | null
+          id: string
+          is_active: boolean | null
+          metadata: Json | null
+          name: string
+          organization_id: string | null
+          trigger_type: string
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          metadata?: Json | null
+          name: string
+          organization_id?: string | null
+          trigger_type: string
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          metadata?: Json | null
+          name?: string
+          organization_id?: string | null
+          trigger_type?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_workflows_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -3587,6 +3741,10 @@ export type Database = {
       crm_user_status: "active" | "inactive" | "suspended"
       employment_status: "active" | "on_leave" | "terminated" | "resigned"
       employment_type: "full_time" | "part_time" | "contract" | "intern"
+      feedback_priority: "low" | "medium" | "high"
+      feedback_recipient_type: "hr" | "manager" | "organization" | "individual"
+      feedback_status: "new" | "in_progress" | "waiting" | "resolved" | "closed"
+      feedback_type: "complaint" | "suggestion" | "appreciation" | "issue"
       hrms_document_type:
         | "offer_letter"
         | "id_proof"
@@ -3797,6 +3955,10 @@ export const Constants = {
       crm_user_status: ["active", "inactive", "suspended"],
       employment_status: ["active", "on_leave", "terminated", "resigned"],
       employment_type: ["full_time", "part_time", "contract", "intern"],
+      feedback_priority: ["low", "medium", "high"],
+      feedback_recipient_type: ["hr", "manager", "organization", "individual"],
+      feedback_status: ["new", "in_progress", "waiting", "resolved", "closed"],
+      feedback_type: ["complaint", "suggestion", "appreciation", "issue"],
       hrms_document_type: [
         "offer_letter",
         "id_proof",
@@ -3819,7 +3981,14 @@ export const Constants = {
       onboarding_status: ["pending", "in_progress", "completed", "rejected"],
       payroll_sync_status: ["success", "failed", "partial"],
       payroll_sync_type: ["salary", "incentive", "attendance", "full"],
-      plot_status: ["available", "sold", "hold", "strong_hold", "registry", "resell"],
+      plot_status: [
+        "available",
+        "sold",
+        "hold",
+        "strong_hold",
+        "registry",
+        "resell",
+      ],
       profile_type: [
         "site_manager",
         "engineer",

@@ -67,6 +67,7 @@ import WhatsAppTemplates from './pages/integrations/WhatsAppTemplates'
 import WhatsAppConversations from './pages/integrations/WhatsAppConversations'
 import WhatsAppHistory from './pages/integrations/WhatsAppHistory'
 import WhatsAppWorkflow from './pages/integrations/WhatsAppWorkflow'
+import WhatsAppWorkflowBuilder from './pages/integrations/WhatsAppWorkflowBuilder'
 import LiveMessages from './pages/messages/LiveMessages'
 
 import CallManagementPage from './pages/calls/CallManagement'
@@ -363,6 +364,13 @@ export default function App() {
                           <RoleGuard allowedRoles={['organization']}>
                             <FeatureGuard feature="integrations">
                               <WhatsAppWorkflow />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/integrations/whatsapp/workflow/:id" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <WhatsAppWorkflowBuilder />
                             </FeatureGuard>
                           </RoleGuard>
                         } />

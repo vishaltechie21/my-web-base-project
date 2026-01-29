@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react'
 import type { Database } from '../../supabase/types/database.types'
 
-type LeadRow = Database['public']['Tables']['leads']['Row']
+
 
 export interface DashboardWidget {
   id: string

@@ -1,21 +1,12 @@
 import { useState, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import Swal from 'sweetalert2';
 import { whatsappService } from '../../services/whatsappService';
-import type { WhatsAppTemplate } from '../../services/whatsappService';
-
-interface Workflow {
-  id: string;
-  name: string;
-  trigger: string;
-  action: string;
-  templateId?: string;
-  templateName?: string;
-  status: 'active' | 'inactive';
-  createdAt: string;
-}
+import type { WhatsAppTemplate, WhatsAppWorkflow as DBWorkflow } from '../../services/whatsappService';
 
 export default function WhatsAppWorkflow() {
-  const [workflows, setWorkflows] = useState<Workflow[]>([]);
+  const navigate = useNavigate();
+  const [workflows, setWorkflows] = useState<DBWorkflow[]>([]);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [templates, setTemplates] = useState<WhatsAppTemplate[]>([]);
   const [loadingTemplates, setLoadingTemplates] = useState(false);
@@ -23,21 +14,36 @@ export default function WhatsAppWorkflow() {
   // Form State
   const [formData, setFormData] = useState({
     name: '',
-    trigger: 'message_received',
+    trigger: 'direct_message',
     action: 'send_template',
     templateId: ''
   });
 
   useEffect(() => {
     fetchTemplates();
+    fetchWorkflows();
   }, []);
+
+  const fetchWorkflows = async () => {
+    // setLoadingWorkflows(true);
+    try {
+      const data = await whatsappService.getWorkflows();
+      if (data) {
+        setWorkflows(data);
+      }
+    } catch (error) {
+      console.error('Failed to fetch workflows:', error);
+    } finally {
+      // setLoadingWorkflows(false);
+    }
+  };
 
   const fetchTemplates = async () => {
     setLoadingTemplates(true);
     try {
       // Try to fetch real templates
-      const data = await whatsappService.getTemplates();
-      setTemplates(data.data || []);
+      const response = await whatsappService.getTemplates();
+      setTemplates(response.data?.data || []);
     } catch (error) {
       console.error('Failed to fetch templates:', error);
       // Fallback/Mock templates if API fails
@@ -51,48 +57,116 @@ export default function WhatsAppWorkflow() {
     }
   };
 
-  const handleCreateWorkflow = (e: React.FormEvent) => {
+  const handleCreateWorkflow = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!formData.name.trim()) return;
 
-    const selectedTemplate = templates.find(t => t.id === formData.templateId);
+    try {
+      const newWorkflow = await whatsappService.createWorkflow({
+        name: formData.name,
+        trigger_type: formData.trigger,
+        is_active: true,
+        metadata: {
+          action: formData.action,
+          template_id: formData.templateId
+        }
+      });
 
-    const newWorkflow: Workflow = {
-      id: Math.random().toString(36).substr(2, 9),
-      name: formData.name,
-      trigger: formData.trigger,
-      action: formData.action,
-      templateId: formData.templateId,
-      templateName: selectedTemplate?.name,
-      status: 'active',
-      createdAt: new Date().toISOString(),
-    };
+      if (newWorkflow) {
+        setWorkflows([newWorkflow, ...workflows]);
 
-    setWorkflows([...workflows, newWorkflow]);
-    
-    // Reset form
-    setFormData({
-      name: '',
-      trigger: 'message_received',
-      action: 'send_template',
-      templateId: ''
+        // Reset form
+        setFormData({
+          name: '',
+          trigger: 'direct_message',
+          action: 'send_template',
+          templateId: ''
+        });
+        setIsModalOpen(false);
+
+        Swal.fire({
+          icon: 'success',
+          title: 'Workflow Created',
+          text: 'Your new workflow has been created successfully.',
+          timer: 1500,
+          showConfirmButton: false
+        });
+      }
+    } catch (error) {
+      console.error('Failed to create workflow:', error);
+      Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: 'Failed to create workflow. Please try again.',
+      });
+    }
+  };
+
+  /*
+  const handleToggleActive = async (workflow: DBWorkflow) => {
+    try {
+      const updatedWorkflow = await whatsappService.updateWorkflow(workflow.id, {
+        is_active: !workflow.is_active
+      });
+      
+      if (updatedWorkflow) {
+        setWorkflows(workflows.map(w => 
+          w.id === workflow.id ? updatedWorkflow : w
+        ));
+      }
+    } catch (error) {
+      console.error('Failed to update workflow status:', error);
+      Swal.fire({
+        icon: 'error',
+        title: 'Error',
+        text: 'Failed to update workflow status.',
+      });
+    }
+  };
+  */
+
+  const handleDeleteWorkflow = async (id: string) => {
+    const result = await Swal.fire({
+      title: 'Are you sure?',
+      text: "You won't be able to revert this!",
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonColor: '#d33',
+      cancelButtonColor: '#3085d6',
+      confirmButtonText: 'Yes, delete it!'
     });
-    setIsModalOpen(false);
-    
-    Swal.fire({
-      icon: 'success',
-      title: 'Workflow Created',
-      text: 'Your new workflow has been created successfully.',
-      timer: 1500,
-      showConfirmButton: false
-    });
+
+    if (result.isConfirmed) {
+      try {
+        await whatsappService.deleteWorkflow(id);
+        setWorkflows(workflows.filter(w => w.id !== id));
+        Swal.fire(
+          'Deleted!',
+          'Your workflow has been deleted.',
+          'success'
+        );
+      } catch (error) {
+        console.error('Failed to delete workflow:', error);
+        Swal.fire({
+          icon: 'error',
+          title: 'Error',
+          text: 'Failed to delete workflow.',
+        });
+      }
+    }
+  };
+
+  const getTemplateName = (templateId: string | null) => {
+    if (!templateId) return null;
+    const template = templates.find(t => t.id === templateId);
+    return template ? template.name : templateId;
   };
 
   const getTriggerLabel = (trigger: string) => {
     const labels: Record<string, string> = {
-      'message_received': 'On Message Received',
-      'lead_created': 'On Lead Created',
-      'status_changed': 'On Status Changed'
+      'direct_message': 'On Direct Message',
+      'new_lead': 'On New Lead',
+      'scheduler': 'Scheduler'
     };
     return labels[trigger] || trigger;
   };
@@ -142,42 +216,62 @@ export default function WhatsAppWorkflow() {
         </div>
       ) : (
         <div className="grid gap-4">
-          {workflows.map((workflow) => (
-            <div key={workflow.id} className="bg-white p-6 rounded-xl shadow-sm border border-neutral-200 flex items-center justify-between hover:border-green-500/50 transition-all">
-              <div className="flex items-center gap-4">
-                <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center text-green-600">
-                  <i className="fas fa-bolt"></i>
-                </div>
-                <div>
-                  <h3 className="font-bold text-neutral-800">{workflow.name}</h3>
-                  <div className="flex items-center gap-2 text-sm text-neutral-500 mt-1">
-                    <span className="bg-neutral-100 px-2 py-0.5 rounded text-xs border border-neutral-200">
-                      {getTriggerLabel(workflow.trigger)}
-                    </span>
-                    <i className="fas fa-arrow-right text-xs text-neutral-300"></i>
-                    <span className="bg-blue-50 text-blue-600 px-2 py-0.5 rounded text-xs border border-blue-100">
-                      {getActionLabel(workflow.action)}
-                    </span>
-                    {workflow.templateName && (
-                      <span className="text-xs text-neutral-400">
-                        ({workflow.templateName})
+          {workflows.map((workflow) => {
+            const metadata = workflow.metadata as { action?: string; template_id?: string };
+            const action = metadata?.action || '';
+            const templateId = metadata?.template_id;
+
+            return (
+              <div key={workflow.id} className="bg-white p-6 rounded-xl shadow-sm border border-neutral-200 flex items-center justify-between hover:border-green-500/50 transition-all">
+                <div className="flex items-center gap-4">
+                  <div className="w-12 h-12 bg-green-100 rounded-lg flex items-center justify-center text-green-600">
+                    <i className="fas fa-bolt"></i>
+                  </div>
+                  <div>
+                    <h3 className="font-bold text-neutral-800">{workflow.name}</h3>
+                    <div className="flex items-center gap-2 text-sm text-neutral-500 mt-1">
+                      <span className="bg-neutral-100 px-2 py-0.5 rounded text-xs border border-neutral-200">
+                        {getTriggerLabel(workflow.trigger_type)}
                       </span>
-                    )}
+                      <i className="fas fa-arrow-right text-xs text-neutral-300"></i>
+                      <span className="bg-blue-50 text-blue-600 px-2 py-0.5 rounded text-xs border border-blue-100">
+                        {getActionLabel(action)}
+                      </span>
+                      {templateId && (
+                        <span className="text-xs text-neutral-400">
+                          ({getTemplateName(templateId)})
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
+                <div className="flex items-center gap-4 relative">
+                  <span className={`px-3 py-1 rounded-full text-xs font-bold ${workflow.is_active ? 'bg-green-100 text-green-700' : 'bg-neutral-100 text-neutral-600'
+                    }`}>
+                    {workflow.is_active ? 'ACTIVE' : 'INACTIVE'}
+                  </span>
+                  <button
+                    onClick={() => navigate(`/integrations/whatsapp/workflow/${workflow.id}`)}
+                    className="p-2 hover:bg-neutral-100 rounded-lg text-neutral-400 hover:text-blue-600 transition-colors"
+                    title="View/Edit Workflow"
+                  >
+                    <i className="fas fa-eye"></i>
+                  </button>
+
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleDeleteWorkflow(workflow.id);
+                    }}
+                    className="p-2 hover:bg-red-50 rounded-lg text-neutral-400 hover:text-red-600 transition-colors"
+                    title="Delete Workflow"
+                  >
+                    <i className="fas fa-trash-alt"></i>
+                  </button>
+                </div>
               </div>
-              <div className="flex items-center gap-4">
-                <span className={`px-3 py-1 rounded-full text-xs font-bold ${
-                  workflow.status === 'active' ? 'bg-green-100 text-green-700' : 'bg-neutral-100 text-neutral-600'
-                }`}>
-                  {workflow.status.toUpperCase()}
-                </span>
-                <button className="p-2 hover:bg-neutral-100 rounded-lg text-neutral-400 hover:text-neutral-600 transition-colors">
-                  <i className="fas fa-ellipsis-v"></i>
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -194,7 +288,7 @@ export default function WhatsAppWorkflow() {
                 <input
                   type="text"
                   value={formData.name}
-                  onChange={(e) => setFormData({...formData, name: e.target.value})}
+                  onChange={(e) => setFormData({ ...formData, name: e.target.value })}
                   placeholder="e.g. Welcome Message"
                   className="w-full px-4 py-3 rounded-xl border border-neutral-200 focus:ring-2 focus:ring-green-500/20 focus:border-green-500 outline-none transition-all"
                   autoFocus
@@ -207,12 +301,12 @@ export default function WhatsAppWorkflow() {
                 <label className="block text-sm font-medium text-neutral-700 mb-2">Trigger</label>
                 <select
                   value={formData.trigger}
-                  onChange={(e) => setFormData({...formData, trigger: e.target.value})}
+                  onChange={(e) => setFormData({ ...formData, trigger: e.target.value })}
                   className="w-full px-4 py-3 rounded-xl border border-neutral-200 focus:ring-2 focus:ring-green-500/20 focus:border-green-500 outline-none transition-all bg-white"
                 >
-                  <option value="message_received">On Message Received</option>
-                  <option value="lead_created">On Lead Created</option>
-                  <option value="status_changed">On Status Changed</option>
+                  <option value="direct_message">On Direct Message</option>
+                  <option value="new_lead">On New Lead</option>
+                  <option value="scheduler">Scheduler</option>
                 </select>
               </div>
 
@@ -221,7 +315,7 @@ export default function WhatsAppWorkflow() {
                 <label className="block text-sm font-medium text-neutral-700 mb-2">Action</label>
                 <select
                   value={formData.action}
-                  onChange={(e) => setFormData({...formData, action: e.target.value})}
+                  onChange={(e) => setFormData({ ...formData, action: e.target.value })}
                   className="w-full px-4 py-3 rounded-xl border border-neutral-200 focus:ring-2 focus:ring-green-500/20 focus:border-green-500 outline-none transition-all bg-white"
                 >
                   <option value="send_template">Send Template Message</option>
@@ -242,7 +336,7 @@ export default function WhatsAppWorkflow() {
                   ) : (
                     <select
                       value={formData.templateId}
-                      onChange={(e) => setFormData({...formData, templateId: e.target.value})}
+                      onChange={(e) => setFormData({ ...formData, templateId: e.target.value })}
                       className="w-full px-4 py-3 rounded-xl border border-neutral-200 focus:ring-2 focus:ring-green-500/20 focus:border-green-500 outline-none transition-all bg-white"
                       required={formData.action === 'send_template'}
                     >

@@ -62,7 +62,7 @@ export const getPlotTooltipContent = (
           // Legacy string or simple array
           holdDisplay = Array.isArray(plot.hold_by) ? plot.hold_by.join(', ') : plot.hold_by
         }
-      } catch (e) {
+      } catch {
         holdDisplay = Array.isArray(plot.hold_by) ? plot.hold_by.join(', ') : plot.hold_by
       }
       content += `\nHold Details:\n${holdDisplay}`

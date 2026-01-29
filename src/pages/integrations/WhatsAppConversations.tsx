@@ -3,7 +3,6 @@ import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { metaSocket } from '../../lib/socket';
 import { timelineService } from '../../services/timelineService';
-import { whatsappService } from '../../services/whatsappService';
 import { createWhatsAppTimelineEvent } from '../../utils/timelineUtils';
 import axios from 'axios';
 import { API_BASE_URL } from '../../api';
@@ -20,6 +19,22 @@ interface Conversation {
 interface Message {
   id: string;
   sender: 'lead' | 'agent';
+  message: string;
+  timestamp: string;
+  type: string;
+}
+
+interface SocketMessage {
+  lead_id: string;
+  full_name?: string;
+  phone_number: string;
+  message: string;
+  [key: string]: unknown;
+}
+
+interface MessageMetadata {
+  id: string;
+  direction: string;
   message: string;
   timestamp: string;
   type: string;
@@ -57,7 +72,7 @@ export default function WhatsAppConversations() {
     const onConnect = () => setSocketConnected(true);
     const onDisconnect = () => setSocketConnected(false);
 
-    const onMessageReceived = (data: any) => {
+    const onMessageReceived = (data: SocketMessage) => {
       console.log('📬 Live Chat: Global message received', data);
 
       // 1. Update/Add to conversations list
@@ -135,7 +150,7 @@ export default function WhatsAppConversations() {
         if (leadError) throw leadError;
 
         // 3. Map them together
-        const formatted: Conversation[] = whatsappItems.map((item: any) => {
+        const formatted: Conversation[] = whatsappItems.map((item) => {
           // Find first lead that matches this phone
           const lead = leads?.find(l =>
             l.phone?.includes(item.phone_number) || l.mobile?.includes(item.phone_number)
@@ -169,7 +184,7 @@ export default function WhatsAppConversations() {
       if (!selectedLead) return;
       setFetchingHistory(true);
       try {
-        let messages: any[] = [];
+        let messages: MessageMetadata[] = [];
         let usedMetadata = false;
 
         // 1. Try fetching from whatsapp_data metadata.messages
@@ -184,12 +199,12 @@ export default function WhatsAppConversations() {
             messages = data.metadata.messages;
             usedMetadata = true;
           }
-        } catch (e) {
+        } catch {
           // Ignore error
         }
 
         if (usedMetadata) {
-           const history: Message[] = messages.map((m: any) => ({
+          const history: Message[] = messages.map((m: MessageMetadata) => ({
             id: m.id,
             sender: m.direction === 'incoming' ? 'lead' : 'agent',
             message: m.message || '',
@@ -197,20 +212,20 @@ export default function WhatsAppConversations() {
               month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
             }),
             type: m.type || 'text'
-           }));
-           setChatHistory(history);
+          }));
+          setChatHistory(history);
         } else {
           // 2. Fallback to timeline events
           const events = await timelineService.getLeadTimelineEvents(selectedLead.lead_id);
           const history: Message[] = events
-            .filter((e: any) => {
-              const meta = e.metadata as any;
+            .filter((e) => {
+              const meta = e.metadata as { platform?: string; message_content?: string };
               return meta?.platform === 'whatsapp' || e.title?.toLowerCase().includes('whatsapp');
             })
-            .map((e: any) => ({
+            .map((e) => ({
               id: e.id,
               sender: (e.event_subtype === 'email_received' || e.event_subtype === 'whatsapp_received' || e.title?.toLowerCase().includes('received') ? 'lead' : 'agent') as 'lead' | 'agent',
-              message: ((e.metadata as any)?.message_content as string) || e.description || '',
+              message: ((e.metadata as { message_content?: string })?.message_content) || e.description || '',
               timestamp: new Date(e.event_date || Date.now()).toLocaleString([], {
                 month: 'short', day: 'numeric', hour: '2-digit', minute: '2-digit'
               }),
@@ -265,7 +280,6 @@ export default function WhatsAppConversations() {
 
         // Update sidebar
         setConversations(prev => {
-          const exists = prev.find(c => c.lead_id === selectedLead.lead_id);
           const newConv = {
             ...selectedLead,
             lastMessage: sessionMessage,
@@ -397,14 +411,6 @@ export default function WhatsAppConversations() {
                   </p>
                 </div>
               </div>
-              <div className="flex space-x-2">
-                <button className="w-10 h-10 rounded-full hover:bg-neutral-200 transition-colors flex items-center justify-center text-neutral-500">
-                  <i className="fas fa-search"></i>
-                </button>
-                <button className="w-10 h-10 rounded-full hover:bg-neutral-200 transition-colors flex items-center justify-center text-neutral-500">
-                  <i className="fas fa-ellipsis-v"></i>
-                </button>
-              </div>
             </div>
 
             {/* Messages Area */}
@@ -453,12 +459,6 @@ export default function WhatsAppConversations() {
 
             {/* Input Area */}
             <div className="p-4 bg-[#F0F2F5] flex items-end relative space-x-3">
-              <button className="mb-2 w-10 h-10 rounded-full hover:bg-neutral-200 text-neutral-500 transition-colors flex items-center justify-center text-xl">
-                <i className="far fa-smile"></i>
-              </button>
-              <button className="mb-2 w-10 h-10 rounded-full hover:bg-neutral-200 text-neutral-500 transition-colors flex items-center justify-center text-xl">
-                <i className="fas fa-plus"></i>
-              </button>
               <div className="flex-1 bg-white rounded-2xl px-4 py-3 shadow-sm">
                 <textarea
                   placeholder="Type a message..."

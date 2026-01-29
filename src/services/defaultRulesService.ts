@@ -24,7 +24,7 @@ export class DefaultRulesService {
       ];
 
       for (const rule of defaultRules) {
-        const { data: newRule, error } = await supabase
+        const { error } = await supabase
           .from('assignment_rules')
           .insert({
             organization_id: organizationId,

@@ -1,7 +1,6 @@
 import { supabase } from '../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../types/user'
 import type { HrmsTask, CreateHrmsTaskData, UpdateHrmsTaskData, HrmsTaskStatus } from '../types/hrms'
-import EmployeeTimelineService from './employeeTimelineService'
 import { createEmployeeTimelineEvent } from '../utils/employeeTimelineUtils'
 
 export class HrmsTaskService {
@@ -36,7 +35,7 @@ export class HrmsTaskService {
     eventType: 'task_assigned' | 'task_completed',
     title: string,
     description: string,
-    metadata: any = {},
+    metadata: Record<string, unknown> = {},
     priority: 'low' | 'normal' | 'high' | 'urgent' = 'normal'
   ) {
     await createEmployeeTimelineEvent(this.user, {
