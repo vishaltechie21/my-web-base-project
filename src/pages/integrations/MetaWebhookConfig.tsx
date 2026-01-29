@@ -130,15 +130,15 @@ export default function MetaWebhookConfig() {
       // Use rules from direct DB query - this includes all rules regardless of agents
       // RuleManagementService only returns rules with agents, so use the direct query
       // Filter to only include active rules for the dropdown
-      const allRules = (rulesCheckRes.data || rulesList || []).filter((r: any) => r.is_active !== false);
+      const allRules = (rulesCheckRes.data || rulesList || []).filter((r: { is_active?: boolean }) => r.is_active !== false);
 
       console.log('📋 Using rules:', allRules?.length || 0);
 
       // Map assignment rules to forms using the assignment_rule column
       // Include all rules in the map (even inactive ones) so we can show existing assignments
       const allRulesForMap = rulesCheckRes.data || rulesList || [];
-      const rulesMap = new Map(allRulesForMap.map((r: any) => [r.id, r.rule_name || r.name || 'Unnamed Rule']));
-      const formsWithRules = (formsRes.data || []).map((f: any) => {
+      const rulesMap = new Map(allRulesForMap.map((r: { id: string; rule_name?: string; name?: string }) => [r.id, r.rule_name || r.name || 'Unnamed Rule']));
+      const formsWithRules = (formsRes.data || []).map((f: { id: string; form_id: string; form_name: string; assignment_rule?: string }) => {
         const ruleId = f.assignment_rule || null;
         return {
           id: f.id,
@@ -151,7 +151,7 @@ export default function MetaWebhookConfig() {
       setForms(formsWithRules);
       // Map rules - handle both RuleManagementService format and direct DB format
       // Only include active rules for selection
-      const mappedRules = allRules.map((r: any) => ({
+      const mappedRules = allRules.map((r: { id: string; rule_name?: string; name?: string }) => ({
         id: r.id,
         rule_name: r.rule_name || r.name || 'Unnamed Rule'
       }));
@@ -330,7 +330,7 @@ export default function MetaWebhookConfig() {
         let successfulForms = 0;
 
         if (Array.isArray(data.results)) {
-          data.results.forEach((res: any) => {
+          data.results.forEach((res: { success: boolean; leads?: unknown[]; savedCount?: number }) => {
             if (res.success) {
               successfulForms++;
               totalLeads += (res.leads?.length || res.savedCount || 0);

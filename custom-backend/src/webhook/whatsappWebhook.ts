@@ -78,22 +78,19 @@ export class WhatsAppWebhook {
     /**
      * Process individual incoming message
      */
-    private static async processIncomingMessage(
-        message: {
+
+    private static async processIncomingMessage(message: unknown): Promise<void> {
+        if (!message || typeof message !== 'object') return;
+
+        const msg = message as {
             from: string;
             id: string;
             timestamp: string;
             type: string;
             text?: { body: string };
             [key: string]: unknown;
-        },
-        _value: unknown
-    ): Promise<void> {
-        const from = message.from; // Sender phone number
-        const text = message.text?.body;
-    private static async processIncomingMessage(message: unknown): Promise<void> {
-        if (!message || typeof message !== 'object') return;
-        const msg = message as Record<string, any>;
+        };
+
         const from = msg.from; // Sender phone number
         const text = msg.text?.body;
 
@@ -127,7 +124,7 @@ export class WhatsAppWebhook {
                 .eq('phone_number', from)
                 .single();
 
-            const existingMetadata = existingData?.metadata || {};
+            const existingMetadata = (existingData?.metadata || {}) as { messages?: unknown[] };
             const existingMessages = Array.isArray(existingMetadata.messages) ? existingMetadata.messages : [];
 
             // 2. Append new message

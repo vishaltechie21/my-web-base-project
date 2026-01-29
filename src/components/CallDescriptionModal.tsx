@@ -2,9 +2,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { createAutoTimelineEvent } from '../utils/timelineUtils'
-import type { Database } from '../../supabase/types/database.types'
 
-type LeadRow = Database['public']['Tables']['leads']['Row']
 
 interface CallDescriptionModalProps {
   isOpen: boolean
@@ -28,15 +26,9 @@ export default function CallDescriptionModal({
   onClose,
   onSuccess,
   leadId,
-  lead: _lead,
   callDetails
 }: CallDescriptionModalProps) {
-  // Use lead.id instead of passing prop if needed, or just suppress usage warning if intended for future use.
-  // Actually the error was specifically "lead" is unused. leadId IS used.
-  // Let's just prefix it with _ to satisfy the linter if we want to keep the prop for API compatibility or future use, 
-  // OR just remove it from destructuring if not needed.
-  // The user rule says "Allowed unused args must match /^_/u".
-  // So we can destructure it as _lead.
+
 
   const [description, setDescription] = useState('')
   const [isSaving, setIsSaving] = useState(false)
