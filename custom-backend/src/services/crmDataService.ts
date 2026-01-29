@@ -100,7 +100,7 @@ export const crmDataService = {
   /**
    * Get projects data
    */
-  getProjectsData: async (organizationToken: string): Promise<Record<string, any>[]> => {
+  getProjectsData: async (organizationToken: string): Promise<Record<string, unknown>[]> => {
     if (!supabase) {
       return [];
     }
@@ -139,7 +139,7 @@ export const crmDataService = {
   /**
    * Get project information by name
    */
-  getProjectInfo: async (projectName: string, organizationToken: string): Promise<Record<string, any> | null> => {
+  getProjectInfo: async (projectName: string, organizationToken: string): Promise<Record<string, unknown> | null> => {
     if (!supabase) {
       return null;
     }

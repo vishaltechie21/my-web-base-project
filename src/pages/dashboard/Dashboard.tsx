@@ -203,7 +203,7 @@ export default function Dashboard() {
         // Fetch other leads count (status other than Contacted and Not Contacted, exclude deals)
         // Logic: is_deal is null or false, AND status is NOT "Contacted", AND status is NOT "Not Contacted"
         // Since Supabase doesn't easily support "NOT IN", fetch all leads and filter in memory
-        const { data: allLeadsData, error: allLeadsError } = await supabase
+        const { error: allLeadsError } = await supabase
           .from('leads')
           .select('id, status, is_deal')
           .or('is_deal.is.null,is_deal.eq.false')

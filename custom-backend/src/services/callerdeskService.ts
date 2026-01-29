@@ -238,6 +238,10 @@ export class CallerDeskService {
             .eq('calling_platform', 'callerdesk')
             .single();
 
+          if (logError) {
+            console.error('❌ [CallerDeskService] Error fetching call log:', logError);
+          }
+
           const hasEnded = callLog && callLog.call_status &&
             ['completed', 'failed', 'busy', 'no_answer', 'missed'].includes(callLog.call_status);
 

@@ -208,7 +208,7 @@ export const aiCallingService = {
     } else {
       // No speech detected
       twiml.say({ voice: 'alice', language: 'en-IN' }, AI_PROMPTS.noSpeech);
-      const gather = twiml.gather({
+      twiml.gather({
         input: ['speech'],
         action: '/api/ai-calling/webhook/gather',
         method: 'POST',
@@ -223,7 +223,7 @@ export const aiCallingService = {
   /**
    * Handle call status updates
    */
-  handleCallStatus: async (body: Record<string, any>): Promise<void> => {
+  handleCallStatus: async (body: Record<string, unknown>): Promise<void> => {
     const callStatus = body.CallStatus;
     const callSid = body.CallSid;
 

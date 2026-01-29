@@ -86,8 +86,8 @@ export class GoogleAdsOptimizationService {
         const HIGH_IMPRESSIONS_THRESHOLD = 500;
 
         for (const row of results) {
-            const rowData = row as any;
-            const searchTerm = rowData.searchTermView.searchTerm;
+            const rowData = row as Record<string, unknown>;
+            const searchTerm = (rowData.searchTermView as Record<string, unknown>).searchTerm;
             const metrics = rowData.metrics;
             const campaign = rowData.campaign;
             const adGroup = rowData.adGroup;
@@ -214,7 +214,7 @@ export class GoogleAdsOptimizationService {
     }
 
     // Phase 2: Audience Insights (Age & Gender)
-    static async getAudienceInsights(accessToken: string, customerId: string): Promise<any> {
+    static async getAudienceInsights(accessToken: string, customerId: string): Promise<{ gender: Array<Record<string, unknown>>; age: Array<Record<string, unknown>> }> {
         const developerToken = this.getDeveloperToken();
         const dateRange = this.getLast30DaysDates();
 
@@ -256,7 +256,7 @@ export class GoogleAdsOptimizationService {
     }
 
     // Phase 2: Location Insights
-    static async getLocationInsights(accessToken: string, customerId: string): Promise<any[]> {
+    static async getLocationInsights(accessToken: string, customerId: string): Promise<Array<Record<string, unknown>>> {
         const developerToken = this.getDeveloperToken();
         const dateRange = this.getLast30DaysDates();
 
@@ -332,7 +332,7 @@ export class GoogleAdsOptimizationService {
     }
 
     // Phase 3: Alerts & Automation
-    static async getAccountAlerts(accessToken: string, customerId: string): Promise<any[]> {
+    static async getAccountAlerts(accessToken: string, customerId: string): Promise<Array<Record<string, unknown>>> {
         const developerToken = this.getDeveloperToken();
         const yesterday = new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().slice(0, 10).replace(/-/g, '');
         const dayBefore = new Date(Date.now() - 2 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10).replace(/-/g, '');
@@ -365,9 +365,9 @@ export class GoogleAdsOptimizationService {
             this.runQuery(accessToken, developerToken, customerId, spendQuery)
         ]);
 
-        const alerts: any[] = [];
+        const alerts: Array<Record<string, unknown>> = [];
 
-        const formatStatus = (s: string) => s ? s.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, c => c.toUpperCase()) : s;
+        const formatStatus = (s: string) => s ? s.replace(/_/g, ' ').toLowerCase().replace(/\b\w/g, (c: string) => c.toUpperCase()) : s;
 
         // Process Disapprovals
         disapprovedAds.forEach(row => {
@@ -430,7 +430,7 @@ export class GoogleAdsOptimizationService {
         };
     }
 
-    private static async runQuery(accessToken: string, developerToken: string, customerId: string, query: string): Promise<any[]> {
+    private static async runQuery(accessToken: string, developerToken: string, customerId: string, query: string): Promise<Array<Record<string, unknown>>> {
         const response = await fetch(
             `${API_CONFIG.GOOGLE_ADS.BASE_URL}/customers/${customerId}/googleAds:search`,
             {
@@ -451,7 +451,7 @@ export class GoogleAdsOptimizationService {
         }
 
         const data = await response.json();
-        return (data as { results?: any[] }).results || [];
+        return (data as { results?: Array<Record<string, unknown>> }).results || [];
     }
 
     private static async resolveLocationNames(accessToken: string, developerToken: string, customerId: string, locationIds: string[]): Promise<Record<string, string>> {
@@ -482,7 +482,7 @@ export class GoogleAdsOptimizationService {
         }
     }
 
-    private static processInsights(rows: any[], viewName: string): any[] {
+    private static processInsights(rows: Array<Record<string, unknown>>, viewName: string): Array<Record<string, unknown>> {
         // 1. Map to raw objects with human-readable labels
         const mappedRows = rows.map(row => {
             const rawResource = row[viewName]?.resourceName;
@@ -524,9 +524,9 @@ export class GoogleAdsOptimizationService {
         }).filter(item => item !== null);
 
         // 2. Aggregate metrics by Segment Label
-        const aggregationMap: Record<string, any> = {};
+        const aggregationMap: Record<string, Record<string, unknown>> = {};
 
-        mappedRows.forEach(row => {
+        mappedRows.forEach((row) => {
             if (!aggregationMap[row!.segment]) {
                 aggregationMap[row!.segment] = {
                     segment: row!.segment,
@@ -548,12 +548,17 @@ export class GoogleAdsOptimizationService {
         });
 
         // 3. Recalculate CTR and return sorted list
-        return Object.values(aggregationMap).map((item: any) => {
+        return Object.values(aggregationMap).map((item: Record<string, unknown>) => {
             // Recalculate CTR based on aggregated clicks/impressions
-            item.metrics.ctr = item.metrics.impressions > 0
-                ? item.metrics.clicks / item.metrics.impressions
+            const itemData = item as Record<string, { impressions: number; clicks: number; cost: number }>;
+            itemData.metrics.ctr = itemData.metrics.impressions > 0
+                ? itemData.metrics.clicks / itemData.metrics.impressions
                 : 0;
             return item;
-        }).sort((a, b) => b.metrics.cost - a.metrics.cost); // Sort by spend descending
+        }).sort((a, b) => {
+            const aData = a as Record<string, { impressions: number; clicks: number; cost: number }>;
+            const bData = b as Record<string, { impressions: number; clicks: number; cost: number }>;
+            return bData.metrics.cost - aData.metrics.cost;
+        }); // Sort by spend descending
     }
 }

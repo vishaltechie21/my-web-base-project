@@ -18,10 +18,10 @@ export class FacebookLeadsService {
   private timerInterval: NodeJS.Timeout | null = null;
   private startTime: Date | null = null;
   private countdown: number = 180; // 3 minutes in seconds
-  private io: any = null; // Socket.IO instance
+  private io: Record<string, unknown> | null = null; // Socket.IO instance
 
   // Set Socket.IO instance for real-time updates
-  setSocketIO(io: any): void {
+  setSocketIO(io: Record<string, unknown>): void {
     this.io = io;
   }
 
@@ -124,9 +124,9 @@ export class FacebookLeadsService {
         console.log(`\n📋 Found ${data.length} ACTIVE forms in database`);
 
         // Map database forms to our form structure (default platform to facebook)
-        this.forms = data.map((form: any) => ({
-          id: form.form_id,  // This is the leadgen ID
-          name: form.form_name,
+        this.forms = data.map((form: Record<string, unknown>) => ({
+          id: form.form_id as string,  // This is the leadgen ID
+          name: form.form_name as string,
           platform: 'facebook'
         }));
 
@@ -142,7 +142,7 @@ export class FacebookLeadsService {
         this.forms = [];
         this.formIds = [];
       }
-    } catch (error: any) {
+    } catch (error: Record<string, unknown>) {
       console.error('❌ Failed to load forms from database:', error);
       this.forms = [];
       this.formIds = [];
@@ -178,9 +178,9 @@ export class FacebookLeadsService {
   }
 
   // Emit real-time updates to all connected clients
-  private emitUpdate(event: string, data: any): void {
+  private emitUpdate(event: string, data: Record<string, unknown>): void {
     if (this.io) {
-      this.io.emit(event, data);
+      (this.io as Record<string, unknown>).emit?.(event, data);
     }
   }
 
@@ -291,8 +291,8 @@ export class FacebookLeadsService {
   }
 
   // Map field_data to leads table columns
-  private mapFieldDataToLeadData(fieldData: any[]): any {
-    const mappedData: any = {
+  private mapFieldDataToLeadData(fieldData: Array<Record<string, unknown>>): Record<string, unknown> {
+    const mappedData: Record<string, unknown> = {
       full_name: '',
       email: '',
       phone: '',
@@ -301,7 +301,7 @@ export class FacebookLeadsService {
 
     if (!fieldData) return mappedData;
 
-    fieldData.forEach((field: any) => {
+    fieldData.forEach((field: Record<string, unknown>) => {
       const value = field.values && field.values.length > 0 ? field.values[0] : '';
 
       switch (field.name) {
@@ -328,7 +328,7 @@ export class FacebookLeadsService {
   }
 
   // Save lead to database with duplicate prevention
-  private async saveLeadToDatabase(leadData: any, platform: string, formName: string, formId?: string): Promise<boolean> {
+  private async saveLeadToDatabase(leadData: Record<string, unknown>, platform: string, formName: string, formId?: string): Promise<boolean> {
     try {
       // Prepare lead data for duplicate checking
       const duplicateCheckData = {
@@ -370,7 +370,7 @@ export class FacebookLeadsService {
       const cleanedPhone = rawPhone ? rawPhone.replace(/\D/g, '') : '';
 
       // Prepare lead object for insertion
-      const leadToInsert: any = {
+      const leadToInsert: Record<string, unknown> = {
         id: leadId,
         full_name: leadData.full_name || '',
         email: leadData.email || '',
@@ -488,7 +488,7 @@ export class FacebookLeadsService {
 
   // Fetch leads from a specific form using the leadgen ID
   // formId = leadgen ID (from active forms)
-  async fetchLeadsFromForm(formId: string): Promise<any> {
+  async fetchLeadsFromForm(formId: string): Promise<Record<string, unknown>> {
     try {
       // Use form ID directly to fetch leads: /{form_id}/leads  
       const url = `${this.baseUrl}/${formId}/leads`;
@@ -540,7 +540,7 @@ export class FacebookLeadsService {
         console.log(`📝 Platform: ${formDetails.platform}, Form Name: ${formDetails.form_name}`);
 
         // Process each lead
-        for (const lead of response.data.data) {
+        for (const lead of response.data.data as Array<Record<string, unknown>>) {
           console.log(`\n📅 Processing lead created at: ${lead.created_time}`);
           console.log(`📋 Lead from API:`, {
             leadId: lead.id,
@@ -590,9 +590,9 @@ export class FacebookLeadsService {
         formId: formId,
         totalLeads,
         savedCount,
-        leads: response.data.data || []
+        leads: response.data.data as Array<Record<string, unknown>> || []
       };
-    } catch (error: any) {
+    } catch (error: Record<string, unknown>) {
       console.error(`\n❌ ERROR fetching leads from Form ${formId}:`);
       console.error('🚨 Error Details:', error.response?.data || error.message);
       console.error('📊 Error Status:', error.response?.status);
@@ -617,7 +617,7 @@ export class FacebookLeadsService {
   }
 
   // Fetch leads from all forms
-  async fetchAllLeads(): Promise<any[]> {
+  async fetchAllLeads(): Promise<Array<Record<string, unknown>>> {
     try {
       console.log('\n' + '='.repeat(80));
       console.log('🎯 FETCHING LEADS FROM ALL FORMS');
@@ -665,7 +665,7 @@ export class FacebookLeadsService {
         forms: this.formIds
       });
 
-      const results: any[] = [];
+      const results: Array<Record<string, unknown>> = [];
 
       for (let i = 0; i < this.formIds.length; i++) {
         const formId = this.formIds[i];
@@ -700,7 +700,7 @@ export class FacebookLeadsService {
       let totalLeads = 0;
       let successfulForms = 0;
 
-      results.forEach((result, _index) => {
+      results.forEach((result: Record<string, unknown>) => {
         if (result.success) {
           successfulForms++;
           const leadCount = result.leads ? result.leads.length : (result.totalLeads || 0);
@@ -750,7 +750,7 @@ export class FacebookLeadsService {
   }
 
   // Get status
-  getStatus(): any {
+  getStatus(): Record<string, unknown> {
     const now = new Date();
     const elapsed = this.startTime ? Math.floor((now.getTime() - this.startTime.getTime()) / 1000) : 0;
     const remaining = this.countdown;
