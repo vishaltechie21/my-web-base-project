@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { metaSocket } from '../../lib/socket'
 import { useProfile } from '../../hooks/useProfile'
-import { SocketContext } from './SocketContextDef'
+import { SocketContext, type SocketContextType } from './SocketContextDef'
 
 interface SocketProviderProps {
   children: ReactNode
