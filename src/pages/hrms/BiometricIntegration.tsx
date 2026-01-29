@@ -9,8 +9,8 @@ interface ApiPayloadLog {
   timestamp: string
   action: string
   deviceName: string
-  request: any
-  response: any
+  request: unknown
+  response: unknown
   status: 'success' | 'error' | 'pending'
 }
 
@@ -79,7 +79,7 @@ export default function BiometricIntegration() {
     loadSyncLogs()
   }, [selectedDevice, profile])
 
-  const addPayloadLog = (action: string, deviceName: string, request: any, response: any, status: 'success' | 'error') => {
+  const addPayloadLog = (action: string, deviceName: string, request: unknown, response: unknown, status: 'success' | 'error') => {
     const newLog: ApiPayloadLog = {
       id: Math.random().toString(36).substr(2, 9),
       timestamp: new Date().toISOString(),
@@ -403,7 +403,7 @@ export default function BiometricIntegration() {
                     <div className="flex justify-between items-start mb-2 border-b border-neutral-700 pb-2">
                       <div>
                         <span className={`inline-block px-2 py-0.5 rounded text-xs font-bold mr-2 ${log.status === 'success' ? 'bg-green-900 text-green-300' :
-                            log.status === 'error' ? 'bg-red-900 text-red-300' : 'bg-yellow-900 text-yellow-300'
+                          log.status === 'error' ? 'bg-red-900 text-red-300' : 'bg-yellow-900 text-yellow-300'
                           }`}>
                           {log.status.toUpperCase()}
                         </span>
@@ -529,7 +529,7 @@ export default function BiometricIntegration() {
               <label className="block text-sm font-medium text-neutral-700 mb-2">Sync Frequency</label>
               <select
                 value={deviceForm.sync_frequency}
-                onChange={(e) => setDeviceForm({ ...deviceForm, sync_frequency: e.target.value as any })}
+                onChange={(e) => setDeviceForm({ ...deviceForm, sync_frequency: e.target.value as 'realtime' | 'hourly' | 'daily' })}
                 className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
               >
                 <option value="realtime">Real-time</option>
