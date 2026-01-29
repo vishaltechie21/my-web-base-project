@@ -425,6 +425,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         setAvailableAgents(mappedAgents);
       }
 
+    } catch (error) {
+      console.error('❌ Database load error:', error);
+      throw error;
     }
   }, [user, filters, callLimit, currentPage, zohoFilters]);
 
@@ -654,8 +657,73 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       console.log('📈 All-time statistics calculated (with role-based filtering):', newStats);
       setStats(newStats);
 
+    } catch (error) {
+      console.error('❌ Error loading statistics:', error);
     }
   }, [user, filters, zohoFilters]);
+
+
+  const loadCallData = useCallback(async () => {
+    try {
+      console.log('🚀 Starting to load call data with token:', orgToken);
+      console.log('🔍 Filters applied:', filters);
+      console.log('📊 Call limit:', callLimit);
+
+      setLoading(true);
+      setError(null);
+
+      // Load paginated call data and statistics separately
+      await Promise.all([
+        loadCallDataFromDatabase(),
+        loadStatisticsData()
+      ]);
+
+    } catch (err) {
+      console.error('❌ Error loading call data:', err);
+      setError('Failed to load call data');
+    } finally {
+      setLoading(false);
+    }
+  }, [filters, callLimit, currentPage, orgToken, user, loadCallDataFromDatabase, loadStatisticsData]);
+
+  useEffect(() => {
+    console.log('🔍 CallManagement Debug:', {
+      orgToken,
+      user,
+      hasOrgToken: !!orgToken,
+      userRole: user?.role,
+      profileLoading,
+      authLoading,
+      isAuthenticated,
+      localStorage: localStorage.getItem('user_session')
+    });
+
+    if (authLoading || profileLoading) {
+      console.log('⏳ Auth or profile still loading...');
+      return;
+    }
+
+    if (!isAuthenticated) {
+      console.log('❌ User not authenticated, redirecting to login');
+      navigate('/login');
+      return;
+    }
+
+    if (orgToken) {
+      loadCallData();
+    } else {
+      console.log('❌ No organization token found');
+      setError('Organization token not found. Please contact your administrator.');
+      setLoading(false);
+    }
+  }, [orgToken, profileLoading, authLoading, isAuthenticated, navigate, loadCallData, user]);
+
+  // Reload data whenever filters change
+  useEffect(() => {
+    if (orgToken && isAuthenticated) {
+      loadCallData();
+    }
+  }, [filters, callLimit, currentPage, orgToken, isAuthenticated, zohoFilters, loadCallData]);
 
   const handleFilterChange = (key: keyof CallFilters, value: CallFilters[keyof CallFilters]) => {
     setFilters(prev => ({
