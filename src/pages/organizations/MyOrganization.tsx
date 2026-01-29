@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react'
+import React, { useState, useEffect, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
@@ -8,12 +8,10 @@ import type { Database } from '../../../supabase/types/database.types'
 import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '../../utils/notifications'
 import { UserService } from '../../services/userService'
 import { hasPermission } from '../../utils/permissions'
-import { hashPassword } from '../../utils/hash'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import PasswordInput from '../../components/PasswordInput'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, validateEmailFormat, sanitizeEmailInput, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
-import { formatDate } from '../../utils/dateFormat'
 import OrganizationPasswordReset from '../../components/organizations/OrganizationPasswordReset'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData } from '../../components/filters/FilterSlidebar'
@@ -169,13 +167,7 @@ export default function MyOrganization() {
     beforeUnload: true
   })
 
-  useEffect(() => {
-    if (profile?.role === 'organization') {
-      fetchOrganizationDetails()
-    }
-  }, [profile])
-
-  const fetchOrganizationDetails = async () => {
+  const fetchOrganizationDetails = useCallback(async () => {
     if (!profile) return
 
     try {
@@ -218,7 +210,13 @@ export default function MyOrganization() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [profile])
+
+  useEffect(() => {
+    if (profile?.role === 'organization') {
+      fetchOrganizationDetails()
+    }
+  }, [profile, fetchOrganizationDetails])
 
   const filteredManagers = managers.filter(manager => {
     const term = searchTerm.toLowerCase()
@@ -922,7 +920,7 @@ export default function MyOrganization() {
           .eq('role', 'agent')
 
         if (managerAgentError) {
-          throw new Error(`Failed to verify manager\'s agents: ${managerAgentError.message}`)
+          throw new Error(`Failed to verify manager's agents: ${managerAgentError.message}`)
         }
 
         if ((managerAgentCount ?? 0) <= 1) {
@@ -1246,7 +1244,7 @@ export default function MyOrganization() {
     setShowEditAgentModal(true)
   }
 
-  const handleUpdateAgent = async (agentData: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean; preferences?: any; callerdesk_member_id?: string }) => {
+  const handleUpdateAgent = async (agentData: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean; preferences?: Record<string, unknown>; callerdesk_member_id?: string }) => {
     if (!selectedAgentForEdit) return
 
     try {
@@ -1256,7 +1254,7 @@ export default function MyOrganization() {
         status: string
         phone?: string
         is_available_for_calls?: boolean
-        preferences?: any
+        preferences?: Record<string, unknown>
         callerdesk_member_id?: string
       }> = {
         name: agentData.name,
@@ -1379,14 +1377,14 @@ export default function MyOrganization() {
   }
 
   const totalAgents = allOrganizationAgents.length
-  const createdDate = formatDate(organization.created_at)
+  // const createdDate = formatDate(organization.created_at)
 
   return (
     <div className="flex w-full min-h-0 overflow-x-hidden">
       {/* Filter Sidebar */}
       {showZohoFilters && (
         <div
-          className={`${(false) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
+          className={`w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
         >
           <ZohoStyleFilterPanel
             entityType="teams"
@@ -2167,7 +2165,7 @@ function EditAgentModal({
 }: {
   agent: CrmUserProfile
   onClose: () => void
-  onUpdate: (data: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean; preferences?: any; callerdesk_member_id?: string }) => void
+  onUpdate: (data: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean; preferences?: Record<string, unknown>; callerdesk_member_id?: string }) => void
 }) {
   const [formData, setFormData] = useState({
     name: agent.name,
