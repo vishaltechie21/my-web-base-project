@@ -88,7 +88,7 @@ export class OnboardingController {
         return;
       }
 
-      const onboardingData: any = {
+      const onboardingData: Record<string, unknown> = {
         name: name.trim(),
         email: email.trim().toLowerCase(),
         phone: phone?.trim(),
@@ -109,7 +109,7 @@ export class OnboardingController {
         source,
         role: role || 'agent',
         profile_type: profile_type?.trim(),
-        resume_file: (req as any).file
+        resume_file: (req as { file?: unknown }).file
       };
 
       const result = await OnboardingService.createOnboarding(currentUser, onboardingData);
@@ -616,7 +616,7 @@ export class OnboardingController {
       }
 
       // Update progress
-      const progress = onboarding.progress as any;
+      const progress = onboarding.progress as Record<string, Record<string, unknown>>;
       if (progress[item_id]) {
         progress[item_id].completed = completed;
         if (completed) {
@@ -629,8 +629,9 @@ export class OnboardingController {
       }
 
       // Check if all items completed
-      const checklistItems = (onboarding.checklist_template as any)?.items || [];
-      const allCompleted = checklistItems.every((item: any) => progress[item.id]?.completed === true);
+      const checklistTemplate = onboarding.checklist_template as { items?: Array<{ id: string }> } | null;
+      const checklistItems = checklistTemplate?.items || [];
+      const allCompleted = checklistItems.every((item: { id: string }) => progress[item.id]?.completed === true);
       const status = allCompleted ? 'completed' : 'in_progress';
 
       // Update onboarding
