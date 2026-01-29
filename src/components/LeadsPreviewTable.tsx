@@ -115,7 +115,7 @@ function DuplicateLeadError({
 }
 
 interface LeadsPreviewTableProps {
-  data: Lead[]
+  data: Record<string, unknown>[]
   maxRows?: number
   duplicateErrors?: Map<number, RowDuplicateInfo>
   validationErrors?: Map<number, RowValidationInfo>

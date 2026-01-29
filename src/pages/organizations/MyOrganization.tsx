@@ -12,7 +12,6 @@ import { usePermissions } from '../../components/layout/permissions-context'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import PasswordInput from '../../components/PasswordInput'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, validateEmailFormat, sanitizeEmailInput, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
-import { formatDate } from '../../utils/dateFormat'
 import OrganizationPasswordReset from '../../components/organizations/OrganizationPasswordReset'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData } from '../../components/filters/FilterSlidebar'
@@ -1379,12 +1378,18 @@ export default function MyOrganization() {
 
   const totalAgents = allOrganizationAgents.length
 
+  // const createdDate = formatDate(organization.created_at)
+
   return (
     <div className="flex w-full min-h-0 overflow-x-hidden">
       {/* Filter Sidebar */}
       {showZohoFilters && (
         <div
+
           className="w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative"
+
+          className={`w-80 flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
+
         >
           <ZohoStyleFilterPanel
             entityType="teams"
