@@ -2,7 +2,6 @@ import { useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
 import { useGoogleAdsAccount, useGoogleAdsAdGroups, useGoogleAdsSync } from '../../hooks/useGoogleAdsData';
-import { GoogleAdsManagementService } from '../../services/GoogleAdsManagementService';
 import GoogleAdsStatusBadge from '../../components/google-ads/GoogleAdsStatusBadge';
 import GoogleAdsSyncIndicator from '../../components/google-ads/GoogleAdsSyncIndicator';
 import GoogleAdsEmptyState from '../../components/google-ads/GoogleAdsEmptyState';
@@ -27,7 +26,6 @@ export default function GoogleAdsAdGroups() {
   const [showZohoFilters, setShowZohoFilters] = useState(false);
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData>({ fieldFilters: [] });
   const [activeZohoFiltersCount, setActiveZohoFiltersCount] = useState(0);
-  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false);
   const [isFilterHovered, setIsFilterHovered] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
 
@@ -97,7 +95,7 @@ export default function GoogleAdsAdGroups() {
       {/* Filter Sidebar */}
       {showZohoFilters && profile && (
         <div
-          className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
+          className={`${!isFilterHovered ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
           onMouseEnter={() => setIsFilterHovered(true)}
           onMouseLeave={() => setIsFilterHovered(false)}
         >
@@ -108,7 +106,7 @@ export default function GoogleAdsAdGroups() {
             onApplyFilters={handleApplyZohoFilters}
             onClearFilters={handleClearZohoFilters}
             activeFilterCount={activeZohoFiltersCount}
-            isCollapsed={isFilterCollapsed && !isFilterHovered}
+            isCollapsed={!isFilterHovered}
             onClose={() => setShowZohoFilters(false)}
           />
         </div>
