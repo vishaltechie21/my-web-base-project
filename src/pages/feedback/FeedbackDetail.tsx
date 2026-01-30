@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
 import { FeedbackService } from '../../services/feedbackService';
 import { DocumentService } from '../../services/documentService';
-import type { Feedback, FeedbackMessage, FeedbackStatus, FeedbackAttachment } from '../../types/feedback';
+import type { Feedback, FeedbackStatus, FeedbackAttachment } from '../../types/feedback';
 import { supabase } from '../../../supabase/lib/supabase';
 
 export default function FeedbackDetail() {
@@ -13,12 +13,27 @@ export default function FeedbackDetail() {
 
   const [feedback, setFeedback] = useState<Feedback | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [, setError] = useState<string | null>(null);
 
   // Chat state
   const [newMessage, setNewMessage] = useState('');
   const [sending, setSending] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+
+  const loadFeedback = React.useCallback(async () => {
+    if (!user || !id) return;
+    try {
+      setLoading(true);
+      const service = new FeedbackService(user);
+      const data = await service.getFeedbackDetails(id);
+      setFeedback(data);
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to load feedback';
+      setError(errorMessage);
+    } finally {
+      setLoading(false);
+    }
+  }, [id, user]);
 
   useEffect(() => {
     loadFeedback();
@@ -36,7 +51,7 @@ export default function FeedbackDetail() {
           table: 'feedback',
           filter: `id=eq.${id}`,
         },
-        async (payload: any) => {
+        async () => {
           // When a change occurs (new message added to JSONB), reload the feedback to get full details
           // We reload instead of just appending from payload because payload only gives raw JSONB,
           // but we need enriched sender details (names, etc.) which come from the Service.
@@ -52,25 +67,12 @@ export default function FeedbackDetail() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [id, user]);
+  }, [id, user, loadFeedback]);
 
   useEffect(() => {
     scrollToBottom();
   }, [feedback?.messages]);
 
-  const loadFeedback = async () => {
-    if (!user || !id) return;
-    try {
-      setLoading(true);
-      const service = new FeedbackService(user);
-      const data = await service.getFeedbackDetails(id);
-      setFeedback(data);
-    } catch (err: any) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const scrollToBottom = () => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -99,9 +101,10 @@ export default function FeedbackDetail() {
       if (attachment.file_url.startsWith('doc_id:')) {
         setTimeout(() => URL.revokeObjectURL(downloadUrl), 100);
       }
-    } catch (err: any) {
+    } catch (err) {
       console.error('Download failed', err);
-      alert('Failed to download attachment: ' + err.message);
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error during download';
+      alert('Failed to download attachment: ' + errorMessage);
     }
   };
 
@@ -121,10 +124,11 @@ export default function FeedbackDetail() {
       // Optimistic update:
       // We manually construct the message object to show it immediately.
       // Note: Real-time subscription will also trigger a re-fetch shortly, ensuring consistency.
-      const optimisticMessage: any = {
+      const optimisticMessage: import('../../types/feedback').FeedbackMessage = {
         id: 'temp-' + Date.now(),
         content: newMessage,
         sender_id: user.id,
+        is_internal: false,
         created_at: new Date().toISOString(),
         sender: {
           id: user.id,
@@ -141,8 +145,9 @@ export default function FeedbackDetail() {
         };
       });
       setNewMessage('');
-    } catch (err: any) {
-      alert('Failed to send message: ' + err.message);
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error while sending message';
+      alert('Failed to send message: ' + errorMessage);
     } finally {
       setSending(false);
     }
@@ -155,11 +160,12 @@ export default function FeedbackDetail() {
       await service.updateStatus(id, newStatus);
       if (feedback) {
         setFeedback({ ...feedback, status: newStatus });
-        // Optionally force reload to ensure consistency if needed
+        // optionally force reload to ensure consistency if needed
         // loadFeedback();
       }
-    } catch (err: any) {
-      alert('Failed to update status: ' + err.message);
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Unknown error while updating status';
+      alert('Failed to update status: ' + errorMessage);
     }
   };
 

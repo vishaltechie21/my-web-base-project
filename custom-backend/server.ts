@@ -45,7 +45,6 @@ console.log("Env mode:", process.env.NODE_ENV || "development");
 import express from 'express';
 import cors from 'cors';
 import http from 'http';
-import multer from 'multer';
 import { Server as SocketIOServer, Socket } from 'socket.io';
 import { SERVER_CONFIG } from './src/config/constants.js';
 import { KeepAliveService } from './src/services/keepAliveService.js';
@@ -105,8 +104,6 @@ const io = new SocketIOServer(server, {
 });
 
 // Middleware
-const JSON_BODY_LIMIT = '600kb';
-const upload = multer();
 
 app.use(cors());
 

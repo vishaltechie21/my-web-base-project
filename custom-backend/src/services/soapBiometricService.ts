@@ -110,7 +110,7 @@ export class SoapBiometricService {
             try {
                 await axios.get(apiUrl, { timeout: 5000 });
                 return { success: true, message: 'Device reachable' };
-            } catch (e) {
+            } catch {
                 // GET failed, try POST with minimal payload (SOAP)
                 console.log('GET probe failed, trying SOAP probe...');
             }
@@ -119,16 +119,16 @@ export class SoapBiometricService {
             const now = new Date();
             const fromStr = this.formatDateForSoap(now);
             const toStr = this.formatDateForSoap(now);
-            
+
             await this.fetchSoapLogs(device, fromStr, toStr);
-            
+
             return { success: true, message: 'Connection and authentication successful' };
 
         } catch (error) {
             console.error(`Test connection failed for device ${device.device_name}:`, error);
-            return { 
-                success: false, 
-                message: error instanceof Error ? error.message : 'Connection failed' 
+            return {
+                success: false,
+                message: error instanceof Error ? error.message : 'Connection failed'
             };
         }
     }

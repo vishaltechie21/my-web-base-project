@@ -244,7 +244,7 @@ export default function LeaveApply() {
   // Filter leave types based on probation status
   const visibleLeaveTypes = leaveTypes.filter(type => {
     // Check if user is on probation
-    const isProbation = profile?.preferences && (profile.preferences as any).is_probation;
+    const isProbation = profile?.preferences && (profile.preferences as Record<string, unknown>).is_probation;
 
     if (isProbation) {
       // If on probation, only show Emergency Leave

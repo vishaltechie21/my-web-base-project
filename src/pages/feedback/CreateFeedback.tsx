@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
 import { FeedbackService } from '../../services/feedbackService';
 import { DocumentService } from '../../services/documentService';
-import type { CreateFeedbackDTO, FeedbackPriority, FeedbackRecipientType, FeedbackType, FeedbackAttachment } from '../../types/feedback';
+import type { CreateFeedbackDTO, FeedbackAttachment } from '../../types/feedback';
 
 export default function CreateFeedback() {
   const navigate = useNavigate();
@@ -82,12 +82,13 @@ export default function CreateFeedback() {
               file_name: doc.file_name,
               file_type: doc.mime_type
             });
-          } catch (uploadErr: any) {
+          } catch (uploadErr) {
             console.error('Failed to upload file:', file.name, uploadErr);
             // Decide if we want to fail the whole process or just skip this file
             // For now, let's warn but continue? Or fail?
             // Safer to fail so user knows attachment is missing.
-            throw new Error(`Failed to upload ${file.name}: ${uploadErr.message}`);
+            const errorMessage = uploadErr instanceof Error ? uploadErr.message : 'Unknown error during upload';
+            throw new Error(`Failed to upload ${file.name}: ${errorMessage}`);
           }
         }
       }
@@ -103,8 +104,8 @@ export default function CreateFeedback() {
 
       await service.createFeedback(finalData);
       navigate('/feedback');
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'An unexpected error occurred');
     } finally {
       setLoading(false);
       setUploadStatus('');

@@ -16,11 +16,7 @@ export default function FeedbackList() {
   const [typeFilter, setTypeFilter] = useState<string>('');
   const [priorityFilter, setPriorityFilter] = useState<string>('');
 
-  useEffect(() => {
-    loadFeedbacks();
-  }, [user, statusFilter, typeFilter, priorityFilter]);
-
-  const loadFeedbacks = async () => {
+  const loadFeedbacks = React.useCallback(async () => {
     if (!user) return;
     try {
       setLoading(true);
@@ -31,12 +27,17 @@ export default function FeedbackList() {
         priority: priorityFilter || undefined
       });
       setFeedbacks(data);
-    } catch (err: any) {
-      setError(err.message);
+    } catch (err) {
+      const errorMessage = err instanceof Error ? err.message : 'Failed to load feedbacks';
+      setError(errorMessage);
     } finally {
       setLoading(false);
     }
-  };
+  }, [user, statusFilter, typeFilter, priorityFilter]);
+
+  useEffect(() => {
+    loadFeedbacks();
+  }, [user, statusFilter, typeFilter, priorityFilter, loadFeedbacks]);
 
   const getPriorityBadge = (priority: FeedbackPriority) => {
     switch (priority) {

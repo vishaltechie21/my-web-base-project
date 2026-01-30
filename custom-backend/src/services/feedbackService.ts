@@ -33,7 +33,7 @@ export class FeedbackService {
   /**
    * Get Feedback List based on Role
    */
-  static async getFeedbackList(userId: string, orgId: string, role: string, filters: any = {}): Promise<Feedback[]> {
+  static async getFeedbackList(userId: string, orgId: string, role: string, filters: { status?: string; type?: string; priority?: string } = {}): Promise<Feedback[]> {
     let query = supabase
       .from('feedback')
       .select('*')
@@ -62,7 +62,7 @@ export class FeedbackService {
     // Manually fetch sender and recipient details since we can't join with public.users directly
     if (feedbackList && feedbackList.length > 0) {
       const userIds = new Set<string>();
-      feedbackList.forEach((f: any) => {
+      feedbackList.forEach((f: Feedback) => {
         if (f.sender_id) userIds.add(f.sender_id);
         if (f.recipient_id) userIds.add(f.recipient_id);
       });
@@ -74,11 +74,11 @@ export class FeedbackService {
 
       if (users) {
         const userMap = new Map(users.map(u => [u.id, u]));
-        return feedbackList.map((f: any) => ({
+        return feedbackList.map((f: Feedback) => ({
           ...f,
           sender: f.sender_id ? userMap.get(f.sender_id) : null,
           recipient: f.recipient_id ? userMap.get(f.recipient_id) : null
-        })) as Feedback[];
+        })) as unknown as Feedback[];
       }
     }
 
@@ -104,7 +104,7 @@ export class FeedbackService {
 
     // Also gather message sender IDs
     if (feedback.messages && feedback.messages.length > 0) {
-      feedback.messages.forEach((m: any) => {
+      feedback.messages.forEach((m: FeedbackMessage) => {
         if (m.sender_id) userIds.add(m.sender_id);
       });
     }
@@ -124,7 +124,7 @@ export class FeedbackService {
       ...feedback,
       sender: feedback.sender_id ? userMap.get(feedback.sender_id) : null,
       recipient: feedback.recipient_id ? userMap.get(feedback.recipient_id) : null,
-      messages: feedback.messages?.map((m: any) => ({
+      messages: feedback.messages?.map((m: FeedbackMessage) => ({
         ...m,
         sender: m.sender_id ? userMap.get(m.sender_id) : null
       })) || []

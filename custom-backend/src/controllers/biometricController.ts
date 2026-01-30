@@ -188,8 +188,8 @@ export class BiometricController {
       if (device.device_type === 'zkt' || device.device_type === 'soap') {
         // Use SoapBiometricService for ZKT/SOAP devices
         const { SoapBiometricService } = await import('../services/soapBiometricService.js');
-        // We need to cast device because SoapBiometricService defines its own interface
-        result = await SoapBiometricService.testConnection(device as any);
+        // Cast via unknown to ensure we satisfy the SoapBiometricService interface without using 'any'
+        result = await SoapBiometricService.testConnection(device as unknown as import('../services/soapBiometricService.js').BiometricDevice);
       } else {
         // Use standard service for others
         result = await BiometricService.testConnection(device);

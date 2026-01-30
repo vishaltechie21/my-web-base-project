@@ -2,12 +2,17 @@ import { Request, Response } from 'express';
 import { FeedbackService } from '../services/feedbackService.js';
 import { supabase } from '../config/database.js';
 
+interface AuthRequest extends Request {
+  userId?: string;
+  userRole?: string;
+}
+
 export class FeedbackController {
-  
+
   static async createFeedback(req: Request, res: Response): Promise<void> {
     try {
-      const userId = (req as any).userId;
-      
+      const userId = (req as AuthRequest).userId;
+
       if (!userId) {
         res.status(401).json({ error: 'Unauthorized' });
         return;
@@ -21,24 +26,24 @@ export class FeedbackController {
         .single();
 
       if (userError || !user) {
-         res.status(401).json({ error: 'User not found' });
-         return;
+        res.status(401).json({ error: 'User not found' });
+        return;
       }
 
       const orgId = user.organization_id;
 
       const feedback = await FeedbackService.createFeedback(userId, orgId, req.body);
       res.status(201).json({ data: feedback, message: 'Feedback submitted successfully' });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Create Feedback Error:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
     }
   }
 
   static async getFeedbackList(req: Request, res: Response): Promise<void> {
     try {
-      const userId = (req as any).userId;
-      const role = (req as any).userRole;
+      const userId = (req as AuthRequest).userId;
+      const role = (req as AuthRequest).userRole as string;
 
       if (!userId) {
         res.status(401).json({ error: 'Unauthorized' });
@@ -53,23 +58,23 @@ export class FeedbackController {
         .single();
 
       if (userError || !user) {
-         res.status(401).json({ error: 'User not found' });
-         return;
+        res.status(401).json({ error: 'User not found' });
+        return;
       }
-      
+
       const orgId = user.organization_id;
 
       const filters = {
-        status: req.query.status,
-        type: req.query.type,
-        priority: req.query.priority
+        status: req.query.status as string,
+        type: req.query.type as string,
+        priority: req.query.priority as string
       };
 
       const feedbackList = await FeedbackService.getFeedbackList(userId, orgId, role, filters);
       res.status(200).json({ data: feedbackList });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Get Feedback List Error:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
     }
   }
 
@@ -77,21 +82,21 @@ export class FeedbackController {
     try {
       const { id } = req.params;
       if (!id) {
-         res.status(400).json({ error: 'ID is required' });
-         return;
+        res.status(400).json({ error: 'ID is required' });
+        return;
       }
       const data = await FeedbackService.getFeedbackDetails(id);
-      
+
       res.status(200).json({ data });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Get Feedback Details Error:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
     }
   }
 
   static async sendMessage(req: Request, res: Response): Promise<void> {
     try {
-      const userId = (req as any).userId;
+      const userId = (req as AuthRequest).userId;
       if (!userId) {
         res.status(401).json({ error: 'Unauthorized' });
         return;
@@ -99,9 +104,9 @@ export class FeedbackController {
 
       const message = await FeedbackService.sendMessage(userId, req.body);
       res.status(201).json({ data: message });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Send Message Error:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
     }
   }
 
@@ -109,23 +114,23 @@ export class FeedbackController {
     try {
       const { id } = req.params;
       const { status } = req.body;
-      
+
       if (!id) {
         res.status(400).json({ error: 'ID is required' });
         return;
       }
 
-      const role = (req as any).userRole;
-      if (!['administrator', 'hr', 'manager', 'organization'].includes(role)) {
-         res.status(403).json({ error: 'Permission denied' });
-         return;
+      const role = (req as AuthRequest).userRole;
+      if (!role || !['administrator', 'hr', 'manager', 'organization'].includes(role)) {
+        res.status(403).json({ error: 'Permission denied' });
+        return;
       }
 
       await FeedbackService.updateStatus(id, status);
       res.status(200).json({ message: 'Status updated successfully' });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Update Status Error:', error);
-      res.status(500).json({ error: error.message });
+      res.status(500).json({ error: error instanceof Error ? error.message : 'Unknown error' });
     }
   }
 }
