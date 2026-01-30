@@ -9,13 +9,8 @@ interface ApiPayloadLog {
   timestamp: string
   action: string
   deviceName: string
-<<<<<<< HEAD
-  request: unknown
-  response: unknown
-=======
   request: Record<string, unknown>
   response: Record<string, unknown>
->>>>>>> 5aa23a848e4a0a1b983bc1ac751767e6ea6a7315
   status: 'success' | 'error' | 'pending'
 }
 
@@ -84,11 +79,8 @@ export default function BiometricIntegration() {
     loadSyncLogs()
   }, [selectedDevice, profile])
 
-<<<<<<< HEAD
-  const addPayloadLog = (action: string, deviceName: string, request: unknown, response: unknown, status: 'success' | 'error') => {
-=======
-  const addPayloadLog = (action: string, deviceName: string, request: Record<string, unknown>, response: unknown, status: 'success' | 'error') => {
->>>>>>> 5aa23a848e4a0a1b983bc1ac751767e6ea6a7315
+
+  const addPayloadLog = (action: string, deviceName: string, request: Record<string, unknown>, response: Record<string, unknown>, status: 'success' | 'error') => {
     const newLog: ApiPayloadLog = {
       id: Math.random().toString(36).substr(2, 9),
       timestamp: new Date().toISOString(),
