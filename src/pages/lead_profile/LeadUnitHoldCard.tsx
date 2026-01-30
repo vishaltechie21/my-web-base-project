@@ -33,8 +33,8 @@ const STATUS_STYLES: Record<
     text: 'text-info'
   },
   resell: {
-    badge: 'bg-teal-600 text-white',
-    text: 'text-teal-600'
+    badge: 'bg-info text-white',
+    text: 'text-info'
   }
 }
 

@@ -7,8 +7,6 @@ import { CallerDeskService } from '../services/callerdeskService.js';
 import {
   CallerDeskWebhookPayload,
   CallInitiationRequest,
-  CallInitiationResponse,
-  CallRoutingRequest,
   CallRoutingResponse
 } from '../types/callerdesk.js';
 
@@ -334,7 +332,8 @@ export class CallerDeskController {
         customerNumber,
         callFromDid,
         campaignId,
-        campaignName
+        campaignName,
+        memberId
       } = req.body;
 
       console.log('📞 [CallerDeskController] Initiating outbound call');
@@ -358,7 +357,8 @@ export class CallerDeskController {
         customerNumber,
         callFromDid,
         campaignId,
-        campaignName
+        campaignName,
+        memberId
       };
 
       const result = await CallerDeskService.initiateOutboundCall(request);

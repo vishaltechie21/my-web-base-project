@@ -926,6 +926,456 @@ export type Database = {
           },
         ]
       }
+      feedback: {
+        Row: {
+          attachments: Json | null
+          created_at: string | null
+          description: string
+          id: string
+          is_anonymous: boolean | null
+          messages: Json | null
+          organization_id: string
+          priority: Database["public"]["Enums"]["feedback_priority"]
+          recipient_id: string | null
+          recipient_type: Database["public"]["Enums"]["feedback_recipient_type"]
+          sender_id: string
+          status: Database["public"]["Enums"]["feedback_status"]
+          title: string
+          type: Database["public"]["Enums"]["feedback_type"]
+          updated_at: string | null
+        }
+        Insert: {
+          attachments?: Json | null
+          created_at?: string | null
+          description: string
+          id?: string
+          is_anonymous?: boolean | null
+          messages?: Json | null
+          organization_id: string
+          priority?: Database["public"]["Enums"]["feedback_priority"]
+          recipient_id?: string | null
+          recipient_type: Database["public"]["Enums"]["feedback_recipient_type"]
+          sender_id: string
+          status?: Database["public"]["Enums"]["feedback_status"]
+          title: string
+          type: Database["public"]["Enums"]["feedback_type"]
+          updated_at?: string | null
+        }
+        Update: {
+          attachments?: Json | null
+          created_at?: string | null
+          description?: string
+          id?: string
+          is_anonymous?: boolean | null
+          messages?: Json | null
+          organization_id?: string
+          priority?: Database["public"]["Enums"]["feedback_priority"]
+          recipient_id?: string | null
+          recipient_type?: Database["public"]["Enums"]["feedback_recipient_type"]
+          sender_id?: string
+          status?: Database["public"]["Enums"]["feedback_status"]
+          title?: string
+          type?: Database["public"]["Enums"]["feedback_type"]
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "feedback_recipient_id_fkey"
+            columns: ["recipient_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "feedback_sender_id_fkey"
+            columns: ["sender_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      google_ads_ad_groups: {
+        Row: {
+          ad_account_id: string
+          ad_group_id: string
+          ad_group_name: string
+          campaign_id: string
+          clicks: number | null
+          conversions: number | null
+          cost_micros: number | null
+          cpc_bid_micros: number | null
+          created_at: string | null
+          id: string
+          impressions: number | null
+          last_synced_at: string | null
+          status: string
+          type: string | null
+          updated_at: string | null
+        }
+        Insert: {
+          ad_account_id: string
+          ad_group_id: string
+          ad_group_name: string
+          campaign_id: string
+          clicks?: number | null
+          conversions?: number | null
+          cost_micros?: number | null
+          cpc_bid_micros?: number | null
+          created_at?: string | null
+          id?: string
+          impressions?: number | null
+          last_synced_at?: string | null
+          status: string
+          type?: string | null
+          updated_at?: string | null
+        }
+        Update: {
+          ad_account_id?: string
+          ad_group_id?: string
+          ad_group_name?: string
+          campaign_id?: string
+          clicks?: number | null
+          conversions?: number | null
+          cost_micros?: number | null
+          cpc_bid_micros?: number | null
+          created_at?: string | null
+          id?: string
+          impressions?: number | null
+          last_synced_at?: string | null
+          status?: string
+          type?: string | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "google_ads_ad_groups_ad_account_id_fkey"
+            columns: ["ad_account_id"]
+            isOneToOne: false
+            referencedRelation: "ad_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      google_ads_ads: {
+        Row: {
+          ad_account_id: string
+          ad_group_id: string
+          ad_id: string
+          ad_type: string
+          campaign_id: string
+          clicks: number | null
+          conversions: number | null
+          cost_micros: number | null
+          created_at: string | null
+          descriptions: Json | null
+          final_urls: Json | null
+          headlines: Json | null
+          id: string
+          impressions: number | null
+          last_synced_at: string | null
+          status: string
+          updated_at: string | null
+        }
+        Insert: {
+          ad_account_id: string
+          ad_group_id: string
+          ad_id: string
+          ad_type: string
+          campaign_id: string
+          clicks?: number | null
+          conversions?: number | null
+          cost_micros?: number | null
+          created_at?: string | null
+          descriptions?: Json | null
+          final_urls?: Json | null
+          headlines?: Json | null
+          id?: string
+          impressions?: number | null
+          last_synced_at?: string | null
+          status: string
+          updated_at?: string | null
+        }
+        Update: {
+          ad_account_id?: string
+          ad_group_id?: string
+          ad_id?: string
+          ad_type?: string
+          campaign_id?: string
+          clicks?: number | null
+          conversions?: number | null
+          cost_micros?: number | null
+          created_at?: string | null
+          descriptions?: Json | null
+          final_urls?: Json | null
+          headlines?: Json | null
+          id?: string
+          impressions?: number | null
+          last_synced_at?: string | null
+          status?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "google_ads_ads_ad_account_id_fkey"
+            columns: ["ad_account_id"]
+            isOneToOne: false
+            referencedRelation: "ad_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      google_ads_campaigns: {
+        Row: {
+          ad_account_id: string
+          average_cpc_micros: number | null
+          bidding_strategy_type: string | null
+          budget_amount_micros: number | null
+          budget_type: string | null
+          campaign_id: string
+          campaign_name: string
+          campaign_type: string
+          clicks: number | null
+          conversions: number | null
+          conversions_value: number | null
+          cost_micros: number | null
+          created_at: string | null
+          ctr: number | null
+          end_date: string | null
+          id: string
+          impressions: number | null
+          last_synced_at: string | null
+          start_date: string | null
+          status: string
+          target_cpa_micros: number | null
+          target_roas: number | null
+          updated_at: string | null
+        }
+        Insert: {
+          ad_account_id: string
+          average_cpc_micros?: number | null
+          bidding_strategy_type?: string | null
+          budget_amount_micros?: number | null
+          budget_type?: string | null
+          campaign_id: string
+          campaign_name: string
+          campaign_type: string
+          clicks?: number | null
+          conversions?: number | null
+          conversions_value?: number | null
+          cost_micros?: number | null
+          created_at?: string | null
+          ctr?: number | null
+          end_date?: string | null
+          id?: string
+          impressions?: number | null
+          last_synced_at?: string | null
+          start_date?: string | null
+          status: string
+          target_cpa_micros?: number | null
+          target_roas?: number | null
+          updated_at?: string | null
+        }
+        Update: {
+          ad_account_id?: string
+          average_cpc_micros?: number | null
+          bidding_strategy_type?: string | null
+          budget_amount_micros?: number | null
+          budget_type?: string | null
+          campaign_id?: string
+          campaign_name?: string
+          campaign_type?: string
+          clicks?: number | null
+          conversions?: number | null
+          conversions_value?: number | null
+          cost_micros?: number | null
+          created_at?: string | null
+          ctr?: number | null
+          end_date?: string | null
+          id?: string
+          impressions?: number | null
+          last_synced_at?: string | null
+          start_date?: string | null
+          status?: string
+          target_cpa_micros?: number | null
+          target_roas?: number | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "google_ads_campaigns_ad_account_id_fkey"
+            columns: ["ad_account_id"]
+            isOneToOne: false
+            referencedRelation: "ad_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      google_ads_conversions: {
+        Row: {
+          ad_account_id: string
+          category: string | null
+          conversion_action_id: string
+          conversion_action_name: string
+          conversion_type: string
+          created_at: string | null
+          default_currency_code: string | null
+          default_value: number | null
+          id: string
+          last_synced_at: string | null
+          status: string
+          updated_at: string | null
+        }
+        Insert: {
+          ad_account_id: string
+          category?: string | null
+          conversion_action_id: string
+          conversion_action_name: string
+          conversion_type: string
+          created_at?: string | null
+          default_currency_code?: string | null
+          default_value?: number | null
+          id?: string
+          last_synced_at?: string | null
+          status: string
+          updated_at?: string | null
+        }
+        Update: {
+          ad_account_id?: string
+          category?: string | null
+          conversion_action_id?: string
+          conversion_action_name?: string
+          conversion_type?: string
+          created_at?: string | null
+          default_currency_code?: string | null
+          default_value?: number | null
+          id?: string
+          last_synced_at?: string | null
+          status?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "google_ads_conversions_ad_account_id_fkey"
+            columns: ["ad_account_id"]
+            isOneToOne: false
+            referencedRelation: "ad_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      google_ads_keywords: {
+        Row: {
+          ad_account_id: string
+          ad_group_id: string
+          campaign_id: string
+          clicks: number | null
+          conversions: number | null
+          cost_micros: number | null
+          cpc_bid_micros: number | null
+          created_at: string | null
+          criterion_id: string
+          id: string
+          impressions: number | null
+          keyword_text: string
+          last_synced_at: string | null
+          match_type: string
+          quality_score: number | null
+          status: string
+          updated_at: string | null
+        }
+        Insert: {
+          ad_account_id: string
+          ad_group_id: string
+          campaign_id: string
+          clicks?: number | null
+          conversions?: number | null
+          cost_micros?: number | null
+          cpc_bid_micros?: number | null
+          created_at?: string | null
+          criterion_id: string
+          id?: string
+          impressions?: number | null
+          keyword_text: string
+          last_synced_at?: string | null
+          match_type: string
+          quality_score?: number | null
+          status: string
+          updated_at?: string | null
+        }
+        Update: {
+          ad_account_id?: string
+          ad_group_id?: string
+          campaign_id?: string
+          clicks?: number | null
+          conversions?: number | null
+          cost_micros?: number | null
+          cpc_bid_micros?: number | null
+          created_at?: string | null
+          criterion_id?: string
+          id?: string
+          impressions?: number | null
+          keyword_text?: string
+          last_synced_at?: string | null
+          match_type?: string
+          quality_score?: number | null
+          status?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "google_ads_keywords_ad_account_id_fkey"
+            columns: ["ad_account_id"]
+            isOneToOne: false
+            referencedRelation: "ad_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      google_ads_sync_history: {
+        Row: {
+          ad_account_id: string
+          completed_at: string | null
+          created_at: string | null
+          error_message: string | null
+          id: string
+          records_synced: number | null
+          started_at: string | null
+          status: string
+          sync_type: string
+        }
+        Insert: {
+          ad_account_id: string
+          completed_at?: string | null
+          created_at?: string | null
+          error_message?: string | null
+          id?: string
+          records_synced?: number | null
+          started_at?: string | null
+          status: string
+          sync_type: string
+        }
+        Update: {
+          ad_account_id?: string
+          completed_at?: string | null
+          created_at?: string | null
+          error_message?: string | null
+          id?: string
+          records_synced?: number | null
+          started_at?: string | null
+          status?: string
+          sync_type?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "google_ads_sync_history_ad_account_id_fkey"
+            columns: ["ad_account_id"]
+            isOneToOne: false
+            referencedRelation: "ad_accounts"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       holidays: {
         Row: {
           created_at: string
@@ -1107,6 +1557,7 @@ export type Database = {
         Row: {
           assigned_by: string
           assigned_to: string
+          attachments: Json | null
           completed_at: string | null
           completed_by: string | null
           created_at: string
@@ -1128,6 +1579,7 @@ export type Database = {
         Insert: {
           assigned_by: string
           assigned_to: string
+          attachments?: Json | null
           completed_at?: string | null
           completed_by?: string | null
           created_at?: string
@@ -1149,6 +1601,7 @@ export type Database = {
         Update: {
           assigned_by?: string
           assigned_to?: string
+          attachments?: Json | null
           completed_at?: string | null
           completed_by?: string | null
           created_at?: string
@@ -1263,6 +1716,7 @@ export type Database = {
           ad_network: string | null
           ad_platform: string | null
           advertised_phone_number: string | null
+          ai_mode_enabled: boolean | null
           area_in_yards: string | null
           assigned_to: string | null
           call_count: number | null
@@ -1328,6 +1782,7 @@ export type Database = {
           ad_network?: string | null
           ad_platform?: string | null
           advertised_phone_number?: string | null
+          ai_mode_enabled?: boolean | null
           area_in_yards?: string | null
           assigned_to?: string | null
           call_count?: number | null
@@ -1393,6 +1848,7 @@ export type Database = {
           ad_network?: string | null
           ad_platform?: string | null
           advertised_phone_number?: string | null
+          ai_mode_enabled?: boolean | null
           area_in_yards?: string | null
           assigned_to?: string | null
           call_count?: number | null
@@ -1948,7 +2404,7 @@ export type Database = {
           {
             foreignKeyName: "organization_tata_tele_config_organization_id_fkey"
             columns: ["organization_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]
           },
@@ -2764,6 +3220,8 @@ export type Database = {
           bank_account_number: string | null
           bank_ifsc: string | null
           biometric_id: string | null
+          callerdesk_member_id: number | null
+          callerdesk_token: string | null
           city: string | null
           created_at: string
           current_call_id: string | null
@@ -2778,13 +3236,14 @@ export type Database = {
           emergency_contact_relation: string | null
           employee_id: string | null
           employment_status:
-            | Database["public"]["Enums"]["employment_status"]
-            | null
+          | Database["public"]["Enums"]["employment_status"]
+          | null
           employment_type: Database["public"]["Enums"]["employment_type"] | null
           fcm_token: string | null
           features: string[] | null
           hr_manager_id: string | null
           id: string
+          is_approved: boolean | null
           is_available_for_calls: boolean | null
           last_attendance_sync: string | null
           last_seen: string | null
@@ -2792,8 +3251,8 @@ export type Database = {
           lead_statuses: string[] | null
           name: string
           onboarding_status:
-            | Database["public"]["Enums"]["onboarding_status"]
-            | null
+          | Database["public"]["Enums"]["onboarding_status"]
+          | null
           organization_id: string | null
           organization_token: string | null
           pan_number: string | null
@@ -2804,7 +3263,7 @@ export type Database = {
           pincode: string | null
           preferences: Json | null
           profile_image: string | null
-          profile_type: Database["public"]["Enums"]["profile_type"] | null
+          profile_type: string | null
           reporting_manager_id: string | null
           resume_path: string | null
           role: Database["public"]["Enums"]["crm_role"]
@@ -2822,6 +3281,8 @@ export type Database = {
           bank_account_number?: string | null
           bank_ifsc?: string | null
           biometric_id?: string | null
+          callerdesk_member_id?: number | null
+          callerdesk_token?: string | null
           city?: string | null
           created_at?: string
           current_call_id?: string | null
@@ -2836,15 +3297,16 @@ export type Database = {
           emergency_contact_relation?: string | null
           employee_id?: string | null
           employment_status?:
-            | Database["public"]["Enums"]["employment_status"]
-            | null
+          | Database["public"]["Enums"]["employment_status"]
+          | null
           employment_type?:
-            | Database["public"]["Enums"]["employment_type"]
-            | null
+          | Database["public"]["Enums"]["employment_type"]
+          | null
           fcm_token?: string | null
           features?: string[] | null
           hr_manager_id?: string | null
           id?: string
+          is_approved?: boolean | null
           is_available_for_calls?: boolean | null
           last_attendance_sync?: string | null
           last_seen?: string | null
@@ -2852,8 +3314,8 @@ export type Database = {
           lead_statuses?: string[] | null
           name: string
           onboarding_status?:
-            | Database["public"]["Enums"]["onboarding_status"]
-            | null
+          | Database["public"]["Enums"]["onboarding_status"]
+          | null
           organization_id?: string | null
           organization_token?: string | null
           pan_number?: string | null
@@ -2864,7 +3326,7 @@ export type Database = {
           pincode?: string | null
           preferences?: Json | null
           profile_image?: string | null
-          profile_type?: Database["public"]["Enums"]["profile_type"] | null
+          profile_type?: string | null
           reporting_manager_id?: string | null
           resume_path?: string | null
           role?: Database["public"]["Enums"]["crm_role"]
@@ -2882,6 +3344,8 @@ export type Database = {
           bank_account_number?: string | null
           bank_ifsc?: string | null
           biometric_id?: string | null
+          callerdesk_member_id?: number | null
+          callerdesk_token?: string | null
           city?: string | null
           created_at?: string
           current_call_id?: string | null
@@ -2896,15 +3360,16 @@ export type Database = {
           emergency_contact_relation?: string | null
           employee_id?: string | null
           employment_status?:
-            | Database["public"]["Enums"]["employment_status"]
-            | null
+          | Database["public"]["Enums"]["employment_status"]
+          | null
           employment_type?:
-            | Database["public"]["Enums"]["employment_type"]
-            | null
+          | Database["public"]["Enums"]["employment_type"]
+          | null
           fcm_token?: string | null
           features?: string[] | null
           hr_manager_id?: string | null
           id?: string
+          is_approved?: boolean | null
           is_available_for_calls?: boolean | null
           last_attendance_sync?: string | null
           last_seen?: string | null
@@ -2912,8 +3377,8 @@ export type Database = {
           lead_statuses?: string[] | null
           name?: string
           onboarding_status?:
-            | Database["public"]["Enums"]["onboarding_status"]
-            | null
+          | Database["public"]["Enums"]["onboarding_status"]
+          | null
           organization_id?: string | null
           organization_token?: string | null
           pan_number?: string | null
@@ -2924,7 +3389,7 @@ export type Database = {
           pincode?: string | null
           preferences?: Json | null
           profile_image?: string | null
-          profile_type?: Database["public"]["Enums"]["profile_type"] | null
+          profile_type?: string | null
           reporting_manager_id?: string | null
           resume_path?: string | null
           role?: Database["public"]["Enums"]["crm_role"]
@@ -3018,6 +3483,126 @@ export type Database = {
           },
         ]
       }
+      whatsapp_data: {
+        Row: {
+          created_at: string | null
+          id: string
+          is_chat_added: boolean | null
+          metadata: Json | null
+          organization_id: string | null
+          phone_number: string
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          is_chat_added?: boolean | null
+          metadata?: Json | null
+          organization_id?: string | null
+          phone_number: string
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          is_chat_added?: boolean | null
+          metadata?: Json | null
+          organization_id?: string | null
+          phone_number?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_data_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_workflow_steps: {
+        Row: {
+          created_at: string | null
+          delay_minutes: number | null
+          id: string
+          metadata: Json | null
+          step_order: number
+          template_name: string
+          updated_at: string | null
+          workflow_id: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          delay_minutes?: number | null
+          id?: string
+          metadata?: Json | null
+          step_order: number
+          template_name: string
+          updated_at?: string | null
+          workflow_id?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          delay_minutes?: number | null
+          id?: string
+          metadata?: Json | null
+          step_order?: number
+          template_name?: string
+          updated_at?: string | null
+          workflow_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_workflow_steps_workflow_id_fkey"
+            columns: ["workflow_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_workflows"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_workflows: {
+        Row: {
+          created_at: string | null
+          id: string
+          is_active: boolean | null
+          metadata: Json | null
+          name: string
+          organization_id: string | null
+          trigger_type: string
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          metadata?: Json | null
+          name: string
+          organization_id?: string | null
+          trigger_type: string
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          id?: string
+          is_active?: boolean | null
+          metadata?: Json | null
+          name?: string
+          organization_id?: string | null
+          trigger_type?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_workflows_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Views: {
       [_ in never]: never
@@ -3040,77 +3625,82 @@ export type Database = {
       biometric_sync_type: "attendance" | "users" | "full"
       crm_lead_priority: "Normal" | "High" | "Urgent"
       crm_notification_delivery_status:
-        | "pending"
-        | "sent"
-        | "failed"
-        | "delivered"
+      | "pending"
+      | "sent"
+      | "failed"
+      | "delivered"
       crm_notification_priority: "low" | "normal" | "high" | "urgent"
       crm_notification_type:
-        | "lead_assigned"
-        | "lead_updated"
-        | "lead_created"
-        | "user_created"
-        | "user_approved"
-        | "permission_granted"
-        | "system_alert"
-        | "integration_sync"
-        | "task_reminder"
-        | "message"
+      | "lead_assigned"
+      | "lead_updated"
+      | "lead_created"
+      | "user_created"
+      | "user_approved"
+      | "permission_granted"
+      | "system_alert"
+      | "integration_sync"
+      | "task_reminder"
+      | "message"
       crm_role:
-        | "administrator"
-        | "super_admin"
-        | "sub_admin"
-        | "user"
-        | "organization"
-        | "manager"
-        | "agent"
-        | "hr"
-        | "other"
-        | "channel_partner"
-        | "independent_agent"
+      | "administrator"
+      | "super_admin"
+      | "sub_admin"
+      | "user"
+      | "organization"
+      | "manager"
+      | "agent"
+      | "hr"
+      | "other"
+      | "channel_partner"
+      | "independent_agent"
       crm_user_status: "active" | "inactive" | "suspended"
       employment_status: "active" | "on_leave" | "terminated" | "resigned"
       employment_type: "full_time" | "part_time" | "contract" | "intern"
+      feedback_priority: "low" | "medium" | "high"
+      feedback_recipient_type: "hr" | "manager" | "organization" | "individual"
+      feedback_status: "new" | "in_progress" | "waiting" | "resolved" | "closed"
+      feedback_type: "complaint" | "suggestion" | "appreciation" | "issue"
       hrms_document_type:
-        | "offer_letter"
-        | "id_proof"
-        | "address_proof"
-        | "experience_certificate"
-        | "salary_slip"
-        | "policy"
-        | "other"
+      | "offer_letter"
+      | "id_proof"
+      | "address_proof"
+      | "experience_certificate"
+      | "salary_slip"
+      | "policy"
+      | "other"
       hrms_task_priority: "low" | "normal" | "high" | "urgent"
       hrms_task_status:
-        | "pending"
-        | "in_progress"
-        | "completed"
-        | "overdue"
-        | "cancelled"
+      | "pending"
+      | "in_progress"
+      | "completed"
+      | "overdue"
+      | "cancelled"
       kpi_status: "on_track" | "at_risk" | "below_target"
       leave_request_status: "pending" | "approved" | "rejected" | "cancelled"
       onboarding_status: "pending" | "in_progress" | "completed" | "rejected"
       payroll_sync_status: "success" | "failed" | "partial"
       payroll_sync_type: "salary" | "incentive" | "attendance" | "full"
       plot_status:
-        | "available"
-        | "sold"
-        | "hold"
-        | "strong_hold"
-        | "registry"
-        | "resell"
+      | "available"
+      | "sold"
+      | "hold"
+      | "strong_hold"
+      | "registry"
+      | "resell"
       profile_type:
-        | "site_manager"
-        | "engineer"
-        | "accountant"
-        | "receptionist"
-        | "it"
+      | "site_manager"
+      | "engineer"
+      | "accountant"
+      | "receptionist"
+      | "it"
+      | "trainer"
       task_status: "open" | "closed"
       task_type: "call" | "meeting" | "email"
       unit_release_request_status:
-        | "requested"
-        | "approved"
-        | "rejected"
-        | "cancelled"
+      | "requested"
+      | "approved"
+      | "rejected"
+      | "cancelled"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -3124,116 +3714,116 @@ type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
 
 export type Tables<
   DefaultSchemaTableNameOrOptions extends
-    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
-    | { schema: keyof DatabaseWithoutInternals },
+  | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+  | { schema: keyof DatabaseWithoutInternals },
   TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
-    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
-        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
+  ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+    DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+  : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
   ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
-      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+    DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
       Row: infer R
     }
-    ? R
-    : never
+  ? R
+  : never
   : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])
-    ? (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
-        Row: infer R
-      }
-      ? R
-      : never
-    : never
+    DefaultSchema["Views"])
+  ? (DefaultSchema["Tables"] &
+    DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+      Row: infer R
+    }
+  ? R
+  : never
+  : never
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
+  | keyof DefaultSchema["Tables"]
+  | { schema: keyof DatabaseWithoutInternals },
   TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
-    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+  ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+  : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
-      Insert: infer I
-    }
-    ? I
-    : never
+    Insert: infer I
+  }
+  ? I
+  : never
   : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-        Insert: infer I
-      }
-      ? I
-      : never
-    : never
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+    Insert: infer I
+  }
+  ? I
+  : never
+  : never
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
+  | keyof DefaultSchema["Tables"]
+  | { schema: keyof DatabaseWithoutInternals },
   TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
-    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
+  ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+  : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
-      Update: infer U
-    }
-    ? U
-    : never
+    Update: infer U
+  }
+  ? U
+  : never
   : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-        Update: infer U
-      }
-      ? U
-      : never
-    : never
+  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+    Update: infer U
+  }
+  ? U
+  : never
+  : never
 
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
-    | keyof DefaultSchema["Enums"]
-    | { schema: keyof DatabaseWithoutInternals },
+  | keyof DefaultSchema["Enums"]
+  | { schema: keyof DatabaseWithoutInternals },
   EnumName extends DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
-    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
+  ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+  : never = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
   ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
   : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
-    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
-    : never
+  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+  : never
 
 export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
-    | keyof DefaultSchema["CompositeTypes"]
-    | { schema: keyof DatabaseWithoutInternals },
+  | keyof DefaultSchema["CompositeTypes"]
+  | { schema: keyof DatabaseWithoutInternals },
   CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
-    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
+  ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+  : never = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
   ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
   : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
-    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
-    : never
+  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+  : never
 
 export const Constants = {
   public: {
@@ -3280,6 +3870,10 @@ export const Constants = {
       crm_user_status: ["active", "inactive", "suspended"],
       employment_status: ["active", "on_leave", "terminated", "resigned"],
       employment_type: ["full_time", "part_time", "contract", "intern"],
+      feedback_priority: ["low", "medium", "high"],
+      feedback_recipient_type: ["hr", "manager", "organization", "individual"],
+      feedback_status: ["new", "in_progress", "waiting", "resolved", "closed"],
+      feedback_type: ["complaint", "suggestion", "appreciation", "issue"],
       hrms_document_type: [
         "offer_letter",
         "id_proof",

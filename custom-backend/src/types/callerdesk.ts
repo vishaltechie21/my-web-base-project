@@ -71,6 +71,7 @@ export interface CallInitiationRequest {
   callFromDid?: string;
   campaignId?: string;
   campaignName?: string;
+  memberId?: string;
 }
 
 export interface CallInitiationResponse {

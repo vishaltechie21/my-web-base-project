@@ -68,14 +68,15 @@ export function SocketProvider({ children }: SocketProviderProps) {
         callStatus: string;
         callDuration: number;
         recordingUrl?: string | null;
+        hangupCause?: string;
         timestamp: string;
       }) => {
         console.log('📞 [Socket] Received call-completed event:', data);
-        
+
         // Only process if it's for the current user
         if (profile && data.agentId === profile.id) {
           console.log('✅ [Socket] Call-completed event is for current agent, dispatching custom event');
-          
+
           // Dispatch custom event for lead profile page to listen
           window.dispatchEvent(new CustomEvent('callCompleted', {
             detail: {
@@ -85,6 +86,7 @@ export function SocketProvider({ children }: SocketProviderProps) {
               callStatus: data.callStatus,
               callDuration: data.callDuration,
               recordingUrl: data.recordingUrl,
+              hangupCause: data.hangupCause,
               timestamp: data.timestamp
             }
           }));

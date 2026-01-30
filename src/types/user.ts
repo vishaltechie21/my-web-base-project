@@ -32,6 +32,7 @@ export type CRMFeature =
   | 'inventory_management' // Inventory Management Module
   | 'hrms'               // Human Resource Management System Module
   | 'organizations_management' // Organizations Management Module (Administrator-only)
+  | 'live_messages'      // Live Messages Module
 
 export interface CrmUserProfile {
   id: string
@@ -55,7 +56,7 @@ export interface CrmUserProfile {
   profile_type?: string | null
   department?: string | null
   designation?: string | null
-  preferences?: any | null
+  preferences?: Record<string, unknown> | null
   callerdesk_member_id?: string | null
   callerdesk_token?: string | null
   created_at: string

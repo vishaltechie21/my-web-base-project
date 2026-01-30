@@ -43,6 +43,10 @@ export default function LeadConversionActivities({ activities, navigate }: LeadC
         return 'text-warning'
       case 'Unqualified':
         return 'text-error'
+      case 'Low Budget':
+        return 'text-neutral-500'
+      case 'Follow Up':
+        return 'text-info'
       default:
         return 'text-neutral-600'
     }

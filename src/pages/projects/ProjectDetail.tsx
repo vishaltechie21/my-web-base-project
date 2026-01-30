@@ -5,7 +5,7 @@ import { ProjectService } from '../../services/projectService'
 import type { ProjectWithPlots, Plot, Block } from '../../types/project'
 import PlotDetailsModal from '../../components/PlotDetailsModal'
 import UnitTimelineModal from '../../components/UnitTimelineModal'
-import ZohoStyleFilterPanel, { type ZohoFilterData } from '../../components/filters/FilterSlidebar'
+import ZohoStyleFilterPanel, { type ZohoFilterData, type ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import PlotDistributionIndicator from '../../components/PlotDistributionIndicator'
 import Swal from 'sweetalert2'
 import UnitStatusPieChart from '../../components/UnitStatusPieChart'
@@ -54,6 +54,7 @@ export default function ProjectDetail() {
   const [showInventoryFilters, setShowInventoryFilters] = useState(false)
   const [inventoryViewMode, setInventoryViewMode] = useState<'grid' | 'list'>('grid')
   const gridContainerRef = useRef<HTMLDivElement>(null)
+  const filterPanelRef = useRef<ZohoStyleFilterPanelHandle>(null)
 
 
 
@@ -406,6 +407,19 @@ export default function ProjectDetail() {
   const handleClearInventoryFilters = () => {
     setInventoryFilters(null)
     setSelectedBlockId(project?.blocks?.[0]?.id ?? null)
+    filterPanelRef.current?.clearFilters()
+    
+    // Clear localStorage to ensure sidebar state is reset even if unmounted
+    if (project?.id) {
+      try {
+        const filterStorageKey = `filters-inventory-${project.id}`
+        localStorage.removeItem(filterStorageKey)
+        localStorage.removeItem(`${filterStorageKey}-inventory-blocks`)
+        localStorage.removeItem(`${filterStorageKey}-inventory-scope`)
+      } catch (error) {
+        console.error('Failed to clear filter storage:', error)
+      }
+    }
   }
 
   /**
@@ -857,6 +871,7 @@ export default function ProjectDetail() {
         {project && showInventoryFilters && (
           <div className="w-full lg:w-80 flex-shrink-0">
             <ZohoStyleFilterPanel
+              ref={filterPanelRef}
               entityType="inventory"
               userRole={profile?.role || 'agent'}
               userId={profile?.id || ''}
@@ -1068,69 +1083,91 @@ export default function ProjectDetail() {
           <InventoryStatistics statusSummary={statusSummary} />
 
           {inventoryViewMode === 'grid' ? (
-            <div className="grid gap-6 lg:grid-cols-3">
-              <div className="bg-background-secondary border border-neutral-200 rounded-2xl shadow-lg p-6 flex flex-col items-center justify-center">
-                <UnitStatusPieChart
-                  segments={pieChartSegments}
-                  footerNote={pieChartFooter}
-                  showLegend={false}
-                />
-                <div className="mt-4 w-full space-y-2">
-                  {pieChartSegments.map(segment => (
-                    <div key={segment.key} className="flex items-center justify-between text-sm text-neutral-700">
-                      <div className="flex items-center gap-2">
-                        <span
-                          className="w-2.5 h-2.5 rounded-full inline-block border border-neutral-200"
-                          style={{ backgroundColor: segment.color }}
-                        ></span>
-                        <span className="font-medium">{segment.label}</span>
-                      </div>
-                      <span className="font-semibold text-neutral-900">{segment.value}</span>
-                    </div>
-                  ))}
+            activeInventoryFiltersCount > 0 && filteredPlots.length === 0 ? (
+              <div className="bg-background-secondary border border-neutral-200 rounded-2xl shadow-lg p-12 flex flex-col items-center justify-center text-center h-96">
+                <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mb-4">
+                  <i className="fas fa-filter text-neutral-400 text-2xl"></i>
                 </div>
-              </div>
-              <div className="lg:col-span-2 p-4 flex justify-center">
-                <div
-                  ref={gridContainerRef}
-                  className="overflow-auto"
-                  style={{
-                    maxHeight: 'calc(100vh - 400px)'
-                  }}
+                <h3 className="text-lg font-semibold text-neutral-900 mb-2">No units found</h3>
+                <p className="text-neutral-600 max-w-sm">
+                  No units match the currently active filters. Try adjusting or clearing your filters to see results.
+                </p>
+                <button
+                  onClick={handleClearInventoryFilters}
+                  className="mt-6 px-4 py-2 bg-white border border-neutral-300 shadow-sm text-neutral-700 font-medium rounded-lg hover:bg-neutral-50 transition-colors cursor-pointer"
                 >
+                  Clear Filters
+                </button>
+              </div>
+            ) : (
+              <div className="grid gap-6 lg:grid-cols-3">
+                <div className="bg-background-secondary border border-neutral-200 rounded-2xl shadow-lg p-6 flex flex-col items-center justify-center">
+                  <UnitStatusPieChart
+                    segments={pieChartSegments}
+                    footerNote={pieChartFooter}
+                    showLegend={false}
+                  />
+                  <div className="mt-4 w-full space-y-2">
+                    {pieChartSegments.map(segment => (
+                      <div key={segment.key} className="flex items-center justify-between text-sm text-neutral-700">
+                        <div className="flex items-center gap-2">
+                          <span
+                            className="w-2.5 h-2.5 rounded-full inline-block border border-neutral-200"
+                            style={{ backgroundColor: segment.color }}
+                          ></span>
+                          <span className="font-medium">{segment.label}</span>
+                        </div>
+                        <span className="font-semibold text-neutral-900">{segment.value}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+                <div className="lg:col-span-2 p-4 flex justify-center">
                   <div
-                    className="grid"
+                    ref={gridContainerRef}
+                    className="overflow-auto"
                     style={{
-                      display: 'grid',
-                      gridTemplateColumns: `repeat(${gridCols}, 48px)`,
-                      gap: '2px',
-                      width: 'fit-content'
+                      maxHeight: 'calc(100vh - 400px)'
                     }}
                   >
-                    {Array.from({ length: totalBoxes }, (_, index) => {
-                      const gridRow = Math.floor(index / gridCols)
-                      const gridCol = index % gridCols
-                      const plot = getPlotAtPositionOptimized(gridRow, gridCol)
-                      const isEmpty = !plot
-                      const statusColors = plot ? PLOT_STATUS_COLORS[plot.status] : null
-                      const isEditable = isPlotEditable(plot)
+                    <div
+                      className="grid"
+                      style={{
+                        display: 'grid',
+                        gridTemplateColumns: `repeat(${gridCols}, 48px)`,
+                        gap: '2px',
+                        width: 'fit-content'
+                      }}
+                    >
+                      {filteredPlots
+                        .filter(p => p.grid_row !== null && p.grid_row !== undefined && p.grid_col !== null && p.grid_col !== undefined)
+                        .map(plot => {
+                          const gridRow = plot.grid_row!
+                          const gridCol = plot.grid_col!
+                          const statusColors = PLOT_STATUS_COLORS[plot.status]
+                          const isEditable = isPlotEditable(plot)
 
-                      return (
-                        <PlotBox
-                          key={`${gridRow}-${gridCol}`}
-                          isEmpty={isEmpty}
-                          plot={plot}
-                          statusColors={statusColors}
-                          isEditable={isEditable}
-                          onClick={() => handlePlotClick(gridRow, gridCol)}
-                          tooltipContent={getPlotTooltip(plot)}
-                        />
-                      )
-                    })}
+                          return (
+                            <div
+                              key={plot.id}
+                              style={{ gridRow: gridRow + 1, gridColumn: gridCol + 1 }}
+                            >
+                              <PlotBox
+                                isEmpty={false}
+                                plot={plot}
+                                statusColors={statusColors}
+                                isEditable={isEditable}
+                                onClick={() => handlePlotClick(gridRow, gridCol)}
+                                tooltipContent={getPlotTooltip(plot)}
+                              />
+                            </div>
+                          )
+                        })}
+                    </div>
                   </div>
                 </div>
               </div>
-            </div>
+            )
           ) : (
             <>
               <div className="mb-6 bg-background-secondary border border-neutral-200 rounded-2xl shadow-lg p-6">
