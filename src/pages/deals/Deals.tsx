@@ -332,7 +332,7 @@ export default function Deals() {
         }
       })()
     return () => { isMounted = false }
-  }, [profile?.id, profile?.role, profile?.organization_id, stageFilterValue, viewType])
+  }, [profile, stageFilterValue, viewType, stageFilter])
 
   // Fetch deal counts by stage (only for main deals view, not won/lost/reopen)
   useEffect(() => {
@@ -380,7 +380,7 @@ export default function Deals() {
           const { count: siteVisit, error: siteVisitError } = await buildBaseQuery()
             .eq('deal_stage', 'Site Visit')
 
-          
+
 
           // Fetch Quotation count
           const { count: quotation, error: quotationError } = await buildBaseQuery()
@@ -426,7 +426,7 @@ export default function Deals() {
                 .in('assigned_to', allowedAssignees)
                 .eq('deal_stage', 'Site Visit')
 
-              
+
 
               const { count: quotationManager } = await supabase
                 .from('leads')
@@ -466,7 +466,7 @@ export default function Deals() {
           if (totalError) console.error('Error fetching total deals count:', totalError)
           if (qualifiedError) console.error('Error fetching qualified count:', qualifiedError)
           if (siteVisitError) console.error('Error fetching site visit count:', siteVisitError)
-         
+
           if (quotationError) console.error('Error fetching quotation count:', quotationError)
           if (negotiationError) console.error('Error fetching negotiation count:', negotiationError)
           if (otherDealsError) console.error('Error fetching other deals count:', otherDealsError)
@@ -493,7 +493,7 @@ export default function Deals() {
     return () => {
       isMounted = false
     }
-  }, [profile?.id, profile?.role, profile?.organization_id, viewType])
+  }, [profile, viewType])
 
   // Listen for quotation expiry events to refresh deals data
   useEffect(() => {
@@ -1330,7 +1330,7 @@ export default function Deals() {
                 </div>
               </div>
 
-              
+
 
               {/* Quotation */}
               <div

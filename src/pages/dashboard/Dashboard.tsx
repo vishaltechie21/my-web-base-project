@@ -103,7 +103,7 @@ export default function Dashboard() {
   }, [user])
 
   // Load analytics data with custom date range
-  const loadAnalyticsData = async () => {
+  const loadAnalyticsData = useCallback(async () => {
     if (!user) return
 
     setAnalyticsLoading(true)
@@ -121,10 +121,10 @@ export default function Dashboard() {
     } finally {
       setAnalyticsLoading(false)
     }
-  }
+  }, [user, dateRange])
 
   // Load pipeline analytics data with custom date range
-  const loadPipelineAnalyticsData = async () => {
+  const loadPipelineAnalyticsData = useCallback(async () => {
     if (!user) return
 
     setPipelineLoading(true)
@@ -142,7 +142,7 @@ export default function Dashboard() {
     } finally {
       setPipelineLoading(false)
     }
-  }
+  }, [user, pipelineDateRange])
 
   // Load manager data when user changes
   useEffect(() => {
@@ -244,7 +244,7 @@ export default function Dashboard() {
     return () => {
       isMounted = false
     }
-  }, [profile?.id, profile?.role])
+  }, [profile])
 
   // Update analytics data when date range changes
   useEffect(() => {
@@ -254,7 +254,7 @@ export default function Dashboard() {
     if (user?.role === 'agent' || user?.role === 'manager' || user?.role === 'organization') {
       loadPipelineAnalyticsData()
     }
-  }, [dateRange, pipelineDateRange, user])
+  }, [dateRange, pipelineDateRange, user, loadAnalyticsData, loadPipelineAnalyticsData])
 
   if (loading) {
     return (
@@ -1432,7 +1432,7 @@ function getRoleSpecificSections(
                 <div>
                   <RecentLeadsList
                     leads={recentLeads.map(lead => {
-                      const assignedUser = 'assigned_user' in lead && lead.assigned_user && 
+                      const assignedUser = 'assigned_user' in lead && lead.assigned_user &&
                         typeof lead.assigned_user === 'object' &&
                         'id' in lead.assigned_user &&
                         'name' in lead.assigned_user &&
