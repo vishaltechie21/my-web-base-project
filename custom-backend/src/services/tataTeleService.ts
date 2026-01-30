@@ -69,7 +69,7 @@ export class TataTeleService {
    * Set Socket.IO instance for emitting real-time events
    */
   static setSocketIO(socketIO: unknown): void {
-    this.io = socketIO;
+    this.io = (socketIO as Record<string, unknown>) || null;
     console.log('✅ Socket.IO instance set for TataTeleService');
   }
 
@@ -696,7 +696,8 @@ export class TataTeleService {
       // Determine call status
       let callStatus: CallLog['call_status'] = 'initiated';
       // Normalize identifier (webhooks may send uuid or ref_id)
-      const callIdentifier = (payload as Record<string, unknown>).uuid ?? (payload as Record<string, unknown>).call_id ?? (payload as Record<string, unknown>).ref_id ?? null;
+      const payloadAsRecord = payload as unknown as Record<string, unknown>;
+      const callIdentifier = payloadAsRecord.uuid ?? payloadAsRecord.call_id ?? payloadAsRecord.ref_id ?? null;
 
       console.log('🔍 [Webhook] Processing call identifier:', callIdentifier);
       console.log('🔍 [Webhook] Call type:', callType);
@@ -834,12 +835,15 @@ export class TataTeleService {
         console.log(`🔍 [Outbound Call] Searching by: agent_phone=${agentPhone}, lead_phone=${leadPhone}, time>=${fiveMinutesAgo.toISOString()}`);
 
         // Try to find by exact call_id first
-        const { data: existingOutboundCall, error: outboundCallError } = await supabase
+        const { data: initialOutboundCall, error: outboundCallError } = await supabase
           .from('call_logs')
           .select('lead_id, agent_id, id')
           .eq('smartflo_call_id', callIdentifier)
           .eq('organization_id', organizationId)
           .single();
+
+        // Use let variable to allow reassignment
+        let existingOutboundCall = initialOutboundCall;
 
         // If not found by call_id, search by agent phone + lead phone + recent time
         if (!existingOutboundCall && agentPhone && leadPhone) {
@@ -863,7 +867,7 @@ export class TataTeleService {
             const cleanLeadPhone = LeadValidator.cleanPhone(leadPhone);
 
             // Find matching call by phone numbers
-            existingOutboundCall = recentCalls.find(call => {
+            let tempOutboundCall = recentCalls.find(call => {
               const cleanCalledNumber = LeadValidator.cleanPhone(call.called_number || '');
               const match = cleanCalledNumber === cleanLeadPhone;
               if (match) {
@@ -871,6 +875,9 @@ export class TataTeleService {
               }
               return match;
             }) || null;
+            if (tempOutboundCall) {
+              existingOutboundCall = tempOutboundCall;
+            }
           }
         }
 
@@ -892,12 +899,13 @@ export class TataTeleService {
       // For inbound calls, check if lead exists and create one if not
       if (callType === 'inbound') {
         // Handle customer_number_with_prefix (handle both variations including typo with space)
-        const customerNumberWithPrefix = payload.customer_number_with_prefix ||
-          (payload as Record<string, unknown>)['customer_no_with_prefix '] ||
+        const payloadRecord = payload as unknown as Record<string, unknown>;
+        const customerNumberWithPrefix = payloadRecord.customer_number_with_prefix ||
+          payloadRecord['customer_no_with_prefix '] ||
           null;
-        const callerNumber = payload.caller_id_number || customerNumberWithPrefix || null;
+        const callerNumber = payloadRecord.caller_id_number || customerNumberWithPrefix || null;
 
-        if (callerNumber) {
+        if (callerNumber && typeof callerNumber === 'string') {
           // Clean phone number for checking
           const cleanedPhone = LeadValidator.cleanPhone(callerNumber);
 
@@ -933,8 +941,9 @@ export class TataTeleService {
             if (leadCheckError && leadCheckError.code !== 'PGRST116') {
               console.error('❌ Error checking for existing lead:', leadCheckError);
             } else if (existingLeads) {
-              leadId = existingLeads.id;
-              console.log(`✅ [Inbound Call] Found existing lead: ${leadId} (${existingLeads.full_name || 'No name'})`);
+              const existingLeadRecord = existingLeads as Record<string, unknown>;
+              leadId = existingLeadRecord.id as string | null;
+              console.log(`✅ [Inbound Call] Found existing lead: ${leadId} (${(existingLeadRecord.full_name as string) || 'No name'})`);
             } else {
               // No lead exists, create a new one
               console.log(`📝 [Inbound Call] No lead found, creating new lead for phone: ${cleanedPhone}`);
@@ -1018,8 +1027,9 @@ export class TataTeleService {
       }
 
       // Handle customer_number_with_prefix (handle both variations including typo with space)
-      const customerNumberWithPrefix = payload.customer_number_with_prefix ||
-        (payload as Record<string, unknown>)['customer_no_with_prefix '] ||
+      const payloadAsRec = payload as unknown as Record<string, unknown>;
+      const customerNumberWithPrefix = payloadAsRec.customer_number_with_prefix ||
+        payloadAsRec['customer_no_with_prefix '] ||
         null;
 
       const callLogData = {
@@ -1162,7 +1172,7 @@ export class TataTeleService {
         console.log(`✅ [Inbound Assignment] Processing inbound call assignment...`);
 
         // Update agent's current call using the resolved agent ID
-        if (agentId) {
+        if (agentId && typeof agentId === 'string' && callIdentifier && typeof callIdentifier === 'string') {
           await supabase
             .from('users')
             .update({
@@ -1177,7 +1187,7 @@ export class TataTeleService {
         }
 
         // Update call log with agent info
-        if (agentId) {
+        if (agentId && typeof agentId === 'string') {
           await supabase
             .from('call_logs')
             .update({ agent_id: agentId })
@@ -1261,11 +1271,11 @@ export class TataTeleService {
         const hadConversation = (callStatus === 'answered' || callStatus === 'completed') &&
           (payload.billsec > 0 || callDuration > 0);
 
-        if (hadConversation && leadId && agentId && this.io) {
+        if (hadConversation && leadId && agentId && this.io && typeof this.io === 'object' && 'emit' in this.io) {
           console.log(`📡 [Socket] Emitting call-completed event for lead ${leadId}, agent ${agentId}`);
           console.log(`📡 [Socket] Call details: status=${callStatus}, billsec=${payload.billsec}, duration=${callDuration}`);
 
-          this.io.emit('call-completed', {
+          (this.io as { emit: (event: string, data: Record<string, unknown>) => void }).emit('call-completed', {
             leadId,
             agentId,
             organizationId,
@@ -1290,19 +1300,21 @@ export class TataTeleService {
         }
 
         // Free up agent
-        const { error: clearError } = await supabase
-          .from('users')
-          .update({ current_call_id: null })
-          .eq('current_call_id', callIdentifier);
+        if (callIdentifier && typeof callIdentifier === 'string') {
+          const { error: clearError } = await supabase
+            .from('users')
+            .update({ current_call_id: null })
+            .eq('current_call_id', callIdentifier);
 
-        if (clearError) {
-          console.error('❌ Error clearing current_call_id:', clearError);
-        } else {
-          console.log('✅ Agent freed up successfully');
+          if (clearError) {
+            console.error('Error clearing current_call_id:', clearError);
+          } else {
+            console.log(' Agent freed up successfully');
+          }
+
+          // Cancel any scheduled fallback clear since webhook arrived
+          this.clearAutoClearTimer(callIdentifier);
         }
-
-        // Cancel any scheduled fallback clear since webhook arrived
-        this.clearAutoClearTimer(callIdentifier);
       }
 
       if (timelineEvents.length > 0) {

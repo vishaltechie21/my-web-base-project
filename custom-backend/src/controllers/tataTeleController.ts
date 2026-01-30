@@ -63,7 +63,7 @@ export class TataTeleController {
       
       // Normalize: ensure uuid field is populated for downstream processing
       if (!payload.uuid && callIdentifier) {
-        (payload as Record<string, unknown>).uuid = callIdentifier;
+        (payload as unknown as Record<string, unknown>).uuid = callIdentifier;
         console.log('🔄 Normalized call identifier to uuid:', callIdentifier);
       }
 
@@ -81,10 +81,10 @@ export class TataTeleController {
                                    JSON.stringify(payload).toLowerCase().includes('outbound');
         
         if (!hasDialerIndication) {
-          (payload as Record<string, unknown>).direction = 'inbound';
+          (payload as unknown as Record<string, unknown>).direction = 'inbound';
           console.log('✅ Auto-detected as inbound call (direction field was missing)');
         } else {
-          (payload as Record<string, unknown>).direction = 'outbound';
+          (payload as unknown as Record<string, unknown>).direction = 'outbound';
           console.log('✅ Auto-detected as outbound call (direction field was missing)');
         }
       }

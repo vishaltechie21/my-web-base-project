@@ -87,21 +87,23 @@ export class GoogleAdsOptimizationService {
 
         for (const row of results) {
             const rowData = row as Record<string, unknown>;
-            const searchTerm = (rowData.searchTermView as Record<string, unknown>).searchTerm;
-            const metrics = rowData.metrics;
-            const campaign = rowData.campaign;
-            const adGroup = rowData.adGroup;
+            const searchTermView = rowData.searchTermView as Record<string, unknown>;
+            const searchTerm = searchTermView.searchTerm as string;
+            const metrics = rowData.metrics as Record<string, unknown>;
+            const campaign = rowData.campaign as { id: string; name: string };
+            const adGroup = rowData.adGroup as { id: string; name: string };
 
-            const cost = parseInt(metrics.costMicros || '0');
-            const conversions = parseFloat(metrics.conversions || '0');
-            const impressions = parseInt(metrics.impressions || '0');
-            const ctr = parseFloat(metrics.ctr || '0');
+            const cost = parseInt((metrics.costMicros as string) || '0');
+            const conversions = parseFloat((metrics.conversions as string) || '0');
+            const impressions = parseInt((metrics.impressions as string) || '0');
+            const ctr = parseFloat((metrics.ctr as string) || '0');
 
             // Rule 1: Wasted Spend (High Spend, 0 Conversions)
             if (cost > HIGH_SPEND_THRESHOLD_MICROS && conversions === 0) {
                 suggestions.push({
                     type: 'WASTED_SPEND',
                     searchTerm,
+                    costMicros: cost,
                     campaignId: campaign.id,
                     campaignName: campaign.name,
                     adGroupId: adGroup.id,
@@ -118,6 +120,7 @@ export class GoogleAdsOptimizationService {
                 suggestions.push({
                     type: 'LOW_CTR',
                     searchTerm,
+                    costMicros: cost,
                     campaignId: campaign.id,
                     campaignName: campaign.name,
                     adGroupId: adGroup.id,
@@ -281,16 +284,19 @@ export class GoogleAdsOptimizationService {
         const rawData = await this.runQuery(accessToken, developerToken, customerId, query);
 
         // Enhance with Location Names
-        const locationIds = rawData.map(row => row.geographicView?.countryCriterionId).filter(id => id);
+        const locationIds = rawData.map(row => {
+            const geoView = row.geographicView as { countryCriterionId?: string } | undefined;
+            return geoView?.countryCriterionId;
+        }).filter((id): id is string => !!id);
         const locationNames = locationIds.length > 0 ? await this.resolveLocationNames(accessToken, developerToken, customerId, locationIds) : {};
 
         // Transform and add simple ROI scoring
         return rawData.map(row => {
-            const metrics = row.metrics;
-            const costMicros = parseInt(metrics.costMicros || '0');
-            const conversions = parseFloat(metrics.conversions || '0');
-            const ctr = parseFloat(metrics.ctr || '0');
-            const clicks = parseInt(metrics.clicks || '0');
+            const metrics = row.metrics as Record<string, unknown>;
+            const costMicros = parseInt((metrics.costMicros as string) || '0');
+            const conversions = parseFloat((metrics.conversions as string) || '0');
+            const ctr = parseFloat((metrics.ctr as string) || '0');
+            const clicks = parseInt((metrics.clicks as string) || '0');
 
             // Simple ROI Score: (Conversions / Cost) * 1M (to normalize micros)
             // If cost is 0, score is 0 (or infinite if conversions > 0, but unlikely)
@@ -301,27 +307,28 @@ export class GoogleAdsOptimizationService {
             if (roiScore > 5) roiLabel = 'High';
             else if (roiScore > 1) roiLabel = 'Medium';
 
-            const locId = row.geographicView?.countryCriterionId;
-            const locName = locationNames[locId] || `Location ID: ${locId}`;
+            const geoView = row.geographicView as { countryCriterionId?: string; locationType?: string } | undefined;
+            const locId = geoView?.countryCriterionId;
+            const locName = (locationNames as Record<string, string>)[locId as string] || `Location ID: ${locId}`;
             const costFormatted = (costMicros / 1000000).toFixed(2);
 
             // Insight Sentence
             const insight = conversions > 0
-                ? `${locName} generated ${conversions} conv. at ₹${costFormatted} with ${(ctr * 100).toFixed(2)}% CTR.`
-                : `${locName} has spent ₹${costFormatted} without conversions yet.`;
+                ? `${locName} generated ${conversions} conv. at \u20b9${costFormatted} with ${(ctr * 100).toFixed(2)}% CTR.`
+                : `${locName} has spent \u20b9${costFormatted} without conversions yet.`;
 
             return {
                 geoTarget: locName,
-                locationType: row.geographicView?.locationType === 'LOCATION_OF_PRESENCE'
+                locationType: geoView?.locationType === 'LOCATION_OF_PRESENCE'
                     ? 'Physical Presence'
-                    : row.geographicView?.locationType === 'AREA_OF_INTEREST'
+                    : geoView?.locationType === 'AREA_OF_INTEREST'
                         ? 'Area of Interest'
-                        : row.geographicView?.locationType,
+                        : geoView?.locationType,
                 metrics: {
                     cost: costMicros,
                     conversions,
                     clicks,
-                    impressions: parseInt(metrics.impressions || '0'),
+                    impressions: parseInt((metrics.impressions as string) || '0'),
                     ctr
                 },
                 roiScore,
@@ -371,26 +378,36 @@ export class GoogleAdsOptimizationService {
 
         // Process Disapprovals
         disapprovedAds.forEach(row => {
-            const status = formatStatus(row.adGroupAd?.policySummary?.approvalStatus);
+            const adGroupAd = row.adGroupAd as { policySummary?: { approvalStatus?: string; reviewStatus?: string }; ad?: { id?: string } } | undefined;
+            const campaign = row.campaign as { name?: string } | undefined;
+            const status = formatStatus(adGroupAd?.policySummary?.approvalStatus || '');
             alerts.push({
                 type: 'AD_DISAPPROVAL',
                 severity: 'HIGH',
                 title: 'Ad Disapproved',
-                message: `An ad in campaign "${row.campaign?.name}" has status: ${status}.`,
+                message: `An ad in campaign "${campaign?.name || 'Unknown'}" has status: ${status}.`,
                 metadata: {
-                    adId: row.adGroupAd?.ad?.id,
-                    reviewStatus: formatStatus(row.adGroupAd?.policySummary?.reviewStatus)
+                    adId: adGroupAd?.ad?.id,
+                    reviewStatus: formatStatus(adGroupAd?.policySummary?.reviewStatus || '')
                 }
             });
         });
 
         // Process Spend Spike
-        const yesterdayRow = spendData.find(r => r.segments.date === yesterday);
-        const dayBeforeRow = spendData.find(r => r.segments.date === dayBefore);
+        const yesterdayRow = spendData.find(r => {
+            const segments = r.segments as { date?: string } | undefined;
+            return segments?.date === yesterday;
+        });
+        const dayBeforeRow = spendData.find(r => {
+            const segments = r.segments as { date?: string } | undefined;
+            return segments?.date === dayBefore;
+        });
 
         if (yesterdayRow && dayBeforeRow) {
-            const yesterdayCost = parseInt(yesterdayRow.metrics.costMicros || '0');
-            const dayBeforeCost = parseInt(dayBeforeRow.metrics.costMicros || '0');
+            const yesterdayMetrics = yesterdayRow.metrics as { costMicros?: string; conversions?: string } | undefined;
+            const dayBeforeMetrics = dayBeforeRow.metrics as { costMicros?: string } | undefined;
+            const yesterdayCost = parseInt(yesterdayMetrics?.costMicros || '0');
+            const dayBeforeCost = parseInt(dayBeforeMetrics?.costMicros || '0');
 
             if (dayBeforeCost > 0 && yesterdayCost > dayBeforeCost * 1.5) {
                 alerts.push({
@@ -406,7 +423,7 @@ export class GoogleAdsOptimizationService {
             }
 
             // Zero Conversions Check (if spend > $50)
-            const yesterdayConversions = parseFloat(yesterdayRow.metrics.conversions || '0');
+            const yesterdayConversions = parseFloat(yesterdayMetrics?.conversions || '0');
             if (yesterdayCost > 50000000 && yesterdayConversions === 0) {
                 alerts.push({
                     type: 'ZERO_CONVERSIONS',
@@ -471,8 +488,9 @@ export class GoogleAdsOptimizationService {
             const rows = await this.runQuery(accessToken, developerToken, customerId, query);
             const map: Record<string, string> = {};
             rows.forEach(r => {
-                if (r.geoTargetConstant) {
-                    map[r.geoTargetConstant.id] = r.geoTargetConstant.name;
+                const geoTarget = (r as { geoTargetConstant?: { id?: string; name?: string } }).geoTargetConstant;
+                if (geoTarget?.id && geoTarget?.name) {
+                    map[geoTarget.id] = geoTarget.name;
                 }
             });
             return map;
@@ -485,12 +503,14 @@ export class GoogleAdsOptimizationService {
     private static processInsights(rows: Array<Record<string, unknown>>, viewName: string): Array<Record<string, unknown>> {
         // 1. Map to raw objects with human-readable labels
         const mappedRows = rows.map(row => {
-            const rawResource = row[viewName]?.resourceName;
+            const viewData = row[viewName] as { resourceName?: string } | undefined;
+            const rawResource = viewData?.resourceName;
             if (!rawResource) return null;
 
             // extract ID: "customers/123/genderViews/456~10" -> "10"
             const segments = rawResource.split('/');
             const lastSegment = segments[segments.length - 1];
+            if (!lastSegment) return null;
             // IDs in views often come as "adGroupId~criterionId" or similar composite
             const parts = lastSegment.split('~');
             const id = parts.length > 1 ? parts[1] : parts[0];
@@ -512,14 +532,15 @@ export class GoogleAdsOptimizationService {
                 else if (id === '503999') label = 'Unknown – All Campaigns';
             }
 
+            const rowMetrics = (row.metrics as { costMicros?: string; conversions?: string; clicks?: string; impressions?: string }) || {};
             return {
                 segment: label,
                 metrics: {
-                    cost: parseInt(row.metrics.costMicros || '0'),
-                    conversions: parseFloat(row.metrics.conversions || '0'),
-                    clicks: parseInt(row.metrics.clicks || '0'),
-                    impressions: parseInt(row.metrics.impressions || '0')
-                }
+                    cost: parseInt((rowMetrics.costMicros as string) || '0'),
+                    conversions: parseFloat((rowMetrics.conversions as string) || '0'),
+                    clicks: parseInt((rowMetrics.clicks as string) || '0'),
+                    impressions: parseInt((rowMetrics.impressions as string) || '0')
+                } as { cost: number; conversions: number; clicks: number; impressions: number }
             };
         }).filter(item => item !== null);
 
@@ -527,9 +548,10 @@ export class GoogleAdsOptimizationService {
         const aggregationMap: Record<string, Record<string, unknown>> = {};
 
         mappedRows.forEach((row) => {
-            if (!aggregationMap[row!.segment]) {
-                aggregationMap[row!.segment] = {
-                    segment: row!.segment,
+            const segment = row?.segment;
+            if (segment && !aggregationMap[segment]) {
+                aggregationMap[segment] = {
+                    segment: segment,
                     metrics: {
                         cost: 0,
                         conversions: 0,
@@ -540,25 +562,31 @@ export class GoogleAdsOptimizationService {
                 };
             }
 
-            const agg = aggregationMap[row!.segment];
-            agg.metrics.cost += row!.metrics.cost;
-            agg.metrics.conversions += row!.metrics.conversions;
-            agg.metrics.clicks += row!.metrics.clicks;
-            agg.metrics.impressions += row!.metrics.impressions;
+            if (segment) {
+                const agg = aggregationMap[segment];
+                if (agg && 'metrics' in agg) {
+                    const aggMetrics = agg.metrics as { cost: number; conversions: number; clicks: number; impressions: number };
+                    const rowMetrics = row!.metrics as { cost: number; conversions: number; clicks: number; impressions: number };
+                    aggMetrics.cost += rowMetrics.cost;
+                    aggMetrics.conversions += rowMetrics.conversions;
+                    aggMetrics.clicks += rowMetrics.clicks;
+                    aggMetrics.impressions += rowMetrics.impressions;
+                }
+            }
         });
 
         // 3. Recalculate CTR and return sorted list
         return Object.values(aggregationMap).map((item: Record<string, unknown>) => {
             // Recalculate CTR based on aggregated clicks/impressions
-            const itemData = item as Record<string, { impressions: number; clicks: number; cost: number }>;
-            itemData.metrics.ctr = itemData.metrics.impressions > 0
-                ? itemData.metrics.clicks / itemData.metrics.impressions
-                : 0;
+            const itemData = item as { segment?: string; metrics?: { impressions?: number; clicks?: number; cost?: number; ctr?: number } };
+            if (itemData.metrics && (itemData.metrics.impressions ?? 0) > 0) {
+                itemData.metrics.ctr = ((itemData.metrics.clicks ?? 0) / (itemData.metrics.impressions ?? 1)) || 0;
+            }
             return item;
         }).sort((a, b) => {
-            const aData = a as Record<string, { impressions: number; clicks: number; cost: number }>;
-            const bData = b as Record<string, { impressions: number; clicks: number; cost: number }>;
-            return bData.metrics.cost - aData.metrics.cost;
+            const aData = a as { metrics?: { cost?: number } };
+            const bData = b as { metrics?: { cost?: number } };
+            return ((bData.metrics?.cost || 0) - (aData.metrics?.cost || 0));
         }); // Sort by spend descending
     }
 }

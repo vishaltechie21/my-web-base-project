@@ -560,11 +560,11 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
             // 2. Phone + organization + source
             // 3. Email + organization + source
             const isDupe = await this.isDuplicate(
-                lead.phone || '',
-                lead.email || '',
+                String(lead.phone || ''),
+                String(lead.email || ''),
                 housingLeadId,
                 organizationId,
-                lead.created_at
+                String(lead.created_at || '')
             );
 
             if (isDupe) {
@@ -829,24 +829,28 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
 
             return leads;
         } catch (error: unknown) {
-            console.error('❌ Error fetching Housing.com leads:', (error as Error).message);
+            const err = error as { message?: string; response?: { status?: number; data?: unknown } };
+            console.error('❌ Error fetching Housing.com leads:', err?.message);
 
-            if ((error as { response?: { status?: number; data?: unknown } }).response) {
-                console.error('📊 Error Status:', (error as { response: { status: number } }).response.status);
-                console.error('📄 Error Data:', JSON.stringify(error.response.data, null, 2));
+            if (err?.response) {
+                console.error('📊 Error Status:', err.response.status);
+                console.error('📄 Error Data:', JSON.stringify(err.response.data, null, 2));
 
                 // Check if error is due to hash expiration or invalid hash
-                const errorData = error.response.data;
-                const errorMessage = errorData?.apiErrors?.details || errorData?.api_errors?.details || error.message || '';
+                const errorData = err.response.data as {
+                    apiErrors?: { details?: string; errorCode?: string };
+                    api_errors?: { details?: string; error_code?: string };
+                } | undefined;
+                const errorMessage = errorData?.apiErrors?.details || errorData?.api_errors?.details || err.message || '';
                 const errorCode = errorData?.apiErrors?.errorCode || errorData?.api_errors?.error_code || '';
 
                 // Retry if hash might be expired or if it's a 400/401 error (could be hash issue)
                 if (retryCount < MAX_RETRIES && (
-                    error.response.status === 400 ||
-                    error.response.status === 401 ||
-                    errorMessage.toLowerCase().includes('hash') ||
-                    errorMessage.toLowerCase().includes('token') ||
-                    errorMessage.toLowerCase().includes('auth') ||
+                    err.response.status === 400 ||
+                    err.response.status === 401 ||
+                    String(errorMessage).toLowerCase().includes('hash') ||
+                    String(errorMessage).toLowerCase().includes('token') ||
+                    String(errorMessage).toLowerCase().includes('auth') ||
                     errorCode === 'phl-5'
                 )) {
                     console.log(`\n🔄 Retrying API call with fresh hash (attempt ${retryCount + 1}/${MAX_RETRIES})...`);
@@ -859,7 +863,7 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
 
             // Emit error event
             this.emitUpdate('housing-sync-error', {
-                error: error.message,
+                error: String(err?.message || 'Unknown error'),
                 timestamp: new Date().toISOString(),
             });
 
@@ -1069,7 +1073,7 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
             return {
                 success: false,
                 stats: {},
-                error: error.message || 'Unknown error'
+                error: String((error as { message?: string })?.message || 'Unknown error')
             };
         } finally {
             this.isRunning = false;

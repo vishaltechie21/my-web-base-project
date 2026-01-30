@@ -333,18 +333,19 @@ export class SoapBiometricService {
         return logs;
     }
 
-    private static recursiveFind(obj: Record<string, unknown>, targetKey: string): unknown {
+    private static recursiveFind(obj: Record<string, unknown> | unknown, targetKey: string): unknown {
         if (!obj || typeof obj !== 'object') return undefined;
+        const objRecord = obj as Record<string, unknown>;
         // Check immediate keys
-        if (targetKey in obj) return obj[targetKey];
+        if (targetKey in objRecord) return objRecord[targetKey];
         // Check immediate keys case-insensitive (optional but helpful)
-        const foundKey = Object.keys(obj).find(k => k.toLowerCase() === targetKey.toLowerCase());
-        if (foundKey) return obj[foundKey];
+        const foundKey = Object.keys(objRecord).find(k => k.toLowerCase() === targetKey.toLowerCase());
+        if (foundKey) return objRecord[foundKey];
 
         // Recurse
-        for (const key in obj) {
-            if (Object.prototype.hasOwnProperty.call(obj, key)) {
-                const result = this.recursiveFind(obj[key], targetKey);
+        for (const key in objRecord) {
+            if (Object.prototype.hasOwnProperty.call(objRecord, key)) {
+                const result = this.recursiveFind(objRecord[key] as Record<string, unknown>, targetKey);
                 if (result) return result;
             }
         }
@@ -368,16 +369,17 @@ export class SoapBiometricService {
             // If dataStr is an object (sometimes result wraps text), try to convert or find string
             if (typeof dataStr === 'object' && dataStr !== null) {
                 // If it has text content (xml2js often puts text in _)
-                if (dataStr['_']) dataStr = dataStr['_'];
+                const dataObj = dataStr as Record<string, unknown>;
+                if (dataObj['_']) dataStr = String(dataObj['_']);
                 else JSON.stringify(dataStr); // Fallback to stringify if it's weird
             }
 
             // Ensure it's a string
             if (typeof dataStr !== 'string') {
-                dataStr = '';
+                dataStr = String(dataStr || '');
             }
 
-            const logs = this.parseLogDataString(dataStr);
+            const logs = this.parseLogDataString(dataStr as string);
 
             if (logs.length > 0) {
                 console.log(`[Parser] Successfully converted strDataList to JSON Array. Count: ${logs.length}`);
@@ -556,22 +558,13 @@ export class SoapBiometricService {
                 continue;
             }
 
-            const payload: {
-                user_id: string;
-                date: string;
-                check_in_time: string;
-                attendance_source: string;
-                status: string;
-                total_work_hours: number;
-                check_out_time?: string;
-            } = {
+            const payload: Record<string, unknown> = {
                 user_id: userId,
                 date: dateStr,
                 check_in_time: checkIn.toISOString(),
                 attendance_source: 'biometric',
                 status: status,
-                total_work_hours: workHours,
-                biometric_device_id: device.device_id
+                total_work_hours: workHours
             };
 
             if (checkOut) {

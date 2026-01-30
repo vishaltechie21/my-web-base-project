@@ -10,7 +10,7 @@ interface OnboardingUser {
   organization_id: string | null;
 }
 
-interface CreateOnboardingRequest {
+export interface CreateOnboardingRequest {
   name: string;
   email: string;
   phone?: string;
