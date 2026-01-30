@@ -105,20 +105,7 @@ export default function OrganizationTokens() {
     }
   };
 
-  const regenerateToken = async (organizationId: string, organizationName: string) => {
-    const result = await Swal.fire({
-      title: 'Regenerate Token?',
-      text: 'This will invalidate the current token and generate a new one.',
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonText: 'Yes, regenerate',
-      cancelButtonText: 'Cancel'
-    });
 
-    if (result.isConfirmed) {
-      await generateToken(organizationId, organizationName);
-    }
-  };
 
   const copyIntegrationDetails = (organization: OrganizationToken) => {
     const integrationUrl = `https://your-crm-backend.com/api/webhooks/leads/${organization.organization_token}`;
