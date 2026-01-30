@@ -90,6 +90,20 @@ export default function TaskDetailsModal({
     return ''
   }
 
+  const handleCancelEdit = useCallback(() => {
+    if (task) {
+      setFormData({
+        description: (task.description || '').trim(),
+        task_status: task.task_metadata.task_status,
+        task_priority: task.task_metadata.task_priority,
+        due_date: formatDueDateForInput(task.task_metadata.due_date),
+        due_time: task.task_metadata.due_time || ''
+      })
+    }
+    setDescriptionError(null)
+    setIsEditing(false)
+  }, [task])
+
   // Initialize form data when task changes
   useEffect(() => {
     if (task) {
@@ -128,7 +142,7 @@ export default function TaskDetailsModal({
       document.removeEventListener('keydown', handleEscape)
       document.body.style.overflow = 'unset'
     }
-  }, [isOpen, isEditing, onClose, asPage])
+  }, [isOpen, isEditing, onClose, asPage, handleCancelEdit])
 
   useEffect(() => {
     return () => {
@@ -153,7 +167,7 @@ export default function TaskDetailsModal({
       if (sanitizedValue.length > MAX_GENERAL_TEXT_LENGTH) {
         sanitizedValue = sanitizedValue.slice(0, MAX_GENERAL_TEXT_LENGTH)
       }
-      
+
       // Validate character limit
       const lengthError = validateInputLength(sanitizedValue, 'text', MAX_GENERAL_TEXT_LENGTH)
       setDescriptionError(lengthError)
@@ -257,19 +271,7 @@ export default function TaskDetailsModal({
     }
   }, [task, profile?.role, formData.task_status, formData.task_priority, formData.description, formData.due_date, formData.due_time, onTaskUpdated, profile?.id])
 
-  const handleCancelEdit = () => {
-    if (task) {
-      setFormData({
-        description: (task.description || '').trim(),
-        task_status: task.task_metadata.task_status,
-        task_priority: task.task_metadata.task_priority,
-        due_date: formatDueDateForInput(task.task_metadata.due_date),
-        due_time: task.task_metadata.due_time || ''
-      })
-    }
-    setDescriptionError(null)
-    setIsEditing(false)
-  }
+
 
   useUnsavedChangesPrompt({
     active: shouldGuardNavigation,
@@ -458,7 +460,7 @@ export default function TaskDetailsModal({
     const closedByDisplay =
       task.task_metadata.task_status === 'closed'
         ? formatNameWithRole(task.task_metadata.completed_by_name ?? null, task.task_metadata.completed_by_role ?? null) ||
-          'Agent details unavailable'
+        'Agent details unavailable'
         : 'Task not closed yet'
 
     return (
@@ -473,9 +475,9 @@ export default function TaskDetailsModal({
             leadDisplay,
             task.lead_id
               ? {
-                  label: 'View Lead',
-                  onClick: () => handleViewLead(task.lead_id)
-                }
+                label: 'View Lead',
+                onClick: () => handleViewLead(task.lead_id)
+              }
               : undefined
           )}
           {renderDetailItem('Lead Owner', assignedAgentDisplay)}
@@ -730,9 +732,8 @@ export default function TaskDetailsModal({
                   rows={5}
                   maxLength={MAX_GENERAL_TEXT_LENGTH}
                   aria-invalid={descriptionError ? 'true' : 'false'}
-                  className={`w-full px-4 py-3 bg-white border rounded-lg text-sm focus:outline-none focus:ring-2 transition-all resize-none break-words overflow-wrap-anywhere whitespace-pre-wrap ${
-                    descriptionError ? 'border-error focus:ring-error/40 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
-                  }`}
+                  className={`w-full px-4 py-3 bg-white border rounded-lg text-sm focus:outline-none focus:ring-2 transition-all resize-none break-words overflow-wrap-anywhere whitespace-pre-wrap ${descriptionError ? 'border-error focus:ring-error/40 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
+                    }`}
                   placeholder="Enter task description..."
                   style={{ wordBreak: 'break-word', overflowWrap: 'break-word' }}
                 />
@@ -990,7 +991,7 @@ export default function TaskDetailsModal({
               </div>
             )}
 
-          {renderLeadAssignmentSection()}
+            {renderLeadAssignmentSection()}
 
             {/* Description Section */}
             <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
@@ -1005,9 +1006,8 @@ export default function TaskDetailsModal({
                     rows={5}
                     maxLength={MAX_GENERAL_TEXT_LENGTH}
                     aria-invalid={descriptionError ? 'true' : 'false'}
-                    className={`w-full px-4 py-3 bg-white border rounded-lg text-sm focus:outline-none focus:ring-2 transition-all resize-none break-words overflow-wrap-anywhere whitespace-pre-wrap ${
-                      descriptionError ? 'border-error focus:ring-error/40 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
-                    }`}
+                    className={`w-full px-4 py-3 bg-white border rounded-lg text-sm focus:outline-none focus:ring-2 transition-all resize-none break-words overflow-wrap-anywhere whitespace-pre-wrap ${descriptionError ? 'border-error focus:ring-error/40 focus:border-error' : 'border-neutral-300 focus:ring-primary/20 focus:border-primary'
+                      }`}
                     placeholder="Enter task description..."
                     style={{ wordBreak: 'break-word', overflowWrap: 'break-word' }}
                   />

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useProfile } from '../../../hooks/useProfile'
 import { LeaveRequestService } from '../../../services/leaveRequestService'
 import { LeavePolicyService } from '../../../services/leavePolicyService'
@@ -21,7 +21,7 @@ export default function LeaveApply() {
   })
   const [availableDays, setAvailableDays] = useState<number | null>(null)
 
-  const loadLeaveTypes = async () => {
+  const loadLeaveTypes = useCallback(async () => {
     if (!profile) return
 
     setLoading(true)
@@ -38,11 +38,11 @@ export default function LeaveApply() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [profile])
 
   useEffect(() => {
     void loadLeaveTypes()
-  }, [profile])
+  }, [profile, loadLeaveTypes])
 
   // Calculate available days when leave type is selected
   useEffect(() => {

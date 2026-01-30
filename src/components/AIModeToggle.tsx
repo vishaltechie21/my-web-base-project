@@ -1,49 +1,5 @@
-import { useState, useEffect } from 'react';
 import { useProfile } from '../hooks/useProfile';
-
-const AIMODE_STORAGE_KEY = 'ai_mode_enabled';
-
-export function useAIMode() {
-  const [aiModeEnabled, setAiModeEnabled] = useState<boolean>(() => {
-    const saved = localStorage.getItem(AIMODE_STORAGE_KEY);
-    return saved === 'true';
-  });
-
-  // Listen to localStorage changes from other components
-  useEffect(() => {
-    const handleStorageChange = (e: StorageEvent) => {
-      if (e.key === AIMODE_STORAGE_KEY) {
-        setAiModeEnabled(e.newValue === 'true');
-      }
-    };
-
-    // Listen to storage events from other tabs/windows
-    window.addEventListener('storage', handleStorageChange);
-
-    // Also listen to custom events for same-page updates
-    const handleCustomChange = (e: CustomEvent) => {
-      setAiModeEnabled(e.detail === 'true');
-    };
-
-    window.addEventListener('ai-mode-change' as any, handleCustomChange as any);
-
-    return () => {
-      window.removeEventListener('storage', handleStorageChange);
-      window.removeEventListener('ai-mode-change' as any, handleCustomChange as any);
-    };
-  }, []);
-
-  const toggleAIMode = () => {
-    const newValue = !aiModeEnabled;
-    setAiModeEnabled(newValue);
-    localStorage.setItem(AIMODE_STORAGE_KEY, String(newValue));
-    
-    // Dispatch custom event to notify other components in the same page
-    window.dispatchEvent(new CustomEvent('ai-mode-change', { detail: String(newValue) }));
-  };
-
-  return { aiModeEnabled, toggleAIMode };
-}
+import { useAIMode } from '../hooks/useAIMode';
 
 interface AIModeToggleProps {
   className?: string;

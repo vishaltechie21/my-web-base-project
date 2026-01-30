@@ -35,7 +35,7 @@ interface MetaPage {
 
 export const handleMetaOAuthCallback = async (req: Request, res: Response) => {
     try {
-        const { code, error: oauthError, state } = req.query;
+        const { code, error: oauthError } = req.query;
 
         // 1. Handle OAuth errors
         if (oauthError) {

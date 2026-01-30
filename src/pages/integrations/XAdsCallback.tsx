@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
@@ -11,17 +11,7 @@ export default function XAdsCallback() {
   const [status, setStatus] = useState<'loading' | 'success' | 'error'>('loading');
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    // Only process OAuth callback when user profile is loaded
-    if (!profileLoading && user?.id) {
-      handleOAuthCallback();
-    } else if (!profileLoading && !user?.id) {
-      setError('User not authenticated');
-      setStatus('error');
-    }
-  }, [user, profileLoading]);
-
-  const handleOAuthCallback = async () => {
+  const handleOAuthCallback = useCallback(async () => {
     try {
       const code = searchParams.get('code');
       const error = searchParams.get('error');
@@ -92,22 +82,33 @@ export default function XAdsCallback() {
 
       console.log('Account linked successfully');
       setStatus('success');
-      
+
       // Clean up localStorage
       localStorage.removeItem('pending_rule_id');
       localStorage.removeItem('pending_platform');
-      
+
       // Redirect to integrations page after 2 seconds
       setTimeout(() => {
         navigate('/integrations');
       }, 2000);
 
-    } catch (err) {
-      console.error('X OAuth callback error:', err);
-      setError(err instanceof Error ? err.message : 'Unknown error occurred');
+    } catch (err: unknown) {
+      console.error('Error in OAuth callback:', err);
+      const message = err instanceof Error ? err.message : 'Failed to link X Ads account';
+      setError(message);
       setStatus('error');
     }
-  };
+  }, [searchParams, user, navigate]);
+
+  useEffect(() => {
+    // Only process OAuth callback when user profile is loaded
+    if (!profileLoading && user?.id) {
+      handleOAuthCallback();
+    } else if (!profileLoading && !user?.id) {
+      setError('User not authenticated');
+      setStatus('error');
+    }
+  }, [user, profileLoading, handleOAuthCallback]);
 
   if (status === 'loading' || profileLoading) {
     return (

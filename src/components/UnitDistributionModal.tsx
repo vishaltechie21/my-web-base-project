@@ -1,5 +1,4 @@
 import { useState, useEffect, useMemo } from 'react'
-import Swal from 'sweetalert2'
 import update from 'immutability-helper'
 import type { Block, CreateBlockData } from '../types/project'
 import { calculateGridDimensions } from '../utils/gridCalculations'

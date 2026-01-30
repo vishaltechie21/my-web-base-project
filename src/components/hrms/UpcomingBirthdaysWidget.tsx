@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { HrmsDashboardService } from '../../services/hrmsDashboardService'
-import type { CrmUserProfile } from '../../types/user'
 
 export interface UpcomingBirthday {
   id: string

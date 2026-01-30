@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useProfile } from '../../../hooks/useProfile'
 import { LeaveBalanceService } from '../../../services/leaveBalanceService'
 import { LeaveRequestService } from '../../../services/leaveRequestService'
@@ -16,7 +16,7 @@ export default function LeaveBalance() {
   const [recentRequests, setRecentRequests] = useState<LeaveRequest[]>([])
   const [year, setYear] = useState(new Date().getFullYear())
 
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     if (!profile) return
 
     setLoading(true)
@@ -42,11 +42,11 @@ export default function LeaveBalance() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [profile, year])
 
   useEffect(() => {
     void loadData()
-  }, [profile, year])
+  }, [profile, year, loadData])
 
   if (loading) {
     return <Loader />

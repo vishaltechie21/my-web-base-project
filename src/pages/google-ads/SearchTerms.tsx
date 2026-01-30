@@ -39,7 +39,7 @@ export default function GoogleAdsSearchTerms() {
   const [showZohoFilters, setShowZohoFilters] = useState(false);
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData>({ fieldFilters: [] });
   const [activeZohoFiltersCount, setActiveZohoFiltersCount] = useState(0);
-  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false);
+  const [isFilterCollapsed] = useState(false);
   const [isFilterHovered, setIsFilterHovered] = useState(false);
   const [searchTerm, setSearchTerm] = useState('');
 

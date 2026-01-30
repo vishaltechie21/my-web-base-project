@@ -79,7 +79,7 @@ export default function OrganizationDashboard() {
     return () => {
       isMounted = false
     }
-  }, [organizationId, profileLoading, organizationLoading])
+  }, [organizationId, profileLoading, organizationLoading, profile?.role, stats])
 
   // Show loader during hooks loading OR during initial data fetch
   // Don't show if we've already loaded (even if stats is null due to error)

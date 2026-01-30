@@ -90,7 +90,7 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
     }
 
     navigate(getRoleBasedRoute('/dashboard', profile?.role))
-  }, [navigate, storedRole])
+  }, [navigate, storedRole, profile?.role])
 
   return (
     <ModuleContext.Provider

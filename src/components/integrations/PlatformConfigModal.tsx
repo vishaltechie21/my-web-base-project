@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../../supabase/lib/supabase';
 import { API_BASE_URL } from '../../api';
 import Swal from 'sweetalert2';
@@ -83,6 +83,30 @@ export default function PlatformConfigModal({
   };
 
   useEffect(() => {
+    const loadRules = async () => {
+      // Get organization ID from profile
+      const organizationId = profile?.role === 'organization' ? profile.id : profile?.organization_id;
+
+      if (!organizationId) {
+        setRulesLoading(false);
+        return;
+      }
+
+      try {
+        setRulesLoading(true);
+        // Use RuleManagementService to get rules (includes active filtering)
+        const rulesData = await RuleManagementService.getOrganizationRules(organizationId);
+        // Filter to only show active rules
+        const activeRules = rulesData.filter(rule => rule.is_active !== false);
+        setRules(activeRules);
+      } catch (err) {
+        console.error('Error loading rules:', err);
+        setError(err instanceof Error ? err.message : 'Failed to load assignment rules');
+      } finally {
+        setRulesLoading(false);
+      }
+    };
+
     if (isOpen) {
       if (profile?.organization_id) {
         loadRules();
@@ -106,29 +130,13 @@ export default function PlatformConfigModal({
     }
   }, [isOpen, platform, platformName, profile]);
 
-  const loadRules = async () => {
-    // Get organization ID from profile
-    const organizationId = profile?.role === 'organization' ? profile.id : profile?.organization_id;
 
-    if (!organizationId) {
-      setRulesLoading(false);
-      return;
-    }
 
-    try {
-      setRulesLoading(true);
-      // Use RuleManagementService to get rules (includes active filtering)
-      const rulesData = await RuleManagementService.getOrganizationRules(organizationId);
-      // Filter to only show active rules
-      const activeRules = rulesData.filter(rule => rule.is_active !== false);
-      setRules(activeRules);
-    } catch (err) {
-      console.error('Error loading rules:', err);
-      setError(err instanceof Error ? err.message : 'Failed to load assignment rules');
-    } finally {
-      setRulesLoading(false);
+  const handleEscape = useCallback((e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      onClose();
     }
-  };
+  }, [onClose]);
 
   const handleCheckFields = async () => {
     const trimmed = platformUrl.trim();
@@ -404,7 +412,7 @@ export default function PlatformConfigModal({
     setLoading(true);
 
     try {
-      const configData: any = {
+      const configData: Record<string, unknown> = {
         platform_name: platformNameValue.trim(),
         platform_url: platformUrl.trim(),
         rule_id: selectedRuleId || null,
@@ -505,12 +513,6 @@ export default function PlatformConfigModal({
     }
   };
 
-  const handleEscape = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      onClose();
-    }
-  };
-
   useEffect(() => {
     if (isOpen) {
       document.addEventListener('keydown', handleEscape);
@@ -521,7 +523,7 @@ export default function PlatformConfigModal({
         document.body.style.overflow = 'unset';
       };
     }
-  }, [isOpen]);
+  }, [isOpen, handleEscape]);
 
   if (!isOpen) return null;
 
@@ -596,48 +598,48 @@ export default function PlatformConfigModal({
           {/* Platform URL */}
           <div className="mb-4">
             <div className="hidden">
-            <label htmlFor="platform-url" className="block text-sm font-medium text-neutral-700 mb-2">
-              Platform URL <span className="text-error">*</span>
-            </label>
-            <div className="flex gap-2">
-              <input
-                id="platform-url"
-                type="text"
-                value={(platformName === 'Housing.com' && !!platform) ? maskUrl(platformUrl) : platformUrl}
-                onChange={(e) => {
-                  setPlatformUrl(e.target.value);
-                  setFormFieldsResult(null);
-                  setFormFieldsError(null);
-                }}
-                className="flex-1 px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-                placeholder="e.g., example.com/contact or example.com/"
-                disabled={loading || (platformName === 'Housing.com' && !!platform)}
-                readOnly={platformName === 'Housing.com' && !!platform}
-              />
-              {platformName !== 'Housing.com' && (
-                <button
-                  type="button"
-                  onClick={handleCheckFields}
-                  disabled={loading || checkingFields || !platformUrl.trim()}
-                  className="px-4 py-2 bg-info text-white rounded-lg hover:bg-info-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
-                >
-                  {checkingFields ? (
-                    <>
-                      <i className="fas fa-spinner fa-spin mr-2"></i>
-                      Checking...
-                    </>
-                  ) : (
-                    <>
-                      <i className="fas fa-search mr-2"></i>
-                      Check Fields
-                    </>
-                  )}
-                </button>
-              )}
-            </div>
-            <p className="mt-1 text-sm text-neutral-500">
-              Enter the full URL or path where leads originate from
-            </p>
+              <label htmlFor="platform-url" className="block text-sm font-medium text-neutral-700 mb-2">
+                Platform URL <span className="text-error">*</span>
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="platform-url"
+                  type="text"
+                  value={(platformName === 'Housing.com' && !!platform) ? maskUrl(platformUrl) : platformUrl}
+                  onChange={(e) => {
+                    setPlatformUrl(e.target.value);
+                    setFormFieldsResult(null);
+                    setFormFieldsError(null);
+                  }}
+                  className="flex-1 px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
+                  placeholder="e.g., example.com/contact or example.com/"
+                  disabled={loading || (platformName === 'Housing.com' && !!platform)}
+                  readOnly={platformName === 'Housing.com' && !!platform}
+                />
+                {platformName !== 'Housing.com' && (
+                  <button
+                    type="button"
+                    onClick={handleCheckFields}
+                    disabled={loading || checkingFields || !platformUrl.trim()}
+                    className="px-4 py-2 bg-info text-white rounded-lg hover:bg-info-dark transition-colors disabled:opacity-50 disabled:cursor-not-allowed whitespace-nowrap"
+                  >
+                    {checkingFields ? (
+                      <>
+                        <i className="fas fa-spinner fa-spin mr-2"></i>
+                        Checking...
+                      </>
+                    ) : (
+                      <>
+                        <i className="fas fa-search mr-2"></i>
+                        Check Fields
+                      </>
+                    )}
+                  </button>
+                )}
+              </div>
+              <p className="mt-1 text-sm text-neutral-500">
+                Enter the full URL or path where leads originate from
+              </p>
             </div>
 
             {/* Housing.com Specific Credentials */}

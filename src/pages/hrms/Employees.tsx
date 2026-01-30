@@ -43,7 +43,6 @@ export default function Employees() {
 
   // Filter state
   const [showFilters, setShowFilters] = useState(false)
-  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
   const [isFilterHovered, setIsFilterHovered] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
 
@@ -183,7 +182,7 @@ export default function Employees() {
     }
 
     loadEmployees()
-  }, [profile?.id, organizationId])
+  }, [profile, profileLoading, organizationLoading, organizationId])
 
   // Apply filters and search to employees
   const filteredEmployees = useMemo(() => {
@@ -348,7 +347,7 @@ export default function Employees() {
       {/* Filter Sidebar */}
       {showFilters && (
         <div
-          className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
+          className={`${!isFilterHovered ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
           onMouseEnter={() => setIsFilterHovered(true)}
           onMouseLeave={() => setIsFilterHovered(false)}
         >
@@ -360,7 +359,7 @@ export default function Employees() {
             onApplyFilters={handleApplyFilters}
             onClearFilters={handleClearFilters}
             activeFilterCount={activeFilterCount}
-            isCollapsed={isFilterCollapsed && !isFilterHovered}
+            isCollapsed={!isFilterHovered}
             onClose={() => setShowFilters(false)}
           />
         </div>

@@ -67,11 +67,12 @@ export const aiCallingController = {
       // #endregion
 
       return res.json(result);
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Failed to initiate AI call';
       console.error('Error initiating AI call:', error);
       return res.status(500).json({
         success: false,
-        error: error.message || 'Failed to initiate AI call'
+        error: errorMessage
       });
     }
   },
@@ -103,11 +104,12 @@ export const aiCallingController = {
         success: true,
         data: status
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Failed to get call status';
       console.error('Error getting call status:', error);
       return res.status(500).json({
         success: false,
-        error: error.message || 'Failed to get call status'
+        error: errorMessage
       });
     }
   },
@@ -120,7 +122,7 @@ export const aiCallingController = {
       const twiml = await aiCallingService.handleOutboundCall(req.body);
       res.type('text/xml');
       res.send(twiml);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error handling outbound call:', error);
       res.type('text/xml');
       res.send(aiCallingService.getErrorTwiml());
@@ -135,7 +137,7 @@ export const aiCallingController = {
       const twiml = await aiCallingService.handleGather(req.body);
       res.type('text/xml');
       res.send(twiml);
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error handling gather:', error);
       res.type('text/xml');
       res.send(aiCallingService.getErrorTwiml());
@@ -149,7 +151,7 @@ export const aiCallingController = {
     try {
       await aiCallingService.handleCallStatus(req.body);
       res.status(200).send('OK');
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error handling call status:', error);
       res.status(200).send('OK'); // Always return OK to Twilio
     }

@@ -114,7 +114,6 @@ export class ActiveFormsCacheService {
    * Clean up expired forms from cache
    */
   private static cleanExpiredForms(): void {
-    const now = new Date();
     const expiredForms: string[] = [];
 
     for (const [formId, form] of this.activeForms.entries()) {

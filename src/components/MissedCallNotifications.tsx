@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../supabase/lib/supabase';
 import { useProfile } from '../hooks/useProfile';
@@ -21,13 +21,7 @@ export default function MissedCallNotifications() {
   const [missedCalls, setMissedCalls] = useState<MissedCallNotification[]>([]);
   const [loading, setLoading] = useState(true);
 
-  useEffect(() => {
-    if (user?.id) {
-      loadMissedCalls();
-    }
-  }, [user?.id]);
-
-  const loadMissedCalls = async () => {
+  const loadMissedCalls = useCallback(async () => {
     try {
       setLoading(true);
 
@@ -138,7 +132,13 @@ export default function MissedCallNotifications() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user]);
+
+  useEffect(() => {
+    if (user?.id) {
+      loadMissedCalls();
+    }
+  }, [user?.id, loadMissedCalls]);
 
   if (loading) {
     return (

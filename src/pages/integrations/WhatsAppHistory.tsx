@@ -25,9 +25,9 @@ export default function WhatsAppHistory() {
             } else {
                 setError(response.error || 'Failed to fetch WhatsApp data');
             }
-        } catch (err: any) {
-            console.error('Error fetching WhatsApp history:', err);
-            setError(err.message || 'Failed to connect to server');
+        } catch (error: unknown) {
+            console.error('Error fetching WhatsApp history:', error);
+            setError(error instanceof Error ? error.message : 'Failed to connect to server');
         } finally {
             setLoading(false);
         }

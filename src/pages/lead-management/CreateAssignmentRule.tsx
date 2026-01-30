@@ -9,7 +9,7 @@ import type { Project } from '../../types/project';
 import Swal from 'sweetalert2';
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
-import { useFormContext } from '../../components/layout/FormContext';
+import { useFormContext } from '../../hooks/useFormContext';
 import { validateInputLength, MAX_GENERAL_TEXT_LENGTH, MAX_NAME_LENGTH, sanitizeAlphabeticInput, validateNameInput
 } from '../../utils/inputSanitizers';
 
@@ -45,7 +45,7 @@ export default function CreateAssignmentRule() {
   const [allSelectedAgents, setAllSelectedAgents] = useState<Agent[]>([]);
   const [excludedAgents, setExcludedAgents] = useState<string[]>([]); // Agents excluded even if under manager
   const [ruleErrors, setRuleErrors] = useState<{ rule_name?: string; description?: string }>({});
-  const [protectedAgentIds, setProtectedAgentIds] = useState<Set<string>>(new Set());
+  const [, setProtectedAgentIds] = useState<Set<string>>(new Set());
   const [lockedAgentIds, setLockedAgentIds] = useState<Set<string>>(new Set()); // Agents that were saved with THIS rule and are permanently locked
 
   const navigateWithGuardRelease = useCallback(
@@ -182,7 +182,17 @@ export default function CreateAssignmentRule() {
     try {
       setManagersLoading(true);
       const managers = await RuleManagementService.getManagersWithAgentCounts(profile.organization_id);
-      setAvailableManagers(managers);
+      // Filter to ensure only managers and properly type agents
+      const typedManagers = managers.map(m => ({
+        ...m,
+        role: 'manager' as const,
+        agents: m.agents?.filter(a => a.role === 'agent').map(a => ({ 
+          ...a, 
+          role: 'agent' as const,
+          parent_id: a.parent_id ?? undefined
+        })) || []
+      }));
+      setAvailableManagers(typedManagers);
     } catch (error) {
       console.error('Error fetching managers:', error);
     } finally {
@@ -198,7 +208,13 @@ export default function CreateAssignmentRule() {
         profile.organization_id,
         selectedManagers
       );
-      setAvailableIndividualAgents(individualAgents);
+      // Filter to ensure only agents
+      const agentOnlyList = individualAgents.filter(a => a.role === 'agent').map(a => ({ 
+        ...a, 
+        role: 'agent' as const,
+        parent_id: a.parent_id ?? undefined
+      }));
+      setAvailableIndividualAgents(agentOnlyList);
     } catch (error) {
       console.error('Error updating available individual agents:', error);
     }
@@ -343,14 +359,16 @@ export default function CreateAssignmentRule() {
           return agents;
         })
       );
-      const flatAgentsFromManagers = agentsFromManagersList.flat();
+      const flatAgentsFromManagers = agentsFromManagersList.flat()
+        .filter(a => a.role === 'agent')
+        .map(a => ({ ...a, role: 'agent' as const, parent_id: a.parent_id ?? undefined }));
       setAgentsFromManagers(flatAgentsFromManagers);
 
       // Get individual selected agents details
       const allAgents = await RuleManagementService.getAvailableAgents(profile.organization_id);
-      const selectedIndividualAgentsList = allAgents.filter(agent =>
-        selectedIndividualAgents.includes(agent.id)
-      );
+      const selectedIndividualAgentsList = allAgents
+        .filter(agent => selectedIndividualAgents.includes(agent.id) && agent.role === 'agent')
+        .map(a => ({ ...a, role: 'agent' as const, parent_id: a.parent_id ?? undefined }));
 
       // Combine all selected agents (from managers + individual)
       const allSelected = [...flatAgentsFromManagers, ...selectedIndividualAgentsList];

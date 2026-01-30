@@ -13,7 +13,7 @@ interface IndependentUser {
   role: string | null
   is_approved: boolean | null
   created_at: string
-  [key: string]: any
+  [key: string]: unknown
 }
 
 export default function ManageIndependentTeam() {

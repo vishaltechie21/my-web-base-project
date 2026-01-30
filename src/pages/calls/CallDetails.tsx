@@ -3,7 +3,7 @@ import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { formatCallTime } from '../../utils/timeFormat';
-import { buildPhoneVariants, normalizePhone } from '../../utils/phoneUtils';
+import { buildPhoneVariants } from '../../utils/phoneUtils';
 
 interface CallDetails {
   id: string;
@@ -285,25 +285,6 @@ export default function CallDetails() {
     return typeof value === 'string' ? value : 'N/A';
   };
 
-  // Helper function to format agent information object
-  const formatAgentInfo = (value: unknown): string => {
-    if (isPlaceholder(value)) return 'N/A';
-
-    const parsed = parseJsonSafely(value);
-    if (typeof parsed === 'object' && parsed !== null && !Array.isArray(parsed)) {
-      const obj = parsed as Record<string, unknown>;
-      const parts: string[] = [];
-
-      if (obj.name) parts.push(`Name: ${String(obj.name).replace(/\+/g, ' ')}`);
-      if (obj.id) parts.push(`ID: ${obj.id}`);
-      if (obj.number) parts.push(`Number: ${obj.number}`);
-      if (obj.agent_number) parts.push(`Agent Number: ${obj.agent_number}`);
-
-      return parts.length > 0 ? parts.join(' | ') : 'N/A';
-    }
-    return typeof value === 'string' ? value : 'N/A';
-  };
-
   // Helper function to format call flow array
   const formatCallFlow = (value: unknown): React.ReactNode => {
     if (isPlaceholder(value)) return <span className="text-neutral-500 italic">N/A</span>;
@@ -367,16 +348,6 @@ export default function CallDetails() {
       return JSON.stringify(value, null, 2);
     }
     return String(value);
-  };
-
-  const calculateActualDuration = (startTime: string, endTime: string | null): number => {
-    if (!endTime) return 0;
-
-    const start = new Date(startTime);
-    const end = new Date(endTime);
-    const diffInSeconds = Math.floor((end.getTime() - start.getTime()) / 1000);
-
-    return Math.max(0, diffInSeconds);
   };
 
   const formatDateTime = (timestamp: string): string => {

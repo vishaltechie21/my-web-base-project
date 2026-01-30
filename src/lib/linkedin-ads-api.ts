@@ -41,6 +41,18 @@ export interface LinkedInAdsCampaign {
   stopTime: string;
 }
 
+export interface LinkedInAdsLeadForm {
+  id: string;
+  name: string;
+  account: string;
+  status: string;
+  locale: {
+    country: string;
+    language: string;
+  };
+  [key: string]: unknown;
+}
+
 class LinkedInAdsAPI {
   private clientId: string;
   private clientSecret: string;
@@ -225,7 +237,7 @@ class LinkedInAdsAPI {
   /**
    * Get lead forms for a specific account
    */
-  async getLeadForms(accessToken: string, accountId: string): Promise<any[]> {
+  async getLeadForms(accessToken: string, accountId: string): Promise<LinkedInAdsLeadForm[]> {
     const response = await fetch(
       `https://api.linkedin.com/v2/leadGenForms?q=search&search=(account:(values:List(urn:li:sponsoredAccount:${accountId})))`,
       {

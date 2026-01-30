@@ -5,7 +5,7 @@ import { OnboardingManagementService } from '../../../services/onboardingManagem
 import { HrManagementService } from '../../../services/hrManagementService'
 import { supabase } from '../../../../supabase/lib/supabase'
 import type { HrUser } from '../../../services/hrManagementService'
-import type { CreateOnboardingData, EmploymentType, OnboardingSource, ProfileType } from '../../../types/hrms'
+import type { CreateOnboardingData, EmploymentType, OnboardingSource } from '../../../types/hrms'
 import {
   sanitizeAlphabeticInput,
   validateInputLength,
@@ -36,7 +36,6 @@ export default function CreateOnboarding() {
   const [error, setError] = useState<string | null>(null)
   const [hrManagers, setHrManagers] = useState<HrUser[]>([])
   const [managers, setManagers] = useState<ManagerOption[]>([])
-  const [departments, setDepartments] = useState<string[]>([])
   const addressLimitMessage = `Address cannot exceed ${MAX_ADDRESS_LENGTH} characters`
 
   // Today in YYYY-MM-DD format for date validation and min attribute
@@ -114,15 +113,6 @@ export default function CreateOnboarding() {
           setManagers([])
         }
 
-        // Load departments
-        const { data: employeesData } = await supabase
-          .from('users')
-          .select('department')
-          .eq('organization_id', organizationId)
-          .not('department', 'is', null)
-        const uniqueDepartments = [...new Set(employeesData?.map(e => e.department).filter(Boolean) || [])] as string[]
-        setDepartments(uniqueDepartments.sort())
-
         // Set default HR manager if user is HR
         if (profile.role === 'hr' && hrList.length > 0) {
           setFormData(prev => ({ ...prev, hr_manager_id: hrList[0].id }))
@@ -177,7 +167,7 @@ export default function CreateOnboarding() {
     denyText: 'Discard Changes',
     cancelText: 'Cancel',
     icon: 'warning',
-    onConfirm: async (to, options) => {
+    onConfirm: async () => {
       // Trigger form submission
       const formElement = document.querySelector('form') as HTMLFormElement | null
       if (formElement) {
@@ -185,7 +175,7 @@ export default function CreateOnboarding() {
       }
       return false // Prevent navigation until form is submitted
     },
-    onDeny: async (to, options) => {
+    onDeny: async () => {
       // Reset form and navigate
       setFormData({
         employee_id: '',
@@ -212,8 +202,8 @@ export default function CreateOnboarding() {
         profile_type: undefined
       })
       setError(null)
-      const targetPath = typeof to === 'string' ? to : '/hrms/onboarding'
-      navigate(targetPath, options)
+      // Navigate back to onboarding list
+      navigate('/hrms/onboarding')
       return false
     },
     beforeUnload: true

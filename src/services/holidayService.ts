@@ -34,24 +34,24 @@ export class HolidayService {
         throw new Error(`Failed to fetch holidays: ${error.message}`)
       }
 
-      return (data || []).map((row: any) => ({
-        id: row.id,
-        organization_id: row.organization_id,
-        name: row.name,
-        date: row.date,
-        description: row.description,
-        is_recurring: row.is_recurring,
-        created_by: row.created_by,
-        created_at: row.created_at,
-        updated_at: row.updated_at,
+      return (data || []).map((row: Record<string, unknown>) => ({
+        id: row.id as string,
+        organization_id: row.organization_id as string,
+        name: row.name as string,
+        date: row.date as string,
+        description: row.description as string | undefined,
+        is_recurring: row.is_recurring as boolean,
+        created_by: row.created_by as string,
+        created_at: row.created_at as string,
+        updated_at: row.updated_at as string,
         created_by_user: row.created_by_user
           ? {
-              id: row.created_by_user.id,
-              name: row.created_by_user.name,
-              email: row.created_by_user.email
+              id: (row.created_by_user as Record<string, unknown>).id as string,
+              name: (row.created_by_user as Record<string, unknown>).name as string,
+              email: (row.created_by_user as Record<string, unknown>).email as string
             }
           : undefined
-      }))
+      })) as Holiday[]
     } catch (error) {
       console.error('Error in getHolidays:', error)
       throw error

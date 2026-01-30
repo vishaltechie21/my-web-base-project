@@ -143,7 +143,7 @@ export class MetaConfigService {
   /**
    * Get Meta webhook configuration with associated forms
    */
-  static async getConfigWithForms(organizationId: string): Promise<any> {
+  static async getConfigWithForms(organizationId: string): Promise<Record<string, unknown> | null> {
     const { data, error } = await supabase
       .from('meta_webhook_config')
       .select(`

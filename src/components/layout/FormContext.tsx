@@ -1,16 +1,6 @@
-import { createContext, useContext, useState } from 'react'
+import { useState } from 'react'
 import type { ReactNode } from 'react'
-
-interface FormContextType {
-  isFormActive: boolean
-  setIsFormActive: (active: boolean) => void
-  formType: 'create' | 'edit' | null
-  setFormType: (type: 'create' | 'edit' | null) => void
-  hasUserInteracted: boolean
-  setHasUserInteracted: (interacted: boolean) => void
-}
-
-const FormContext = createContext<FormContextType | undefined>(undefined)
+import { FormContext } from './FormContextDef'
 
 export function FormProvider({ children }: { children: ReactNode }) {
   const [isFormActive, setIsFormActive] = useState(false)
@@ -32,12 +22,3 @@ export function FormProvider({ children }: { children: ReactNode }) {
     </FormContext.Provider>
   )
 }
-
-export function useFormContext() {
-  const context = useContext(FormContext)
-  if (context === undefined) {
-    throw new Error('useFormContext must be used within a FormProvider')
-  }
-  return context
-}
-

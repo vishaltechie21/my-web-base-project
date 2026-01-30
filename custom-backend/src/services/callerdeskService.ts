@@ -14,12 +14,12 @@ import {
 
 export class CallerDeskService {
   /** Socket.IO instance for real-time events */
-  private static io: any = null;
+  private static io: unknown = null;
 
   /**
    * Set Socket.IO instance for emitting real-time events
    */
-  static setSocketIO(socketIO: any): void {
+  static setSocketIO(socketIO: unknown): void {
     this.io = socketIO;
     console.log('✅ Socket.IO instance set for CallerDeskService');
   }
@@ -116,17 +116,18 @@ export class CallerDeskService {
         phone_number: data.smartflo_phone_number, // Map smartflo_phone_number to phone_number
         is_active: data.is_active
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       // Handle unexpected errors (network issues, timeouts, etc.)
+      const err = error as { message?: string; stack?: string; name?: string; cause?: unknown };
       console.error('💥 [CallerDeskService] Unexpected error in getOrganizationConfig:', {
-        message: error?.message || 'Unknown error',
-        stack: error?.stack,
-        name: error?.name,
-        cause: error?.cause
+        message: err?.message || 'Unknown error',
+        stack: err?.stack,
+        name: err?.name,
+        cause: err?.cause
       });
 
       // If it's a network error, log it but don't crash
-      if (error?.message?.includes('fetch failed') || error?.name === 'TypeError') {
+      if (String(err?.message).includes('fetch failed') || err?.name === 'TypeError') {
         console.error('   This appears to be a network/connection issue. Please check:');
         console.error('   1. Supabase URL is correct in environment variables');
         console.error('   2. Network connectivity to Supabase');
@@ -237,6 +238,10 @@ export class CallerDeskService {
             .eq('smartflo_call_id', agent.current_call_id)
             .eq('calling_platform', 'callerdesk')
             .single();
+
+          if (logError) {
+            console.error(' [CallerDeskService] Error fetching call log:', logError);
+          }
 
           const hasEnded = callLog && callLog.call_status &&
             ['completed', 'failed', 'busy', 'no_answer', 'missed'].includes(callLog.call_status);
@@ -1146,9 +1151,9 @@ export class CallerDeskService {
       const legAPicked = Boolean(payload.LegA_Picked_time && String(payload.LegA_Picked_time).length > 5);
 
       if ((hadConversation || legAPicked || hangupCauseAgentAnswer || callStatus === 'missed' || callStatus === 'answered' || callStatus === 'completed') && leadId && agentId) {
-        if (this.io) {
+        if (this.io && typeof this.io === 'object' && 'emit' in this.io) {
           console.log(`📡 [CallerDeskService] Emitting call-completed: lead=${leadId}, status=${callStatus}`);
-          this.io.emit('call-completed', {
+          (this.io as { emit: (event: string, data: Record<string, unknown>) => void }).emit('call-completed', {
             leadId,
             agentId,
             organizationId,
@@ -1195,7 +1200,7 @@ export class CallerDeskService {
         // as they are part of the moved emission logic.
 
         if (existingCall.agent_id && !agentId) {
-          delete (callLogData as any).agent_id; // Don't nullify existing agent_id
+          delete (callLogData as Record<string, unknown>).agent_id; // Don't nullify existing agent_id
         }
 
         const { error: updateError } = await supabase
@@ -1235,7 +1240,7 @@ export class CallerDeskService {
         if (callType === 'outbound' && agentId && callStatus !== 'completed' && callStatus !== 'failed') {
           await supabase
             .from('users')
-            .update({ current_call_id: payload.call_id || (payload as any).CallSid })
+            .update({ current_call_id: payload.call_id || (payload as Record<string, unknown>).CallSid })
             .eq('id', agentId);
         }
       }

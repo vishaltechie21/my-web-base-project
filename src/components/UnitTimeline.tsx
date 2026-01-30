@@ -42,7 +42,7 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
             return String(h)
           }).join(', ')
         }
-      } catch (e) {
+      } catch {
         // Fall through to standard string processing
       }
     }
@@ -65,7 +65,9 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
         if (Array.isArray(parsed)) {
           return formatHoldBy(parsed)
         }
-      } catch (e) { /* ignore */ }
+      } catch {
+        // ignore parsing errors
+      }
       return match
     })
 

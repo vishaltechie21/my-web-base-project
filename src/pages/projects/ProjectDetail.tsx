@@ -10,7 +10,7 @@ import PlotDistributionIndicator from '../../components/PlotDistributionIndicato
 import Swal from 'sweetalert2'
 import UnitStatusPieChart from '../../components/UnitStatusPieChart'
 import * as XLSX from 'xlsx'
-import { PLOT_STATUS_COLORS, STATUS_COLOR_TOKENS, PLOT_BOX_SIZE_PX, STATUS_LABELS } from '../../constants/inventory'
+import { PLOT_STATUS_COLORS, STATUS_COLOR_TOKENS, STATUS_LABELS } from '../../constants/inventory'
 import { useInventoryFilters } from '../../hooks/useInventoryFilters'
 import { useQuotationHolds } from '../../hooks/useQuotationHolds'
 import { getPlotTooltipContent } from '../../utils/plotTooltips'
@@ -20,9 +20,7 @@ import {
   exportFilteredResults,
   downloadSampleTemplate,
   validateImportData,
-  executeImport,
-  parsePlotSize,
-  type ImportResult
+  executeImport
 } from '../../utils/inventoryImportExport'
 
 import UnitDistributionModal from '../../components/UnitDistributionModal'
@@ -30,7 +28,6 @@ import PlotBox from '../../components/projects/ProjectDetail/PlotBox'
 import BlockTabs from '../../components/projects/ProjectDetail/BlockTabs'
 import InventoryStatistics from '../../components/projects/ProjectDetail/InventoryStatistics'
 import InventoryListView from '../../components/projects/ProjectDetail/InventoryListView'
-import type { InventoryBlockSection } from '../../constants/inventory'
 
 export default function ProjectDetail() {
   const navigate = useNavigate()
@@ -70,7 +67,6 @@ export default function ProjectDetail() {
   const {
     inventoryFilterState,
     activeInventoryFiltersCount,
-    activeInventoryFilterLabels,
     activeInventoryFiltersLabel
   } = useInventoryFilters(inventoryFilters)
 
@@ -238,13 +234,13 @@ export default function ProjectDetail() {
             const parsed = JSON.parse(holdBy)
             if (Array.isArray(parsed)) {
               match = parsed.some(h => {
-                const name = typeof h === 'string' ? h : (h as any).name || ''
+                const name = typeof h === 'string' ? h : (typeof h === 'object' && h !== null && 'name' in h ? (h as { name: string }).name : '')
                 return inventoryFilterState.holdBy.includes(name)
               })
             } else {
               match = inventoryFilterState.holdBy.includes(holdBy)
             }
-          } catch (e) {
+          } catch {
             match = inventoryFilterState.holdBy.includes(holdBy)
           }
         } else {
@@ -269,22 +265,6 @@ export default function ProjectDetail() {
 
   const isBlockFilterLocked = inventoryFilterState.includeBlocks.length > 0
   const isBlockInteractionDisabled = isBlockFilterLocked || inventoryViewMode === 'list'
-
-  // Optimization: Memoize plot positions map for faster lookups
-  const plotsByPosition = useMemo(() => {
-    const map = new Map<string, Plot>()
-    filteredPlots.forEach(plot => {
-      map.set(`${plot.grid_row}-${plot.grid_col}`, plot)
-    })
-    return map
-  }, [filteredPlots])
-
-  // Optimized getPlotAtPosition using memoized map
-  const getPlotAtPositionOptimized = useMemo(() => {
-    return (gridRow: number, gridCol: number): Plot | null => {
-      return plotsByPosition.get(`${gridRow}-${gridCol}`) || null
-    }
-  }, [plotsByPosition])
 
   const fetchProject = useCallback(async () => {
     if (!id || !profile) return
@@ -503,7 +483,7 @@ export default function ProjectDetail() {
 
       try {
         // Show loading indicator
-        const loadingModal = Swal.fire({
+        Swal.fire({
           title: 'Processing File...',
           text: 'Please wait while we parse and validate your file.',
           allowOutsideClick: false,
@@ -643,7 +623,7 @@ export default function ProjectDetail() {
 
     document.body.appendChild(fileInput)
     fileInput.click()
-  }, [project, profile, fetchProject, handleDownloadSampleTemplate])
+  }, [project, profile, fetchProject, handleDownloadSampleTemplate, navigate])
 
 
 
@@ -801,9 +781,7 @@ export default function ProjectDetail() {
     return { rows, cols, total }
   }, [activeBlock, project])
 
-  const gridRows = baseGridDimensions.rows
   const gridCols = baseGridDimensions.cols
-  const totalBoxes = baseGridDimensions.total
 
   const pieChartSegments = useMemo(() => {
     const primarySegments = (['empty', 'available', 'sold', 'hold', 'strong_hold', 'registry', 'resell'] as const).map((status) => ({

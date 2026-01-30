@@ -2,24 +2,16 @@ import type { TimelineEventType, TimelineEventSubtype } from '../types/timeline'
 import { useProfile } from '../hooks/useProfile'
 
 interface QuickActionsProps {
-  leadId: string
   onActionClick: (action: TimelineEventType, subtype?: TimelineEventSubtype) => void
   className?: string
 }
 
-export default function QuickActions({ leadId: _leadId, onActionClick, className = '' }: QuickActionsProps) {
+export default function QuickActions({ onActionClick, className = '' }: QuickActionsProps) {
   const { data: profile } = useProfile()
 
   // Check if user can reassign leads (not agents)
   const canReassignLead = profile?.role !== 'agent'
 
-  interface QuickActionItem {
-    type: TimelineEventType
-    subtype: TimelineEventSubtype
-    icon: string
-    label: string
-    color: string
-  }
 
   return (
     <div className={`bg-white rounded-lg ${className}`}>

@@ -53,11 +53,12 @@ export class EmailController {
         }
       });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Failed to send email';
       console.error('❌ Error in sendEmail:', error);
       res.status(500).json({
         success: false,
-        error: error.message || 'Failed to send email'
+        error: errorMessage
       });
     }
   }
@@ -109,11 +110,12 @@ export class EmailController {
         }
       });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Failed to send template email';
       console.error('❌ Error in sendTemplateEmail:', error);
       res.status(500).json({
         success: false,
-        error: error.message || 'Failed to send template email'
+        error: errorMessage
       });
     }
   }
@@ -137,7 +139,7 @@ export class EmailController {
         }
       });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error in getStatus:', error);
       res.status(500).json({
         success: false,
@@ -163,7 +165,7 @@ export class EmailController {
         }
       });
 
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Error in testConnection:', error);
       res.status(500).json({
         success: false,

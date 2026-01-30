@@ -43,7 +43,7 @@ function useDebounce<T>(value: T, delay: number): T {
 
 export default function Tasks() {
   const { data: profile } = useProfile()
-  const { hasPermission } = usePermissions()
+  usePermissions()
   const [loading, setLoading] = useState(true)
   const [tasks, setTasks] = useState<HrmsTask[]>([])
   const [employees, setEmployees] = useState<TaskAssignableUser[]>([])

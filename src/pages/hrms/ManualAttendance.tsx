@@ -74,7 +74,7 @@ export default function ManualAttendance() {
     }
 
     void loadEmployees()
-  }, [profile])
+  }, [profile, isHr, form.employee_id])
 
   // Check if attendance already exists for the selected employee and date
   useEffect(() => {

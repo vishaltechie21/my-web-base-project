@@ -10,7 +10,6 @@ import Loader from '../../components/Loader'
 
 export default function HrmsProfileSettings() {
   const { data: profile, loading: profileLoading } = useProfile()
-  const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'preferences'>('profile')
   const [profileImage, setProfileImage] = useState<string | null>(null)
@@ -396,7 +395,7 @@ export default function HrmsProfileSettings() {
     }
   }
 
-  if (profileLoading || loading) {
+  if (profileLoading) {
     return <Loader />
   }
 

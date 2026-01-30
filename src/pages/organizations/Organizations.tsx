@@ -1,13 +1,12 @@
-import React, { useEffect, useMemo, useState } from 'react'
+import React, { useEffect, useMemo, useState, useCallback } from 'react'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { supabase } from '../../../supabase/lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import type { CrmUserProfile, OrganizationPermission, CRMFeature } from '../../types/user'
 import { PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
 import { FEATURE_DESCRIPTIONS } from '../../utils/features'
-import { sendUserCreationNotification, sendUserApprovalNotification, sendOrganizationWelcomeNotification } from '../../utils/notifications'
+import { sendUserCreationNotification } from '../../utils/notifications'
 
-import { DefaultRulesService } from '../../services/defaultRulesService'
 import { UserService } from '../../services/userService'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
 import { hasPermission } from '../../utils/permissions'
@@ -55,17 +54,6 @@ export default function Organizations() {
   const [selectedOrganizationForFeatures, setSelectedOrganizationForFeatures] = useState<string | null>(null)
   const [selectedOrganizationForStatus, setSelectedOrganizationForStatus] = useState<string | null>(null)
   const [editingOrganization, setEditingOrganization] = useState<CrmUserProfile | null>(null)
-  const [statusUpdatingOrgId, setStatusUpdatingOrgId] = useState<string | null>(null)
-
-  // Derived counts with case-insensitive status matching
-  const activeOrganizationsCount = useMemo(
-    () => organizations.filter(org => (org.status ?? '').toLowerCase() === 'active').length,
-    [organizations]
-  )
-  const suspendedOrganizationsCount = useMemo(
-    () => organizations.filter(org => (org.status ?? '').toLowerCase() === 'suspended').length,
-    [organizations]
-  )
 
   useEffect(() => {
     const active = showEditModal || editingOrganization !== null
@@ -89,7 +77,7 @@ export default function Organizations() {
   }, [showEditModal, editingOrganization])
 
   // Fetch organizations data
-  const fetchOrganizations = async () => {
+  const fetchOrganizations = useCallback(async () => {
     if (!me || me.role !== 'administrator') return
 
     setFetching(true)
@@ -175,11 +163,11 @@ export default function Organizations() {
     } finally {
       setFetching(false)
     }
-  }
+  }, [me])
 
   useEffect(() => {
-    fetchOrganizations()
-  }, [me])
+    void fetchOrganizations()
+  }, [fetchOrganizations])
 
   // Create Manager - Using Backend API (secure password hashing on backend)
   const handleCreateManager = async (
@@ -299,74 +287,7 @@ export default function Organizations() {
     }
   }
 
-  // Create Organization - Using Backend API (secure password hashing on backend)
-  const handleCreateOrganization = async (orgData: { name: string; email: string; password: string; profileImage?: string | null }) => {
-    try {
-      // Use backend API - password hashing happens on backend
-      const result = await UserService.createOrganization({
-        name: orgData.name,
-        email: orgData.email,
-        password: orgData.password,
-        profileImage: orgData.profileImage ?? undefined
-      })
 
-      if (!result.success || !result.organization) {
-        throw new Error(result.error || 'Failed to create organization')
-      }
-
-      const insertedOrg = result.organization
-
-      // Send welcome email to the new organization
-      if (insertedOrg && me) {
-        try {
-          await sendOrganizationWelcomeNotification({
-            organizationId: insertedOrg.id,
-            organizationName: orgData.name,
-            organizationEmail: orgData.email,
-            createdByUserId: me.id,
-            createdByUserName: me.name
-          })
-        } catch (notificationError) {
-          console.error('❌ Welcome email failed but organization creation succeeded:', notificationError)
-          // Don't throw - organization creation was successful
-        }
-      }
-
-      // Initialize default assignment rules for the new organization
-      try {
-        await DefaultRulesService.initializeDefaultRules(insertedOrg.id)
-        console.log(`✅ Default rules initialized for organization: ${orgData.name}`)
-      } catch (rulesError) {
-        console.error('❌ Default rules initialization failed but organization creation succeeded:', rulesError)
-        // Don't throw - organization creation was successful
-      }
-
-      // Success message (show temp password if auto-generated)
-      const successMessage = result.tempPassword
-        ? `Organization "${orgData.name}" created! Temporary password: ${result.tempPassword}`
-        : `Organization "${orgData.name}" has been created successfully and welcome email sent.`
-
-      await Swal.fire({
-        title: 'Success!',
-        text: successMessage,
-        icon: 'success',
-        confirmButtonText: 'OK'
-      })
-
-      // Refresh the organizations list
-      await fetchOrganizations()
-
-    } catch (error) {
-      console.error('Error creating organization:', error)
-      const errorMessage = error instanceof Error ? error.message : 'Failed to create organization'
-      await Swal.fire({
-        title: 'Error',
-        text: errorMessage,
-        icon: 'error',
-        confirmButtonText: 'OK'
-      })
-    }
-  }
 
   // Create Agent - Using Backend API (secure password hashing on backend)
   const handleCreateUser = async (
@@ -462,152 +383,6 @@ export default function Organizations() {
       await Swal.fire({
         title: 'Error!',
         text: e instanceof Error ? e.message : 'Failed to create agent',
-        icon: 'error',
-        confirmButtonText: 'OK'
-      })
-    }
-  }
-
-  // Delete Manager
-  const handleDeleteManager = async (managerId: string, managerName: string) => {
-    const result = await Swal.fire({
-      title: '⚠️ DELETE WARNING ⚠️',
-      html: `
-        <div style="text-align: left;">
-          <p><strong>Are you sure you want to DELETE "${managerName}"?</strong></p>
-          <br>
-          <p>This will <strong>PERMANENTLY remove:</strong></p>
-          <ul style="margin-left: 20px;">
-            <li>Manager agent</li>
-            <li>ALL Agents under this Manager</li>
-            <li>ALL Leads from this Manager</li>
-          </ul>
-          <br>
-          <p class="text-error font-bold">This action CANNOT be undone!</p>
-        </div>
-      `,
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: 'var(--color-error)',
-      cancelButtonColor: 'var(--color-gray-500)',
-      confirmButtonText: 'Yes, DELETE it!',
-      cancelButtonText: 'Cancel',
-      reverseButtons: true,
-      focusCancel: true
-    })
-
-    if (!result.isConfirmed) return
-
-    try {
-      // Show loading
-      Swal.fire({
-        title: 'Deleting...',
-        text: 'Please wait while we delete the manager and all associated data.',
-        allowOutsideClick: false,
-        didOpen: () => {
-          Swal.showLoading()
-        }
-      })
-
-      // 1. Delete all agents under this manager
-      const { error: usersError } = await supabase
-        .from('users')
-        .delete()
-        .eq('parent_id', managerId)
-
-      if (usersError) throw new Error(`Failed to delete agents: ${usersError.message}`)
-
-      // 2. Delete the manager
-      const { error: managerError } = await supabase
-        .from('users')
-        .delete()
-        .eq('id', managerId)
-
-      if (managerError) throw new Error(`Failed to delete manager: ${managerError.message}`)
-
-      // Success message
-      await Swal.fire({
-        title: 'Success!',
-        text: `Manager "${managerName}" and all associated data have been deleted.`,
-        icon: 'success',
-        timer: 2000,
-        showConfirmButton: false
-      })
-
-      // Refresh the data
-      window.location.reload()
-    } catch (e) {
-      await Swal.fire({
-        title: 'Error!',
-        text: e instanceof Error ? e.message : 'Failed to delete manager',
-        icon: 'error',
-        confirmButtonText: 'OK'
-      })
-    }
-  }
-
-  // Delete Agent
-  const handleDeleteAgent = async (agentId: string, agentName: string) => {
-    const result = await Swal.fire({
-      title: '⚠️ DELETE WARNING ⚠️',
-      html: `
-        <div style="text-align: left;">
-          <p><strong>Are you sure you want to DELETE "${agentName}"?</strong></p>
-          <br>
-          <p>This will <strong>PERMANENTLY remove:</strong></p>
-          <ul style="margin-left: 20px;">
-            <li>Agent account</li>
-            <li>ALL Leads from this agent</li>
-          </ul>
-          <br>
-          <p class="text-error font-bold">This action CANNOT be undone!</p>
-        </div>
-      `,
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: 'var(--color-error)',
-      cancelButtonColor: 'var(--color-gray-500)',
-      confirmButtonText: 'Yes, DELETE it!',
-      cancelButtonText: 'Cancel',
-      reverseButtons: true,
-      focusCancel: true
-    })
-
-    if (!result.isConfirmed) return
-
-    try {
-      // Show loading
-      Swal.fire({
-        title: 'Deleting...',
-        text: 'Please wait while we delete the agent and all associated data.',
-        allowOutsideClick: false,
-        didOpen: () => {
-          Swal.showLoading()
-        }
-      })
-
-      const { error } = await supabase
-        .from('users')
-        .delete()
-        .eq('id', agentId)
-
-      if (error) throw error
-
-      // Success message
-      await Swal.fire({
-        title: 'Success!',
-        text: `Agent "${agentName}" and all associated data have been deleted.`,
-        icon: 'success',
-        timer: 2000,
-        showConfirmButton: false
-      })
-
-      // Refresh the data
-      window.location.reload()
-    } catch (e) {
-      await Swal.fire({
-        title: 'Error!',
-        text: e instanceof Error ? e.message : 'Failed to delete agent',
         icon: 'error',
         confirmButtonText: 'OK'
       })
@@ -719,99 +494,7 @@ export default function Organizations() {
     }
   }
 
-  const handleToggleStatus = async (organizationId: string, currentStatus: string) => {
-    // Prevent multiple concurrent toggles for the same organization
-    if (statusUpdatingOrgId === organizationId) {
-      return
-    }
 
-    const newStatus = currentStatus === 'active' ? 'suspended' : 'active'
-    const organization = organizations.find(org => org.id === organizationId)
-
-    const result = await Swal.fire({
-      title: 'Change Status',
-      html: `
-        <div style="text-align: left;">
-          <p>Are you sure you want to <strong>${newStatus}</strong> "${organization?.name}"?</p>
-          <br>
-          <p>This will ${newStatus === 'suspended' ? 'prevent' : 'allow'} the Organization from:</p>
-          <ul style="margin-left: 20px;">
-            <li>Accessing the system</li>
-            <li>Managing their organization</li>
-            <li>Viewing leads and data</li>
-          </ul>
-        </div>
-      `,
-      icon: 'question',
-      showCancelButton: true,
-      confirmButtonColor: newStatus === 'suspended' ? 'var(--color-error)' : 'var(--color-success)',
-      cancelButtonColor: 'var(--color-gray-500)',
-      confirmButtonText: `Yes, ${newStatus} it!`,
-      cancelButtonText: 'Cancel',
-      reverseButtons: true,
-      focusCancel: true
-    })
-
-    if (!result.isConfirmed) return
-
-    setStatusUpdatingOrgId(organizationId)
-
-    try {
-      const { error } = await supabase
-        .from('users')
-        .update({ status: newStatus })
-        .eq('id', organizationId)
-
-      if (error) throw error
-
-      // Send notification for status change
-      if (organization && me) {
-        try {
-          await sendUserApprovalNotification({
-            userId: organizationId,
-            userName: organization.name,
-            userEmail: organization.email,
-            userRole: 'organization',
-            organizationId: organizationId,
-            organizationName: organization.name,
-            approvedByUserId: me.id,
-            approvedByUserName: me.name,
-            previousStatus: currentStatus,
-            newStatus: newStatus
-          })
-        } catch (notificationError) {
-          console.error('❌ Notification failed but status change succeeded:', notificationError)
-          // Don't throw - status change was successful
-        }
-      }
-
-      // Update local state
-      setOrganizations(prev =>
-        prev.map(org =>
-          org.id === organizationId
-            ? { ...org, status: newStatus as 'active' | 'suspended' }
-            : org
-        )
-      )
-
-      await Swal.fire({
-        title: 'Success!',
-        text: `Organization "${organization?.name}" has been ${newStatus}.`,
-        icon: 'success',
-        timer: 2000,
-        showConfirmButton: false
-      })
-    } catch (e) {
-      await Swal.fire({
-        title: 'Error!',
-        text: e instanceof Error ? e.message : 'Failed to update status',
-        icon: 'error',
-        confirmButtonText: 'OK'
-      })
-    } finally {
-      setStatusUpdatingOrgId(prev => (prev === organizationId ? null : prev))
-    }
-  }
 
   const handleEditOrganization = (organization: CrmUserProfile) => {
     setEditingOrganization(organization)
@@ -868,115 +551,7 @@ export default function Organizations() {
     }
   }
 
-  const handleDeleteOrganization = async (organizationId: string, organizationName: string) => {
-    const result = await Swal.fire({
-      title: '⚠️ PERMANENT DELETE WARNING ⚠️',
-      html: `
-        <div style="text-align: left;">
-          <p><strong>Are you sure you want to DELETE the entire "${organizationName}" organization?</strong></p>
-          <br>
-          <p>This will <strong>PERMANENTLY remove:</strong></p>
-          <ul style="margin-left: 20px;">
-            <li>Organization user</li>
-            <li>ALL Managers</li>
-            <li>ALL Agents</li>
-            <li>ALL Leads from this organization</li>
-            <li>ALL Ad Accounts</li>
-            <li>ALL Sync Logs</li>
-          </ul>
-          <br>
-          <p class="text-error font-bold">This action CANNOT be undone!</p>
-        </div>
-      `,
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonColor: 'var(--color-error)',
-      cancelButtonColor: 'var(--color-gray-500)',
-      confirmButtonText: 'Yes, DELETE it!',
-      cancelButtonText: 'Cancel',
-      reverseButtons: true,
-      focusCancel: true
-    })
 
-    if (!result.isConfirmed) return
-
-    try {
-      // Show loading
-      Swal.fire({
-        title: 'Deleting...',
-        text: 'Please wait while we delete the organization and all associated data.',
-        allowOutsideClick: false,
-        didOpen: () => {
-          Swal.showLoading()
-        }
-      })
-
-      // 1. Delete all leads from this organization
-      const { error: leadsError } = await supabase
-        .from('leads')
-        .delete()
-        .eq('ad_platform', 'any')
-
-      if (leadsError) console.warn('Warning: Some leads may not be deleted:', leadsError)
-
-      // 2. Delete ad accounts and sync logs
-      const { data: adAccounts } = await supabase
-        .from('ad_accounts')
-        .select('id')
-        .eq('user_id', organizationId)
-
-      if (adAccounts && adAccounts.length > 0) {
-        const adAccountIds = adAccounts.map(acc => acc.id)
-
-        // Delete sync logs first (foreign key constraint)
-        await supabase
-          .from('ad_sync_logs')
-          .delete()
-          .in('ad_account_id', adAccountIds)
-
-        // Delete ad accounts
-        await supabase
-          .from('ad_accounts')
-          .delete()
-          .in('id', adAccountIds)
-      }
-
-      // 3. Delete all agents under this organization
-      const { error: usersError } = await supabase
-        .from('users')
-        .delete()
-        .or(`parent_id.eq.${organizationId},organization_id.eq.${organizationId}`)
-
-      if (usersError) throw new Error(`Failed to delete organization agents: ${usersError.message}`)
-
-      // 4. Finally delete the Organization (organization owner)
-      const { error: organizationError } = await supabase
-        .from('users')
-        .delete()
-        .eq('id', organizationId)
-
-      if (organizationError) throw new Error(`Failed to delete Organization: ${organizationError.message}`)
-
-      // 5. Update local state
-      setOrganizations(prev => prev.filter(org => org.id !== organizationId))
-
-      await Swal.fire({
-        title: 'Success!',
-        text: `Organization "${organizationName}" has been PERMANENTLY DELETED!`,
-        icon: 'success',
-        timer: 2000,
-        showConfirmButton: false
-      })
-
-    } catch (e) {
-      await Swal.fire({
-        title: 'Error!',
-        text: e instanceof Error ? e.message : 'Failed to delete organization',
-        icon: 'error',
-        confirmButtonText: 'OK'
-      })
-    }
-  }
 
   const empty = useMemo(() => !fetching && !error && organizations.length === 0, [fetching, error, organizations.length])
 
@@ -1056,22 +631,10 @@ export default function Organizations() {
               userCountBySub={userCountBySub}
               leadsCount={leadsCountByOrg[org.id] ?? 0}
               attemptNavigation={attemptNavigation}
-              statusUpdatingOrgId={statusUpdatingOrgId}
-              onCreateManager={() => {
-                setShowCreateManagerModal(true)
-              }}
-              onCreateUser={(manager) => {
-                setSelectedManager(manager)
-                setShowCreateAgentModal(true)
-              }}
-              onDeleteManager={handleDeleteManager}
-              onDeleteAgent={handleDeleteAgent}
               onViewDetails={() => {
                 void attemptNavigation(`/organizations/${org.id}`)
               }}
               onEditOrganization={() => handleEditOrganization(org)}
-              onToggleStatus={() => handleToggleStatus(org.id, org.status)}
-              onDeleteOrganization={() => handleDeleteOrganization(org.id, org.name)}
               onManagePermissions={() => {
                 setSelectedOrganization(org.id)
                 setShowPermissionModal(true)
@@ -1183,11 +746,8 @@ function OrganizationBox({
   userCountBySub,
   leadsCount,
   attemptNavigation,
-  statusUpdatingOrgId,
   onViewDetails,
   onEditOrganization,
-  onToggleStatus,
-  onDeleteOrganization,
   onManagePermissions,
   onManageFeatures,
   onManageStatuses
@@ -1197,15 +757,8 @@ function OrganizationBox({
   userCountBySub: Record<string, number>
   leadsCount: number
   attemptNavigation: (path: string) => Promise<boolean>
-  statusUpdatingOrgId: string | null
-  onCreateManager: () => void
-  onCreateUser: (manager: CrmUserProfile) => void
-  onDeleteManager: (id: string, name: string) => void
-  onDeleteAgent: (id: string, name: string) => void
   onViewDetails: () => void
   onEditOrganization: () => void
-  onToggleStatus: () => void
-  onDeleteOrganization: () => void
   onManagePermissions: () => void
   onManageFeatures: () => void
   onManageStatuses: () => void

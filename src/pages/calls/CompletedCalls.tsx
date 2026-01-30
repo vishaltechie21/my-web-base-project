@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
@@ -41,18 +41,12 @@ interface CallFilters {
   searchTerm: string;
 }
 
-interface Agent {
-  id: string;
-  name: string;
-  phone: string;
-}
 
 export default function CompletedCalls() {
   const { data: user, loading: profileLoading } = useProfile();
   const { isAuthenticated, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const [callLogs, setCallLogs] = useState<CallLog[]>([]);
-  const [availableAgents, setAvailableAgents] = useState<Agent[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -91,43 +85,13 @@ export default function CompletedCalls() {
   // Zoho-style filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false);
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null);
-  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false);
+  const [isFilterCollapsed] = useState(false);
   const [isFilterHovered, setIsFilterHovered] = useState(false);
 
   // Use view-specific entity type for filter storage
   const entityTypeForFilters = 'calls-completed';
 
-  useEffect(() => {
-    if (authLoading || profileLoading) return;
-
-    if (!isAuthenticated) {
-      navigate('/login');
-      return;
-    }
-
-    if (user?.organization_token || user?.organization_token_inherited) {
-      loadCompletedCalls();
-    } else {
-      setError('Organization token not found');
-      setLoading(false);
-    }
-  }, [user, isAuthenticated, authLoading, profileLoading, navigate]);
-
-  // Load agents when component mounts
-  useEffect(() => {
-    if (user?.organization_id || user?.id) {
-      loadAgents();
-    }
-  }, [user?.organization_id, user?.id]);
-
-  // Reload data whenever filters change
-  useEffect(() => {
-    if ((user?.organization_token || user?.organization_token_inherited) && isAuthenticated && !loading) {
-      loadCompletedCalls();
-    }
-  }, [filters, callLimit, currentPage, user?.organization_token, user?.organization_token_inherited, isAuthenticated, zohoFilters]);
-
-  const loadAgents = async () => {
+  const loadAgents = useCallback(async () => {
     try {
       // Get unique agent IDs from call_logs - ONLY agents who have completed/answered calls
       // This ensures filter shows only agents relevant to completed calls page
@@ -149,12 +113,11 @@ export default function CompletedCalls() {
       ) as string[];
 
       if (uniqueAgentIds.length === 0) {
-        setAvailableAgents([]);
         return;
       }
 
       // Fetch agent details for agents who have calls
-      const { data: agentsData, error: agentsError } = await supabase
+      const { error: agentsError } = await supabase
         .from('users')
         .select('id, name, phone')
         .in('id', uniqueAgentIds)
@@ -163,15 +126,13 @@ export default function CompletedCalls() {
 
       if (agentsError) {
         console.error('Error loading agents:', agentsError);
-      } else {
-        setAvailableAgents(agentsData || []);
       }
     } catch (err) {
       console.error('Error loading agents:', err);
     }
-  };
+  }, [user]);
 
-  const loadCompletedCalls = async () => {
+  const loadCompletedCalls = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -292,7 +253,39 @@ export default function CompletedCalls() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user, filters, callLimit, currentPage, zohoFilters]);
+
+  useEffect(() => {
+    if (authLoading || profileLoading) return;
+
+    if (!isAuthenticated) {
+      navigate('/login');
+      return;
+    }
+
+    if (user?.organization_token || user?.organization_token_inherited) {
+      loadCompletedCalls();
+    } else {
+      setError('Organization token not found');
+      setLoading(false);
+    }
+  }, [user, isAuthenticated, authLoading, profileLoading, navigate, loadCompletedCalls]);
+
+  // Load agents when component mounts
+  useEffect(() => {
+    if (user?.organization_id || user?.id) {
+      loadAgents();
+    }
+  }, [user?.organization_id, user?.id, loadAgents]);
+
+  // Reload data whenever filters change
+  useEffect(() => {
+    if ((user?.organization_token || user?.organization_token_inherited) && isAuthenticated) {
+      loadCompletedCalls();
+    }
+  }, [filters, callLimit, currentPage, user?.organization_token, user?.organization_token_inherited, isAuthenticated, zohoFilters, loadCompletedCalls]);
+
+
 
   const formatDuration = (seconds: number | null): string => {
     if (!seconds || seconds === 0) return '0s';
@@ -302,13 +295,6 @@ export default function CompletedCalls() {
   };
 
   // Filter and pagination handlers
-  const handleFilterChange = (key: keyof CallFilters, value: CallFilters[keyof CallFilters]) => {
-    setFilters(prev => ({
-      ...prev,
-      [key]: value
-    }));
-    setCurrentPage(1);
-  };
 
   const resetFilters = () => {
     setFilters({

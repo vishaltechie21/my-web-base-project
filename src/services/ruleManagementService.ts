@@ -1,5 +1,6 @@
 import { supabase } from '../../supabase/lib/supabase';
-import type { AssignmentMethod, AssignmentRule } from '../types/assignment';
+import type { AssignmentMethod, AssignmentRule, AssignmentLead, ManagerAgentPerformance } from '../types/assignment';
+import type { CrmUserProfile } from '../types/user';
 import { ProjectAgentService } from './projectAgentService';
 
 export class RuleManagementService {
@@ -44,7 +45,7 @@ export class RuleManagementService {
     agentIds: string[],
     assignmentMethod: AssignmentMethod = 'round_robin',
     projectId?: string | null
-  ): Promise<any> {
+  ): Promise<AssignmentRule> {
     try {
       // Create the rule
       const { data: newRule, error: ruleError } = await supabase
@@ -235,7 +236,7 @@ export class RuleManagementService {
   }
 
   // Get available agents for an organization
-  static async getAvailableAgents(organizationId: string): Promise<any[]> {
+  static async getAvailableAgents(organizationId: string): Promise<Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'status' | 'parent_id'>[]> {
     try {
       const { data, error } = await supabase
         .from('users')
@@ -249,7 +250,7 @@ export class RuleManagementService {
         return [];
       }
 
-      return data || [];
+      return (data || []) as Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'status' | 'parent_id'>[];
     } catch (error) {
       console.error('Error in getAvailableAgents:', error);
       return [];
@@ -257,7 +258,7 @@ export class RuleManagementService {
   }
 
   // Get agents not in a specific rule
-  static async getAvailableAgentsForRule(organizationId: string, ruleId: string): Promise<any[]> {
+  static async getAvailableAgentsForRule(organizationId: string, ruleId: string): Promise<Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'status' | 'parent_id'>[]> {
     try {
       // Get all agents
       const allAgents = await this.getAvailableAgents(organizationId);
@@ -279,7 +280,7 @@ export class RuleManagementService {
   }
 
   // Get rule by ID
-  static async getRuleById(ruleId: string): Promise<any> {
+  static async getRuleById(ruleId: string): Promise<AssignmentRule | null> {
     try {
       const { data, error } = await supabase
         .from('assignment_rules')
@@ -301,7 +302,7 @@ export class RuleManagementService {
         return null;
       }
 
-      return data;
+      return data as AssignmentRule;
     } catch (error) {
       console.error('Error in getRuleById:', error);
       return null;
@@ -333,7 +334,7 @@ export class RuleManagementService {
   }
 
   // Get managers for an organization
-  static async getManagers(organizationId: string): Promise<any[]> {
+  static async getManagers(organizationId: string): Promise<Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'status'>[]> {
     try {
       const { data, error } = await supabase
         .from('users')
@@ -347,7 +348,7 @@ export class RuleManagementService {
         return [];
       }
 
-      return data || [];
+      return (data || []) as Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'status'>[];
     } catch (error) {
       console.error('Error in getManagers:', error);
       return [];
@@ -355,7 +356,7 @@ export class RuleManagementService {
   }
 
   // Get agents under a specific manager
-  static async getAgentsUnderManager(managerId: string): Promise<any[]> {
+  static async getAgentsUnderManager(managerId: string): Promise<Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'status' | 'parent_id'>[]> {
     try {
       const { data, error } = await supabase
         .from('users')
@@ -369,7 +370,7 @@ export class RuleManagementService {
         return [];
       }
 
-      return data || [];
+      return (data || []) as Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'status' | 'parent_id'>[];
     } catch (error) {
       console.error('Error in getAgentsUnderManager:', error);
       return [];
@@ -377,7 +378,7 @@ export class RuleManagementService {
   }
 
   // Get managers with their agent counts
-  static async getManagersWithAgentCounts(organizationId: string): Promise<any[]> {
+  static async getManagersWithAgentCounts(organizationId: string): Promise<(Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'status'> & { agentCount: number, agents: Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'status' | 'parent_id'>[] })[]> {
     try {
       const managers = await this.getManagers(organizationId);
 
@@ -400,7 +401,7 @@ export class RuleManagementService {
   }
 
   // Get available individual agents (excluding those under selected managers)
-  static async getAvailableIndividualAgents(organizationId: string, selectedManagers: string[]): Promise<any[]> {
+  static async getAvailableIndividualAgents(organizationId: string, selectedManagers: string[]): Promise<Pick<CrmUserProfile, 'id' | 'name' | 'email' | 'role' | 'status' | 'parent_id'>[]> {
     try {
       // Get all agents in the organization
       const allAgents = await this.getAvailableAgents(organizationId);
@@ -458,7 +459,7 @@ export class RuleManagementService {
     selectedIndividualAgents: string[],
     assignmentMethod: AssignmentMethod = 'round_robin',
     projectId?: string | null
-  ): Promise<any> {
+  ): Promise<AssignmentRule> {
     try {
       // Expand manager selections to agent IDs
       const finalAgentIds = await this.expandManagerSelections(
@@ -498,7 +499,7 @@ export class RuleManagementService {
   }
 
   // Get leads assigned to manager's agents
-  static async getLeadsForManager(managerId: string): Promise<any[]> {
+  static async getLeadsForManager(managerId: string): Promise<AssignmentLead[]> {
     try {
       const agentIds = await this.getManagerAgents(managerId);
 
@@ -516,7 +517,7 @@ export class RuleManagementService {
         return [];
       }
 
-      return data || [];
+      return (data || []) as AssignmentLead[];
     } catch (error) {
       console.error('Error in getLeadsForManager:', error);
       return [];
@@ -550,7 +551,7 @@ export class RuleManagementService {
   }
 
   // Get manager's agent performance summary
-  static async getManagerAgentPerformance(managerId: string): Promise<any> {
+  static async getManagerAgentPerformance(managerId: string): Promise<ManagerAgentPerformance> {
     try {
       const agentIds = await this.getManagerAgents(managerId);
 
@@ -559,7 +560,8 @@ export class RuleManagementService {
           totalAgents: 0,
           totalLeads: 0,
           activeLeads: 0,
-          convertedLeads: 0
+          convertedLeads: 0,
+          conversionRate: '0.0'
         };
       }
 
@@ -575,7 +577,8 @@ export class RuleManagementService {
           totalAgents: agentIds.length,
           totalLeads: 0,
           activeLeads: 0,
-          convertedLeads: 0
+          convertedLeads: 0,
+          conversionRate: '0.0'
         };
       }
 
