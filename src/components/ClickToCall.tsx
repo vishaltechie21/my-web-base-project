@@ -246,6 +246,12 @@ export default function ClickToCall({
   };
 
   const handleCall = async (platform: 'tata_tele' | 'callerdesk' | 'ai_agent') => {
+    // Define status variables for popup logic
+    const normalizedStatus = (currentStatus || '').trim().toLowerCase();
+    const isUncontacted = normalizedStatus === 'not contacted' || normalizedStatus === 'new' || normalizedStatus === '';
+    const isAttempted = normalizedStatus === 'attempted to contact';
+    const nextStatus = isUncontacted ? 'Attempted to Contact' : (isAttempted ? 'Contacted' : 'Follow Up');
+
     setShowMenu(false);
 
     if (!user) {
