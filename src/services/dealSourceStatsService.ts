@@ -1,8 +1,10 @@
 import { supabase } from '../../supabase/lib/supabase'
 
-// Helper to derive the query builder type without importing private types
-const _queryBuilderTypeHelper = supabase.from('leads').select('id', { count: 'exact', head: true })
-type SupabaseQueryBuilder = typeof _queryBuilderTypeHelper
+/** Query builder shape that supports .or() and .not() for non-website filters */
+interface QueryWithOrNot {
+  or(filter: string): QueryWithOrNot
+  not(column: string, operator: string, value: string): QueryWithOrNot
+}
 
 export interface DealSourceStats {
   source: string
@@ -77,20 +79,12 @@ export class DealSourceStatsService {
       const { count: totalCount } = await totalQuery
       const total = totalCount || 0
 
-      // Helper to add non-website filters to a query
+      // Helper to add non-website filters to a query (exclude Website deals to avoid double counting)
       // Exclude deals that have ad_platform = 'website' OR lead_source containing 'Website'
-      const addNonWebsiteFilters = (query: SupabaseQueryBuilder) => {
+      const addNonWebsiteFilters = <T extends QueryWithOrNot>(query: T): T => {
         return query
-      // Build queries that exclude Website deals to avoid double counting
-      // Website deals are counted separately (from ad_platform = 'website' OR lead_source containing 'Website')
-      // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      const buildNonWebsiteQuery = (baseQuery: any) => {
-        // Exclude deals that have ad_platform = 'website' OR lead_source containing 'Website'
-        // We need: (ad_platform != 'website' OR ad_platform IS NULL) AND lead_source NOT ILIKE '%website%'
-        // Use OR to include NULL ad_platform values, then exclude those with 'Website' in lead_source
-        return baseQuery
           .or('ad_platform.neq.website,ad_platform.is.null')
-          .not('lead_source', 'ilike', '%website%')
+          .not('lead_source', 'ilike', '%website%') as T
       }
 
       // Count queries for each source
@@ -287,13 +281,15 @@ export class DealSourceStatsService {
   /**
    * Debug function to show which deals fall into each category
    */
-  static debugDealCategorization(): void {
-  static debugDealCategorization(_organizationId?: string): void {
-    console.log('🔍 DEBUG: Deal Source Categorization Analysis')
+  static debugDealCategorization(organizationId?: string): void {
+    console.log('DEBUG: Deal Source Categorization Analysis')
+    if (organizationId) {
+      console.log('Organization filter:', organizationId)
+    }
     console.log('==========================================')
 
     // This would need to be called from the component to show actual data
-    console.log('📊 Categories and their matching criteria:')
+    console.log('Categories and their matching criteria:')
     console.log('• Website: ad_platform === "website"')
     console.log('• Google: lead_source contains "google" or "ads"')
     console.log('• Meta: lead_source contains "facebook" or "meta"')
@@ -302,7 +298,7 @@ export class DealSourceStatsService {
     console.log('• Tata Tale: lead_source contains "inbound" or "ivr"')
     console.log('• Other: All sources that don\'t match the above categories')
     console.log('')
-    console.log('📝 Common deal sources that fall into "Other":')
+    console.log('Common deal sources that fall into "Other":')
     console.log('• Advertisement')
     console.log('• Cold Call')
     console.log('• Employee Referral')

@@ -968,7 +968,6 @@ function LeaveCalendarTab({
   const [employees, setEmployees] = useState<CrmUserProfile[]>([])
   const [loadingEmployees, setLoadingEmployees] = useState(false)
   const [holidays, setHolidays] = useState<Holiday[]>([])
-  const [loadingHolidays, setLoadingHolidays] = useState(false)
   const [showHolidayModal, setShowHolidayModal] = useState(false)
   const [selectedHoliday, setSelectedHoliday] = useState<Holiday | null>(null)
   const [showHolidayForm, setShowHolidayForm] = useState(false)
@@ -1022,7 +1021,6 @@ function LeaveCalendarTab({
     const loadHolidays = async () => {
       if (!profile) return
 
-      setLoadingHolidays(true)
       try {
         const holidayService = new HolidayService(profile)
         const organizationId = profile.role === 'administrator' ? null : profile.organization_id || profile.id
@@ -1036,8 +1034,6 @@ function LeaveCalendarTab({
         }
       } catch (error) {
         console.error('Error loading holidays:', error)
-      } finally {
-        setLoadingHolidays(false)
       }
     }
 
@@ -1802,12 +1798,10 @@ function HolidayDetailsModal({
 // Holiday Form Modal Component
 function HolidayFormModal({
   holiday,
-  profile,
   onClose,
   onSave
 }: {
   holiday: Holiday | null
-  profile: CrmUserProfile | null | undefined
   onClose: () => void
   onSave: (data: CreateHolidayData) => Promise<void>
 }) {

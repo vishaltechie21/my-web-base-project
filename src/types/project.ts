@@ -41,6 +41,14 @@ export interface Block {
   updated_at: string
 }
 
+/** Minimal plot shape required for cleanupExpiredHolds (mutated in place). */
+export interface PlotHoldCleanupInput {
+  id: string
+  status: string
+  hold_by: string | string[] | null
+  hold_valid_till: string | null
+}
+
 // Plot interface matching database schema
 export interface Plot {
   id: string

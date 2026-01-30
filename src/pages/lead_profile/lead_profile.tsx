@@ -29,6 +29,7 @@ import { formatDate } from '../../utils/dateFormat'
 import UnitReleaseRequestModal from '../../components/UnitReleaseRequestModal'
 import { unitReleaseRequestService } from '../../services/unitReleaseRequestService'
 import { ProjectService } from '../../services/projectService'
+import type { PlotHoldCleanupInput } from '../../types/project'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
 import { validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_COMPANY_LENGTH, MAX_ADDRESS_LENGTH, MAX_GENERAL_TEXT_LENGTH, MAX_TITLE_LENGTH, sanitizeTitleInput } from '../../utils/inputSanitizers'
 
@@ -690,7 +691,7 @@ export default function LeadProfile() {
                     throw error
                 }
 
-                const plots = (data ?? []) as {
+                const plotsWithRelations = (data ?? []) as {
                     id: string;
                     plot_number: string;
                     status: string;
@@ -700,8 +701,9 @@ export default function LeadProfile() {
                     blocks: { name: string } | null | { name: string }[];
                 }[]
 
-                // Trigger lazy cleanup for these plots
-                const cleanupPromises = ProjectService.cleanupExpiredHolds(plots)
+                // Trigger lazy cleanup (only needs id, status, hold_by, hold_valid_till)
+                const plotsForCleanup = plotsWithRelations as PlotHoldCleanupInput[]
+                const cleanupPromises = ProjectService.cleanupExpiredHolds(plotsForCleanup)
                 if (cleanupPromises.length > 0) {
                     // Wait for updates to complete to ensure UI consistency
                     await Promise.all(cleanupPromises).catch(err => console.error('Error cleaning up expired holds:', err))
@@ -1225,8 +1227,10 @@ export default function LeadProfile() {
                     })
 
                     if (result.isConfirmed) {
-                        // Save changes
-                        await handleSaveLead()
+                        // Save changes using ref (avoids dependency on handleSaveLead in this effect)
+                        if (handleSaveLeadRef.current) {
+                            await handleSaveLeadRef.current()
+                        }
                         // Small delay to ensure state is updated, then trigger the button action
                         setTimeout(() => {
                             // Set bypass flag to allow the click through
@@ -1249,8 +1253,10 @@ export default function LeadProfile() {
                             }, 50)
                         }, 100)
                     } else if (result.isDenied) {
-                        // Discard changes
-                        handleCancelEdit()
+                        // Discard changes using ref (avoids dependency on handleCancelEdit in this effect)
+                        if (handleCancelEditRef.current) {
+                            handleCancelEditRef.current()
+                        }
                         // Small delay to ensure state is updated, then trigger the button action
                         setTimeout(() => {
                             // Set bypass flag to allow the click through
@@ -1362,7 +1368,7 @@ export default function LeadProfile() {
         return () => {
             document.removeEventListener('click', handleLinkClick, true)
         }
-    }, [isEditing, unsavedChanges, handleSaveLead, handleCancelEdit])
+    }, [isEditing, unsavedChanges])
 
     // Handle clicks outside individual editing fields
     useEffect(() => {
@@ -3045,4 +3051,4 @@ const handleDeleteLead = async () => {
         </div>
     )
 }
-
+}
