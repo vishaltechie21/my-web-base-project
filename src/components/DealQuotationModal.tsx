@@ -685,14 +685,25 @@ export default function DealQuotationModal({
 
       // Filter by status (available, hold by me, or linked to this lead)
       const isAvailable = unit.status === 'available'
-      const isHoldByMe = hasInventoryFeature && unit.status === 'hold' && unit.hold_by &&
-        (typeof unit.hold_by === 'string' && unit.hold_by.includes(profile?.name || '')) ||
-        (Array.isArray(unit.hold_by) && unit.hold_by.some((h: any) => h.name === profile?.name))
+      const isHoldByMe = hasInventoryFeature && unit.status === 'hold' && unit.hold_by && (() => {
+        if (typeof unit.hold_by === 'string') {
+          return unit.hold_by.includes(profile?.name || '')
+        }
+        if (Array.isArray(unit.hold_by) && unit.hold_by.length > 0) {
+          // Check if it's an array of HoldEntry objects
+          if (typeof unit.hold_by[0] === 'object' && unit.hold_by[0] !== null && 'name' in unit.hold_by[0]) {
+            return (unit.hold_by as unknown as HoldEntry[]).some((h: HoldEntry) => h.name === profile?.name)
+          }
+        }
+        return false
+      })()
 
       const isSelected = selectedUnitIds.has(unit.id)
       const isLinkedToLead = leadPlotIds.has(unit.id)
-      // Allow if: available OR held by me OR already selected OR linked to this lead
-      const isSelectable = isAvailable || isHoldByMe || isSelected || isLinkedToLead
+      const isLinkedToMyOtherLeads = unitsLinkedToUserLeads.has(unit.id)
+      const isAssignedToMe = leadAssignedTo === profile?.id
+      // Allow if: available OR held by me OR already selected OR linked to this lead OR (linked to my other leads and I'm assigned to current lead)
+      const isSelectable = isAvailable || isHoldByMe || isSelected || isLinkedToLead || (isLinkedToMyOtherLeads && isAssignedToMe)
 
       if (!isSelectable) return false
 
@@ -701,16 +712,16 @@ export default function DealQuotationModal({
         const term = searchTerm.toLowerCase()
         if (searchField === 'number') {
           return unit.plot_number.toLowerCase().includes(term)
-        } else if (searchField === 'size' && (unit as any).area_sqft) {
-          return String((unit as any).area_sqft).includes(term)
-        } else if (searchField === 'location' && (unit as any).facing) {
-          return (unit as any).facing.toLowerCase().includes(term)
+        } else if (searchField === 'size' && 'area_sqft' in unit) {
+          return String((unit as Plot & { area_sqft?: number }).area_sqft).includes(term)
+        } else if (searchField === 'location' && 'facing' in unit) {
+          return ((unit as Plot & { facing?: string }).facing || '').toLowerCase().includes(term)
         }
       }
 
       return true
     })
-  }, [projectDetails, selectedSectionId, searchTerm, searchField, selectedUnitIds, hasInventoryFeature, profile, leadPlotIds])
+  }, [projectDetails, selectedSectionId, searchTerm, searchField, selectedUnitIds, hasInventoryFeature, profile, leadPlotIds, unitsLinkedToUserLeads])
 
   // Derived state for selected units list
   const selectedUnits = useMemo(() => {
