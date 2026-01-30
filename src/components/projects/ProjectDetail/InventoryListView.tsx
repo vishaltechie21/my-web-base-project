@@ -79,7 +79,7 @@ const InventoryListView = memo(function InventoryListView({
     return map
   }, [plots])
 
-  const unassignedPlots = plotsByBlock.get('no-block') ?? []
+  const unassignedPlots = useMemo(() => plotsByBlock.get('no-block') ?? [], [plotsByBlock])
 
   const blockSections = useMemo<InventoryBlockSection[]>(() => {
     if (!canRenderUnifiedGrid) {
