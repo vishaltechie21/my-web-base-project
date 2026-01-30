@@ -408,6 +408,7 @@ export interface CreateOnboardingData {
   source?: OnboardingSource
   role?: 'agent' | 'manager' | 'other'
   profile_type?: ProfileType
+  is_probation?: boolean
 }
 
 export interface OnboardingDashboardStats {
@@ -563,3 +564,28 @@ export interface BiometricDeviceFormData {
   is_active: boolean
 }
 
+// Notices & Announcements
+export type NoticePriority = 'low' | 'medium' | 'high'
+
+export interface Notice {
+  id: string
+  organization_id: string
+  author_id: string
+  title: string
+  content: string
+  priority: NoticePriority
+  is_active: boolean
+  expires_at: string | null
+  created_at: string
+  updated_at: string
+  // Joined data
+  author?: { id: string; name: string; email: string; role: string }
+}
+
+export interface CreateNoticeData {
+  title: string
+  content: string
+  priority?: NoticePriority
+  expires_at?: string | null
+  is_active?: boolean
+}

@@ -35,6 +35,8 @@ export default function Leaves() {
   )
   const [showRequestForm, setShowRequestForm] = useState(false)
   const [requestForm, setRequestForm] = useState(initialRequestForm)
+  const [employees, setEmployees] = useState<CrmUserProfile[]>([])
+  const [loadingEmployees, setLoadingEmployees] = useState(false)
 
   const [refreshKey, setRefreshKey] = useState(0)
 
@@ -74,6 +76,61 @@ export default function Leaves() {
     }
   }, [searchParams])
 
+  // Fetch employees for filtering (for managers, organizations, and HR)
+  useEffect(() => {
+    const loadEmployees = async () => {
+      if (!profile || (profile.role !== 'manager' && profile.role !== 'organization' && profile.role !== 'hr')) {
+        return
+      }
+
+      setLoadingEmployees(true)
+      try {
+        const employeeService = new EmployeeService(profile)
+        const organizationId = profile.organization_id || profile.id
+
+        if (profile.role === 'organization') {
+          // Organization sees all employees
+          const orgEmployees = await employeeService.getEmployeesByOrganization(organizationId, {
+            roles: ['manager', 'agent', 'hr', 'other']
+          })
+          setEmployees(orgEmployees)
+        } else if (profile.role === 'manager') {
+          // Manager sees their team members (parent_id or reporting_manager_id)
+          const { data: teamData } = await supabase
+            .from('users')
+            .select('*')
+            .or(`parent_id.eq.${profile.id},reporting_manager_id.eq.${profile.id}`)
+            .order('name')
+
+          if (teamData) {
+            setEmployees([profile, ...(teamData as CrmUserProfile[])])
+          } else {
+            setEmployees([profile])
+          }
+        } else if (profile.role === 'hr') {
+          // HR sees their assigned employees
+          const { data: hrTeam } = await supabase
+            .from('users')
+            .select('*')
+            .eq('hr_manager_id', profile.id)
+            .order('name')
+
+          if (hrTeam) {
+            setEmployees([profile, ...(hrTeam as CrmUserProfile[])])
+          } else {
+            setEmployees([profile])
+          }
+        }
+      } catch (error) {
+        console.error('Error loading employees for leave management:', error)
+      } finally {
+        setLoadingEmployees(false)
+      }
+    }
+
+    void loadEmployees()
+  }, [profile])
+
   useEffect(() => {
     if (!profile) return
 
@@ -105,15 +162,18 @@ export default function Leaves() {
             userId?: string
             managerId?: string
             organizationId?: string
+            hrManagerId?: string
           } = {}
 
           // If filtering by specific team member, use userId filter
-          if (filteredTeamMemberId && profile.role === 'manager') {
+          if (filteredTeamMemberId && (profile.role === 'manager' || profile.role === 'hr')) {
             requestFilters.userId = filteredTeamMemberId
           } else if (profile.role === 'agent' || profile.role === 'other') {
             requestFilters.userId = profile.id
           } else if (profile.role === 'manager') {
             requestFilters.managerId = profile.id
+          } else if (profile.role === 'hr') {
+            requestFilters.hrManagerId = profile.id
           } else if (organizationId) {
             requestFilters.organizationId = organizationId
           }
@@ -123,30 +183,31 @@ export default function Leaves() {
 
           // Load leave balances only for employees (agents, managers, and other role users), not for organizations
           // Organizations manage leaves but don't have their own leave balances
-          if (profile.role === 'agent' || profile.role === 'manager' || profile.role === 'other') {
+          if (profile.role === 'agent' || profile.role === 'manager' || profile.role === 'other' || profile.role === 'hr') {
             const balanceService = new LeaveBalanceService(profile)
-            let balanceResponse = await balanceService.calculateLeaveBalance(profile.id, currentYear)
+            const targetUserId = filteredTeamMemberId ?? profile.id
+            let balanceResponse = await balanceService.calculateLeaveBalance(targetUserId, currentYear)
 
             // If no balances found, auto-initialize them based on active leave types
             if (balanceResponse.success && balanceResponse.data) {
               if (balanceResponse.data.length === 0 && organizationId) {
                 // No balances exist, initialize them now
                 const initResponse = await balanceService.initializeLeaveBalanceForEmployee(
-                  profile.id,
+                  targetUserId,
                   organizationId,
                   currentYear
                 )
 
                 if (initResponse.success) {
                   // Reload balances after initialization
-                  balanceResponse = await balanceService.calculateLeaveBalance(profile.id, currentYear)
+                  balanceResponse = await balanceService.calculateLeaveBalance(targetUserId, currentYear)
                   if (balanceResponse.success && balanceResponse.data) {
                     setLeaveBalances(balanceResponse.data)
                   } else {
                     setLeaveBalances([])
                   }
                 } else {
-                  // Initialization failed, but don't block - maybe no leave types exist yet
+                  // Initialization failed, but don't block
                   console.warn('Failed to initialize leave balances:', initResponse.message)
                   setLeaveBalances([])
                 }
@@ -163,14 +224,14 @@ export default function Leaves() {
                     const { data: existing } = await supabase
                       .from('leave_balances')
                       .select('id')
-                      .eq('user_id', profile.id)
+                      .eq('user_id', targetUserId)
                       .eq('leave_type_id', leaveType.id)
                       .eq('year', currentYear)
-                      .single()
+                      .maybeSingle()
 
                     if (!existing) {
                       await supabase.from('leave_balances').insert({
-                        user_id: profile.id,
+                        user_id: targetUserId,
                         leave_type_id: leaveType.id,
                         year: currentYear,
                         allocated_days: leaveType.max_days_per_year || 0,
@@ -181,7 +242,7 @@ export default function Leaves() {
                   }
 
                   // Reload balances after adding missing ones
-                  balanceResponse = await balanceService.calculateLeaveBalance(profile.id, currentYear)
+                  balanceResponse = await balanceService.calculateLeaveBalance(targetUserId, currentYear)
                   if (balanceResponse.success && balanceResponse.data) {
                     setLeaveBalances(balanceResponse.data)
                   }
@@ -193,13 +254,13 @@ export default function Leaves() {
               // Calculation failed, try initialization
               if (organizationId) {
                 const initResponse = await balanceService.initializeLeaveBalanceForEmployee(
-                  profile.id,
+                  targetUserId,
                   organizationId,
                   currentYear
                 )
 
                 if (initResponse.success) {
-                  balanceResponse = await balanceService.calculateLeaveBalance(profile.id, currentYear)
+                  balanceResponse = await balanceService.calculateLeaveBalance(targetUserId, currentYear)
                   if (balanceResponse.success && balanceResponse.data) {
                     setLeaveBalances(balanceResponse.data)
                   } else {
@@ -440,7 +501,7 @@ export default function Leaves() {
             )}
           </div>
         </div>
-        {(profile?.role === 'agent' || profile?.role === 'manager') && (
+        {(profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr') && (
           <button
             onClick={() => setShowRequestForm(true)}
             className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors cursor-pointer"
@@ -451,8 +512,52 @@ export default function Leaves() {
         )}
       </div>
 
+      {/* Employee Filter */}
+      {(profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'organization') && (
+        <div className="mb-8 bg-background-secondary p-4 rounded-lg shadow border flex items-center justify-between">
+          <div className="flex items-center space-x-4">
+            <div className="flex items-center">
+              <i className="fas fa-users text-neutral-500 mr-2"></i>
+              <span className="text-sm font-medium text-neutral-700 whitespace-nowrap">Filter by Team Member:</span>
+            </div>
+            <select
+              value={filteredTeamMemberId || ''}
+              onChange={(e) => {
+                const val = e.target.value
+                setFilteredTeamMemberId(val === '' ? null : val)
+                if (val === '') {
+                  setSearchParams({})
+                } else {
+                  setSearchParams({ teamMemberId: val })
+                }
+              }}
+              className="min-w-[250px] px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm shadow-sm"
+              disabled={loadingEmployees}
+            >
+              <option value="">My Own Leaves</option>
+              {employees.filter(emp => emp.id !== profile?.id).map(emp => (
+                <option key={emp.id} value={emp.id}>{emp.name} ({emp.role})</option>
+              ))}
+            </select>
+            {filteredTeamMemberId && (
+              <button
+                onClick={() => {
+                  setFilteredTeamMemberId(null)
+                  setSearchParams({})
+                }}
+                className="text-sm text-primary hover:text-primary/80 flex items-center cursor-pointer"
+              >
+                <i className="fas fa-times-circle mr-1" />
+                Clear
+              </button>
+            )}
+          </div>
+          {loadingEmployees && <span className="text-xs text-neutral-500 animate-pulse">Loading team members...</span>}
+        </div>
+      )}
+
       {/* Summary Cards for Managers and Agents */}
-      {(profile?.role === 'agent' || profile?.role === 'manager') && (
+      {(profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr') && (
         <>
           {/* Main Summary Stats */}
           <div className="mb-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -584,7 +689,7 @@ export default function Leaves() {
           {[
             { id: 'requests', label: 'Leave Requests', icon: 'fas fa-list' },
             // Only show Leave Balance tab for employees (agents and managers), not for organizations
-            ...(profile?.role === 'agent' || profile?.role === 'manager' ? [{ id: 'balance', label: 'Leave Balance', icon: 'fas fa-chart-pie' }] : []),
+            ...(profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' ? [{ id: 'balance', label: 'Leave Balance', icon: 'fas fa-chart-pie' }] : []),
             { id: 'calendar', label: 'Calendar', icon: 'fas fa-calendar' },
             ...(profile?.role === 'administrator' || profile?.role === 'organization' ? [{ id: 'types', label: 'Leave Types', icon: 'fas fa-cog' }] : [])
           ].map((tab) => (
@@ -610,11 +715,11 @@ export default function Leaves() {
             requests={leaveRequests}
             onApprove={handleApproveLeave}
             onReject={handleRejectLeave}
-            canApprove={profile?.role === 'organization' || profile?.role === 'manager'}
+            canApprove={profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'hr'}
             profile={profile}
           />
         )}
-        {activeTab === 'balance' && (profile?.role === 'agent' || profile?.role === 'manager') && (
+        {activeTab === 'balance' && (profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr') && (
           <LeaveBalanceTab balances={displayBalances} year={currentYear} />
         )}
         {activeTab === 'calendar' && (
@@ -624,7 +729,18 @@ export default function Leaves() {
             profile={profile}
             onApprove={handleApproveLeave}
             onReject={handleRejectLeave}
-            canApprove={profile?.role === 'organization' || profile?.role === 'manager'}
+            canApprove={profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'hr'}
+            globalSelectedEmployee={filteredTeamMemberId}
+            onGlobalEmployeeChange={(id) => {
+              setFilteredTeamMemberId(id)
+              if (id) {
+                setSearchParams({ teamMemberId: id })
+              } else {
+                setSearchParams({})
+              }
+            }}
+            globalEmployees={employees}
+            loadingGlobalEmployees={loadingEmployees}
           />
         )}
         {activeTab === 'types' && (
@@ -816,8 +932,8 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove, profile }
                     {request.status}
                   </span>
                   {canApprove && request.status === 'pending' && (() => {
-                    // For managers: disable approve/reject for their own leave requests
-                    const isOwnRequest = profile?.role === 'manager' && request.user_id === profile.id
+                    // For managers and HR: disable approve/reject for their own leave requests
+                    const isOwnRequest = (profile?.role === 'manager' || profile?.role === 'hr') && request.user_id === profile.id
                     return (
                       <>
                         <button
@@ -827,7 +943,7 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove, profile }
                             ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
                             : 'bg-success text-white hover:bg-success/90 cursor-pointer'
                             }`}
-                          title={isOwnRequest ? 'Managers cannot approve their own leave requests' : 'Approve leave request'}
+                          title={isOwnRequest ? 'You cannot approve your own leave requests' : 'Approve leave request'}
                         >
                           Approve
                         </button>
@@ -838,7 +954,7 @@ function LeaveRequestsTab({ requests, onApprove, onReject, canApprove, profile }
                             ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
                             : 'bg-error text-white hover:bg-error/90 cursor-pointer'
                             }`}
-                          title={isOwnRequest ? 'Managers cannot reject their own leave requests' : 'Reject leave request'}
+                          title={isOwnRequest ? 'You cannot reject your own leave requests' : 'Reject leave request'}
                         >
                           Reject
                         </button>
@@ -949,7 +1065,11 @@ function LeaveCalendarTab({
   profile,
   onApprove,
   onReject,
-  canApprove
+  canApprove,
+  globalSelectedEmployee,
+  onGlobalEmployeeChange,
+  globalEmployees,
+  loadingGlobalEmployees
 }: {
   leaveRequests: LeaveRequest[]
   leaveTypes: LeaveType[]
@@ -957,16 +1077,18 @@ function LeaveCalendarTab({
   onApprove?: (id: string) => void
   onReject?: (id: string) => void
   canApprove?: boolean
+  globalSelectedEmployee?: string | null
+  onGlobalEmployeeChange?: (id: string | null) => void
+  globalEmployees?: CrmUserProfile[]
+  loadingGlobalEmployees?: boolean
 }) {
   const [viewMode, setViewMode] = useState<'month' | 'week'>('month')
   const [currentDate, setCurrentDate] = useState(new Date())
-  const [selectedEmployee, setSelectedEmployee] = useState<string | 'all'>('all')
+  const [selectedEmployee, setSelectedEmployee] = useState<string | 'all'>(globalSelectedEmployee || 'all')
   const [statusFilter, setStatusFilter] = useState<LeaveRequestStatus | 'all'>('all')
   const [leaveTypeFilter, setLeaveTypeFilter] = useState<string | 'all'>('all')
   const [selectedLeave, setSelectedLeave] = useState<LeaveRequest | null>(null)
   const [showLeaveModal, setShowLeaveModal] = useState(false)
-  const [employees, setEmployees] = useState<CrmUserProfile[]>([])
-  const [loadingEmployees, setLoadingEmployees] = useState(false)
   const [holidays, setHolidays] = useState<Holiday[]>([])
   const [loadingHolidays, setLoadingHolidays] = useState(false)
   const [showHolidayModal, setShowHolidayModal] = useState(false)
@@ -974,48 +1096,10 @@ function LeaveCalendarTab({
   const [showHolidayForm, setShowHolidayForm] = useState(false)
   const canManageHolidays = profile?.role === 'organization' || profile?.role === 'hr'
 
-  // Fetch employees for filtering (for managers and organizations)
+  // Sync internal selection with global selection
   useEffect(() => {
-    const loadEmployees = async () => {
-      if (!profile || (profile.role !== 'manager' && profile.role !== 'organization')) {
-        return
-      }
-
-      setLoadingEmployees(true)
-      try {
-        const employeeService = new EmployeeService(profile)
-        const organizationId = profile.organization_id || profile.id
-
-        if (profile.role === 'organization') {
-          // Organization sees all employees
-          const orgEmployees = await employeeService.getEmployeesByOrganization(organizationId, {
-            roles: ['manager', 'agent', 'hr', 'other']
-          })
-          setEmployees(orgEmployees)
-        } else if (profile.role === 'manager') {
-          // Manager sees their team members
-          const { data: teamData } = await supabase
-            .from('users')
-            .select('*')
-            .eq('parent_id', profile.id)
-            .eq('role', 'agent')
-            .order('name')
-
-          if (teamData) {
-            setEmployees([profile, ...(teamData as CrmUserProfile[])])
-          } else {
-            setEmployees([profile])
-          }
-        }
-      } catch (error) {
-        console.error('Error loading employees for calendar:', error)
-      } finally {
-        setLoadingEmployees(false)
-      }
-    }
-
-    loadEmployees()
-  }, [profile])
+    setSelectedEmployee(globalSelectedEmployee || 'all')
+  }, [globalSelectedEmployee])
 
   // Fetch holidays
   useEffect(() => {
@@ -1215,21 +1299,25 @@ function LeaveCalendarTab({
       {/* Filters */}
       <div className="mb-6 space-y-4">
         {/* Employee Filter (for managers/orgs) */}
-        {(profile?.role === 'manager' || profile?.role === 'organization') && (
+        {(profile?.role === 'manager' || profile?.role === 'organization' || profile?.role === 'hr') && (
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">
               Employee
             </label>
             <select
               value={selectedEmployee}
-              onChange={(e) => setSelectedEmployee(e.target.value)}
-              className="px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
-              disabled={loadingEmployees}
+              onChange={(e) => {
+                const val = e.target.value
+                setSelectedEmployee(val)
+                onGlobalEmployeeChange?.(val === 'all' ? null : val)
+              }}
+              className="px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary shadow-sm"
+              disabled={loadingGlobalEmployees}
             >
               <option value="all">All Employees</option>
-              {employees.map(emp => (
+              {(globalEmployees || []).map(emp => (
                 <option key={emp.id} value={emp.id}>
-                  {emp.name}
+                  {emp.name} ({emp.role})
                 </option>
               ))}
             </select>

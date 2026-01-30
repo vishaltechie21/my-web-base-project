@@ -332,6 +332,7 @@ app.use('/api/onboarding', onboardingRoutes);
 app.use('/api/offboarding', offboardingRoutes);
 app.use('/api/housing', housingRoutes);
 app.use('/api/otp', otpRoutes);
+app.use('/api/feedback', feedbackRoutes);
 // Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts
 console.log('🔧 [DEBUG] Registering AI calling routes at /api/ai-calling');
 app.use('/api/ai-calling', aiCallingRoutes);

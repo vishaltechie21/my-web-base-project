@@ -189,7 +189,7 @@ export class EmployeeService {
         throw new Error('You do not have permission to view employees')
       }
 
-      const roles = filters?.roles && filters.roles.length > 0 ? filters.roles : ['manager', 'agent']
+      const roles = filters?.roles && filters.roles.length > 0 ? filters.roles : ['manager', 'agent', 'other']
 
       let query = supabase
         .from('users')
@@ -318,7 +318,7 @@ export class EmployeeService {
         .from('users')
         .select('*')
         .eq('organization_id', organizationId)
-        .in('role', ['manager', 'agent'])
+        .in('role', ['manager', 'agent', 'other'])
         .or(
           `name.ilike.%${query}%,email.ilike.%${query}%,employee_id.ilike.%${query}%,department.ilike.%${query}%,designation.ilike.%${query}%`
         )
@@ -345,7 +345,7 @@ export class EmployeeService {
         .from('users')
         .select('department')
         .eq('organization_id', organizationId)
-        .in('role', ['manager', 'agent'])
+        .in('role', ['manager', 'agent', 'other'])
         .not('department', 'is', null)
 
       if (error) {
@@ -376,7 +376,7 @@ export class EmployeeService {
         .from('users')
         .select('designation')
         .eq('organization_id', organizationId)
-        .in('role', ['manager', 'agent'])
+        .in('role', ['manager', 'agent', 'other'])
         .not('designation', 'is', null)
 
       if (error) {

@@ -64,7 +64,8 @@ export default function CreateOnboarding() {
     emergency_contact_relation: '',
     source: 'portal',
     role: 'agent',
-    profile_type: undefined
+    profile_type: undefined,
+    is_probation: false
   })
 
   useEffect(() => {
@@ -510,6 +511,23 @@ export default function CreateOnboarding() {
               <option value="contract">Contract</option>
               <option value="intern">Intern</option>
             </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Probation Status
+            </label>
+            <select
+              value={formData.is_probation ? 'probation' : 'regular'}
+              onChange={(e) => setFormData({ ...formData, is_probation: e.target.value === 'probation' })}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
+            >
+              <option value="regular">Regular Employee</option>
+              <option value="probation">Probation Period</option>
+            </select>
+            <p className="text-xs text-neutral-500 mt-1">
+              Probation employees typically have restricted leave access
+            </p>
           </div>
 
           <div>

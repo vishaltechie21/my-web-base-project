@@ -238,7 +238,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
       {showLeaves && (
         <div>
           <NavItem
-            to={isHr ? '/hr/leaves' : '/hrms/leaves'}
+            to="/hrms/leaves"
             icon={<i className="fas fa-calendar-times" aria-hidden></i>}
             label="Leaves"
             onClick={onNavigate}
@@ -453,6 +453,13 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
                 onClick={onNavigate}
                 collapsed={collapsed}
               />
+              <NavItem
+                to="/hr/notices"
+                icon={<i className="fas fa-bullhorn" aria-hidden></i>}
+                label="Manage Notices"
+                onClick={onNavigate}
+                collapsed={collapsed}
+              />
             </div>
           )}
         </div>
@@ -478,9 +485,16 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
                 collapsed={collapsed}
               />
               <NavItem
-                to="/hr/leaves"
+                to="/hrms/leaves"
                 icon={<i className="fas fa-clipboard-check" aria-hidden></i>}
                 label="Leave Control"
+                onClick={onNavigate}
+                collapsed={collapsed}
+              />
+              <NavItem
+                to="/hr/notices"
+                icon={<i className="fas fa-bullhorn" aria-hidden></i>}
+                label="Add Notice"
                 onClick={onNavigate}
                 collapsed={collapsed}
               />
