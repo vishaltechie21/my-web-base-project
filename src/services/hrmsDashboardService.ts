@@ -5,7 +5,6 @@ import type {
   LeaveRequest,
   LeaveBalance,
   Appraisal,
-  HRMSDocument,
   HrmsTask
 } from '../types/hrms'
 import type { UpcomingBirthday } from '../components/hrms/UpcomingBirthdaysWidget'
@@ -381,10 +380,10 @@ export class HrmsDashboardService {
       }
 
       // Process recent appraisals
-      const recentAppraisals = (appraisalsData.data || []).map((appraisal: any) => ({
+      const recentAppraisals = (appraisalsData.data || []).map((appraisal: Record<string, any>) => ({
         id: appraisal.id,
         user_id: appraisal.user_id,
-        user_name: appraisal.user?.name || 'Unknown',
+        user_name: (Array.isArray(appraisal.user) ? appraisal.user[0]?.name : appraisal.user?.name) || 'Unknown',
         appraisal_period: appraisal.appraisal_period,
         overall_rating: appraisal.overall_rating,
         status: appraisal.status,

@@ -3,8 +3,9 @@
 // (Tata Tele, CallerDesk, etc.) by detecting which platform is configured for an organization
 
 import { supabase } from '../../supabase/lib/supabase';
-import { tataTeleAPI, type InitiateCallRequest as TataTeleInitiateCallRequest, type InitiateCallResponse, type TataTeleAgent, type TataTeleCallLog } from './tata-tele-api';
-import { callerdeskAPI, type InitiateCallRequest as CallerDeskInitiateCallRequest, type CallerDeskAgent, type CallerDeskCallLog } from './callerdesk-api';
+import type { Database } from '../../supabase/types/database.types';
+import { tataTeleAPI, type InitiateCallRequest as TataTeleInitiateCallRequest, type InitiateCallResponse, type TataTeleAgent } from './tata-tele-api';
+import { callerdeskAPI, type InitiateCallRequest as CallerDeskInitiateCallRequest, type CallerDeskAgent } from './callerdesk-api';
 
 export type CallingPlatform = 'tata_tele' | 'callerdesk' | null;
 
@@ -47,6 +48,20 @@ export interface UnifiedAgent {
   last_seen: string;
   current_call_id: string | null;
 }
+
+type CallLogWithRelations = Database['public']['Tables']['call_logs']['Row'] & {
+  leads?: {
+    id: string;
+    full_name: string;
+    phone: string;
+    email: string;
+  } | null;
+  users?: {
+    id: string;
+    name: string;
+    phone: string;
+  } | null;
+};
 
 /**
  * Detects which calling platform is configured for an organization
@@ -107,7 +122,7 @@ export async function initiateCall(
     const { data: organization, error: orgError } = await supabase
       .from('users')
       .select('id')
-      .eq('organization_token', organizationToken)
+      .or(`organization_token.eq.${organizationToken},callerdesk_token.eq.${organizationToken}`)
       .eq('role', 'organization')
       .single();
 
@@ -176,7 +191,7 @@ export async function getCallLogs(
     const { data: organization, error: orgError } = await supabase
       .from('users')
       .select('id')
-      .eq('organization_token', organizationToken)
+      .or(`organization_token.eq.${organizationToken},callerdesk_token.eq.${organizationToken}`)
       .eq('role', 'organization')
       .single();
 
@@ -202,26 +217,28 @@ export async function getCallLogs(
     }
 
     // Transform to unified format
-    return (callLogs || []).map((log: any): UnifiedCallLog => ({
+    const typedCallLogs: CallLogWithRelations[] = (callLogs ?? []) as CallLogWithRelations[];
+
+    return typedCallLogs.map((log): UnifiedCallLog => ({
       id: log.id,
       organization_id: log.organization_id,
       lead_id: log.lead_id,
       agent_id: log.agent_id,
       call_id: log.smartflo_call_id, // Using smartflo_call_id for backward compatibility
-      calling_platform: log.calling_platform || 'tata_tele', // Default to tata_tele for old records
-      call_type: log.call_type,
+      calling_platform: (log.calling_platform as CallingPlatform) || 'tata_tele', // Default to tata_tele for old records
+      call_type: log.call_type as UnifiedCallLog['call_type'],
       caller_number: log.caller_number,
       called_number: log.called_number,
-      call_status: log.call_status,
-      call_duration: log.call_duration || 0,
+      call_status: log.call_status as UnifiedCallLog['call_status'],
+      call_duration: log.call_duration ?? 0,
       call_start_time: log.call_start_time,
       call_end_time: log.call_end_time,
       recording_url: log.recording_url,
-      call_outcome: log.call_outcome,
+      call_outcome: (log.call_outcome as UnifiedCallLog['call_outcome']) ?? null,
       notes: log.notes,
-      created_at: log.created_at,
-      leads: log.leads,
-      users: log.users
+      created_at: log.created_at ?? new Date().toISOString(),
+      leads: log.leads ?? undefined,
+      users: log.users ?? undefined
     }));
   } catch (error) {
     console.error('Error in getCallLogs adapter:', error);
@@ -240,7 +257,7 @@ export async function getAvailableAgents(
     const { data: organization, error: orgError } = await supabase
       .from('users')
       .select('id')
-      .eq('organization_token', organizationToken)
+      .or(`organization_token.eq.${organizationToken},callerdesk_token.eq.${organizationToken}`)
       .eq('role', 'organization')
       .single();
 

@@ -6,8 +6,8 @@ import { countCharacters } from './leadProfileFormatting'
 import {
     extractWhatsappDigits,
     sanitizeWhatsappInputDigits,
-    buildWhatsappValue     
-} from './leadProfileWhatsappUtils'      
+    buildWhatsappValue
+} from './leadProfileWhatsappUtils'
 import type { Database } from '../../../supabase/types/database.types'
 import type { CrmUserProfile } from '../../types/user'
 import { formatDate } from '../../utils/dateFormat'
@@ -104,11 +104,10 @@ export default function LeadProfileOverview({
                                                 full_name: `${firstName} ${prev.last_name || ''}`.trim()
                                             }))
                                         }}
-                                        className={`w-full px-3 py-2 border rounded-lg focus:ring-2 ${
-                                            firstNameError
+                                        className={`w-full px-3 py-2 border rounded-lg focus:ring-2 ${firstNameError
                                                 ? 'border-error focus:ring-error focus:border-error'
                                                 : 'border-neutral-300 focus:ring-primary focus:border-primary'
-                                        }`}
+                                            }`}
                                     />
                                     {firstNameError && (
                                         <p className="mt-1 text-xs text-error" role="alert">
@@ -132,11 +131,10 @@ export default function LeadProfileOverview({
                                                 full_name: `${prev.first_name || ''} ${lastName}`.trim()
                                             }))
                                         }}
-                                        className={`w-full px-3 py-2 border rounded-lg focus:ring-2 ${
-                                            lastNameError
+                                        className={`w-full px-3 py-2 border rounded-lg focus:ring-2 ${lastNameError
                                                 ? 'border-error focus:ring-error focus:border-error'
                                                 : 'border-neutral-300 focus:ring-primary focus:border-primary'
-                                        }`}
+                                            }`}
                                     />
                                     {lastNameError && (
                                         <p className="mt-1 text-xs text-error" role="alert">
@@ -273,6 +271,13 @@ export default function LeadProfileOverview({
                                                             phoneNumber={lead.mobile}
                                                             leadName={lead.full_name || lead.first_name || 'Lead'}
                                                             assignedAgentId={lead.assigned_to}
+                                                            currentStatus={lead.status}
+                                                            onStatusChangeInitiated={setPendingStatusChange && setShowStatusChangeModal ? (oldStatus: string, newStatus: string) => {
+                                                                setPendingStatusChange({ oldStatus, newStatus });
+                                                                setTimeout(() => {
+                                                                    setShowStatusChangeModal(true);
+                                                                }, 100);
+                                                            } : undefined}
                                                         />
                                                     )}
                                                     <button
@@ -600,8 +605,8 @@ export default function LeadProfileOverview({
                                     </div>
                                     <p className="text-lg font-semibold text-success flex items-center">
                                         <i className="fas fa-indian-rupee-sign text-success mr-1"></i>
-                                        {Number(lead.deal_value).toLocaleString('en-IN', { 
-                                            minimumFractionDigits: 0, 
+                                        {Number(lead.deal_value).toLocaleString('en-IN', {
+                                            minimumFractionDigits: 0,
                                             maximumFractionDigits: 2,
                                             useGrouping: true
                                         })}
@@ -817,33 +822,33 @@ export default function LeadProfileOverview({
 
 // Generate all 24-hour time slots (30-minute intervals)
 const generateTimeSlots = (): string[] => {
-  const slots: string[] = []
-  
-  // Generate times from 12:00 AM to 11:30 PM
-  for (let hour = 0; hour < 24; hour++) {
-    for (let minute = 0; minute < 60; minute += 30) {
-      let displayHour = hour
-      let meridiem = 'AM'
-      
-      if (hour === 0) {
-        displayHour = 12
-        meridiem = 'AM'
-      } else if (hour === 12) {
-        displayHour = 12
-        meridiem = 'PM'
-      } else if (hour > 12) {
-        displayHour = hour - 12
-        meridiem = 'PM'
-      } else {
-        meridiem = 'AM'
-      }
-      
-      const timeString = `${displayHour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')} ${meridiem}`
-      slots.push(timeString)
+    const slots: string[] = []
+
+    // Generate times from 12:00 AM to 11:30 PM
+    for (let hour = 0; hour < 24; hour++) {
+        for (let minute = 0; minute < 60; minute += 30) {
+            let displayHour = hour
+            let meridiem = 'AM'
+
+            if (hour === 0) {
+                displayHour = 12
+                meridiem = 'AM'
+            } else if (hour === 12) {
+                displayHour = 12
+                meridiem = 'PM'
+            } else if (hour > 12) {
+                displayHour = hour - 12
+                meridiem = 'PM'
+            } else {
+                meridiem = 'AM'
+            }
+
+            const timeString = `${displayHour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')} ${meridiem}`
+            slots.push(timeString)
+        }
     }
-  }
-  
-  return slots
+
+    return slots
 }
 
 const timeOptions = generateTimeSlots()

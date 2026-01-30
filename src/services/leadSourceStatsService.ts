@@ -139,6 +139,7 @@ export class LeadSourceStatsService {
 
       // Build queries that exclude Website leads to avoid double counting
       // Website leads are counted separately (from ad_platform = 'website' OR lead_source containing 'Website')
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const buildNonWebsiteQuery = (baseQuery: any) => {
         // Exclude leads that have ad_platform = 'website' OR lead_source containing 'Website'
         // We need: (ad_platform != 'website' OR ad_platform IS NULL) AND lead_source NOT ILIKE '%website%'
@@ -150,25 +151,25 @@ export class LeadSourceStatsService {
 
       // Build Google query excluding Website leads
       const buildGoogleQuery = () => {
-        let query = buildCountQuery({ excludeAdPlatform: 'website' })
+        const query = buildCountQuery({ excludeAdPlatform: 'website' })
         return query.or('lead_source.ilike.%google%,lead_source.ilike.%ads%')
       }
 
       // Build Meta query excluding Website leads
       const buildMetaQuery = () => {
-        let query = buildCountQuery({ excludeAdPlatform: 'website' })
+        const query = buildCountQuery({ excludeAdPlatform: 'website' })
         return query.or('lead_source.ilike.%facebook%,lead_source.ilike.%meta%')
       }
 
       // Build Manual query excluding Website leads
       const buildManualCountQueryExcludingWebsite = () => {
-        let query = buildManualCountQuery()
+        const query = buildManualCountQuery()
         return buildNonWebsiteQuery(query)
       }
 
       // Build Import Lead query excluding Website leads
       const buildImportLeadQueryExcludingWebsite = () => {
-        let query = buildImportLeadQuery()
+        const query = buildImportLeadQuery()
         return buildNonWebsiteQuery(query)
       }
 
@@ -197,7 +198,7 @@ export class LeadSourceStatsService {
 
       // Build Housing query excluding Website leads
       const buildHousingQueryExcludingWebsite = () => {
-        let query = buildHousingQuery()
+        const query = buildHousingQuery()
         return buildNonWebsiteQuery(query)
       }
 
@@ -304,7 +305,7 @@ export class LeadSourceStatsService {
   /**
    * Debug function to show which leads fall into each category
    */
-  static debugLeadCategorization(organizationId?: string): void {
+  static debugLeadCategorization(_organizationId?: string): void {
     console.log('🔍 DEBUG: Lead Source Categorization Analysis')
     console.log('==========================================')
 

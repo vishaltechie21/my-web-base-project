@@ -1,4 +1,4 @@
-import { CALLERDESK_API_BASE_URL } from '../api';
+import { API_BASE_URL } from '../api';
 
 export interface InitiateCallRequest {
   organizationToken: string;
@@ -43,6 +43,13 @@ export interface CallerDeskCallLog {
   call_end_time: string | null;
 }
 
+interface CallerDeskMemberApi {
+  member_id: string;
+  member_name: string;
+  member_phone: string | null;
+  [key: string]: string | number | boolean | null | undefined;
+}
+
 export interface TestConnectionRequest {
   organizationToken: string;
   apiKey: string;
@@ -60,77 +67,38 @@ class CallerDeskAPI {
   private baseUrl: string;
 
   constructor() {
-    // Now directly point to CallerDesk’s real API
-    this.baseUrl = CALLERDESK_API_BASE_URL;
+    this.baseUrl = API_BASE_URL;
   }
 
   /**
-   * Makes a GET request to the CallerDesk click_to_call_v4 endpoint
+   * Initiates an outbound call via our custom backend proxy
    */
   async initiateCall(request: InitiateCallRequest): Promise<InitiateCallResponse> {
     try {
-      console.log('📞 [CallerDeskAPI] Initiating CallerDesk call via Member ID (v4)...');
+      console.log('📞 [CallerDeskAPI] Initiating CallerDesk call via backend proxy...');
 
-      // Use provided config or fall back to constants
-      const deskphone = request.accountPhoneNumber || '08069069457';
-      const authcode = request.apiKey || '52ab3d40e2815e6bcc4f37eb276aba7c';
-      const memberId = request.memberId;
+      const response = await fetch(`${API_BASE_URL}/api/callerdesk/initiate-call`, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify(request),
+      });
 
-      if (!memberId) {
-        return {
-          success: false,
-          callId: '',
-          message: 'Member ID is required for CallerDesk Click-to-Call v4',
-          error: 'missing_member_id'
-        };
+      if (!response.ok) {
+        const errorData = await response.json();
+        throw new Error(errorData.message || 'API request failed');
       }
 
-      // v4 requires calling_party_b (lead), deskphone, call_from_did=1, authcode, member_id
-      const customerNumber = request.customerNumber ?? request.phoneNumber ?? '';
-
-      const url = `${this.baseUrl}/click_to_call_v4?calling_party_b=${encodeURIComponent(
-        customerNumber
-      )}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=1&authcode=${encodeURIComponent(authcode)}&member_id=${encodeURIComponent(memberId)}`;
-
-      console.log('🌐 [CallerDeskAPI] Calling URL:', url);
-
-      const response = await fetch(url, { method: 'GET' });
-      const data = (await response.json()) as unknown;
-
-      if (
-        typeof data === 'object' &&
-        data !== null &&
-        'type' in data &&
-        (data as { type: unknown }).type === 'success'
-      ) {
-        const typed = data as {
-          callerid?: string;
-          message?: string;
-        };
-
-        console.log('✅ [CallerDeskAPI] Call initiated successfully:', data);
-        return {
-          success: true,
-          callId: typed.callerid ?? '',
-          message: typed.message ?? 'Call initiated successfully',
-        };
-      }
-
-      const errorPayload = data as { message?: string; type?: string };
-      console.error('❌ [CallerDeskAPI] CallerDesk returned error:', data);
-      return {
-        success: false,
-        callId: '',
-        message: errorPayload.message ?? 'CallerDesk call failed',
-        error: errorPayload.type ?? 'error',
-      };
+      const data = await response.json() as InitiateCallResponse;
+      console.log('✅ [CallerDeskAPI] Backend proxy response:', data);
+      return data;
     } catch (error) {
-      console.error('💥 [CallerDeskAPI] Exception while initiating call:', error);
+      console.error('💥 [CallerDeskAPI] Exception while initiating call via proxy:', error);
       return {
         success: false,
         callId: '',
-        message:
-          error instanceof Error ? error.message : 'Failed to connect to CallerDesk API',
+        message: error instanceof Error ? error.message : 'Failed to connect to backend API',
       };
     }
   }
@@ -155,11 +123,11 @@ class CallerDeskAPI {
         throw new Error(`Failed to fetch members: ${response.statusText}`);
       }
 
-      const data = await response.json();
+      const data = await response.json() as { members?: CallerDeskMemberApi[] };
 
       if (data && Array.isArray(data.members)) {
         // Transform to our internal interface
-        return data.members.map((m: any) => ({
+        return data.members.map((m: CallerDeskMemberApi): CallerDeskAgent => ({
           agent_id: m.member_id,
           agent_name: m.member_name,
           agent_phone: m.member_phone,
@@ -238,7 +206,7 @@ class CallerDeskAPI {
           message: 'CallerDesk connection successful! (Member list access verified)',
         };
       }
-    } catch (e) {
+    } catch (_error) {
       // ignore
     }
 

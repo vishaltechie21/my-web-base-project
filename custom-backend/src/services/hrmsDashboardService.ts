@@ -117,13 +117,13 @@ const UPCOMING_WINDOW_DAYS = 30;
 export class HrmsDashboardService {
   static async getOrganizationDashboard(organizationId: string): Promise<{ stats: OrganizationStats }> {
     const employeeIds = await this.getOrganizationEmployeeIds(organizationId);
-    const stats = await this.buildOrganizationStats(employeeIds, organizationId);
+    const stats = await this.buildOrganizationStats(employeeIds);
     return { stats };
   }
 
   static async getHrDashboard(hrId: string): Promise<{ stats: HrStats }> {
     const employeeIds = await this.getHrEmployeeIds(hrId);
-    const stats = await this.buildHrStats(employeeIds, hrId);
+    const stats = await this.buildHrStats(employeeIds);
     return { stats };
   }
 
@@ -167,7 +167,7 @@ export class HrmsDashboardService {
     }
 
     console.log(`Found ${data.length} employees for organization ${organizationId}`);
-    
+
     // Filter to only include active employees (status='active' or status is NULL/undefined)
     // Match the logic from Employees page: !emp.status || emp.status === 'active'
     const activeEmployees = data
@@ -386,7 +386,7 @@ export class HrmsDashboardService {
     return count ?? 0;
   }
 
-  private static async buildOrganizationStats(employeeIds: string[], organizationId: string): Promise<OrganizationStats> {
+  private static async buildOrganizationStats(employeeIds: string[]): Promise<OrganizationStats> {
     const [
       presentToday,
       onLeave,
@@ -420,7 +420,7 @@ export class HrmsDashboardService {
     };
   }
 
-  private static async buildHrStats(employeeIds: string[], hrId: string): Promise<HrStats> {
+  private static async buildHrStats(employeeIds: string[]): Promise<HrStats> {
     const [
       presentToday,
       onLeave,
@@ -484,10 +484,10 @@ export class HrmsDashboardService {
 
     const allTeamMemberIds = (allTeamMembers || []).map((m: { id: string }) => m.id);
     const allIds = [managerId, ...allTeamMemberIds];
-    
+
     // Combine unique task IDs (avoid double counting)
     const taskIds = new Set<string>();
-    
+
     // Get tasks assigned to manager or team members
     if (allIds.length > 0) {
       const { data: assignedTasks, error: assignedError } = await supabase

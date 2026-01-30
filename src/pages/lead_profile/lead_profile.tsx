@@ -775,6 +775,7 @@ export default function LeadProfile() {
                 callStatus: string;
                 callDuration: number;
                 recordingUrl?: string | null;
+                hangupCause?: string;
                 timestamp: string;
             }>
 
@@ -784,7 +785,8 @@ export default function LeadProfile() {
 
             // Only process if it's for the current lead
             if (customEvent.detail.leadId === id && currentLead) {
-                console.log('✅ [LeadProfile] Call completed for current lead, checking status')
+                const hangupCause = customEvent.detail.hangupCause;
+                console.log(`✅ [LeadProfile] Call completed for current lead. Cause: "${hangupCause || 'N/A'}"`)
 
                 const callDetails = {
                     call_status: customEvent.detail.callStatus,
@@ -793,26 +795,36 @@ export default function LeadProfile() {
                     call_id: customEvent.detail.callId
                 }
 
+                // Check for successful call answer (CallerDesk usually returns "ANSWER" or "ANSWER(16-...)")
+                // We trust "ANSWER" appearing in the cause as a sign of connection.
+                const isAnswered = hangupCause && (hangupCause.startsWith('ANSWER') || hangupCause === 'Completed');
+
+                if (!isAnswered) {
+                    console.log(`ℹ️ [LeadProfile] Skipping popup. Hangup cause "${hangupCause}" is not a recognized answer status.`);
+                    return;
+                }
+
                 // Check lead status and show appropriate modal
-                if (currentLead.status === 'Not Contacted') {
-                    // Show status change modal: Not Contacted → Attempted to Contact
-                    console.log('✅ [LeadProfile] Lead status is "Not Contacted", showing status change modal')
+                // Normalize status for comparison
+                const currentStatusNormalized = (currentLead.status || '').trim().toLowerCase();
+                console.log(`[LeadProfile] Checking status: "${currentLead.status}" (normalized: "${currentStatusNormalized}")`);
+
+                if (currentStatusNormalized === 'not contacted' || currentStatusNormalized === 'new' || currentStatusNormalized === 'uncontacted') {
+                    // Also trigger on webhook completion as a fail-safe
+                    console.log('✅ [LeadProfile] Lead status is "Not Contacted", showing status change modal via webhook')
 
                     setPendingStatusChange({
-                        oldStatus: 'Not Contacted',
+                        oldStatus: currentLead.status || 'Not Contacted',
                         newStatus: 'Attempted to Contact',
                         callDetails
                     })
-
                     setShowStatusChangeModal(true)
-                    console.log('✅ [LeadProfile] Status change modal opened for call completion')
-
-                } else if (currentLead.status === 'Attempted to Contact') {
+                } else if (currentStatusNormalized === 'attempted to contact') {
                     // Show status change modal for Attempted to Contact -> Contacted
                     console.log(`✅ [LeadProfile] Lead status is "${currentLead.status}", showing status change modal`)
 
                     setPendingStatusChange({
-                        oldStatus: 'Attempted to Contact',
+                        oldStatus: currentLead.status || '',
                         newStatus: 'Contacted',
                         callDetails
                     })
@@ -820,7 +832,7 @@ export default function LeadProfile() {
                     setShowStatusChangeModal(true)
                     console.log('✅ [LeadProfile] Status change modal opened for call completion')
 
-                } else if (currentLead.status === 'Contacted') {
+                } else if (currentStatusNormalized === 'contacted') {
                     // Lead is already "Contacted", show generic description modal
                     console.log(`✅ [LeadProfile] Lead status is "${currentLead.status}", showing call description modal`)
 
@@ -840,6 +852,41 @@ export default function LeadProfile() {
             window.removeEventListener('callCompleted', handleCallCompleted as EventListener)
         }
     }, [id, setPendingStatusChange, setShowStatusChangeModal])
+
+    // Listen for timeline event creation (specifically for calls started when lead is already Contacted)
+    useEffect(() => {
+        const handleTimelineEventCreated = (event: Event) => {
+            const detail = (event as CustomEvent).detail;
+            console.log('📅 [LeadProfile] Timeline event created:', detail);
+
+            if (detail.leadId !== id) return;
+
+            // Only care about calls
+            if (detail.eventType === 'call' || detail.eventSubtype === 'outbound_call') {
+                const currentLead = leadRef.current;
+                const statusNorm = (currentLead?.status || '').trim().toLowerCase();
+
+                // If lead is already Contacted, show description modal immediately so agent can type notes
+                if (currentLead && statusNorm === 'contacted') {
+                    console.log('✅ [LeadProfile] New call started for "Contacted" lead. Opening description modal.');
+                    // We don't have call details yet (duration etc), but we can open the modal for notes.
+                    setCallDescriptionDetails({
+                        call_status: 'Initiated',
+                        duration: 0,
+                        recording_url: '',
+                        call_id: '' // Unknown yet
+                    });
+                    setShowCallDescriptionModal(true);
+                }
+            }
+        };
+
+        window.addEventListener('timelineEventCreated', handleTimelineEventCreated as EventListener);
+
+        return () => {
+            window.removeEventListener('timelineEventCreated', handleTimelineEventCreated as EventListener);
+        }
+    }, [id, setShowCallDescriptionModal])
 
     useEffect(() => {
         if (lead?.id && hasInventoryFeature) {

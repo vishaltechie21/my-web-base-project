@@ -3,7 +3,7 @@ import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '../../supabase/lib/supabase';
 import { useProfile } from '../hooks/useProfile';
 import { useAuth } from './layout/auth-context';
-import { tataTeleAPI } from '../lib/tata-tele-api';
+
 import type { TataTeleCallLog, TataTeleAgent } from '../lib/tata-tele-api';
 import CallOutcomeUpdate from './CallOutcomeUpdate';
 import { formatCallTime } from '../utils/timeFormat';
@@ -58,7 +58,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const [availableAgents, setAvailableAgents] = useState<TataTeleAgent[]>([]);
   const [allAgents, setAllAgents] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
-  
+
   const [error, setError] = useState<string | null>(null);
   const [selectedCall, setSelectedCall] = useState<TataTeleCallLog | null>(null);
   const [initiatingCall, setInitiatingCall] = useState(false);
@@ -1561,10 +1561,10 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                                     disabled={!call.call_duration || call.call_duration === 0}
                                     onClick={(e) => handlePlayAudio(e, call.id, call.recording_url!)}
                                     className={`transition-colors duration-200 focus:outline-none ${(!call.call_duration || call.call_duration === 0)
-                                        ? 'text-success opacity-50 cursor-not-allowed'
-                                        : playingAudioId === call.id
-                                          ? 'text-primary scale-110'
-                                          : 'text-success hover:text-success-dark hover:scale-110'
+                                      ? 'text-success opacity-50 cursor-not-allowed'
+                                      : playingAudioId === call.id
+                                        ? 'text-primary scale-110'
+                                        : 'text-success hover:text-success-dark hover:scale-110'
                                       }`}
                                     title={(!call.call_duration || call.call_duration === 0) ? "No recording (0s duration)" : (playingAudioId === call.id ? "Pause Recording" : "Play Recording")}
                                   >

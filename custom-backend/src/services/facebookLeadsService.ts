@@ -700,7 +700,7 @@ export class FacebookLeadsService {
       let totalLeads = 0;
       let successfulForms = 0;
 
-      results.forEach((result, index) => {
+      results.forEach((result, _index) => {
         if (result.success) {
           successfulForms++;
           const leadCount = result.leads ? result.leads.length : (result.totalLeads || 0);
