@@ -1156,6 +1156,7 @@ export class CallerDeskService {
             callStatus,
             callDuration: callDuration,
             recordingUrl: recordingUrl || null,
+            hangupCause: payload.hangup_cause,
             timestamp: new Date().toISOString()
           });
         }
