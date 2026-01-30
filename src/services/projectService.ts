@@ -304,7 +304,11 @@ export class ProjectService {
   /**
    * Get overdue strong hold units for the current user
    */
+<<<<<<< HEAD
   static async getOverdueUnits(user: CrmUserProfile): Promise<OverdueUnit[]> {
+=======
+  static async getOverdueUnits(user: CrmUserProfile): Promise<unknown[]> {
+>>>>>>> 121b3c8440a7321746951e1c2d2fdad7691e0ee6
     try {
       const isAdministrator = user.role === 'administrator'
       const organizationId = !isAdministrator ? this.getOrganizationId(user) : null
@@ -370,8 +374,11 @@ export class ProjectService {
       const isAdministrator = user.role === 'administrator'
       // If administrator, should we require an organization_id in the payload?
       // For now, let's assume administrators can only create projects if they are in an organization context
+<<<<<<< HEAD
       const organizationId = !isAdministrator ? this.getOrganizationId(user) : (data as CreateProjectData & { organization_id?: string }).organization_id
-
+=======
+      const organizationId = !isAdministrator ? this.getOrganizationId(user) : (data as { organization_id?: string }).organization_id
+>>>>>>> 121b3c8440a7321746951e1c2d2fdad7691e0ee6
 
       if (!organizationId) {
         throw new Error('Organization ID not found. Administrators must provide an organization_id.')
@@ -1218,7 +1225,11 @@ export class ProjectService {
           const names = currentUnit.hold_by as string[]
           holdEntries = names.map(name => ({ name, till: null }))
         }
+<<<<<<< HEAD
+      } catch (_e) {
+=======
       } catch {
+>>>>>>> 121b3c8440a7321746951e1c2d2fdad7691e0ee6
         // If parsing fails, treat as simple string/array
         const str = String(currentUnit.hold_by)
         const names = str.split(',').map(s => s.trim()).filter(Boolean)
@@ -1254,7 +1265,11 @@ export class ProjectService {
     await this.updatePlot(
       plotId,
       {
+<<<<<<< HEAD
         status: shouldRelease ? ('available' as PlotStatus) : newStatus,
+=======
+        status: shouldRelease ? 'available' : (newStatus as Plot['status']),
+>>>>>>> 121b3c8440a7321746951e1c2d2fdad7691e0ee6
         hold_by: shouldRelease ? null : newHoldBy,
         hold_valid_till: shouldRelease ? null : newHoldValidTill
       },
@@ -1443,8 +1458,13 @@ export class ProjectService {
               const verified = plotHoldEntries.find(h => h.otp_verified === true)
               if (verified) winningLeadId = verified.lead_id || null
             }
+<<<<<<< HEAD
+          } catch (_e) {
+            // ignore
+=======
           } catch {
-            console.error('Error parsing plot hold_by for winner identification')
+            // Ignore parsing error
+>>>>>>> 121b3c8440a7321746951e1c2d2fdad7691e0ee6
           }
         }
 

@@ -9,8 +9,13 @@ interface ApiPayloadLog {
   timestamp: string
   action: string
   deviceName: string
+<<<<<<< HEAD
+  request: unknown
+  response: unknown
+=======
   request: Record<string, unknown>
   response: Record<string, unknown>
+>>>>>>> 5aa23a848e4a0a1b983bc1ac751767e6ea6a7315
   status: 'success' | 'error' | 'pending'
 }
 
@@ -79,7 +84,11 @@ export default function BiometricIntegration() {
     loadSyncLogs()
   }, [selectedDevice, profile])
 
+<<<<<<< HEAD
+  const addPayloadLog = (action: string, deviceName: string, request: unknown, response: unknown, status: 'success' | 'error') => {
+=======
   const addPayloadLog = (action: string, deviceName: string, request: Record<string, unknown>, response: unknown, status: 'success' | 'error') => {
+>>>>>>> 5aa23a848e4a0a1b983bc1ac751767e6ea6a7315
     const newLog: ApiPayloadLog = {
       id: Math.random().toString(36).substr(2, 9),
       timestamp: new Date().toISOString(),
@@ -403,7 +412,7 @@ export default function BiometricIntegration() {
                     <div className="flex justify-between items-start mb-2 border-b border-neutral-700 pb-2">
                       <div>
                         <span className={`inline-block px-2 py-0.5 rounded text-xs font-bold mr-2 ${log.status === 'success' ? 'bg-green-900 text-green-300' :
-                            log.status === 'error' ? 'bg-red-900 text-red-300' : 'bg-yellow-900 text-yellow-300'
+                          log.status === 'error' ? 'bg-red-900 text-red-300' : 'bg-yellow-900 text-yellow-300'
                           }`}>
                           {log.status.toUpperCase()}
                         </span>
