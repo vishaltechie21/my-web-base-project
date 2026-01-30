@@ -177,7 +177,7 @@ app.post('/webhook', (req, res) => {
 // CallerDesk Tokenized Webhook Route
 // POST /callerdesk/webhook/:token
 // Secure webhook endpoint that validates token before processing
-app.post('/callerdesk/webhook/:token', async (req, res) => {
+const handleCallerDeskWebhook = async (req: express.Request, res: express.Response) => {
   try {
     const { token } = req.params;
 
@@ -214,17 +214,18 @@ app.post('/callerdesk/webhook/:token', async (req, res) => {
       organizationId = config.organization_id;
       console.log('✅ [Server] Matched Organization via Integration Key');
     } else {
-      // Try organization_token second
+      // Try organization_token or callerdesk_token second
+      // match organization_token OR callerdesk_token
       const { data: userOrg } = await supabase
         .from('users')
         .select('id')
-        .eq('organization_token', token)
+        .or(`organization_token.eq.${token},callerdesk_token.eq.${token}`)
         .eq('role', 'organization')
         .maybeSingle();
 
       if (userOrg) {
         organizationId = userOrg.id;
-        console.log('✅ [Server] Matched Organization via Organization Token');
+        console.log('✅ [Server] Matched Organization via Organization/CallerDesk Token');
       }
     }
 
@@ -295,7 +296,11 @@ app.post('/callerdesk/webhook/:token', async (req, res) => {
     console.log('==========================================\n');
     return res.status(500).send('Error processing webhook');
   }
-});
+};
+
+// Register for both paths
+app.post('/callerdesk/webhook/:token', handleCallerDeskWebhook);
+app.post('/api/callerdesk/webhook/:token', handleCallerDeskWebhook);
 
 // Routes
 app.use('/api/google-ads', googleAdsRoutes);

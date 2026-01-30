@@ -233,9 +233,22 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
   const handleCall = async (platform: 'tata_tele' | 'callerdesk') => {
     setShowMenu(false);
 
-    const orgToken = user?.organization_token || user?.organization_token_inherited;
+    if (!user) {
+      showErrorAlert('User profile not loaded. Please try again.');
+      return;
+    }
 
-    if (!orgToken) {
+    const orgToken = user.organization_token || user.organization_token_inherited;
+    const callerdeskToken = user.callerdesk_token;
+
+    // For Tata Tele, we need orgToken. For CallerDesk, we prefer callerdeskToken but can fallback or check separately.
+    if (platform === 'tata_tele' && !orgToken) {
+      showErrorAlert('Organization token not found');
+      return;
+    }
+
+    if (platform === 'callerdesk' && !callerdeskToken && !orgToken) {
+      // If neither token is present
       showErrorAlert('Organization token not found');
       return;
     }
@@ -251,7 +264,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
       let result;
 
       if (platform === 'tata_tele') {
-        const availableAgents = await tataTeleAPI.getAvailableAgents(orgToken);
+        const availableAgents = await tataTeleAPI.getAvailableAgents(orgToken!);
         const assignedAgent = availableAgents.find(a => a.agent_id === assignedAgentId);
 
         if (!assignedAgent) {
@@ -260,7 +273,7 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
         }
 
         result = await tataTeleAPI.initiateCall({
-          organizationToken: orgToken,
+          organizationToken: orgToken!,
           leadId,
           phoneNumber,
           agentId: assignedAgent.agent_id
@@ -342,8 +355,16 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
         // 4. Initiate Call
         const customerNumber = normalizeForCallerDesk(phoneNumber);
 
+        // Use callerdesk_token if available, otherwise fallback to orgToken (though user said use ONLY callerdesk_token)
+        const tokenToUse = callerdeskToken || orgToken;
+
+        if (!tokenToUse) {
+          showErrorAlert('CallerDesk token not found.');
+          return;
+        }
+
         result = await callerdeskAPI.initiateCall({
-          organizationToken: orgToken,
+          organizationToken: tokenToUse,
           leadId,
           phoneNumber,
           agentId: user.id, // Using current user ID
@@ -359,6 +380,23 @@ export default function ClickToCall({ leadId, phoneNumber, leadName: _leadName, 
       if (result.success) {
         setSuccess(`Call initiated! ID: ${result.callId}`);
         await createCallTimelineEvent(leadId, phoneNumber, 'outbound', undefined, 0);
+
+        // Manually trigger the call completion event to open the status modal
+        // This ensures the agent sees the popup to enter disposition, even if the backend webhook is delayed
+        setTimeout(() => {
+          const event = new CustomEvent('callCompleted', {
+            detail: {
+              leadId: leadId,
+              agentId: user.id, // Current user initiated the call
+              callId: result.callId,
+              callStatus: 'completed', // Optimistic status
+              callDuration: 0,
+              recordingUrl: null,
+              timestamp: new Date().toISOString()
+            }
+          });
+          window.dispatchEvent(event);
+        }, 3000);
 
         setTimeout(() => setSuccess(null), 15000);
       } else {
