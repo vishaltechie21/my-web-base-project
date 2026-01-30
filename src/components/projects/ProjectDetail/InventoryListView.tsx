@@ -30,7 +30,7 @@ const InventoryListView = memo(function InventoryListView({
   userRole
 }: InventoryListViewProps) {
   const hasPlots = plots.length > 0
-  const normalizedBlocks = blocks ?? []
+  const normalizedBlocks = useMemo(() => blocks ?? [], [blocks])
   const canRenderUnifiedGrid = normalizedBlocks.length > 0
 
   const formatCurrency = (value?: number | string | null) => {
@@ -149,7 +149,7 @@ const InventoryListView = memo(function InventoryListView({
     }
 
     return sections
-  }, [canRenderUnifiedGrid, normalizedBlocks, blockColors, plotsByBlock, unassignedPlots.length, blockNameMap])
+  }, [canRenderUnifiedGrid, normalizedBlocks, blockColors, plotsByBlock, unassignedPlots, blockNameMap])
 
   const minGridHeightPx = useMemo(() => {
     if (!blockSections.length) {
@@ -180,7 +180,7 @@ const InventoryListView = memo(function InventoryListView({
       })
     }
     return entries
-  }, [normalizedBlocks, blockColors, blockCounts, unassignedPlots.length, blockNameMap])
+  }, [normalizedBlocks, blockColors, blockCounts, unassignedPlots, blockNameMap])
 
   if (!canRenderUnifiedGrid) {
     return (

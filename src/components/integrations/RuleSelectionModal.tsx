@@ -46,30 +46,30 @@ export default function RuleSelectionModal({
   const [rulesLoading, setRulesLoading] = useState(true);
 
   useEffect(() => {
+    const fetchRules = async () => {
+      if (!profile?.organization_id) return;
+
+      try {
+        setRulesLoading(true);
+        const rulesData = await RuleManagementService.getOrganizationRules(profile.organization_id);
+        setRules(rulesData);
+      } catch (error) {
+        console.error('Error fetching rules:', error);
+        await Swal.fire({
+          title: 'Error!',
+          text: 'Failed to load assignment rules',
+          icon: 'error',
+          confirmButtonText: 'OK'
+        });
+      } finally {
+        setRulesLoading(false);
+      }
+    };
+
     if (isOpen && profile?.organization_id) {
       fetchRules();
     }
   }, [isOpen, profile]);
-
-  const fetchRules = async () => {
-    if (!profile?.organization_id) return;
-
-    try {
-      setRulesLoading(true);
-      const rulesData = await RuleManagementService.getOrganizationRules(profile.organization_id);
-      setRules(rulesData);
-    } catch (error) {
-      console.error('Error fetching rules:', error);
-      await Swal.fire({
-        title: 'Error!',
-        text: 'Failed to load assignment rules',
-        icon: 'error',
-        confirmButtonText: 'OK'
-      });
-    } finally {
-      setRulesLoading(false);
-    }
-  };
 
   const handleRuleSelect = (ruleId: string) => {
     setSelectedRuleId(ruleId);

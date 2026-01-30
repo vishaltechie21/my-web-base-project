@@ -24,11 +24,27 @@ export default function TaskListModal({
   const [error, setError] = useState<string | null>(null);
 
   // Load tasks when modal opens
+  const loadTasks = useCallback(async () => {
+    setLoading(true);
+    setError(null);
+
+    try {
+      const taskData = await TaskService.getTasksForLead(leadId, status);
+      setTasks(taskData);
+    } catch (err) {
+      console.error("Error loading tasks:", err);
+      setError("Failed to load tasks");
+    } finally {
+      setLoading(false);
+    }
+  }, [leadId, status]);
+
+  // Load tasks when modal opens
   useEffect(() => {
     if (isOpen) {
       loadTasks();
     }
-  }, [isOpen, leadId, status]);
+  }, [isOpen, loadTasks]);
 
   // Handle escape key
   useEffect(() => {
@@ -49,20 +65,7 @@ export default function TaskListModal({
     };
   }, [isOpen, onClose]);
 
-  const loadTasks = useCallback(async () => {
-    setLoading(true);
-    setError(null);
 
-    try {
-      const taskData = await TaskService.getTasksForLead(leadId, status);
-      setTasks(taskData);
-    } catch (err) {
-      console.error("Error loading tasks:", err);
-      setError("Failed to load tasks");
-    } finally {
-      setLoading(false);
-    }
-  }, [leadId, status]);
 
   const getTaskTypeIcon = (taskType: string) => {
     switch (taskType) {
@@ -138,11 +141,10 @@ export default function TaskListModal({
             <div>
               <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
                 <i
-                  className={`fas ${
-                    status === "open"
+                  className={`fas ${status === "open"
                       ? "fa-folder-open text-yellow-600"
                       : "fa-check-circle text-green-600"
-                  }`}
+                    }`}
                 />
                 {title}
               </h3>
@@ -184,9 +186,8 @@ export default function TaskListModal({
               <div className="flex items-center justify-center py-12">
                 <div className="text-center">
                   <i
-                    className={`fas ${
-                      status === "open" ? "fa-folder-open" : "fa-check-circle"
-                    } text-4xl text-gray-300 mb-4`}
+                    className={`fas ${status === "open" ? "fa-folder-open" : "fa-check-circle"
+                      } text-4xl text-gray-300 mb-4`}
                   />
                   <h4 className="text-lg font-medium text-gray-900 mb-2">
                     No {status} tasks found

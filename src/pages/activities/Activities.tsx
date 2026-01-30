@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo } from "react";
+import { useEffect, useState, useMemo, useCallback } from "react";
 import {
   useNavigate,
   useLocation,
@@ -162,18 +162,10 @@ export default function Activities() {
     };
   }, [defaultNavigationGuardMessage]);
 
-  useEffect(() => {
-    if (user) {
-      if (taskId) {
-        loadTask(taskId);
-      } else if (!isCreateTaskPage) {
-        loadTasks();
-      }
-    }
-  }, [user, filter, taskStatus, taskId, isCreateTaskPage, leadId]);
+
 
   // Load single task for detail view
-  const loadTask = async (id: string) => {
+  const loadTask = useCallback(async (id: string) => {
     if (!user) return;
 
     try {
@@ -207,9 +199,9 @@ export default function Activities() {
     } finally {
       setTaskLoading(false);
     }
-  };
+  }, [user, navigate, location.pathname]);
 
-  const loadTasks = async () => {
+  const loadTasks = useCallback(async () => {
     if (!user) return;
 
     try {
@@ -225,12 +217,12 @@ export default function Activities() {
       const taskData = leadId
         ? await TaskService.getTasksForLead(leadId, taskStatus, taskType)
         : await TaskService.getTasksForUser(
-            user.id,
-            user.role,
-            user.organization_id || user.id,
-            taskStatus, // Filter by open or closed based on route
-            taskType
-          );
+          user.id,
+          user.role,
+          user.organization_id || user.id,
+          taskStatus, // Filter by open or closed based on route
+          taskType
+        );
 
       setTasks(taskData);
     } catch (error) {
@@ -238,7 +230,17 @@ export default function Activities() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user, filter, leadId, taskStatus]);
+
+  useEffect(() => {
+    if (user) {
+      if (taskId) {
+        loadTask(taskId);
+      } else if (!isCreateTaskPage) {
+        loadTasks();
+      }
+    }
+  }, [user, filter, taskStatus, taskId, isCreateTaskPage, leadId, loadTask, loadTasks]);
 
   const handleTaskClick = (task: TaskWithDetails) => {
     if (leadId) {
@@ -439,23 +441,23 @@ export default function Activities() {
   const activeZohoFiltersCount =
     zohoFilters && zohoFilters.fieldFilters
       ? zohoFilters.fieldFilters.filter((f: FieldFilter) => {
-          if (f.type === "multiselect") {
-            return Array.isArray(f.value) && f.value.length > 0;
-          }
-          if (
-            f.type === "daterange" &&
-            f.value &&
-            typeof f.value === "object" &&
-            "from" in f.value &&
-            "to" in f.value
-          ) {
-            return f.value.from || f.value.to;
-          }
-          if (f.type === "number") {
-            return typeof f.value === "number" && f.value > 0;
-          }
-          return f.value;
-        }).length
+        if (f.type === "multiselect") {
+          return Array.isArray(f.value) && f.value.length > 0;
+        }
+        if (
+          f.type === "daterange" &&
+          f.value &&
+          typeof f.value === "object" &&
+          "from" in f.value &&
+          "to" in f.value
+        ) {
+          return f.value.from || f.value.to;
+        }
+        if (f.type === "number") {
+          return typeof f.value === "number" && f.value > 0;
+        }
+        return f.value;
+      }).length
       : 0;
 
   // Get detailed active filter information for display
@@ -608,18 +610,16 @@ export default function Activities() {
         });
         const link = document.createElement("a");
         link.href = URL.createObjectURL(blob);
-        link.download = `activities-${
-          new Date().toISOString().split("T")[0]
-        }.csv`;
+        link.download = `activities-${new Date().toISOString().split("T")[0]
+          }.csv`;
         link.click();
       } else if (format === "json") {
         const jsonContent = JSON.stringify(data, null, 2);
         const blob = new Blob([jsonContent], { type: "application/json" });
         const link = document.createElement("a");
         link.href = URL.createObjectURL(blob);
-        link.download = `activities-${
-          new Date().toISOString().split("T")[0]
-        }.json`;
+        link.download = `activities-${new Date().toISOString().split("T")[0]
+          }.json`;
         link.click();
       }
     } catch (error) {
@@ -775,11 +775,10 @@ export default function Activities() {
               onClick={() => {
                 void handleBackWithGuard();
               }}
-              className={`mr-3 p-2 rounded-lg transition-colors duration-200 ${
-                navigationGuard.disabled
-                  ? "text-neutral-400 cursor-not-allowed"
-                  : "text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100"
-              }`}
+              className={`mr-3 p-2 rounded-lg transition-colors duration-200 ${navigationGuard.disabled
+                ? "text-neutral-400 cursor-not-allowed"
+                : "text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100"
+                }`}
               title="Go back"
               aria-disabled={navigationGuard.disabled}
             >
@@ -832,20 +831,19 @@ export default function Activities() {
       {/* Filter Sidebar */}
       {showZohoFilters && (
         <div
-          className={`${
-            isFilterCollapsed && !isFilterHovered ? "w-20" : "w-80"
-          } flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
+          className={`${isFilterCollapsed && !isFilterHovered ? "w-20" : "w-80"
+            } flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
           onMouseEnter={() => setIsFilterHovered(true)}
           onMouseLeave={() => setIsFilterHovered(false)}
         >
           <ZohoStyleFilterPanel
             entityType={
               entityTypeForFilters as
-                | "activities"
-                | "activities-closed"
-                | "leads"
-                | "calls"
-                | "deals"
+              | "activities"
+              | "activities-closed"
+              | "leads"
+              | "calls"
+              | "deals"
             }
             userRole={user?.role || "agent"}
             userId={user?.id || ""}
@@ -927,8 +925,8 @@ export default function Activities() {
                     {activeZohoFiltersCount > 0
                       ? "Show Filters"
                       : showZohoFilters
-                      ? "Hide Filters"
-                      : "Show Filters"}
+                        ? "Hide Filters"
+                        : "Show Filters"}
                     {activeZohoFiltersCount > 0 && (
                       <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
                         {activeZohoFiltersCount}
@@ -943,80 +941,79 @@ export default function Activities() {
             {(filteredTasks.length !== tasks.length ||
               activeZohoFiltersCount > 0 ||
               debouncedSearchTerm.trim()) && (
-              <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 mx-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <div className="flex-1">
-                    <div className="flex items-center mb-2">
-                      <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
-                        <i className="fas fa-filter text-white text-sm"></i>
+                <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 mx-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
+                  <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                    <div className="flex-1">
+                      <div className="flex items-center mb-2">
+                        <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
+                          <i className="fas fa-filter text-white text-sm"></i>
+                        </div>
+                        <div className="flex-1">
+                          <span className="text-primary font-semibold text-sm block">
+                            Filters Active
+                            {activeFilterNames.length > 0 &&
+                              `: ${activeFilterNames.join(", ")}`}
+                          </span>
+                          <span className="text-primary font-medium text-sm">
+                            Showing {filteredTasks.length} of {tasks.length} tasks
+                          </span>
+                        </div>
                       </div>
-                      <div className="flex-1">
-                        <span className="text-primary font-semibold text-sm block">
-                          Filters Active
-                          {activeFilterNames.length > 0 &&
-                            `: ${activeFilterNames.join(", ")}`}
-                        </span>
-                        <span className="text-primary font-medium text-sm">
-                          Showing {filteredTasks.length} of {tasks.length} tasks
-                        </span>
-                      </div>
-                    </div>
-                    
-                    {/* Detailed Filter Information */}
-                    {activeFilterDetails.length > 0 && (
-                      <div className="ml-11 mt-2 space-y-2">
-                        {activeFilterDetails.map((filter, index) => (
-                          <div key={index} className="bg-white/60 rounded-md p-2 border border-primary/20">
-                            <div className="flex items-start gap-2">
-                              <span className="text-primary font-semibold text-xs flex-shrink-0">
-                                {filter.name}
-                                {filter.operator && (
-                                  <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${
-                                    filter.operator === "include" 
-                                      ? "bg-success/20 text-success-dark" 
+
+                      {/* Detailed Filter Information */}
+                      {activeFilterDetails.length > 0 && (
+                        <div className="ml-11 mt-2 space-y-2">
+                          {activeFilterDetails.map((filter, index) => (
+                            <div key={index} className="bg-white/60 rounded-md p-2 border border-primary/20">
+                              <div className="flex items-start gap-2">
+                                <span className="text-primary font-semibold text-xs flex-shrink-0">
+                                  {filter.name}
+                                  {filter.operator && (
+                                    <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${filter.operator === "include"
+                                      ? "bg-success/20 text-success-dark"
                                       : "bg-error/20 text-error-dark"
-                                  }`}>
-                                    {filter.operator === "include" ? "Include" : "Exclude"}
-                                  </span>
-                                )}
-                              </span>
-                              {filter.subFilters && filter.subFilters.length > 0 && (
-                                <div className="flex flex-wrap gap-1.5 flex-1">
-                                  {filter.subFilters.map((subFilter, subIndex) => (
-                                    <span 
-                                      key={subIndex}
-                                      className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
-                                    >
-                                      {subFilter}
+                                      }`}>
+                                      {filter.operator === "include" ? "Include" : "Exclude"}
                                     </span>
-                                  ))}
-                                </div>
-                              )}
+                                  )}
+                                </span>
+                                {filter.subFilters && filter.subFilters.length > 0 && (
+                                  <div className="flex flex-wrap gap-1.5 flex-1">
+                                    {filter.subFilters.map((subFilter, subIndex) => (
+                                      <span
+                                        key={subIndex}
+                                        className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
+                                      >
+                                        {subFilter}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
                             </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex items-center space-x-2 sm:ml-4">
-                    <button
-                      onClick={() => handleExportFilteredResults("csv")}
-                      className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
-                    >
-                      <i className="fas fa-download mr-1"></i>
-                      Export Results
-                    </button>
-                    <button
-                      onClick={handleClearAllFilters}
-                      className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
-                    >
-                      <i className="fas fa-times mr-1"></i>
-                      Clear Filters
-                    </button>
+                          ))}
+                        </div>
+                      )}
+                    </div>
+                    <div className="flex items-center space-x-2 sm:ml-4">
+                      <button
+                        onClick={() => handleExportFilteredResults("csv")}
+                        className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
+                      >
+                        <i className="fas fa-download mr-1"></i>
+                        Export Results
+                      </button>
+                      <button
+                        onClick={handleClearAllFilters}
+                        className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
+                      >
+                        <i className="fas fa-times mr-1"></i>
+                        Clear Filters
+                      </button>
+                    </div>
                   </div>
                 </div>
-              </div>
-            )}
+              )}
 
             {/* Filter Tabs */}
             <div className="px-6 py-4 border-b border-neutral-200">
@@ -1034,11 +1031,10 @@ export default function Activities() {
                   <button
                     key={tab.key}
                     onClick={() => setFilter(tab.key)}
-                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap flex items-center gap-2 ${
-                      filter === tab.key
-                        ? "bg-primary text-white"
-                        : "text-neutral-600 hover:bg-neutral-100"
-                    }`}
+                    className={`px-4 py-2 rounded-lg text-sm font-medium transition-colors whitespace-nowrap flex items-center gap-2 ${filter === tab.key
+                      ? "bg-primary text-white"
+                      : "text-neutral-600 hover:bg-neutral-100"
+                      }`}
                   >
                     <i className={tab.icon}></i>
                     {tab.label}
@@ -1061,10 +1057,10 @@ export default function Activities() {
                     {tasks.length === 0
                       ? "Tasks will appear here once they are created."
                       : debouncedSearchTerm.trim() || activeZohoFiltersCount > 0
-                      ? "No tasks match your search or filter criteria. Try adjusting your search terms or filters."
-                      : filter === "all"
-                      ? "Tasks will appear here once they are created."
-                      : `No ${filter} tasks found. Try selecting a different filter.`}
+                        ? "No tasks match your search or filter criteria. Try adjusting your search terms or filters."
+                        : filter === "all"
+                          ? "Tasks will appear here once they are created."
+                          : `No ${filter} tasks found. Try selecting a different filter.`}
                   </p>
                 </div>
               ) : (

@@ -105,8 +105,8 @@ export default function LeadProfileOverview({
                                             }))
                                         }}
                                         className={`w-full px-3 py-2 border rounded-lg focus:ring-2 ${firstNameError
-                                                ? 'border-error focus:ring-error focus:border-error'
-                                                : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                                            ? 'border-error focus:ring-error focus:border-error'
+                                            : 'border-neutral-300 focus:ring-primary focus:border-primary'
                                             }`}
                                     />
                                     {firstNameError && (
@@ -132,8 +132,8 @@ export default function LeadProfileOverview({
                                             }))
                                         }}
                                         className={`w-full px-3 py-2 border rounded-lg focus:ring-2 ${lastNameError
-                                                ? 'border-error focus:ring-error focus:border-error'
-                                                : 'border-neutral-300 focus:ring-primary focus:border-primary'
+                                            ? 'border-error focus:ring-error focus:border-error'
+                                            : 'border-neutral-300 focus:ring-primary focus:border-primary'
                                             }`}
                                     />
                                     {lastNameError && (
@@ -820,36 +820,7 @@ export default function LeadProfileOverview({
     )
 }
 
-// Generate all 24-hour time slots (30-minute intervals)
-const generateTimeSlots = (): string[] => {
-    const slots: string[] = []
 
-    // Generate times from 12:00 AM to 11:30 PM
-    for (let hour = 0; hour < 24; hour++) {
-        for (let minute = 0; minute < 60; minute += 30) {
-            let displayHour = hour
-            let meridiem = 'AM'
-
-            if (hour === 0) {
-                displayHour = 12
-                meridiem = 'AM'
-            } else if (hour === 12) {
-                displayHour = 12
-                meridiem = 'PM'
-            } else if (hour > 12) {
-                displayHour = hour - 12
-                meridiem = 'PM'
-            } else {
-                meridiem = 'AM'
-            }
-
-            const timeString = `${displayHour.toString().padStart(2, '0')}:${minute.toString().padStart(2, '0')} ${meridiem}`
-            slots.push(timeString)
-        }
-    }
-
-    return slots
-}
 
 type LeadProfileOverviewProps = {
     lead: LeadRow
