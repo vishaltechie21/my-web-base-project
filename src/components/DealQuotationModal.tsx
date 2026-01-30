@@ -912,78 +912,6 @@ export default function DealQuotationModal({
 
     setIsSaving(true)
     try {
-      // Get current deal data
-      const { data: currentLead } = await supabase
-        .from('leads')
-        .select('deal_stage, project_interested, deal_value, plot_id, primary_plot_id, plot_ids')
-        .eq('id', leadId)
-        .single()
-
-      const oldStage = currentLead?.deal_stage || 'Not Set'
-      const oldProject = currentLead?.project_interested || null
-
-      const selectedProject = projects.find(p => p.id === selectedProjectId)
-      if (!selectedProject) {
-        throw new Error('Selected project not found')
-      }
-
-      // Format dates
-      const formattedQuotationDate = quotationDate.includes('-') ? quotationDate :
-        new Date(quotationDate).toISOString().split('T')[0]
-      const formattedExpiryDate = expiryDate ? (expiryDate.includes('-') ? expiryDate :
-        new Date(expiryDate).toISOString().split('T')[0]) : null
-
-      // Get current user info
-      const savedSession = localStorage.getItem('user_session')
-      interface UserSession {
-        user_id: string
-        name?: string
-      }
-      let userName = 'Unknown User'
-      if (savedSession) {
-        try {
-          const parsed = JSON.parse(savedSession) as UserSession
-          if (parsed.user_id) {
-            const { data: userProfile } = await supabase
-              .from('users')
-              .select('name')
-              .eq('id', parsed.user_id)
-              .single()
-            return
-          }
-
-          // Quotation date is always set to today automatically, so no validation needed
-          // Ensure it's set if somehow it's not
-          if (!quotationDate) {
-            const today = new Date().toISOString().split('T')[0]
-            setQuotationDate(today)
-          }
-
-          // Validate expiry date if provided
-          if (expiryDate) {
-            const formattedQuotationDate = quotationDate.includes('-') ? quotationDate :
-              new Date(quotationDate).toISOString().split('T')[0]
-            const formattedExpiryDate = expiryDate.includes('-') ? expiryDate :
-              new Date(expiryDate).toISOString().split('T')[0]
-
-            if (formattedExpiryDate < formattedQuotationDate) {
-              await Swal.fire({
-                title: 'Invalid Expiry Date!',
-                text: 'Expiry date must be on or after the quotation date.',
-                icon: 'warning',
-                didOpen: () => {
-                  const container = document.querySelector('.swal2-container') as HTMLElement
-                  if (container) {
-                    container.style.zIndex = '10000'
-                  }
-                }
-              })
-              return
-            }
-          }
-
-          setIsSaving(true)
-          try {
             // Get current deal data
             const { data: currentLead } = await supabase
               .from('leads')
@@ -2340,4 +2268,3 @@ export default function DealQuotationModal({
           </div>
         )
       }
-
