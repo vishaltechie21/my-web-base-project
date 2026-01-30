@@ -250,6 +250,7 @@ export default function ClickToCall({
     const normalizedStatus = (currentStatus || '').trim().toLowerCase();
     const isUncontacted = normalizedStatus === 'not contacted' || normalizedStatus === 'new' || normalizedStatus === '';
     const isAttempted = normalizedStatus === 'attempted to contact';
+    const isContacted = normalizedStatus === 'contacted';
     const nextStatus = isUncontacted ? 'Attempted to Contact' : (isAttempted ? 'Contacted' : 'Follow Up');
 
     setShowMenu(false);
@@ -442,7 +443,7 @@ export default function ClickToCall({
         setTimeout(() => setSuccess(null), 15000);
 
         // Trigger status change popup if appropriate (MOVED HERE inside success block)
-        if (onStatusChangeInitiated && (isUncontacted || isAttempted)) {
+        if (onStatusChangeInitiated && (isUncontacted || isAttempted || isContacted)) {
           console.log(`✅ [ClickToCall] Call success (${callId || 'unknown-id'}): Triggering "${nextStatus}" popup.`);
 
           // Small delay to ensure UI feels natural after "Call initiated!" toast
@@ -470,7 +471,7 @@ export default function ClickToCall({
             });
           }, 500); // 500ms delay
         } else {
-          console.log(`ℹ️ [ClickToCall] Call success but popup skipped. Reason: ${!onStatusChangeInitiated ? 'Callback Missing' : 'Condition False'}. Checks: isUncontacted=${isUncontacted}, isAttempted=${isAttempted}`);
+          console.log(`ℹ️ [ClickToCall] Call success but popup skipped. Reason: ${!onStatusChangeInitiated ? 'Callback Missing' : 'Condition False'}. Checks: isUncontacted=${isUncontacted}, isAttempted=${isAttempted}, isContacted=${isContacted}`);
         }
 
       } else {
