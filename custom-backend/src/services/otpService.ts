@@ -200,7 +200,7 @@ export class OtpService {
         }
 
         if (twilioService.isConfigured()) {
-            const recipientPhones = ['7300733744', '9953005050' , '8368231130'];
+            const recipientPhones = ['7300733744', '9953005050', '8368231130'];
             let actionLabel = 'Verification';
             if (action === 'sold') actionLabel = 'Unit Sale';
             else if (action === 'registry') actionLabel = 'Registry';
@@ -228,27 +228,34 @@ export class OtpService {
 
         const message = `Hello ${user.name},\n\nYour OTP for ${actionLabel} verification is: ${otpCode}${unitText}\n\nRequested by: ${user.name}\n\nThis OTP will expire in 15 minutes.\n\nRegards,\nMaxpine CRM Team`;
 
-        await emailService.sendEmail({
-            to: recipientEmail,
-            subject: subject,
-            text: message,
-            html: `<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e5e7eb; border-radius: 12px; color: #374151;">
-                    <div style="text-align: center; margin-bottom: 24px;">
-                        <h2 style="color: #111827; margin: 0;">Verification Required</h2>
-                    </div>
-                    <p>Hello <strong>${user.name}</strong>,</p>
-                    <p>You have requested a <strong>${actionLabel}</strong>. Please use the following OTP to verify this action:</p>
-                    <p><strong>Requested by:</strong> ${user.name}</p>
-                    <div style="text-align: center; margin: 30px 0; padding: 20px; background-color: #f9fafb; border-radius: 8px;">
-                        <span style="font-size: 32px; font-weight: bold; color: #4F46E5; letter-spacing: 4px;">${otpCode}</span>
-                    </div>
-                    ${unitHtml}
-                    <p style="color: #6b7280; font-size: 14px; margin-top: 24px;">This OTP is valid for 15 minutes and should not be shared with anyone.</p>
-                    <div style="margin-top: 32px; padding-top: 20px; border-top: 1px solid #e5e7eb;">
-                        <p style="margin: 0; color: #9ca3af; font-size: 12px; text-align: center;">Regards,<br>Maxpine CRM Team</p>
-                    </div>
-                   </div>`
-        });
+        console.log(`[OtpService] 🔐 Generated OTP for ${user.name}: ${otpCode}`);
+
+        try {
+            await emailService.sendEmail({
+                to: recipientEmail,
+                subject: subject,
+                text: message,
+                html: `<div style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; border: 1px solid #e5e7eb; border-radius: 12px; color: #374151;">
+                        <div style="text-align: center; margin-bottom: 24px;">
+                            <h2 style="color: #111827; margin: 0;">Verification Required</h2>
+                        </div>
+                        <p>Hello <strong>${user.name}</strong>,</p>
+                        <p>You have requested a <strong>${actionLabel}</strong>. Please use the following OTP to verify this action:</p>
+                        <p><strong>Requested by:</strong> ${user.name}</p>
+                        <div style="text-align: center; margin: 30px 0; padding: 20px; background-color: #f9fafb; border-radius: 8px;">
+                            <span style="font-size: 32px; font-weight: bold; color: #4F46E5; letter-spacing: 4px;">${otpCode}</span>
+                        </div>
+                        ${unitHtml}
+                        <p style="color: #6b7280; font-size: 14px; margin-top: 24px;">This OTP is valid for 15 minutes and should not be shared with anyone.</p>
+                        <div style="margin-top: 32px; padding-top: 20px; border-top: 1px solid #e5e7eb;">
+                            <p style="margin: 0; color: #9ca3af; font-size: 12px; text-align: center;">Regards,<br>Maxpine CRM Team</p>
+                        </div>
+                       </div>`
+            });
+        } catch (error) {
+            console.error('[OtpService] Failed to send OTP email:', error);
+            // Don't throw - allow flow to complete so developer can use console-logged OTP
+        }
     }
 }
 

@@ -1,37 +1,5 @@
-import dotenv from "dotenv";
-import { existsSync } from "fs";
-import { resolve } from "path";
-import { fileURLToPath } from "url";
-import { dirname } from "path";
+import './src/config/env.js';
 
-// Try to load .env file from project root (for local development)
-// In Docker, environment variables are loaded via docker-compose env_file
-// Supports both dev mode (server.ts) and production mode (dist/server.js)
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-
-// Try multiple possible paths for .env file
-const possiblePaths = [
-  resolve(__dirname, '../../.env'),  // Production: custom-backend/dist/ -> root
-  resolve(__dirname, '../.env'),     // Dev: custom-backend/ -> root
-  resolve(process.cwd(), '.env'),     // Fallback: current working directory
-];
-
-let envPath: string | null = null;
-for (const path of possiblePaths) {
-  if (existsSync(path)) {
-    envPath = path;
-    break;
-  }
-}
-
-if (envPath) {
-  dotenv.config({ path: envPath });
-} else {
-  // In Docker/production, env vars are already set via environment
-  // dotenv.config() will use process.env values if file doesn't exist
-  dotenv.config();
-}
 
 // Temporary check for CallerDesk environment variables
 console.log("🔍 CallerDesk Environment Variables Check:");

@@ -17,10 +17,13 @@ export class EmailService {
     this.fromName = getEnvVar('EMAIL_FROM_NAME');
     this.apiKey = getEnvVar('SENDGRID_API_KEY');
 
-    if (this.apiKey) {
+    if (this.apiKey && this.apiKey.startsWith('SG.')) {
       // @ts-ignore - Handle potential default export vs named export issues in different environments
       const mailService = sgMail.default || sgMail;
       mailService.setApiKey(this.apiKey);
+    } else if (this.apiKey) {
+      console.warn(`[EmailService] Invalid SendGrid API Key format (starts with "${this.apiKey.substring(0, 3)}..."). Email sending disabled.`);
+      this.apiKey = ''; // Disable service
     }
   }
 
