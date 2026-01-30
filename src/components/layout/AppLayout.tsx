@@ -30,7 +30,7 @@ export default function AppLayout() {
   const [availableOrgsCount, setAvailableOrgsCount] = useState<number>(0)
   const { data: profile } = useProfile()
   const { guardState, attemptNavigation } = useNavigationGuard()
-  const { activeModule, switchToModule } = useModule()
+  const { activeModule } = useModule()
   const { hasFeature } = useFeatures()
   const { isFormActive, formType, hasUserInteracted } = useFormContext()
   const hasHRMSFeature = hasFeature('hrms')

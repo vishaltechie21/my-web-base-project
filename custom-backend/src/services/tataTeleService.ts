@@ -63,12 +63,12 @@ export class TataTeleService {
   private static cleanupTimers: Map<string, NodeJS.Timeout> = new Map();
 
   /** Socket.IO instance for real-time events */
-  private static io: any = null;
+  private static io: Record<string, unknown> | null = null;
 
   /**
    * Set Socket.IO instance for emitting real-time events
    */
-  static setSocketIO(socketIO: any): void {
+  static setSocketIO(socketIO: unknown): void {
     this.io = socketIO;
     console.log('✅ Socket.IO instance set for TataTeleService');
   }
@@ -696,7 +696,7 @@ export class TataTeleService {
       // Determine call status
       let callStatus: CallLog['call_status'] = 'initiated';
       // Normalize identifier (webhooks may send uuid or ref_id)
-      const callIdentifier = (payload as any).uuid ?? (payload as any).call_id ?? (payload as any).ref_id ?? null;
+      const callIdentifier = (payload as Record<string, unknown>).uuid ?? (payload as Record<string, unknown>).call_id ?? (payload as Record<string, unknown>).ref_id ?? null;
 
       console.log('🔍 [Webhook] Processing call identifier:', callIdentifier);
       console.log('🔍 [Webhook] Call type:', callType);
@@ -834,7 +834,7 @@ export class TataTeleService {
         console.log(`🔍 [Outbound Call] Searching by: agent_phone=${agentPhone}, lead_phone=${leadPhone}, time>=${fiveMinutesAgo.toISOString()}`);
 
         // Try to find by exact call_id first
-        let { data: existingOutboundCall, error: outboundCallError } = await supabase
+        const { data: existingOutboundCall, error: outboundCallError } = await supabase
           .from('call_logs')
           .select('lead_id, agent_id, id')
           .eq('smartflo_call_id', callIdentifier)
@@ -893,7 +893,7 @@ export class TataTeleService {
       if (callType === 'inbound') {
         // Handle customer_number_with_prefix (handle both variations including typo with space)
         const customerNumberWithPrefix = payload.customer_number_with_prefix ||
-          (payload as any)['customer_no_with_prefix '] ||
+          (payload as Record<string, unknown>)['customer_no_with_prefix '] ||
           null;
         const callerNumber = payload.caller_id_number || customerNumberWithPrefix || null;
 
@@ -914,13 +914,13 @@ export class TataTeleService {
               .or(`phone.not.is.null,mobile.not.is.null`)
               .limit(100); // Get more leads to check for normalized matches
 
-            let existingLeads: any = null;
+            let existingLeads: Record<string, unknown> | null = null;
 
             if (!leadCheckError && existingLeadsData && existingLeadsData.length > 0) {
               // Normalize and compare phone numbers
               for (const lead of existingLeadsData) {
-                const leadPhoneNormalized = LeadValidator.cleanPhone(lead.phone);
-                const leadMobileNormalized = LeadValidator.cleanPhone(lead.mobile);
+                const leadPhoneNormalized = LeadValidator.cleanPhone(lead.phone as string);
+                const leadMobileNormalized = LeadValidator.cleanPhone(lead.mobile as string);
 
                 if ((leadPhoneNormalized && leadPhoneNormalized === cleanedPhone) ||
                   (leadMobileNormalized && leadMobileNormalized === cleanedPhone)) {
@@ -1019,7 +1019,7 @@ export class TataTeleService {
 
       // Handle customer_number_with_prefix (handle both variations including typo with space)
       const customerNumberWithPrefix = payload.customer_number_with_prefix ||
-        (payload as any)['customer_no_with_prefix '] ||
+        (payload as Record<string, unknown>)['customer_no_with_prefix '] ||
         null;
 
       const callLogData = {

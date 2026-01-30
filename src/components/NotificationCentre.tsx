@@ -1,5 +1,4 @@
-import { useState, useEffect, useRef } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useState, useEffect, useRef, useCallback } from 'react';
 import { NotificationService } from '../services/notificationService';
 import { useAuth } from './layout/auth-context';
 import type { Notification } from '../types/notification';
@@ -12,7 +11,6 @@ interface NotificationCentreProps {
 
 export function NotificationCentre({ className = '' }: NotificationCentreProps) {
   const { user } = useAuth();
-  const navigate = useNavigate();
   const { attemptNavigation } = useNavigationGuard();
   const [notifications, setNotifications] = useState<Notification[]>([]);
   const [isOpen, setIsOpen] = useState(false);
@@ -21,12 +19,27 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
   const notificationRef = useRef<HTMLDivElement>(null);
   const popupRef = useRef<HTMLDivElement>(null);
 
+  const loadNotifications = useCallback(async () => {
+    if (!user?.id) return;
+
+    setLoading(true);
+    try {
+      const notificationList = await NotificationService.getNotifications(user.id);
+      setNotifications(notificationList);
+      setUnreadCount(notificationList.filter(n => !n.read).length);
+    } catch (error) {
+      console.error('Failed to load notifications:', error);
+    } finally {
+      setLoading(false);
+    }
+  }, [user?.id]);
+
   // Load notifications
   useEffect(() => {
     if (user?.id) {
       loadNotifications();
     }
-  }, [user?.id]);
+  }, [user?.id, loadNotifications]);
 
   // Handle clicks outside the notification popup
   useEffect(() => {
@@ -56,21 +69,6 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
       document.removeEventListener('mousedown', handleClickOutside);
     };
   }, [isOpen]);
-
-  const loadNotifications = async () => {
-    if (!user?.id) return;
-
-    setLoading(true);
-    try {
-      const notificationList = await NotificationService.getNotifications(user.id);
-      setNotifications(notificationList);
-      setUnreadCount(notificationList.filter(n => !n.read).length);
-    } catch (error) {
-      console.error('Failed to load notifications:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const handleNotificationClick = async (notification: Notification) => {
     // Mark notification as read if it's unread

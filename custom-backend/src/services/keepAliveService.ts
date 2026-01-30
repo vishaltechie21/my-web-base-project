@@ -53,13 +53,13 @@ export class KeepAliveService {
       });
 
       console.log('✅ Keep-alive ping successful:', response.status);
-    } catch (error: any) {
-      if (error.code === 'ECONNREFUSED' || error.code === 'ETIMEDOUT') {
+    } catch (error: unknown) {
+      if ((error as { code?: string }).code === 'ECONNREFUSED' || (error as { code?: string }).code === 'ETIMEDOUT') {
         console.log('⏳ Server might be starting up, will retry next interval');
-      } else if (error.response?.status === 502) {
+      } else if ((error as { response?: { status?: number } }).response?.status === 502) {
         console.log('⏳ Service starting up (502), will retry next interval');
       } else {
-        console.error('❌ Keep-alive ping error:', error.message);
+        console.error('❌ Keep-alive ping error:', (error as { message?: string }).message);
       }
     }
   }

@@ -1,7 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useProfile } from '../../../hooks/useProfile'
-import { useHRMSOrganization } from '../../../hooks/useHRMSOrganization'
 import { OffboardingService } from '../../../services/offboardingService'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../../components/filters/ActiveFiltersIndicator'
@@ -33,7 +32,7 @@ export default function OffboardingDashboard() {
   const [isFilterHovered, setIsFilterHovered] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
 
-  const allowedRoles: Array<string | undefined> = ['administrator', 'organization', 'hr', 'manager']
+  const allowedRoles = useMemo(() => ['administrator', 'organization', 'hr', 'manager'], [])
   const canCreate = profile ? ['administrator', 'organization', 'hr'].includes(profile.role) : false
 
   useEffect(() => {
@@ -55,7 +54,7 @@ export default function OffboardingDashboard() {
     }
 
     loadData()
-  }, [profile, filterStatus])
+  }, [profile, filterStatus, allowedRoles])
 
   const stats = useMemo(() => {
     return offboardings.reduce(

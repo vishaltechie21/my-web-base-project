@@ -247,7 +247,7 @@ function getTemplateNameFromType(type: string): string {
 /**
  * Get email subject based on notification type
  */
-function getEmailSubject(notification: any): string {
+function getEmailSubject(notification: { title?: string; type?: string }): string {
   const baseSubject = notification.title || 'Maxpine CRM Notification';
   
   switch (notification.type) {

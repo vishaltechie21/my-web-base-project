@@ -316,7 +316,7 @@ const InventoryListView = memo(function InventoryListView({
                       gridTemplateColumns: `repeat(${section.columns}, minmax(64px, 1fr))`
                     }}
                   >
-                    {section.cells.map((cell: { plot: Plot | null; gridRow: number; gridCol: number }, index: number) => {
+                    {section.cells.map((cell: { plot: Plot | null; gridRow: number; gridCol: number }) => {
                       const plot = cell.plot
                       const statusColors = plot ? PLOT_STATUS_COLORS[plot.status] : null
                       const editable = isPlotEditable?.(plot ?? null) ?? !plot

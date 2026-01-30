@@ -110,7 +110,7 @@ export const aiCallingService = {
   /**
    * Handle when outbound call is answered
    */
-  handleOutboundCall: async (body: Record<string, any>): Promise<string> => {
+  handleOutboundCall: async (body: { CallSid?: string; [key: string]: unknown }): Promise<string> => {
     const twiml = new VoiceResponse();
     const callSid = body.CallSid;
 
@@ -154,7 +154,7 @@ export const aiCallingService = {
   /**
    * Handle speech gathering and AI response
    */
-  handleGather: async (body: Record<string, any>): Promise<string> => {
+  handleGather: async (body: { SpeechResult?: string; CallSid?: string; [key: string]: unknown }): Promise<string> => {
     const twiml = new VoiceResponse();
     const speechResult = body.SpeechResult || '';
     const callSid = body.CallSid || '';
@@ -208,7 +208,7 @@ export const aiCallingService = {
     } else {
       // No speech detected
       twiml.say({ voice: 'alice', language: 'en-IN' }, AI_PROMPTS.noSpeech);
-      const gather = twiml.gather({
+      twiml.gather({
         input: ['speech'],
         action: '/api/ai-calling/webhook/gather',
         method: 'POST',
@@ -223,7 +223,7 @@ export const aiCallingService = {
   /**
    * Handle call status updates
    */
-  handleCallStatus: async (body: Record<string, any>): Promise<void> => {
+  handleCallStatus: async (body: Record<string, unknown>): Promise<void> => {
     const callStatus = body.CallStatus;
     const callSid = body.CallSid;
 
@@ -251,7 +251,7 @@ export const aiCallingService = {
   /**
    * Get call status
    */
-  getCallStatus: async (callSid: string): Promise<Record<string, any> | null> => {
+  getCallStatus: async (callSid: string): Promise<Record<string, unknown> | null> => {
     const context = callContexts.get(callSid);
     if (!context) {
       return null;

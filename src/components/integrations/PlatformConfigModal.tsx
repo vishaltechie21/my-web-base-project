@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { supabase } from '../../../supabase/lib/supabase';
 import { API_BASE_URL } from '../../api';
 import Swal from 'sweetalert2';
@@ -106,7 +106,7 @@ export default function PlatformConfigModal({
     }
   }, [isOpen, platform, platformName, profile]);
 
-  const loadRules = async () => {
+  const loadRules = useCallback(async () => {
     // Get organization ID from profile
     const organizationId = profile?.role === 'organization' ? profile.id : profile?.organization_id;
 
@@ -128,7 +128,13 @@ export default function PlatformConfigModal({
     } finally {
       setRulesLoading(false);
     }
-  };
+  }, [profile]);
+
+  const handleEscape = useCallback((e: KeyboardEvent) => {
+    if (e.key === 'Escape') {
+      onClose();
+    }
+  }, [onClose]);
 
   const handleCheckFields = async () => {
     const trimmed = platformUrl.trim();
@@ -505,12 +511,6 @@ export default function PlatformConfigModal({
     }
   };
 
-  const handleEscape = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      onClose();
-    }
-  };
-
   useEffect(() => {
     if (isOpen) {
       document.addEventListener('keydown', handleEscape);
@@ -521,7 +521,7 @@ export default function PlatformConfigModal({
         document.body.style.overflow = 'unset';
       };
     }
-  }, [isOpen]);
+  }, [isOpen, handleEscape]);
 
   if (!isOpen) return null;
 

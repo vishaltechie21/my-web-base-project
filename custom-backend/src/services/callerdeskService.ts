@@ -14,12 +14,12 @@ import {
 
 export class CallerDeskService {
   /** Socket.IO instance for real-time events */
-  private static io: any = null;
+  private static io: unknown = null;
 
   /**
    * Set Socket.IO instance for emitting real-time events
    */
-  static setSocketIO(socketIO: any): void {
+  static setSocketIO(socketIO: unknown): void {
     this.io = socketIO;
     console.log('✅ Socket.IO instance set for CallerDeskService');
   }
@@ -116,13 +116,13 @@ export class CallerDeskService {
         phone_number: data.smartflo_phone_number, // Map smartflo_phone_number to phone_number
         is_active: data.is_active
       };
-    } catch (error: any) {
+    } catch (error: unknown) {
       // Handle unexpected errors (network issues, timeouts, etc.)
       console.error('💥 [CallerDeskService] Unexpected error in getOrganizationConfig:', {
-        message: error?.message || 'Unknown error',
-        stack: error?.stack,
-        name: error?.name,
-        cause: error?.cause
+        message: (error as Error)?.message || 'Unknown error',
+        stack: (error as Error)?.stack,
+        name: (error as Error)?.name,
+        cause: (error as { cause?: unknown })?.cause
       });
 
       // If it's a network error, log it but don't crash
@@ -237,6 +237,10 @@ export class CallerDeskService {
             .eq('smartflo_call_id', agent.current_call_id)
             .eq('calling_platform', 'callerdesk')
             .single();
+
+          if (logError) {
+            console.error(' [CallerDeskService] Error fetching call log:', logError);
+          }
 
           const hasEnded = callLog && callLog.call_status &&
             ['completed', 'failed', 'busy', 'no_answer', 'missed'].includes(callLog.call_status);
@@ -1194,7 +1198,7 @@ export class CallerDeskService {
         // as they are part of the moved emission logic.
 
         if (existingCall.agent_id && !agentId) {
-          delete (callLogData as any).agent_id; // Don't nullify existing agent_id
+          delete (callLogData as Record<string, unknown>).agent_id; // Don't nullify existing agent_id
         }
 
         const { error: updateError } = await supabase
@@ -1234,7 +1238,7 @@ export class CallerDeskService {
         if (callType === 'outbound' && agentId && callStatus !== 'completed' && callStatus !== 'failed') {
           await supabase
             .from('users')
-            .update({ current_call_id: payload.call_id || (payload as any).CallSid })
+            .update({ current_call_id: payload.call_id || (payload as Record<string, unknown>).CallSid })
             .eq('id', agentId);
         }
       }

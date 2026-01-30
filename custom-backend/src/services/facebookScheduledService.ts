@@ -7,20 +7,20 @@ export class FacebookScheduledService {
   private currentConfig: MetaWebhookConfig | null = null;
   private organizationId: string | null = null;
   private isRunning: boolean = false;
-  private cronJob: any = null;
+  private cronJob: cron.ScheduledTask | null = null;
   private timerInterval: NodeJS.Timeout | null = null;
   private startTime: Date | null = null;
   private callCount: number = 0;
-  private leadsService: any = null; // Reference to leads service
-  private io: any = null; // Socket.IO instance
+  private leadsService: Record<string, unknown> | null = null; // Reference to leads service
+  private io: Record<string, unknown> | null = null; // Socket.IO instance
 
   // Set leads service reference
-  setLeadsService(leadsService: any): void {
+  setLeadsService(leadsService: Record<string, unknown>): void {
     this.leadsService = leadsService;
   }
 
   // Set Socket.IO instance for real-time updates
-  setSocketIO(io: any): void {
+  setSocketIO(io: Record<string, unknown>): void {
     this.io = io;
   }
 
@@ -65,9 +65,10 @@ export class FacebookScheduledService {
   }
 
   // Emit real-time updates to all connected clients
-  private emitUpdate(event: string, data: any): void {
+  private emitUpdate(event: string, data: Record<string, unknown>): void {
     if (this.io) {
-      this.io.emit(event, data);
+      const io = this.io as { emit?: (event: string, data: unknown) => void };
+      io.emit?.(event, data);
     }
   }
 
@@ -76,7 +77,7 @@ export class FacebookScheduledService {
     this.startTime = new Date();
     this.callCount = 0;
     
-    this.timerInterval = setInterval(() => {
+    this.timerInterval = setInterval((): void => {
       const now = new Date();
       const elapsed = Math.floor((now.getTime() - this.startTime!.getTime()) / 1000);
       const minutes = Math.floor(elapsed / 60);
@@ -84,7 +85,8 @@ export class FacebookScheduledService {
       const nextCall = 60 - (elapsed % 60);
       
       // Check if leads service is running to avoid conflicts
-      const leadsRunning = this.leadsService && this.leadsService.isRunning;
+      const leadsService = this.leadsService as Record<string, unknown>;
+      const leadsRunning = this.leadsService && leadsService.isRunning;
       const leadsStatus = leadsRunning ? ' | 🔄 LEADS FETCHING' : '';
       
       process.stdout.write(`\r⏰ Timer: ${minutes}m ${seconds}s | 📞 Calls: ${this.callCount} | ⏳ Next call in: ${nextCall}s${leadsStatus}`);
@@ -101,7 +103,7 @@ export class FacebookScheduledService {
   }
 
   // Fetch leadgen forms data
-  async fetchLeadgenForms(): Promise<any> {
+  async fetchLeadgenForms(): Promise<Record<string, unknown>> {
     try {
       // Check if leads service is running to avoid conflicts
       if (this.leadsService && this.leadsService.isRunning) {
@@ -155,8 +157,9 @@ export class FacebookScheduledService {
       // Log form details
       if (response.data.data && response.data.data.length > 0) {
         console.log('\n📋 LEADGEN FORMS SUMMARY:');
-        response.data.data.forEach((form: any, index: number) => {
-          console.log(`   ${index + 1}. ${form.name} (ID: ${form.id}) - Status: ${form.status}`);
+        response.data.data.forEach((form: Record<string, unknown>, index: number): void => {
+          const formData = form as { name: string; id: string; status: string };
+          console.log(`   ${index + 1}. ${formData.name} (ID: ${formData.id}) - Status: ${formData.status}`);
         });
         console.log(`   Total Forms: ${response.data.data.length}`);
       } else {
@@ -181,14 +184,19 @@ export class FacebookScheduledService {
         data: response.data,
         timestamp: timestamp
       };
-    } catch (error: any) {
+    } catch (error: Record<string, unknown> | unknown) {
+      const err = error as Record<string, unknown>;
       const timestamp = new Date().toISOString();
+      const errorResponse = ((err as unknown) as { response?: { data?: unknown; status?: number; url?: string } }).response;
+      const errorMessage = ((err as unknown) as { message?: string }).message;
+      const errorData = errorResponse?.data || errorMessage || 'Unknown error';
+      
       console.log('\n' + '='.repeat(80));
       console.log(`❌ SCHEDULED FACEBOOK API ERROR - ${timestamp}`);
       console.log('='.repeat(80));
-      console.error('🚨 Error Details:', error.response?.data || error.message);
-      console.error('📊 Error Status:', error.response?.status);
-      console.error('🔗 Error URL:', error.config?.url);
+      console.error('🚨 Error Details:', errorData);
+      console.error('📊 Error Status:', errorResponse?.status);
+      console.error('🔗 Error URL:', errorResponse?.url);
       console.log('='.repeat(80));
       console.log('❌ API CALL FAILED\n');
       
@@ -196,15 +204,15 @@ export class FacebookScheduledService {
       this.emitUpdate('scheduler-call-error', {
         callNumber: this.callCount,
         success: false,
-        error: error.response?.data || error.message,
-        status: error.response?.status,
+        error: errorData,
+        status: errorResponse?.status,
         timestamp: timestamp,
         message: `Scheduled API call #${this.callCount} failed`
       });
       
       return {
         success: false,
-        error: error.response?.data || error.message,
+        error: errorData,
         timestamp: timestamp
       };
     }
@@ -227,14 +235,14 @@ export class FacebookScheduledService {
     this.emitUpdate('scheduler-started', {
       message: 'Scheduled Facebook API calls started',
       schedule: 'Every 1 minute',
-      status: this.getStatus()
+      status: this.getStatus() as Record<string, unknown>
     });
 
     // Start timer display
     this.startTimer();
 
     // Schedule job to run every minute
-    this.cronJob = cron.schedule('* * * * *', async () => {
+    this.cronJob = cron.schedule('* * * * *', async (): Promise<void> => {
       await this.fetchLeadgenForms();
     }, {
       scheduled: true,
@@ -276,7 +284,7 @@ export class FacebookScheduledService {
   }
 
   // Get status
-  getStatus(): any {
+  getStatus(): Record<string, unknown> {
     const now = new Date();
     const elapsed = this.startTime ? Math.floor((now.getTime() - this.startTime.getTime()) / 1000) : 0;
     const minutes = Math.floor(elapsed / 60);
@@ -287,7 +295,7 @@ export class FacebookScheduledService {
       isRunning: this.isRunning,
       organizationId: this.organizationId,
       hasConfig: !!this.currentConfig,
-      pageId: this.currentConfig?.page_id || null,
+      pageId: (this.currentConfig?.page_id || null) as string | null,
       baseUrl: this.baseUrl,
       hasAccessToken: !!this.currentConfig?.page_token,
       nextRun: this.isRunning ? 'Every minute' : 'Not scheduled',

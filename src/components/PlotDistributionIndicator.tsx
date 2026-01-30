@@ -52,7 +52,7 @@ export default function PlotDistributionIndicator({
     return null
   }
 
-  const { status, unassignedCount, blockAssignedCount } = distribution
+  const { status } = distribution
 
   const getStatusConfig = () => {
     switch (status) {

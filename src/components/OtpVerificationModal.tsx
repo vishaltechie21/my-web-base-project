@@ -15,7 +15,7 @@ export default function OtpVerificationModal({
     onClose,
     onVerify,
     onResend,
-    phoneNumber,
+    phoneNumber: _phoneNumber,
     loading = false,
     action
 }: OtpVerificationModalProps) {

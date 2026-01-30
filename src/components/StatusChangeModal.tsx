@@ -84,7 +84,6 @@ export default function StatusChangeModal({
   callDetails
 }: StatusChangeModalProps) {
   const [description, setDescription] = useState('')
-  const [callStatus, setCallStatus] = useState('')
   const [isSaving, setIsSaving] = useState(false)
   const [createTask, setCreateTask] = useState(false)
   const [activeNewStatus, setActiveNewStatus] = useState(newStatus)
@@ -99,25 +98,15 @@ export default function StatusChangeModal({
       if (oldStatus === 'Not Contacted') {
         setActiveNewStatus('Attempted to Contact')
 
-        if (status === 'answered' || status === 'completed') {
-          setCallStatus('Connected')
-        } else if (status === 'missed' || status === 'noanswer' || status === 'no_answer') {
-          setCallStatus('Missed')
-        } else if (status === 'busy') {
-          setCallStatus('Non Connected')
-        }
         return
       }
 
       if (status === 'answered' || status === 'completed') {
         setActiveNewStatus('Contacted')
-        setCallStatus('Connected')
       } else if (status === 'missed' || status === 'noanswer' || status === 'no_answer') {
         setActiveNewStatus('Contacted')
-        setCallStatus('Missed')
       } else if (status === 'busy') {
         setActiveNewStatus('Contacted')
-        setCallStatus('Non Connected')
       }
     }
   }, [callDetails, oldStatus])
@@ -126,7 +115,6 @@ export default function StatusChangeModal({
     if (isOpen) {
       setDescription('')
       if (!callDetails) {
-        setCallStatus('')
         setActiveNewStatus(newStatus)
       }
     }

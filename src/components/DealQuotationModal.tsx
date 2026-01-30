@@ -197,7 +197,7 @@ export default function DealQuotationModal({
       setLeadAssignedTo(null)
       setUnitsLinkedToUserLeads(new Set())
     }
-  }, [isOpen, profile, currentPlotId])
+  }, [isOpen, profile, currentPlotId, leadId, onSuccess])
 
   // Load project details when project is selected
   useEffect(() => {
@@ -228,7 +228,7 @@ export default function DealQuotationModal({
     }
 
     void loadProjectDetails()
-  }, [selectedProjectId, profile, hasInventoryFeature])
+  }, [selectedProjectId, profile, hasInventoryFeature, selectedSectionId])
 
   // Handle existing negotiation units separately to avoid resetting section on unit selection
   useEffect(() => {
@@ -398,7 +398,7 @@ export default function DealQuotationModal({
             }
             }
             return holdByStr.split(',').map(s => s.trim().toLowerCase()).includes(currentUserName.trim().toLowerCase())
-          } catch (e) {
+          } catch {
             return String(plot.hold_by).split(',').map(s => s.trim().toLowerCase()).includes(currentUserName.trim().toLowerCase())
           }
         })()
@@ -524,7 +524,7 @@ export default function DealQuotationModal({
     }
 
     return projectChanged || amountChanged || expiryChanged || notesChanged || unitIdsChanged || unitPricesChanged
-  }, [initialValues, selectedProjectId, quotationAmount, quotationDate, expiryDate, notes, selectedUnitIds, unitPrices])
+  }, [initialValues, selectedProjectId, quotationAmount, expiryDate, notes, selectedUnitIds, unitPrices])
 
   const handleUnitToggle = (unitId: string) => {
     const newSelectedIds = new Set(selectedUnitIds)
@@ -705,17 +705,7 @@ export default function DealQuotationModal({
     }
   }, [initialValues, isOpen, hasInventoryFeature])
 
-  useEffect(() => {
-    if (isOpen && currentProjectName && projects.length > 0) {
-      // Try to find project by current name
-      const project = projects.find(p => p.name === currentProjectName)
-      if (project) {
-        setSelectedProjectId(project.id)
-      }
-    }
-  }, [isOpen, currentProjectName, projects])
-
-  const loadExistingNegotiationUnits = async () => {
+  const loadExistingNegotiationUnits = useCallback(async () => {
     if (!hasInventoryFeature) {
       setExistingNegotiationUnits(new Set())
       setExistingNegotiationUnitDetails([])
@@ -788,7 +778,7 @@ export default function DealQuotationModal({
       setExistingNegotiationUnitDetails([])
       setKeepExistingUnits(true)
     }
-  }
+  }, [hasInventoryFeature, leadId, selectedUnitIds, unitPrices])
 
   const loadInitialValues = async (fetchedProjects?: Project[]) => {
     if (!hasInventoryFeature) {
@@ -936,7 +926,7 @@ export default function DealQuotationModal({
     }
   }
 
-  const loadPreviousQuotationUnits = async (fetchedProjects?: Project[]) => {
+  const loadPreviousQuotationUnits = useCallback(async (fetchedProjects?: Project[]) => {
     if (!hasInventoryFeature) return
 
     // Use provided projects or state projects
@@ -1059,9 +1049,9 @@ export default function DealQuotationModal({
       console.error('Error loading previous quotation units:', error)
       // Don't block the modal if this fails
     }
-  }
+  }, [hasInventoryFeature, leadId])
 
-  const loadProjects = async () => {
+  const loadProjects = useCallback(async () => {
     if (!profile) return
 
     setLoadingProjects(true)
@@ -1101,7 +1091,7 @@ export default function DealQuotationModal({
     } finally {
       setLoadingProjects(false)
     }
-  }
+  }, [profile, currentProjectName, loadPreviousQuotationUnits, loadInitialValues])
 
   const handleSave = async () => {
     if (!selectedProjectId) {
@@ -1583,7 +1573,7 @@ export default function DealQuotationModal({
               if (holdByStr.trim().startsWith('[')) {
                 try {
                   holdEntries = JSON.parse(holdByStr)
-                } catch (e) {
+                } catch {
                   holdEntries = []
                 }
               } else if (typeof currentUnit.hold_by === 'string') {

@@ -87,7 +87,7 @@ export async function sendFCMNotification(
     
     const failedTokens: string[] = [];
 
-    response.responses.forEach((resp: any, idx: number) => {
+    response.responses.forEach((resp: { success: boolean; error?: Error }, idx: number) => {
       if (!resp.success && tokens[idx]) {
         const token = tokens[idx]!;
         failedTokens.push(token);

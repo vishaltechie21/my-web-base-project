@@ -1,16 +1,6 @@
-import { createContext, useState } from 'react'
+import { useState } from 'react'
 import type { ReactNode } from 'react'
-
-export interface FormContextType {
-  isFormActive: boolean
-  setIsFormActive: (active: boolean) => void
-  formType: 'create' | 'edit' | null
-  setFormType: (type: 'create' | 'edit' | null) => void
-  hasUserInteracted: boolean
-  setHasUserInteracted: (interacted: boolean) => void
-}
-
-export const FormContext = createContext<FormContextType | undefined>(undefined)
+import { FormContext } from './FormContextDef'
 
 export function FormProvider({ children }: { children: ReactNode }) {
   const [isFormActive, setIsFormActive] = useState(false)

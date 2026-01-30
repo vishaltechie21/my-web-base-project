@@ -18,9 +18,9 @@ export class EmailService {
     this.apiKey = getEnvVar('SENDGRID_API_KEY');
 
     if (this.apiKey) {
-      // @ts-ignore - Handle potential default export vs named export issues in different environments
-      const mailService = sgMail.default || sgMail;
-      mailService.setApiKey(this.apiKey);
+      // @ts-expect-error - Handle potential default export vs named export issues in different environments
+      const mailService = (sgMail as Record<string, unknown>).default || sgMail;
+      (mailService as Record<string, (key: string) => void>).setApiKey(this.apiKey);
     }
   }
 
@@ -39,8 +39,8 @@ export class EmailService {
       throw new Error('Email service not configured. Please set SENDGRID_API_KEY and EMAIL_FROM environment variables.');
     }
 
-    // @ts-ignore
-    const mailService = sgMail.default || sgMail;
+    // @ts-expect-error - Handle potential default export vs named export issues in different environments
+    const mailService = (sgMail as Record<string, unknown>).default || sgMail;
     mailService.setApiKey(this.apiKey);
 
     const msg = {
@@ -61,13 +61,13 @@ export class EmailService {
     };
 
     // NON-BLOCKING: Send email in background to prevent request timeout.
-    mailService.send(msg)
-      .then((response: any) => {
-        console.log(`[EmailService] Email sent successfully via SendGrid. Status: ${response[0].statusCode}`);
+    (mailService as Record<string, (msg: Record<string, unknown>) => Promise<Array<Record<string, unknown>>>>).send(msg)
+      .then((response: Array<Record<string, unknown>>) => {
+        console.log(`[EmailService] Email sent successfully via SendGrid. Status: ${(response[0].statusCode as string)}`);
       })
-      .catch((error: any) => {
+      .catch((error: Record<string, unknown>) => {
         const recipient = Array.isArray(message.to) ? message.to.join(', ') : message.to;
-        console.error(`[EmailService] Failed to send email to ${recipient}:`, error.response?.body || error.message || error);
+        console.error(`[EmailService] Failed to send email to ${recipient}:`, (error.response as Record<string, unknown>)?.body || (error.message as string) || error);
       });
 
     // Return success immediately (optimistic response)

@@ -273,7 +273,7 @@ export class SoapBiometricService {
   </soap12:Body>
 </soap12:Envelope>`;
 
-        let lastError: any;
+        let lastError: unknown;
         for (let attempt = 1; attempt <= 3; attempt++) {
             try {
                 console.log(`Fetching ${apiUrl} [${from} to ${to}] (Attempt ${attempt}/3)`);
@@ -333,7 +333,7 @@ export class SoapBiometricService {
         return logs;
     }
 
-    private static recursiveFind(obj: any, targetKey: string): any {
+    private static recursiveFind(obj: Record<string, unknown>, targetKey: string): unknown {
         if (!obj || typeof obj !== 'object') return undefined;
         // Check immediate keys
         if (targetKey in obj) return obj[targetKey];
@@ -556,7 +556,15 @@ export class SoapBiometricService {
                 continue;
             }
 
-            const payload: any = {
+            const payload: {
+                user_id: string;
+                date: string;
+                check_in_time: string;
+                attendance_source: string;
+                status: string;
+                total_work_hours: number;
+                check_out_time?: string;
+            } = {
                 user_id: userId,
                 date: dateStr,
                 check_in_time: checkIn.toISOString(),

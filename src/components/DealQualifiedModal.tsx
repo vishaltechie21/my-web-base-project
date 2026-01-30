@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
@@ -85,7 +85,7 @@ export default function DealQualifiedModal({
   // Check if project has changed
   const hasValuesChanged = selectedProjectId !== initialProjectId
 
-  const loadProjects = async () => {
+  const loadProjects = useCallback(async () => {
     if (!profile) return
     
     setLoadingProjects(true)
@@ -117,7 +117,7 @@ export default function DealQualifiedModal({
     } finally {
       setLoadingProjects(false)
     }
-  }
+  }, [profile, currentProjectName])
 
   const handleSave = async () => {
     if (!selectedProjectId) {

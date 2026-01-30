@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
@@ -82,19 +82,20 @@ export default function XAdsCallback() {
 
       console.log('Account linked successfully');
       setStatus('success');
-      
+
       // Clean up localStorage
       localStorage.removeItem('pending_rule_id');
       localStorage.removeItem('pending_platform');
-      
+
       // Redirect to integrations page after 2 seconds
       setTimeout(() => {
         navigate('/integrations');
       }, 2000);
 
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error in OAuth callback:', err);
-      setError(err.message || 'Failed to link X Ads account');
+      const message = err instanceof Error ? err.message : 'Failed to link X Ads account';
+      setError(message);
       setStatus('error');
     }
   }, [searchParams, user, navigate]);

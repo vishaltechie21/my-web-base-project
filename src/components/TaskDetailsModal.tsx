@@ -257,7 +257,7 @@ export default function TaskDetailsModal({
     }
   }, [task, profile?.role, formData.task_status, formData.task_priority, formData.description, formData.due_date, formData.due_time, onTaskUpdated, profile?.id])
 
-  const handleCancelEdit = () => {
+  const handleCancelEdit = useCallback(() => {
     if (task) {
       setFormData({
         description: (task.description || '').trim(),
@@ -269,7 +269,7 @@ export default function TaskDetailsModal({
     }
     setDescriptionError(null)
     setIsEditing(false)
-  }
+  }, [task])
 
   useUnsavedChangesPrompt({
     active: shouldGuardNavigation,

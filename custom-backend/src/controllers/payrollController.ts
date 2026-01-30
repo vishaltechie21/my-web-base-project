@@ -156,7 +156,7 @@ export class PayrollController {
       }
 
       // Get latest sync log
-      const { data: latestSync, error: syncError } = await supabase
+      const { data: latestSync } = await supabase
         .from('payroll_sync_logs')
         .select('*')
         .eq('organization_id', organizationId)

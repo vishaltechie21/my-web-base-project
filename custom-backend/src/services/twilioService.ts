@@ -2,6 +2,8 @@ import dotenv from "dotenv";
 dotenv.config();
 import axios from 'axios';
 
+type TwilioResponseData = Record<string, string | number | boolean | null | object | undefined>;
+
 export class TwilioService {
     private accountSid: string;
     private authToken: string;
@@ -16,7 +18,7 @@ export class TwilioService {
     /**
      * Send SMS via Twilio API
      */
-    async sendSms(to: string, message: string): Promise<any> {
+    async sendSms(to: string, message: string): Promise<TwilioResponseData | null> {
         if (!this.isConfigured()) {
             console.warn('Twilio credentials not configured. Skipping SMS.');
             return null;
@@ -44,7 +46,7 @@ export class TwilioService {
             params.append('From', this.fromNumber);
             params.append('Body', message);
 
-            const response = await axios.post(
+            const response = await axios.post<TwilioResponseData>(
                 `https://api.twilio.com/2010-04-01/Accounts/${this.accountSid}/Messages.json`,
                 params,
                 {
@@ -57,8 +59,10 @@ export class TwilioService {
 
             console.log(`[TwilioService] SMS sent successfully: ${response.data.sid}`);
             return response.data;
-        } catch (error: any) {
-            console.error('[TwilioService] Error sending SMS:', error.response?.data || error.message);
+        } catch (error: Error | { response?: { data?: TwilioResponseData }; message?: string }) {
+            const responseData = 'response' in error ? error.response?.data : undefined;
+            const message = 'message' in error && error.message ? error.message : 'Unknown error';
+            console.error('[TwilioService] Error sending SMS:', responseData || message);
             // We don't throw to prevent blocking the OTP flow if SMS fails but Email works
             return null;
         }

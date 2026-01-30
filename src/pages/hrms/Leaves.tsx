@@ -1530,7 +1530,6 @@ function LeaveCalendarTab({
       {showHolidayForm && (
         <HolidayFormModal
           holiday={selectedHoliday}
-          profile={profile}
           onClose={() => {
             setShowHolidayForm(false)
             setSelectedHoliday(null)
@@ -2045,12 +2044,6 @@ function LeaveTypesTab({
     carry_forward_allowed: false,
     requires_approval: true
   })
-  const [initialFormData, setInitialFormData] = useState({
-    name: '',
-    max_days_per_year: '' as number | '',
-    carry_forward_allowed: false,
-    requires_approval: true
-  })
   const [maxDaysError, setMaxDaysError] = useState<string | null>(null)
   const [nameError, setNameError] = useState<string | null>(null)
   const MAX_DAYS_LIMIT = 365
@@ -2189,7 +2182,6 @@ function LeaveTypesTab({
         setShowCreateForm(false)
         setEditingType(null)
         setFormData(resetData)
-        setInitialFormData(resetData)
         setMaxDaysError(null)
         setNameError(null)
         onReload()
@@ -2224,7 +2216,6 @@ function LeaveTypesTab({
       setShowCreateForm(false)
       setEditingType(null)
       setFormData(resetData)
-      setInitialFormData(resetData)
       setMaxDaysError(null)
       setNameError(null)
       return
@@ -2259,7 +2250,6 @@ function LeaveTypesTab({
       setShowCreateForm(false)
       setEditingType(null)
       setFormData(resetData)
-      setInitialFormData(resetData)
       setMaxDaysError(null)
       setNameError(null)
     }
@@ -2274,7 +2264,6 @@ function LeaveTypesTab({
       requires_approval: leaveType.requires_approval
     }
     setFormData(initial)
-    setInitialFormData(initial)
     setShowCreateForm(true)
   }
 
@@ -2377,7 +2366,6 @@ function LeaveTypesTab({
                 requires_approval: true
               }
               setFormData(initial)
-              setInitialFormData(initial)
               setMaxDaysError(null)
               setNameError(null)
               setShowCreateForm(true)

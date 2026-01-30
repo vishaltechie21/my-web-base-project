@@ -325,7 +325,7 @@ export class MetaFormsService {
 
       // If not found by UUID, try searching by form_name (for debugging/fallback)
       // Check for PGRST116 error code (no rows found) or any other error
-      const isNotFoundError = formError?.code === 'PGRST116' || formError?.message?.includes('No rows') || !formData;
+      const _isNotFoundError = formError?.code === 'PGRST116' || formError?.message?.includes('No rows') || !formData;
 
       if (formError || !formData) {
         console.log('⚠️ Form not found by UUID:', formId);

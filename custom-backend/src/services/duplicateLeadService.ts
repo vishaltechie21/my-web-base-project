@@ -31,7 +31,7 @@ export class DuplicateLeadService {
    */
   static async checkForDuplicates(leadData: LeadData): Promise<DuplicateCheckResult> {
     try {
-      const { email, phone, mobile, organization_id } = leadData;
+      const { _email, phone, mobile, organization_id } = leadData;
       
       // Clean and validate the contact information
       // NOTE: Email duplicate checking is disabled - only phone-based duplicates are checked
@@ -62,8 +62,8 @@ export class DuplicateLeadService {
         organization: organization_id
       });
 
-      let existingLeads: any[] = [];
-      let error: any = null;
+      let existingLeads: Array<{ id: string; full_name?: string; email?: string; phone?: string; mobile?: string; created_at?: string; lead_source?: string }> = [];
+      let error: { code?: string; message?: string } | null = null;
 
       // Check for phone duplicates only (email checking removed)
       if (cleanPhone || cleanMobile) {
@@ -89,7 +89,7 @@ export class DuplicateLeadService {
           error = phoneError;
         } else if (phoneLeads && phoneLeads.length > 0) {
           // Normalize and compare phone numbers
-          const matchingLeads: any[] = [];
+          const matchingLeads: Array<{ id: string; full_name?: string; email?: string; phone?: string; mobile?: string; created_at?: string; lead_source?: string }> = [];
           for (const lead of phoneLeads) {
             const leadPhoneNormalized = LeadValidator.cleanPhone(lead.phone);
             const leadMobileNormalized = LeadValidator.cleanPhone(lead.mobile);

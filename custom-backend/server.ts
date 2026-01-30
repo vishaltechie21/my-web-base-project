@@ -102,11 +102,7 @@ const io = new SocketIOServer(server, {
   allowEIO3: true           // Backward compatibility
 });
 
-// Global monitoring variables
-let errorCount = 0;
-
 // Middleware
-const JSON_BODY_LIMIT = '600kb';
 
 app.use(cors());
 
@@ -346,11 +342,12 @@ app.post('/api/meta/set-organization', async (req, res) => {
 
     await facebookLeads.setOrganization(organization_id);
 
-    return res.json({
+    const response: Record<string, unknown> = {
       success: true,
       message: `Meta configuration loaded for organization ${organization_id}`,
       leadsStatus: facebookLeads.getStatus()
-    } as any);
+    };
+    return res.json(response);
   } catch (error) {
     console.error('Error setting organization:', error);
     return res.status(500).json({
@@ -827,9 +824,9 @@ io.on('connection', async (socket: Socket) => {
   });
 
   // Handle organization setup
-  socket.on('set-organization', async (data: any) => {
+  socket.on('set-organization', async (data: Record<string, unknown>) => {
     try {
-      const { organization_id } = data;
+      const organization_id = data.organization_id as string | undefined;
       if (!organization_id) {
         socket.emit('organization-error', { error: 'organization_id is required' });
         return;
@@ -850,9 +847,9 @@ io.on('connection', async (socket: Socket) => {
   });
 
   // Handle Meta Forms events
-  socket.on('get-meta-forms', async (data: any) => {
+  socket.on('get-meta-forms', async (data: Record<string, unknown>) => {
     try {
-      const { organization_id } = data;
+      const organization_id = data.organization_id as string | undefined;
       if (!organization_id) {
         socket.emit('meta-forms-error', { error: 'organization_id is required' });
         return;
@@ -874,13 +871,13 @@ io.on('connection', async (socket: Socket) => {
     }
   });
 
-  socket.on('disconnect', (reason: any) => {
+  socket.on('disconnect', (reason: string) => {
     console.log(`Client disconnected: ${socket.id} (Reason: ${reason}, Remaining: ${io.engine.clientsCount})`);
   });
 });
 
 // Handle Socket.IO connection errors
-io.on('connection_error', (err: any) => {
+io.on('connection_error', (err: Error) => {
   console.log('❌ Socket.IO Connection Error:', err.message);
   console.log('🔍 Error details:', err);
 });
@@ -908,7 +905,6 @@ process.on('SIGINT', () => {
 // Handle uncaught exceptions with recovery
 process.on('uncaughtException', (err) => {
   console.error('Uncaught Exception:', err.message);
-  errorCount++;
   KeepAliveService.stop();
 
   setTimeout(() => {
@@ -922,5 +918,4 @@ process.on('uncaughtException', (err) => {
 
 process.on('unhandledRejection', (reason) => {
   console.error('Unhandled Rejection:', reason);
-  errorCount++;
 });

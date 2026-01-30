@@ -16,7 +16,6 @@ import type {
   TaskWithDetails,
   TaskType,
   TaskStatus,
-  TaskPriority,
 } from "../../types/timeline";
 import type {
   ZohoFilterData,
@@ -127,7 +126,8 @@ export default function Activities() {
     if (searchLeadId) {
       try {
         sessionStorage.setItem("activitiesLeadId", searchLeadId);
-      } catch {
+      } catch (_error) {
+        // Ignore storage errors
       }
     }
   }, [searchLeadId]);
@@ -685,21 +685,6 @@ export default function Activities() {
     }
   };
 
-  const formatDateWithTime = (dateString: string) => {
-    const time = new Date(dateString).toLocaleTimeString("en-GB", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-    return `${formatDate(dateString)} ${time}`;
-  };
-
-  const formatDateTime = (dateString: string) => {
-    const time = new Date(dateString).toLocaleTimeString("en-GB", {
-      hour: "2-digit",
-      minute: "2-digit",
-    });
-    return `${formatDate(dateString)} ${time}`;
-  };
 
   // Render task creation page if on /activities/new route
   if (isCreateTaskPage) {
