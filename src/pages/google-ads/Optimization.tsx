@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Swal from 'sweetalert2';
 import { useProfile } from '../../hooks/useProfile';
 import { useGoogleAdsAccount } from '../../hooks/useGoogleAdsData';
@@ -67,7 +67,7 @@ export default function GoogleAdsOptimization() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    const fetchDataForTab = async () => {
+    const fetchDataForTab = useCallback(async () => {
         if (!account?.id) return;
 
         setLoading(true);
@@ -92,13 +92,13 @@ export default function GoogleAdsOptimization() {
         } finally {
             setLoading(false);
         }
-    };
+    }, [account?.id, activeTab]);
 
     useEffect(() => {
         if (account?.id) {
             void fetchDataForTab();
         }
-    }, [account?.id, activeTab]);
+    }, [account?.id, activeTab, fetchDataForTab]);
 
     const handleApplyNegative = async (suggestion: NegativeKeywordSuggestion) => {
         const result = await Swal.fire({
