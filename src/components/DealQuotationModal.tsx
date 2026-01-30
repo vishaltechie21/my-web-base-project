@@ -721,7 +721,7 @@ export default function DealQuotationModal({
 
       return true
     })
-  }, [projectDetails, selectedSectionId, searchTerm, searchField, selectedUnitIds, hasInventoryFeature, profile, leadPlotIds, unitsLinkedToUserLeads])
+  }, [projectDetails, selectedSectionId, searchTerm, searchField, selectedUnitIds, hasInventoryFeature, profile, leadPlotIds, unitsLinkedToUserLeads, leadAssignedTo])
 
   // Derived state for selected units list
   const selectedUnits = useMemo(() => {

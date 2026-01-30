@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
@@ -91,37 +91,7 @@ export default function CompletedCalls() {
   // Use view-specific entity type for filter storage
   const entityTypeForFilters = 'calls-completed';
 
-  useEffect(() => {
-    if (authLoading || profileLoading) return;
-
-    if (!isAuthenticated) {
-      navigate('/login');
-      return;
-    }
-
-    if (user?.organization_token || user?.organization_token_inherited) {
-      loadCompletedCalls();
-    } else {
-      setError('Organization token not found');
-      setLoading(false);
-    }
-  }, [user, isAuthenticated, authLoading, profileLoading, navigate]);
-
-  // Load agents when component mounts
-  useEffect(() => {
-    if (user?.organization_id || user?.id) {
-      loadAgents();
-    }
-  }, [user?.organization_id, user?.id]);
-
-  // Reload data whenever filters change
-  useEffect(() => {
-    if ((user?.organization_token || user?.organization_token_inherited) && isAuthenticated && !loading) {
-      loadCompletedCalls();
-    }
-  }, [filters, callLimit, currentPage, user?.organization_token, user?.organization_token_inherited, isAuthenticated, zohoFilters]);
-
-  const loadAgents = async () => {
+  const loadAgents = useCallback(async () => {
     try {
       // Get unique agent IDs from call_logs - ONLY agents who have completed/answered calls
       // This ensures filter shows only agents relevant to completed calls page
@@ -160,9 +130,9 @@ export default function CompletedCalls() {
     } catch (err) {
       console.error('Error loading agents:', err);
     }
-  };
+  }, [user]);
 
-  const loadCompletedCalls = async () => {
+  const loadCompletedCalls = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -283,7 +253,39 @@ export default function CompletedCalls() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user, filters, callLimit, currentPage, zohoFilters]);
+
+  useEffect(() => {
+    if (authLoading || profileLoading) return;
+
+    if (!isAuthenticated) {
+      navigate('/login');
+      return;
+    }
+
+    if (user?.organization_token || user?.organization_token_inherited) {
+      loadCompletedCalls();
+    } else {
+      setError('Organization token not found');
+      setLoading(false);
+    }
+  }, [user, isAuthenticated, authLoading, profileLoading, navigate, loadCompletedCalls]);
+
+  // Load agents when component mounts
+  useEffect(() => {
+    if (user?.organization_id || user?.id) {
+      loadAgents();
+    }
+  }, [user?.organization_id, user?.id, loadAgents]);
+
+  // Reload data whenever filters change
+  useEffect(() => {
+    if ((user?.organization_token || user?.organization_token_inherited) && isAuthenticated) {
+      loadCompletedCalls();
+    }
+  }, [filters, callLimit, currentPage, user?.organization_token, user?.organization_token_inherited, isAuthenticated, zohoFilters, loadCompletedCalls]);
+
+
 
   const formatDuration = (seconds: number | null): string => {
     if (!seconds || seconds === 0) return '0s';

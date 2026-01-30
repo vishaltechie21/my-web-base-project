@@ -867,7 +867,7 @@ export class TataTeleService {
             const cleanLeadPhone = LeadValidator.cleanPhone(leadPhone);
 
             // Find matching call by phone numbers
-            let tempOutboundCall = recentCalls.find(call => {
+            const tempOutboundCall = recentCalls.find(call => {
               const cleanCalledNumber = LeadValidator.cleanPhone(call.called_number || '');
               const match = cleanCalledNumber === cleanLeadPhone;
               if (match) {

@@ -731,7 +731,7 @@ server.listen(SERVER_CONFIG.PORT, () => {
 
 // Initialize Facebook Services
 const facebookLeads = new FacebookLeadsService();
-facebookLeads.setSocketIO(io as any);
+facebookLeads.setSocketIO(io as unknown as Record<string, unknown>);
 
 // Auto-load configuration from database
 (async () => {

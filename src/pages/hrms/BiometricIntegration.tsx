@@ -158,11 +158,12 @@ export default function BiometricIntegration() {
       const result = await biometricService.syncBiometricData(device.id)
 
       addPayloadLog('Sync Data', device.device_name, requestPayload, result as unknown as Record<string, unknown>, 'success')
-      await Swal.fire({
+      void Swal.fire({
         title: 'Sync Initiated',
         text: 'Synchronization started successfully',
         icon: 'success',
-        timer: 1500
+        timer: 1500,
+        showConfirmButton: false
       })
 
       // Reload logs logs
