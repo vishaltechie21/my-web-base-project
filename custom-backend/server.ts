@@ -194,7 +194,7 @@ app.post('/whatsapp-webhook', WhatsAppWebhook.handleWebhook);
 // CallerDesk Tokenized Webhook Route
 // POST /api/callerdesk/webhook/:token
 // Secure webhook endpoint that validates token before processing
-app.post('/api/callerdesk/webhook/:token', async (req, res) => {
+const handleCallerDeskWebhook = async (req: express.Request, res: express.Response) => {
   try {
     const { token } = req.params;
 
@@ -221,16 +221,18 @@ app.post('/api/callerdesk/webhook/:token', async (req, res) => {
     if (config) {
       organizationId = config.organization_id;
     } else {
-      // Try organization_token second
+      // Try organization_token or callerdesk_token second
+      // match organization_token OR callerdesk_token
       const { data: userOrg } = await supabase
         .from('users')
         .select('id')
-        .eq('callerdesk_token', token)
+        .or(`organization_token.eq.${token},callerdesk_token.eq.${token}`)
         .eq('role', 'organization')
         .maybeSingle();
 
       if (userOrg) {
         organizationId = userOrg.id;
+        console.log('✅ [Server] Matched Organization via Organization/CallerDesk Token');
       }
     }
 
@@ -294,7 +296,11 @@ app.post('/api/callerdesk/webhook/:token', async (req, res) => {
     });
     return res.status(500).send('Error processing webhook');
   }
-});
+};
+
+// Register for both paths
+app.post('/callerdesk/webhook/:token', handleCallerDeskWebhook);
+app.post('/api/callerdesk/webhook/:token', handleCallerDeskWebhook);
 
 // Routes
 app.use('/api/google-ads', googleAdsRoutes);

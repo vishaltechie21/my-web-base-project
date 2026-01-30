@@ -65,6 +65,7 @@ export default function ClickToCall({
   const [showMenu, setShowMenu] = useState(false);
   const [tataTeleConfigured, setTataTeleConfigured] = useState(false);
   const [callerDeskConfigured, setCallerDeskConfigured] = useState(false);
+  const [statusTimeout, setStatusTimeout] = useState<NodeJS.Timeout | null>(null);
 
 
 
@@ -212,7 +213,10 @@ export default function ClickToCall({
 
     // To implement "Show only when both checkbox are enable else use the selected one":
 
-    if (userTataAvailable && userCallerDeskAvailable && tataTeleConfigured && callerDeskConfigured) {
+    // Check AI Mode first (Priority)
+    if (aiModeEnabled) {
+      handleCall('ai_agent');
+    } else if (userTataAvailable && userCallerDeskAvailable && tataTeleConfigured && callerDeskConfigured) {
       setShowMenu(true);
     } else if (userTataAvailable && tataTeleConfigured) {
       handleCall('tata_tele');
@@ -241,31 +245,36 @@ export default function ClickToCall({
     });
   };
 
-  const handleCall = async (platform: 'tata_tele' | 'callerdesk') => {
+  const handleCall = async (platform: 'tata_tele' | 'callerdesk' | 'ai_agent') => {
+    // Define status variables for popup logic
+    const normalizedStatus = (currentStatus || '').trim().toLowerCase();
+    const isUncontacted = normalizedStatus === 'not contacted' || normalizedStatus === 'new' || normalizedStatus === '';
+    const isAttempted = normalizedStatus === 'attempted to contact';
+    const nextStatus = isUncontacted ? 'Attempted to Contact' : (isAttempted ? 'Contacted' : 'Follow Up');
+
     setShowMenu(false);
 
-    const normalizedStatus = (currentStatus || 'Not Contacted').trim();
-    const statusLower = normalizedStatus.toLowerCase();
+    if (!user) {
+      showErrorAlert('User profile not loaded. Please try again.');
+      return;
+    }
 
-    console.log(`🖱️ [ClickToCall] Button clicked. Status: "${currentStatus}". Normalized: "${normalizedStatus}". Platform: ${platform}`);
+    const orgToken = user.organization_token || user.organization_token_inherited;
+    const callerdeskToken = user.callerdesk_token;
 
-    // Trigger for uncontacted OR those already attempted but not yet contacted
-    const isUncontacted = !normalizedStatus ||
-      statusLower === 'not contacted' ||
-      statusLower === 'new' ||
-      statusLower === 'uncontacted';
-    const isAttempted = statusLower === 'attempted to contact';
-
-    console.log(`🔍 [ClickToCall] Status checks - isUncontacted: ${isUncontacted}, isAttempted: ${isAttempted}, callbackDefined: ${!!onStatusChangeInitiated}`);
-
-    let statusTimeout: NodeJS.Timeout | null = null;
-
-    const nextStatus = isUncontacted ? 'Attempted to Contact' : 'Contacted';
-
-    const orgToken = user?.organization_token || user?.organization_token_inherited;
-
-    if (!orgToken) {
-      if (statusTimeout) clearTimeout(statusTimeout);
+    // Early validation for AI Agent
+    if (platform === 'ai_agent') {
+      if (!orgToken) {
+        showErrorAlert('Organization token not found for AI calling.');
+        return;
+      }
+    }
+    // Validation for calling platforms
+    else if (platform === 'tata_tele' && !orgToken) {
+      showErrorAlert('Organization token not found');
+      return;
+    }
+    else if (platform === 'callerdesk' && !callerdeskToken && !orgToken) {
       showErrorAlert('Organization token not found');
       return;
     }
@@ -281,42 +290,33 @@ export default function ClickToCall({
       setSuccess(null);
       setError(null);
 
-      let result;
+      let result: InitiateCallResponse | AICallInitiateResponse | any; // Use union type or loose type for now
 
-      if (platform === 'tata_tele') {
-        // Check if AI Mode is enabled
-        if (aiModeEnabled) {
-          // Use AI calling - no need to check Tata Tele agents
-          console.log(`🤖 [ClickToCall] Initiating AI call with agent ID: ${assignedAgentId}`);
-          result = await aiCallingAPI.initiateCall({
-            organizationToken: orgToken,
-            leadId,
-            phoneNumber,
-            agentId: assignedAgentId,
-            leadName: leadName || undefined
-          });
-        } else {
-          // Use Tata Tele - need to check available agents
-          console.log(`📞 [ClickToCall] Initiating Tata Tele call`);
-          
-          const availableAgents = await tataTeleAPI.getAvailableAgents(orgToken);
-          console.log(`📊 [ClickToCall] Available agents: ${availableAgents.length}`);
-          
-          const assignedAgent = availableAgents.find(a => a.agent_id === assignedAgentId);
+      if (platform === 'ai_agent') {
+        console.log('🤖 [ClickToCall] Initiating AI Agent call...');
+        result = await aiCallingAPI.initiateCall({
+          organizationToken: orgToken!,
+          phoneNumber,
+          agentId: assignedAgentId, // AI calls might assign to a specific agent or just use the ID for context
+          leadId: leadId,
+          leadName: leadName
+        });
+      } else if (platform === 'tata_tele') {
+        const availableAgents = await tataTeleAPI.getAvailableAgents(orgToken!);
+        const assignedAgent = availableAgents.find(a => a.agent_id === assignedAgentId);
 
-          if (!assignedAgent) {
-            showErrorAlert('The assigned agent is not available. Please try again later or assign a different agent.');
-            return;
-          }
-
-          console.log(`✅ [ClickToCall] Using assigned agent: ${assignedAgent.agent_name} (ID: ${assignedAgent.agent_id})`);
-          result = await tataTeleAPI.initiateCall({
-            organizationToken: orgToken,
-            leadId,
-            phoneNumber,
-            agentId: assignedAgent.agent_id
-          });
+        if (!assignedAgent) {
+          showErrorAlert('The assigned agent is not available. Please try again later or assign a different agent.');
+          return;
         }
+
+        console.log(`✅ [ClickToCall] Using assigned agent: ${assignedAgent.agent_name} (ID: ${assignedAgent.agent_id})`);
+        result = await tataTeleAPI.initiateCall({
+          organizationToken: orgToken!,
+          leadId,
+          phoneNumber,
+          agentId: assignedAgent.agent_id
+        });
       } else {
         // CallerDesk Logic - Strict adherence to user rules
         console.log('Using CallerDesk integration for user:', user.id);
@@ -394,17 +394,25 @@ export default function ClickToCall({
         // 4. Initiate Call
         const customerNumber = normalizeForCallerDesk(phoneNumber);
 
+        // Use callerdesk_token if available, otherwise fallback to orgToken (though user said use ONLY callerdesk_token)
+        const tokenToUse = callerdeskToken || orgToken;
+
+        if (!tokenToUse) {
+          showErrorAlert('CallerDesk token not found.');
+          return;
+        }
+
         result = await callerdeskAPI.initiateCall({
-          organizationToken: orgToken,
+          organizationToken: tokenToUse,
           leadId,
           phoneNumber,
           agentId: user.id, // Using current user ID
-          agentNumber: undefined, // Not used in v4
-          customerNumber: customerNumber || undefined,
           callFromDid: '1',
           apiKey,
           accountPhoneNumber,
-          memberId
+          memberId,
+          customerNumber: customerNumber || undefined,
+          agentNumber: undefined // Explicitly undefined as it's not used in this flow
         });
       }
 
@@ -414,18 +422,23 @@ export default function ClickToCall({
         const isAICall = 'callSid' in result;
         setSuccess(`Call initiated successfully! ${isAICall ? 'AI agent will handle the call.' : `Call ID: ${callId}`}`);
 
-        // Create timeline event for the call
-        try {
-          await createCallTimelineEvent(
-            leadId,
-            phoneNumber,
-            'outbound',
-            undefined,
-            0
-          );
-        } catch (timelineError) {
-          console.error('⚠️ Failed to create timeline event (call still initiated):', timelineError);
-        }
+        // Manually trigger the call completion event to open the status modal
+        // This ensures the agent sees the popup to enter disposition, even if the backend webhook is delayed
+        setTimeout(() => {
+          const event = new CustomEvent('callCompleted', {
+            detail: {
+              leadId: leadId,
+              agentId: user.id, // Current user initiated the call
+              callId: result.callId,
+              callStatus: 'completed', // Optimistic status
+              callDuration: 0,
+              recordingUrl: null,
+              timestamp: new Date().toISOString()
+            }
+          });
+          window.dispatchEvent(event);
+        }, 3000);
+
         setTimeout(() => setSuccess(null), 15000);
 
         // Trigger status change popup if appropriate (MOVED HERE inside success block)

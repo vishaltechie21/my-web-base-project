@@ -595,9 +595,9 @@ export default function CallerDeskConfig() {
                 <p className="font-semibold mb-1">Organization Token:</p>
                 <div className="flex items-center gap-2">
                   <code className="bg-white px-3 py-2 rounded text-xs flex-1 break-all">
-                    {organizationToken || user?.organization_token || 'Not generated'}
+                    {user?.callerdesk_token || organizationToken || user?.organization_token || 'Not generated'}
                   </code>
-                  {!organizationToken && !user?.organization_token ? (
+                  {!user?.callerdesk_token && !organizationToken && !user?.organization_token ? (
                     <button
                       onClick={generateOrganizationToken}
                       className="bg-primary text-white px-3 py-2 rounded text-xs hover:bg-primary-dark transition-colors cursor-pointer flex items-center gap-1 whitespace-nowrap"
@@ -608,7 +608,7 @@ export default function CallerDeskConfig() {
                   ) : (
                     <button
                       onClick={async () => {
-                        const token = organizationToken || user?.organization_token || '';
+                        const token = user?.callerdesk_token || organizationToken || user?.organization_token || '';
                         try {
                           await navigator.clipboard.writeText(token);
                           setSuccess('Token copied to clipboard!');
@@ -624,27 +624,7 @@ export default function CallerDeskConfig() {
                     </button>
                   )}
                 </div>
-                <div className="flex gap-2 mt-2">
-                  <button
-                    onClick={() => setCustomToken('249785e1feb2e24ce12d58d46cb63a608dda')}
-                    className="text-xs bg-primary text-white px-3 py-1.5 rounded hover:bg-primary-dark transition-colors cursor-pointer flex items-center gap-1"
-                  >
-                    <i className="fas fa-key"></i>
-                    Set Token: 249785e1feb2e24ce12d58d46cb63a608dda
-                  </button>
-                  <button
-                    onClick={() => {
-                      const customToken = prompt('Enter your organization token:', organizationToken || user?.organization_token || '249785e1feb2e24ce12d58d46cb63a608dda');
-                      if (customToken && customToken.trim()) {
-                        setCustomToken(customToken.trim());
-                      }
-                    }}
-                    className="text-xs text-primary hover:underline flex items-center gap-1 px-2"
-                  >
-                    <i className="fas fa-edit"></i>
-                    Set Custom
-                  </button>
-                </div>
+
               </div>
 
               {/* Webhook URL with Integration Key (Recommended for CallerDesk) */}
@@ -689,11 +669,12 @@ export default function CallerDeskConfig() {
                 </p>
                 <div className="flex items-center gap-2">
                   <code className="bg-white px-3 py-2 rounded text-xs flex-1 break-all">
-                    {API_BASE_URL}/webhook/callerdesk/{organizationToken || user?.organization_token || 'YOUR_TOKEN'}
+                    {API_BASE_URL}/webhook/callerdesk/{user?.callerdesk_token || organizationToken || user?.organization_token || 'YOUR_TOKEN'}
                   </code>
                   <button
                     onClick={async () => {
-                      const webhookUrl = `${API_BASE_URL}/webhook/callerdesk/${organizationToken || user?.organization_token || ''}`;
+                      const tokenToUse = user?.callerdesk_token || organizationToken || user?.organization_token || '';
+                      const webhookUrl = `${API_BASE_URL}/webhook/callerdesk/${tokenToUse}`;
                       try {
                         await navigator.clipboard.writeText(webhookUrl);
                         setSuccess('Webhook URL copied to clipboard!');
@@ -702,7 +683,7 @@ export default function CallerDeskConfig() {
                         setError('Failed to copy webhook URL');
                       }
                     }}
-                    disabled={!organizationToken && !user?.organization_token}
+                    disabled={!user?.callerdesk_token && !organizationToken && !user?.organization_token}
                     className="bg-primary text-white px-3 py-2 rounded text-xs hover:bg-primary-dark transition-colors cursor-pointer flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed"
                     title="Copy Webhook URL"
                   >

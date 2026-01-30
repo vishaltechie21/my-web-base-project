@@ -376,7 +376,7 @@ export class CallerDeskService {
       const { data: organization, error: orgError } = await supabase
         .from('users')
         .select('id, name, role')
-        .eq('callerdesk_token', request.organizationToken)
+        .or(`organization_token.eq.${request.organizationToken},callerdesk_token.eq.${request.organizationToken}`)
         .eq('role', 'organization')
         .single();
 
@@ -1156,6 +1156,7 @@ export class CallerDeskService {
             callStatus,
             callDuration: callDuration,
             recordingUrl: recordingUrl || null,
+            hangupCause: payload.hangup_cause,
             timestamp: new Date().toISOString()
           });
         }
