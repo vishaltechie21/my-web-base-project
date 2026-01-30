@@ -5,6 +5,7 @@ import { HrmsDashboardService, type AgentDashboardData } from '../../../services
 import Loader from '../../../components/Loader'
 import { useProfile } from '../../../hooks/useProfile'
 import NoticeBoard from '../../../components/hrms/NoticeBoard'
+import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
 
 function SectionWrapper({ title, icon, children }: { title: string; icon: string; children: ReactNode }) {
   return (
@@ -87,7 +88,17 @@ export default function AgentDashboard() {
         </div>
       </div>
 
+
       {profile && <NoticeBoard profile={profile} />}
+
+      <div className="grid grid-cols-1 gap-6 mb-8">
+        {profile && (
+          <UpcomingBirthdaysWidget
+            days={30}
+            organizationId={profile.organization_id || profile.id}
+          />
+        )}
+      </div>
 
       <SectionWrapper title="My Attendance Today" icon="fas fa-calendar-check">
         {data.attendanceToday ? (
