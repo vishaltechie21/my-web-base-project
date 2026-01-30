@@ -251,6 +251,7 @@ export default function ClickToCall({
       normalizedStatus === 'uncontacted';
     const isAttempted = normalizedStatus === 'attempted to contact';
     const isContacted = normalizedStatus === 'contacted';
+    const isFollowUp = normalizedStatus === 'follow up';
 
     const nextStatus = isUncontacted ? 'Attempted to Contact' : (isAttempted ? 'Contacted' : 'Follow Up');
 
@@ -389,6 +390,7 @@ export default function ClickToCall({
               agentId: user.id,
               callId: callId,
               callStatus: 'completed',
+              hangupCause: 'Completed',
               callDuration: 0,
               recordingUrl: null,
               timestamp: new Date().toISOString()
@@ -400,7 +402,7 @@ export default function ClickToCall({
         setTimeout(() => setSuccess(null), 15000);
 
         // Trigger status change popup
-        if (onStatusChangeInitiated && (isUncontacted || isAttempted || isContacted)) {
+        if (onStatusChangeInitiated && (isUncontacted || isAttempted || isContacted || isFollowUp)) {
           console.log(`✅ [ClickToCall] Call success: Triggering "${nextStatus}" popup.`);
           setTimeout(() => {
             onStatusChangeInitiated(normalizedStatus, nextStatus);
