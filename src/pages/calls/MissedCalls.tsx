@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
@@ -97,7 +97,7 @@ export default function MissedCalls() {
     }
   }, [filters, callLimit, currentPage, user?.organization_token, user?.organization_token_inherited, isAuthenticated, zohoFilters]);
 
-  const loadMissedCalls = async () => {
+  const loadMissedCalls = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -246,7 +246,7 @@ export default function MissedCalls() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user, filters, callLimit, currentPage, zohoFilters]);
 
   const formatDuration = (seconds: number | null): string => {
     if (!seconds || seconds === 0) return '0s';
