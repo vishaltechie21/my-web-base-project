@@ -66,9 +66,10 @@ export class WhatsAppService {
       console.log('✅ WhatsApp message sent successfully:', response.data);
       return response.data;
 
-    } catch (error: Error | { response?: { data?: WhatsAppError }; message?: string }) {
-      const responseData = 'response' in error ? error.response?.data : undefined;
-      const message = 'message' in error && error.message ? error.message : 'Unknown error';
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { error: { message: string; code: number } } }; message?: string };
+      const responseData = err && typeof err === 'object' && 'response' in err ? err.response?.data : undefined;
+      const message = err && typeof err === 'object' && 'message' in err && err.message ? err.message : 'Unknown error';
       console.error('Error sending WhatsApp message:', responseData || message);
 
       if (responseData) {
@@ -142,10 +143,11 @@ export class WhatsAppService {
       console.log('✅ WhatsApp Business Account info retrieved:', response.data);
       return response.data;
 
-    } catch (error: Error | { response?: { data?: WhatsAppError }; message?: string }) {
-      const responseData = 'response' in error ? error.response?.data : undefined;
-      const message = 'message' in error && error.message ? error.message : 'Unknown error';
-      console.error('❌ Error fetching WhatsApp Business Account info:', responseData || message);
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { error: { message: string; code: number } } }; message?: string };
+      const responseData = err && typeof err === 'object' && 'response' in err ? err.response?.data : undefined;
+      const message = err && typeof err === 'object' && 'message' in err && err.message ? err.message : 'Unknown error';
+      console.error(' Error fetching WhatsApp Business Account info:', responseData || message);
 
       if (responseData) {
         throw new Error(`WhatsApp Business API Error: ${responseData.error.message} (Code: ${responseData.error.code})`);
@@ -180,10 +182,11 @@ export class WhatsAppService {
       console.log('✅ Message templates retrieved:', response.data);
       return response.data;
 
-    } catch (error: Error | { response?: { data?: WhatsAppError }; message?: string }) {
-      const responseData = 'response' in error ? error.response?.data : undefined;
-      const message = 'message' in error && error.message ? error.message : 'Unknown error';
-      console.error('❌ Error fetching message templates:', responseData || message);
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { error: { message: string; code: number } } }; message?: string };
+      const responseData = err && typeof err === 'object' && 'response' in err ? err.response?.data : undefined;
+      const message = err && typeof err === 'object' && 'message' in err && err.message ? err.message : 'Unknown error';
+      console.error(' Error fetching message templates:', responseData || message);
 
       if (responseData) {
         throw new Error(`WhatsApp Business API Error: ${responseData.error.message} (Code: ${responseData.error.code})`);
@@ -218,10 +221,11 @@ export class WhatsAppService {
       console.log('✅ Phone numbers retrieved:', response.data);
       return response.data;
 
-    } catch (error: Error | { response?: { data?: WhatsAppError }; message?: string }) {
-      const responseData = 'response' in error ? error.response?.data : undefined;
-      const message = 'message' in error && error.message ? error.message : 'Unknown error';
-      console.error('❌ Error fetching phone numbers:', responseData || message);
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { error: { message: string; code: number } } }; message?: string };
+      const responseData = err && typeof err === 'object' && 'response' in err ? err.response?.data : undefined;
+      const message = err && typeof err === 'object' && 'message' in err && err.message ? err.message : 'Unknown error';
+      console.error(' Error fetching phone numbers:', responseData || message);
 
       if (responseData) {
         throw new Error(`WhatsApp Business API Error: ${responseData.error.message} (Code: ${responseData.error.code})`);
@@ -282,10 +286,11 @@ export class WhatsAppService {
       console.log('✅ WhatsApp template message sent successfully:', response.data);
       return response.data;
 
-    } catch (error: Error | { response?: { data?: WhatsAppError }; message?: string }) {
-      const responseData = 'response' in error ? error.response?.data : undefined;
-      const message = 'message' in error && error.message ? error.message : 'Unknown error';
-      console.error('❌ Error sending WhatsApp template message:', responseData || message);
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: { error: { message: string; code: number } } }; message?: string };
+      const responseData = err && typeof err === 'object' && 'response' in err ? err.response?.data : undefined;
+      const message = err && typeof err === 'object' && 'message' in err && err.message ? err.message : 'Unknown error';
+      console.error(' Error sending WhatsApp template message:', responseData || message);
 
       if (responseData) {
         throw new Error(`WhatsApp API Error: ${responseData.error.message} (Code: ${responseData.error.code})`);

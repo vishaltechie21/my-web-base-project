@@ -112,10 +112,10 @@ export const aiCallingService = {
    */
   handleOutboundCall: async (body: { CallSid?: string; [key: string]: unknown }): Promise<string> => {
     const twiml = new VoiceResponse();
-    const callSid = body.CallSid;
+    const callSid = (body.CallSid as string) || '';
 
     // Get call context
-    const context = callContexts.get(callSid);
+    const context = callSid ? callContexts.get(callSid) : undefined;
     if (context) {
       // Load CRM data for this lead if available
       if (context.leadId) {
@@ -156,10 +156,10 @@ export const aiCallingService = {
    */
   handleGather: async (body: { SpeechResult?: string; CallSid?: string; [key: string]: unknown }): Promise<string> => {
     const twiml = new VoiceResponse();
-    const speechResult = body.SpeechResult || '';
-    const callSid = body.CallSid || '';
+    const speechResult = String(body.SpeechResult || '');
+    const callSid = String(body.CallSid || '');
 
-    const context = callContexts.get(callSid);
+    const context = callSid ? callContexts.get(callSid) : undefined;
 
     if (speechResult && context) {
       try {
@@ -169,7 +169,7 @@ export const aiCallingService = {
           : null;
 
         // Get projects data if needed
-        const projectsData = await crmDataService.getProjectsData(context.organizationToken);
+        const projectsData = await crmDataService.getProjectsData(context.organizationToken || '');
 
         // Generate AI response with function calling
         const aiResponse = await openAIService.generateResponse(
@@ -179,7 +179,7 @@ export const aiCallingService = {
             leadId: context.leadId || undefined,
             leadData: context.leadData || crmData,
             projectsData,
-            organizationToken: context.organizationToken
+            organizationToken: context.organizationToken || ''
           }
         );
 
@@ -224,8 +224,8 @@ export const aiCallingService = {
    * Handle call status updates
    */
   handleCallStatus: async (body: Record<string, unknown>): Promise<void> => {
-    const callStatus = body.CallStatus;
-    const callSid = body.CallSid;
+    const callStatus = String(body.CallStatus || '');
+    const callSid = String(body.CallSid || '');
 
     console.log('AI Call status:', callStatus, 'CallSid:', callSid);
 

@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { supabase } from '../config/database.js';
 import { MetaConfigService, MetaWebhookConfig } from './metaConfigService.js';
-import { DuplicateLeadService } from './duplicateLeadService.js';
+import { DuplicateLeadService, type LeadData } from './duplicateLeadService.js';
 
 export class FacebookLeadsService {
   private baseUrl: string = 'https://graph.facebook.com/v24.0';
@@ -142,7 +142,7 @@ export class FacebookLeadsService {
         this.forms = [];
         this.formIds = [];
       }
-    } catch (error: Record<string, unknown>) {
+    } catch (error: unknown) {
       console.error('❌ Failed to load forms from database:', error);
       this.forms = [];
       this.formIds = [];
@@ -179,8 +179,8 @@ export class FacebookLeadsService {
 
   // Emit real-time updates to all connected clients
   private emitUpdate(event: string, data: Record<string, unknown>): void {
-    if (this.io) {
-      (this.io as Record<string, unknown>).emit?.(event, data);
+    if (this.io && typeof this.io === 'object' && 'emit' in this.io) {
+      (this.io as { emit: (event: string, data: Record<string, unknown>) => void }).emit(event, data);
     }
   }
 
@@ -302,7 +302,8 @@ export class FacebookLeadsService {
     if (!fieldData) return mappedData;
 
     fieldData.forEach((field: Record<string, unknown>) => {
-      const value = field.values && field.values.length > 0 ? field.values[0] : '';
+      const fieldValues = field.values as unknown[];
+      const value = fieldValues && Array.isArray(fieldValues) && fieldValues.length > 0 ? fieldValues[0] : '';
 
       switch (field.name) {
         case 'full_name':
@@ -331,10 +332,10 @@ export class FacebookLeadsService {
   private async saveLeadToDatabase(leadData: Record<string, unknown>, platform: string, formName: string, formId?: string): Promise<boolean> {
     try {
       // Prepare lead data for duplicate checking
-      const duplicateCheckData = {
-        email: leadData.email || null,
-        phone: leadData.phone || null,
-        mobile: leadData.phone || null, // Use phone as mobile for checking
+      const duplicateCheckData: LeadData = {
+        email: typeof leadData.email === 'string' ? leadData.email : null,
+        phone: typeof leadData.phone === 'string' ? leadData.phone : null,
+        mobile: typeof leadData.phone === 'string' ? leadData.phone : null, // Use phone as mobile for checking
         organization_id: this.organizationId
       };
 
@@ -366,7 +367,7 @@ export class FacebookLeadsService {
       const leadId = `meta_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
 
       // Clean phone number before saving for consistent duplicate detection
-      const rawPhone = leadData.phone || '';
+      const rawPhone = (leadData.phone as string) || '';
       const cleanedPhone = rawPhone ? rawPhone.replace(/\D/g, '') : '';
 
       // Prepare lead object for insertion
@@ -550,11 +551,11 @@ export class FacebookLeadsService {
           });
 
           // Map field_data to leads table structure
-          const leadData = this.mapFieldDataToLeadData(lead.field_data);
+          const leadData = this.mapFieldDataToLeadData((lead.field_data as Array<Record<string, unknown>>) || []);
 
           // Use the form_id from the lead response if available, otherwise fall back to the parameter
           // This ensures we use the actual form_id from Meta API
-          const actualFormId = lead.form_id || formId;
+          const actualFormId = String(lead.form_id || formId);
           console.log(`🔍 Using formId for assignment:`, {
             fromLead: lead.form_id,
             fromParam: formId,
@@ -592,26 +593,27 @@ export class FacebookLeadsService {
         savedCount,
         leads: response.data.data as Array<Record<string, unknown>> || []
       };
-    } catch (error: Record<string, unknown>) {
+    } catch (error: unknown) {
+      const err = error as { response?: { data?: unknown; status?: number }; message?: string };
       console.error(`\n❌ ERROR fetching leads from Form ${formId}:`);
-      console.error('🚨 Error Details:', error.response?.data || error.message);
-      console.error('📊 Error Status:', error.response?.status);
+      console.error('🚨 Error Details:', err.response?.data || err.message);
+      console.error('📊 Error Status:', err.response?.status);
 
       // Emit form fetching error event
       this.emitUpdate('form-fetching-error', {
         formId: formId,
         formName: this.getFormName(formId),
         success: false,
-        error: error.response?.data || error.message,
-        status: error.response?.status || 500,
+        error: err.response?.data || err.message,
+        status: err.response?.status || 500,
         message: `Failed to fetch leads from ${this.getFormName(formId)}`
       });
 
       return {
         success: false,
         formId: formId,
-        error: error.response?.data || error.message,
-        status: error.response?.status || 500
+        error: err.response?.data || err.message,
+        status: err.response?.status || 500
       };
     }
   }
@@ -703,11 +705,13 @@ export class FacebookLeadsService {
       results.forEach((result: Record<string, unknown>) => {
         if (result.success) {
           successfulForms++;
-          const leadCount = result.leads ? result.leads.length : (result.totalLeads || 0);
+          const leadsValue = (result as { leads?: unknown }).leads;
+          const totalLeadsValue = (result as { totalLeads?: number }).totalLeads;
+          const leadCount = Array.isArray(leadsValue) ? leadsValue.length : (totalLeadsValue || 0);
           totalLeads += leadCount;
-          console.log(`✅ ${this.getFormName(result.formId)}: ${leadCount} leads`);
+          console.log(`${this.getFormName(String(result.formId))}: ${leadCount} leads`);
         } else {
-          console.log(`❌ ${this.getFormName(result.formId)}: Failed to fetch`);
+          console.log(` ${this.getFormName(String(result.formId))}: Failed to fetch`);
         }
       });
 

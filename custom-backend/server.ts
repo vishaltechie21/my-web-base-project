@@ -731,7 +731,7 @@ server.listen(SERVER_CONFIG.PORT, () => {
 
 // Initialize Facebook Services
 const facebookLeads = new FacebookLeadsService();
-facebookLeads.setSocketIO(io);
+facebookLeads.setSocketIO(io as any);
 
 // Auto-load configuration from database
 (async () => {
@@ -744,7 +744,7 @@ facebookLeads.setSocketIO(io);
       if (config) {
         await facebookLeads.setOrganization(config.organization_id);
         const status = facebookLeads.getStatus();
-        console.log(`Meta configuration loaded: ${status.forms.length} active forms for org ${config.organization_id}`);
+        console.log(`Meta configuration loaded: ${(status.forms as unknown[]).length} active forms for org ${config.organization_id}`);
       }
     } else {
       console.log('ℹ️  No Meta webhook configurations found in database');

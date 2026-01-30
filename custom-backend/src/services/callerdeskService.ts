@@ -118,15 +118,16 @@ export class CallerDeskService {
       };
     } catch (error: unknown) {
       // Handle unexpected errors (network issues, timeouts, etc.)
+      const err = error as { message?: string; stack?: string; name?: string; cause?: unknown };
       console.error('💥 [CallerDeskService] Unexpected error in getOrganizationConfig:', {
-        message: (error as Error)?.message || 'Unknown error',
-        stack: (error as Error)?.stack,
-        name: (error as Error)?.name,
-        cause: (error as { cause?: unknown })?.cause
+        message: err?.message || 'Unknown error',
+        stack: err?.stack,
+        name: err?.name,
+        cause: err?.cause
       });
 
       // If it's a network error, log it but don't crash
-      if (error?.message?.includes('fetch failed') || error?.name === 'TypeError') {
+      if (String(err?.message).includes('fetch failed') || err?.name === 'TypeError') {
         console.error('   This appears to be a network/connection issue. Please check:');
         console.error('   1. Supabase URL is correct in environment variables');
         console.error('   2. Network connectivity to Supabase');
@@ -1150,9 +1151,9 @@ export class CallerDeskService {
       const legAPicked = Boolean(payload.LegA_Picked_time && String(payload.LegA_Picked_time).length > 5);
 
       if ((hadConversation || legAPicked || hangupCauseAgentAnswer || callStatus === 'missed' || callStatus === 'answered' || callStatus === 'completed') && leadId && agentId) {
-        if (this.io) {
+        if (this.io && typeof this.io === 'object' && 'emit' in this.io) {
           console.log(`📡 [CallerDeskService] Emitting call-completed: lead=${leadId}, status=${callStatus}`);
-          this.io.emit('call-completed', {
+          (this.io as { emit: (event: string, data: Record<string, unknown>) => void }).emit('call-completed', {
             leadId,
             agentId,
             organizationId,

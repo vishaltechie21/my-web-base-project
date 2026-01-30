@@ -1,6 +1,6 @@
 import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
-import { OnboardingService } from '../services/onboardingService.js';
+import { OnboardingService, type CreateOnboardingRequest } from '../services/onboardingService.js';
 import { hashPassword, generateTempPassword } from '../utils/passwordHash.js';
 
 type AuthenticatedRequest = Request & {
@@ -88,28 +88,29 @@ export class OnboardingController {
         return;
       }
 
-      const onboardingData: Record<string, unknown> = {
+      const resumeFile = (req as { file?: Express.Multer.File }).file;
+      const onboardingData: CreateOnboardingRequest = {
         name: name.trim(),
         email: email.trim().toLowerCase(),
-        phone: phone?.trim(),
         department: department.trim(),
         employment_type,
-        salary: salary ? parseFloat(salary) : undefined,
         hr_manager_id,
-        reporting_manager_id,
         date_of_joining,
-        address: address?.trim(),
-        aadhaar: aadhaar?.trim(),
-        pan: pan?.trim(),
-        bank_account: bank_account?.trim(),
-        bank_ifsc: bank_ifsc?.trim(),
-        emergency_contact_name: emergency_contact_name?.trim(),
-        emergency_contact_phone: emergency_contact_phone?.trim(),
-        emergency_contact_relation: emergency_contact_relation?.trim(),
-        source,
         role: role || 'agent',
-        profile_type: profile_type?.trim(),
-        resume_file: (req as { file?: unknown }).file
+        ...(phone?.trim() ? { phone: phone.trim() } : {}),
+        ...(salary ? { salary: parseFloat(salary) } : {}),
+        ...(reporting_manager_id ? { reporting_manager_id } : {}),
+        ...(address?.trim() ? { address: address.trim() } : {}),
+        ...(aadhaar?.trim() ? { aadhaar: aadhaar.trim() } : {}),
+        ...(pan?.trim() ? { pan: pan.trim() } : {}),
+        ...(bank_account?.trim() ? { bank_account: bank_account.trim() } : {}),
+        ...(bank_ifsc?.trim() ? { bank_ifsc: bank_ifsc.trim() } : {}),
+        ...(emergency_contact_name?.trim() ? { emergency_contact_name: emergency_contact_name.trim() } : {}),
+        ...(emergency_contact_phone?.trim() ? { emergency_contact_phone: emergency_contact_phone.trim() } : {}),
+        ...(emergency_contact_relation?.trim() ? { emergency_contact_relation: emergency_contact_relation.trim() } : {}),
+        ...(source ? { source } : {}),
+        ...(profile_type?.trim() ? { profile_type: profile_type.trim() } : {}),
+        ...(resumeFile ? { resume_file: resumeFile } : {})
       };
 
       const result = await OnboardingService.createOnboarding(currentUser, onboardingData);

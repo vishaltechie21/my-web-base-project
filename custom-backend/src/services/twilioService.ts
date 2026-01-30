@@ -59,9 +59,10 @@ export class TwilioService {
 
             console.log(`[TwilioService] SMS sent successfully: ${response.data.sid}`);
             return response.data;
-        } catch (error: Error | { response?: { data?: TwilioResponseData }; message?: string }) {
-            const responseData = 'response' in error ? error.response?.data : undefined;
-            const message = 'message' in error && error.message ? error.message : 'Unknown error';
+        } catch (error: unknown) {
+            const err = error as { response?: { data?: TwilioResponseData }; message?: string };
+            const responseData = err && typeof err === 'object' && 'response' in err ? err.response?.data : undefined;
+            const message = err && typeof err === 'object' && 'message' in err && err.message ? err.message : 'Unknown error';
             console.error('[TwilioService] Error sending SMS:', responseData || message);
             // We don't throw to prevent blocking the OTP flow if SMS fails but Email works
             return null;

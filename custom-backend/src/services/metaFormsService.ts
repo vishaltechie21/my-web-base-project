@@ -345,6 +345,8 @@ export class MetaFormsService {
           .eq('form_name', formId)
           .maybeSingle();
 
+        let resolvedFormByName = formByName;
+
         // If not found, try case-insensitive search
         if (!formByName && !nameError) {
           console.log('⚠️ Exact form_name match not found, trying case-insensitive...');
@@ -356,20 +358,20 @@ export class MetaFormsService {
           if (formsList && formsList.length > 0) {
             const matchedForm = formsList[0];
             if (matchedForm) {
-              formByName = matchedForm;
-              console.log(`✅ Found ${formsList.length} form(s) with case-insensitive match, using first one`);
+              resolvedFormByName = matchedForm;
+              console.log(` Found ${formsList.length} form(s) with case-insensitive match, using first one`);
             }
           }
         }
 
-        if (formByName) {
-          console.log('✅ Form found by form_name, using UUID:', formByName.id);
-          console.log('✅ Form details:', {
-            id: formByName.id,
-            form_name: formByName.form_name,
-            organization_id: formByName.organization_id
+        if (resolvedFormByName) {
+          console.log('Form found by form_name, using UUID:', resolvedFormByName.id);
+          console.log(' Form details:', {
+            id: resolvedFormByName.id,
+            form_name: resolvedFormByName.form_name,
+            organization_id: resolvedFormByName.organization_id
           });
-          formData = formByName;
+          formData = resolvedFormByName;
           formError = null;
         } else {
           // Still not found - get all forms for debugging

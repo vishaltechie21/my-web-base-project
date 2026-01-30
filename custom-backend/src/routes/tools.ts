@@ -3,6 +3,33 @@ import puppeteer from 'puppeteer';
 
 const router = Router();
 
+type RawField = {
+  tag?: string;
+  type?: string;
+  name?: string;
+  id?: string;
+  placeholder?: string;
+  ariaLabel?: string;
+  labelText?: string;
+  formAction?: string;
+  formId?: string;
+  formName?: string;
+};
+
+type RawForm = {
+  index?: number;
+  id?: string;
+  name?: string;
+  method?: string;
+  action?: string;
+  fields?: RawField[];
+};
+
+type ScrapeResult = {
+  forms?: RawForm[];
+  unattachedFields?: RawField[];
+};
+
 function pickBestLabel(candidate: {
   labelText?: string;
   ariaLabel?: string;
@@ -40,7 +67,7 @@ async function scrapeFormFields(targetUrl: string, options: { navigationTimeoutM
     await page.goto(targetUrl, { waitUntil: ['load', 'domcontentloaded', 'networkidle2'] });
     await new Promise((resolve) => setTimeout(resolve, waitAfterLoadMs));
 
-    const results: { forms: unknown[]; unattachedFields: unknown[] } = await page.evaluate(`(() => {
+    const results = await page.evaluate(`(() => {
       const getLabelTextForField = (field) => {
         const id = field.getAttribute('id');
         if (id) {
@@ -101,35 +128,38 @@ async function scrapeFormFields(targetUrl: string, options: { navigationTimeoutM
       const unattachedFields = fields.filter((fld) => !fld.formId && !fld.formName);
 
       return { forms, unattachedFields };
-    })()`);
+    })()`) as ScrapeResult;
+
+    const normalizedForms = Array.isArray(results?.forms) ? results.forms : [];
+    const normalizedUnattached = Array.isArray(results?.unattachedFields) ? results.unattachedFields : [];
 
     const normalized = {
-      forms: results.forms.map((form: { index: number; id: string; name: string; method: string; action: string; fields: Array<{ bestLabel?: string; tag: string; type: string; name: string; id: string; placeholder: string; ariaLabel: string; labelText: string }> }) => ({
-        index: form.index,
-        id: form.id,
-        name: form.name,
-        method: form.method,
-        action: form.action,
-        fields: form.fields.map((f: { bestLabel?: string; tag: string; type: string; name: string; id: string; placeholder: string; ariaLabel: string; labelText: string }) => ({
+      forms: normalizedForms.map((form: RawForm) => ({
+        index: form.index || 0,
+        id: form.id || '',
+        name: form.name || '',
+        method: form.method || '',
+        action: form.action || '',
+        fields: (Array.isArray(form.fields) ? form.fields : []).map((f: RawField) => ({
           bestLabel: pickBestLabel(f),
-          tag: f.tag,
-          type: f.type,
-          name: f.name,
-          id: f.id,
-          placeholder: f.placeholder,
-          ariaLabel: f.ariaLabel,
-          labelText: f.labelText,
+          tag: f.tag || '',
+          type: f.type || '',
+          name: f.name || '',
+          id: f.id || '',
+          placeholder: f.placeholder || '',
+          ariaLabel: f.ariaLabel || '',
+          labelText: f.labelText || '',
         })),
       })),
-      unattachedFields: results.unattachedFields.map((f: { bestLabel?: string; tag: string; type: string; name: string; id: string; placeholder: string; ariaLabel: string; labelText: string }) => ({
+      unattachedFields: normalizedUnattached.map((f: RawField) => ({
         bestLabel: pickBestLabel(f),
-        tag: f.tag,
-        type: f.type,
-        name: f.name,
-        id: f.id,
-        placeholder: f.placeholder,
-        ariaLabel: f.ariaLabel,
-        labelText: f.labelText,
+        tag: f.tag || '',
+        type: f.type || '',
+        name: f.name || '',
+        id: f.id || '',
+        placeholder: f.placeholder || '',
+        ariaLabel: f.ariaLabel || '',
+        labelText: f.labelText || '',
       })),
     };
 

@@ -16,7 +16,7 @@ const openai = apiKey ? new OpenAI({ apiKey }) : null;
 const conversationContexts = new Map<string, Array<{ role: 'user' | 'assistant' | 'system' | 'tool'; content: string | null; tool_calls?: unknown[]; tool_call_id?: string; name?: string }>>();
 
 // Define OpenAI functions for CRM updates
-const functions = [
+const functions: OpenAI.Chat.Completions.ChatCompletionCreateParams['functions'] = [
   {
     name: 'update_lead_description',
     description: 'Update the lead description with summarized conversation details and requirements',
@@ -121,12 +121,13 @@ export const openAIService = {
       // Call OpenAI with function calling
       const completion = await openai.chat.completions.create({
         model: 'gpt-4o-mini', // Using gpt-4o-mini for better function calling
-        messages: conversation as Parameters<typeof openai.chat.completions.create>[0]['messages'],
-        functions: functions as Array<Record<string, unknown>>,
+        messages: conversation as OpenAI.Chat.Completions.ChatCompletionCreateParams['messages'],
+        functions: functions,
         function_call: 'auto',
         max_tokens: 200,
         temperature: 0.8,
-      });
+        stream: false,
+      } as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming);
 
       const message = completion.choices[0]?.message;
       let responseText = message?.content || 'I apologize, but I could not generate a response.';
