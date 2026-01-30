@@ -562,7 +562,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     }
 
     void fetchBlocks()
-  }, [normalizedEntityType, projectId, normalizedEntityType])
+  }, [normalizedEntityType, projectId])
 
   // Fetch unique plot sizes for inventory filters
   useEffect(() => {
@@ -1706,7 +1706,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       return filters
     }
     return []
-  }, [normalizedEntityType, statusOptions, formNames, subsources, userRole, organizations, managers, agents, isTeamsEntity, projectBlocks, plotSizes, soldByOptions, soldToOptions, holdByOptions])
+  }, [normalizedEntityType, statusOptions, formNames, subsources, userRole, organizations, managers, agents, isTeamsEntity, plotSizes, soldByOptions, soldToOptions, holdByOptions])
 
   const [fieldFilters, setFieldFilters] = useState<FieldFilter[]>(getFieldFilters())
 
@@ -1774,7 +1774,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-  }, [agents, entityType, getFieldFilters, mergeSavedFilters])
+  }, [agents, normalizedEntityType, getFieldFilters, mergeSavedFilters])
 
   // Update filters when inventory-specific data loads
   useEffect(() => {
