@@ -57,8 +57,6 @@ export default function ClickToCall({
   const [showMenu, setShowMenu] = useState(false);
   const [tataTeleConfigured, setTataTeleConfigured] = useState(false);
   const [callerDeskConfigured, setCallerDeskConfigured] = useState(false);
-  const [statusTimeout, setStatusTimeout] = useState<NodeJS.Timeout | null>(null);
-
   const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
 
   const buttonRef = useRef<HTMLButtonElement>(null);
