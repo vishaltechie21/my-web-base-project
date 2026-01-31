@@ -567,12 +567,12 @@ export default function MetaWebhookConfig() {
               <input
                 type="text"
                 readOnly
-                value="test_webhook_token_123"
+                value="maxpine_secret_token_2024"
                 className="w-full bg-neutral-50 border border-neutral-300 rounded-l-lg px-3 py-2 text-sm text-neutral-700 font-mono"
               />
               <button
                 onClick={() => {
-                  navigator.clipboard.writeText("test_webhook_token_123");
+                  navigator.clipboard.writeText("maxpine_secret_token_2024");
                   setSuccess('Verify Token copied to clipboard!');
                   setTimeout(() => setSuccess(null), 3000);
                 }}
