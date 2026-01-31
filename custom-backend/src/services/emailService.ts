@@ -20,9 +20,6 @@ export class EmailService {
     if (this.apiKey) {
       const mailService = ((sgMail as unknown as Record<string, unknown>).default || sgMail) as { setApiKey: (key: string) => void };
       mailService.setApiKey(this.apiKey);
-    } else if (this.apiKey) {
-      console.warn(`[EmailService] Invalid SendGrid API Key format (starts with "${this.apiKey.substring(0, 3)}..."). Email sending disabled.`);
-      this.apiKey = ''; // Disable service
     }
   }
 

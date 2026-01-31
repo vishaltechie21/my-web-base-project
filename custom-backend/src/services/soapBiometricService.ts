@@ -3,7 +3,7 @@ import { parseStringPromise } from 'xml2js';
 import { supabase } from '../config/database.js';
 import cron from 'node-cron';
 
-interface BiometricDevice {
+export interface BiometricDevice {
     id: string;
     device_name: string;
     device_id: string; // This is the Serial Number

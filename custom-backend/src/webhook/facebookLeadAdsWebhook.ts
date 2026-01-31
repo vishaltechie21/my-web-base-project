@@ -391,7 +391,7 @@ export class FacebookLeadAdsWebhook {
             appSecret = config.app_secret;
             console.log(`✅ Using organization-specific app secret for ${organization.name}`);
           }
-        } catch (error) {
+        } catch {
           console.log(`⚠️ No specific config found for ${organization.name}, falling back to system default`);
         }
 
