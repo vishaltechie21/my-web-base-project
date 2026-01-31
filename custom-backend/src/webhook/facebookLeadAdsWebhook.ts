@@ -610,6 +610,36 @@ export class FacebookLeadAdsWebhook {
       // Send notification for new lead creation
       const leadName = insertedLead.full_name || `${insertedLead.first_name || ''} ${insertedLead.last_name || ''}`.trim() || 'Unknown Lead';
 
+      // 🕒 Create Timeline Event for Lead Creation
+      try {
+        console.log('🕒 Creating timeline event: Lead Created');
+        const timelineEventData = {
+          lead_id: insertedLead.id,
+          organization_id: insertedLead.organization_id || organizationId,
+          agent_id: insertedLead.assigned_to,
+          event_type: 'status_change',
+          event_subtype: 'status_updated',
+          title: 'Lead Created',
+          description: `Lead captured from Meta Ads`,
+          metadata: {
+            source: 'Meta Ads',
+            form_id: transformedLead.form_id || leadgenId
+          },
+          event_date: new Date().toISOString(),
+          priority: 'normal',
+          is_private: false
+        };
+
+        const { error: tlError } = await supabase
+          .from('timeline_events')
+          .insert(timelineEventData);
+
+        if (tlError) console.error('❌ Failed to create timeline event:', tlError);
+        else console.log('✅ Timeline event created successfully');
+      } catch (e) {
+        console.error('❌ Exception creating timeline event:', e);
+      }
+
       await notifyNewLeadToOrganization({
         leadId: insertedLead.id,
         leadName: leadName,
@@ -1069,6 +1099,36 @@ export class FacebookLeadAdsWebhook {
 
       // Send notification for new lead creation
       const leadName = insertedLead.full_name || `${insertedLead.first_name || ''} ${insertedLead.last_name || ''}`.trim() || 'Unknown Lead';
+
+      // 🕒 Create Timeline Event for Lead Creation
+      try {
+        console.log('🕒 Creating timeline event: Lead Created');
+        const timelineEventData = {
+          lead_id: insertedLead.id,
+          organization_id: insertedLead.organization_id,
+          agent_id: insertedLead.assigned_to,
+          event_type: 'status_change',
+          event_subtype: 'status_updated',
+          title: 'Lead Created',
+          description: `Lead captured from Meta Ads`,
+          metadata: {
+            source: 'Meta Ads',
+            form_id: leadgenId // fallback as we might not have form name easily here without lookup
+          },
+          event_date: new Date().toISOString(),
+          priority: 'normal',
+          is_private: false
+        };
+
+        const { error: tlError } = await supabase
+          .from('timeline_events')
+          .insert(timelineEventData);
+
+        if (tlError) console.error('❌ Failed to create timeline event:', tlError);
+        else console.log('✅ Timeline event created successfully');
+      } catch (e) {
+        console.error('❌ Exception creating timeline event:', e);
+      }
 
       await notifyNewLeadToOrganization({
         leadId: insertedLead.id,
