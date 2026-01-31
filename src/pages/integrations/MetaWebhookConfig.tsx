@@ -5,7 +5,6 @@ import { RuleManagementService } from '../../services/ruleManagementService';
 import { DefaultRulesService } from '../../services/defaultRulesService';
 import { API_BASE_URL } from '../../api';
 import PasswordInput from '../../components/PasswordInput';
-import { metaAdsAPI } from '../../lib/meta-ads-api';
 
 interface MetaWebhookConfig {
   id?: string;
@@ -230,16 +229,6 @@ export default function MetaWebhookConfig() {
     }
   };
 
-  const handleFacebookLogin = () => {
-    const organizationId = user?.organization_id || user?.id;
-    if (!organizationId) {
-      setError('Organization ID not found');
-      return;
-    }
-    localStorage.setItem('pending_platform', 'meta_leads');
-    window.location.href = metaAdsAPI.generateAuthUrl(organizationId);
-  };
-
   // Sync forms from Meta
   const handleSyncForms = async () => {
     const orgId = user?.organization_id || user?.id;
@@ -417,40 +406,6 @@ export default function MetaWebhookConfig() {
     }
   };
 
-  // Edit configuration
-  const handleEditConfig = (config: MetaWebhookConfig) => {
-    setEditingConfig(config);
-    setFormData({
-      app_id: config.app_id,
-      app_secret: config.app_secret,
-      page_id: config.page_id,
-      page_token: config.page_token
-    });
-    setShowAddForm(true);
-  };
-
-  // Delete configuration
-  const handleDeleteConfig = async (configId: string) => {
-    if (!confirm('Are you sure you want to delete this Meta Webhook configuration? This action cannot be undone.')) {
-      return;
-    }
-
-    try {
-      const { error } = await supabase
-        .from('meta_webhook_config')
-        .delete()
-        .eq('id', configId);
-
-      if (error) throw error;
-
-      setSuccess('Meta webhook configuration deleted successfully!');
-      await loadConfigs();
-    } catch (err) {
-      console.error('Error deleting Meta webhook config:', err);
-      setError('Failed to delete Meta webhook configuration');
-    }
-  };
-
   // Cancel form
   const handleCancel = () => {
     setFormData({ app_id: '', app_secret: '', page_id: '', page_token: '' });
@@ -516,28 +471,183 @@ export default function MetaWebhookConfig() {
               <i className="fab fa-meta text-white text-xl"></i>
             </div>
             <div>
-              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Meta Webhook Configuration</h1>
+              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Meta Assignment Rules</h1>
               <p className="text-neutral-600 text-lg">
-                Manage multiple Meta Ads integration accounts for your organization
+                Configure automated lead assignment rules for your Meta Ads forms
               </p>
             </div>
           </div>
-          <div className="flex space-x-3">
+
+
+        </div>
+      </div>
+
+      {/* Webhook Configuration Details */}
+      <div className="bg-white rounded-lg shadow-lg p-6 mb-8 border border-neutral-200">
+        <div className="flex items-center justify-between mb-4">
+          <h3 className="text-lg font-bold text-neutral-800">App Configuration</h3>
+          {configs.length > 0 && (
             <button
-              onClick={handleFacebookLogin}
-              className="bg-[#1877F2] text-white px-6 py-3 rounded-lg font-semibold hover:bg-[#166fe5] flex items-center transition-colors duration-200"
+              onClick={() => {
+                setFormData({
+                  app_id: configs[0].app_id || '',
+                  app_secret: configs[0].app_secret || '',
+                  page_id: configs[0].page_id,
+                  page_token: configs[0].page_token
+                });
+                setEditingConfig(configs[0]);
+                setShowAddForm(true);
+              }}
+              className="text-primary hover:text-primary-dark text-sm font-semibold"
             >
-              <i className="fab fa-facebook mr-2"></i>
-              Connect Facebook
+              <i className="fas fa-edit mr-1"></i>
+              Edit App Settings
             </button>
-            <button
-              onClick={() => setShowAddForm(true)}
-              className="bg-primary text-white px-6 py-3 rounded-lg font-semibold hover:bg-primary-dark flex items-center transition-colors duration-200"
-            >
-              <i className="fas fa-plus mr-2"></i>
-              Manual Connect
-            </button>
+          )}
+        </div>
+
+        {configs.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <div>
+              <label className="block text-sm font-semibold text-neutral-600 mb-2">App ID</label>
+              <div className="bg-neutral-50 border border-neutral-300 rounded-lg px-3 py-2 text-sm text-neutral-700 font-mono">
+                {configs[0].app_id || <span className="text-neutral-400 italic">Not configured</span>}
+              </div>
+            </div>
+            <div>
+              <label className="block text-sm font-semibold text-neutral-600 mb-2">App Secret</label>
+              <div className="bg-neutral-50 border border-neutral-300 rounded-lg px-3 py-2 text-sm text-neutral-700 font-mono">
+                {configs[0].app_secret ? '••••••••••••••••' : <span className="text-neutral-400 italic">Not configured</span>}
+              </div>
+            </div>
           </div>
+        ) : (
+          <div className="text-neutral-500 italic text-sm">
+            No app configuration found. Please add an account.
+          </div>
+        )}
+      </div>
+
+      <div className="bg-white rounded-lg shadow-lg p-6 mb-8 border border-neutral-200">
+        <h3 className="text-lg font-bold text-neutral-800 mb-4">Webhook Configuration</h3>
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          <div>
+            <label className="block text-sm font-semibold text-neutral-600 mb-2">
+              Webhook URL
+              <span className="ml-2 text-xs font-normal text-neutral-400 bg-neutral-100 px-2 py-0.5 rounded-full">
+                {API_BASE_URL.includes('localhost') ? 'Local Environment' : 'Production Environment'}
+              </span>
+            </label>
+            <div className="flex items-center">
+              <input
+                type="text"
+                readOnly
+                value={`${API_BASE_URL}/webhook/facebook-leadgen`}
+                className="w-full bg-neutral-50 border border-neutral-300 rounded-l-lg px-3 py-2 text-sm text-neutral-700 font-mono"
+              />
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText(`${API_BASE_URL}/webhook/facebook-leadgen`);
+                  setSuccess('Webhook URL copied to clipboard!');
+                  setTimeout(() => setSuccess(null), 3000);
+                }}
+                className="bg-neutral-100 border border-l-0 border-neutral-300 rounded-r-lg px-3 py-2 hover:bg-neutral-200 transition-colors"
+                title="Copy Webhook URL"
+              >
+                <i className="fas fa-copy text-neutral-600"></i>
+              </button>
+            </div>
+            <p className="text-xs text-neutral-500 mt-1">
+              Configure this in your Meta App Dashboard under Webhooks
+            </p>
+          </div>
+          <div>
+            <label className="block text-sm font-semibold text-neutral-600 mb-2">Verify Token</label>
+            <div className="flex items-center">
+              <input
+                type="text"
+                readOnly
+                value="test_webhook_token_123"
+                className="w-full bg-neutral-50 border border-neutral-300 rounded-l-lg px-3 py-2 text-sm text-neutral-700 font-mono"
+              />
+              <button
+                onClick={() => {
+                  navigator.clipboard.writeText("test_webhook_token_123");
+                  setSuccess('Verify Token copied to clipboard!');
+                  setTimeout(() => setSuccess(null), 3000);
+                }}
+                className="bg-neutral-100 border border-l-0 border-neutral-300 rounded-r-lg px-3 py-2 hover:bg-neutral-200 transition-colors"
+                title="Copy Verify Token"
+              >
+                <i className="fas fa-copy text-neutral-600"></i>
+              </button>
+            </div>
+            <p className="text-xs text-neutral-500 mt-1">Use this token to verify the webhook connection</p>
+          </div>
+        </div>
+
+        <div className="mt-6 bg-blue-50 border border-blue-200 rounded-lg p-4 flex gap-3">
+          <i className="fas fa-info-circle text-blue-500 mt-0.5"></i>
+          <div>
+            <h4 className="font-semibold text-blue-800 text-sm">Critical Step: Subscribe App to Page</h4>
+            <p className="text-sm text-blue-700 mt-1">
+              Simply configuring the webhook isn't enough. You must also <strong>subscribe your Meta App to the Facebook Page</strong> to receive events.
+            </p>
+            <p className="text-sm text-blue-700 mt-2">
+              POST request needed: <code className="bg-blue-100 px-1 py-0.5 rounded text-blue-900 font-mono">/{'{page-id}'}/subscribed_apps</code>
+            </p>
+          </div>
+        </div>
+
+        <div className="mt-6 flex justify-end">
+          <button
+            onClick={async () => {
+              try {
+                const orgId = user?.organization_id || user?.id;
+                if (!orgId) {
+                  setError('Organization ID not found. Please reload the page.');
+                  return;
+                }
+
+                setSuccess(null);
+                setError(null);
+                const res = await fetch(`${API_BASE_URL}/webhook/facebook-leadgen/test?organization_id=${orgId}`, {
+                  method: 'POST',
+                  headers: { 'Content-Type': 'application/json' },
+                  body: JSON.stringify({
+                    object: 'page',
+                    entry: [{
+                      id: configs[0]?.page_id || 'test-page-id',
+                      changes: [{ field: 'leadgen', value: { leadgen_id: 'test-lead-id' } }]
+                    }]
+                  })
+                });
+
+                if (res.ok) {
+                  await res.json();
+                  setSuccess('✅ Webhook Test Sent! A test lead "Test User" has been created.');
+                } else {
+                  const text = await res.text();
+                  let errMsg = text;
+                  try {
+                    const json = JSON.parse(text);
+                    // Show detailed message if available
+                    errMsg = `${json.error || 'Error'} ${json.message ? ` - ${json.message}` : ''}`;
+                    if (!json.error && !json.message) errMsg = text;
+                  } catch {
+                    // JSON parse failed, use raw text
+                  }
+                  setError(`Test Failed: ${errMsg}`);
+                }
+              } catch (err) {
+                setError(`Network Error: ${err instanceof Error ? err.message : 'Unknown'}`);
+              }
+            }}
+            className="px-4 py-2 bg-neutral-800 text-white rounded-lg hover:bg-neutral-700 flex items-center transition-colors"
+          >
+            <i className="fas fa-paper-plane mr-2"></i>
+            Send Test Webhook Event
+          </button>
         </div>
       </div>
 
@@ -587,63 +697,7 @@ export default function MetaWebhookConfig() {
         </div>
       )}
 
-      {/* Existing Configurations */}
-      {configs.length > 0 && (
-        <div className="mb-8">
-          <h2 className="text-2xl font-bold text-neutral-800 mb-6">Your Meta Webhook Accounts</h2>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {configs.map((config) => (
-              <div key={config.id} className="bg-white p-6 rounded-lg shadow-lg border hover:shadow-xl transition-all duration-300">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="flex items-center">
-                    <div className="w-10 h-10 bg-gradient-primary rounded-lg flex items-center justify-center mr-3">
-                      <i className="fab fa-meta text-white"></i>
-                    </div>
-                    <div>
-                      <h3 className="text-lg font-bold text-neutral-800">Meta Account</h3>
-                      <p className="text-neutral-600 text-sm">Page ID: {config.page_id}</p>
-                    </div>
-                  </div>
-                </div>
 
-                <div className="space-y-2 mb-4">
-                  <div className="flex items-center text-neutral-600 text-sm">
-                    <i className="fas fa-id-card text-primary mr-2"></i>
-                    <span className="font-medium">App ID:</span>
-                    <span className="ml-2 font-mono text-xs bg-neutral-100 px-2 py-1 rounded">
-                      {config.app_id?.substring(0, 10)}...
-                    </span>
-                  </div>
-                  <div className="flex items-center text-neutral-600 text-sm">
-                    <i className="fas fa-clock text-primary mr-2"></i>
-                    <span className="font-medium">Created:</span>
-                    <span className="ml-2">
-                      {new Date(config.created_at!).toLocaleDateString()}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="flex space-x-2">
-                  <button
-                    onClick={() => handleEditConfig(config)}
-                    className="flex-1 bg-primary text-white py-2 px-3 rounded-lg text-sm font-semibold hover:bg-primary-dark flex items-center justify-center transition-colors duration-200"
-                  >
-                    <i className="fas fa-edit mr-1"></i>
-                    Edit
-                  </button>
-                  <button
-                    onClick={() => handleDeleteConfig(config.id!)}
-                    className="bg-error text-white py-2 px-3 rounded-lg text-sm font-semibold hover:bg-error-dark transition-colors duration-200"
-                    title="Delete Configuration"
-                  >
-                    <i className="fas fa-trash"></i>
-                  </button>
-                </div>
-              </div>
-            ))}
-          </div>
-        </div>
-      )}
 
       {/* Add/Edit Form */}
       {showAddForm && (
@@ -745,171 +799,148 @@ export default function MetaWebhookConfig() {
         </div>
       )}
 
-      {/* Form Assignment Rules Section */}
-      {configs.length > 0 && (
-        <div className="mb-8">
-          <div className="flex items-center justify-between mb-6">
-            <h2 className="text-2xl font-bold text-neutral-800">Form Assignment Rules</h2>
-            <div className="flex space-x-3">
-              <button
-                onClick={handleSyncForms}
-                disabled={syncingForms}
-                className="bg-white border border-primary text-primary px-4 py-2 rounded-lg font-semibold hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed flex items-center transition-colors duration-200 text-sm"
-              >
-                {syncingForms ? (
-                  <>
-                    <i className="fas fa-spinner fa-spin mr-2"></i>
-                    Syncing...
-                  </>
-                ) : (
-                  <>
-                    <i className="fas fa-sync mr-2"></i>
-                    Sync Forms
-                  </>
-                )}
-              </button>
-              <button
-                onClick={handleSyncLeads}
-                disabled={syncingLeads}
-                className="bg-primary text-white px-4 py-2 rounded-lg font-semibold hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center transition-colors duration-200 text-sm"
-              >
-                {syncingLeads ? (
-                  <>
-                    <i className="fas fa-spinner fa-spin mr-2"></i>
-                    Syncing...
-                  </>
-                ) : (
-                  <>
-                    <i className="fas fa-download mr-2"></i>
-                    Sync Leads Now
-                  </>
-                )}
-              </button>
+      <div className="mb-8">
+        <div className="flex items-center justify-between mb-6">
+          <h2 className="text-2xl font-bold text-neutral-800">Form Assignment Rules</h2>
+          <div className="flex space-x-3">
+            <button
+              onClick={handleSyncForms}
+              disabled={syncingForms || configs.length === 0}
+              className="bg-white border border-primary text-primary px-4 py-2 rounded-lg font-semibold hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed flex items-center transition-colors duration-200 text-sm"
+            >
+              {syncingForms ? (
+                <>
+                  <i className="fas fa-spinner fa-spin mr-2"></i>
+                  Syncing...
+                </>
+              ) : (
+                <>
+                  <i className="fas fa-sync mr-2"></i>
+                  Sync Forms
+                </>
+              )}
+            </button>
+            <button
+              onClick={handleSyncLeads}
+              disabled={syncingLeads}
+              className="bg-primary text-white px-4 py-2 rounded-lg font-semibold hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center transition-colors duration-200 text-sm"
+            >
+              {syncingLeads ? (
+                <>
+                  <i className="fas fa-spinner fa-spin mr-2"></i>
+                  Syncing...
+                </>
+              ) : (
+                <>
+                  <i className="fas fa-download mr-2"></i>
+                  Sync Leads Now
+                </>
+              )}
+            </button>
+          </div>
+        </div>
+        <p className="text-neutral-600 mb-4">
+          Set assignment rules for each Meta form. Leads from these forms will be automatically assigned to agents according to the selected rule.
+        </p>
+
+        {loadingForms ? (
+          <div className="bg-white rounded-lg shadow-lg p-6">
+            <div className="animate-pulse">
+              <div className="h-4 bg-neutral-200 rounded w-1/3 mb-4"></div>
+              <div className="h-4 bg-neutral-200 rounded w-1/2"></div>
             </div>
           </div>
-          <p className="text-neutral-600 mb-4">
-            Set assignment rules for each Meta form. Leads from these forms will be automatically assigned to agents according to the selected rule.
-          </p>
-
-          {loadingForms ? (
-            <div className="bg-white rounded-lg shadow-lg p-6">
-              <div className="animate-pulse">
-                <div className="h-4 bg-neutral-200 rounded w-1/3 mb-4"></div>
-                <div className="h-4 bg-neutral-200 rounded w-1/2"></div>
-              </div>
+        ) : forms.length === 0 ? (
+          <div className="bg-white rounded-lg shadow-lg p-6 text-center border">
+            <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
+              <i className="fab fa-meta text-neutral-400 text-2xl"></i>
             </div>
-          ) : forms.length === 0 ? (
-            <div className="bg-white rounded-lg shadow-lg p-6 text-center border">
-              <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
-                <i className="fab fa-meta text-neutral-400 text-2xl"></i>
-              </div>
-              <h3 className="text-lg font-semibold text-neutral-900 mb-2">No Forms Found</h3>
-              <p className="text-neutral-600 mb-6">
-                Forms will appear here after they are synced from Meta. Click the button below to sync forms from your Meta account.
-              </p>
-              <button
-                onClick={handleSyncForms}
-                disabled={syncingForms}
-                className="bg-primary text-white px-6 py-3 rounded-lg font-semibold hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center mx-auto transition-colors duration-200"
-              >
-                {syncingForms ? (
-                  <>
-                    <i className="fas fa-spinner fa-spin mr-2"></i>
-                    Syncing Forms...
-                  </>
-                ) : (
-                  <>
-                    <i className="fas fa-sync mr-2"></i>
-                    Sync Forms from Meta
-                  </>
-                )}
-              </button>
-            </div>
-          ) : (
-            <div className="bg-white rounded-lg shadow-lg border">
-              <div className="divide-y">
-                {forms.map((form) => (
-                  <div key={form.id} className="p-4 hover:bg-neutral-50 transition-colors">
-                    <div className="flex items-center justify-between">
-                      <div className="flex-1">
-                        <h3 className="font-semibold text-neutral-900">{form.form_name}</h3>
-                        <div className="flex items-center gap-2 mt-1">
-                          <p className="text-sm text-neutral-500">ID: {form.form_id}</p>
-                          {form.current_rule_id && (() => {
-                            const selectedRule = rules.find(r => r.id === form.current_rule_id);
-                            return selectedRule ? (
-                              <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20">
-                                <i className="fas fa-link mr-1"></i>
-                                {selectedRule.rule_name}
-                              </span>
-                            ) : null;
-                          })()}
-                        </div>
-                      </div>
-                      <div className="flex items-center gap-3">
-                        {rules.length === 0 ? (
-                          <div className="flex flex-col items-end gap-1">
-                            <select
-                              disabled
-                              className="px-3 py-2 border border-neutral-300 rounded-lg bg-neutral-100 text-sm text-neutral-500 min-w-[180px] cursor-not-allowed"
-                            >
-                              <option>No Rules Available</option>
-                            </select>
-                            <span className="text-xs text-neutral-500">
-                              <a
-                                href="/lead-management/create"
-                                className="text-primary hover:underline"
-                              >
-                                Create a rule
-                              </a>
-                              {' '}to assign leads automatically
+            <h3 className="text-lg font-semibold text-neutral-900 mb-2">No Forms Found</h3>
+            <p className="text-neutral-600 mb-6">
+              Forms will appear here after they are synced from Meta. Click the button below to sync forms from your Meta account.
+            </p>
+            <button
+              onClick={handleSyncForms}
+              disabled={syncingForms || configs.length === 0}
+              className="bg-primary text-white px-6 py-3 rounded-lg font-semibold hover:bg-primary-dark disabled:opacity-50 disabled:cursor-not-allowed flex items-center mx-auto transition-colors duration-200"
+            >
+              {syncingForms ? (
+                <>
+                  <i className="fas fa-spinner fa-spin mr-2"></i>
+                  Syncing Forms...
+                </>
+              ) : (
+                <>
+                  <i className="fas fa-sync mr-2"></i>
+                  Sync Forms from Meta
+                </>
+              )}
+            </button>
+          </div>
+        ) : (
+          <div className="bg-white rounded-lg shadow-lg border">
+            <div className="divide-y">
+              {forms.map((form) => (
+                <div key={form.id} className="p-4 hover:bg-neutral-50 transition-colors">
+                  <div className="flex items-center justify-between">
+                    <div className="flex-1">
+                      <h3 className="font-semibold text-neutral-900">{form.form_name}</h3>
+                      <div className="flex items-center gap-2 mt-1">
+                        <p className="text-sm text-neutral-500">ID: {form.form_id}</p>
+                        {form.current_rule_id && (() => {
+                          const selectedRule = rules.find(r => r.id === form.current_rule_id);
+                          return selectedRule ? (
+                            <span className="inline-flex items-center px-2 py-1 rounded-full text-xs font-medium bg-primary/10 text-primary border border-primary/20">
+                              <i className="fas fa-link mr-1"></i>
+                              {selectedRule.rule_name}
                             </span>
-                          </div>
-                        ) : (
-                          <select
-                            value={form.current_rule_id || ''}
-                            onChange={(e) => handleUpdateFormRule(form.id, e.target.value || null)}
-                            disabled={updatingRule === form.id}
-                            className="px-3 py-2 border border-neutral-300 rounded-lg bg-white text-sm focus:ring-2 focus:ring-primary focus:border-primary disabled:opacity-50 min-w-[180px]"
-                          >
-                            <option value="">No Rule</option>
-                            {rules.map((rule) => (
-                              <option key={rule.id} value={rule.id}>{rule.rule_name}</option>
-                            ))}
-                          </select>
-                        )}
-                        {updatingRule === form.id && (
-                          <i className="fas fa-spinner fa-spin text-primary"></i>
-                        )}
+                          ) : null;
+                        })()}
                       </div>
                     </div>
+                    <div className="flex items-center gap-3">
+                      {rules.length === 0 ? (
+                        <div className="flex flex-col items-end gap-1">
+                          <select
+                            disabled
+                            className="px-3 py-2 border border-neutral-300 rounded-lg bg-neutral-100 text-sm text-neutral-500 min-w-[180px] cursor-not-allowed"
+                          >
+                            <option>No Rules Available</option>
+                          </select>
+                          <span className="text-xs text-neutral-500">
+                            <a
+                              href="/lead-management/create"
+                              className="text-primary hover:underline"
+                            >
+                              Create a rule
+                            </a>
+                            {' '}to assign leads automatically
+                          </span>
+                        </div>
+                      ) : (
+                        <select
+                          value={form.current_rule_id || ''}
+                          onChange={(e) => handleUpdateFormRule(form.id, e.target.value || null)}
+                          disabled={updatingRule === form.id}
+                          className="px-3 py-2 border border-neutral-300 rounded-lg bg-white text-sm focus:ring-2 focus:ring-primary focus:border-primary disabled:opacity-50 min-w-[180px]"
+                        >
+                          <option value="">No Rule</option>
+                          {rules.map((rule) => (
+                            <option key={rule.id} value={rule.id}>{rule.rule_name}</option>
+                          ))}
+                        </select>
+                      )}
+                      {updatingRule === form.id && (
+                        <i className="fas fa-spinner fa-spin text-primary"></i>
+                      )}
+                    </div>
                   </div>
-                ))}
-              </div>
+                </div>
+              ))}
             </div>
-          )}
-        </div>
-      )}
-
-      {/* Empty State */}
-      {configs.length === 0 && !showAddForm && (
-        <div className="bg-white rounded-lg shadow-lg p-12 text-center">
-          <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
-            <i className="fab fa-meta text-neutral-400 text-2xl"></i>
           </div>
-          <h3 className="text-xl font-bold text-neutral-800 mb-2">No Meta Webhook Accounts</h3>
-          <p className="text-neutral-600 mb-6">
-            You haven't configured any Meta Webhook accounts yet. Add your first account to start importing leads.
-          </p>
-          <button
-            onClick={() => setShowAddForm(true)}
-            className="bg-primary text-white px-6 py-3 rounded-lg font-semibold hover:bg-primary-dark flex items-center mx-auto transition-colors duration-200"
-          >
-            <i className="fas fa-plus mr-2"></i>
-            Add Your First Account
-          </button>
-        </div>
-      )}
+        )}
+      </div>
     </div>
   );
 }

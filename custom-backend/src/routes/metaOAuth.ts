@@ -1,5 +1,5 @@
 import express from 'express';
-import { handleMetaOAuthCallback, verifyTokenPermissions } from '../controllers/metaOAuthController.js';
+import { handleMetaOAuthCallback, verifyTokenPermissions, saveManualConfig } from '../controllers/metaOAuthController.js';
 
 const router = express.Router();
 
@@ -13,5 +13,8 @@ router.get('/callback', handleMetaOAuthCallback);
 
 // Optional: Verify token permissions
 router.post('/verify-permissions', verifyTokenPermissions);
+
+// Optional: Manual config save
+router.post('/manual-config', saveManualConfig);
 
 export default router;

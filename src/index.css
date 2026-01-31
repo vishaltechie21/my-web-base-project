@@ -4,19 +4,19 @@
 @layer base {
   :root {
     /* Primary Teal */
-    --color-primary: rgb(84, 172, 156);
-    --color-primary-dark: rgb(60, 130, 118);
-    --color-primary-light: rgb(108, 195, 178);
-    --color-primary-50: rgb(240, 250, 248);
-    --color-primary-100: rgb(204, 237, 230);
-    --color-primary-200: rgb(153, 221, 209);
-    --color-primary-300: rgb(102, 204, 187);
-    --color-primary-400: rgb(84, 188, 168);
-    --color-primary-500: rgb(84, 172, 156);
-    --color-primary-600: rgb(67, 138, 125);
-    --color-primary-700: rgb(50, 103, 94);
-    --color-primary-800: rgb(34, 69, 63);
-    --color-primary-900: rgb(17, 34, 31);
+    --color-primary: rgb(45, 101, 188);
+    --color-primary-dark: rgb(30, 63, 115);
+    --color-primary-light: rgb(74, 123, 200);
+    --color-primary-50: rgb(240, 244, 249);
+    --color-primary-100: rgb(214, 226, 240);
+    --color-primary-200: rgb(179, 201, 225);
+    --color-primary-300: rgb(143, 176, 210);
+    --color-primary-400: rgb(107, 151, 195);
+    --color-primary-500: rgb(45, 101, 188);
+    --color-primary-600: rgb(38, 74, 138);
+    --color-primary-700: rgb(30, 63, 115);
+    --color-primary-800: rgb(22, 52, 92);
+    --color-primary-900: rgb(14, 41, 69);
 
     /* Secondary Colors */
     --color-secondary: rgb(102, 102, 102);

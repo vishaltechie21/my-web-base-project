@@ -610,10 +610,40 @@ export class FacebookLeadAdsWebhook {
       // Send notification for new lead creation
       const leadName = insertedLead.full_name || `${insertedLead.first_name || ''} ${insertedLead.last_name || ''}`.trim() || 'Unknown Lead';
 
+      // 🕒 Create Timeline Event for Lead Creation
+      try {
+        console.log('🕒 Creating timeline event: Lead Created');
+        const timelineEventData = {
+          lead_id: insertedLead.id,
+          organization_id: insertedLead.organization_id || organizationId,
+          agent_id: insertedLead.assigned_to,
+          event_type: 'status_change',
+          event_subtype: 'status_updated',
+          title: 'Lead Created',
+          description: `Lead captured from Meta Ads`,
+          metadata: {
+            source: 'Meta Ads',
+            form_id: transformedLead.form_id || leadgenId
+          },
+          event_date: new Date().toISOString(),
+          priority: 'normal',
+          is_private: false
+        };
+
+        const { error: tlError } = await supabase
+          .from('timeline_events')
+          .insert(timelineEventData);
+
+        if (tlError) console.error('❌ Failed to create timeline event:', tlError);
+        else console.log('✅ Timeline event created successfully');
+      } catch (e) {
+        console.error('❌ Exception creating timeline event:', e);
+      }
+
       await notifyNewLeadToOrganization({
         leadId: insertedLead.id,
         leadName: leadName,
-        leadSource: 'Meta Webhook',
+        leadSource: 'Meta Ads',
         organizationId: organizationId,
         organizationName: 'Facebook Lead Organization', // You might want to get the actual org name
         leadEmail: insertedLead.email,
@@ -843,7 +873,7 @@ export class FacebookLeadAdsWebhook {
             leadName: String(transformedLead.name || 'Unknown'),
             leadEmail: String(transformedLead.email || 'No email'),
             leadPhone: String(transformedLead.phone || 'No phone'),
-            leadSource: 'Meta Webhook'
+            leadSource: 'Meta Ads'
           });
 
           console.log(`📧 Notification sent for lead ${leadData.id}`);
@@ -1070,10 +1100,40 @@ export class FacebookLeadAdsWebhook {
       // Send notification for new lead creation
       const leadName = insertedLead.full_name || `${insertedLead.first_name || ''} ${insertedLead.last_name || ''}`.trim() || 'Unknown Lead';
 
+      // 🕒 Create Timeline Event for Lead Creation
+      try {
+        console.log('🕒 Creating timeline event: Lead Created');
+        const timelineEventData = {
+          lead_id: insertedLead.id,
+          organization_id: insertedLead.organization_id,
+          agent_id: insertedLead.assigned_to,
+          event_type: 'status_change',
+          event_subtype: 'status_updated',
+          title: 'Lead Created',
+          description: `Lead captured from Meta Ads`,
+          metadata: {
+            source: 'Meta Ads',
+            form_id: leadgenId // fallback as we might not have form name easily here without lookup
+          },
+          event_date: new Date().toISOString(),
+          priority: 'normal',
+          is_private: false
+        };
+
+        const { error: tlError } = await supabase
+          .from('timeline_events')
+          .insert(timelineEventData);
+
+        if (tlError) console.error('❌ Failed to create timeline event:', tlError);
+        else console.log('✅ Timeline event created successfully');
+      } catch (e) {
+        console.error('❌ Exception creating timeline event:', e);
+      }
+
       await notifyNewLeadToOrganization({
         leadId: insertedLead.id,
         leadName: leadName,
-        leadSource: 'Meta Webhook',
+        leadSource: 'Meta Ads',
         organizationId: insertedLead.organization_id,
         organizationName: 'Facebook Lead Organization',
         leadEmail: insertedLead.email,
@@ -1226,7 +1286,7 @@ export class FacebookLeadAdsWebhook {
       state: fields.state || null,
 
       // Lead management fields
-      lead_source: 'Meta Webhook',
+      lead_source: 'Meta Ads',
       status: 'Not Contacted', // Default status
       priority: 'Normal', // Default priority
 
@@ -1454,7 +1514,7 @@ export class FacebookLeadAdsWebhook {
             await notifyNewLeadToOrganization({
               leadId: insertedLead.id,
               leadName: leadName,
-              leadSource: insertedLead.lead_source || 'Meta Webhook',
+              leadSource: insertedLead.lead_source || 'Meta Ads',
               organizationId: organizationId,
               organizationName: 'Meta Webhook Organization',
               leadEmail: insertedLead.email,
@@ -1778,7 +1838,7 @@ export class FacebookLeadAdsWebhook {
     console.log('🎯 Testing for organization:', organization_id);
 
     try {
-      const transformedLead = await this.transformFacebookLeadToCRMFormat(testLeadData, organization_id, undefined, undefined);
+      const transformedLead = await FacebookLeadAdsWebhook.transformFacebookLeadToCRMFormat(testLeadData, organization_id, undefined, undefined);
 
       const { data, error } = await supabase
         .from('leads')

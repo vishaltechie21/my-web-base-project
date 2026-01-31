@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback, useMemo } from 'react'
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react'
 import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
@@ -119,6 +119,10 @@ export default function DealClosedWonModal({
     [userSuggestions]
   )
 
+  /** Ref to current amount so updateTotalAmount can read it without being in deps (avoids re-run of open effect when user types in Final Amount). */
+  const amountRef = useRef(amount)
+  amountRef.current = amount
+
   const handleSoldUnitToggle = (unitId: string) => {
     setSelectedSoldUnitIds(prev => {
       const next = new Set(prev)
@@ -150,11 +154,11 @@ export default function DealClosedWonModal({
     })
   }
 
-  // Update total amount based on unit sold prices
+  // Update total amount based on unit sold prices (stable identity so typing in Final Amount doesn't retrigger loadDealDetails / open effect)
   const updateTotalAmount = useCallback(
     (unitIds: Set<string>, prices: Map<string, string>) => {
       if (!hasInventoryFeature || unitIds.size === 0) {
-        return // Don't auto-calculate if no inventory feature or no units
+        return
       }
 
       let total = 0
@@ -168,7 +172,6 @@ export default function DealClosedWonModal({
         }
       })
 
-      // Only update if we have valid prices for all units
       if (hasValidPrices && unitIds.size > 0) {
         const allPricesValid = Array.from(unitIds).every(unitId => {
           const priceStr = prices.get(unitId) || ''
@@ -178,15 +181,14 @@ export default function DealClosedWonModal({
         if (allPricesValid) {
           setAmount(String(total))
         } else {
-          // If some prices are missing, clear the total
-          if (amount && !amount.match(/^\d+$/)) {
-            // Keep manual entry if it doesn't look like auto-calculated
+          const currentAmount = amountRef.current
+          if (currentAmount && !currentAmount.match(/^\d+$/)) {
             return
           }
         }
       }
     },
-    [amount, hasInventoryFeature]
+    [hasInventoryFeature]
   )
 
   // Validate unit sold price input (same validation as quotation price)

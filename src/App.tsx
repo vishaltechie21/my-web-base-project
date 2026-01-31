@@ -61,6 +61,7 @@ import CallerDeskConfig from './pages/integrations/Callerdeskconfig'
 import MetaWebhookConfig from './pages/integrations/MetaWebhookConfig'
 import CallingPlatforms from './pages/integrations/CallingPlatforms'
 import AdPlatforms from './pages/integrations/AdPlatforms'
+import MetaManualLinkPage from './pages/integrations/MetaManualLinkPage'
 import WebsiteIntegrations from './pages/integrations/WebsiteIntegrations'
 import WebhookIntegrations from './pages/integrations/WebhookIntegrations'
 import WhatsAppTemplates from './pages/integrations/WhatsAppTemplates'
@@ -318,6 +319,13 @@ export default function App() {
                           <RoleGuard allowedRoles={['organization']}>
                             <FeatureGuard feature="integrations">
                               <AdPlatforms />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/integrations/meta-ads/manual" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <MetaManualLinkPage />
                             </FeatureGuard>
                           </RoleGuard>
                         } />

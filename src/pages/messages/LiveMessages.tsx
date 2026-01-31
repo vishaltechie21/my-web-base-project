@@ -41,7 +41,7 @@ export default function LiveMessages() {
           const history = (response.data.data as WhatsAppData[])
             .map((item): LiveMessage => ({
               id: item.metadata?.message_id ?? item.id ?? '',
-              lead_id: '', 
+              lead_id: '',
               phone_number: item.phone_number,
               message: item.metadata?.last_message ?? '',
               message_type: item.metadata?.last_message_type ?? 'text',
@@ -50,7 +50,7 @@ export default function LiveMessages() {
             }))
             // Only show if there is a message content
             .filter((m) => m.message)
-            
+
           setMessages(history)
         }
       } catch (error: unknown) {
@@ -61,7 +61,7 @@ export default function LiveMessages() {
     fetchHistory()
 
     const socket = metaSocket.connect()
-    
+
     const handleMessage = (data: LiveMessage) => {
       console.log('⚡ Received live message:', data)
       setMessages(prev => [data, ...prev])
@@ -103,7 +103,7 @@ export default function LiveMessages() {
         ) : (
           <div className="divide-y divide-neutral-100">
             {messages.map((msg, index) => (
-              <div 
+              <div
                 key={`${msg.timestamp}-${index}`}
                 onClick={() => handleMessageClick(msg.phone_number)}
                 className="p-4 hover:bg-neutral-50 transition-colors cursor-pointer flex items-start gap-4"
@@ -128,7 +128,7 @@ export default function LiveMessages() {
                   </p>
                 </div>
                 <div className="flex-shrink-0 self-center">
-                   <i className="fas fa-chevron-right text-neutral-300"></i>
+                  <i className="fas fa-chevron-right text-neutral-300"></i>
                 </div>
               </div>
             ))}
