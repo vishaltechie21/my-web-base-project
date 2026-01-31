@@ -587,7 +587,7 @@ export default function Deals() {
           leadSourceLower.includes('excel') ||
           leadSourceLower.includes('csv')
         )) ||
-        (dealSourceFilter === 'Tata Tale' && (
+        (dealSourceFilter === 'Tata Tele' && (
           leadSourceLower.includes('inbound') ||
           leadSourceLower.includes('ivr')
         )) ||
@@ -685,7 +685,7 @@ export default function Deals() {
                     fieldStrLower.includes('upload') ||
                     fieldStrLower.includes('excel') ||
                     fieldStrLower.includes('csv')
-                } else if (sourceValue === 'Tata Tale') {
+                } else if (sourceValue === 'Tata Tele') {
                   return fieldStrLower.includes('inbound') || fieldStrLower.includes('ivr')
                 } else if (sourceValue === 'Housing' || sourceValue === 'Housing.com') {
                   return fieldStrLower.includes('housing.com') || fieldStrLower.includes('housing')

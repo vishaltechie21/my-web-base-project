@@ -173,7 +173,7 @@ export class LeadSourceStatsService {
         return buildNonWebsiteQuery(query)
       }
 
-      // Build Tata Tale query - uses pattern matching like the filter
+      // Build Tata Tele query - uses pattern matching like the filter
       // Note: This matches the filter query exactly, which doesn't exclude Website leads
       const buildTataTaleQuery = () => {
         let query = supabase.from('leads').select('id', { count: 'exact', head: true })
@@ -228,7 +228,7 @@ export class LeadSourceStatsService {
         buildMetaQuery(), // Meta (excluding Website)
         buildManualCountQueryExcludingWebsite(), // Manual (excluding Website)
         buildImportLeadQueryExcludingWebsite(), // Import Lead (excluding Website)
-        buildTataTaleQuery(), // Tata Tale (excluding Website)
+        buildTataTaleQuery(), // Tata Tele (excluding Website)
         buildHousingQueryExcludingWebsite(), // Housing (excluding Website)
       ]
 
@@ -256,15 +256,15 @@ export class LeadSourceStatsService {
       const importCount = results[4]?.count || 0
       sourceCounts['Excel Import'] = importCount
 
-      // Tata Tale count (matches filter query - includes all leads with 'inbound' or 'ivr' in lead_source)
+      // Tata Tele count (matches filter query - includes all leads with 'inbound' or 'ivr' in lead_source)
       const ivrCount = results[5]?.count || 0
-      sourceCounts['Tata Tale'] = ivrCount
+      sourceCounts['Tata Tele'] = ivrCount
 
       // Housing count (excluding Website leads)
       const housingCount = results[6]?.count || 0
       sourceCounts['Housing'] = housingCount
 
-      // Calculate categorized sum (Website + Google + Meta + Tata Tale + Housing + Manual + Import)
+      // Calculate categorized sum (Website + Google + Meta + Tata Tele + Housing + Manual + Import)
       const categorizedSum = Object.values(sourceCounts).reduce((sum, count) => sum + count, 0)
 
       // Calculate "Other" category
@@ -273,7 +273,7 @@ export class LeadSourceStatsService {
       sourceCounts['Other'] = otherCount
 
       // Ensure all required categories are present (even with 0 counts)
-      const requiredCategories = ['Website', 'Google', 'Meta', 'Tata Tale', 'Housing', 'Manual Entry', 'Excel Import', 'Other']
+      const requiredCategories = ['Website', 'Google', 'Meta', 'Tata Tele', 'Housing', 'Manual Entry', 'Excel Import', 'Other']
       requiredCategories.forEach(category => {
         if (!(category in sourceCounts)) {
           sourceCounts[category] = 0
@@ -316,7 +316,7 @@ export class LeadSourceStatsService {
     console.log('• Meta: lead_source contains "facebook" or "meta"')
     console.log('• Manual: lead_source contains "manual", "cold call", "external referral", or "web research"')
     console.log('• Import Lead: lead_source contains "import", "upload", "excel", or "csv"')
-    console.log('• Tata Tale: lead_source contains "inbound" or "ivr"')
+    console.log('• Tata Tele: lead_source contains "inbound" or "ivr"')
     console.log('• Other: All sources that don\'t match the above categories')
     console.log('')
     console.log('📝 Common lead sources that fall into "Other":')
@@ -358,8 +358,8 @@ export class LeadSourceStatsService {
         // Check if it's already a direct category (like "Website" from ad_platform)
         category = 'Website'
       } else if (source === 'tata tale' || source.includes('tata')) {
-        // Handle Tata Tale category - check for exact match first, then pattern match
-        category = 'Tata Tale'
+        // Handle Tata Tele category - check for exact match first, then pattern match
+        category = 'Tata Tele'
       } else if (source.includes('housing')) {
         // Match housing.com, Housing, and any housing-related sources
         category = 'Housing'
@@ -386,7 +386,7 @@ export class LeadSourceStatsService {
           source.includes('excel') || source.includes('csv')) {
           category = 'Excel Import' // Import Lead goes to Excel Import
         } else if (source.includes('inbound') || source.includes('ivr')) {
-          category = 'Tata Tale'
+          category = 'Tata Tele'
         } else {
           // Skip sources that don't match any category (they should be in "Other" already)
           return
@@ -408,7 +408,7 @@ export class LeadSourceStatsService {
 
     // Ensure all categories are present, even with 0 counts
     // Include "Other" if it exists, but don't force it to show with 0 count
-    const requiredCategories = ['Website', 'Google', 'Meta', 'Tata Tale', 'Housing', 'Manual Entry', 'Excel Import']
+    const requiredCategories = ['Website', 'Google', 'Meta', 'Tata Tele', 'Housing', 'Manual Entry', 'Excel Import']
     const result: LeadSourceStats[] = []
 
     requiredCategories.forEach(category => {

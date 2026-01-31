@@ -202,7 +202,7 @@ export class DealSourceStatsService {
         buildMetaQuery(), // Meta (excluding Website)
         buildManualQuery(), // Manual (excluding Website)
         buildImportLeadQuery(), // Import Lead (excluding Website)
-        buildIVRQuery(), // Tata Tale (excluding Website)
+        buildIVRQuery(), // Tata Tele (excluding Website)
         buildHousingQuery(), // Housing (excluding Website)
       ]
 
@@ -230,15 +230,15 @@ export class DealSourceStatsService {
       const importCount = results[4]?.count || 0
       sourceCounts['Excel Import'] = importCount
 
-      // Tata Tale count (excluding Website deals)
+      // Tata Tele count (excluding Website deals)
       const ivrCount = results[5]?.count || 0
-      sourceCounts['Tata Tale'] = ivrCount
+      sourceCounts['Tata Tele'] = ivrCount
 
       // Housing count (excluding Website deals)
       const housingCount = results[6]?.count || 0
       sourceCounts['Housing'] = housingCount
 
-      // Calculate categorized sum (Website + Google + Meta + Tata Tale + Housing + Manual + Import)
+      // Calculate categorized sum (Website + Google + Meta + Tata Tele + Housing + Manual + Import)
       const categorizedSum = Object.values(sourceCounts).reduce((sum, count) => sum + count, 0)
 
       // Calculate "Other" category
@@ -247,7 +247,7 @@ export class DealSourceStatsService {
       sourceCounts['Other'] = otherCount
 
       // Ensure all required categories are present (even with 0 counts)
-      const requiredCategories = ['Website', 'Google', 'Meta', 'Tata Tale', 'Housing', 'Manual Entry', 'Excel Import', 'Other']
+      const requiredCategories = ['Website', 'Google', 'Meta', 'Tata Tele', 'Housing', 'Manual Entry', 'Excel Import', 'Other']
       requiredCategories.forEach(category => {
         if (!(category in sourceCounts)) {
           sourceCounts[category] = 0
@@ -290,7 +290,7 @@ export class DealSourceStatsService {
     console.log('• Meta: lead_source contains "facebook" or "meta"')
     console.log('• Manual: lead_source contains "manual", "cold call", "external referral", or "web research"')
     console.log('• Import Lead: lead_source contains "import", "upload", "excel", or "csv"')
-    console.log('• Tata Tale: lead_source contains "inbound" or "ivr"')
+    console.log('• Tata Tele: lead_source contains "inbound" or "ivr"')
     console.log('• Other: All sources that don\'t match the above categories')
     console.log('')
     console.log('📝 Common deal sources that fall into "Other":')
@@ -332,8 +332,8 @@ export class DealSourceStatsService {
         // Check if it's already a direct category (like "Website" from ad_platform)
         category = 'Website'
       } else if (source === 'tata tale' || source.includes('tata')) {
-        // Handle Tata Tale category - check for exact match first, then pattern match
-        category = 'Tata Tale'
+        // Handle Tata Tele category - check for exact match first, then pattern match
+        category = 'Tata Tele'
       } else if (source.includes('housing')) {
         // Match housing.com, Housing, and any housing-related sources
         category = 'Housing'
@@ -360,7 +360,7 @@ export class DealSourceStatsService {
           source.includes('excel') || source.includes('csv')) {
           category = 'Excel Import' // Import Lead goes to Excel Import
         } else if (source.includes('inbound') || source.includes('ivr')) {
-          category = 'Tata Tale'
+          category = 'Tata Tele'
         } else {
           // Skip sources that don't match any category (they should be in "Other" already)
           return
@@ -381,7 +381,7 @@ export class DealSourceStatsService {
     })
 
     // Ensure all categories are present, even with 0 counts (including "Other" if it exists)
-    const requiredCategories = ['Website', 'Google', 'Meta', 'Tata Tale', 'Housing', 'Manual Entry', 'Excel Import', 'Other']
+    const requiredCategories = ['Website', 'Google', 'Meta', 'Tata Tele', 'Housing', 'Manual Entry', 'Excel Import', 'Other']
     const result: DealSourceStats[] = []
 
     requiredCategories.forEach(category => {

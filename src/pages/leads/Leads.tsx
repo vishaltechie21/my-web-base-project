@@ -707,7 +707,7 @@ export default function Leads() {
               query = query.not('lead_source', 'ilike', '%excel%')
               query = query.not('lead_source', 'ilike', '%csv%')
               query = query.not('lead_source', 'ilike', '%upload%')
-            } else if (leadSourceFilter === 'Tata Tale') {
+            } else if (leadSourceFilter === 'Tata Tele') {
               query = query.or('lead_source.ilike.%inbound%,lead_source.ilike.%ivr%')
             } else if (leadSourceFilter === 'Housing' || leadSourceFilter === 'Housing.com') {
               query = query.or('lead_source.ilike.%housing.com%,lead_source.ilike.%housing%')
@@ -909,7 +909,7 @@ export default function Leads() {
           leadSourceLower.includes('excel') ||
           leadSourceLower.includes('csv')
         )) ||
-        (leadSourceFilter === 'Tata Tale' && (
+        (leadSourceFilter === 'Tata Tele' && (
           leadSourceLower.includes('inbound') ||
           leadSourceLower.includes('ivr')
         )) ||
@@ -1041,7 +1041,7 @@ export default function Leads() {
                 } else if (sourceValue === 'Excel Import') {
                   const fieldStr = String(fieldValue).toLowerCase()
                   return fieldStr.includes('import') || fieldStr.includes('upload') || fieldStr.includes('excel')
-                } else if (sourceValue === 'Tata Tale') {
+                } else if (sourceValue === 'Tata Tele') {
                   const fieldStr = String(fieldValue).toLowerCase()
                   return fieldStr.includes('inbound') || fieldStr.includes('ivr')
                 } else if (sourceValue === 'Housing' || sourceValue === 'Housing.com') {
