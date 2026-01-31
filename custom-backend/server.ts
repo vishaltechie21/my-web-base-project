@@ -1,6 +1,5 @@
 import './src/config/env.js';
 
-
 // Temporary check for CallerDesk environment variables
 console.log("🔍 CallerDesk Environment Variables Check:");
 console.log("Callerdesk Key:", process.env.CALLERDESK_API_KEY ? "Loaded ✅" : "Missing ❌");
@@ -296,9 +295,9 @@ app.use('/api/housing', housingRoutes);
 app.use('/api/otp', otpRoutes);
 app.use('/api/feedback', feedbackRoutes);
 // Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts
-console.log('🔧 [DEBUG] Registering AI calling routes at /api/ai-calling');
 app.use('/api/ai-calling', aiCallingRoutes);
-console.log('🔧 [DEBUG] AI calling routes registered');
+const aiCallingBaseUrl = process.env.BASE_URL || process.env.AI_CALLING_BASE_URL || process.env.VITE_APP_URL || '(not set)';
+console.log('📞 AI calling: webhooks use', aiCallingBaseUrl, '- Twilio must reach this same server; for local dev use a tunnel (e.g. ngrok) and set AI_CALLING_BASE_URL to it.');
 app.use('/', tataTeleRoutes);
 app.use('/', callerdeskRoutes);
 app.use('/', payrollRoutes);
