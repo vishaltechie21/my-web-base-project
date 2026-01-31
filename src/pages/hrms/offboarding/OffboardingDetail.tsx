@@ -22,7 +22,7 @@ export default function OffboardingDetail() {
   const [actionLoading, setActionLoading] = useState(false)
   const [refreshToken, setRefreshToken] = useState(0)
 
-  const allowedRoles = ['organization', 'hr', 'manager', 'agent']
+  const allowedRoles = useMemo(() => ['organization', 'hr', 'manager', 'agent'], [])
 
   const refreshData = useCallback(async () => {
     if (!id || !profile || !allowedRoles.includes(profile.role)) {
@@ -40,7 +40,7 @@ export default function OffboardingDetail() {
     } finally {
       setLoading(false)
     }
-  }, [id, profile])
+  }, [id, profile, allowedRoles])
 
   useEffect(() => {
     refreshData()

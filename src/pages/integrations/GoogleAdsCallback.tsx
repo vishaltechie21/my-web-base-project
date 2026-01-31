@@ -24,16 +24,7 @@ export default function GoogleAdsCallback() {
   const [accessToken, setAccessToken] = useState<string | null>(null);
 
   useEffect(() => {
-    // Only process OAuth callback when user profile is loaded
-    if (!profileLoading && user?.id) {
-      handleOAuthCallback();
-    } else if (!profileLoading && !user?.id) {
-      setError('User not authenticated');
-      setStatus('error');
-    }
-  }, [user, profileLoading]);
-
-  const handleOAuthCallback = async () => {
+    const handleOAuthCallback = async () => {
     try {
       const code = searchParams.get('code');
       const error = searchParams.get('error');
@@ -175,6 +166,15 @@ export default function GoogleAdsCallback() {
       setStatus('error');
     }
   };
+
+    // Only process OAuth callback when user profile is loaded
+    if (!profileLoading && user?.id) {
+      handleOAuthCallback();
+    } else if (!profileLoading && !user?.id) {
+      setError('User not authenticated');
+      setStatus('error');
+    }
+  }, [user, profileLoading, searchParams, navigate]);
 
   if (status === 'loading' || profileLoading) {
     return (

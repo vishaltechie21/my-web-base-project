@@ -46,7 +46,7 @@ export default function MyOnboardingStatus() {
     )
   }
 
-  const checklistItems = (onboarding.checklist_template as any)?.items || []
+  const checklistItems = onboarding.checklist_template?.items || []
   const completedItems = checklistItems.filter((item: ChecklistItem) => onboarding.progress[item.id]?.completed).length
   const totalItems = checklistItems.length
   const progressPercent = totalItems > 0 ? Math.round((completedItems / totalItems) * 100) : 0
@@ -116,9 +116,8 @@ export default function MyOnboardingStatus() {
             return (
               <div
                 key={item.id}
-                className={`p-4 border rounded-lg ${
-                  isCompleted ? 'bg-success/5 border-success/20' : 'bg-neutral-50 border-neutral-200'
-                }`}
+                className={`p-4 border rounded-lg ${isCompleted ? 'bg-success/5 border-success/20' : 'bg-neutral-50 border-neutral-200'
+                  }`}
               >
                 <div className="flex items-start gap-3">
                   <div className={`mt-1 ${isCompleted ? 'text-success' : 'text-neutral-400'}`}>

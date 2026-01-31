@@ -8,7 +8,6 @@ import {
   ALL_COLUMNS,
   addSampleFileFormat,
   validateFormatName,
-  type SampleFileData
 } from '../../utils/sampleFileFormats'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import { useProfile } from '../../hooks/useProfile'

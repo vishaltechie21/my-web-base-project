@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useCallback } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import type { HrAttendanceRecord } from '../../services/hrManagementService'
@@ -35,7 +35,7 @@ export default function HrAttendance() {
     }
   }, [profile, profileLoading, navigate])
 
-  const loadAttendance = async (nextRange?: DateRange) => {
+  const loadAttendance = useCallback(async (nextRange?: DateRange) => {
     setLoading(true)
     setError(null)
     try {
@@ -47,14 +47,14 @@ export default function HrAttendance() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [])
 
   useEffect(() => {
     if (!profile || profile.role !== 'hr') {
       return
     }
     void loadAttendance(range)
-  }, [profile])
+  }, [profile, range, loadAttendance])
 
   const handleRangeChange = (field: keyof DateRange, value: string) => {
     setRange((prev) => ({ ...prev, [field]: value }))
@@ -157,13 +157,12 @@ export default function HrAttendance() {
                     </td>
                     <td className="py-3">
                       <span
-                        className={`px-3 py-1 rounded-full text-xs font-semibold ${
-                          record.status === 'present'
+                        className={`px-3 py-1 rounded-full text-xs font-semibold ${record.status === 'present'
                             ? 'bg-success/10 text-success'
                             : record.status === 'absent'
                               ? 'bg-error/10 text-error'
                               : 'bg-warning/10 text-warning'
-                        }`}
+                          }`}
                       >
                         {record.status}
                       </span>

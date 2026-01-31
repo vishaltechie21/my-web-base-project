@@ -1,15 +1,10 @@
-import { createContext, useContext, useEffect, useState, type ReactNode } from 'react';
-import { metaSocket } from '../../lib/socket';
-import { useProfile } from '../../hooks/useProfile';
-
-interface SocketContextType {
-  isConnected: boolean;
-}
-
-const SocketContext = createContext<SocketContextType | undefined>(undefined);
+import { useEffect, useState, type ReactNode } from 'react'
+import { metaSocket } from '../../lib/socket'
+import { useProfile } from '../../hooks/useProfile'
+import { SocketContext, type SocketContextType } from './SocketContextDef'
 
 interface SocketProviderProps {
-  children: ReactNode;
+  children: ReactNode
 }
 
 export function SocketProvider({ children }: SocketProviderProps) {
@@ -113,14 +108,6 @@ export function SocketProvider({ children }: SocketProviderProps) {
   };
 
   return <SocketContext.Provider value={value}>{children}</SocketContext.Provider>;
-}
-
-export function useSocketContext() {
-  const context = useContext(SocketContext);
-  if (context === undefined) {
-    throw new Error('useSocketContext must be used within a SocketProvider');
-  }
-  return context;
 }
 
 export default SocketProvider;

@@ -30,7 +30,7 @@ const InventoryListView = memo(function InventoryListView({
   userRole
 }: InventoryListViewProps) {
   const hasPlots = plots.length > 0
-  const normalizedBlocks = blocks ?? []
+  const normalizedBlocks = useMemo(() => blocks ?? [], [blocks])
   const canRenderUnifiedGrid = normalizedBlocks.length > 0
 
   const formatCurrency = (value?: number | string | null) => {
@@ -79,7 +79,7 @@ const InventoryListView = memo(function InventoryListView({
     return map
   }, [plots])
 
-  const unassignedPlots = plotsByBlock.get('no-block') ?? []
+  const unassignedPlots = useMemo(() => plotsByBlock.get('no-block') ?? [], [plotsByBlock])
 
   const blockSections = useMemo<InventoryBlockSection[]>(() => {
     if (!canRenderUnifiedGrid) {
@@ -149,7 +149,7 @@ const InventoryListView = memo(function InventoryListView({
     }
 
     return sections
-  }, [canRenderUnifiedGrid, normalizedBlocks, blockColors, plotsByBlock, unassignedPlots.length, blockNameMap])
+  }, [canRenderUnifiedGrid, normalizedBlocks, blockColors, plotsByBlock, unassignedPlots, blockNameMap])
 
   const minGridHeightPx = useMemo(() => {
     if (!blockSections.length) {
@@ -180,7 +180,7 @@ const InventoryListView = memo(function InventoryListView({
       })
     }
     return entries
-  }, [normalizedBlocks, blockColors, blockCounts, unassignedPlots.length, blockNameMap])
+  }, [normalizedBlocks, blockColors, blockCounts, unassignedPlots, blockNameMap])
 
   if (!canRenderUnifiedGrid) {
     return (
@@ -316,7 +316,7 @@ const InventoryListView = memo(function InventoryListView({
                       gridTemplateColumns: `repeat(${section.columns}, minmax(64px, 1fr))`
                     }}
                   >
-                    {section.cells.map((cell: { plot: Plot | null; gridRow: number; gridCol: number }, index: number) => {
+                    {section.cells.map((cell: { plot: Plot | null; gridRow: number; gridCol: number }) => {
                       const plot = cell.plot
                       const statusColors = plot ? PLOT_STATUS_COLORS[plot.status] : null
                       const editable = isPlotEditable?.(plot ?? null) ?? !plot

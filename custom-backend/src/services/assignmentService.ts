@@ -17,7 +17,7 @@ export class AssignmentService {
 
   // Main assignment method - supports multiple algorithms
   static async assignLeadToRule(
-    lead: any,
+    lead: Record<string, unknown>,
     organizationId: string,
     ruleId?: string | null,
     algorithm?: AssignmentMethod
@@ -25,7 +25,7 @@ export class AssignmentService {
 
     try {
       console.log('🔄 AssignmentService.assignLeadToRule called:', {
-        leadId: lead?.id || lead?.ad_lead_id,
+        leadId: (lead?.id as string) || (lead?.ad_lead_id as string),
         organizationId,
         ruleId,
         algorithm

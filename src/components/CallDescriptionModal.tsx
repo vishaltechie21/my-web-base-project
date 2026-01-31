@@ -2,9 +2,7 @@ import { useState, useEffect } from 'react'
 import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { createAutoTimelineEvent } from '../utils/timelineUtils'
-import type { Database } from '../../supabase/types/database.types'
 
-type LeadRow = Database['public']['Tables']['leads']['Row']
 
 interface CallDescriptionModalProps {
   isOpen: boolean
@@ -16,7 +14,8 @@ interface CallDescriptionModalProps {
     call_status: string
     duration: string | number
     recording_url: string
-    [key: string]: unknown
+
+    [key: string]: string | number | undefined | null
   }
 }
 
@@ -29,6 +28,8 @@ export default function CallDescriptionModal({
   leadId,
   callDetails
 }: CallDescriptionModalProps) {
+
+
   const [description, setDescription] = useState('')
   const [isSaving, setIsSaving] = useState(false)
 

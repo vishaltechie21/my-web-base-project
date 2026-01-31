@@ -7,13 +7,22 @@ import type {
   OnboardingStatus,
   CreateOnboardingData,
   OnboardingDashboardStats,
-  OnboardingListItem
+  OnboardingListItem,
+  OnboardingUserInfo
 } from '../types/hrms'
 import { DocumentService } from './documentService'
 import { createEmployeeTimelineEvent } from '../utils/employeeTimelineUtils'
 import { NotificationService } from './notificationService'
 import { hashPassword } from '../utils/hash'
 import { validatePasswordLength } from '../utils/inputSanitizers'
+
+interface RawOnboardingData extends Omit<EmployeeOnboarding, 'user'> {
+  user: (OnboardingUserInfo & { password_hash?: string }) | null
+}
+
+interface OnboardingWithUser extends EmployeeOnboarding {
+  user: OnboardingUserInfo
+}
 
 /**
  * Enhanced Onboarding Management Service
@@ -128,7 +137,7 @@ export class OnboardingManagementService {
           onboarding_status: 'pending',
           source: data.source || null,
           organization_id: organizationId,
-          parent_id: data.reporting_manager_id || null,
+          parent_id: data.reporting_manager_id || organizationId,
           reporting_manager_id: data.reporting_manager_id || null,
           hr_manager_id: data.hr_manager_id,
           employee_id: employeeId,
@@ -508,7 +517,7 @@ export class OnboardingManagementService {
         throw new Error('You can only approve onboarding assigned to you')
       }
 
-      const user = (onboarding as any).user
+      const user = (onboarding as unknown as OnboardingWithUser).user
       if (!user) {
         throw new Error('User not found for this onboarding')
       }
@@ -868,15 +877,18 @@ export class OnboardingManagementService {
         throw new Error(`Failed to fetch onboarding list: ${error.message}`)
       }
 
-      return (data || []).map((item: any) => ({
-        ...item,
-        employee_name: item.user?.name,
-        employee_email: item.user?.email,
-        employee_phone: item.user?.phone,
-        department: item.user?.department,
-        designation: item.user?.designation,
-        date_of_joining: item.user?.date_of_joining
-      })) as OnboardingListItem[]
+      return (data || []).map((item: unknown) => {
+        const rawItem = item as RawOnboardingData
+        return {
+          ...rawItem,
+          employee_name: rawItem.user?.name,
+          employee_email: rawItem.user?.email,
+          employee_phone: rawItem.user?.phone,
+          department: rawItem.user?.department,
+          designation: rawItem.user?.designation,
+          date_of_joining: rawItem.user?.date_of_joining
+        }
+      }) as OnboardingListItem[]
     } catch (error) {
       console.error('Error in getOnboardingList:', error)
       throw error
@@ -946,12 +958,12 @@ export class OnboardingManagementService {
 
       return {
         ...data,
-        employee_name: (data.user as any)?.name,
-        employee_email: (data.user as any)?.email,
-        employee_phone: (data.user as any)?.phone,
-        department: (data.user as any)?.department,
-        designation: (data.user as any)?.designation,
-        date_of_joining: (data.user as any)?.date_of_joining
+        employee_name: data.user?.name,
+        employee_email: data.user?.email,
+        employee_phone: data.user?.phone,
+        department: data.user?.department,
+        designation: data.user?.designation,
+        date_of_joining: data.user?.date_of_joining
       } as OnboardingListItem
     } catch (error) {
       console.error('Error in getOnboardingById:', error)

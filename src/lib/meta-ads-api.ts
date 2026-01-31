@@ -37,18 +37,11 @@ interface MetaLeadFieldData {
   values: string[];
 }
 
-interface MetaAdsTokenResponse {
-  access_token: string;
-  token_type: string;
-  expires_in?: number;
-}
-
 /* ============================
    Config
 ============================ */
 
 const API_VERSION = 'v20.0';
-const BACKEND_URL = import.meta.env.VITE_BACKEND_URL || 'http://localhost:3001';
 
 /* ============================
    Meta Ads API Class (Frontend)

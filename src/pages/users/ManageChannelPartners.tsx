@@ -13,7 +13,7 @@ interface ChannelPartnerUser {
   role?: string | null
   is_approved: boolean | null
   created_at: string
-  [key: string]: any
+  [key: string]: unknown
 }
 
 export default function ManageChannelPartners() {
@@ -119,10 +119,10 @@ export default function ManageChannelPartners() {
             <i className="fas fa-handshake text-white text-xl"></i>
           </div>
           <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Manage Channel Partner</h1>
-            {/* <p className="text-neutral-600 text-lg">
-              Dekho aur approve karo jitne bhi channel partners registered hain
-            </p> */}
+            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Manage Channel Partners</h1>
+             <p className="text-neutral-600 text-lg">
+              approve registered channel partners 
+            </p> 
           </div>
         </div>
       </div>
@@ -141,7 +141,7 @@ export default function ManageChannelPartners() {
         {partners.length === 0 ? (
           <div className="text-center py-12">
             <i className="fas fa-user-slash text-neutral-400 text-4xl mb-4"></i>
-            <p className="text-neutral-600 text-lg">Koi channel partner nahi mila</p>
+            <p className="text-neutral-600 text-lg"> NO channel partner found </p>
           </div>
         ) : (
           <div className="overflow-x-auto">

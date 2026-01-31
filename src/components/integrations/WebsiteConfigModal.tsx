@@ -65,6 +65,48 @@ export default function WebsiteConfigModal({
   const [formFieldsResult, setFormFieldsResult] = useState<ScrapeResult | null>(null);
 
   useEffect(() => {
+    const loadRules = async () => {
+      setLoading(true);
+      try {
+        // Get organization ID from token
+        const { data: orgUser, error: orgError } = await supabase
+          .from('users')
+          .select('id')
+          .eq('organization_token', organizationToken)
+          .eq('role', 'organization')
+          .single();
+
+        if (orgError || !orgUser) {
+          throw new Error('Organization not found');
+        }
+
+        console.log('Loading rules for organization ID:', orgUser.id);
+
+        // Load only active rules for this specific organization
+        const { data: rulesData, error } = await supabase
+          .from('assignment_rules')
+          .select('id, rule_name, description, is_default, is_active, organization_id')
+          .eq('organization_id', orgUser.id)  // CRITICAL: Filter by organization ID
+          .eq('is_active', true)               // Only active rules
+          .order('rule_name');
+
+        if (error) {
+          console.error('Database error:', error);
+          throw error;
+        }
+
+        console.log(`Loaded ${rulesData?.length || 0} rules for organization ${orgUser.id}`);
+        console.log('Rules:', rulesData);
+
+        setRules(rulesData || []);
+      } catch (err) {
+        console.error('Error loading rules:', err);
+        setError(err instanceof Error ? err.message : 'Failed to load assignment rules');
+      } finally {
+        setLoading(false);
+      }
+    };
+
     if (isOpen) {
       loadRules();
       if (website) {
@@ -80,49 +122,7 @@ export default function WebsiteConfigModal({
       setFormFieldsResult(null);
       setFormFieldsError(null);
     }
-  }, [isOpen, website]);
-
-  const loadRules = async () => {
-    setLoading(true);
-    try {
-      // Get organization ID from token
-      const { data: orgUser, error: orgError } = await supabase
-        .from('users')
-        .select('id')
-        .eq('organization_token', organizationToken)
-        .eq('role', 'organization')
-        .single();
-
-      if (orgError || !orgUser) {
-        throw new Error('Organization not found');
-      }
-
-      console.log('Loading rules for organization ID:', orgUser.id);
-
-      // Load only active rules for this specific organization
-      const { data: rulesData, error } = await supabase
-        .from('assignment_rules')
-        .select('id, rule_name, description, is_default, is_active, organization_id')
-        .eq('organization_id', orgUser.id)  // CRITICAL: Filter by organization ID
-        .eq('is_active', true)               // Only active rules
-        .order('rule_name');
-
-      if (error) {
-        console.error('Database error:', error);
-        throw error;
-      }
-
-      console.log(`Loaded ${rulesData?.length || 0} rules for organization ${orgUser.id}`);
-      console.log('Rules:', rulesData);
-
-      setRules(rulesData || []);
-    } catch (err) {
-      console.error('Error loading rules:', err);
-      setError(err instanceof Error ? err.message : 'Failed to load assignment rules');
-    } finally {
-      setLoading(false);
-    }
-  };
+  }, [isOpen, website, organizationToken]);
 
   const handleCheckFields = async () => {
     const trimmed = websiteUrl.trim();
@@ -420,18 +420,18 @@ export default function WebsiteConfigModal({
     }
   };
 
-  const handleEscape = (e: KeyboardEvent) => {
-    if (e.key === 'Escape') {
-      onClose();
-    }
-  };
-
   useEffect(() => {
+    const handleEscape = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        onClose();
+      }
+    };
+
     if (isOpen) {
       document.addEventListener('keydown', handleEscape);
       return () => document.removeEventListener('keydown', handleEscape);
     }
-  }, [isOpen]);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 

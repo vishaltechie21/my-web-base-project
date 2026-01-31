@@ -1072,6 +1072,7 @@ export const exportFilteredResults = async (
       return
     }
 
+    
     // Show loading indicator (don't await, so it doesn't block)
     Swal.fire({
       title: 'Preparing Export...',

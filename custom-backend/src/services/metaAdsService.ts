@@ -238,7 +238,7 @@ export class MetaAdsAPI {
       let leadgenFormId = null;
       if (adSetsResponse.ok) {
         const adSetsData = await adSetsResponse.json();
-        const adSetWithForm = adSetsData.data?.find((adset: any) => adset.leadgen_form_id);
+        const adSetWithForm = adSetsData.data?.find((adset: { leadgen_form_id?: string }) => adset.leadgen_form_id);
         leadgenFormId = adSetWithForm?.leadgen_form_id || null;
       }
       

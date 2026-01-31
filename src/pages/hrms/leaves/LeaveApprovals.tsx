@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useProfile } from '../../../hooks/useProfile'
 import { LeaveRequestService } from '../../../services/leaveRequestService'
 import { RoleGuard } from '../../../components/layout/RoleGuard'
@@ -15,7 +15,7 @@ export default function LeaveApprovals() {
   const [statusFilter, setStatusFilter] = useState<LeaveRequestStatus | 'all'>('all')
   const [searchTerm, setSearchTerm] = useState('')
 
-  const loadLeaveRequests = async () => {
+  const loadLeaveRequests = useCallback(async () => {
     if (!profile) return
 
     setLoading(true)
@@ -47,11 +47,11 @@ export default function LeaveApprovals() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [profile, statusFilter])
 
   useEffect(() => {
     void loadLeaveRequests()
-  }, [profile, statusFilter])
+  }, [profile, statusFilter, loadLeaveRequests])
 
   const handleApprove = async (requestId: string) => {
     if (!profile) return

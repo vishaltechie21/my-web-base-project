@@ -5,7 +5,7 @@ import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
-import { useFeatures } from '../../components/layout/FeatureProvider'
+import { useFeatures } from '../../hooks/useFeatures'
 import TimelineView from '../../components/TimelineView'
 import { createLeadUpdateTimelineEvent, createAutoTimelineEvent } from '../../utils/timelineUtils'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
@@ -15,7 +15,7 @@ import type { ReopenRequest } from '../../components/ReopenDealModal'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import type { NavigateOptions, To } from 'react-router-dom'
-import { useFormContext } from '../../components/layout/FormContext'
+import { useFormContext } from '../../hooks/useFormContext'
 import LeadProfileHeader from './LeadProfileHeader'
 import LeadOwnerCard from './LeadOwnerCard'
 import LeadProfileDealStages from './LeadProfileDealStages'
@@ -29,6 +29,7 @@ import { formatDate } from '../../utils/dateFormat'
 import UnitReleaseRequestModal from '../../components/UnitReleaseRequestModal'
 import { unitReleaseRequestService } from '../../services/unitReleaseRequestService'
 import { ProjectService } from '../../services/projectService'
+import type { PlotHoldCleanupInput } from '../../types/project'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
 import { validateInputLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_COMPANY_LENGTH, MAX_ADDRESS_LENGTH, MAX_GENERAL_TEXT_LENGTH, MAX_TITLE_LENGTH, sanitizeTitleInput } from '../../utils/inputSanitizers'
 
@@ -524,7 +525,6 @@ export default function LeadProfile() {
 
     // Organization statuses state
     const [organizationStatuses, setOrganizationStatuses] = useState<string[]>([])
-    const [loadingStatuses, setLoadingStatuses] = useState(false)
 
     const refreshLead = useCallback(async () => {
         if (!id) {
@@ -599,15 +599,12 @@ export default function LeadProfile() {
             setError(null)
 
             if (leadRecord.organization_id && !leadRecord.is_deal) {
-                setLoadingStatuses(true)
                 try {
                     const statuses = await OrganizationLeadStatusService.getOrganizationStatuses(leadRecord.organization_id)
                     setOrganizationStatuses(statuses)
                 } catch (statusError) {
                     console.error('Error fetching organization statuses:', statusError)
                     setOrganizationStatuses(OrganizationLeadStatusService.LEGACY_STATUSES)
-                } finally {
-                    setLoadingStatuses(false)
                 }
             } else {
                 setOrganizationStatuses(OrganizationLeadStatusService.LEGACY_STATUSES)
@@ -694,10 +691,19 @@ export default function LeadProfile() {
                     throw error
                 }
 
-                const plots = (data ?? []) as any[]
+                const plotsWithRelations = (data ?? []) as {
+                    id: string;
+                    plot_number: string;
+                    status: string;
+                    hold_by: string | null;
+                    hold_valid_till: string | null;
+                    projects: { name: string } | null | { name: string }[];
+                    blocks: { name: string } | null | { name: string }[];
+                }[]
 
-                // Trigger lazy cleanup for these plots
-                const cleanupPromises = ProjectService.cleanupExpiredHolds(plots)
+                // Trigger lazy cleanup (only needs id, status, hold_by, hold_valid_till)
+                const plotsForCleanup = plotsWithRelations as PlotHoldCleanupInput[]
+                const cleanupPromises = ProjectService.cleanupExpiredHolds(plotsForCleanup)
                 if (cleanupPromises.length > 0) {
                     // Wait for updates to complete to ensure UI consistency
                     await Promise.all(cleanupPromises).catch(err => console.error('Error cleaning up expired holds:', err))
@@ -736,7 +742,7 @@ export default function LeadProfile() {
         } finally {
             setUnitHoldLoading(false)
         }
-    }, [hasInventoryFeature, lead?.id, lead?.plot_id, lead?.plot_ids, lead?.primary_plot_id])
+    }, [hasInventoryFeature, lead?.id, lead?.plot_id, lead?.plot_ids, lead?.primary_plot_id, refreshLead])
 
     useEffect(() => {
         void refreshLead()
@@ -832,8 +838,8 @@ export default function LeadProfile() {
                     setShowStatusChangeModal(true)
                     console.log('✅ [LeadProfile] Status change modal opened for call completion')
 
-                } else if (currentStatusNormalized === 'contacted') {
-                    // Lead is already "Contacted", show generic description modal
+                } else if (currentStatusNormalized === 'contacted' || currentStatusNormalized === 'follow up') {
+                    // Lead is already "Contacted" or "Follow Up", show generic description modal
                     console.log(`✅ [LeadProfile] Lead status is "${currentLead.status}", showing call description modal`)
 
                     setCallDescriptionDetails(callDetails)
@@ -865,10 +871,11 @@ export default function LeadProfile() {
             if (detail.eventType === 'call' || detail.eventSubtype === 'outbound_call') {
                 const currentLead = leadRef.current;
                 const statusNorm = (currentLead?.status || '').trim().toLowerCase();
+                const isContactedOrFollowUp = statusNorm === 'contacted' || statusNorm === 'follow up';
 
-                // If lead is already Contacted, show description modal immediately so agent can type notes
-                if (currentLead && statusNorm === 'contacted') {
-                    console.log('✅ [LeadProfile] New call started for "Contacted" lead. Opening description modal.');
+                // If lead is already Contacted or Follow Up, show description modal immediately so agent can type notes
+                if (currentLead && isContactedOrFollowUp) {
+                    console.log(`✅ [LeadProfile] New call started for "${currentLead.status}" lead. Opening description modal.`);
                     // We don't have call details yet (duration etc), but we can open the modal for notes.
                     setCallDescriptionDetails({
                         call_status: 'Initiated',
@@ -947,7 +954,7 @@ export default function LeadProfile() {
         if (lead?.id) {
             void loadTaskCounts()
         }
-    }, [lead?.id])
+    }, [lead?.id, loadTaskCounts])
 
     // Initialize form data when lead is loaded
     useEffect(() => {
@@ -1221,8 +1228,10 @@ export default function LeadProfile() {
                     })
 
                     if (result.isConfirmed) {
-                        // Save changes
-                        await handleSaveLead()
+                        // Save changes using ref (avoids dependency on handleSaveLead in this effect)
+                        if (handleSaveLeadRef.current) {
+                            await handleSaveLeadRef.current()
+                        }
                         // Small delay to ensure state is updated, then trigger the button action
                         setTimeout(() => {
                             // Set bypass flag to allow the click through
@@ -1245,8 +1254,10 @@ export default function LeadProfile() {
                             }, 50)
                         }, 100)
                     } else if (result.isDenied) {
-                        // Discard changes
-                        handleCancelEdit()
+                        // Discard changes using ref (avoids dependency on handleCancelEdit in this effect)
+                        if (handleCancelEditRef.current) {
+                            handleCancelEditRef.current()
+                        }
                         // Small delay to ensure state is updated, then trigger the button action
                         setTimeout(() => {
                             // Set bypass flag to allow the click through
@@ -1360,7 +1371,7 @@ export default function LeadProfile() {
         }
     }, [isEditing, unsavedChanges])
 
-    // Intercept clicks outside individual editing fields
+    // Handle clicks outside individual editing fields
     useEffect(() => {
         // Only intercept if we have editing fields with unsaved changes
         const editingFieldsArray = Array.from(editingFields)
@@ -1885,7 +1896,7 @@ export default function LeadProfile() {
         }
 
         fetchAssignableUsers()
-    }, [profile?.id, profile?.role])
+    }, [profile?.id, profile?.role, profile])
 
     // Handle deal/lead reassignment
     const handleReassign = async (newAgentId: string, newAgentName: string) => {
@@ -2058,14 +2069,14 @@ export default function LeadProfile() {
 
         // Validate website/web_page URLs
         if (formData.website?.trim()) {
-            const urlPattern = /^(https?:\/\/)?([\da-z\.-]+)\.([a-z\.]{2,6})([\/\w \.-]*)*\/?$/
+            const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)[/]?$/
             if (!urlPattern.test(formData.website.trim()) && !formData.website.trim().startsWith('www.')) {
                 additionalErrors.push('Website must be a valid URL (e.g., example.com or https://example.com)')
             }
         }
 
         if (formData.web_page?.trim()) {
-            const urlPattern = /^(https?:\/\/)?([\da-z\.-]+)\.([a-z\.]{2,6})([\/\w \.-]*)*\/?$/
+            const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)[/]?$/
             if (!urlPattern.test(formData.web_page.trim()) && !formData.web_page.trim().startsWith('www.')) {
                 additionalErrors.push('Web page must be a valid URL (e.g., example.com or https://example.com)')
             }
@@ -2305,7 +2316,7 @@ export default function LeadProfile() {
             if ((fieldName === 'website' || fieldName === 'web_page') && trimmedValue) {
                 try {
                     // Allow URLs with or without protocol
-                    const urlPattern = /^(https?:\/\/)?([\da-z\.-]+)\.([a-z\.]{2,6})([\/\w \.-]*)*\/?$/
+                    const urlPattern = /^(https?:\/\/)?([\da-z.-]+)\.([a-z.]{2,6})([/\w .-]*)[/]?$/
                     if (!urlPattern.test(trimmedValue) && !trimmedValue.startsWith('www.')) {
                         return 'Please enter a valid URL (e.g., example.com or https://example.com)'
                     }
@@ -2780,6 +2791,7 @@ export default function LeadProfile() {
 
     const handleDeleteLead = async () => {
         if (!lead || !profile || profile.role !== 'administrator') return
+        // demo
 
         const result = await Swal.fire({
             title: 'Delete Lead?',
@@ -2867,7 +2879,6 @@ export default function LeadProfile() {
                 latestReopenRequest={latestReopenRequest}
                 onLatestReopenRequestChange={setLatestReopenRequest}
                 onToggleReopenDealModal={setShowReopenDealModal}
-                onToggleCallModal={setShowCallModal}
                 onToggleConvertModal={setShowConvertModal}
                 onToggleReassignModal={setShowReassignModal}
                 onBack={() => navigate(-1)}
@@ -3043,4 +3054,3 @@ export default function LeadProfile() {
         </div>
     )
 }
-

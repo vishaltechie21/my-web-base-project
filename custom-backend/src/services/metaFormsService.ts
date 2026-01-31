@@ -377,7 +377,7 @@ export class MetaFormsService {
 
       // If not found by UUID, try searching by form_name (for debugging/fallback)
       // Check for PGRST116 error code (no rows found) or any other error
-      const isNotFoundError = formError?.code === 'PGRST116' || formError?.message?.includes('No rows') || !formData;
+      const _isNotFoundError = formError?.code === 'PGRST116' || formError?.message?.includes('No rows') || !formData;
 
       if (formError || !formData) {
         console.log('⚠️ Form not found by UUID:', formId);
@@ -391,11 +391,13 @@ export class MetaFormsService {
         console.log('⚠️ Trying form_name search as fallback...');
 
         // Try exact match first
-        let { data: formByName, error: nameError } = await supabase
+        const { data: formByName, error: nameError } = await supabase
           .from('meta_forms')
           .select('id, form_id, form_name, organization_id')
           .eq('form_name', formId)
           .maybeSingle();
+
+        let resolvedFormByName = formByName;
 
         // If not found, try case-insensitive search
         if (!formByName && !nameError) {
@@ -408,20 +410,20 @@ export class MetaFormsService {
           if (formsList && formsList.length > 0) {
             const matchedForm = formsList[0];
             if (matchedForm) {
-              formByName = matchedForm;
-              console.log(`✅ Found ${formsList.length} form(s) with case-insensitive match, using first one`);
+              resolvedFormByName = matchedForm;
+              console.log(` Found ${formsList.length} form(s) with case-insensitive match, using first one`);
             }
           }
         }
 
-        if (formByName) {
-          console.log('✅ Form found by form_name, using UUID:', formByName.id);
-          console.log('✅ Form details:', {
-            id: formByName.id,
-            form_name: formByName.form_name,
-            organization_id: formByName.organization_id
+        if (resolvedFormByName) {
+          console.log('Form found by form_name, using UUID:', resolvedFormByName.id);
+          console.log(' Form details:', {
+            id: resolvedFormByName.id,
+            form_name: resolvedFormByName.form_name,
+            organization_id: resolvedFormByName.organization_id
           });
-          formData = formByName;
+          formData = resolvedFormByName;
           formError = null;
         } else {
           // Still not found - get all forms for debugging

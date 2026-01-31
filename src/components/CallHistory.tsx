@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import type { KeyboardEvent, MouseEvent } from 'react';
+import type { MouseEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../hooks/useProfile';
 import { tataTeleAPI } from '../lib/tata-tele-api';
@@ -22,24 +22,7 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
   const [playingRecordingId, setPlayingRecordingId] = useState<string | null>(null);
   const navigate = useNavigate();
 
-  const handleNavigateToCallDetails = (callId: string) => {
-    if (!callId) return;
 
-    if (user?.role === 'agent') {
-      navigate(`/agent/calls/${callId}`);
-    } else if (user?.role === 'manager') {
-      navigate(`/manager/calls/${callId}`);
-    } else {
-      navigate(`/calls/${callId}`);
-    }
-  };
-
-  const handleCardKeyDown = (event: KeyboardEvent<HTMLDivElement>, callId: string) => {
-    if (event.key === 'Enter' || event.key === ' ') {
-      event.preventDefault();
-      handleNavigateToCallDetails(callId);
-    }
-  };
 
   const handlePlayRecording = (event: MouseEvent<HTMLButtonElement>, callId: string) => {
     event.stopPropagation();
@@ -118,7 +101,7 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
     } finally {
       setLoading(false);
     }
-  }, [user?.organization_token, leadId, leadPhone, leadMobile, normalizePhoneNumber]);
+  }, [leadId, leadPhone, leadMobile, normalizePhoneNumber, user]);
 
   useEffect(() => {
     // Wait for profile to finish loading
@@ -143,9 +126,7 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
     handleViewCallDetails(call);
   };
 
-  const stopPropagation = (event: React.MouseEvent) => {
-    event.stopPropagation();
-  };
+
 
   const getCallStatusIcon = (status: TataTeleCallLog['call_status']) => {
     switch (status) {

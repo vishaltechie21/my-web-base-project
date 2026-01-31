@@ -5,11 +5,10 @@ import Swal from 'sweetalert2'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import LeadsPreviewTable from '../../components/LeadsPreviewTable'
-import { sendBulkImportNotification, sendLeadAssignmentNotifications } from '../../utils/notifications'
+import { sendBulkImportNotification } from '../../utils/notifications'
 import { useProfile } from '../../hooks/useProfile'
 import { createAutoTimelineEvent } from '../../utils/timelineUtils'
 import { RuleManagementService } from '../../services/ruleManagementService'
-import { AssignmentService } from '../../services/assignmentService'
 import type { AssignmentRule } from '../../types/assignment'
 import {
   loadSampleFileFormats,
@@ -41,11 +40,6 @@ function normalizePhone(phone: string | null | undefined): string | null {
     return normalized
   }
   return normalized.replace(/\+/g, '') || null
-}
-
-function normalizeEmail(email: string | null | undefined): string | null {
-  if (!email) return null
-  return email.toLowerCase().trim() || null
 }
 
 async function checkDuplicateLeadsBulk(
@@ -149,7 +143,7 @@ function parseDateTime(value: unknown): string | null {
   let cleanedDate = s
 
   // Remove any extra characters and fix common Excel date issues
-  cleanedDate = cleanedDate.replace(/[^\d\/\-\s:T]/g, '') // Keep only digits, slashes, dashes, spaces, colons, T
+  cleanedDate = cleanedDate.replace(new RegExp('[^\\d/\\-\\s:T]', 'g'), '') // Keep only digits, slashes, dashes, spaces, colons, T
 
   // Handle specific malformed patterns like "10-12-12/10/2016 23:33:23T2016:23:33"
   // Extract just the first valid date-time part
@@ -205,7 +199,7 @@ function parseDateTime(value: unknown): string | null {
     if (!isNaN(date.getTime())) {
       return date.toISOString().replace('Z', '')
     }
-  } catch (e) {
+  } catch (_e) {
     // Ignore parsing errors
   }
 
@@ -506,8 +500,8 @@ export default function ImportLeads() {
   const [validationErrors, setValidationErrors] = useState<Map<number, RowValidationInfo>>(new Map())
   const [assignmentRules, setAssignmentRules] = useState<AssignmentRule[]>([])
   const [selectedRuleId, setSelectedRuleId] = useState<string>('')
-  const [loadingRules, setLoadingRules] = useState(false)
-  const [importedLeadIds, setImportedLeadIds] = useState<string[]>([])
+  const [, setLoadingRules] = useState(false)
+  const [, setImportedLeadIds] = useState<string[]>([])
   const [customFormats, setCustomFormats] = useState<SampleFileData[]>([])
 
   const logLeadCreationEvents = async (leads: Array<Database['public']['Tables']['leads']['Row']>) => {
@@ -585,7 +579,7 @@ export default function ImportLeads() {
       })
 
       // 1. Static Validation
-      let validationMap = new Map<number, RowValidationInfo>()
+      const validationMap = new Map<number, RowValidationInfo>()
       for (let i = 0; i < mapped.length; i++) {
         const errors = validateLead(mapped[i], json[i])
         if (Object.keys(errors).length > 0) {
@@ -848,7 +842,7 @@ export default function ImportLeads() {
       }
 
       // Update Last Assigned Agent's order
-      let lastUsedIndex = (nextAgentIndex - 1 + validAgents.length) % validAgents.length
+      const lastUsedIndex = (nextAgentIndex - 1 + validAgents.length) % validAgents.length
       const lastUsedAgent = validAgents[lastUsedIndex]
       const newMaxOrder = maxOrder >= 2100000000 ? 1 : maxOrder + 1
 
@@ -993,7 +987,8 @@ export default function ImportLeads() {
             }
           })
 
-          const { assignedCount, assignedLeadIds } = await assignLeadsToRule(leadIds, selectedRule)
+          
+          const { assignedCount } = await assignLeadsToRule(leadIds, selectedRule)
 
           if (assignedCount === 0) {
             // No leads were assigned - show error message
@@ -1265,7 +1260,7 @@ export default function ImportLeads() {
       link.click()
       document.body.removeChild(link)
       URL.revokeObjectURL(url)
-    } catch (error) {
+    } catch (_error) {
       void Swal.fire({
         icon: 'error',
         title: 'Error',
@@ -1300,7 +1295,7 @@ export default function ImportLeads() {
           timer: 2000,
           showConfirmButton: false
         })
-      } catch (error) {
+      } catch (_error) {
         await Swal.fire({
           icon: 'error',
           title: 'Error',
@@ -1739,7 +1734,7 @@ export default function ImportLeads() {
 
         {previewData && previewData.length > 0 && (
           <LeadsPreviewTable
-            data={previewData as unknown as any[]}
+            data={previewData as unknown as Record<string, unknown>[]}
 
             duplicateErrors={duplicateErrors.size > 0 ? duplicateErrors : undefined}
             validationErrors={validationErrors.size > 0 ? validationErrors : undefined}

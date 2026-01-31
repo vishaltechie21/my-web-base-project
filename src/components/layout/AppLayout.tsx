@@ -9,8 +9,8 @@ import { useProfile } from '../../hooks/useProfile'
 import type { Database } from '../../../supabase/types/database.types'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { useModule } from './module-context'
-import { useFeatures } from './FeatureProvider'
-import { useFormContext } from './FormContext'
+import { useFeatures } from '../../hooks/useFeatures'
+import { useFormContext } from '../../hooks/useFormContext'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../../types/user'
 import Swal from 'sweetalert2'
@@ -30,7 +30,7 @@ export default function AppLayout() {
   const [availableOrgsCount, setAvailableOrgsCount] = useState<number>(0)
   const { data: profile } = useProfile()
   const { guardState, attemptNavigation } = useNavigationGuard()
-  const { activeModule, switchToModule } = useModule()
+  const { activeModule } = useModule()
   const { hasFeature } = useFeatures()
   const { isFormActive, formType, hasUserInteracted } = useFormContext()
   const hasHRMSFeature = hasFeature('hrms')

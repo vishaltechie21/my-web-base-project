@@ -110,12 +110,12 @@ export const aiCallingService = {
   /**
    * Handle when outbound call is answered
    */
-  handleOutboundCall: async (body: Record<string, any>): Promise<string> => {
+  handleOutboundCall: async (body: { CallSid?: string; [key: string]: unknown }): Promise<string> => {
     const twiml = new VoiceResponse();
-    const callSid = body.CallSid;
+    const callSid = (body.CallSid as string) || '';
 
     // Get call context
-    const context = callContexts.get(callSid);
+    const context = callSid ? callContexts.get(callSid) : undefined;
     if (context) {
       // Load CRM data for this lead if available
       if (context.leadId) {
@@ -154,12 +154,12 @@ export const aiCallingService = {
   /**
    * Handle speech gathering and AI response
    */
-  handleGather: async (body: Record<string, any>): Promise<string> => {
+  handleGather: async (body: { SpeechResult?: string; CallSid?: string; [key: string]: unknown }): Promise<string> => {
     const twiml = new VoiceResponse();
-    const speechResult = body.SpeechResult || '';
-    const callSid = body.CallSid || '';
+    const speechResult = String(body.SpeechResult || '');
+    const callSid = String(body.CallSid || '');
 
-    const context = callContexts.get(callSid);
+    const context = callSid ? callContexts.get(callSid) : undefined;
 
     if (speechResult && context) {
       try {
@@ -169,7 +169,7 @@ export const aiCallingService = {
           : null;
 
         // Get projects data if needed
-        const projectsData = await crmDataService.getProjectsData(context.organizationToken);
+        const projectsData = await crmDataService.getProjectsData(context.organizationToken || '');
 
         // Generate AI response with function calling
         const aiResponse = await openAIService.generateResponse(
@@ -179,7 +179,7 @@ export const aiCallingService = {
             leadId: context.leadId || undefined,
             leadData: context.leadData || crmData,
             projectsData,
-            organizationToken: context.organizationToken
+            organizationToken: context.organizationToken || ''
           }
         );
 
@@ -208,7 +208,7 @@ export const aiCallingService = {
     } else {
       // No speech detected
       twiml.say({ voice: 'alice', language: 'en-IN' }, AI_PROMPTS.noSpeech);
-      const gather = twiml.gather({
+      twiml.gather({
         input: ['speech'],
         action: '/api/ai-calling/webhook/gather',
         method: 'POST',
@@ -223,9 +223,9 @@ export const aiCallingService = {
   /**
    * Handle call status updates
    */
-  handleCallStatus: async (body: Record<string, any>): Promise<void> => {
-    const callStatus = body.CallStatus;
-    const callSid = body.CallSid;
+  handleCallStatus: async (body: Record<string, unknown>): Promise<void> => {
+    const callStatus = String(body.CallStatus || '');
+    const callSid = String(body.CallSid || '');
 
     console.log('AI Call status:', callStatus, 'CallSid:', callSid);
 
@@ -251,7 +251,7 @@ export const aiCallingService = {
   /**
    * Get call status
    */
-  getCallStatus: async (callSid: string): Promise<Record<string, any> | null> => {
+  getCallStatus: async (callSid: string): Promise<Record<string, unknown> | null> => {
     const context = callContexts.get(callSid);
     if (!context) {
       return null;

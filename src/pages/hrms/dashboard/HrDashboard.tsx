@@ -80,7 +80,7 @@ export default function HrDashboard() {
     return () => {
       isMounted = false
     }
-  }, [profile?.id, profileLoading])
+  }, [profile?.id, profileLoading, profile, stats])
 
   // Show loader only during initial load
   if ((loading || profileLoading) && !stats) {

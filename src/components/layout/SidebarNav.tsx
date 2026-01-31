@@ -1,7 +1,7 @@
 import { NavLink, useLocation } from 'react-router-dom'
 import { useEffect, useState, type MouseEvent } from 'react'
 import { useProfile } from '../../hooks/useProfile'
-import { useFeatures } from './FeatureProvider'
+import { useFeatures } from '../../hooks/useFeatures'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import Swal from 'sweetalert2'
 

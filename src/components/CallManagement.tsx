@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { supabase } from '../../supabase/lib/supabase';
 import { useProfile } from '../hooks/useProfile';
@@ -61,7 +61,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
   const [error, setError] = useState<string | null>(null);
   const [selectedCall, setSelectedCall] = useState<TataTeleCallLog | null>(null);
-  const [initiatingCall, setInitiatingCall] = useState(false);
   const [showOutcomeModal, setShowOutcomeModal] = useState(false);
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
@@ -161,7 +160,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   // Zoho-style filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false);
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null);
-  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false);
+  const [isFilterCollapsed] = useState(false);
   const [isFilterHovered, setIsFilterHovered] = useState(false);
 
   // Use view-specific entity type for filter storage
@@ -176,69 +175,11 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   // Get organization token - inherit from organization if user doesn't have one
   const orgToken = organizationToken || user?.organization_token || user?.organization_token_inherited;
 
-  useEffect(() => {
-    console.log('🔍 CallManagement Debug:', {
-      orgToken,
-      user,
-      hasOrgToken: !!orgToken,
-      userRole: user?.role,
-      profileLoading,
-      authLoading,
-      isAuthenticated,
-      localStorage: localStorage.getItem('user_session')
-    });
 
-    if (authLoading || profileLoading) {
-      console.log('⏳ Auth or profile still loading...');
-      return;
-    }
 
-    if (!isAuthenticated) {
-      console.log('❌ User not authenticated, redirecting to login');
-      navigate('/login');
-      return;
-    }
 
-    if (orgToken) {
-      loadCallData();
-    } else {
-      console.log('❌ No organization token found');
-      setError('Organization token not found. Please contact your administrator.');
-      setLoading(false);
-    }
-  }, [orgToken, profileLoading, authLoading, isAuthenticated, navigate]);
 
-  // Reload data whenever filters change
-  useEffect(() => {
-    if (orgToken && isAuthenticated) {
-      loadCallData();
-    }
-  }, [filters, callLimit, currentPage, orgToken, isAuthenticated, zohoFilters]);
-
-  const loadCallData = async () => {
-    try {
-      console.log('🚀 Starting to load call data with token:', orgToken);
-      console.log('🔍 Filters applied:', filters);
-      console.log('📊 Call limit:', callLimit);
-
-      setLoading(true);
-      setError(null);
-
-      // Load paginated call data and statistics separately
-      await Promise.all([
-        loadCallDataFromDatabase(),
-        loadStatisticsData()
-      ]);
-
-    } catch (err) {
-      console.error('❌ Error loading call data:', err);
-      setError('Failed to load call data');
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const loadCallDataFromDatabase = async () => {
+  const loadCallDataFromDatabase = useCallback(async () => {
     try {
       console.log('🗄️ Loading call data from database...');
 
@@ -488,15 +429,15 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       console.error('❌ Database load error:', error);
       throw error;
     }
-  };
+  }, [user, filters, callLimit, currentPage, zohoFilters]);
 
-  const loadStatisticsData = async () => {
+  const loadStatisticsData = useCallback(async () => {
     try {
       console.log('📊 Loading statistics data (all-time calls)...');
 
       // Pre-compute manager agent filters so we can reuse across multiple count queries
       let managerAgentIds: string[] = [];
-      let managerPhoneVariants: string[] = [];
+      const managerPhoneVariants: string[] = [];
 
       if (user?.role === 'manager') {
         const { data: teamAgents } = await supabase
@@ -719,7 +660,70 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     } catch (error) {
       console.error('❌ Error loading statistics:', error);
     }
-  };
+  }, [user, filters, zohoFilters]);
+
+
+  const loadCallData = useCallback(async () => {
+    try {
+      console.log('🚀 Starting to load call data with token:', orgToken);
+      console.log('🔍 Filters applied:', filters);
+      console.log('📊 Call limit:', callLimit);
+
+      setLoading(true);
+      setError(null);
+
+      // Load paginated call data and statistics separately
+      await Promise.all([
+        loadCallDataFromDatabase(),
+        loadStatisticsData()
+      ]);
+
+    } catch (err) {
+      console.error('❌ Error loading call data:', err);
+      setError('Failed to load call data');
+    } finally {
+      setLoading(false);
+    }
+  }, [filters, callLimit, orgToken, loadCallDataFromDatabase, loadStatisticsData]);
+
+  useEffect(() => {
+    console.log('🔍 CallManagement Debug:', {
+      orgToken,
+      user,
+      hasOrgToken: !!orgToken,
+      userRole: user?.role,
+      profileLoading,
+      authLoading,
+      isAuthenticated,
+      localStorage: localStorage.getItem('user_session')
+    });
+
+    if (authLoading || profileLoading) {
+      console.log('⏳ Auth or profile still loading...');
+      return;
+    }
+
+    if (!isAuthenticated) {
+      console.log('❌ User not authenticated, redirecting to login');
+      navigate('/login');
+      return;
+    }
+
+    if (orgToken) {
+      loadCallData();
+    } else {
+      console.log('❌ No organization token found');
+      setError('Organization token not found. Please contact your administrator.');
+      setLoading(false);
+    }
+  }, [orgToken, profileLoading, authLoading, isAuthenticated, navigate, loadCallData, user]);
+
+  // Reload data whenever filters change
+  useEffect(() => {
+    if (orgToken && isAuthenticated) {
+      loadCallData();
+    }
+  }, [filters, callLimit, currentPage, orgToken, isAuthenticated, zohoFilters, loadCallData]);
 
   const handleFilterChange = (key: keyof CallFilters, value: CallFilters[keyof CallFilters]) => {
     setFilters(prev => ({

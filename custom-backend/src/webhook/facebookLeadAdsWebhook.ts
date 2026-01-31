@@ -455,9 +455,9 @@ export class FacebookLeadAdsWebhook {
 
       // Also check for duplicates by email/phone using DuplicateLeadService
       const duplicateCheckData = {
-        email: (transformedLead as any).email || null,
-        phone: (transformedLead as any).phone || null,
-        mobile: (transformedLead as any).mobile || null,
+        email: (transformedLead['email'] as string | null) || null,
+        phone: (transformedLead['phone'] as string | null) || null,
+        mobile: (transformedLead['mobile'] as string | null) || null,
         organization_id: organizationId
       };
 
@@ -509,14 +509,14 @@ export class FacebookLeadAdsWebhook {
             });
 
             if (assignedAgentId) {
-              (transformedLead as any).assigned_to = assignedAgentId;
+              transformedLead['assigned_to'] = assignedAgentId;
               console.log(`🎯 Lead assigned via form rule: ${ruleId} -> agent ${assignedAgentId}`);
 
               // Validation: Verify assigned_to was set correctly
               console.log('✅ Assignment validation:', {
-                assigned_to: (transformedLead as any).assigned_to,
-                assigned_toType: typeof (transformedLead as any).assigned_to,
-                matchesAgentId: (transformedLead as any).assigned_to === assignedAgentId
+                assigned_to: transformedLead['assigned_to'],
+                assigned_toType: typeof transformedLead['assigned_to'],
+                matchesAgentId: transformedLead['assigned_to'] === assignedAgentId
               });
             } else {
               console.warn(`⚠️ Rule ${ruleId} found but no agent was assigned. Rule may have no agents configured.`);
@@ -542,9 +542,9 @@ export class FacebookLeadAdsWebhook {
       // Log transformedLead structure before insert to verify assigned_to
       console.log('📝 Transformed lead before insert:', {
         hasAssignedTo: 'assigned_to' in transformedLead,
-        assigned_to: (transformedLead as any).assigned_to,
-        leadId: (transformedLead as any).ad_lead_id || (transformedLead as any).id,
-        organizationId: (transformedLead as any).organization_id
+        assigned_to: transformedLead['assigned_to'],
+        leadId: transformedLead['ad_lead_id'] || transformedLead['id'],
+        organizationId: transformedLead['organization_id']
       });
 
       // Insert lead into your existing leads table with retry logic
@@ -584,7 +584,7 @@ export class FacebookLeadAdsWebhook {
 
       // Post-insert verification: Check if assigned_to was saved correctly
       if (insertedLead) {
-        const expectedAssignedTo = (transformedLead as any).assigned_to;
+        const expectedAssignedTo = transformedLead['assigned_to'];
         const actualAssignedTo = insertedLead.assigned_to;
         console.log('🔍 Post-insert assignment verification:', {
           expectedAssignedTo,
@@ -736,9 +736,9 @@ export class FacebookLeadAdsWebhook {
 
           // Also check for duplicates by email/phone using DuplicateLeadService
           const duplicateCheckData = {
-            email: (transformedLead as any).email || null,
-            phone: (transformedLead as any).phone || null,
-            mobile: (transformedLead as any).mobile || null,
+            email: (transformedLead['email'] as string | null) || null,
+            phone: (transformedLead['phone'] as string | null) || null,
+            mobile: (transformedLead['mobile'] as string | null) || null,
             organization_id: organizationId
           };
 
@@ -790,14 +790,14 @@ export class FacebookLeadAdsWebhook {
                 });
 
                 if (assignedAgentId) {
-                  (transformedLead as any).assigned_to = assignedAgentId;
+                  transformedLead['assigned_to'] = assignedAgentId;
                   console.log(`🎯 Lead assigned via form rule: ${ruleId} -> agent ${assignedAgentId}`);
 
                   // Validation: Verify assigned_to was set correctly
                   console.log('✅ Assignment validation:', {
-                    assigned_to: (transformedLead as any).assigned_to,
-                    assigned_toType: typeof (transformedLead as any).assigned_to,
-                    matchesAgentId: (transformedLead as any).assigned_to === assignedAgentId
+                    assigned_to: transformedLead['assigned_to'],
+                    assigned_toType: typeof transformedLead['assigned_to'],
+                    matchesAgentId: transformedLead['assigned_to'] === assignedAgentId
                   });
                 } else {
                   console.warn(`⚠️ Rule ${ruleId} found but no agent was assigned. Rule may have no agents configured.`);
@@ -823,9 +823,9 @@ export class FacebookLeadAdsWebhook {
           // Log transformedLead structure before insert to verify assigned_to
           console.log('📝 Transformed lead before insert:', {
             hasAssignedTo: 'assigned_to' in transformedLead,
-            assigned_to: (transformedLead as any).assigned_to,
-            leadId: (transformedLead as any).ad_lead_id || (transformedLead as any).id,
-            organizationId: (transformedLead as any).organization_id
+            assigned_to: transformedLead['assigned_to'],
+            leadId: transformedLead['ad_lead_id'] || transformedLead['id'],
+            organizationId: transformedLead['organization_id']
           });
 
           // Insert lead into database
@@ -845,7 +845,7 @@ export class FacebookLeadAdsWebhook {
 
           // Post-insert verification: Check if assigned_to was saved correctly
           if (insertedLead) {
-            const expectedAssignedTo = (transformedLead as any).assigned_to;
+            const expectedAssignedTo = transformedLead['assigned_to'];
             const actualAssignedTo = insertedLead.assigned_to;
             console.log('🔍 Post-insert assignment verification:', {
               expectedAssignedTo,
@@ -945,9 +945,9 @@ export class FacebookLeadAdsWebhook {
 
       // Also check for duplicates by email/phone using DuplicateLeadService
       const duplicateCheckData = {
-        email: (transformedLead as any).email || null,
-        phone: (transformedLead as any).phone || null,
-        mobile: (transformedLead as any).mobile || null,
+        email: (transformedLead['email'] as string | null) || null,
+        phone: (transformedLead['phone'] as string | null) || null,
+        mobile: (transformedLead['mobile'] as string | null) || null,
         organization_id: organizationId
       };
 
@@ -999,14 +999,14 @@ export class FacebookLeadAdsWebhook {
             });
 
             if (assignedAgentId) {
-              (transformedLead as any).assigned_to = assignedAgentId;
+              transformedLead['assigned_to'] = assignedAgentId;
               console.log(`🎯 Lead assigned via form rule: ${ruleId} -> agent ${assignedAgentId}`);
 
               // Validation: Verify assigned_to was set correctly
               console.log('✅ Assignment validation:', {
-                assigned_to: (transformedLead as any).assigned_to,
-                assigned_toType: typeof (transformedLead as any).assigned_to,
-                matchesAgentId: (transformedLead as any).assigned_to === assignedAgentId
+                assigned_to: transformedLead['assigned_to'],
+                assigned_toType: typeof transformedLead['assigned_to'],
+                matchesAgentId: transformedLead['assigned_to'] === assignedAgentId
               });
             } else {
               console.warn(`⚠️ Rule ${ruleId} found but no agent was assigned. Rule may have no agents configured.`);
@@ -1032,9 +1032,9 @@ export class FacebookLeadAdsWebhook {
       // Log transformedLead structure before insert to verify assigned_to
       console.log('📝 Transformed lead before insert:', {
         hasAssignedTo: 'assigned_to' in transformedLead,
-        assigned_to: (transformedLead as any).assigned_to,
-        leadId: (transformedLead as any).ad_lead_id || (transformedLead as any).id,
-        organizationId: (transformedLead as any).organization_id
+        assigned_to: transformedLead['assigned_to'],
+        leadId: transformedLead['ad_lead_id'] || transformedLead['id'],
+        organizationId: transformedLead['organization_id']
       });
 
       // Insert lead into your existing leads table with retry logic
@@ -1074,7 +1074,7 @@ export class FacebookLeadAdsWebhook {
 
       // Post-insert verification: Check if assigned_to was saved correctly
       if (insertedLead) {
-        const expectedAssignedTo = (transformedLead as any).assigned_to;
+        const expectedAssignedTo = transformedLead['assigned_to'];
         const actualAssignedTo = insertedLead.assigned_to;
         console.log('🔍 Post-insert assignment verification:', {
           expectedAssignedTo,
@@ -1381,9 +1381,9 @@ export class FacebookLeadAdsWebhook {
 
             // Also check for duplicates by email/phone using DuplicateLeadService
             const duplicateCheckData = {
-              email: (transformedLead as any).email || null,
-              phone: (transformedLead as any).phone || null,
-              mobile: (transformedLead as any).mobile || null,
+              email: (transformedLead['email'] as string | null) || null,
+              phone: (transformedLead['phone'] as string | null) || null,
+              mobile: (transformedLead['mobile'] as string | null) || null,
               organization_id: organizationId
             };
 
@@ -1434,14 +1434,14 @@ export class FacebookLeadAdsWebhook {
                   });
 
                   if (assignedAgentId) {
-                    (transformedLead as any).assigned_to = assignedAgentId;
+                    transformedLead['assigned_to'] = assignedAgentId;
                     console.log(`🎯 Lead assigned via form rule: ${ruleId} -> agent ${assignedAgentId}`);
 
                     // Validation: Verify assigned_to was set correctly
                     console.log('✅ Assignment validation:', {
-                      assigned_to: (transformedLead as any).assigned_to,
-                      assigned_toType: typeof (transformedLead as any).assigned_to,
-                      matchesAgentId: (transformedLead as any).assigned_to === assignedAgentId
+                      assigned_to: transformedLead['assigned_to'],
+                      assigned_toType: typeof transformedLead['assigned_to'],
+                      matchesAgentId: transformedLead['assigned_to'] === assignedAgentId
                     });
                   } else {
                     console.warn(`⚠️ Rule ${ruleId} found but no agent was assigned. Rule may have no agents configured.`);
@@ -1467,9 +1467,9 @@ export class FacebookLeadAdsWebhook {
             // Log transformedLead structure before insert to verify assigned_to
             console.log('📝 Transformed lead before insert:', {
               hasAssignedTo: 'assigned_to' in transformedLead,
-              assigned_to: (transformedLead as any).assigned_to,
-              leadId: (transformedLead as any).ad_lead_id || (transformedLead as any).id,
-              organizationId: (transformedLead as any).organization_id
+              assigned_to: transformedLead['assigned_to'],
+              leadId: transformedLead['ad_lead_id'] || transformedLead['id'],
+              organizationId: transformedLead['organization_id']
             });
 
             // Insert lead into your existing leads table
@@ -1481,7 +1481,7 @@ export class FacebookLeadAdsWebhook {
 
             // Post-insert verification: Check if assigned_to was saved correctly
             if (insertedLead) {
-              const expectedAssignedTo = (transformedLead as any).assigned_to;
+              const expectedAssignedTo = transformedLead['assigned_to'];
               const actualAssignedTo = insertedLead.assigned_to;
               console.log('🔍 Post-insert assignment verification:', {
                 expectedAssignedTo,
@@ -1650,9 +1650,9 @@ export class FacebookLeadAdsWebhook {
 
             // Also check for duplicates by email/phone using DuplicateLeadService
             const duplicateCheckData = {
-              email: (transformedLead as any).email || null,
-              phone: (transformedLead as any).phone || null,
-              mobile: (transformedLead as any).mobile || null,
+              email: (transformedLead['email'] as string | null) || null,
+              phone: (transformedLead['phone'] as string | null) || null,
+              mobile: (transformedLead['mobile'] as string | null) || null,
               organization_id: organizationId
             };
 
@@ -1703,14 +1703,14 @@ export class FacebookLeadAdsWebhook {
                   });
 
                   if (assignedAgentId) {
-                    (transformedLead as any).assigned_to = assignedAgentId;
+                    transformedLead['assigned_to'] = assignedAgentId;
                     console.log(`🎯 Lead assigned via form rule: ${ruleId} -> agent ${assignedAgentId}`);
 
                     // Validation: Verify assigned_to was set correctly
                     console.log('✅ Assignment validation:', {
-                      assigned_to: (transformedLead as any).assigned_to,
-                      assigned_toType: typeof (transformedLead as any).assigned_to,
-                      matchesAgentId: (transformedLead as any).assigned_to === assignedAgentId
+                      assigned_to: transformedLead['assigned_to'],
+                      assigned_toType: typeof transformedLead['assigned_to'],
+                      matchesAgentId: transformedLead['assigned_to'] === assignedAgentId
                     });
                   } else {
                     console.warn(`⚠️ Rule ${ruleId} found but no agent was assigned. Rule may have no agents configured.`);
@@ -1736,9 +1736,9 @@ export class FacebookLeadAdsWebhook {
             // Log transformedLead structure before insert to verify assigned_to
             console.log('📝 Transformed lead before insert:', {
               hasAssignedTo: 'assigned_to' in transformedLead,
-              assigned_to: (transformedLead as any).assigned_to,
-              leadId: (transformedLead as any).ad_lead_id || (transformedLead as any).id,
-              organizationId: (transformedLead as any).organization_id
+              assigned_to: transformedLead['assigned_to'],
+              leadId: transformedLead['ad_lead_id'] || transformedLead['id'],
+              organizationId: transformedLead['organization_id']
             });
 
             const { data: insertedLead, error } = await supabase
@@ -1752,7 +1752,7 @@ export class FacebookLeadAdsWebhook {
               console.log(`   ✅ New lead saved: ${leadData.id}`);
 
               // Post-insert verification: Check if assigned_to was saved correctly
-              const expectedAssignedTo = (transformedLead as any).assigned_to;
+              const expectedAssignedTo = transformedLead['assigned_to'];
               const actualAssignedTo = insertedLead.assigned_to;
               console.log('🔍 Post-insert assignment verification:', {
                 expectedAssignedTo,

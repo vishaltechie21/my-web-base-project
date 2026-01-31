@@ -162,7 +162,7 @@ export class HRMSReminderService {
 
       for (const employee of employees || []) {
         // Check if attendance exists for today
-        const { data: attendance, error: attError } = await supabase
+        const { data: _attendance, error: attError } = await supabase
           .from('attendance')
           .select('id')
           .eq('user_id', employee.id)

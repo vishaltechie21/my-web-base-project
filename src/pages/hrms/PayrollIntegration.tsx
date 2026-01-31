@@ -135,7 +135,7 @@ export default function PayrollIntegration() {
 
       const result = await payrollService.testPayrollConnection(organizationId)
       alert(result.message)
-    } catch (error) {
+    } catch {
       alert('Connection test failed')
     } finally {
       setTesting(false)
@@ -154,7 +154,7 @@ export default function PayrollIntegration() {
       alert('Sync initiated successfully')
       // Reload data
       window.location.reload()
-    } catch (error) {
+    } catch {
       alert('Sync failed')
     } finally {
       setSyncing(false)
@@ -366,7 +366,7 @@ export default function PayrollIntegration() {
                 <label className="block text-sm font-medium text-neutral-700 mb-2">Sync Frequency</label>
                 <select
                   value={configForm.sync_frequency}
-                  onChange={(e) => setConfigForm({ ...configForm, sync_frequency: e.target.value as any })}
+                  onChange={(e) => setConfigForm({ ...configForm, sync_frequency: e.target.value as 'daily' | 'weekly' | 'monthly' })}
                   className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary"
                 >
                   <option value="daily">Daily</option>

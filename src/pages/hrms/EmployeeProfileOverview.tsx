@@ -8,7 +8,7 @@ export default function EmployeeProfileOverview({
   attendanceRecords,
   leaveRequests,
   kpis,
-  appraisals,
+  appraisals: _appraisals,
   documents,
   onManageFeatures,
   canManageFeatures = false,

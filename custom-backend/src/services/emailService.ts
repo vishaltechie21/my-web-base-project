@@ -18,8 +18,8 @@ export class EmailService {
     this.apiKey = getEnvVar('SENDGRID_API_KEY');
 
     if (this.apiKey) {
-      // @ts-ignore - Handle potential default export vs named export issues in different environments
-      const mailService = sgMail.default || sgMail;
+      // @ts-expect-error - Handle potential default export vs named export issues in different environments
+      const mailService = ((sgMail as Record<string, unknown>).default || sgMail) as { setApiKey: (key: string) => void };
       mailService.setApiKey(this.apiKey);
     }
   }
@@ -39,8 +39,8 @@ export class EmailService {
       throw new Error('Email service not configured. Please set SENDGRID_API_KEY and EMAIL_FROM environment variables.');
     }
 
-    // @ts-ignore
-    const mailService = sgMail.default || sgMail;
+    // @ts-expect-error - Handle potential default export vs named export issues in different environments
+    const mailService = ((sgMail as Record<string, unknown>).default || sgMail) as { setApiKey: (key: string) => void; send: (msg: Record<string, unknown>) => Promise<Array<Record<string, unknown>>> };
     mailService.setApiKey(this.apiKey);
 
     const msg = {
@@ -62,12 +62,13 @@ export class EmailService {
 
     // NON-BLOCKING: Send email in background to prevent request timeout.
     mailService.send(msg)
-      .then((response: any) => {
-        console.log(`[EmailService] Email sent successfully via SendGrid. Status: ${response[0].statusCode}`);
+      .then((response: Array<Record<string, unknown>>) => {
+        console.log(`[EmailService] Email sent successfully via SendGrid. Status: ${response[0]?.statusCode}`);
       })
-      .catch((error: any) => {
+      .catch((error: unknown) => {
+        const err = error as { response?: { body?: unknown }; message?: string };
         const recipient = Array.isArray(message.to) ? message.to.join(', ') : message.to;
-        console.error(`[EmailService] Failed to send email to ${recipient}:`, error.response?.body || error.message || error);
+        console.error(`[EmailService] Failed to send email to ${recipient}:`, err.response?.body || err.message || error);
       });
 
     // Return success immediately (optimistic response)

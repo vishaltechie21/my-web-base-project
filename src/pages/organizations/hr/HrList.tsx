@@ -319,7 +319,7 @@ function EditHrPermissionsModal({
     setSaving(true)
     try {
       await onUpdatePermissions(hr.id, selectedPermissions)
-    } catch (error) {
+    } catch {
       // Error already handled in onUpdatePermissions
     } finally {
       setSaving(false)

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { useNavigate, useSearchParams, useLocation } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { ProjectService } from '../../services/projectService'
@@ -31,13 +31,7 @@ export default function Projects() {
   const [error, setError] = useState<string | null>(null)
   const [searchParams] = useSearchParams()
 
-  useEffect(() => {
-    if (profile && !profileLoading) {
-      fetchProjects()
-    }
-  }, [profile, profileLoading, searchParams])
-
-  const fetchProjects = async () => {
+  const fetchProjects = useCallback(async () => {
     if (!profile) return
 
     try {
@@ -81,7 +75,13 @@ export default function Projects() {
     } finally {
       setLoading(false)
     }
-  }
+  }, [profile, searchParams])
+
+  useEffect(() => {
+    if (profile && !profileLoading) {
+      void fetchProjects()
+    }
+  }, [profile, profileLoading, searchParams, fetchProjects])
 
   const handleAddProject = () => {
     navigate('/projects/new')
@@ -96,43 +96,6 @@ export default function Projects() {
     }
   }
 
-  const handleDeleteProject = async (project: Project, event?: React.MouseEvent) => {
-    event?.stopPropagation()
-    if (!profile) return
-
-    const result = await Swal.fire({
-      title: `Delete project "${project.name}"?`,
-      text: 'This action will remove the project and all related plots. This cannot be undone.',
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonText: 'Delete',
-      cancelButtonText: 'Cancel',
-      confirmButtonColor: '#dc2626'
-    })
-
-    if (!result.isConfirmed) {
-      return
-    }
-
-    try {
-      await ProjectService.deleteProject(project.id, profile)
-      setProjects(prev => prev.filter(p => p.id !== project.id))
-      await Swal.fire({
-        title: 'Deleted',
-        text: `"${project.name}" has been deleted successfully.`,
-        icon: 'success',
-        confirmButtonText: 'OK'
-      })
-    } catch (err) {
-      const errorMessage = err instanceof Error ? err.message : 'Failed to delete project'
-      await Swal.fire({
-        title: 'Error',
-        text: errorMessage,
-        icon: 'error',
-        confirmButtonText: 'OK'
-      })
-    }
-  }
 
   const handleBack = () => {
     // For administrators coming from organizations page, go back to organizations
