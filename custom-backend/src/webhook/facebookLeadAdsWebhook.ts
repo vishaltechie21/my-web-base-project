@@ -374,21 +374,49 @@ export class FacebookLeadAdsWebhook {
 
       console.log("🏢 Organization found:", organization.name);
 
-      // Verify signature
-      if (signature && FacebookLeadAdsWebhook.APP_SECRET) {
-        const elements = signature.split('=');
-        const method = elements[0];
-        const signatureHash = elements[1];
-        const expectedHash = createHmac('sha256', FacebookLeadAdsWebhook.APP_SECRET)
-          .update(JSON.stringify(body))
-          .digest('hex');
+      // Verify signature using organization-specific database configuration
+      if (signature) {
+        let appSecret = null;
 
-        if (method !== 'sha256' || signatureHash !== expectedHash) {
-          console.error('❌ Invalid signature');
-          res.sendStatus(401);
-          return;
+        // Try to get organization's specific config
+        try {
+          const { data: config } = await supabase
+            .from('meta_webhook_config')
+            .select('app_secret')
+            .eq('organization_id', organization.id)
+            .limit(1)
+            .single();
+
+          if (config?.app_secret) {
+            appSecret = config.app_secret;
+            console.log(`✅ Using organization-specific app secret for ${organization.name}`);
+          }
+        } catch (error) {
+          console.log(`⚠️ No specific config found for ${organization.name}, falling back to system default`);
+        }
+
+        // Fallback to environment variable
+        if (!appSecret) {
+          appSecret = FacebookLeadAdsWebhook.APP_SECRET;
+        }
+
+        if (appSecret) {
+          const elements = signature.split('=');
+          const method = elements[0];
+          const signatureHash = elements[1];
+          const expectedHash = createHmac('sha256', appSecret)
+            .update(JSON.stringify(body))
+            .digest('hex');
+
+          if (method !== 'sha256' || signatureHash !== expectedHash) {
+            console.error('❌ Invalid signature');
+            res.sendStatus(401);
+            return;
+          } else {
+            console.log('✅ Signature verified successfully');
+          }
         } else {
-          console.log('✅ Signature verified successfully');
+          console.log('⚠️ No app secret available for verification, skipping');
         }
       }
 
