@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react'
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
 import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
@@ -86,6 +86,19 @@ export default function DealQuotationModal({
     unitIds: Set<string>
     unitPrices: Map<string, string> // Map<unitId, price>
   } | null>(null)
+
+  /** Ref to latest projects so loadPreviousQuotationUnits can use it without depending on projects (breaks re-run cycle). */
+  const projectsRef = useRef<Project[]>([])
+  projectsRef.current = projects
+
+  /** Guard to prevent overlapping project fetches when effect re-runs (e.g. Strict Mode). */
+  const loadingProjectsRef = useRef(false)
+
+  /** Refs for open-effect callbacks so effect only runs on isOpen/profile/leadId change, not when callbacks get new identity from state updates. */
+  const loadProjectsRef = useRef<() => Promise<void>>(() => Promise.resolve())
+  const loadExistingNegotiationUnitsRef = useRef<() => Promise<void>>(() => Promise.resolve())
+  const onSuccessRef = useRef(onSuccess)
+  onSuccessRef.current = onSuccess
 
   // Load lead plot_ids and assigned_to to track units linked to this lead
   useEffect(() => {
@@ -306,8 +319,8 @@ export default function DealQuotationModal({
   const loadPreviousQuotationUnits = useCallback(async (fetchedProjects?: Project[]) => {
     if (!hasInventoryFeature) return
 
-    // Use provided projects or state projects
-    const projectsToUse = fetchedProjects || projects
+    // Use provided projects or latest from ref (ref avoids projects in deps and prevents effect re-run cycle)
+    const projectsToUse = fetchedProjects ?? projectsRef.current
     if (projectsToUse.length === 0) return
 
     try {
@@ -426,14 +439,16 @@ export default function DealQuotationModal({
       console.error('Error loading previous quotation units:', error)
       // Don't block the modal if this fails
     }
-  }, [hasInventoryFeature, leadId, projects])
+  }, [hasInventoryFeature, leadId])
 
   const loadProjects = useCallback(async () => {
     if (!profile) return
-
+    if (loadingProjectsRef.current) return
+    loadingProjectsRef.current = true
     setLoadingProjects(true)
     try {
       const fetchedProjects = await ProjectService.getProjects(profile)
+      projectsRef.current = fetchedProjects
       setProjects(fetchedProjects)
 
       // Try to find project by current name
@@ -466,6 +481,7 @@ export default function DealQuotationModal({
         }
       })
     } finally {
+      loadingProjectsRef.current = false
       setLoadingProjects(false)
     }
   }, [profile, currentProjectName, loadPreviousQuotationUnits, loadInitialValues])
@@ -545,25 +561,25 @@ export default function DealQuotationModal({
     }
   }, [hasInventoryFeature, leadId, selectedUnitIds, unitPrices])
 
+  // Keep refs pointing to latest callbacks
+  loadProjectsRef.current = loadProjects
+  loadExistingNegotiationUnitsRef.current = loadExistingNegotiationUnits
+
   useEffect(() => {
     if (isOpen && profile) {
-      void loadProjects()
-      // Check for existing units from negotiation stage
-      void loadExistingNegotiationUnits()
-      // Set today's date as default for quotation date
+      // Run only when modal opens or lead/profile changes; use refs so we don't re-run when callback identities change (e.g. after loadPreviousQuotationUnits updates selectedUnitIds/unitPrices)
+      void loadProjectsRef.current()
+      void loadExistingNegotiationUnitsRef.current()
       const today = new Date().toISOString().split('T')[0]
       setQuotationDate(today)
 
-      // Check for expired quotation when modal opens
       void QuotationExpiryService.checkAndProcessExpiredQuotation(leadId).then((wasProcessed) => {
-        if (wasProcessed) {
-          // Refresh lead data if expiry was processed
-          onSuccess()
-        }
+        if (wasProcessed) onSuccessRef.current()
       }).catch((error) => {
         console.error('Error checking quotation expiry:', error)
       })
     } else {
+      loadingProjectsRef.current = false
       setSelectedProjectId('')
       setProjectDetails(null)
       setSelectedSectionId('')
@@ -586,7 +602,7 @@ export default function DealQuotationModal({
       setLeadAssignedTo(null)
       setUnitsLinkedToUserLeads(new Set())
     }
-  }, [isOpen, profile, currentPlotId, leadId, onSuccess, loadProjects, loadExistingNegotiationUnits])
+  }, [isOpen, profile, leadId, currentPlotId])
 
   // Helper to validate unit price input
   const validateUnitPrice = (value: string): string | null => {
