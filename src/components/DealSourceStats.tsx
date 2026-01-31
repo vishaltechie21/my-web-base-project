@@ -101,8 +101,8 @@ export default function DealSourceStats({
         return 'google-ads-logo' // Special marker for Google Ads logo
       case 'website':
         return 'website-logo' // Special marker for Website logo
-      case 'tata tale':
-        return 'tata-ivr-logo' // Special marker for TATA Tele Business Services logo
+      case 'tata tele':
+        return 'tata-ivr-logo'
       case 'housing':
         return 'housing-logo' // Special marker for housing logo
       case 'manual entry':
@@ -124,7 +124,7 @@ export default function DealSourceStats({
         return 'bg-transparent'
       case 'website':
         return 'bg-transparent' // Transparent background for logo
-      case 'tata tale':
+      case 'tata tele':
         return 'bg-transparent'
       case 'housing':
         return 'bg-transparent'
