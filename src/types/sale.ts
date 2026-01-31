@@ -10,6 +10,7 @@ export interface Sale {
   sold_to: string | null
   sold_by: string | null
   notes: string | null
+  expected_registry_date: string | null
   created_by: string
   created_at: string
   updated_at: string
@@ -44,6 +45,7 @@ export interface CreateSaleInput {
   sold_to?: string | null
   sold_by?: string | null
   notes?: string | null
+  expected_registry_date?: string | null
   created_by: string
   total_amount?: number // Optional override for auto-calculated total
 }
@@ -54,6 +56,7 @@ export interface UpdateSaleInput {
   sold_to?: string | null
   sold_by?: string | null
   notes?: string | null
+  expected_registry_date?: string | null
   // items cannot be updated after sale is created
   // total_amount is calculated automatically from items
 }
