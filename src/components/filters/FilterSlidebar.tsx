@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, forwardRef, useImperativeHandle } from 'react'
+import React, { useState, useEffect, useRef, forwardRef, useImperativeHandle, useCallback } from 'react'
 import { supabase } from '../../../supabase/lib/supabase'
 import { NumberInput } from '../NumberInput'
 import { formatDate } from '../../utils/dateFormat'
@@ -28,29 +28,29 @@ export interface ZohoStyleFilterPanelHandle {
 
 interface ZohoStyleFilterPanelProps {
   entityType:
-    | 'leads'
-    | 'calls'
-    | 'calls-all'
-    | 'calls-missed'
-    | 'calls-completed'
-    | 'activities'
-    | 'activities-closed'
-    | 'deals'
-    | 'deals-won'
-    | 'deals-lost'
-    | 'deals-reopen'
-    | 'inventory'
-    | 'attendance'
-    | 'documents'
-    | 'employees'
-    | 'teams'
-    | 'google_ads_campaigns'
-    | 'google_ads_ad_groups'
-    | 'google_ads_keywords'
-    | 'google_ads_ads'
-    | 'google_ads_search_terms'
-    | 'google_ads_bidding_strategies'
-    | 'google_ads_audiences'
+  | 'leads'
+  | 'calls'
+  | 'calls-all'
+  | 'calls-missed'
+  | 'calls-completed'
+  | 'activities'
+  | 'activities-closed'
+  | 'deals'
+  | 'deals-won'
+  | 'deals-lost'
+  | 'deals-reopen'
+  | 'inventory'
+  | 'attendance'
+  | 'documents'
+  | 'employees'
+  | 'teams'
+  | 'google_ads_campaigns'
+  | 'google_ads_ad_groups'
+  | 'google_ads_keywords'
+  | 'google_ads_ads'
+  | 'google_ads_search_terms'
+  | 'google_ads_bidding_strategies'
+  | 'google_ads_audiences'
   userRole: string
   userId: string
   organizationId?: string
@@ -100,7 +100,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     : `filters-${entityType}`
   const blockScopeStorageKey = `${filterStorageKey}-inventory-scope`
 
-  const persistSelectedBlocks = (blocks: string[]) => {
+  const persistSelectedBlocks = useCallback((blocks: string[]) => {
     try {
       if (blocks.length > 0) {
         localStorage.setItem(`${filterStorageKey}-inventory-blocks`, JSON.stringify(blocks))
@@ -110,16 +110,16 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     } catch (error) {
       console.error('Failed to save block selections:', error)
     }
-  }
+  }, [filterStorageKey])
 
-  const resetSelectedBlocks = () => {
+  const resetSelectedBlocks = useCallback(() => {
     setSelectedBlocks([])
     try {
       localStorage.removeItem(`${filterStorageKey}-inventory-blocks`)
     } catch (error) {
       console.error('Failed to clear block selections:', error)
     }
-  }
+  }, [filterStorageKey])
 
   // Normalize entity type for filter logic (variant types use same filters as their base types)
   const normalizedEntityType: ZohoStyleFilterPanelProps['entityType'] =
@@ -132,7 +132,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           : entityType
   const isTeamsEntity = normalizedEntityType === 'teams'
   // Function to merge saved filters with new filter structure
-  const mergeSavedFilters = (newFilters: FieldFilter[]): FieldFilter[] => {
+  const mergeSavedFilters = useCallback((newFilters: FieldFilter[]): FieldFilter[] => {
     const savedFilters = localStorage.getItem(filterStorageKey)
     if (!savedFilters) return newFilters
 
@@ -169,24 +169,10 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       console.error('Failed to load saved filters:', error)
       return newFilters
     }
-  }
+  }, [filterStorageKey])
 
   // Load saved filters on mount
-  useEffect(() => {
-    const savedFilters = localStorage.getItem(filterStorageKey)
-    if (savedFilters) {
-      try {
-        const parsed = JSON.parse(savedFilters)
-        if (parsed.fieldFilters) {
-          const newFilters = getFieldFilters()
-          const mergedFilters = mergeSavedFilters(newFilters)
-          setFieldFilters(mergedFilters)
-        }
-      } catch (error) {
-        console.error('Failed to load saved filters:', error)
-      }
-    }
-  }, [filterStorageKey])
+
 
   useEffect(() => {
     if (normalizedEntityType !== 'inventory') {
@@ -222,7 +208,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       const fallbackScope = inventoryScope === 'list' ? 'all' : 'specific'
       setBlockScopeMode(fallbackScope)
     }
-  }, [filterStorageKey, normalizedEntityType, inventoryScope, blockScopeStorageKey])
+  }, [filterStorageKey, normalizedEntityType, inventoryScope, blockScopeStorageKey, resetSelectedBlocks])
 
   useEffect(() => {
     if (normalizedEntityType !== 'inventory') {
@@ -309,7 +295,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       }
       fetchOrganizations()
     }
-  }, [userRole, entityType])
+  }, [userRole, entityType, normalizedEntityType])
 
   // Fetch agents and managers for organization users in leads, deals, and activities pages
   useEffect(() => {
@@ -360,7 +346,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       }
       fetchAgentsAndManagers()
     }
-  }, [userRole, entityType, organizationId])
+  }, [userRole, entityType, organizationId, normalizedEntityType])
 
   // Fetch agents for manager users in leads, deals, and activities pages
   useEffect(() => {
@@ -391,7 +377,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       }
       fetchManagerAgents()
     }
-  }, [userRole, entityType, userId])
+  }, [userRole, entityType, userId, normalizedEntityType])
 
   // Fetch employees for attendance, documents, and employees pages
   useEffect(() => {
@@ -484,7 +470,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       }
       fetchCallsAgents()
     }
-  }, [entityType, organizationId])
+  }, [entityType, organizationId, normalizedEntityType])
 
   // Fetch subsources for leads page
   useEffect(() => {
@@ -518,7 +504,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       }
       fetchSubsources()
     }
-  }, [entityType])
+  }, [entityType, normalizedEntityType])
 
   // Fetch form names for leads page
   useEffect(() => {
@@ -547,7 +533,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       }
       fetchFormNames()
     }
-  }, [entityType])
+  }, [entityType, normalizedEntityType])
 
   // Fetch blocks for project inventory filters
   useEffect(() => {
@@ -627,7 +613,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   }, [normalizedEntityType, projectId])
 
   // Field-based filters - relevant to each page
-  const getFieldFilters = (): FieldFilter[] => {
+  const getFieldFilters = useCallback((): FieldFilter[] => {
     if (normalizedEntityType === 'leads') {
       const baseFilters: FieldFilter[] = [
         {
@@ -1720,9 +1706,26 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       return filters
     }
     return []
-  }
+  }, [normalizedEntityType, statusOptions, formNames, subsources, userRole, organizations, managers, agents, isTeamsEntity, plotSizes, soldByOptions, soldToOptions, holdByOptions])
 
   const [fieldFilters, setFieldFilters] = useState<FieldFilter[]>(getFieldFilters())
+
+  // Load saved filters on mount
+  useEffect(() => {
+    const savedFilters = localStorage.getItem(filterStorageKey)
+    if (savedFilters) {
+      try {
+        const parsed = JSON.parse(savedFilters)
+        if (parsed.fieldFilters) {
+          const newFilters = getFieldFilters()
+          const mergedFilters = mergeSavedFilters(newFilters)
+          setFieldFilters(mergedFilters)
+        }
+      } catch (error) {
+        console.error('Failed to load saved filters:', error)
+      }
+    }
+  }, [filterStorageKey, getFieldFilters, mergeSavedFilters])
 
   // Update fieldFilters when organizations are loaded for admin
   useEffect(() => {
@@ -1731,7 +1734,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-  }, [organizations, userRole, normalizedEntityType])
+  }, [organizations, userRole, normalizedEntityType, getFieldFilters, mergeSavedFilters])
 
   // Update fieldFilters when agents or managers are loaded for organization users
   useEffect(() => {
@@ -1740,7 +1743,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-  }, [agents, managers, userRole, normalizedEntityType])
+  }, [agents, managers, userRole, normalizedEntityType, getFieldFilters, mergeSavedFilters])
 
   // Update fieldFilters when agents are loaded for manager users
   useEffect(() => {
@@ -1749,7 +1752,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-  }, [agents, userRole, normalizedEntityType])
+  }, [agents, userRole, normalizedEntityType, getFieldFilters, mergeSavedFilters])
 
   // Update fieldFilters when statusOptions change
   useEffect(() => {
@@ -1758,7 +1761,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-  }, [statusOptions, normalizedEntityType])
+  }, [statusOptions, normalizedEntityType, getFieldFilters, mergeSavedFilters])
 
   // Update fieldFilters when subsources or formNames are loaded
 
@@ -1771,7 +1774,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-  }, [agents, entityType])
+  }, [agents, normalizedEntityType, getFieldFilters, mergeSavedFilters])
 
   // Update filters when inventory-specific data loads
   useEffect(() => {
@@ -1791,7 +1794,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-  }, [projectBlocks, plotSizes, normalizedEntityType])
+  }, [projectBlocks, plotSizes, normalizedEntityType, getFieldFilters, mergeSavedFilters, selectedBlocks, persistSelectedBlocks, resetSelectedBlocks])
 
   // Update fieldFilters when agents are loaded for calls
   useEffect(() => {
@@ -1800,7 +1803,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
     }
-  }, [agents, normalizedEntityType])
+  }, [agents, normalizedEntityType, getFieldFilters, mergeSavedFilters])
 
   // Filter search results
   const filteredFieldFilters = fieldFilters.filter(filter =>

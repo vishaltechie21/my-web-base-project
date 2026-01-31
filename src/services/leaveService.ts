@@ -142,6 +142,7 @@ export class LeaveService {
     startDate?: string
     endDate?: string
     organizationId?: string
+    hrManagerId?: string
   }): Promise<LeaveRequest[]> {
     try {
       let query = supabase
@@ -185,6 +186,20 @@ export class LeaveService {
         } else {
           return []
         }
+      } else if (filters?.hrManagerId) {
+        // Get all users assigned to this HR manager
+        const { data: hrEmployees, error: hrEmployeesError } = await supabase
+          .from('users')
+          .select('id')
+          .eq('hr_manager_id', filters.hrManagerId)
+
+        if (hrEmployeesError) {
+          console.error('Error fetching HR assigned employees:', hrEmployeesError)
+          throw new Error('Failed to fetch HR leave requests')
+        }
+
+        const userIds = [filters.hrManagerId, ...(hrEmployees?.map((emp) => emp.id) || [])]
+        query = query.in('user_id', userIds)
       }
 
       if (filters?.status) {
@@ -221,9 +236,9 @@ export class LeaveService {
     approverId: string
   ): Promise<LeaveRequest> {
     try {
-      // Check permissions - only organization or manager roles can approve
-      if (this.user.role !== 'organization' && this.user.role !== 'manager') {
-        throw new Error('Only organization and manager accounts can approve leave requests')
+      // Check permissions - only organization, manager, or HR roles can approve
+      if (this.user.role !== 'organization' && this.user.role !== 'manager' && this.user.role !== 'hr') {
+        throw new Error('Only organization, manager, and HR accounts can approve leave requests')
       }
 
       // Get leave request
@@ -265,6 +280,29 @@ export class LeaveService {
           employee.parent_id === approverId
 
         if (!isAssignedEmployee) {
+          throw new Error('You can only approve leave requests for employees assigned to you')
+        }
+      }
+
+      // For HR: prevent approving their own leave requests and verify employee assignment
+      if (this.user.role === 'hr') {
+        // Check if HR is trying to approve their own leave
+        if (leaveRequest.user_id === approverId) {
+          throw new Error('You cannot approve your own leave requests')
+        }
+
+        // Verify that the employee is assigned to this HR manager
+        const { data: employee, error: employeeError } = await supabase
+          .from('users')
+          .select('id, hr_manager_id')
+          .eq('id', leaveRequest.user_id)
+          .single()
+
+        if (employeeError || !employee) {
+          throw new Error('Employee not found')
+        }
+
+        if (employee.hr_manager_id !== approverId) {
           throw new Error('You can only approve leave requests for employees assigned to you')
         }
       }
@@ -337,9 +375,9 @@ export class LeaveService {
     reason: string
   ): Promise<LeaveRequest> {
     try {
-      // Check permissions - only organization or manager roles can reject
-      if (this.user.role !== 'organization' && this.user.role !== 'manager') {
-        throw new Error('Only organization and manager accounts can reject leave requests')
+      // Check permissions - only organization, manager, or HR roles can reject
+      if (this.user.role !== 'organization' && this.user.role !== 'manager' && this.user.role !== 'hr') {
+        throw new Error('Only organization, manager, and HR accounts can reject leave requests')
       }
 
       // Get leave request
@@ -381,6 +419,29 @@ export class LeaveService {
           employee.parent_id === approverId
 
         if (!isAssignedEmployee) {
+          throw new Error('You can only reject leave requests for employees assigned to you')
+        }
+      }
+
+      // For HR: prevent rejecting their own leave requests and verify employee assignment
+      if (this.user.role === 'hr') {
+        // Check if HR is trying to reject their own leave
+        if (leaveRequest.user_id === approverId) {
+          throw new Error('You cannot reject your own leave requests')
+        }
+
+        // Verify that the employee is assigned to this HR manager
+        const { data: employee, error: employeeError } = await supabase
+          .from('users')
+          .select('id, hr_manager_id')
+          .eq('id', leaveRequest.user_id)
+          .single()
+
+        if (employeeError || !employee) {
+          throw new Error('Employee not found')
+        }
+
+        if (employee.hr_manager_id !== approverId) {
           throw new Error('You can only reject leave requests for employees assigned to you')
         }
       }

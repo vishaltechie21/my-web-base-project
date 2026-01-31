@@ -84,10 +84,7 @@ export default function Attendance() {
   // Define permission/role-based flags early (before useEffects that use them)
   // Organizations should only monitor attendance; HR or users with manage_attendance can manage attendance
   const canManageAttendance = (profile?.role === 'hr') || hasPermission('manage_attendance')
-  const canMarkAttendance = canManageAttendance
   const isEmployee = profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'other'
-  const isViewOnly = !canManageAttendance
-  const isAgent = profile?.role === 'agent'
 
   // Update current time every minute to refresh checkout countdown
   useEffect(() => {
@@ -521,7 +518,7 @@ export default function Attendance() {
     }
 
     loadData()
-  }, [profile?.id, organizationId])
+  }, [profile, profile?.id, organizationId, profileLoading, organizationLoading])
 
   // Sync todayAttendance from attendanceRecords if not set (for employees/managers)
   useEffect(() => {
@@ -542,7 +539,7 @@ export default function Attendance() {
         setEmployeeTodayAttendance(todayAttendanceMap)
       }
     }
-  }, [attendanceRecords, isEmployee, profile])
+  }, [attendanceRecords, isEmployee, profile, todayAttendance])
 
   // Apply filters and search to employees based on their attendance
   const filteredEmployees = useMemo(() => {
@@ -769,7 +766,7 @@ export default function Attendance() {
   }
 
   // Manual attendance marking (for HR)
-  const handleManualAttendance = async () => {
+  const _handleManualAttendance = async () => {
     if (!profile || !canManageAttendance || !manualForm.employee_id) return
 
     try {
@@ -821,7 +818,7 @@ export default function Attendance() {
         }
 
         // Prepare updates for times
-        const updates: any = {}
+        const updates: Record<string, string | number> = {}
         let needsUpdate = false
 
         if (record.check_in_time !== checkInDateTime.toISOString()) {
@@ -1443,11 +1440,6 @@ export default function Attendance() {
                       const todayRecord = employeeTodayAttendance.get(employee.id)
                       const today = new Date()
                       today.setHours(0, 0, 0, 0)
-
-                      const checkInTime = todayRecord?.check_in_time ? new Date(todayRecord.check_in_time) : null
-                      const timeDiff = checkInTime ? new Date().getTime() - checkInTime.getTime() : 0
-                      const hoursSinceCheckIn = timeDiff / (1000 * 60 * 60)
-                      const isEditDisabled = checkInTime && hoursSinceCheckIn < 5
 
                       const rowBgColor = todayRecord ? 'bg-success/5' : (index % 2 === 0 ? 'bg-white' : 'bg-neutral-50/50')
 

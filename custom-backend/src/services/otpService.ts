@@ -103,7 +103,9 @@ export class OtpService {
             try {
                 const holdByStr = typeof plot.hold_by === 'string' ? plot.hold_by : JSON.stringify(plot.hold_by);
                 holdEntries = JSON.parse(holdByStr);
-            } catch {
+
+            } catch (parseError) {
+                console.error('Error parsing hold_by for OTP verification:', parseError);
                 return false;
             }
 

@@ -5,7 +5,7 @@ import { OnboardingManagementService } from '../../../services/onboardingManagem
 import { HrManagementService } from '../../../services/hrManagementService'
 import { supabase } from '../../../../supabase/lib/supabase'
 import type { HrUser } from '../../../services/hrManagementService'
-import type { CreateOnboardingData, EmploymentType, OnboardingSource, ProfileType } from '../../../types/hrms'
+import type { CreateOnboardingData, EmploymentType, OnboardingSource } from '../../../types/hrms'
 import {
   sanitizeAlphabeticInput,
   validateInputLength,
@@ -36,13 +36,13 @@ export default function CreateOnboarding() {
   const [error, setError] = useState<string | null>(null)
   const [hrManagers, setHrManagers] = useState<HrUser[]>([])
   const [managers, setManagers] = useState<ManagerOption[]>([])
-  const [departments, setDepartments] = useState<string[]>([])
   const addressLimitMessage = `Address cannot exceed ${MAX_ADDRESS_LENGTH} characters`
 
   // Today in YYYY-MM-DD format for date validation and min attribute
   const todayIsoDate = new Date().toISOString().split('T')[0]
 
   const [formData, setFormData] = useState<CreateOnboardingData & { resume?: File }>({
+    employee_id: '',
     name: '',
     email: '',
     phone: '',
@@ -63,7 +63,8 @@ export default function CreateOnboarding() {
     emergency_contact_relation: '',
     source: 'portal',
     role: 'agent',
-    profile_type: undefined
+    profile_type: undefined,
+    is_probation: false
   })
 
   useEffect(() => {
@@ -112,19 +113,16 @@ export default function CreateOnboarding() {
           setManagers([])
         }
 
-        // Load departments
-        const { data: employeesData } = await supabase
-          .from('users')
-          .select('department')
-          .eq('organization_id', organizationId)
-          .not('department', 'is', null)
-        const uniqueDepartments = [...new Set(employeesData?.map(e => e.department).filter(Boolean) || [])] as string[]
-        setDepartments(uniqueDepartments.sort())
-
         // Set default HR manager if user is HR
         if (profile.role === 'hr' && hrList.length > 0) {
           setFormData(prev => ({ ...prev, hr_manager_id: hrList[0].id }))
         }
+
+        // Get next employee ID
+        const service = new OnboardingManagementService(profile)
+        const nextId = await service.getNextEmployeeId(organizationId)
+        setFormData(prev => ({ ...prev, employee_id: nextId }))
+
       } catch (error) {
         console.error('Error loading form data:', error)
         setError('Failed to load form data')
@@ -169,7 +167,7 @@ export default function CreateOnboarding() {
     denyText: 'Discard Changes',
     cancelText: 'Cancel',
     icon: 'warning',
-    onConfirm: async (to, options) => {
+    onConfirm: async () => {
       // Trigger form submission
       const formElement = document.querySelector('form') as HTMLFormElement | null
       if (formElement) {
@@ -177,9 +175,10 @@ export default function CreateOnboarding() {
       }
       return false // Prevent navigation until form is submitted
     },
-    onDeny: async (to, options) => {
+    onDeny: async () => {
       // Reset form and navigate
       setFormData({
+        employee_id: '',
         name: '',
         email: '',
         phone: '',
@@ -203,8 +202,8 @@ export default function CreateOnboarding() {
         profile_type: undefined
       })
       setError(null)
-      const targetPath = typeof to === 'string' ? to : '/hrms/onboarding'
-      navigate(targetPath, options)
+      // Navigate back to onboarding list
+      navigate('/hrms/onboarding')
       return false
     },
     beforeUnload: true
@@ -352,6 +351,25 @@ export default function CreateOnboarding() {
 
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Employee ID
+            </label>
+            <input
+              type="text"
+              value={formData.employee_id || ''}
+              onChange={(e) => {
+                const value = e.target.value.trim().toUpperCase()
+                setFormData({ ...formData, employee_id: value })
+              }}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary uppercase"
+              placeholder="EMP-YYYYMMDD-XXX"
+            />
+            <p className="text-xs text-neutral-500 mt-1">
+              Leave blank to auto-generate
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
               Name <span className="text-error">*</span>
             </label>
             <input
@@ -483,6 +501,23 @@ export default function CreateOnboarding() {
               <option value="contract">Contract</option>
               <option value="intern">Intern</option>
             </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Probation Status
+            </label>
+            <select
+              value={formData.is_probation ? 'probation' : 'regular'}
+              onChange={(e) => setFormData({ ...formData, is_probation: e.target.value === 'probation' })}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
+            >
+              <option value="regular">Regular Employee</option>
+              <option value="probation">Probation Period</option>
+            </select>
+            <p className="text-xs text-neutral-500 mt-1">
+              Probation employees typically have restricted leave access
+            </p>
           </div>
 
           <div>

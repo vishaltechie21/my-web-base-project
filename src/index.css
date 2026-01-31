@@ -3,7 +3,7 @@
 /* Maxpine CRM Color Theme - Professional */
 @layer base {
   :root {
-    /* Primary Blue */
+    /* Primary Teal */
     --color-primary: rgb(45, 101, 188);
     --color-primary-dark: rgb(30, 63, 115);
     --color-primary-light: rgb(74, 123, 200);
@@ -121,7 +121,7 @@
     overflow-wrap: anywhere;
   }
 
-  /* Primary Colors - Blue */
+  /* Primary Colors - Teal */
   .bg-primary {
     background-color: var(--color-primary);
   }

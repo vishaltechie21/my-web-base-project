@@ -15,6 +15,12 @@ interface AgentWithLoad {
   leadCount?: number;
 }
 
+interface RuleAgentRow {
+  agent_id: string
+  assignment_order: number | null
+  users: { role?: string; status?: string; name: string } | { role?: string; status?: string; name: string }[] | null
+}
+
 export class AssignmentService {
 
   // Main assignment method - supports multiple algorithms
@@ -318,11 +324,11 @@ export class AssignmentService {
           let user: { role?: string | null; status?: string | null } | null = null;
           
           // Check if users is an array (one-to-many relationship)
-          if (Array.isArray((item as any).users)) {
-            user = (item as any).users[0] || null;
+          if (Array.isArray((item as unknown as RuleAgentRow).users)) {
+            user = ((item as unknown as RuleAgentRow).users as { role?: string; status?: string; name: string }[])[0] || null;
           } else {
             // Single object (one-to-one relationship)
-            user = (item as unknown as { users: { role?: string | null; status?: string | null } | null }).users;
+            user = (item as unknown as RuleAgentRow).users as { role?: string; status?: string; name: string } | null;
           }
           
           if (!user) {
@@ -345,10 +351,10 @@ export class AssignmentService {
           // Handle both array and single object cases for the users join
           let user: { name: string } | null = null;
           
-          if (Array.isArray((item as any).users)) {
-            user = (item as any).users[0] || null;
+          if (Array.isArray((item as unknown as RuleAgentRow).users)) {
+            user = ((item as unknown as RuleAgentRow).users as { name: string }[])[0] || null;
           } else {
-            user = (item as unknown as { users: { name: string } | null }).users;
+            user = (item as unknown as RuleAgentRow).users as { name: string } | null;
           }
           
           return {

@@ -37,13 +37,12 @@ export default function CreateProject() {
   const [submitting, setSubmitting] = useState(false)
   const [formSubmitted, setFormSubmitted] = useState(false)
   const [hasFormChanges, setHasFormChanges] = useState(false)
-  const pendingNavigationRef = useRef<{ to: string; options?: any } | null>(null)
+  const pendingNavigationRef = useRef<{ to: string; options?: unknown } | null>(null)
 
   // State for agent assignments
   const [availableAgents, setAvailableAgents] = useState<Agent[]>([])
   const [assignedAgentIds, setAssignedAgentIds] = useState<string[]>([])
   const [loadingAgents, setLoadingAgents] = useState(false)
-  const [protectedAgentIds, setProtectedAgentIds] = useState<Set<string>>(new Set())
   const [lockedAgentIds, setLockedAgentIds] = useState<Set<string>>(new Set()) // Agents that were saved with THIS project and are permanently locked
 
   const totalBlockPlots = blocks.reduce((sum, block) => sum + block.number_of_plots, 0)
@@ -82,17 +81,13 @@ export default function CreateProject() {
       setLoadingAgents(true)
       // Load available agents
       const agents = await RuleManagementService.getAvailableAgents(profile.organization_id)
-      setAvailableAgents(agents)
-
-      // Check which agents are protected (assigned via rules or projects)
-      const protectedSet = new Set<string>()
-      for (const agent of agents) {
-        const protectionStatus = await ProjectAgentService.isAgentProtected(agent.id)
-        if (protectionStatus.isProtected) {
-          protectedSet.add(agent.id)
-        }
-      }
-      setProtectedAgentIds(protectedSet)
+      // Filter to ensure only agents
+      const agentOnlyList = agents.filter(a => a.role === 'agent').map(a => ({ 
+        ...a, 
+        role: 'agent' as const,
+        parent_id: a.parent_id ?? undefined
+      }));
+      setAvailableAgents(agentOnlyList)
     } catch (error) {
       console.error('Error loading agents:', error)
     } finally {

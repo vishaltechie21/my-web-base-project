@@ -41,7 +41,7 @@ interface HousingLead {
     requirement?: string;
     created_at?: string;
     source?: string;
-    [key: string]: any; // Allow additional fields
+    [key: string]: unknown; // Allow additional fields
 }
 
 interface FilteredLeadStats {
@@ -109,7 +109,7 @@ export class HousingSyncService {
     /**
      * Emit real-time update to all connected clients
      */
-    private emitUpdate(event: string, data: any): void {
+    private emitUpdate(event: string, data: Record<string, unknown>): void {
         if (this.io) {
             this.io.emit(event, data);
             console.log(`📡 Housing Sync: Emitted event '${event}'`);
@@ -206,7 +206,7 @@ export class HousingSyncService {
             console.log('🔍 Sync Service: Querying housing_configs...');
             if (data && data.length > 0) {
                 console.log('🔍 Sync Service: Found raw configs:', JSON.stringify(data, null, 2));
-                const configs = data.map((record: any) => {
+                const configs = data.map((record: { organization_id: string; encryption_key?: string; profile_id?: string; platform_url?: string; [key: string]: unknown }) => {
                     const platformUrl = record.platform_url || HOUSING_CONFIG_DEFAULTS.API_URL;
                     if (!record.platform_url) {
                         console.warn(`⚠️ Organization ${record.organization_id}: platform_url not set in database, using default API URL`);
@@ -244,8 +244,8 @@ export class HousingSyncService {
 
             console.log('ℹ️ No housing configs found in database');
             return [];
-        } catch (err: any) {
-            console.error('❌ Unexpected error loading housing configs:', err.message || err);
+        } catch (err: unknown) {
+            console.error('❌ Unexpected error loading housing configs:', (err as Error).message || err);
             return [];
         }
     }
@@ -313,8 +313,8 @@ export class HousingSyncService {
                 console.warn('⚠️ No active Housing.com config found in DB. Falling back to env vars.');
                 return false;
             }
-        } catch (err: any) {
-            console.error('❌ Unexpected error loading housing config:', err.message || err);
+        } catch (err: unknown) {
+            console.error('❌ Unexpected error loading housing config:', (err as Error).message || err);
             this.configSource = 'env';
             this.credentials = {
                 encryptionKey: process.env.HOUSING_SECRET_KEY || '',
@@ -390,7 +390,7 @@ export class HousingSyncService {
     /**
      * Map Housing.com lead to Supabase leads table structure
      */
-    private mapHousingLeadToSupabase(housingLead: HousingLead, organizationId: string): any {
+    private mapHousingLeadToSupabase(housingLead: HousingLead, organizationId: string): Record<string, unknown> {
         const phone = housingLead.lead_phone || housingLead.lead_mobile || '';
         const cleanedPhone = phone.replace(/\D/g, ''); // Remove non-digits
         const email = (housingLead.lead_email || '').toLowerCase().trim();
@@ -410,7 +410,7 @@ export class HousingSyncService {
         // Original date is preserved in the message/description field
         const createdAt = new Date().toISOString();
 
-        const mappedLead: any = {
+        const mappedLead: Record<string, unknown> = {
             id: leadId,
             full_name: housingLead.lead_name || '',
             email: email,
@@ -515,7 +515,7 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
     /**
      * Assign lead according to assignment rule
      */
-    private async assignLead(lead: any, organizationId: string, ruleId: string | null | undefined): Promise<void> {
+    private async assignLead(lead: Record<string, unknown>, organizationId: string, ruleId: string | null | undefined): Promise<void> {
         if (!ruleId) {
             console.log('ℹ️  No assignment rule configured, skipping assignment');
             return;
@@ -549,7 +549,7 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
     /**
      * Upsert lead to Supabase and emit Socket.IO event
      */
-    private async upsertLead(lead: any, organizationId: string, ruleId: string | null | undefined): Promise<boolean> {
+    private async upsertLead(lead: Record<string, unknown>, organizationId: string, ruleId: string | null | undefined): Promise<boolean> {
         try {
             const leadIdentifier = lead.full_name || lead.email || lead.phone || 'Unnamed Lead';
             const housingLeadId = null; // Metadata not available as column
@@ -560,11 +560,11 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
             // 2. Phone + organization + source
             // 3. Email + organization + source
             const isDupe = await this.isDuplicate(
-                lead.phone || '',
-                lead.email || '',
+                String(lead.phone || ''),
+                String(lead.email || ''),
                 housingLeadId,
                 organizationId,
-                lead.created_at
+                String(lead.created_at || '')
             );
 
             if (isDupe) {
@@ -828,25 +828,29 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
             }
 
             return leads;
-        } catch (error: any) {
-            console.error('❌ Error fetching Housing.com leads:', error.message);
+        } catch (error: unknown) {
+            const err = error as { message?: string; response?: { status?: number; data?: unknown } };
+            console.error('❌ Error fetching Housing.com leads:', err?.message);
 
-            if (error.response) {
-                console.error('📊 Error Status:', error.response.status);
-                console.error('📄 Error Data:', JSON.stringify(error.response.data, null, 2));
+            if (err?.response) {
+                console.error('📊 Error Status:', err.response.status);
+                console.error('📄 Error Data:', JSON.stringify(err.response.data, null, 2));
 
                 // Check if error is due to hash expiration or invalid hash
-                const errorData = error.response.data;
-                const errorMessage = errorData?.apiErrors?.details || errorData?.api_errors?.details || error.message || '';
+                const errorData = err.response.data as {
+                    apiErrors?: { details?: string; errorCode?: string };
+                    api_errors?: { details?: string; error_code?: string };
+                } | undefined;
+                const errorMessage = errorData?.apiErrors?.details || errorData?.api_errors?.details || err.message || '';
                 const errorCode = errorData?.apiErrors?.errorCode || errorData?.api_errors?.error_code || '';
 
                 // Retry if hash might be expired or if it's a 400/401 error (could be hash issue)
                 if (retryCount < MAX_RETRIES && (
-                    error.response.status === 400 ||
-                    error.response.status === 401 ||
-                    errorMessage.toLowerCase().includes('hash') ||
-                    errorMessage.toLowerCase().includes('token') ||
-                    errorMessage.toLowerCase().includes('auth') ||
+                    err.response.status === 400 ||
+                    err.response.status === 401 ||
+                    String(errorMessage).toLowerCase().includes('hash') ||
+                    String(errorMessage).toLowerCase().includes('token') ||
+                    String(errorMessage).toLowerCase().includes('auth') ||
                     errorCode === 'phl-5'
                 )) {
                     console.log(`\n🔄 Retrying API call with fresh hash (attempt ${retryCount + 1}/${MAX_RETRIES})...`);
@@ -859,7 +863,7 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
 
             // Emit error event
             this.emitUpdate('housing-sync-error', {
-                error: error.message,
+                error: String(err?.message || 'Unknown error'),
                 timestamp: new Date().toISOString(),
             });
 
@@ -933,8 +937,8 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
                 filtered: filterStats.filtered,
                 inserted: insertedCount,
             };
-        } catch (error: any) {
-            console.error(`❌ Error syncing for organization ${config.organizationId}:`, error.message);
+        } catch (error: unknown) {
+            console.error(`❌ Error syncing for organization ${config.organizationId}:`, (error as Error).message);
             throw error;
         }
     }
@@ -943,7 +947,7 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
      * Main sync function - fetches, filters, and upserts leads for all organizations
      * This is called manually via API endpoint
      */
-    async syncLeads(organizationId?: string): Promise<{ success: boolean; stats: any; error?: string }> {
+    async syncLeads(organizationId?: string): Promise<{ success: boolean; stats: Record<string, unknown>; error?: string }> {
         if (this.isRunning) {
             console.log('⚠️  Sync already in progress, skipping...');
             return {
@@ -1058,18 +1062,18 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
                     organizationsProcessed: configs.length,
                 }
             };
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error('❌ CRITICAL ERROR in syncLeads:', error);
 
             this.emitUpdate('housing-sync-error', {
-                error: error.message,
+                error: (error as Error).message,
                 timestamp: new Date().toISOString(),
             });
 
             return {
                 success: false,
                 stats: {},
-                error: error.message || 'Unknown error'
+                error: String((error as { message?: string })?.message || 'Unknown error')
             };
         } finally {
             this.isRunning = false;
@@ -1079,7 +1083,7 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
     /**
      * Get current service status
      */
-    getStatus(): any {
+    getStatus(): Record<string, unknown> {
         return {
             isRunning: this.isRunning,
             lastSyncTime: this.lastSyncTime?.toISOString() || null,

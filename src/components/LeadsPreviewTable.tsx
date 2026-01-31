@@ -1,15 +1,6 @@
 import React, { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 
-interface Lead {
-  'Full Name': string
-  Company: string
-  EMail: string
-  Phone: string
-  Priority: string
-  [key: string]: unknown
-}
-
 // Duplicate lead types
 type DuplicateLeadInfo = {
   id: string
@@ -115,7 +106,7 @@ function DuplicateLeadError({
 }
 
 interface LeadsPreviewTableProps {
-  data: Lead[]
+  data: Record<string, unknown>[]
   maxRows?: number
   duplicateErrors?: Map<number, RowDuplicateInfo>
   validationErrors?: Map<number, RowValidationInfo>

@@ -2,7 +2,7 @@ import { useState, useEffect } from 'react'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
 import type { CrmUserProfile } from '../../types/user'
 import type { Database } from '../../../supabase/types/database.types'
-import { formatDate, formatDatePreserveInput } from '../../utils/dateFormat'
+import { formatDatePreserveInput } from '../../utils/dateFormat'
 import { QuotationService } from '../../services/quotationService'
 import { SaleService } from '../../services/saleService'
 
@@ -57,15 +57,7 @@ interface LeadUnitHoldCardProps {
   onRequestRelease: (unit: LeadUnitSummary) => void
 }
 
-const STATUS_BADGE_MAP: Record<
-  UnitReleaseRequestWithRelations['status'],
-  { text: string; classes: string }
-> = {
-  requested: { text: 'Pending', classes: 'bg-warning-light text-warning font-semibold' },
-  approved: { text: 'Approved', classes: 'bg-success-light text-success font-semibold' },
-  rejected: { text: 'Rejected', classes: 'bg-error-light text-error font-semibold' },
-  cancelled: { text: 'Cancelled', classes: 'bg-neutral-100 text-neutral-600 font-semibold' }
-}
+
 
 export default function LeadUnitHoldCard({
   lead,
@@ -83,14 +75,12 @@ export default function LeadUnitHoldCard({
   const [saleData, setSaleData] = useState<{
     unitSoldPrices: Map<string, number> // Map<plotId, soldPrice>
   }>({ unitSoldPrices: new Map() })
-  const [loadingQuotation, setLoadingQuotation] = useState(false)
-  const [loadingSale, setLoadingSale] = useState(false)
 
   useEffect(() => {
     const loadQuotationData = async () => {
       if (!hasInventoryFeature || !lead.id) return
 
-      setLoadingQuotation(true)
+      if (!hasInventoryFeature || !lead.id) return
       try {
         const latestQuotation = await QuotationService.getLatestQuotation(lead.id)
         if (latestQuotation && latestQuotation.items) {
@@ -113,7 +103,7 @@ export default function LeadUnitHoldCard({
         console.error('Error loading quotation data:', error)
         setQuotationData({ unitPrices: new Map(), expiryDate: null })
       } finally {
-        setLoadingQuotation(false)
+        // setLoadingQuotation(false)
       }
     }
 
@@ -124,7 +114,7 @@ export default function LeadUnitHoldCard({
     const loadSaleData = async () => {
       if (!hasInventoryFeature || !lead.id) return
 
-      setLoadingSale(true)
+      if (!hasInventoryFeature || !lead.id) return
       try {
         const leadSale = await SaleService.getLeadSale(lead.id)
         if (leadSale && leadSale.items) {
@@ -146,7 +136,7 @@ export default function LeadUnitHoldCard({
         console.error('Error loading sale data:', error)
         setSaleData({ unitSoldPrices: new Map() })
       } finally {
-        setLoadingSale(false)
+        // setLoadingSale(false)
       }
     }
 
@@ -225,7 +215,6 @@ export default function LeadUnitHoldCard({
     const quotationPrice = quotationData.unitPrices.get(unit.id)
     const quotationExpiry = quotationData.expiryDate
     const isHolder = checkIsHolder(unit, profile?.name, lead.id)
-    const isStrongHold = unit.status === 'strong_hold'
     const isExpired = quotationExpiry ? new Date(quotationExpiry) < new Date() : false
 
     // For "Strong Hold", only the agent who did the hold (otp_verified) should see the button
@@ -275,7 +264,7 @@ export default function LeadUnitHoldCard({
                   }
                 }
                 // else legacy string - keep as is
-              } catch (e) {
+              } catch (_e) {
                 // parsing failed, keep defaults
               }
             }

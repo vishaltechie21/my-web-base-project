@@ -29,6 +29,21 @@ export interface TeamPerformanceMetrics {
   topPerformer: string
 }
 
+export interface ManagerTeamMember extends CrmUserProfile {
+  performance: AgentPerformanceMetrics
+}
+
+export interface AgentPerformanceMetrics {
+  totalLeads: number
+  activeLeads: number
+  convertedLeads: number
+  conversionRate: string
+  averageResponseTime?: number
+  lastActivityDate?: string
+  qualifiedLeads?: number
+  recentActivity?: number
+}
+
 export class ManagerService {
   private user: CrmUserProfile | null
 
@@ -181,28 +196,10 @@ export class ManagerService {
   /**
    * Get team members (agents) under this manager with detailed performance data
    */
-  async getTeamMembers(): Promise<any[]> {
+  async getTeamMembers(): Promise<ManagerTeamMember[]> {
     if (!this.user || this.user.role !== 'manager') {
       throw new Error('Unauthorized: Manager role required')
     }
-
-    console.log('Fetching team members for manager:', this.user.id, 'role:', this.user.role)
-
-    // First, let's check ALL users to see what's in the database
-    const { data: allUsersInDb, error: allUsersDbError } = await supabase
-      .from('users')
-      .select('id, name, role, parent_id')
-      .order('name')
-
-    console.log('ALL users in database:', { allUsersInDb, allUsersDbError })
-
-    // First, let's check if there are any users with this manager as parent
-    const { data: allUsers, error: allUsersError } = await supabase
-      .from('users')
-      .select('id, name, role, parent_id')
-      .eq('parent_id', this.user.id)
-
-    console.log('All users with this manager as parent:', { allUsers, allUsersError })
 
     const { data: agents, error } = await supabase
       .from('users')
@@ -213,8 +210,6 @@ export class ManagerService {
       .eq('parent_id', this.user.id)
       .eq('role', 'agent')
       .order('name')
-
-    console.log('Team members query result:', { agents, error, managerId: this.user.id })
 
     if (error) {
       console.error('Error fetching team members:', error)
@@ -228,7 +223,7 @@ export class ManagerService {
         return {
           ...agent,
           performance
-        }
+        } as ManagerTeamMember
       })
     )
 
@@ -238,7 +233,7 @@ export class ManagerService {
   /**
    * Get detailed performance metrics for a specific agent
    */
-  async getAgentPerformance(agentId: string): Promise<any> {
+  async getAgentPerformance(agentId: string): Promise<AgentPerformanceMetrics> {
     if (!this.user || this.user.role !== 'manager') {
       throw new Error('Unauthorized: Manager role required')
     }
@@ -266,8 +261,10 @@ export class ManagerService {
       console.error('Error fetching agent leads:', leadsError)
       return {
         totalLeads: 0,
+        activeLeads: 0,
+        convertedLeads: 0,
+        conversionRate: '0',
         qualifiedLeads: 0,
-        conversionRate: 0,
         recentActivity: 0,
         averageResponseTime: 0
       }
@@ -275,7 +272,7 @@ export class ManagerService {
 
     const totalLeads = leads?.length || 0
     const qualifiedLeads = leads?.filter(lead => lead.status === 'Qualified').length || 0
-    const conversionRate = totalLeads > 0 ? (qualifiedLeads / totalLeads) * 100 : 0
+    const conversionRate = totalLeads > 0 ? ((qualifiedLeads / totalLeads) * 100).toFixed(1) : '0'
 
     // Calculate recent activity (leads worked on in last 7 days)
     const sevenDaysAgo = new Date()
@@ -289,8 +286,10 @@ export class ManagerService {
 
     return {
       totalLeads,
-      qualifiedLeads,
+      activeLeads: leads?.filter(lead => lead.status !== 'Closed').length || 0,
+      convertedLeads: qualifiedLeads,
       conversionRate,
+      qualifiedLeads,
       recentActivity,
       averageResponseTime
     }

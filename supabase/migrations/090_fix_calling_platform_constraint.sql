@@ -8,8 +8,8 @@ BEGIN
   IF NOT EXISTS (
     SELECT 1 FROM information_schema.columns 
     WHERE table_schema = 'public' 
-      AND table_name = 'organization_tata_tele_config' 
-      AND column_name = 'calling_platform'
+    AND table_name = 'organization_tata_tele_config' 
+    AND column_name = 'calling_platform'
   ) THEN
     RAISE EXCEPTION 'calling_platform column does not exist. Please run migration 040_add_callerdesk_support.sql first.';
   END IF;
@@ -32,4 +32,16 @@ BEGIN
     ADD CONSTRAINT organization_tata_tele_config_org_platform_key 
     UNIQUE (organization_id, calling_platform);
   END IF;
+
+  -- 4. Add the callerdesk_token column to the users table
+  IF NOT EXISTS (
+    SELECT 1 FROM information_schema.columns 
+    WHERE table_schema = 'public' 
+    AND table_name = 'users' 
+    AND column_name = 'callerdesk_token'
+  ) THEN
+    ALTER TABLE public.users 
+    ADD COLUMN callerdesk_token text;
+  END IF;
+
 END $$;

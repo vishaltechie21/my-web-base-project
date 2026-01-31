@@ -54,7 +54,7 @@ export default function CreateHr() {
     denyText: 'Discard Changes',
     cancelText: 'Cancel',
     icon: 'warning',
-    onConfirm: async (to, options) => {
+    onConfirm: async () => {
       // Trigger form submission
       const formElement = document.querySelector('form') as HTMLFormElement | null
       if (formElement) {

@@ -3,6 +3,9 @@ import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { HrmsDashboardService, type AgentDashboardData } from '../../../services/hrmsDashboardService'
 import Loader from '../../../components/Loader'
+import { useProfile } from '../../../hooks/useProfile'
+import NoticeBoard from '../../../components/hrms/NoticeBoard'
+import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
 
 function SectionWrapper({ title, icon, children }: { title: string; icon: string; children: ReactNode }) {
   return (
@@ -18,6 +21,7 @@ function SectionWrapper({ title, icon, children }: { title: string; icon: string
 
 export default function AgentDashboard() {
   const navigate = useNavigate()
+  const { data: profile } = useProfile()
   const [data, setData] = useState<AgentDashboardData | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
@@ -84,9 +88,21 @@ export default function AgentDashboard() {
         </div>
       </div>
 
+
+      {profile && <NoticeBoard profile={profile} />}
+
+      <div className="grid grid-cols-1 gap-6 mb-8">
+        {profile && (
+          <UpcomingBirthdaysWidget
+            days={30}
+            organizationId={profile.organization_id || profile.id}
+          />
+        )}
+      </div>
+
       <SectionWrapper title="My Attendance Today" icon="fas fa-calendar-check">
         {data.attendanceToday ? (
-          <div 
+          <div
             className="grid grid-cols-1 md:grid-cols-3 gap-6 cursor-pointer"
             onClick={() => navigate('/hrms/attendance')}
             role="button"
@@ -132,7 +148,7 @@ export default function AgentDashboard() {
 
       <SectionWrapper title="My Leave Balance Summary" icon="fas fa-umbrella-beach">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 mb-6">
-          <div 
+          <div
             className="bg-white p-4 rounded-lg border cursor-pointer hover:shadow-md transition-shadow"
             onClick={() => navigate('/hrms/leaves')}
             role="button"
@@ -147,7 +163,7 @@ export default function AgentDashboard() {
             <p className="text-sm text-neutral-500 mb-1">Available Days</p>
             <p className="text-3xl font-bold text-success">{leaveSummary.totalAvailable.toFixed(1)}</p>
           </div>
-          <div 
+          <div
             className="bg-white p-4 rounded-lg border cursor-pointer hover:shadow-md transition-shadow"
             onClick={() => navigate('/hrms/leaves')}
             role="button"
@@ -162,7 +178,7 @@ export default function AgentDashboard() {
             <p className="text-sm text-neutral-500 mb-1">Used Days</p>
             <p className="text-3xl font-bold text-primary">{leaveSummary.totalUsed.toFixed(1)}</p>
           </div>
-          <div 
+          <div
             className="bg-white p-4 rounded-lg border cursor-pointer hover:shadow-md transition-shadow"
             onClick={() => navigate('/hrms/leaves')}
             role="button"
@@ -183,8 +199,8 @@ export default function AgentDashboard() {
             <p className="text-neutral-600 text-center">No leave balances available.</p>
           )}
           {data.leaveBalances.map((balance) => (
-            <div 
-              key={balance.id} 
+            <div
+              key={balance.id}
               className="bg-white p-4 rounded-lg border flex flex-col sm:flex-row sm:items-center cursor-pointer hover:shadow-md transition-shadow"
               onClick={() => navigate('/hrms/leaves')}
               role="button"
@@ -221,8 +237,8 @@ export default function AgentDashboard() {
         ) : (
           <div className="divide-y divide-neutral-200">
             {data.pendingLeaveRequests.map((request) => (
-              <div 
-                key={request.id} 
+              <div
+                key={request.id}
                 className="py-4 flex flex-col sm:flex-row sm:items-center sm:justify-between cursor-pointer hover:bg-neutral-50 transition-colors rounded-lg px-2"
                 onClick={() => navigate('/hrms/leaves')}
                 role="button"
@@ -277,8 +293,8 @@ export default function AgentDashboard() {
         ) : (
           <div className="grid grid-cols-1 gap-4">
             {data.documents.map((doc) => (
-              <div 
-                key={doc.id} 
+              <div
+                key={doc.id}
                 className="bg-white p-4 rounded-lg border flex items-center justify-between cursor-pointer hover:shadow-md transition-shadow"
                 onClick={() => navigate('/hrms/ManageDocuments')}
                 role="button"
@@ -317,8 +333,8 @@ export default function AgentDashboard() {
         ) : (
           <div className="grid grid-cols-1 gap-4">
             {data.tasks.map((task) => (
-              <div 
-                key={task.id} 
+              <div
+                key={task.id}
                 className="bg-white p-4 rounded-lg border flex flex-col sm:flex-row sm:items-center cursor-pointer hover:shadow-md transition-shadow"
                 onClick={() => navigate('/hrms/tasks')}
                 role="button"
@@ -331,8 +347,8 @@ export default function AgentDashboard() {
                 }}
               >
                 <div className="flex-1 min-w-0">
-                  <p 
-                    className="font-semibold text-neutral-900 truncate cursor-help" 
+                  <p
+                    className="font-semibold text-neutral-900 truncate cursor-help"
                     title={task.title}
                     style={{
                       maxWidth: '100%',

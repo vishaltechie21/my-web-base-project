@@ -22,31 +22,26 @@ export default function CallingPlatforms() {
 
   // Load Calling Platform configurations
   useEffect(() => {
-    if (user?.id) {
-      loadConfigurations();
-    }
-  }, [user?.id]);
+    const loadConfigurations = async () => {
+      try {
+        // Load Tata Tele Config
+        const { data: tataData, error: tataError } = await supabase
+          .from('organization_tata_tele_config')
+          .select('*')
+          .eq('organization_id', user?.id)
+          .eq('calling_platform', 'tata_tele')
+          .maybeSingle();
 
-  const loadConfigurations = async () => {
-    try {
-      // Load Tata Tele Config
-      const { data: tataData, error: tataError } = await supabase
-        .from('organization_tata_tele_config')
-        .select('*')
-        .eq('organization_id', user?.id)
-        .eq('calling_platform', 'tata_tele')
-        .maybeSingle();
+        if (tataError && tataError.code !== 'PGRST116') throw tataError;
+        setTataTeleConfig(tataData || null);
 
-      if (tataError && tataError.code !== 'PGRST116') throw tataError;
-      setTataTeleConfig(tataData || null);
-
-      // Load Caller Desk Config
-      const { data: callerData, error: callerError } = await supabase
-        .from('organization_tata_tele_config')
-        .select('*')
-        .eq('organization_id', user?.id)
-        .eq('calling_platform', 'callerdesk')
-        .maybeSingle();
+        // Load Caller Desk Config
+        const { data: callerData, error: callerError } = await supabase
+          .from('organization_tata_tele_config')
+          .select('*')
+          .eq('organization_id', user?.id)
+          .eq('calling_platform', 'callerdesk')
+          .maybeSingle();
 
         if (callerError && callerError.code !== 'PGRST116') {
              // Ignore table not found error for caller desk as it might be a new migration
@@ -54,15 +49,20 @@ export default function CallingPlatforms() {
                  console.error('Error loading CallerDesk config:', callerError);
              }
         }
-      setCallerDeskConfig(callerData || null);
+        setCallerDeskConfig(callerData || null);
 
-    } catch (err) {
-      console.error('Error loading configurations:', err);
-      setError(err instanceof Error ? err.message : 'Failed to load configurations');
-    } finally {
-      setLoading(false);
+      } catch (err) {
+        console.error('Error loading configurations:', err);
+        setError(err instanceof Error ? err.message : 'Failed to load configurations');
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    if (user?.id) {
+      loadConfigurations();
     }
-  };
+  }, [user?.id]);
 
   const handleTataTeleConfig = () => {
     navigate('/integrations/tata-tele');

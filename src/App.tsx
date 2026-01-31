@@ -111,12 +111,15 @@ import CreateHr from './pages/organizations/hr/CreateHr'
 import AssignHr from './pages/organizations/hr/AssignHr'
 import HrEmployees from './pages/hr/HrEmployees'
 import HrLeaves from './pages/hr/HrLeaves'
-import HrAttendance from './pages/hr/HrAttendance'
+import ManageNotices from './pages/hr/ManageNotices'
 import ManualAttendance from './pages/hrms/ManualAttendance'
 import LeavePolicy from './pages/hrms/leaves/LeavePolicy'
 import LeaveApprovals from './pages/hrms/leaves/LeaveApprovals'
 import LeaveApply from './pages/hrms/leaves/LeaveApply'
 import LeaveBalance from './pages/hrms/leaves/LeaveBalance'
+import FeedbackList from './pages/feedback/FeedbackList'
+import CreateFeedback from './pages/feedback/CreateFeedback'
+import FeedbackDetail from './pages/feedback/FeedbackDetail'
 import { useProfile } from './hooks/useProfile'
 import { RoleBasedRedirect } from './components/layout/RoleBasedRedirect'
 
@@ -736,7 +739,7 @@ export default function App() {
                         } />
                         <Route path="/hrms/onboarding/checklists" element={
                           <FeatureGuard feature="hrms">
-                            <RoleGuard allowedRoles={['administrator', 'organization']}>
+                            <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
                               <OnboardingChecklists />
                             </RoleGuard>
                           </FeatureGuard>
@@ -764,7 +767,7 @@ export default function App() {
                         } />
                         <Route path="/hrms/offboarding/checklists" element={
                           <FeatureGuard feature="hrms">
-                            <RoleGuard allowedRoles={['administrator', 'organization']}>
+                            <RoleGuard allowedRoles={['administrator', 'organization', 'hr']}>
                               <OffboardingChecklists />
                             </RoleGuard>
                           </FeatureGuard>
@@ -835,10 +838,22 @@ export default function App() {
                         <Route path="/hr/attendance" element={
                           <FeatureGuard feature="hrms">
                             <RoleGuard allowedRoles={['hr']}>
-                              <HrAttendance />
+                              <Attendance />
                             </RoleGuard>
                           </FeatureGuard>
                         } />
+                        <Route path="/hr/notices" element={
+                          <FeatureGuard feature="hrms">
+                            <RoleGuard allowedRoles={['hr', 'organization', 'administrator']}>
+                              <ManageNotices />
+                            </RoleGuard>
+                          </FeatureGuard>
+                        } />
+
+                        {/* Feedback Routes */}
+                        <Route path="/feedback" element={<FeedbackList />} />
+                        <Route path="/feedback/create" element={<CreateFeedback />} />
+                        <Route path="/feedback/:id" element={<FeedbackDetail />} />
 
                         {/* Role-based routes - Agent */}
                         <Route path="/agent/dashboard" element={

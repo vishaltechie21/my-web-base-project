@@ -1,6 +1,6 @@
 import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../supabase/lib/supabase'
-import type { ProjectWithPlots, Plot } from '../types/project'
+import type { ProjectWithPlots } from '../types/project'
 import type { CrmUserProfile } from '../types/user'
 import { ProjectService } from '../services/projectService'
 import type { QuotationHoldMetadata, QuotationHoldInfo } from '../constants/inventory'

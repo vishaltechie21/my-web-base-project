@@ -105,20 +105,7 @@ export default function OrganizationTokens() {
     }
   };
 
-  const regenerateToken = async (organizationId: string, organizationName: string) => {
-    const result = await Swal.fire({
-      title: 'Regenerate Token?',
-      text: 'This will invalidate the current token and generate a new one.',
-      icon: 'warning',
-      showCancelButton: true,
-      confirmButtonText: 'Yes, regenerate',
-      cancelButtonText: 'Cancel'
-    });
 
-    if (result.isConfirmed) {
-      await generateToken(organizationId, organizationName);
-    }
-  };
 
   const copyIntegrationDetails = (organization: OrganizationToken) => {
     const integrationUrl = `https://your-crm-backend.com/api/webhooks/leads/${organization.organization_token}`;
@@ -255,14 +242,17 @@ Example Integration:
                               <i className="fas fa-copy mr-1"></i>
                               Copy
                             </button>
-                            <button
+
+                            {/* <button
                               onClick={() => regenerateToken(org.id, org.name)}
+                            <button
+                              onClick={() => generateToken(org.id, org.name)}
                               className="bg-warning text-white px-3 py-1 rounded text-xs hover:bg-warning-dark transition-colors cursor-pointer"
                               title="Regenerate Token"
                             >
                               <i className="fas fa-sync mr-1"></i>
                               Regenerate
-                            </button>
+                            </button> */}
                           </>
                         ) : (
                           <button

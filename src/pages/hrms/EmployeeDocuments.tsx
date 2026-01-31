@@ -6,27 +6,9 @@ import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../com
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '../../types/hrms'
-import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
 import { validateInputLength, sanitizeTitleInput, validateTitleInput, MAX_TITLE_LENGTH } from '../../utils/inputSanitizers'
 import { format, parseISO } from 'date-fns'
-
-// Import useDebounce hook
-function useDebounce<T>(value: T, delay: number): T {
-  const [debouncedValue, setDebouncedValue] = useState<T>(value)
-
-  useEffect(() => {
-    const handler = setTimeout(() => {
-      setDebouncedValue(value)
-    }, delay)
-
-    return () => {
-      clearTimeout(handler)
-    }
-  }, [value, delay])
-
-  return debouncedValue
-}
 
 export default function EmployeeDocuments() {
   const { data: profile } = useProfile()
@@ -47,7 +29,6 @@ export default function EmployeeDocuments() {
 
   // Filter state
   const [showFilters, setShowFilters] = useState(false)
-  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
   const [isFilterHovered, setIsFilterHovered] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
 
@@ -379,7 +360,7 @@ export default function EmployeeDocuments() {
       {/* Filter Sidebar */}
       {showFilters && (
         <div
-          className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
+          className={`${!isFilterHovered ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
           onMouseEnter={() => setIsFilterHovered(true)}
           onMouseLeave={() => setIsFilterHovered(false)}
         >
@@ -391,7 +372,7 @@ export default function EmployeeDocuments() {
             onApplyFilters={handleApplyFilters}
             onClearFilters={handleClearFilters}
             activeFilterCount={activeFilterCount}
-            isCollapsed={isFilterCollapsed && !isFilterHovered}
+            isCollapsed={!isFilterHovered}
             onClose={() => setShowFilters(false)}
           />
         </div>
@@ -621,7 +602,7 @@ export default function EmployeeDocuments() {
                   className="flex transition-transform duration-300 ease-in-out"
                   style={{ transform: `translateX(-${currentIndex * 100}%)` }}
                 >
-                  {filteredDocuments.map((doc, index) => {
+                  {filteredDocuments.map((doc) => {
                     const isExpiringSoon = doc.expiry_date && new Date(doc.expiry_date) <= new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) && new Date(doc.expiry_date) > new Date()
                     const isExpired = doc.expiry_date && new Date(doc.expiry_date) < new Date()
 

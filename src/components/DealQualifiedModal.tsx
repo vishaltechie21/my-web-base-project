@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useCallback } from 'react'
 import { supabase } from '../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
@@ -29,13 +29,47 @@ export default function DealQualifiedModal({
   const [loadingProjects, setLoadingProjects] = useState(false)
   const [initialProjectId, setInitialProjectId] = useState<string>('')
 
+  const loadProjects = useCallback(async () => {
+    if (!profile) return
+
+    setLoadingProjects(true)
+    try {
+      const fetchedProjects = await ProjectService.getProjects(profile)
+      setProjects(fetchedProjects)
+
+      if (fetchedProjects.length === 1) {
+        setSelectedProjectId(fetchedProjects[0].id)
+      } else if (currentProjectName) {
+        const project = fetchedProjects.find(p => p.name === currentProjectName)
+        if (project) {
+          setSelectedProjectId(project.id)
+        }
+      }
+    } catch (error) {
+      console.error('Error loading projects:', error)
+      await Swal.fire({
+        title: 'Error',
+        text: error instanceof Error ? error.message : 'Failed to load projects',
+        icon: 'error',
+        didOpen: () => {
+          const container = document.querySelector('.swal2-container') as HTMLElement
+          if (container) {
+            container.style.zIndex = '10000'
+          }
+        }
+      })
+    } finally {
+      setLoadingProjects(false)
+    }
+  }, [profile, currentProjectName])
+
   useEffect(() => {
     if (isOpen && profile) {
       void loadProjects()
     } else {
       setSelectedProjectId('')
     }
-  }, [isOpen, profile])
+  }, [isOpen, profile, loadProjects])
 
   useEffect(() => {
     if (isOpen && currentProjectName && projects.length > 0) {
@@ -85,40 +119,6 @@ export default function DealQualifiedModal({
   // Check if project has changed
   const hasValuesChanged = selectedProjectId !== initialProjectId
 
-  const loadProjects = async () => {
-    if (!profile) return
-    
-    setLoadingProjects(true)
-    try {
-      const fetchedProjects = await ProjectService.getProjects(profile)
-      setProjects(fetchedProjects)
-
-      if (fetchedProjects.length === 1) {
-        setSelectedProjectId(fetchedProjects[0].id)
-      } else if (currentProjectName) {
-        const project = fetchedProjects.find(p => p.name === currentProjectName)
-        if (project) {
-          setSelectedProjectId(project.id)
-        }
-      }
-    } catch (error) {
-      console.error('Error loading projects:', error)
-      await Swal.fire({
-        title: 'Error',
-        text: error instanceof Error ? error.message : 'Failed to load projects',
-        icon: 'error',
-        didOpen: () => {
-          const container = document.querySelector('.swal2-container') as HTMLElement
-          if (container) {
-            container.style.zIndex = '10000'
-          }
-        }
-      })
-    } finally {
-      setLoadingProjects(false)
-    }
-  }
-
   const handleSave = async () => {
     if (!selectedProjectId) {
       await Swal.fire({
@@ -146,7 +146,7 @@ export default function DealQualifiedModal({
 
       const oldStage = currentLead?.deal_stage || 'Not Set'
       const oldProject = currentLead?.project_interested || null
-      
+
       const selectedProject = projects.find(p => p.id === selectedProjectId)
       if (!selectedProject) {
         throw new Error('Selected project not found')

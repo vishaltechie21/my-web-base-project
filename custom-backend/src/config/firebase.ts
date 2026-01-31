@@ -1,4 +1,5 @@
 import admin from 'firebase-admin';
+import type { messaging } from 'firebase-admin';
 
 // Firebase Admin configuration - using environment variables with VITE_ fallbacks
 const serviceAccount = {
@@ -87,7 +88,7 @@ export async function sendFCMNotification(
     
     const failedTokens: string[] = [];
 
-    response.responses.forEach((resp: any, idx: number) => {
+    (response.responses as messaging.SendResponse[]).forEach((resp, idx: number) => {
       if (!resp.success && tokens[idx]) {
         const token = tokens[idx]!;
         failedTokens.push(token);

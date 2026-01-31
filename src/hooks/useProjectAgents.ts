@@ -26,7 +26,13 @@ export const useProjectAgents = (
       setLoadingAgents(true)
       // Load available agents
       const agents = await RuleManagementService.getAvailableAgents(profile.organization_id)
-      setAvailableAgents(agents)
+      // Filter to ensure only agents (not other roles)
+      const agentOnlyList = agents.filter(a => a.role === 'agent').map(a => ({
+        ...a,
+        role: 'agent' as const,
+        parent_id: a.parent_id ?? undefined
+      }));
+      setAvailableAgents(agentOnlyList)
 
       // Load assigned agents for this project
       const projectAgents = await ProjectAgentService.getProjectAgents(projectId)

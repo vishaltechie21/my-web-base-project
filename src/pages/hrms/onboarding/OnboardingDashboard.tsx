@@ -5,8 +5,7 @@ import { useHRMSOrganization } from '../../../hooks/useHRMSOrganization'
 import { OnboardingManagementService } from '../../../services/onboardingManagementService'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../../components/filters/ActiveFiltersIndicator'
-import type { OnboardingDashboardStats, OnboardingListItem, OnboardingStatus } from '../../../types/hrms'
-import type { CrmUserProfile } from '../../../types/user'
+import type { OnboardingDashboardStats, OnboardingListItem, OnboardingStatus, ChecklistItem } from '../../../types/hrms'
 import Loader from '../../../components/Loader'
 
 export default function OnboardingDashboard() {
@@ -33,12 +32,11 @@ export default function OnboardingDashboard() {
 
   // Filter state
   const [showFilters, setShowFilters] = useState(false)
-  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
+  const [isFilterCollapsed] = useState(false)
   const [isFilterHovered, setIsFilterHovered] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
 
   // Boarding type dropdown state - detect from current route
-  const [showBoardingDropdown, setShowBoardingDropdown] = useState(false)
   const [boardingType, setBoardingType] = useState<'onboarding' | 'offboarding'>(() => {
     return location.pathname.includes('/offboarding') ? 'offboarding' : 'onboarding'
   })
@@ -53,19 +51,7 @@ export default function OnboardingDashboard() {
   }, [location.pathname])
 
   // Role check - allow administrators, organizations, HR, and managers
-  if (profile && !['administrator', 'organization', 'hr', 'manager'].includes(profile.role)) {
-    return (
-      <div className="mx-auto w-full max-w-7xl p-6">
-        <div className="text-center py-12">
-          <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
-            <i className="fas fa-ban text-error text-2xl"></i>
-          </div>
-          <h2 className="text-2xl font-bold text-neutral-900 mb-2">Access Denied</h2>
-          <p className="text-neutral-600">You do not have permission to access onboarding management.</p>
-        </div>
-      </div>
-    )
-  }
+  const hasAccess = profile && ['administrator', 'organization', 'hr', 'manager'].includes(profile.role)
 
   useEffect(() => {
     if (!profile) return
@@ -186,6 +172,20 @@ export default function OnboardingDashboard() {
       setCurrentPage(newPage)
       setIsPaginating(false)
     }, 150)
+  }
+
+  if (profile && !hasAccess) {
+    return (
+      <div className="mx-auto w-full max-w-7xl p-6">
+        <div className="text-center py-12">
+          <div className="w-16 h-16 bg-error/10 rounded-full flex items-center justify-center mx-auto mb-4">
+            <i className="fas fa-ban text-error text-2xl"></i>
+          </div>
+          <h2 className="text-2xl font-bold text-neutral-900 mb-2">Access Denied</h2>
+          <p className="text-neutral-600">You do not have permission to access onboarding management.</p>
+        </div>
+      </div>
+    )
   }
 
   if (loading) {
@@ -449,8 +449,8 @@ export default function OnboardingDashboard() {
                   </thead>
                   <tbody className="bg-white divide-y divide-neutral-200">
                     {paginatedOnboardings.map((onboarding) => {
-                      const checklistItems = (onboarding.checklist_template as any)?.items || []
-                      const completedItems = checklistItems.filter((item: any) => onboarding.progress[item.id]?.completed).length
+                      const checklistItems = onboarding.checklist_template?.items || []
+                      const completedItems = checklistItems.filter((item: ChecklistItem) => onboarding.progress[item.id]?.completed).length
                       const totalItems = checklistItems.length
                       const progressPercent = totalItems > 0 ? Math.round((completedItems / totalItems) * 100) : 0
 

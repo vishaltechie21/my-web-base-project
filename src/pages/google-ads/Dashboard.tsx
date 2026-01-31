@@ -43,11 +43,7 @@ export default function GoogleAdsDashboard() {
   // Calculate aggregate metrics
   const totalImpressions = campaigns.reduce((sum, c) => sum + (c.impressions || 0), 0);
   const totalClicks = campaigns.reduce((sum, c) => sum + (c.clicks || 0), 0);
-  const totalCostMicros = campaigns.reduce((sum, c) => sum + (c.costMicros || 0), 0);
-  const totalConversions = campaigns.reduce((sum, c) => sum + (c.conversions || 0), 0);
-  const totalConversionsValue = campaigns.reduce((sum, c) => sum + (c.conversionsValue || 0), 0);
   const avgCTR = totalImpressions > 0 ? totalClicks / totalImpressions : 0;
-  const avgCPC = totalClicks > 0 ? totalCostMicros / totalClicks : 0;
 
   // Campaign status breakdown
   const enabledCount = campaigns.filter(c => c.status === 'ENABLED').length;

@@ -101,8 +101,19 @@ export default function WebhookIntegrations() {
       console.log('📋 Using rules:', allRules?.length || 0);
       
       // Map assignment rules to forms using the assignment_rule column
-      const rulesMap = new Map(allRules.map((r: any) => [r.id, r.rule_name || r.name || 'Unnamed Rule']));
-      const formsWithRules = (formsRes.data || []).map((f: any) => {
+      interface Rule {
+        id: string;
+        rule_name?: string;
+        name?: string;
+      }
+      interface Form {
+        id: string;
+        form_id: string;
+        form_name: string;
+        assignment_rule?: string | null;
+      }
+      const rulesMap = new Map(allRules.map((r: Rule) => [r.id, r.rule_name || r.name || 'Unnamed Rule']));
+      const formsWithRules = (formsRes.data || []).map((f: Form) => {
         const ruleId = f.assignment_rule || null;
         return {
           id: f.id,
@@ -115,7 +126,7 @@ export default function WebhookIntegrations() {
       
       setForms(formsWithRules);
       // Map rules - handle both RuleManagementService format and direct DB format
-      const mappedRules = (allRules || []).map((r: any) => ({ 
+      const mappedRules = (allRules || []).map((r: Rule) => ({ 
         id: r.id, 
         rule_name: r.rule_name || r.name || 'Unnamed Rule'
       }));

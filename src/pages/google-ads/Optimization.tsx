@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import Swal from 'sweetalert2';
 import { useProfile } from '../../hooks/useProfile';
 import { useGoogleAdsAccount } from '../../hooks/useGoogleAdsData';
@@ -49,7 +49,7 @@ interface AccountAlert {
     severity: 'HIGH' | 'MEDIUM' | 'LOW';
     title: string;
     message: string;
-    metadata: any;
+    metadata: Record<string, unknown>;
 }
 
 export default function GoogleAdsOptimization() {
@@ -67,13 +67,7 @@ export default function GoogleAdsOptimization() {
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
 
-    useEffect(() => {
-        if (account?.id) {
-            fetchDataForTab();
-        }
-    }, [account?.id, activeTab]);
-
-    const fetchDataForTab = async () => {
+    const fetchDataForTab = useCallback(async () => {
         if (!account?.id) return;
 
         setLoading(true);
@@ -81,16 +75,16 @@ export default function GoogleAdsOptimization() {
         try {
             if (activeTab === 'negative') {
                 const data = await GoogleAdsManagementService.getNegativeKeywordSuggestions(account.id);
-                setSuggestions(data);
+                setSuggestions(data as unknown as NegativeKeywordSuggestion[]);
             } else if (activeTab === 'audience') {
                 const data = await GoogleAdsManagementService.getAudienceInsights(account.id);
-                setAudienceData(data);
+                setAudienceData(data as unknown as { gender: AudienceInsight[], age: AudienceInsight[] });
             } else if (activeTab === 'location') {
                 const data = await GoogleAdsManagementService.getLocationInsights(account.id);
-                setLocationData(data);
+                setLocationData(data as unknown as LocationInsight[]);
             } else if (activeTab === 'alerts') {
                 const data = await GoogleAdsManagementService.getAccountAlerts(account.id);
-                setAlerts(data);
+                setAlerts(data as unknown as AccountAlert[]);
             }
         } catch (err) {
             console.error('Error fetching optimization data:', err);
@@ -98,7 +92,13 @@ export default function GoogleAdsOptimization() {
         } finally {
             setLoading(false);
         }
-    };
+    }, [account?.id, activeTab]);
+
+    useEffect(() => {
+        if (account?.id) {
+            void fetchDataForTab();
+        }
+    }, [account?.id, activeTab, fetchDataForTab]);
 
     const handleApplyNegative = async (suggestion: NegativeKeywordSuggestion) => {
         const result = await Swal.fire({

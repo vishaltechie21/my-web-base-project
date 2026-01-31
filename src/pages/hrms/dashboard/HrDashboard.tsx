@@ -8,6 +8,7 @@ import { supabase } from '../../../../supabase/lib/supabase'
 import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
 import EmployeePerformanceWidget from '../../../components/hrms/EmployeePerformanceWidget'
 import AttendanceSummaryWidget from '../../../components/hrms/AttendanceSummaryWidget'
+import NoticeBoard from '../../../components/hrms/NoticeBoard'
 
 export default function HrDashboard() {
   const navigate = useNavigate()
@@ -41,7 +42,7 @@ export default function HrDashboard() {
       if (loadedProfileIdRef.current === undefined) {
         setLoading(true)
       }
-      
+
       try {
         // Load assigned employee IDs for HR
         if (profile?.id && profile.role === 'hr') {
@@ -80,7 +81,7 @@ export default function HrDashboard() {
     return () => {
       isMounted = false
     }
-  }, [profile?.id, profileLoading])
+  }, [profile?.id, profileLoading, profile, stats])
 
   // Show loader only during initial load
   if ((loading || profileLoading) && !stats) {
@@ -109,6 +110,8 @@ export default function HrDashboard() {
         </div>
       </div>
 
+      {profile && <NoticeBoard profile={profile} />}
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
         <StatCard
           title="Assigned Employees"
@@ -124,10 +127,10 @@ export default function HrDashboard() {
           variant="success"
           onClick={() => navigate('/hrms/attendance')}
         />
-        <StatCard 
-          title="On Leave" 
-          value={stats.onLeave} 
-          icon="fas fa-calendar-minus" 
+        <StatCard
+          title="On Leave"
+          value={stats.onLeave}
+          icon="fas fa-calendar-minus"
           variant="warning"
           onClick={() => navigate('/hrms/leaves')}
         />
@@ -163,7 +166,10 @@ export default function HrDashboard() {
 
       {/* Widgets Section */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
-        <UpcomingBirthdaysWidget days={30} userIds={assignedEmployeeIds} />
+        <UpcomingBirthdaysWidget
+          days={30}
+          organizationId={profile?.organization_id || profile?.id}
+        />
         <EmployeePerformanceWidget userIds={assignedEmployeeIds} />
       </div>
 

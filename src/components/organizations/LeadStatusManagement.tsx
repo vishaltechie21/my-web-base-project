@@ -1,6 +1,5 @@
 import React, { useState, useEffect } from 'react'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
-import type { LeadStatusMetadata } from '../../services/organizationLeadStatusService'
 import type { CrmUserProfile } from '../../types/user'
 
 interface LeadStatusManagementProps {

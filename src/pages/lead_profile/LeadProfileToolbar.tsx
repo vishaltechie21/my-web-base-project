@@ -1,7 +1,7 @@
 import React from 'react'
 import type { Database } from '../../../supabase/types/database.types'
 import type { CrmUserProfile } from '../../types/user'
-import { useFeatures } from '../../components/layout/FeatureProvider'
+import { useFeatures } from '../../hooks/useFeatures'
 
 /**
  * Lead profile toolbar that groups task actions and the edit toggle.

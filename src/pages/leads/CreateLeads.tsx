@@ -8,8 +8,8 @@ import { createAutoTimelineEvent } from '../../utils/timelineUtils';
 import Swal from 'sweetalert2';
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt';
 import { useNavigationGuard } from '../../hooks/useNavigationGuard';
-import { useFormContext } from '../../components/layout/FormContext';
-import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validateTitleInput, validateCompanyInput, sanitizeTitleInput, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_COMPANY_LENGTH, MAX_ADDRESS_LENGTH, MAX_GENERAL_TEXT_LENGTH, MAX_PHONE_LENGTH, MAX_TITLE_LENGTH } from '../../utils/inputSanitizers';
+import { useFormContext } from '../../hooks/useFormContext';
+import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validateTitleInput, validateCompanyInput, sanitizeTitleInput, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MAX_COMPANY_LENGTH, MAX_ADDRESS_LENGTH, MAX_GENERAL_TEXT_LENGTH, MAX_TITLE_LENGTH } from '../../utils/inputSanitizers';
 
 type LeadFormState = {
   id: string;
@@ -134,7 +134,7 @@ function normalizePhone(phone: string | null | undefined): string | null {
   return normalized.replace(/\+/g, '') || null
 }
 
-function normalizeEmail(email: string | null | undefined): string | null {
+function _normalizeEmail(email: string | null | undefined): string | null {
   if (!email) return null
   return email.toLowerCase().trim() || null
 }
@@ -321,7 +321,7 @@ const LeadForm: React.FC = () => {
   const [phoneDuplicate, setPhoneDuplicate] = useState<DuplicateLeadInfo | null>(null);
   const [emailDuplicate, setEmailDuplicate] = useState<DuplicateLeadInfo | null>(null);
   const [checkingPhoneDuplicate, setCheckingPhoneDuplicate] = useState(false);
-  const [checkingEmailDuplicate, setCheckingEmailDuplicate] = useState(false);
+  const [checkingEmailDuplicate, _setCheckingEmailDuplicate] = useState(false);
   const pendingNavigationRef = useRef<{ to: To | number; options?: NavigateOptions } | null>(null);
   const phoneDebounceRef = useRef<NodeJS.Timeout | null>(null);
   const maxDateOfBirth = useMemo(() => new Date().toISOString().split('T')[0], []);

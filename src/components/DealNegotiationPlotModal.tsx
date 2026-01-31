@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Swal from 'sweetalert2'
 import { supabase } from '../../supabase/lib/supabase'
 import { useProfile } from '../hooks/useProfile'
@@ -82,7 +82,7 @@ export default function DealNegotiationPlotModal({
   onSuccess,
   leadId,
   leadName,
-  assignedUserName: _assignedUserName,
+  assignedUserName,
   currentPlotId
 }: DealNegotiationPlotModalProps) {
   const { data: profile } = useProfile()
@@ -112,10 +112,16 @@ export default function DealNegotiationPlotModal({
   const [showOtpModal, setShowOtpModal] = useState(false)
   const [isOtpVerifying, setIsOtpVerifying] = useState(false)
 
+  /** Guard to prevent overlapping project fetches when effect re-runs. */
+  const loadingProjectsRef = useRef(false)
+  const onSuccessRef = useRef(onSuccess)
+  onSuccessRef.current = onSuccess
+  const loadInitialValuesRef = useRef<() => Promise<void>>(() => Promise.resolve())
 
   // Reset modal state when closed
   useEffect(() => {
     if (!isOpen) {
+      loadingProjectsRef.current = false
       setSelectedProjectId('')
       setProjectDetails(null)
       setSelectedSectionId('')
@@ -250,27 +256,91 @@ export default function DealNegotiationPlotModal({
     void loadQuotationUnits()
   }, [isOpen, leadId])
 
-  // Load projects and check for quotation units when modal opens
+  // Load initial values when modal opens (defined here so loadProjects effect can depend on it)
+  const loadInitialValues = useCallback(async () => {
+    try {
+      // Get negotiation timeline event
+      const events = await timelineService.getLeadTimelineEvents(leadId)
+      const negotiationEvent = events.find(
+        (event) =>
+          event.title === 'Deal Moved to Negotiation' &&
+          event.metadata &&
+          typeof event.metadata === 'object' &&
+          'new_stage' in event.metadata &&
+          event.metadata.new_stage === 'Negotiation'
+      )
+
+      let initialProjectId = ''
+      let initialUnitIds = new Set<string>()
+      let initialHoldStatus: HoldStatus = 'hold'
+      let initialHoldByName = profile?.name || ''
+      let initialHoldExpiryDate = ''
+
+      if (negotiationEvent?.metadata && typeof negotiationEvent.metadata === 'object') {
+        const metadata = negotiationEvent.metadata as Record<string, unknown>
+
+        // Get unit IDs and project
+        const units = metadata.units as Array<{ id: string; project_id: string }> | undefined
+        if (units && units.length > 0) {
+          initialUnitIds = new Set(units.map(u => u.id))
+          if (units[0]?.project_id) {
+            initialProjectId = units[0].project_id
+          }
+        }
+
+        // Get hold status and details
+        initialHoldStatus = (metadata.hold_status as HoldStatus) || 'hold'
+        initialHoldByName = (metadata.hold_by as string) || profile?.name || ''
+        initialHoldExpiryDate = (metadata.hold_expiry_date as string) || ''
+      } else {
+        // Fallback to current lead data
+        const { data: currentLead } = await supabase
+          .from('leads')
+          .select('plot_id, primary_plot_id, plot_ids')
+          .eq('id', leadId)
+          .single()
+
+        if (currentLead) {
+          const normalizedIds = normalizeLeadPlotIds(currentLead)
+          initialUnitIds = new Set(normalizedIds)
+        }
+      }
+
+      setInitialValues({
+        projectId: initialProjectId,
+        unitIds: initialUnitIds,
+        holdStatus: initialHoldStatus,
+        holdByName: initialHoldByName,
+        holdExpiryDate: initialHoldExpiryDate
+      })
+    } catch (error) {
+      console.error('Error loading initial values:', error)
+      setInitialValues(null)
+    }
+  }, [leadId, profile])
+
+  loadInitialValuesRef.current = loadInitialValues
+
+  // Load projects and check for quotation units when modal opens (run only on open/lead/profile change to prevent fluctuation)
   useEffect(() => {
     const loadProjects = async () => {
       if (!isOpen || !profile) return
+      if (loadingProjectsRef.current) return
+      loadingProjectsRef.current = true
+      setLoadingProjects(true)
 
-      // Check for expired quotation when modal opens
       void QuotationExpiryService.checkAndProcessExpiredQuotation(leadId).then((wasProcessed: boolean) => {
-        if (wasProcessed) {
-          // Refresh lead data if expiry was processed
-          onSuccess()
-        }
+        if (wasProcessed) onSuccessRef.current()
       }).catch((error: unknown) => {
         console.error('Error checking quotation expiry:', error)
       })
 
-      setLoadingProjects(true)
       try {
         const fetchedProjects = await ProjectService.getProjects(profile)
         setProjects(fetchedProjects)
 
-        // Try to get units from Quotation modal (from timeline events)
+        let didSelectProject = false
+
         try {
           const events = await timelineService.getLeadTimelineEvents(leadId)
           const quotationEvent = events.find(
@@ -289,18 +359,14 @@ export default function DealNegotiationPlotModal({
             const primaryUnitId = metadata.primary_unit_id as string | undefined
             const expiryDate = metadata.expiry_date as string | undefined
 
-            // Set hold expiry date from quotation if available
             if (expiryDate) {
-              // Format expiry date to YYYY-MM-DD for date input
               const formattedExpiry = expiryDate.includes('T')
                 ? expiryDate.split('T')[0]
                 : expiryDate.split(' ')[0]
               setHoldExpiryDate(formattedExpiry)
             }
 
-            // If there are units from Quotation, pre-select project and unit
             if (selectedUnitIds && selectedUnitIds.length > 0 && primaryUnitId) {
-              // Try to find the project by getting unit details
               const { data: unitData } = await supabase
                 .from('plots')
                 .select('project_id')
@@ -311,21 +377,20 @@ export default function DealNegotiationPlotModal({
                 const project = fetchedProjects.find(p => p.id === unitData.project_id)
                 if (project) {
                   setSelectedProjectId(project.id)
+                  didSelectProject = true
                 }
               }
             }
           }
         } catch (timelineError) {
           console.error('Error loading quotation units:', timelineError)
-          // Don't block the modal if timeline check fails
         }
 
-        if (fetchedProjects.length === 1 && !selectedProjectId) {
+        if (fetchedProjects.length === 1 && !didSelectProject) {
           setSelectedProjectId(fetchedProjects[0].id)
         }
 
-        // Load initial values for comparison
-        await loadInitialValues(fetchedProjects)
+        await loadInitialValuesRef.current()
       } catch (error) {
         console.error('Error loading projects:', error)
         await Swal.fire({
@@ -334,6 +399,7 @@ export default function DealNegotiationPlotModal({
           icon: 'error'
         })
       } finally {
+        loadingProjectsRef.current = false
         setLoadingProjects(false)
       }
     }
@@ -341,12 +407,10 @@ export default function DealNegotiationPlotModal({
     void loadProjects()
   }, [isOpen, profile, leadId])
 
-  // Update holdByName when profile changes to always use logged-in user's name
+  // Update holdByName when profile or assigned user changes
   useEffect(() => {
-    if (profile?.name) {
-      setHoldByName(profile.name)
-    }
-  }, [profile?.name])
+    setHoldByName(assignedUserName || profile?.name || '')
+  }, [profile?.name, assignedUserName])
 
   // Load project details when a project is selected
   useEffect(() => {
@@ -444,69 +508,6 @@ export default function DealNegotiationPlotModal({
     void loadProjectDetails()
   }, [selectedProjectId, profile, currentPlotId, leadId])
 
-  // Load initial values when modal opens
-  const loadInitialValues = async (fetchedProjects: Project[]) => {
-    try {
-      // Get negotiation timeline event
-      const events = await timelineService.getLeadTimelineEvents(leadId)
-      const negotiationEvent = events.find(
-        (event) =>
-          event.title === 'Deal Moved to Negotiation' &&
-          event.metadata &&
-          typeof event.metadata === 'object' &&
-          'new_stage' in event.metadata &&
-          event.metadata.new_stage === 'Negotiation'
-      )
-
-      let initialProjectId = ''
-      let initialUnitIds = new Set<string>()
-      let initialHoldStatus: HoldStatus = 'hold'
-      let initialHoldByName = profile?.name || ''
-      let initialHoldExpiryDate = ''
-
-      if (negotiationEvent?.metadata && typeof negotiationEvent.metadata === 'object') {
-        const metadata = negotiationEvent.metadata as Record<string, unknown>
-
-        // Get unit IDs and project
-        const units = metadata.units as Array<{ id: string; project_id: string }> | undefined
-        if (units && units.length > 0) {
-          initialUnitIds = new Set(units.map(u => u.id))
-          if (units[0]?.project_id) {
-            initialProjectId = units[0].project_id
-          }
-        }
-
-        // Get hold status and details
-        initialHoldStatus = (metadata.hold_status as HoldStatus) || 'hold'
-        initialHoldByName = (metadata.hold_by as string) || profile?.name || ''
-        initialHoldExpiryDate = (metadata.hold_expiry_date as string) || ''
-      } else {
-        // Fallback to current lead data
-        const { data: currentLead } = await supabase
-          .from('leads')
-          .select('plot_id, primary_plot_id, plot_ids')
-          .eq('id', leadId)
-          .single()
-
-        if (currentLead) {
-          const normalizedIds = normalizeLeadPlotIds(currentLead)
-          initialUnitIds = new Set(normalizedIds)
-        }
-      }
-
-      setInitialValues({
-        projectId: initialProjectId,
-        unitIds: initialUnitIds,
-        holdStatus: initialHoldStatus,
-        holdByName: initialHoldByName,
-        holdExpiryDate: initialHoldExpiryDate
-      })
-    } catch (error) {
-      console.error('Error loading initial values:', error)
-      setInitialValues(null)
-    }
-  }
-
   const sectionOptions = useMemo(() => {
     if (!projectDetails?.blocks?.length) {
       return []
@@ -546,8 +547,11 @@ export default function DealNegotiationPlotModal({
       // Check if unit is linked to current lead (backward compatibility)
       const isLinkedToCurrentLead = currentLeadPlotIds.has(plot.id)
 
+      // Check if unit is linked to current user's other leads (allow viewing/selecting)
+      const isLinkedToUserLeads = unitsLinkedToUserLeads.has(plot.id)
+
       // Base visibility criteria
-      const shouldShow = wasQuoted || isSelected || isLinkedToCurrentLead || isRegularHold
+      const shouldShow = wasQuoted || isSelected || isLinkedToCurrentLead || isLinkedToUserLeads || isRegularHold
 
       // STRICT HIDE for Agents:
       // 1. Hide sold units unless already selected or linked to this lead
@@ -562,7 +566,7 @@ export default function DealNegotiationPlotModal({
 
       return matchesSection && matchesSearch && shouldShow
     })
-  }, [projectDetails, selectedSectionId, searchTerm, selectedUnitIds, quotationUnitIds, currentLeadPlotIds])
+  }, [projectDetails, profile, selectedSectionId, searchTerm, selectedUnitIds, quotationUnitIds, currentLeadPlotIds, unitsLinkedToUserLeads])
 
   const organizationId = getOrganizationId(profile)
 
@@ -667,10 +671,10 @@ export default function DealNegotiationPlotModal({
         } else {
           throw new Error(result.message || 'Failed to generate OTP')
         }
-      } catch (error: any) {
+      } catch (_error) {
         Swal.fire({
           title: 'Error',
-          text: error.message || 'Failed to start OTP verification',
+          text: 'Failed to start OTP verification',
           icon: 'error'
         })
       } finally {
@@ -706,7 +710,7 @@ export default function DealNegotiationPlotModal({
           didOpen: bringSwalToFront
         })
       }
-    } catch (error: any) {
+    } catch (_error) {
       await Swal.fire({
         title: 'Error',
         text: 'Failed to verify OTP. Please try again.',
@@ -1191,6 +1195,9 @@ export default function DealNegotiationPlotModal({
             <h2 className="text-2xl font-semibold text-neutral-900">Move Deal to Negotiation</h2>
             <p className="text-neutral-500 text-sm mt-1">
               Reserve a unit for {leadName || 'this lead'} and mark the deal as Negotiation.
+              {leadAssignedTo === profile?.id && (
+                <span className="block mt-1 text-primary font-medium">You are assigned to this lead.</span>
+              )}
             </p>
           </div>
           <button

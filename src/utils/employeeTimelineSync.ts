@@ -1,4 +1,4 @@
-import { createEmployeeTimelineEvent } from './employeeTimelineUtils'
+import { createEmployeeTimelineEvent, type EmployeeTimelineEventType } from './employeeTimelineUtils'
 import type { CrmUserProfile } from '../types/user'
 import type { AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument } from '../types/hrms'
 import { formatDate } from './dateFormat'
@@ -117,7 +117,7 @@ export async function syncEmployeeTimelineToDatabase(
 
         await createEmployeeTimelineEvent(user, {
           employee_id: data.employee.id,
-          event_type: eventType as any,
+          event_type: eventType as EmployeeTimelineEventType,
           title: `Leave Request - ${request.status}`,
           description: `${request.leave_type?.name || 'Leave'} from ${formatDate(new Date(request.start_date))} to ${formatDate(new Date(request.end_date))}${request.reason ? `. Reason: ${request.reason}` : ''}`,
           event_date: request.created_at || request.start_date,

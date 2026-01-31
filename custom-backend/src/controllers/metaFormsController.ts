@@ -554,7 +554,6 @@ export class MetaFormsController {
         return;
       }
 
-      // @ts-ignore - access nested meta_config
       const pageToken = form.meta_config?.page_token;
 
       if (!pageToken) {

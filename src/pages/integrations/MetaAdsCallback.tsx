@@ -16,71 +16,70 @@ export default function MetaAdsCallback() {
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
   useEffect(() => {
-    handleBackendCallback();
-  }, []);
+    /* ============================
+       Handle Backend OAuth Callback Result
+       Backend has already:
+       1. ✅ Exchanged code for user token
+       2. ✅ Verified permissions
+       3. ✅ Fetched pages
+       4. ✅ Stored page access tokens
+    ============================ */
+    const handleBackendCallback = async () => {
+      try {
+        // 1. Check if this is a direct redirect from Meta (contains 'code')
+        const code = searchParams.get('code');
+        const state = searchParams.get('state'); // This is our organizationId
 
-  /* ============================
-     Handle Backend OAuth Callback Result
-     Backend has already:
-     1. ✅ Exchanged code for user token
-     2. ✅ Verified permissions
-     3. ✅ Fetched pages
-     4. ✅ Stored page access tokens
-  ============================ */
+        if (code && state) {
+          console.log('📦 Received code from Meta, forwarding to backend...');
 
-  const handleBackendCallback = async () => {
-    try {
-      // 1. Check if this is a direct redirect from Meta (contains 'code')
-      const code = searchParams.get('code');
-      const state = searchParams.get('state'); // This is our organizationId
+          // Use VITE_BACKEND_URL if available, otherwise assume backend is on the same origin (production behavior)
+          const backendBaseUrl = import.meta.env.VITE_BACKEND_URL || window.location.origin;
 
-      if (code && state) {
-        console.log('📦 Received code from Meta, forwarding to backend...');
-
-        // Use VITE_BACKEND_URL if available, otherwise assume backend is on the same origin (production behavior)
-        const backendBaseUrl = import.meta.env.VITE_BACKEND_URL || window.location.origin;
-
-        // Forward the code and state to our backend controller
-        window.location.href = `${backendBaseUrl}/api/integrations/meta/callback?code=${code}&state=${state}`;
-        return;
-      }
-
-      // 2. Check if this is the final redirect back from our backend (contains 'status')
-      const callbackStatus = searchParams.get('status');
-      const oauthError = searchParams.get('error');
-      const pageName = searchParams.get('page_name');
-
-      if (oauthError || callbackStatus === 'error') {
-        throw new Error(oauthError || 'OAuth process failed');
-      }
-
-      if (callbackStatus === 'success') {
-        setSuccessMessage(
-          pageName
-            ? `Successfully connected page: ${decodeURIComponent(pageName)}`
-            : 'Successfully connected to Meta!'
-        );
-        setStatus('success');
-
-        // Clean up localStorage
-        localStorage.removeItem('pending_platform');
-
-        // Redirect to integrations page after 2 seconds
-        setTimeout(() => {
-          navigate('/integrations');
-        }, 2000);
-      } else {
-        // If we have neither code nor status, something is wrong
-        if (!code) {
-          throw new Error('No authorization code or status found');
+          // Forward the code and state to our backend controller
+          window.location.href = `${backendBaseUrl}/api/integrations/meta/callback?code=${code}&state=${state}`;
+          return;
         }
+
+        // 2. Check if this is the final redirect back from our backend (contains 'status')
+        const callbackStatus = searchParams.get('status');
+        const oauthError = searchParams.get('error');
+        const pageName = searchParams.get('page_name');
+
+        if (oauthError || callbackStatus === 'error') {
+          throw new Error(oauthError || 'OAuth process failed');
+        }
+
+        if (callbackStatus === 'success') {
+          setSuccessMessage(
+            pageName
+              ? `Successfully connected page: ${decodeURIComponent(pageName)}`
+              : 'Successfully connected to Meta!'
+          );
+          setStatus('success');
+
+          // Clean up localStorage
+          localStorage.removeItem('pending_platform');
+
+          // Redirect to integrations page after 2 seconds
+          setTimeout(() => {
+            navigate('/integrations');
+          }, 2000);
+        } else {
+          // If we have neither code nor status, something is wrong
+          if (!code) {
+            throw new Error('No authorization code or status found');
+          }
+        }
+      } catch (err) {
+        console.error('Meta OAuth Callback Error:', err);
+        setError(err instanceof Error ? err.message : 'Unknown error');
+        setStatus('error');
       }
-    } catch (err) {
-      console.error('Meta OAuth Callback Error:', err);
-      setError(err instanceof Error ? err.message : 'Unknown error');
-      setStatus('error');
-    }
-  };
+    };
+
+    handleBackendCallback();
+  }, [searchParams, navigate]);
 
   /* ============================
      UI STATES

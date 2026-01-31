@@ -10,6 +10,12 @@ export interface HoldEntry {
   otp_verified?: boolean
 }
 
+export interface OverdueUnit extends Plot {
+  projects: { id: string, name: string, organization_id?: string }
+  blocks: { id: string, name: string } | null
+  leads: { id: string, full_name: string, deal_stage: string }[]
+}
+
 // Project interface matching database schema
 export interface Project {
   id: string
@@ -33,6 +39,14 @@ export interface Block {
   plot_number_series_start: string | null
   created_at: string
   updated_at: string
+}
+
+/** Minimal plot shape required for cleanupExpiredHolds (mutated in place). */
+export interface PlotHoldCleanupInput {
+  id: string
+  status: string
+  hold_by: string | string[] | null
+  hold_valid_till: string | null
 }
 
 // Plot interface matching database schema
@@ -63,6 +77,7 @@ export interface Plot {
 // Project with plots (for detail view)
 // blocks array is included but can be empty for projects without blocks (backward compatible)
 export interface ProjectWithPlots extends Project {
+  assigned_agents: never[]
   plots: Plot[]
   blocks: Block[]
 }

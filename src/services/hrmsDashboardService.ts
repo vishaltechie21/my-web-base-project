@@ -380,15 +380,22 @@ export class HrmsDashboardService {
       }
 
       // Process recent appraisals
-      const recentAppraisals = (appraisalsData.data || []).map((appraisal: Record<string, any>) => ({
-        id: appraisal.id,
-        user_id: appraisal.user_id,
-        user_name: (Array.isArray(appraisal.user) ? appraisal.user[0]?.name : appraisal.user?.name) || 'Unknown',
-        appraisal_period: appraisal.appraisal_period,
-        overall_rating: appraisal.overall_rating,
-        status: appraisal.status,
-        end_date: appraisal.end_date
-      }))
+      const recentAppraisals = (appraisalsData.data || []).map((appraisal: Record<string, unknown>) => {
+        const user = appraisal.user as Record<string, unknown> | Record<string, unknown>[] | null
+        const userName = Array.isArray(user)
+          ? (user[0] as Record<string, unknown> | undefined)?.name
+          : (user as Record<string, unknown> | null)?.name
+
+        return {
+          id: appraisal.id as string,
+          user_id: appraisal.user_id as string,
+          user_name: typeof userName === 'string' ? userName : 'Unknown',
+          appraisal_period: appraisal.appraisal_period as string,
+          overall_rating: appraisal.overall_rating as number,
+          status: appraisal.status as string,
+          end_date: appraisal.end_date as string
+        }
+      })
 
       return {
         topPerformers,

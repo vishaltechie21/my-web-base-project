@@ -7,7 +7,8 @@ import type {
   OnboardingStatus,
   CreateOnboardingData,
   OnboardingDashboardStats,
-  OnboardingListItem
+  OnboardingListItem,
+  OnboardingUserInfo
 } from '../types/hrms'
 import { DocumentService } from './documentService'
 import { createEmployeeTimelineEvent } from '../utils/employeeTimelineUtils'
@@ -15,12 +16,27 @@ import { NotificationService } from './notificationService'
 import { hashPassword } from '../utils/hash'
 import { validatePasswordLength } from '../utils/inputSanitizers'
 
+interface RawOnboardingData extends Omit<EmployeeOnboarding, 'user'> {
+  user: (OnboardingUserInfo & { password_hash?: string }) | null
+}
+
+interface OnboardingWithUser extends EmployeeOnboarding {
+  user: OnboardingUserInfo
+}
+
 /**
  * Enhanced Onboarding Management Service
  * Handles complete onboarding workflow from candidate to active employee
  */
 export class OnboardingManagementService {
   constructor(private user: CrmUserProfile) { }
+
+  /**
+   * Get next available employee ID
+   */
+  async getNextEmployeeId(organizationId: string): Promise<string> {
+    return this.generateEmployeeId(organizationId)
+  }
 
   /**
    * Generate unique employee ID
@@ -106,8 +122,24 @@ export class OnboardingManagementService {
         throw new Error('Email already exists in the system')
       }
 
-      // Generate employee ID
-      const employeeId = await this.generateEmployeeId(organizationId)
+      // Generate employee ID or use provided one
+      let employeeId = data.employee_id?.trim()
+
+      if (!employeeId) {
+        employeeId = await this.generateEmployeeId(organizationId)
+      } else {
+        // Check if provided ID is unique
+        const { data: existingId } = await supabase
+          .from('users')
+          .select('id')
+          .eq('organization_id', organizationId)
+          .eq('employee_id', employeeId)
+          .maybeSingle()
+
+        if (existingId) {
+          throw new Error(`Employee ID ${employeeId} already exists`)
+        }
+      }
 
       // Determine default features based on role
       let defaultFeatures: string[] | null = null
@@ -128,7 +160,7 @@ export class OnboardingManagementService {
           onboarding_status: 'pending',
           source: data.source || null,
           organization_id: organizationId,
-          parent_id: data.reporting_manager_id || null,
+          parent_id: data.reporting_manager_id || organizationId,
           reporting_manager_id: data.reporting_manager_id || null,
           hr_manager_id: data.hr_manager_id,
           employee_id: employeeId,
@@ -147,6 +179,7 @@ export class OnboardingManagementService {
           emergency_contact_relation: data.emergency_contact_relation?.trim() || null,
           profile_type: data.role === 'other' && data.profile_type ? data.profile_type.trim() : null,
           features: defaultFeatures,
+          preferences: { is_probation: data.is_probation || false },
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString()
         })
@@ -233,7 +266,7 @@ export class OnboardingManagementService {
           user_id: data.hr_manager_id,
           title: 'New Onboarding Assigned',
           body: `You have been assigned to onboard ${data.name}`,
-          type: 'onboarding',
+          type: 'system_alert',
           organization_id: organizationId,
           metadata: {
             onboarding_id: onboarding.id,
@@ -248,7 +281,7 @@ export class OnboardingManagementService {
             user_id: data.reporting_manager_id,
             title: 'New Team Member Onboarding',
             body: `${data.name} is being onboarded to your team`,
-            type: 'onboarding',
+            type: 'system_alert',
             organization_id: organizationId,
             metadata: {
               onboarding_id: onboarding.id,
@@ -337,7 +370,7 @@ export class OnboardingManagementService {
           user_id: onboarding.user_id,
           title: 'Onboarding Started',
           body: 'Your onboarding process has been initiated. Please complete the required documents.',
-          type: 'onboarding',
+          type: 'system_alert',
           organization_id: this.user.organization_id || this.user.id,
           metadata: {
             onboarding_id: onboardingId
@@ -446,7 +479,7 @@ export class OnboardingManagementService {
             user_id: onboarding.user_id,
             title: 'Onboarding Completed',
             body: 'Congratulations! Your onboarding is complete. You now have system access.',
-            type: 'onboarding',
+            type: 'system_alert',
             organization_id: this.user.organization_id || this.user.id,
             metadata: {
               onboarding_id: onboardingId
@@ -508,7 +541,7 @@ export class OnboardingManagementService {
         throw new Error('You can only approve onboarding assigned to you')
       }
 
-      const user = (onboarding as any).user
+      const user = (onboarding as unknown as OnboardingWithUser).user
       if (!user) {
         throw new Error('User not found for this onboarding')
       }
@@ -569,7 +602,7 @@ export class OnboardingManagementService {
           user_id: onboarding.user_id,
           title: 'Onboarding Approved',
           body: 'Your onboarding has been approved. You can now login to the system.',
-          type: 'onboarding',
+          type: 'system_alert',
           organization_id: this.user.organization_id || this.user.id,
           metadata: {
             onboarding_id: onboardingId
@@ -651,7 +684,7 @@ export class OnboardingManagementService {
           user_id: onboarding.user_id,
           title: 'Onboarding Rejected',
           body: reason || 'Your onboarding has been rejected. Please contact HR for more information.',
-          type: 'onboarding',
+          type: 'system_alert',
           organization_id: this.user.organization_id || this.user.id,
           metadata: {
             onboarding_id: onboardingId,
@@ -786,6 +819,7 @@ export class OnboardingManagementService {
           *,
           user:users!employee_onboarding_user_id_fkey (
             id,
+            employee_id,
             name,
             email,
             phone,
@@ -868,15 +902,18 @@ export class OnboardingManagementService {
         throw new Error(`Failed to fetch onboarding list: ${error.message}`)
       }
 
-      return (data || []).map((item: any) => ({
-        ...item,
-        employee_name: item.user?.name,
-        employee_email: item.user?.email,
-        employee_phone: item.user?.phone,
-        department: item.user?.department,
-        designation: item.user?.designation,
-        date_of_joining: item.user?.date_of_joining
-      })) as OnboardingListItem[]
+      return (data || []).map((item: unknown) => {
+        const rawItem = item as RawOnboardingData
+        return {
+          ...rawItem,
+          employee_name: rawItem.user?.name,
+          employee_email: rawItem.user?.email,
+          employee_phone: rawItem.user?.phone,
+          department: rawItem.user?.department,
+          designation: rawItem.user?.designation,
+          date_of_joining: rawItem.user?.date_of_joining
+        }
+      }) as OnboardingListItem[]
     } catch (error) {
       console.error('Error in getOnboardingList:', error)
       throw error
@@ -894,6 +931,7 @@ export class OnboardingManagementService {
           *,
           user:users!employee_onboarding_user_id_fkey (
             id,
+            employee_id,
             name,
             email,
             phone,
@@ -946,12 +984,12 @@ export class OnboardingManagementService {
 
       return {
         ...data,
-        employee_name: (data.user as any)?.name,
-        employee_email: (data.user as any)?.email,
-        employee_phone: (data.user as any)?.phone,
-        department: (data.user as any)?.department,
-        designation: (data.user as any)?.designation,
-        date_of_joining: (data.user as any)?.date_of_joining
+        employee_name: data.user?.name,
+        employee_email: data.user?.email,
+        employee_phone: data.user?.phone,
+        department: data.user?.department,
+        designation: data.user?.designation,
+        date_of_joining: data.user?.date_of_joining
       } as OnboardingListItem
     } catch (error) {
       console.error('Error in getOnboardingById:', error)

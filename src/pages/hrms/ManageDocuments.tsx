@@ -10,7 +10,7 @@ import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
-import { validateInputLength, sanitizeTitleInput, validateTitleInput, MAX_TITLE_LENGTH } from '../../utils/inputSanitizers'
+import { validateInputLength, sanitizeTitleInput, validateTitleInput } from '../../utils/inputSanitizers'
 
 // Import useDebounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -52,7 +52,7 @@ export default function ManageDocuments() {
 
     // Filter state
     const [showFilters, setShowFilters] = useState(false)
-    const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
+    const [isFilterCollapsed] = useState(false)
     const [isFilterHovered, setIsFilterHovered] = useState(false)
     const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
     const [searchTerm, setSearchTerm] = useState('')
@@ -182,7 +182,7 @@ export default function ManageDocuments() {
         }
 
         loadData()
-    }, [profile?.id, organizationId, selectedEmployee])
+    }, [profile?.id, organizationId, selectedEmployee, hasAccess, organizationLoading, profile, profileLoading])
 
     // Calculate document counts
     const documentCounts = useMemo(() => {

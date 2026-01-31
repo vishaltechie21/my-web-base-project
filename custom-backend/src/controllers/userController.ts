@@ -107,8 +107,8 @@ export class UserController {
       }
 
       // Get creator info from request (should be set by auth middleware)
-      const creatorId = (req as any).userId || null;
-      const creatorRole = (req as any).userRole || null;
+      const creatorId = (req as { userId?: string }).userId || null;
+      const creatorRole = (req as { userRole?: string }).userRole || null;
 
       // Verify creator is administrator
       if (creatorRole !== 'administrator') {
@@ -332,8 +332,8 @@ export class UserController {
       }
 
       // Get creator info
-      const creatorId = (req as any).userId || null;
-      const creatorRole = (req as any).userRole || null;
+      const creatorId = (req as { userId?: string }).userId || null;
+      const creatorRole = (req as { userRole?: string }).userRole || null;
 
       // Verify organization exists and creator has permission
       const { data: organization, error: orgError } = await supabase
@@ -622,8 +622,8 @@ export class UserController {
       }
 
       // Get creator info
-      const creatorId = (req as any).userId || null;
-      const creatorRole = (req as any).userRole || null;
+      const creatorId = (req as { userId?: string }).userId || null;
+      const creatorRole = (req as { userRole?: string }).userRole || null;
 
       // Verify manager exists
       const { data: manager, error: managerError } = await supabase

@@ -125,7 +125,7 @@ export default function EmployeeProfile() {
       const employeeService = new EmployeeService(profile)
 
       // Update employee profile (includes basic info in users table)
-      await employeeService.updateEmployeeProfile(employee.id, formData as any)
+      await employeeService.updateEmployeeProfile(employee.id, formData)
 
       // Reload data
       const updatedEmp = await employeeService.getEmployeeById(employee.id)
@@ -175,7 +175,7 @@ export default function EmployeeProfile() {
       <EmployeeProfileHeader
         employee={employee}
         onBack={() => navigate('/hrms/employees')}
-        onEdit={(profile?.role === 'organization' || profile?.role === 'administrator') ? () => setShowEditModal(true) : undefined}
+        onEdit={(profile?.role === 'organization' || profile?.role === 'administrator' || profile?.role === 'hr') ? () => setShowEditModal(true) : undefined}
       />
 
       {/* Tab Navigation */}
@@ -217,10 +217,10 @@ export default function EmployeeProfile() {
           appraisals={appraisals}
           documents={documents}
           onManageFeatures={() => setShowFeatureModal(true)}
-          canManageFeatures={profile?.role === 'organization' || profile?.role === 'administrator'}
-          canChangeStatus={profile?.role === 'organization'}
+          canManageFeatures={profile?.role === 'organization' || profile?.role === 'administrator' || profile?.role === 'hr'}
+          canChangeStatus={profile?.role === 'organization' || profile?.role === 'hr'}
           onChangeStatus={async () => {
-            if (!profile || profile.role !== 'organization') {
+            if (!profile || (profile.role !== 'organization' && profile.role !== 'hr')) {
               return
             }
 
@@ -413,7 +413,7 @@ function EmployeeFeatureManagementModal({
     try {
       await onUpdate(selectedFeatures)
       onClose()
-    } catch (error) {
+    } catch {
       // Error already handled in onUpdate
     } finally {
       setSaving(false)

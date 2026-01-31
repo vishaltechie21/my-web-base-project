@@ -1,9 +1,9 @@
 // Quotation Expiry Service
 // Scheduled job for automatically checking and processing expired quotations
 
+import { schedule, type ScheduledTask } from 'node-cron';
+import type { Server as SocketIOServer } from 'socket.io';
 import { supabase } from '../config/database.js';
-// @ts-ignore
-import * as cron from 'node-cron';
 
 interface QuotationExpiryMetadata {
   expiry_date: string;
@@ -16,7 +16,23 @@ interface QuotationExpiryMetadata {
     hold_by: string;
     hold_valid_till?: string | null;
   }>;
+  new_stage?: string;
+  expired_quotation_event_id?: string;
   [key: string]: unknown;
+}
+
+/** Quotation item row (plot/unit in a quotation) */
+interface QuotationItemRow {
+  plot_id: string;
+  price?: number;
+  quantity?: number;
+}
+
+/** Quotation row from database */
+interface QuotationRecord {
+  id: string;
+  items?: QuotationItemRow[];
+  total_amount?: number;
 }
 
 interface TimelineEvent {
@@ -28,14 +44,14 @@ interface TimelineEvent {
 }
 
 export class QuotationExpiryService {
-  private static cronJob: any = null;
+  private static cronJob: ScheduledTask | null = null;
   private static isRunning: boolean = false;
-  private static io: any = null; // Socket.IO instance
+  private static io: SocketIOServer | null = null;
 
   /**
    * Set Socket.IO instance for real-time notifications
    */
-  static setSocketIO(io: any): void {
+  static setSocketIO(io: SocketIOServer): void {
     this.io = io;
   }
 
@@ -109,7 +125,7 @@ export class QuotationExpiryService {
   /**
    * Get latest quotation for a lead
    */
-  private static async getLatestQuotation(leadId: string): Promise<any> {
+  private static async getLatestQuotation(leadId: string): Promise<QuotationRecord | null> {
     try {
       const { data, error } = await supabase
         .from('quotations')
@@ -136,18 +152,18 @@ export class QuotationExpiryService {
   private static async removeQuotationItemsByPlotIds(
     quotationId: string,
     plotIds: string[]
-  ): Promise<any> {
+  ): Promise<QuotationRecord | null> {
     try {
       const quotation = await this.getLatestQuotation(quotationId);
       if (!quotation) {
         return null;
       }
 
-      const items = quotation.items || [];
-      const filteredItems = items.filter((item: any) => !plotIds.includes(item.plot_id));
+      const items: QuotationItemRow[] = quotation.items || [];
+      const filteredItems = items.filter((item: QuotationItemRow) => !plotIds.includes(item.plot_id));
 
       let totalAmount = 0;
-      filteredItems.forEach((item: any) => {
+      filteredItems.forEach((item: QuotationItemRow) => {
         totalAmount += (item.price || 0) * (item.quantity || 1);
       });
 
@@ -213,7 +229,7 @@ export class QuotationExpiryService {
           event.metadata &&
           typeof event.metadata === 'object' &&
           'new_stage' in event.metadata &&
-          (event.metadata as any).new_stage === 'Quotation' &&
+          (event.metadata as QuotationExpiryMetadata).new_stage === 'Quotation' &&
           'expiry_date' in event.metadata
       );
 
@@ -235,7 +251,7 @@ export class QuotationExpiryService {
           event.metadata &&
           typeof event.metadata === 'object' &&
           'expired_quotation_event_id' in event.metadata &&
-          (event.metadata as any).expired_quotation_event_id === quotationEvent.id
+          (event.metadata as QuotationExpiryMetadata).expired_quotation_event_id === quotationEvent.id
       );
 
       if (hasExpiryEvent) {
@@ -463,7 +479,7 @@ export class QuotationExpiryService {
         const events = await this.getLeadTimelineEvents(leadId);
         const siteVisitEvent = events.find(e =>
           e.title === 'Deal Stage Changed to Site Visit' ||
-          (e.metadata && typeof e.metadata === 'object' && 'new_stage' in e.metadata && (e.metadata as any).new_stage === 'Site Visit')
+          (e.metadata && typeof e.metadata === 'object' && 'new_stage' in e.metadata && (e.metadata as QuotationExpiryMetadata).new_stage === 'Site Visit')
         );
         newStage = siteVisitEvent ? 'Site Visit' : 'Qualified';
       }
@@ -482,7 +498,7 @@ export class QuotationExpiryService {
             );
 
             // Update deal_value to match quotation total
-            if (updatedQuotation && updatedQuotation.items.length > 0) {
+            if (updatedQuotation && (updatedQuotation.items?.length ?? 0) > 0) {
               // Still has items, use new total
               updatedDealValue = updatedQuotation.total_amount;
             } else {
@@ -729,7 +745,7 @@ export class QuotationExpiryService {
     console.log('🔄 Status: ACTIVE\n');
 
     // Schedule job to run every hour at minute 0 (e.g., 1:00, 2:00, 3:00)
-    this.cronJob = cron.schedule('0 * * * *', async () => {
+    this.cronJob = schedule('0 * * * *', async () => {
       console.log(`[${new Date().toISOString()}] Running scheduled quotation expiry check...`);
       await this.checkAllExpiredQuotations();
     }, {

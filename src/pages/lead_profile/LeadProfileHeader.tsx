@@ -1,14 +1,13 @@
-import React, { useState } from 'react'
+import React from 'react'
 import Swal from 'sweetalert2'
 import Tooltip from '../../components/Tooltip'
 import { timelineService } from '../../services/timelineService'
-import { createWhatsAppTimelineEvent, createEmailTimelineEvent, createCallTimelineEvent } from '../../utils/timelineUtils'
+import { createWhatsAppTimelineEvent, createEmailTimelineEvent } from '../../utils/timelineUtils'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
 import { getStatusColor, getStatusIcon } from './leadProfileFormatting'
 import type { Database } from '../../../supabase/types/database.types'
 import type { CrmUserProfile } from '../../types/user'
 import type { ReopenRequest } from '../../components/ReopenDealModal'
-import { useProfile } from '../../hooks/useProfile'
 import ClickToCall from '../../components/ClickToCall'
 import AIModeToggle from '../../components/AIModeToggle'
 
@@ -27,7 +26,6 @@ export default function LeadProfileHeader({
     latestReopenRequest,
     onLatestReopenRequestChange,
     onToggleReopenDealModal,
-    onToggleCallModal,
     onToggleConvertModal,
     onToggleReassignModal,
     onBack,
@@ -36,8 +34,6 @@ export default function LeadProfileHeader({
     onToggleStatusChangeModal,
     onDelete
 }: LeadProfileHeaderProps) {
-    const { data: user } = useProfile()
-
     const handleBackClick = () => {
         if (shouldBlockTopAction()) {
             return
@@ -470,7 +466,6 @@ type LeadProfileHeaderProps = {
     latestReopenRequest: ReopenRequest | null
     onLatestReopenRequestChange: (request: ReopenRequest | null) => void
     onToggleReopenDealModal: (open: boolean) => void
-    onToggleCallModal: (open: boolean) => void
     onToggleConvertModal: (open: boolean) => void
     onToggleReassignModal: (open: boolean) => void
     onBack: () => void

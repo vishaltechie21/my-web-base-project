@@ -27,7 +27,6 @@ export default function Leads() {
   const [rows, setRows] = useState<LeadRow[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [totalDeals, setTotalDeals] = useState<number>(0)
   const [totalLeadsCount, setTotalLeadsCount] = useState<number>(0)
   const [notContactedCount, setNotContactedCount] = useState<number>(0)
   const [contactedCount, setContactedCount] = useState<number>(0)
@@ -45,7 +44,6 @@ export default function Leads() {
 
   // Bulk selection state
   const [selectedLeads, setSelectedLeads] = useState<Set<string>>(new Set())
-  const [isBulkAssigning, setIsBulkAssigning] = useState(false)
   const [isSelectionMode, setIsSelectionMode] = useState(false)
 
   // Agent-specific state
@@ -58,20 +56,16 @@ export default function Leads() {
   const [isPaginating, setIsPaginating] = useState(false)
 
   // Advanced filtering state
-  const [showAdvancedFilters, setShowAdvancedFilters] = useState(false)
   const [advancedFilters, setAdvancedFilters] = useState<FilterGroup>({
     id: 'default',
     name: 'Default',
     conditions: [],
     logic: 'AND'
   })
-  const [isApplyingFilters, setIsApplyingFilters] = useState(false)
 
   // Zoho-style filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
-  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
-  const [isFilterHovered, setIsFilterHovered] = useState(false)
   const [isRefreshingHousing, setIsRefreshingHousing] = useState(false)
   const zohoFilterPanelRef = useRef<ZohoStyleFilterPanelHandle | null>(null)
 
@@ -81,12 +75,6 @@ export default function Leads() {
 
   // Performance optimization
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
-
-  // Derived lead counts (exclude deals when counting statuses)
-  const nonDealRows = useMemo(
-    () => rows.filter(row => row.is_deal === null || row.is_deal === false),
-    [rows]
-  )
 
   /**
    * Truncates text to exactly 10 characters with ellipsis
@@ -219,35 +207,6 @@ export default function Leads() {
             setSelectedAgent(null)
           }
 
-          let query = supabase
-            .from('leads')
-            .select(`
-            *,
-            organization:users!leads_organization_id_fkey(name, email),
-            assigned_user:users!leads_assigned_to_fkey(name, email)
-          `)
-            .order('created_at', { ascending: false })
-
-          // Apply role-based filtering for lead visibility
-          if (profile?.role === 'organization') {
-            query = query.eq('organization_id', profile.id)
-          } else if (profile?.role === 'manager') {
-            // Managers can only see leads assigned to their agents
-            const { data: managerAgents, error: agentsError } = await supabase
-              .from('users')
-              .select('id')
-              .eq('parent_id', profile.id)
-              .eq('role', 'agent')
-
-            if (agentsError) throw agentsError
-
-            const agentIds = managerAgents?.map(agent => agent.id) || []
-            const allowedAssignees = [profile.id, ...agentIds]
-            query = query.in('assigned_to', allowedAssignees)
-          } else if (profile?.role === 'agent') {
-            // Agents can only see leads assigned to them
-            query = query.eq('assigned_to', profile.id)
-          }
           // Administrators can see all leads (no additional filter)
 
           // Fetch all leads in chunks to bypass 1000 limit restriction
@@ -376,68 +335,7 @@ export default function Leads() {
     }
 
     fetchAssignableUsers()
-  }, [profile?.id, profile?.role])
-
-  // Fetch total deals count
-  useEffect(() => {
-    let isMounted = true
-      ; (async () => {
-        if (!canViewLeads || !profile) {
-          setTotalDeals(0)
-          return
-        }
-
-        try {
-          let query = supabase
-            .from('leads')
-            .select('id', { count: 'exact', head: true })
-            .eq('is_deal', true)
-
-          // Check if we're viewing a specific agent's leads
-          if (agentId && profile.role === 'organization') {
-            query = query.eq('assigned_to', agentId)
-          } else {
-            // Apply role-based filtering for deal visibility
-            if (profile.role === 'organization') {
-              query = query.eq('organization_id', profile.id)
-            } else if (profile.role === 'manager') {
-              // Managers can only see deals assigned to their agents
-              const { data: managerAgents, error: agentsError } = await supabase
-                .from('users')
-                .select('id')
-                .eq('parent_id', profile.id)
-                .eq('role', 'agent')
-
-              if (agentsError) throw agentsError
-
-              const agentIds = managerAgents?.map(agent => agent.id) || []
-              const allowedAssignees = [profile.id, ...agentIds]
-              query = query.in('assigned_to', allowedAssignees)
-            } else if (profile.role === 'agent') {
-              // Agents can only see deals assigned to them
-              query = query.eq('assigned_to', profile.id)
-            }
-            // Administrators can see all deals (no additional filter)
-          }
-
-          const { count, error } = await query
-
-          if (!isMounted) return
-          if (error) {
-            console.error('Error fetching deals count:', error)
-            setTotalDeals(0)
-          } else {
-            setTotalDeals(count || 0)
-          }
-        } catch (error) {
-          console.error('Error fetching deals count:', error)
-          if (isMounted) {
-            setTotalDeals(0)
-          }
-        }
-      })()
-    return () => { isMounted = false }
-  }, [canViewLeads, profile?.id, profile?.organization_id, profile?.role, agentId])
+  }, [profile, profile?.id, profile?.role])
 
   // Fetch total leads count (excluding deals)
   useEffect(() => {
@@ -499,7 +397,7 @@ export default function Leads() {
         }
       })()
     return () => { isMounted = false }
-  }, [canViewLeads, profile?.id, profile?.organization_id, profile?.role, agentId])
+  }, [canViewLeads, profile, profile?.id, profile?.organization_id, profile?.role, agentId])
 
   // Fetch status counts using count queries (not limited to 1000)
   useEffect(() => {
@@ -606,7 +504,7 @@ export default function Leads() {
         }
       })()
     return () => { isMounted = false }
-  }, [canViewLeads, profile?.id, profile?.organization_id, profile?.role, agentId])
+  }, [canViewLeads, profile, profile?.id, profile?.organization_id, profile?.role, agentId])
 
   // Fetch filtered count using count query when filters are active (not limited to 1000)
   useEffect(() => {
@@ -736,7 +634,7 @@ export default function Leads() {
         }
       })()
     return () => { isMounted = false }
-  }, [canViewLeads, profile?.id, profile?.organization_id, profile?.role, agentId, debouncedSearchTerm, statusFilter, organizationFilter, leadSourceFilter])
+  }, [canViewLeads, profile, profile?.id, profile?.organization_id, profile?.role, agentId, debouncedSearchTerm, statusFilter, organizationFilter, leadSourceFilter, advancedFilters.conditions.length])
 
   // Load saved filters from session storage
   useEffect(() => {
@@ -745,18 +643,6 @@ export default function Leads() {
       setAdvancedFilters(savedFilters)
     }
   }, [])
-
-  // Advanced filter handlers
-  const handleApplyAdvancedFilters = async (filterGroup: FilterGroup) => {
-    setIsApplyingFilters(true)
-    try {
-      setAdvancedFilters(filterGroup)
-      FilterUtils.saveFiltersToSession(filterGroup)
-      setCurrentPage(1) // Reset to first page when filters change
-    } finally {
-      setIsApplyingFilters(false)
-    }
-  }
 
   const handleClearAdvancedFilters = () => {
     const emptyFilterGroup: FilterGroup = {
@@ -1316,10 +1202,6 @@ export default function Leads() {
     } else {
       setLeadSourceFilter(normalizedSource)
     }
-  }
-
-  const handleClearLeadSourceFilter = () => {
-    setLeadSourceFilter('all')
   }
 
   const handleRefreshHousingLeads = async () => {
@@ -2006,9 +1888,7 @@ export default function Leads() {
       {/* Filter Sidebar */}
       {showZohoFilters && (
         <div
-          className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
-          onMouseEnter={() => setIsFilterHovered(true)}
-          onMouseLeave={() => setIsFilterHovered(false)}
+          className={`${'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
         >
           <ZohoStyleFilterPanel
             ref={zohoFilterPanelRef}
@@ -2019,7 +1899,7 @@ export default function Leads() {
             onApplyFilters={handleApplyZohoFilters}
             onClearFilters={handleClearZohoFilters}
             activeFilterCount={activeZohoFiltersCount}
-            isCollapsed={isFilterCollapsed && !isFilterHovered}
+            isCollapsed={false}
             onClose={() => setShowZohoFilters(false)}
           />
         </div>
@@ -2092,7 +1972,7 @@ export default function Leads() {
                     </h1>
                     <p className="text-neutral-600 text-lg">
                       {viewMode === 'agent' ? `Viewing all leads assigned to  ${selectedAgent?.name}` :
-                        profile?.role === 'organization' ? 'View and manage all your organization\'s leads' :
+                        profile?.role === 'organization' ? "View and manage all your organization's leads" :
                           profile?.role === 'manager' ? 'Monitor leads assigned to your agents' :
                             profile?.role === 'agent' ? 'View and work on your assigned leads' :
                               'View and manage all leads'}

@@ -4,6 +4,20 @@ import axios from 'axios'
 import { metaSocket } from '../../lib/socket'
 import { API_BASE_URL } from '../../api'
 
+interface WhatsAppData {
+  id?: string
+  phone_number: string
+  metadata?: {
+    message_id?: string
+    last_message?: string
+    last_message_type?: string
+    last_message_at?: string
+    from_name?: string
+    [key: string]: unknown
+  } | null
+  updated_at?: string | null
+}
+
 interface LiveMessage {
   id: string
   lead_id: string
@@ -12,19 +26,6 @@ interface LiveMessage {
   message_type: string
   timestamp: string
   full_name?: string
-}
-
-interface WhatsAppResponseItem {
-  id: string
-  phone_number: string
-  updated_at: string
-  metadata?: {
-    message_id?: string
-    last_message?: string
-    last_message_type?: string
-    last_message_at?: string
-    from_name?: string
-  }
 }
 
 export default function LiveMessages() {
@@ -37,23 +38,23 @@ export default function LiveMessages() {
       try {
         const response = await axios.get(`${API_BASE_URL}/api/whatsapp/data`)
         if (response.data.success) {
-          const history = response.data.data
-            .map((item: WhatsAppResponseItem) => ({
-              id: item.metadata?.message_id || item.id,
+          const history = (response.data.data as WhatsAppData[])
+            .map((item): LiveMessage => ({
+              id: item.metadata?.message_id ?? item.id ?? '',
               lead_id: '',
               phone_number: item.phone_number,
-              message: item.metadata?.last_message || '',
-              message_type: item.metadata?.last_message_type || 'text',
-              timestamp: item.metadata?.last_message_at || item.updated_at,
-              full_name: item.metadata?.from_name
+              message: item.metadata?.last_message ?? '',
+              message_type: item.metadata?.last_message_type ?? 'text',
+              timestamp: item.metadata?.last_message_at ?? item.updated_at ?? new Date().toISOString(),
+              full_name: item.metadata?.from_name ?? undefined
             }))
             // Only show if there is a message content
-            .filter((m: LiveMessage) => m.message)
+            .filter((m) => m.message)
 
           setMessages(history)
         }
-      } catch (err) {
-        console.error('Failed to fetch WhatsApp history', err)
+      } catch (error: unknown) {
+        console.error('Failed to fetch WhatsApp history', error)
       }
     }
 

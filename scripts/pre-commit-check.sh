@@ -12,8 +12,8 @@ YELLOW='\033[1;33m'
 NC='\033[0m'
 
 # ---------------- Baselines ----------------
-MAX_WARNINGS=90
-MAX_ERRORS=670
+MAX_WARNINGS=0
+MAX_ERRORS=0
 
 # ---------------- Paths ----------------
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

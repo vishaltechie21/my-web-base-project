@@ -66,7 +66,7 @@ export interface WhatsAppData {
   approved_template_name?: string;
   template_status?: string;
   last_message_sent_at?: string;
-  metadata?: any;
+  metadata?: Record<string, unknown> | null;
   created_at?: string;
   updated_at?: string;
 }

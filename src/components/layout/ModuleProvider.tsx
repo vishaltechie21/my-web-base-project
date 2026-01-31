@@ -44,7 +44,7 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
 
   // Determine module based on current route
   const determineModuleFromRoute = useCallback((pathname: string): ModuleType => {
-    if (pathname.startsWith('/hrms') || pathname.startsWith('/hr') || pathname.startsWith('/org/hr')) {
+    if (pathname.startsWith('/hrms') || pathname.startsWith('/hr') || pathname.startsWith('/org/hr') || pathname.startsWith('/feedback')) {
       return 'hrms'
     }
     return 'crm'
@@ -90,7 +90,7 @@ export function ModuleProvider({ children }: { children: ReactNode }) {
     }
 
     navigate(getRoleBasedRoute('/dashboard', profile?.role))
-  }, [navigate, storedRole])
+  }, [navigate, storedRole, profile?.role])
 
   return (
     <ModuleContext.Provider

@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react'
 import { Navigate } from 'react-router-dom'
-import { useFeatures } from './FeatureProvider'
+import { useFeatures } from '../../hooks/useFeatures'
 import type { CRMFeature } from '../../types/user'
 import Loader from '../Loader'
 

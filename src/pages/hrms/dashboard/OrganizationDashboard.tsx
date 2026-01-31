@@ -8,6 +8,7 @@ import { useHRMSOrganization } from '../../../hooks/useHRMSOrganization'
 import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
 import EmployeePerformanceWidget from '../../../components/hrms/EmployeePerformanceWidget'
 import AttendanceSummaryWidget from '../../../components/hrms/AttendanceSummaryWidget'
+import NoticeBoard from '../../../components/hrms/NoticeBoard'
 
 export default function OrganizationDashboard() {
   const navigate = useNavigate()
@@ -52,7 +53,7 @@ export default function OrganizationDashboard() {
         setLoading(true)
       }
       setError(null)
-      
+
       try {
         const data = await HrmsDashboardService.getOrganizationDashboard(organizationId || undefined)
         if (isMounted) {
@@ -78,7 +79,7 @@ export default function OrganizationDashboard() {
     return () => {
       isMounted = false
     }
-  }, [organizationId, profileLoading, organizationLoading])
+  }, [organizationId, profileLoading, organizationLoading, profile?.role, stats])
 
   // Show loader during hooks loading OR during initial data fetch
   // Don't show if we've already loaded (even if stats is null due to error)
@@ -110,6 +111,8 @@ export default function OrganizationDashboard() {
           <p className="text-neutral-600 text-lg">Complete visibility across the organization</p>
         </div>
       </div>
+
+      {profile && <NoticeBoard profile={profile} />}
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
         <StatCard

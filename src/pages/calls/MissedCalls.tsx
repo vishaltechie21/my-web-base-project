@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
@@ -58,7 +58,6 @@ export default function MissedCalls() {
     leadId: '',
     searchTerm: ''
   });
-  const [showFilters, setShowFilters] = useState(false);
   const [callLimit, setCallLimit] = useState(5);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCallsCount, setTotalCallsCount] = useState(0);
@@ -66,7 +65,7 @@ export default function MissedCalls() {
   // Zoho-style filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false);
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null);
-  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false);
+  const [isFilterCollapsed] = useState(false);
   const [isFilterHovered, setIsFilterHovered] = useState(false);
 
   // Local search input state (doesn't trigger fetch)
@@ -75,30 +74,7 @@ export default function MissedCalls() {
   // Use view-specific entity type for filter storage
   const entityTypeForFilters = 'calls-missed';
 
-  useEffect(() => {
-    if (authLoading || profileLoading) return;
-
-    if (!isAuthenticated) {
-      navigate('/login');
-      return;
-    }
-
-    if (user?.organization_token || user?.organization_token_inherited) {
-      loadMissedCalls();
-    } else {
-      setError('Organization token not found');
-      setLoading(false);
-    }
-  }, [user, isAuthenticated, authLoading, profileLoading, navigate]);
-
-  // Reload data whenever filters change
-  useEffect(() => {
-    if ((user?.organization_token || user?.organization_token_inherited) && isAuthenticated) {
-      loadMissedCalls();
-    }
-  }, [filters, callLimit, currentPage, user?.organization_token, user?.organization_token_inherited, isAuthenticated, zohoFilters]);
-
-  const loadMissedCalls = async () => {
+  const loadMissedCalls = useCallback(async () => {
     try {
       setLoading(true);
       setError(null);
@@ -247,7 +223,32 @@ export default function MissedCalls() {
     } finally {
       setLoading(false);
     }
-  };
+  }, [user, filters, callLimit, currentPage, zohoFilters]);
+
+  useEffect(() => {
+    if (authLoading || profileLoading) return;
+
+    if (!isAuthenticated) {
+      navigate('/login');
+      return;
+    }
+
+    if (user?.organization_token || user?.organization_token_inherited) {
+      loadMissedCalls();
+    } else {
+      setError('Organization token not found');
+      setLoading(false);
+    }
+  }, [user, isAuthenticated, authLoading, profileLoading, navigate, loadMissedCalls]);
+
+  // Reload data whenever filters change
+  useEffect(() => {
+    if ((user?.organization_token || user?.organization_token_inherited) && isAuthenticated) {
+      loadMissedCalls();
+    }
+  }, [filters, callLimit, currentPage, user?.organization_token, user?.organization_token_inherited, isAuthenticated, zohoFilters, loadMissedCalls]);
+
+
 
   const formatDuration = (seconds: number | null): string => {
     if (!seconds || seconds === 0) return '0s';

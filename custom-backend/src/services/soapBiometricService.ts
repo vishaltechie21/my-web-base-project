@@ -3,7 +3,7 @@ import { parseStringPromise } from 'xml2js';
 import { supabase } from '../config/database.js';
 import cron from 'node-cron';
 
-interface BiometricDevice {
+export interface BiometricDevice {
     id: string;
     device_name: string;
     device_id: string; // This is the Serial Number
@@ -90,6 +90,46 @@ export class SoapBiometricService {
             console.error('Biometric Sync Batch Failed:', error);
         } finally {
             this.isRunning = false;
+        }
+    }
+
+    public static async testConnection(device: BiometricDevice): Promise<{ success: boolean; message: string }> {
+        try {
+            // Ensure URL is valid
+            let apiUrl = device.api_endpoint || '';
+            if (apiUrl && !apiUrl.startsWith('http://') && !apiUrl.startsWith('https://')) {
+                apiUrl = `http://${apiUrl}`;
+            }
+
+            if (!apiUrl) {
+                return { success: false, message: 'Device API URL is missing' };
+            }
+
+            // Try a simple GET first to check reachability (many SOAP endpoints return a wsdl or info on GET)
+            // If that fails, we try the SOAP request
+            try {
+                await axios.get(apiUrl, { timeout: 5000 });
+                return { success: true, message: 'Device reachable' };
+            } catch {
+                // GET failed, try POST with minimal payload (SOAP)
+                console.log('GET probe failed, trying SOAP probe...');
+            }
+
+            // Try fetching logs for a very short interval (1 minute) to test auth/soap
+            const now = new Date();
+            const fromStr = this.formatDateForSoap(now);
+            const toStr = this.formatDateForSoap(now);
+
+            await this.fetchSoapLogs(device, fromStr, toStr);
+
+            return { success: true, message: 'Connection and authentication successful' };
+
+        } catch (error) {
+            console.error(`Test connection failed for device ${device.device_name}:`, error);
+            return {
+                success: false,
+                message: error instanceof Error ? error.message : 'Connection failed'
+            };
         }
     }
 
@@ -273,13 +313,13 @@ export class SoapBiometricService {
   </soap12:Body>
 </soap12:Envelope>`;
 
-        let lastError: any;
+        let lastError: unknown;
         for (let attempt = 1; attempt <= 3; attempt++) {
             try {
                 console.log(`Fetching ${apiUrl} [${from} to ${to}] (Attempt ${attempt}/3)`);
                 const response = await axios.post(apiUrl, soapBody, {
                     headers: {
-                        'Content-Type': 'application/soap+xml; charset=utf-8'
+                        'Content-Type': 'application/soap+xml; charset=utf-8; action="http://tempuri.org/GetTransactionsLog"'
                     },
                     timeout: 45000 // 45s timeout
                 });
@@ -295,6 +335,18 @@ export class SoapBiometricService {
             }
         }
         throw new Error(`SOAP API Failed after 3 attempts: ${lastError instanceof Error ? lastError.message : String(lastError)}`);
+    }
+
+    private static formatDateForSoap(date: Date): string {
+        // Format: YYYY-MM-DD HH:mm:ss
+        const pad = (n: number) => n.toString().padStart(2, '0');
+        const yyyy = date.getFullYear();
+        const MM = pad(date.getMonth() + 1);
+        const dd = pad(date.getDate());
+        const HH = pad(date.getHours());
+        const mm = pad(date.getMinutes());
+        const ss = pad(date.getSeconds());
+        return `${yyyy}-${MM}-${dd} ${HH}:${mm}:${ss}`;
     }
 
     /**
@@ -333,18 +385,19 @@ export class SoapBiometricService {
         return logs;
     }
 
-    private static recursiveFind(obj: any, targetKey: string): any {
+    private static recursiveFind(obj: Record<string, unknown> | unknown, targetKey: string): unknown {
         if (!obj || typeof obj !== 'object') return undefined;
+        const objRecord = obj as Record<string, unknown>;
         // Check immediate keys
-        if (targetKey in obj) return obj[targetKey];
+        if (targetKey in objRecord) return objRecord[targetKey];
         // Check immediate keys case-insensitive (optional but helpful)
-        const foundKey = Object.keys(obj).find(k => k.toLowerCase() === targetKey.toLowerCase());
-        if (foundKey) return obj[foundKey];
+        const foundKey = Object.keys(objRecord).find(k => k.toLowerCase() === targetKey.toLowerCase());
+        if (foundKey) return objRecord[foundKey];
 
         // Recurse
-        for (const key in obj) {
-            if (Object.prototype.hasOwnProperty.call(obj, key)) {
-                const result = this.recursiveFind(obj[key], targetKey);
+        for (const key in objRecord) {
+            if (Object.prototype.hasOwnProperty.call(objRecord, key)) {
+                const result = this.recursiveFind(objRecord[key] as Record<string, unknown>, targetKey);
                 if (result) return result;
             }
         }
@@ -368,16 +421,17 @@ export class SoapBiometricService {
             // If dataStr is an object (sometimes result wraps text), try to convert or find string
             if (typeof dataStr === 'object' && dataStr !== null) {
                 // If it has text content (xml2js often puts text in _)
-                if (dataStr['_']) dataStr = dataStr['_'];
+                const dataObj = dataStr as Record<string, unknown>;
+                if (dataObj['_']) dataStr = String(dataObj['_']);
                 else JSON.stringify(dataStr); // Fallback to stringify if it's weird
             }
 
             // Ensure it's a string
             if (typeof dataStr !== 'string') {
-                dataStr = '';
+                dataStr = String(dataStr || '');
             }
 
-            const logs = this.parseLogDataString(dataStr);
+            const logs = this.parseLogDataString(dataStr as string);
 
             if (logs.length > 0) {
                 console.log(`[Parser] Successfully converted strDataList to JSON Array. Count: ${logs.length}`);
@@ -556,14 +610,13 @@ export class SoapBiometricService {
                 continue;
             }
 
-            const payload: any = {
+            const payload: Record<string, unknown> = {
                 user_id: userId,
                 date: dateStr,
                 check_in_time: checkIn.toISOString(),
                 attendance_source: 'biometric',
                 status: status,
-                total_work_hours: workHours,
-                biometric_device_id: device.device_id
+                total_work_hours: workHours
             };
 
             if (checkOut) {
@@ -615,12 +668,4 @@ export class SoapBiometricService {
         });
     }
 
-    private static formatDateForSoap(date: Date): string {
-        const yyyy = date.getFullYear();
-        const MM = String(date.getMonth() + 1).padStart(2, '0');
-        const dd = String(date.getDate()).padStart(2, '0');
-        const HH = String(date.getHours()).padStart(2, '0');
-        const mm = String(date.getMinutes()).padStart(2, '0');
-        return `${yyyy}-${MM}-${dd} ${HH}:${mm}`;
-    }
 }

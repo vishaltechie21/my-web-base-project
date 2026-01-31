@@ -1,6 +1,5 @@
 import './src/config/env.js';
 
-
 // Temporary check for CallerDesk environment variables
 console.log("🔍 CallerDesk Environment Variables Check:");
 console.log("Callerdesk Key:", process.env.CALLERDESK_API_KEY ? "Loaded ✅" : "Missing ❌");
@@ -52,6 +51,7 @@ import { QuotationExpiryService } from './src/services/quotationExpiryService.js
 import { TataTeleService } from './src/services/tataTeleService.js';
 import housingRoutes from './src/routes/housing.js';
 import otpRoutes from './src/routes/otp.js';
+import feedbackRoutes from './src/routes/feedback.js';
 
 
 const app = express();
@@ -70,11 +70,7 @@ const io = new SocketIOServer(server, {
   allowEIO3: true           // Backward compatibility
 });
 
-// Global monitoring variables
-let errorCount = 0;
-
 // Middleware
-const JSON_BODY_LIMIT = '600kb';
 
 app.use(cors());
 
@@ -297,10 +293,11 @@ app.use('/api/onboarding', onboardingRoutes);
 app.use('/api/offboarding', offboardingRoutes);
 app.use('/api/housing', housingRoutes);
 app.use('/api/otp', otpRoutes);
+app.use('/api/feedback', feedbackRoutes);
 // Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts
-console.log('🔧 [DEBUG] Registering AI calling routes at /api/ai-calling');
 app.use('/api/ai-calling', aiCallingRoutes);
-console.log('🔧 [DEBUG] AI calling routes registered');
+const aiCallingBaseUrl = process.env.BASE_URL || process.env.AI_CALLING_BASE_URL || process.env.VITE_APP_URL || '(not set)';
+console.log('📞 AI calling: webhooks use', aiCallingBaseUrl, '- Twilio must reach this same server; for local dev use a tunnel (e.g. ngrok) and set AI_CALLING_BASE_URL to it.');
 app.use('/', tataTeleRoutes);
 app.use('/', callerdeskRoutes);
 app.use('/', payrollRoutes);
@@ -320,11 +317,12 @@ app.post('/api/meta/set-organization', async (req, res) => {
 
     await facebookLeads.setOrganization(organization_id);
 
-    return res.json({
+    const response: Record<string, unknown> = {
       success: true,
       message: `Meta configuration loaded for organization ${organization_id}`,
       leadsStatus: facebookLeads.getStatus()
-    } as any);
+    };
+    return res.json(response);
   } catch (error) {
     console.error('Error setting organization:', error);
     return res.status(500).json({
@@ -708,7 +706,7 @@ server.listen(SERVER_CONFIG.PORT, () => {
 
 // Initialize Facebook Services
 const facebookLeads = new FacebookLeadsService();
-facebookLeads.setSocketIO(io);
+facebookLeads.setSocketIO(io as unknown as Record<string, unknown>);
 
 // Auto-load configuration from database
 (async () => {
@@ -721,7 +719,7 @@ facebookLeads.setSocketIO(io);
       if (config) {
         await facebookLeads.setOrganization(config.organization_id);
         const status = facebookLeads.getStatus();
-        console.log(`Meta configuration loaded: ${status.forms.length} active forms for org ${config.organization_id}`);
+        console.log(`Meta configuration loaded: ${(status.forms as unknown[]).length} active forms for org ${config.organization_id}`);
       }
     } else {
       console.log('ℹ️  No Meta webhook configurations found in database');
@@ -801,9 +799,9 @@ io.on('connection', async (socket: Socket) => {
   });
 
   // Handle organization setup
-  socket.on('set-organization', async (data: any) => {
+  socket.on('set-organization', async (data: Record<string, unknown>) => {
     try {
-      const { organization_id } = data;
+      const organization_id = data.organization_id as string | undefined;
       if (!organization_id) {
         socket.emit('organization-error', { error: 'organization_id is required' });
         return;
@@ -824,9 +822,9 @@ io.on('connection', async (socket: Socket) => {
   });
 
   // Handle Meta Forms events
-  socket.on('get-meta-forms', async (data: any) => {
+  socket.on('get-meta-forms', async (data: Record<string, unknown>) => {
     try {
-      const { organization_id } = data;
+      const organization_id = data.organization_id as string | undefined;
       if (!organization_id) {
         socket.emit('meta-forms-error', { error: 'organization_id is required' });
         return;
@@ -848,13 +846,13 @@ io.on('connection', async (socket: Socket) => {
     }
   });
 
-  socket.on('disconnect', (reason: any) => {
+  socket.on('disconnect', (reason: string) => {
     console.log(`Client disconnected: ${socket.id} (Reason: ${reason}, Remaining: ${io.engine.clientsCount})`);
   });
 });
 
 // Handle Socket.IO connection errors
-io.on('connection_error', (err: any) => {
+io.on('connection_error', (err: Error) => {
   console.log('❌ Socket.IO Connection Error:', err.message);
   console.log('🔍 Error details:', err);
 });
@@ -882,7 +880,6 @@ process.on('SIGINT', () => {
 // Handle uncaught exceptions with recovery
 process.on('uncaughtException', (err) => {
   console.error('Uncaught Exception:', err.message);
-  errorCount++;
   KeepAliveService.stop();
 
   setTimeout(() => {
@@ -896,5 +893,6 @@ process.on('uncaughtException', (err) => {
 
 process.on('unhandledRejection', (reason) => {
   console.error('Unhandled Rejection:', reason);
-  errorCount++;
+
 });
+

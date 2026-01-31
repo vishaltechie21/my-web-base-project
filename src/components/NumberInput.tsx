@@ -1,7 +1,6 @@
 import React from 'react'
 
-interface NumberInputProps extends React.InputHTMLAttributes<HTMLInputElement> {
-}
+type NumberInputProps = React.InputHTMLAttributes<HTMLInputElement>
 
 /**
  * NumberInput component that prevents mouse wheel from changing the value

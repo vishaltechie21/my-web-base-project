@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { supabase } from '../../../supabase/lib/supabase'
 import { hashPassword, verifyPassword } from '../../utils/hash'
-import type { CrmUserProfile } from '../../types/user'
 import { ExportService } from '../../services/exportService'
 import Swal from 'sweetalert2'
 import Avatar from '../../components/Avatar'
@@ -12,7 +11,6 @@ import { normalizePhone } from '../../utils/phoneUtils'
 
 export default function ProfileSettings() {
   const { data: profile, loading: profileLoading } = useProfile()
-  const [loading, setLoading] = useState(false)
   const [saving, setSaving] = useState(false)
   const [activeTab, setActiveTab] = useState<'profile' | 'security' | 'preferences'>('profile')
   const isAdministrator = profile?.role === 'administrator'
@@ -21,7 +19,6 @@ export default function ProfileSettings() {
   const [nameError, setNameError] = useState<string | null>(null)
   const [emailError, setEmailError] = useState<string | null>(null)
   const [phoneError, setPhoneError] = useState<string | null>(null)
-  const [passwordError, setPasswordError] = useState<string | null>(null)
   const [confirmPasswordError, setConfirmPasswordError] = useState<string | null>(null)
   const [initialProfileData, setInitialProfileData] = useState<{
     name: string

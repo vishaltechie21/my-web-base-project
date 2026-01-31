@@ -17,6 +17,20 @@ interface Message {
     type: string;
 }
 
+interface TimelineMetadata {
+    platform?: string;
+    message_content?: string;
+    [key: string]: unknown;
+}
+
+interface SocketMessageData {
+    phone_number: string;
+    message: string;
+    timestamp: string;
+    timeline_event?: { id: string };
+    [key: string]: unknown;
+}
+
 export default function LeadWhatsapp() {
     const { phoneNumber } = useParams<{ phoneNumber: string }>()
     const navigate = useNavigate()
@@ -87,14 +101,14 @@ export default function LeadWhatsapp() {
                     // We look for events with platform: 'whatsapp' in metadata
                     const whatsappMessages: Message[] = events
                         .filter(event => {
-                            const metadata = event.metadata as any;
+                            const metadata = event.metadata as TimelineMetadata;
                             return metadata?.platform === 'whatsapp' ||
                                 event.title?.toLowerCase().includes('whatsapp');
                         })
                         .map(event => ({
                             id: event.id,
                             sender: (event.event_subtype === 'email_received' || event.event_subtype === 'whatsapp_received' || event.title?.toLowerCase().includes('received') ? 'lead' : 'agent') as 'lead' | 'agent',
-                            message: ((event.metadata as any)?.message_content as string) || event.description || '',
+                            message: ((event.metadata as TimelineMetadata)?.message_content) || event.description || '',
                             timestamp: new Date(event.event_date || Date.now()).toLocaleString([], {
                                 month: 'short',
                                 day: 'numeric',
@@ -124,7 +138,7 @@ export default function LeadWhatsapp() {
 
         console.log('🔌 Subscribing to WhatsApp real-time updates');
 
-        const handleReceivedMessage = (data: any) => {
+        const handleReceivedMessage = (data: SocketMessageData) => {
             console.log('⚡ Received real-time WhatsApp message:', data);
 
             // Check if this message belongs to the current chat
@@ -151,7 +165,7 @@ export default function LeadWhatsapp() {
             }
         };
 
-        const handleStatusUpdate = (data: any) => {
+        const handleStatusUpdate = (data: unknown) => {
             console.log('📊 WhatsApp status update:', data);
             // Optionally update message status (read/delivered icons)
         };
@@ -292,7 +306,7 @@ export default function LeadWhatsapp() {
             handleSendSessionMessage()
         }
     }
-    
+
     const refreshChatHistory = async () => {
         if (!leadId) return;
         setFetchingHistory(true);
@@ -300,14 +314,14 @@ export default function LeadWhatsapp() {
             const events = await timelineService.getLeadTimelineEvents(leadId);
             const whatsappMessages: Message[] = events
                 .filter(event => {
-                    const metadata = event.metadata as any;
+                    const metadata = event.metadata as TimelineMetadata;
                     return metadata?.platform === 'whatsapp' ||
                         event.title?.toLowerCase().includes('whatsapp');
                 })
                 .map(event => ({
                     id: event.id,
                     sender: (event.event_subtype === 'email_received' || event.event_subtype === 'whatsapp_received' || event.title?.toLowerCase().includes('received') ? 'lead' : 'agent') as 'lead' | 'agent',
-                    message: ((event.metadata as any)?.message_content as string) || event.description || '',
+                    message: ((event.metadata as TimelineMetadata)?.message_content) || event.description || '',
                     timestamp: new Date(event.event_date || Date.now()).toLocaleString([], {
                         month: 'short',
                         day: 'numeric',

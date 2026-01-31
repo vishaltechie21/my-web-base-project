@@ -43,6 +43,24 @@ export interface XAdsCampaign {
   stopTime: string;
 }
 
+export interface XAdsLeadGenerationCard {
+  id: string;
+  name: string;
+  account_id: string;
+  card_type: string;
+  status: string;
+  [key: string]: unknown;
+}
+
+export interface XAdsUserProfile {
+  data: {
+    id: string;
+    name: string;
+    username: string;
+    [key: string]: unknown;
+  };
+}
+
 class XAdsAPI {
   private clientId: string;
   private clientSecret: string;
@@ -252,7 +270,7 @@ class XAdsAPI {
   /**
    * Get lead generation cards for a specific account
    */
-  async getLeadGenerationCards(accessToken: string, accountId: string): Promise<any[]> {
+  async getLeadGenerationCards(accessToken: string, accountId: string): Promise<XAdsLeadGenerationCard[]> {
     const response = await fetch(
       `https://ads-api.twitter.com/11/accounts/${accountId}/cards/lead_gen`,
       {
@@ -275,7 +293,7 @@ class XAdsAPI {
   /**
    * Get user's X profile information
    */
-  async getUserProfile(accessToken: string): Promise<any> {
+  async getUserProfile(accessToken: string): Promise<XAdsUserProfile> {
     const response = await fetch(
       'https://api.twitter.com/2/users/me',
       {

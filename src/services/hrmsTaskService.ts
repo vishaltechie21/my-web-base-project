@@ -126,7 +126,8 @@ export class HrmsTaskService {
       due_date: data.due_date,
       update_reminder_hours: data.update_reminder_hours || 24,
       notes: data.notes || null,
-      status: 'pending' as HrmsTaskStatus
+      status: 'pending' as HrmsTaskStatus,
+      attachments: data.attachments || []
     }
 
     const { data: task, error } = await supabase
