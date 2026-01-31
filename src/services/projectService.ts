@@ -19,7 +19,7 @@ import { timelineService } from './timelineService'
 import { unitReleaseRequestService } from './unitReleaseRequestService'
 import { NotificationService } from './notificationService'
 
-type TimelineChangeType = 'status' | 'hold_released' | 'hold_assigned' | 'hold_reassigned' | 'price' | 'sold' | 'other'
+type TimelineChangeType = 'status' | 'hold_released' | 'hold_assigned' | 'hold_reassigned' | 'price' | 'sold' | 'registry' | 'other'
 type TimelineChangeData = Record<string, Json | undefined>
 
 interface TimelineChange {
@@ -1131,6 +1131,7 @@ export class ProjectService {
           length: data.length || null,
           dimension_unit: data.dimension_unit || null,
           price: data.price || null,
+          registry_date: data.registry_date || null,
           updated_at: new Date().toISOString()
         })
         .select()
@@ -1359,7 +1360,14 @@ export class ProjectService {
       if (['sold', 'registry', 'available', 'resell'].includes(updatePayload.status as string)) {
         updatePayload.hold_by = null
         updatePayload.hold_valid_till = null
-      } else if (updatePayload.status === 'strong_hold') {
+      }
+
+      // Clear registry date if status is not registry
+      if (updatePayload.status && updatePayload.status !== 'registry') {
+        updatePayload.registry_date = null
+      }
+
+      if (updatePayload.status === 'strong_hold') {
         // For strong hold, ensure only the verified winner remains in hold_by
         try {
           const currentHoldBy = updatePayload.hold_by || plot.hold_by
@@ -1560,6 +1568,8 @@ export class ProjectService {
             data: {
               previous_status: previousStatus,
               new_status: data.status,
+              previous_sold_to: plot.sold_to || null,
+              previous_sold_by: plot.sold_by || null,
               audit_log: true
             }
           })
@@ -1638,6 +1648,19 @@ export class ProjectService {
           })
         }
 
+        // Track registry status
+        const isRegistry = hasStatusChange && data.status === 'registry'
+        if (isRegistry) {
+          changes.push({
+            type: 'registry',
+            data: {
+              sold_to: data.sold_to || null,
+              sold_by: data.sold_by || null,
+              registry_date: data.registry_date || null
+            }
+          })
+        }
+
         // Track other details
         const hasOtherChanges =
           data.plot_number ||
@@ -1669,6 +1692,8 @@ export class ProjectService {
               changeDescriptions.push(`Status changed from ${change.data.previous_status} to ${change.data.new_status}`)
               combinedMetadata.previous_status = change.data.previous_status
               combinedMetadata.new_status = change.data.new_status
+              combinedMetadata.previous_sold_to = change.data.previous_sold_to
+              combinedMetadata.previous_sold_by = change.data.previous_sold_by
             } else if (change.type === 'hold_released') {
               changeDescriptions.push('Hold was released')
               combinedMetadata.previous_status = change.data.previous_status
@@ -1698,6 +1723,11 @@ export class ProjectService {
               combinedMetadata.sold_to = change.data.sold_to
               combinedMetadata.sold_by = change.data.sold_by
               combinedMetadata.price = change.data.price
+            } else if (change.type === 'registry') {
+              changeDescriptions.push(`Unit registered${change.data.sold_to ? ` to ${change.data.sold_to}` : ''}${change.data.sold_by ? ` by ${change.data.sold_by}` : ''}`)
+              combinedMetadata.sold_to = change.data.sold_to
+              combinedMetadata.sold_by = change.data.sold_by
+              combinedMetadata.registry_date = change.data.registry_date
             }
           })
 
@@ -1720,7 +1750,11 @@ export class ProjectService {
                 event_type: 'status_change',
                 title: `Status Changed: ${change.data.previous_status} → ${change.data.new_status}`,
                 description: `Unit status changed from ${change.data.previous_status} to ${change.data.new_status}`,
-                metadata: change.data
+                metadata: {
+                  ...change.data,
+                  previous_sold_to: change.data.previous_sold_to || null,
+                  previous_sold_by: change.data.previous_sold_by || null
+                }
               })
             )
           } else if (change.type === 'hold_released') {
@@ -1775,6 +1809,16 @@ export class ProjectService {
                 event_type: 'sold',
                 title: 'Unit Sold',
                 description: `Unit was sold${change.data.sold_to ? ` to ${change.data.sold_to}` : ''}${change.data.sold_by ? ` by ${change.data.sold_by}` : ''}`,
+                metadata: change.data
+              })
+            )
+          } else if (change.type === 'registry') {
+            timelineEvents.push(
+              unitTimelineService.createUnitTimelineEvent({
+                plot_id: plotId,
+                event_type: 'status_change', // Reuse status_change or specific type if needed
+                title: 'Unit Registered',
+                description: `Unit was registered${change.data.sold_to ? ` to ${change.data.sold_to}` : ''}${change.data.sold_by ? ` by ${change.data.sold_by}` : ''}`,
                 metadata: change.data
               })
             )
