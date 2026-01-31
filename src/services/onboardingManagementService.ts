@@ -32,6 +32,13 @@ export class OnboardingManagementService {
   constructor(private user: CrmUserProfile) { }
 
   /**
+   * Get next available employee ID
+   */
+  async getNextEmployeeId(organizationId: string): Promise<string> {
+    return this.generateEmployeeId(organizationId)
+  }
+
+  /**
    * Generate unique employee ID
    * Format: EMP-YYYYMMDD-XXX (e.g., EMP-20240115-001)
    */
@@ -115,8 +122,24 @@ export class OnboardingManagementService {
         throw new Error('Email already exists in the system')
       }
 
-      // Generate employee ID
-      const employeeId = await this.generateEmployeeId(organizationId)
+      // Generate employee ID or use provided one
+      let employeeId = data.employee_id?.trim()
+
+      if (!employeeId) {
+        employeeId = await this.generateEmployeeId(organizationId)
+      } else {
+        // Check if provided ID is unique
+        const { data: existingId } = await supabase
+          .from('users')
+          .select('id')
+          .eq('organization_id', organizationId)
+          .eq('employee_id', employeeId)
+          .maybeSingle()
+
+        if (existingId) {
+          throw new Error(`Employee ID ${employeeId} already exists`)
+        }
+      }
 
       // Determine default features based on role
       let defaultFeatures: string[] | null = null
@@ -156,6 +179,7 @@ export class OnboardingManagementService {
           emergency_contact_relation: data.emergency_contact_relation?.trim() || null,
           profile_type: data.role === 'other' && data.profile_type ? data.profile_type.trim() : null,
           features: defaultFeatures,
+          preferences: { is_probation: data.is_probation || false },
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString()
         })
@@ -242,7 +266,7 @@ export class OnboardingManagementService {
           user_id: data.hr_manager_id,
           title: 'New Onboarding Assigned',
           body: `You have been assigned to onboard ${data.name}`,
-          type: 'onboarding',
+          type: 'system_alert',
           organization_id: organizationId,
           metadata: {
             onboarding_id: onboarding.id,
@@ -257,7 +281,7 @@ export class OnboardingManagementService {
             user_id: data.reporting_manager_id,
             title: 'New Team Member Onboarding',
             body: `${data.name} is being onboarded to your team`,
-            type: 'onboarding',
+            type: 'system_alert',
             organization_id: organizationId,
             metadata: {
               onboarding_id: onboarding.id,
@@ -346,7 +370,7 @@ export class OnboardingManagementService {
           user_id: onboarding.user_id,
           title: 'Onboarding Started',
           body: 'Your onboarding process has been initiated. Please complete the required documents.',
-          type: 'onboarding',
+          type: 'system_alert',
           organization_id: this.user.organization_id || this.user.id,
           metadata: {
             onboarding_id: onboardingId
@@ -455,7 +479,7 @@ export class OnboardingManagementService {
             user_id: onboarding.user_id,
             title: 'Onboarding Completed',
             body: 'Congratulations! Your onboarding is complete. You now have system access.',
-            type: 'onboarding',
+            type: 'system_alert',
             organization_id: this.user.organization_id || this.user.id,
             metadata: {
               onboarding_id: onboardingId
@@ -578,7 +602,7 @@ export class OnboardingManagementService {
           user_id: onboarding.user_id,
           title: 'Onboarding Approved',
           body: 'Your onboarding has been approved. You can now login to the system.',
-          type: 'onboarding',
+          type: 'system_alert',
           organization_id: this.user.organization_id || this.user.id,
           metadata: {
             onboarding_id: onboardingId
@@ -660,7 +684,7 @@ export class OnboardingManagementService {
           user_id: onboarding.user_id,
           title: 'Onboarding Rejected',
           body: reason || 'Your onboarding has been rejected. Please contact HR for more information.',
-          type: 'onboarding',
+          type: 'system_alert',
           organization_id: this.user.organization_id || this.user.id,
           metadata: {
             onboarding_id: onboardingId,
@@ -795,6 +819,7 @@ export class OnboardingManagementService {
           *,
           user:users!employee_onboarding_user_id_fkey (
             id,
+            employee_id,
             name,
             email,
             phone,
@@ -906,6 +931,7 @@ export class OnboardingManagementService {
           *,
           user:users!employee_onboarding_user_id_fkey (
             id,
+            employee_id,
             name,
             email,
             phone,

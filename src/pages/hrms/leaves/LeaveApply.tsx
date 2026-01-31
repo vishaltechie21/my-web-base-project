@@ -113,7 +113,7 @@ export default function LeaveApply() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
     if (!profile) return
-    
+
     // Validate reason
     if (!formData.reason.trim()) {
       await Swal.fire({
@@ -140,10 +140,10 @@ export default function LeaveApply() {
     if (isSickLeave()) {
       const today = new Date()
       today.setHours(0, 0, 0, 0) // Reset time part to compare dates only
-      
+
       const startDate = new Date(formData.start_date)
       const endDate = new Date(formData.end_date)
-      
+
       if (startDate > today || endDate > today) {
         await Swal.fire({
           title: 'Invalid Date',
@@ -241,8 +241,22 @@ export default function LeaveApply() {
     )
   }
 
+  // Filter leave types based on probation status
+  const visibleLeaveTypes = leaveTypes.filter(type => {
+    // Check if user is on probation
+    const isProbation = profile?.preferences && (profile.preferences as Record<string, unknown>).is_probation;
+
+    if (isProbation) {
+      // If on probation, only show Emergency Leave
+      return type.name.toLowerCase().includes('emergency');
+    }
+
+    // Otherwise show all leaves
+    return true;
+  });
+
   return (
-    <RoleGuard allowedRoles={['agent', 'manager', 'organization', 'administrator']}>
+    <RoleGuard allowedRoles={['agent', 'manager', 'hr', 'organization', 'administrator']}>
       <div className="mx-auto w-full max-w-7xl p-6">
         {/* Header */}
         <div className="mb-8 flex items-center justify-between">
@@ -279,7 +293,7 @@ export default function LeaveApply() {
                 required
               >
                 <option value="">Select leave type</option>
-                {leaveTypes.map((type) => (
+                {visibleLeaveTypes.map((type) => (
                   <option key={type.id} value={type.id}>
                     {type.name} (Max: {type.max_days_per_year} days/year)
                   </option>
@@ -294,14 +308,12 @@ export default function LeaveApply() {
 
             {/* Available Balance Display */}
             {formData.leave_type_id && availableDays !== null && (
-              <div className={`p-4 rounded-lg border ${
-                hasInsufficientBalance ? 'bg-error/10 border-error/20' : 'bg-info/10 border-info/20'
-              }`}>
+              <div className={`p-4 rounded-lg border ${hasInsufficientBalance ? 'bg-error/10 border-error/20' : 'bg-info/10 border-info/20'
+                }`}>
                 <div className="flex items-center justify-between">
                   <span className="text-sm font-medium text-neutral-700">Available Balance:</span>
-                  <span className={`text-lg font-bold ${
-                    hasInsufficientBalance ? 'text-error' : 'text-info'
-                  }`}>
+                  <span className={`text-lg font-bold ${hasInsufficientBalance ? 'text-error' : 'text-info'
+                    }`}>
                     {availableDays} {availableDays === 1 ? 'day' : 'days'}
                   </span>
                 </div>
@@ -389,11 +401,10 @@ export default function LeaveApply() {
               <button
                 type="submit"
                 disabled={!isFormValid() || submitting}
-                className={`px-4 py-2 rounded-lg transition-colors ${
-                  !isFormValid() || submitting
-                    ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
-                    : 'bg-primary text-white hover:bg-primary/90 cursor-pointer'
-                }`}
+                className={`px-4 py-2 rounded-lg transition-colors ${!isFormValid() || submitting
+                  ? 'bg-neutral-300 text-neutral-500 cursor-not-allowed'
+                  : 'bg-primary text-white hover:bg-primary/90 cursor-pointer'
+                  }`}
                 title={!formData.reason.trim() ? 'Please provide a reason for leave' : ''}
               >
                 {submitting ? (

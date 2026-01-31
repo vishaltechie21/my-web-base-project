@@ -195,6 +195,7 @@ export interface HrmsTask {
   performance_impacted: boolean
   notes: string | null
   status_update_note: string | null
+  attachments?: { file_url: string; file_name: string; file_type: string }[]
   created_at: string
   updated_at: string
   // Joined data
@@ -212,6 +213,7 @@ export interface CreateHrmsTaskData {
   due_date: string
   update_reminder_hours?: number
   notes?: string
+  attachments?: { file_url: string; file_name: string; file_type: string }[]
 }
 
 export interface UpdateHrmsTaskData {
@@ -311,6 +313,7 @@ export interface OnboardingChecklist {
 
 export interface OnboardingUserInfo {
   id: string
+  employee_id?: string | null
   name: string
   email: string
   phone?: string | null
@@ -382,6 +385,7 @@ export type OnboardingSource = 'walk-in' | 'referral' | 'portal'
 export type ProfileType = string
 
 export interface CreateOnboardingData {
+  employee_id?: string
   name: string
   email: string
   phone?: string
@@ -404,6 +408,7 @@ export interface CreateOnboardingData {
   source?: OnboardingSource
   role?: 'agent' | 'manager' | 'other'
   profile_type?: ProfileType
+  is_probation?: boolean
 }
 
 export interface OnboardingDashboardStats {
@@ -415,6 +420,7 @@ export interface OnboardingDashboardStats {
 }
 
 export interface OnboardingListItem extends EmployeeOnboarding {
+  employee_id?: string
   employee_name?: string
   employee_email?: string
   employee_phone?: string
@@ -558,3 +564,28 @@ export interface BiometricDeviceFormData {
   is_active: boolean
 }
 
+// Notices & Announcements
+export type NoticePriority = 'low' | 'medium' | 'high'
+
+export interface Notice {
+  id: string
+  organization_id: string
+  author_id: string
+  title: string
+  content: string
+  priority: NoticePriority
+  is_active: boolean
+  expires_at: string | null
+  created_at: string
+  updated_at: string
+  // Joined data
+  author?: { id: string; name: string; email: string; role: string }
+}
+
+export interface CreateNoticeData {
+  title: string
+  content: string
+  priority?: NoticePriority
+  expires_at?: string | null
+  is_active?: boolean
+}

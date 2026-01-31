@@ -162,7 +162,7 @@ export class BiometricService {
   async syncBiometricData(deviceId: string): Promise<BiometricSyncLog> {
     try {
       // Check permissions
-      if (this.user.role !== 'administrator' && this.user.role !== 'organization') {
+      if (this.user.role !== 'administrator' && this.user.role !== 'organization' && this.user.role !== 'hr') {
         throw new Error('You do not have permission to sync biometric data')
       }
 
@@ -177,7 +177,7 @@ export class BiometricService {
 
       if (!response.ok) {
         const error = await response.json()
-        throw new Error(error.message || 'Failed to sync biometric data')
+        throw new Error(error.message || error.error || 'Failed to sync biometric data')
       }
 
       const result = await response.json()
@@ -194,7 +194,7 @@ export class BiometricService {
   async syncBiometricDataRange(deviceId: string, fromDate: Date, toDate: Date): Promise<{ success: boolean; message: string; records: number }> {
     try {
       // Check permissions
-      if (this.user.role !== 'administrator' && this.user.role !== 'organization') {
+      if (this.user.role !== 'administrator' && this.user.role !== 'organization' && this.user.role !== 'hr') {
         throw new Error('You do not have permission to sync biometric data')
       }
 
@@ -213,7 +213,7 @@ export class BiometricService {
 
       if (!response.ok) {
         const error = await response.json()
-        throw new Error(error.message || 'Failed to sync biometric data')
+        throw new Error(error.message || error.error || 'Failed to sync biometric data')
       }
 
       return await response.json()
@@ -261,7 +261,7 @@ export class BiometricService {
   async testBiometricConnection(deviceId: string): Promise<{ success: boolean; message: string }> {
     try {
       // Check permissions
-      if (this.user.role !== 'administrator' && this.user.role !== 'organization') {
+      if (this.user.role !== 'administrator' && this.user.role !== 'organization' && this.user.role !== 'hr') {
         throw new Error('You do not have permission to test biometric connection')
       }
 
@@ -276,7 +276,7 @@ export class BiometricService {
 
       if (!response.ok) {
         const error = await response.json()
-        throw new Error(error.message || 'Failed to test biometric connection')
+        throw new Error(error.message || error.error || 'Failed to test biometric connection')
       }
 
       const result = await response.json()

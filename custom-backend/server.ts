@@ -84,6 +84,7 @@ import { QuotationExpiryService } from './src/services/quotationExpiryService.js
 import { TataTeleService } from './src/services/tataTeleService.js';
 import housingRoutes from './src/routes/housing.js';
 import otpRoutes from './src/routes/otp.js';
+import feedbackRoutes from './src/routes/feedback.js';
 
 
 const app = express();
@@ -325,6 +326,7 @@ app.use('/api/onboarding', onboardingRoutes);
 app.use('/api/offboarding', offboardingRoutes);
 app.use('/api/housing', housingRoutes);
 app.use('/api/otp', otpRoutes);
+app.use('/api/feedback', feedbackRoutes);
 // Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts
 console.log('🔧 [DEBUG] Registering AI calling routes at /api/ai-calling');
 app.use('/api/ai-calling', aiCallingRoutes);
@@ -924,4 +926,6 @@ process.on('uncaughtException', (err) => {
 
 process.on('unhandledRejection', (reason) => {
   console.error('Unhandled Rejection:', reason);
+
 });
+

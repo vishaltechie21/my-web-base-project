@@ -1,6 +1,8 @@
 import { useNavigate } from 'react-router-dom'
 import type { ProfileType } from '../../../types/hrms'
 import type { CrmUserProfile } from '../../../types/user'
+import NoticeBoard from '../../../components/hrms/NoticeBoard'
+import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
 
 interface OtherDashboardProps {
   profile: CrmUserProfile
@@ -330,6 +332,15 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
           <h1 className="text-4xl font-bold text-neutral-800 mb-2">{config.title}</h1>
           <p className="text-neutral-600 text-lg">Welcome back, {displayName}. {config.subtitle}</p>
         </div>
+      </div>
+
+      <NoticeBoard profile={profile} />
+
+      <div className="grid grid-cols-1 gap-6 mb-8">
+        <UpcomingBirthdaysWidget
+          days={30}
+          organizationId={profile.organization_id || profile.id}
+        />
       </div>
 
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 xl:grid-cols-3 mb-8">

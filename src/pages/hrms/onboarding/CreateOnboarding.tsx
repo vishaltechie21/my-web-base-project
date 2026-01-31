@@ -42,6 +42,7 @@ export default function CreateOnboarding() {
   const todayIsoDate = new Date().toISOString().split('T')[0]
 
   const [formData, setFormData] = useState<CreateOnboardingData & { resume?: File }>({
+    employee_id: '',
     name: '',
     email: '',
     phone: '',
@@ -62,7 +63,8 @@ export default function CreateOnboarding() {
     emergency_contact_relation: '',
     source: 'portal',
     role: 'agent',
-    profile_type: undefined
+    profile_type: undefined,
+    is_probation: false
   })
 
   useEffect(() => {
@@ -115,6 +117,12 @@ export default function CreateOnboarding() {
         if (profile.role === 'hr' && hrList.length > 0) {
           setFormData(prev => ({ ...prev, hr_manager_id: hrList[0].id }))
         }
+
+        // Get next employee ID
+        const service = new OnboardingManagementService(profile)
+        const nextId = await service.getNextEmployeeId(organizationId)
+        setFormData(prev => ({ ...prev, employee_id: nextId }))
+
       } catch (error) {
         console.error('Error loading form data:', error)
         setError('Failed to load form data')
@@ -170,6 +178,7 @@ export default function CreateOnboarding() {
     onDeny: async () => {
       // Reset form and navigate
       setFormData({
+        employee_id: '',
         name: '',
         email: '',
         phone: '',
@@ -342,6 +351,25 @@ export default function CreateOnboarding() {
 
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Employee ID
+            </label>
+            <input
+              type="text"
+              value={formData.employee_id || ''}
+              onChange={(e) => {
+                const value = e.target.value.trim().toUpperCase()
+                setFormData({ ...formData, employee_id: value })
+              }}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary uppercase"
+              placeholder="EMP-YYYYMMDD-XXX"
+            />
+            <p className="text-xs text-neutral-500 mt-1">
+              Leave blank to auto-generate
+            </p>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
               Name <span className="text-error">*</span>
             </label>
             <input
@@ -473,6 +501,23 @@ export default function CreateOnboarding() {
               <option value="contract">Contract</option>
               <option value="intern">Intern</option>
             </select>
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Probation Status
+            </label>
+            <select
+              value={formData.is_probation ? 'probation' : 'regular'}
+              onChange={(e) => setFormData({ ...formData, is_probation: e.target.value === 'probation' })}
+              className="w-full px-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary cursor-pointer"
+            >
+              <option value="regular">Regular Employee</option>
+              <option value="probation">Probation Period</option>
+            </select>
+            <p className="text-xs text-neutral-500 mt-1">
+              Probation employees typically have restricted leave access
+            </p>
           </div>
 
           <div>

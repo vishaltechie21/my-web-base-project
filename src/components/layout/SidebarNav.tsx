@@ -347,6 +347,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         </div>
       )}
 
+
+
+
       {/* Live Messages Section */}
       {hasLiveMessagesFeature && (
         <div>

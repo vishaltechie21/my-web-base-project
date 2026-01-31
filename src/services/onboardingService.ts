@@ -51,7 +51,7 @@ export class OnboardingService {
   ): Promise<OnboardingChecklist> {
     try {
       // Check permissions
-      if (this.user.role !== 'administrator' && this.user.role !== 'organization') {
+      if (this.user.role !== 'administrator' && this.user.role !== 'organization' && this.user.role !== 'hr') {
         throw new Error('You do not have permission to create onboarding checklists')
       }
 
@@ -92,7 +92,7 @@ export class OnboardingService {
    */
   async setDefaultOnboardingChecklist(organizationId: string, checklistId: string): Promise<void> {
     try {
-      if (this.user.role !== 'administrator' && this.user.role !== 'organization') {
+      if (this.user.role !== 'administrator' && this.user.role !== 'organization' && this.user.role !== 'hr') {
         throw new Error('You do not have permission to update onboarding checklists')
       }
 
@@ -112,6 +112,65 @@ export class OnboardingService {
       }
     } catch (error) {
       console.error('Error in setDefaultOnboardingChecklist:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Update onboarding checklist
+   */
+  async updateOnboardingChecklist(
+    checklistId: string,
+    data: {
+      name?: string
+      is_default?: boolean
+      items?: ChecklistItem[]
+    }
+  ): Promise<OnboardingChecklist> {
+    try {
+      if (this.user.role !== 'administrator' && this.user.role !== 'organization' && this.user.role !== 'hr') {
+        throw new Error('You do not have permission to update onboarding checklists')
+      }
+
+      const { data: checklist, error } = await supabase
+        .from('onboarding_checklists')
+        .update(data)
+        .eq('id', checklistId)
+        .select()
+        .single()
+
+      if (error) {
+        console.error('Error updating onboarding checklist:', error)
+        throw new Error(`Failed to update onboarding checklist: ${error.message}`)
+      }
+
+      return checklist as OnboardingChecklist
+    } catch (error) {
+      console.error('Error in updateOnboardingChecklist:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Delete onboarding checklist
+   */
+  async deleteOnboardingChecklist(checklistId: string): Promise<void> {
+    try {
+      if (this.user.role !== 'administrator' && this.user.role !== 'organization' && this.user.role !== 'hr') {
+        throw new Error('You do not have permission to delete onboarding checklists')
+      }
+
+      const { error } = await supabase
+        .from('onboarding_checklists')
+        .delete()
+        .eq('id', checklistId)
+
+      if (error) {
+        console.error('Error deleting onboarding checklist:', error)
+        throw new Error(`Failed to delete onboarding checklist: ${error.message}`)
+      }
+    } catch (error) {
+      console.error('Error in deleteOnboardingChecklist:', error)
       throw error
     }
   }
@@ -343,7 +402,7 @@ export class OnboardingService {
   ): Promise<OffboardingChecklist> {
     try {
       // Check permissions
-      if (this.user.role !== 'administrator' && this.user.role !== 'organization') {
+      if (this.user.role !== 'administrator' && this.user.role !== 'organization' && this.user.role !== 'hr') {
         throw new Error('You do not have permission to create offboarding checklists')
       }
 
@@ -384,7 +443,7 @@ export class OnboardingService {
    */
   async setDefaultOffboardingChecklist(organizationId: string, checklistId: string): Promise<void> {
     try {
-      if (this.user.role !== 'administrator' && this.user.role !== 'organization') {
+      if (this.user.role !== 'administrator' && this.user.role !== 'organization' && this.user.role !== 'hr') {
         throw new Error('You do not have permission to update offboarding checklists')
       }
 
@@ -404,6 +463,65 @@ export class OnboardingService {
       }
     } catch (error) {
       console.error('Error in setDefaultOffboardingChecklist:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Update offboarding checklist
+   */
+  async updateOffboardingChecklist(
+    checklistId: string,
+    data: {
+      name?: string
+      is_default?: boolean
+      items?: ChecklistItem[]
+    }
+  ): Promise<OffboardingChecklist> {
+    try {
+      if (this.user.role !== 'administrator' && this.user.role !== 'organization' && this.user.role !== 'hr') {
+        throw new Error('You do not have permission to update offboarding checklists')
+      }
+
+      const { data: checklist, error } = await supabase
+        .from('offboarding_checklists')
+        .update(data)
+        .eq('id', checklistId)
+        .select()
+        .single()
+
+      if (error) {
+        console.error('Error updating offboarding checklist:', error)
+        throw new Error(`Failed to update offboarding checklist: ${error.message}`)
+      }
+
+      return checklist as OffboardingChecklist
+    } catch (error) {
+      console.error('Error in updateOffboardingChecklist:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Delete offboarding checklist
+   */
+  async deleteOffboardingChecklist(checklistId: string): Promise<void> {
+    try {
+      if (this.user.role !== 'administrator' && this.user.role !== 'organization' && this.user.role !== 'hr') {
+        throw new Error('You do not have permission to delete offboarding checklists')
+      }
+
+      const { error } = await supabase
+        .from('offboarding_checklists')
+        .delete()
+        .eq('id', checklistId)
+
+      if (error) {
+        console.error('Error deleting offboarding checklist:', error)
+        throw new Error(`Failed to delete offboarding checklist: ${error.message}`)
+      }
+    } catch (error) {
+      console.error('Error in deleteOffboardingChecklist:', error)
       throw error
     }
   }

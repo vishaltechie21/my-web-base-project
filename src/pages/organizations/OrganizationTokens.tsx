@@ -242,6 +242,9 @@ Example Integration:
                               <i className="fas fa-copy mr-1"></i>
                               Copy
                             </button>
+
+                            {/* <button
+                              onClick={() => regenerateToken(org.id, org.name)}
                             <button
                               onClick={() => generateToken(org.id, org.name)}
                               className="bg-warning text-white px-3 py-1 rounded text-xs hover:bg-warning-dark transition-colors cursor-pointer"
@@ -249,7 +252,7 @@ Example Integration:
                             >
                               <i className="fas fa-sync mr-1"></i>
                               Regenerate
-                            </button>
+                            </button> */}
                           </>
                         ) : (
                           <button

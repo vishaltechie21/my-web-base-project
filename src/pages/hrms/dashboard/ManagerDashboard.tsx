@@ -9,6 +9,7 @@ import Loader from '../../../components/Loader'
 import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
 import EmployeePerformanceWidget from '../../../components/hrms/EmployeePerformanceWidget'
 import AttendanceSummaryWidget from '../../../components/hrms/AttendanceSummaryWidget'
+import NoticeBoard from '../../../components/hrms/NoticeBoard'
 
 export default function ManagerDashboard() {
   const navigate = useNavigate()
@@ -28,7 +29,7 @@ export default function ManagerDashboard() {
           HrmsDashboardService.getManagerDashboard(),
           loadTeamMembers()
         ])
-        
+
         if (isMounted) {
           setStats(dashboardData)
           setTeamMembers(teamData)
@@ -47,7 +48,7 @@ export default function ManagerDashboard() {
 
     const loadTeamMembers = async (): Promise<CrmUserProfile[]> => {
       if (!profile?.id) return []
-      
+
       // Get team members using reporting_manager_id (agents who report to this manager)
       // Only show active employees to match dashboard counts
       const { data, error } = await supabase
@@ -99,11 +100,13 @@ export default function ManagerDashboard() {
         </div>
       </div>
 
+      {profile && <NoticeBoard profile={profile} />}
+
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
-        <StatCard 
-          title="Team Members" 
-          value={stats.totalTeamMembers} 
-          icon="fas fa-users" 
+        <StatCard
+          title="Team Members"
+          value={stats.totalTeamMembers}
+          icon="fas fa-users"
           variant="primary"
           onClick={() => navigate('/hrms/employees')}
         />
@@ -114,10 +117,10 @@ export default function ManagerDashboard() {
           variant="success"
           onClick={() => navigate('/hrms/attendance')}
         />
-        <StatCard 
-          title="On Leave" 
-          value={stats.onLeave} 
-          icon="fas fa-calendar-minus" 
+        <StatCard
+          title="On Leave"
+          value={stats.onLeave}
+          icon="fas fa-calendar-minus"
           variant="warning"
           onClick={() => navigate('/hrms/leaves')}
         />
@@ -146,7 +149,10 @@ export default function ManagerDashboard() {
 
       {/* Widgets Section */}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 mb-8">
-        <UpcomingBirthdaysWidget days={30} userIds={teamMembers.map((m) => m.id)} />
+        <UpcomingBirthdaysWidget
+          days={30}
+          organizationId={profile?.organization_id || profile?.id}
+        />
         <EmployeePerformanceWidget userIds={teamMembers.map((m) => m.id)} />
       </div>
 

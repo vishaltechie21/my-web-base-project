@@ -238,7 +238,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
       {showLeaves && (
         <div>
           <NavItem
-            to={isHr ? '/hr/leaves' : '/hrms/leaves'}
+            to="/hrms/leaves"
             icon={<i className="fas fa-calendar-times" aria-hidden></i>}
             label="Leaves"
             onClick={onNavigate}
@@ -313,6 +313,17 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
         </div>
       )}
 
+      {/* Feedback - Always visible */}
+      <div>
+        <NavItem
+          to="/feedback"
+          icon={<i className="fas fa-comment-dots" aria-hidden></i>}
+          label="Feedback"
+          onClick={onNavigate}
+          collapsed={collapsed}
+        />
+      </div>
+
       {/* Boarding (Onboarding + Offboarding) - Permission controlled */}
       {showBoarding && (
         <div>
@@ -343,7 +354,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
                   collapsed={collapsed}
                 />
               )}
-              {isOrganization && canManageOnboarding && (
+              {(isOrganization || isHr) && canManageOnboarding && (
                 <NavItem
                   to="/hrms/onboarding/checklists"
                   icon={<i className="fas fa-list-check" aria-hidden></i>}
@@ -352,7 +363,7 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
                   collapsed={collapsed}
                 />
               )}
-              {isOrganization && canManageOffboarding && (
+              {(isOrganization || isHr) && canManageOffboarding && (
                 <NavItem
                   to="/hrms/offboarding/checklists"
                   icon={<i className="fas fa-list-check" aria-hidden></i>}
@@ -442,6 +453,13 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
                 onClick={onNavigate}
                 collapsed={collapsed}
               />
+              <NavItem
+                to="/hr/notices"
+                icon={<i className="fas fa-bullhorn" aria-hidden></i>}
+                label="Manage Notices"
+                onClick={onNavigate}
+                collapsed={collapsed}
+              />
             </div>
           )}
         </div>
@@ -467,9 +485,16 @@ export default function HRMSSidebarNav({ onNavigate, collapsed = false }: { onNa
                 collapsed={collapsed}
               />
               <NavItem
-                to="/hr/leaves"
+                to="/hrms/leaves"
                 icon={<i className="fas fa-clipboard-check" aria-hidden></i>}
                 label="Leave Control"
+                onClick={onNavigate}
+                collapsed={collapsed}
+              />
+              <NavItem
+                to="/hr/notices"
+                icon={<i className="fas fa-bullhorn" aria-hidden></i>}
+                label="Add Notice"
                 onClick={onNavigate}
                 collapsed={collapsed}
               />
