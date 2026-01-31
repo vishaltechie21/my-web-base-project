@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
 import { API_BASE_URL } from '../../api';
@@ -19,12 +19,29 @@ interface AssignmentRule {
     name: string;
 }
 
+interface MetaConfig {
+    id: string;
+    page_id: string;
+    page_token: string;
+    organization_id: string;
+}
+
+interface SystemWebhookConfig {
+    webhook_url?: string;
+    verify_token?: string;
+}
+
+interface DbForm {
+    form_id: string;
+    assignment_rule_id?: string | null;
+}
+
 export default function MetaManualLinkPage() {
     const navigate = useNavigate();
     const location = useLocation();
     const { data: profile } = useProfile();
     const initialRuleId = location.state?.initialRuleId;
-    const prefill = location.state?.prefill;
+    const prefill = location.state?.prefill as { pageId?: string; pageToken?: string } | undefined;
 
     // Step state
     const [step, setStep] = useState(1);
@@ -34,7 +51,7 @@ export default function MetaManualLinkPage() {
     const [pageToken, setPageToken] = useState('');
 
     // Step 2: Data
-    const [config, setConfig] = useState<any>(null);
+    const [config, setConfig] = useState<MetaConfig | null>(null);
     const [activeForms, setActiveForms] = useState<MetaForm[]>([]);
     const [rules, setRules] = useState<AssignmentRule[]>([]);
 
@@ -43,13 +60,85 @@ export default function MetaManualLinkPage() {
     const [appSecret, setAppSecret] = useState('');
     const [callbackUrl, setCallbackUrl] = useState('');
     const [verifyToken, setVerifyToken] = useState('');
-    const [systemConfig, setSystemConfig] = useState<any>(null);
 
     // UI states
     const [loading, setLoading] = useState(false);
     const [error, setError] = useState<string | null>(null);
     const [successMsg, setSuccessMsg] = useState<string | null>(null);
     const [syncingMap, setSyncingMap] = useState<Record<string, boolean>>({});
+
+    // Helper: Fetch Forms from Meta Graph API (Frontend) & Merge with DB status
+    const fetchFormsFromMeta = useCallback(async (currentConfig: MetaConfig) => {
+        try {
+            setLoading(true);
+
+            // 1. Fetch Active Forms from Meta
+            const url = `https://graph.facebook.com/v20.0/${currentConfig.page_id}/leadgen_forms?access_token=${currentConfig.page_token}&fields=id,name,status,leads_count,created_time&limit=100`;
+
+            const res = await fetch(url);
+            const data = await res.json();
+
+            if (data.error) {
+                throw new Error(data.error.message);
+            }
+
+            const metaForms: MetaForm[] = data.data || [];
+
+            // 2. Fetch Synced Forms from DB to get their current Rule ID and sync status
+            const dbFormsRes = await fetch(`${API_BASE_URL}/api/meta-forms/forms/platform?organization_id=${currentConfig.organization_id}&platform=facebook`);
+            const dbFormsData = await dbFormsRes.json();
+            const dbForms = dbFormsData.forms || [];
+
+            // 3. Merge Data
+            const mergedForms = metaForms.map(mForm => {
+                const dbForm = dbForms.find((d: DbForm) => d.form_id === mForm.id);
+                return {
+                    ...mForm,
+                    is_synced: !!dbForm,
+                    rule_id: dbForm?.assignment_rule_id || initialRuleId || ''
+                };
+            });
+
+            console.log('Merged forms:', mergedForms);
+            setActiveForms(mergedForms);
+        } catch (err) {
+            console.error('Error fetching forms from Meta:', err);
+            setError(`Failed to fetch forms from Meta: ${err instanceof Error ? err.message : 'Unknown error'}`);
+        } finally {
+            setLoading(false);
+        }
+    }, [initialRuleId]);
+
+    // Verify and save config helper
+    const verifyAndSaveConfig = useCallback(async (pId: string, pToken: string, orgId: string) => {
+        setLoading(true);
+        try {
+            const response = await fetch(`${API_BASE_URL}/api/integrations/meta/manual-config`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({
+                    organization_id: orgId,
+                    page_id: pId.trim(),
+                    page_token: pToken.trim(),
+                    page_name: `Page ${pId.trim()}`,
+                    user_id: profile?.id
+                }),
+            });
+
+            const data = await response.json();
+            if (!response.ok) throw new Error(data.error || 'Failed to verify configuration');
+
+            console.log('Config verified/saved:', data);
+            setConfig(data.config);
+            setStep(2);
+            await fetchFormsFromMeta(data.config);
+        } catch (err) {
+            console.error('Auto-config error:', err);
+            setError(err instanceof Error ? err.message : 'Failed to load configuration');
+        } finally {
+            setLoading(false);
+        }
+    }, [profile?.id, fetchFormsFromMeta]);
 
     // Fetch assignment rules on load
     useEffect(() => {
@@ -77,18 +166,6 @@ export default function MetaManualLinkPage() {
 
             const organizationId = profile?.role === 'organization' ? profile.id : profile?.organization_id;
 
-            // Construct config object
-            const preConfig = {
-                page_id: prefill.pageId,
-                page_token: prefill.pageToken,
-                organization_id: organizationId,
-                id: 'existing_config' // This might need to be real DB ID if forms saving depends on it, but we'll try to fetch forms first
-                // Actually, saving forms REQUIRES a valid meta_config_id in the backend. 
-                // If we don't have the ID, we might fail. 
-                // However, the `handleSaveCredentials` fetches/creates the config and returns ID.
-                // So we should probably CALL `handleSaveCredentials` logic automatically instead of mocking it.
-            };
-
             if (organizationId) {
                 // We'll mimic handleSaveCredentials but bypassing the event
                 verifyAndSaveConfig(prefill.pageId, prefill.pageToken, organizationId);
@@ -96,45 +173,14 @@ export default function MetaManualLinkPage() {
                 setError('Organization ID missing or session expired.');
             }
         }
-    }, [prefill, profile]);
-
-    const verifyAndSaveConfig = async (pId: string, pToken: string, orgId: string) => {
-        setLoading(true);
-        try {
-            const response = await fetch(`${API_BASE_URL}/api/integrations/meta/manual-config`, {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({
-                    organization_id: orgId,
-                    page_id: pId.trim(),
-                    page_token: pToken.trim(),
-                    page_name: `Page ${pId.trim()}`,
-                    user_id: profile?.id
-                }),
-            });
-
-            const data = await response.json();
-            if (!response.ok) throw new Error(data.error || 'Failed to verify configuration');
-
-            console.log('Config verified/saved:', data);
-            setConfig(data.config);
-            setStep(2);
-            await fetchFormsFromMeta(data.config);
-        } catch (err: any) {
-            console.error('Auto-config error:', err);
-            setError(err.message || 'Failed to load configuration');
-        } finally {
-            setLoading(false);
-        }
-    };
+    }, [prefill, profile, verifyAndSaveConfig]);
 
     // Fetch system webhook config when entering Step 3
     useEffect(() => {
         if (step === 3) {
             fetch(`${API_BASE_URL}/api/webhooks/meta/config-guide`)
                 .then(res => res.json())
-                .then(data => {
-                    setSystemConfig(data.webhook_configuration);
+                .then((data: { webhook_configuration?: SystemWebhookConfig }) => {
                     setCallbackUrl(data.webhook_configuration?.webhook_url || '');
                     setVerifyToken(data.webhook_configuration?.verify_token || '');
                 })
@@ -193,54 +239,9 @@ export default function MetaManualLinkPage() {
             // Auto-fetch forms
             await fetchFormsFromMeta(data.config);
 
-        } catch (err: any) {
+        } catch (err) {
             console.error('Error saving Meta config:', err);
-            setError(err.message || 'Failed to connect. Please check your credentials.');
-        } finally {
-            setLoading(false);
-        }
-    };
-
-    // Helper: Fetch Forms from Meta Graph API (Frontend) & Merge with DB status
-    const fetchFormsFromMeta = async (currentConfig: any) => {
-        try {
-            setLoading(true);
-
-            // 1. Fetch Active Forms from Meta
-            const url = `https://graph.facebook.com/v20.0/${currentConfig.page_id}/leadgen_forms?access_token=${currentConfig.page_token}&fields=id,name,status,leads_count,created_time&limit=100`;
-
-            const res = await fetch(url);
-            const data = await res.json();
-
-            if (data.error) {
-                throw new Error(data.error.message);
-            }
-
-            const metaForms: MetaForm[] = data.data || [];
-
-            // 2. Fetch Synced Forms from DB to get their current Rule ID and sync status
-            // We use the platform endpoint or all forms endpoint
-            const dbFormsRes = await fetch(`${API_BASE_URL}/api/meta-forms/forms/platform?organization_id=${currentConfig.organization_id}&platform=facebook`);
-            const dbFormsData = await dbFormsRes.json();
-            const dbForms = dbFormsData.forms || [];
-
-            // 3. Merge Data
-            const mergedForms = metaForms.map(mForm => {
-                // Find matching DB form by form_id (Meta ID)
-                // The API returns forms with 'form_id' field matching Meta's ID
-                const dbForm = dbForms.find((d: any) => d.form_id === mForm.id);
-                return {
-                    ...mForm,
-                    is_synced: !!dbForm,
-                    rule_id: dbForm?.assignment_rule_id || initialRuleId || '' // Use DB rule, or initial, or empty
-                };
-            });
-
-            console.log('Merged forms:', mergedForms);
-            setActiveForms(mergedForms);
-        } catch (err: any) {
-            console.error('Error fetching forms from Meta:', err);
-            setError(`Failed to fetch forms from Meta: ${err.message}`);
+            setError(err instanceof Error ? err.message : 'Failed to connect. Please check your credentials.');
         } finally {
             setLoading(false);
         }
@@ -346,9 +347,9 @@ export default function MetaManualLinkPage() {
             setActiveForms(prev => prev.map(f => f.id === form.id ? { ...f, is_synced: true } : f));
             setSuccessMsg(`Synced form "${form.name}"${initialRuleId ? ' with assignment rule' : ''} and triggered lead fetch.`);
 
-        } catch (err: any) {
+        } catch (err) {
             console.error('Sync error:', err);
-            setError(`Failed to sync form: ${err.message}`);
+            setError(`Failed to sync form: ${err instanceof Error ? err.message : 'Unknown error'}`);
         } finally {
             setSyncingMap(prev => ({ ...prev, [form.id]: false }));
         }
@@ -398,9 +399,9 @@ export default function MetaManualLinkPage() {
                 setSuccessMsg('Subscription status: ' + JSON.stringify(data));
             }
 
-        } catch (err: any) {
+        } catch (err) {
             console.error('Webhook config error:', err);
-            setError(`Failed to configure webhook: ${err.message}`);
+            setError(`Failed to configure webhook: ${err instanceof Error ? err.message : 'Unknown error'}`);
         } finally {
             setLoading(false);
         }
@@ -510,7 +511,7 @@ export default function MetaManualLinkPage() {
                         <div className="px-6 py-4 border-b border-neutral-100 flex justify-between items-center">
                             <h2 className="text-lg font-bold text-neutral-800">Active Lead Gen Forms</h2>
                             <button
-                                onClick={() => fetchFormsFromMeta(config)}
+                                onClick={() => config && fetchFormsFromMeta(config)}
                                 className="text-primary hover:text-primary-dark text-sm"
                             >
                                 <i className="fas fa-sync mr-1"></i> Refresh List

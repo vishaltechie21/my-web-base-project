@@ -5,7 +5,6 @@ import { RuleManagementService } from '../../services/ruleManagementService';
 import { DefaultRulesService } from '../../services/defaultRulesService';
 import { API_BASE_URL } from '../../api';
 import PasswordInput from '../../components/PasswordInput';
-import { metaAdsAPI } from '../../lib/meta-ads-api';
 
 interface MetaWebhookConfig {
   id?: string;
@@ -230,16 +229,6 @@ export default function MetaWebhookConfig() {
     }
   };
 
-  const handleFacebookLogin = () => {
-    const organizationId = user?.organization_id || user?.id;
-    if (!organizationId) {
-      setError('Organization ID not found');
-      return;
-    }
-    localStorage.setItem('pending_platform', 'meta_leads');
-    window.location.href = metaAdsAPI.generateAuthUrl(organizationId);
-  };
-
   // Sync forms from Meta
   const handleSyncForms = async () => {
     const orgId = user?.organization_id || user?.id;
@@ -414,40 +403,6 @@ export default function MetaWebhookConfig() {
       setError(`Failed to save Meta webhook configuration: ${err instanceof Error ? err.message : 'Unknown error'}`);
     } finally {
       setSaving(false);
-    }
-  };
-
-  // Edit configuration
-  const handleEditConfig = (config: MetaWebhookConfig) => {
-    setEditingConfig(config);
-    setFormData({
-      app_id: config.app_id,
-      app_secret: config.app_secret,
-      page_id: config.page_id,
-      page_token: config.page_token
-    });
-    setShowAddForm(true);
-  };
-
-  // Delete configuration
-  const handleDeleteConfig = async (configId: string) => {
-    if (!confirm('Are you sure you want to delete this Meta Webhook configuration? This action cannot be undone.')) {
-      return;
-    }
-
-    try {
-      const { error } = await supabase
-        .from('meta_webhook_config')
-        .delete()
-        .eq('id', configId);
-
-      if (error) throw error;
-
-      setSuccess('Meta webhook configuration deleted successfully!');
-      await loadConfigs();
-    } catch (err) {
-      console.error('Error deleting Meta webhook config:', err);
-      setError('Failed to delete Meta webhook configuration');
     }
   };
 
@@ -669,7 +624,7 @@ export default function MetaWebhookConfig() {
                 });
 
                 if (res.ok) {
-                  const data = await res.json();
+                  await res.json();
                   setSuccess('✅ Webhook Test Sent! A test lead "Test User" has been created.');
                 } else {
                   const text = await res.text();
@@ -679,7 +634,9 @@ export default function MetaWebhookConfig() {
                     // Show detailed message if available
                     errMsg = `${json.error || 'Error'} ${json.message ? ` - ${json.message}` : ''}`;
                     if (!json.error && !json.message) errMsg = text;
-                  } catch (e) { }
+                  } catch {
+                    // JSON parse failed, use raw text
+                  }
                   setError(`Test Failed: ${errMsg}`);
                 }
               } catch (err) {

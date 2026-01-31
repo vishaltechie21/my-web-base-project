@@ -32,6 +32,27 @@ interface MetaGraphAPIResponse {
   paging?: MetaGraphAPIPaging;
 }
 
+interface MetaLeadFieldData {
+  name: string;
+  values: string[];
+}
+
+interface MetaLead {
+  id: string;
+  created_time: string;
+  field_data: MetaLeadFieldData[];
+  campaign_name?: string;
+  adset_name?: string;
+  ad_name?: string;
+  platform?: string;
+  form_id?: string;
+}
+
+interface MetaLeadsResponse {
+  data: MetaLead[];
+  paging?: MetaGraphAPIPaging;
+}
+
 export class MetaFormsService {
   /**
    * Fetch all pages of forms from Meta Graph API with retry logic
@@ -101,7 +122,7 @@ export class MetaFormsService {
   /**
    * Fetch leads for a specific form from Meta Graph API
    */
-  static async fetchLeadsForForm(formId: string, pageToken: string, limit = 100, after?: string): Promise<any> {
+  static async fetchLeadsForForm(formId: string, pageToken: string, limit = 100, after?: string): Promise<MetaLeadsResponse> {
     const url = `https://graph.facebook.com/${API_VERSION}/${formId}/leads`;
     const params = new URLSearchParams({
       access_token: pageToken,

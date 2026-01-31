@@ -243,7 +243,7 @@ Example Integration:
                               Copy
                             </button>
                             <button
-                              onClick={() => regenerateToken(org.id, org.name)}
+                              onClick={() => generateToken(org.id, org.name)}
                               className="bg-warning text-white px-3 py-1 rounded text-xs hover:bg-warning-dark transition-colors cursor-pointer"
                               title="Regenerate Token"
                             >

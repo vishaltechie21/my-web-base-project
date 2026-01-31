@@ -1,17 +1,23 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
 import { supabase } from '../../../supabase/lib/supabase';
 import { googleAdsAPI } from '../../lib/google-ads-api';
 import { GoogleAdsManagementService } from '../../services/GoogleAdsManagementService';
-import { metaAdsAPI } from '../../lib/meta-ads-api';
 // import { linkedinAdsAPI } from '../../lib/linkedin-ads-api';
 // import { xAdsAPI } from '../../lib/x-ads-api';
-import React from 'react';
 import Swal from 'sweetalert2';
 import RuleSelectionModal from '../../components/integrations/RuleSelectionModal';
 import PlatformConfigModal from '../../components/integrations/PlatformConfigModal';
 import { API_BASE_URL } from '../../api';
+
+interface MetaWebhookConfigRow {
+  id: string;
+  page_id: string;
+  page_token: string;
+  updated_at: string;
+  created_at: string;
+}
 
 interface AdAccount {
   id: string;
@@ -67,7 +73,7 @@ export default function AdPlatforms() {
   const [showSyncJson, setShowSyncJson] = useState(false);
 
   // Load ad accounts and housing configs
-  const loadAdAccounts = React.useCallback(async () => {
+  const loadAdAccounts = useCallback(async () => {
     try {
       // 1. Fetch standard ad accounts
       const { data: adAccountsData, error: adError } = await supabase
@@ -92,7 +98,7 @@ export default function AdPlatforms() {
           .eq('organization_id', organizationId);
 
         if (!metaError && metaData) {
-          const metaAccounts = metaData.map((config: any) => ({
+          const metaAccounts = (metaData as MetaWebhookConfigRow[]).map((config) => ({
             id: config.id,
             user_id: user?.id || '',
             platform: 'meta_ads',
@@ -119,9 +125,9 @@ export default function AdPlatforms() {
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load ad accounts');
     }
-  }, [user?.id]);
+  }, [user?.id, user?.role, user?.organization_id]);
 
-  const loadHousingConfigs = React.useCallback(async () => {
+  const loadHousingConfigs = useCallback(async () => {
     try {
       const organizationId = user?.role === 'organization' ? user.id : user?.organization_id;
       if (!organizationId) return;
@@ -139,20 +145,20 @@ export default function AdPlatforms() {
     }
   }, [user?.role, user?.id, user?.organization_id]);
 
-  useEffect(() => {
-    if (user?.id) {
-      loadData();
-    }
-  }, [user?.id, loadAdAccounts, loadHousingConfigs]);
-
-  const loadData = async () => {
+  const loadData = useCallback(async () => {
     setLoading(true);
     await Promise.all([
       loadAdAccounts(),
       loadHousingConfigs()
     ]);
     setLoading(false);
-  };
+  }, [loadAdAccounts, loadHousingConfigs]);
+
+  useEffect(() => {
+    if (user?.id) {
+      loadData();
+    }
+  }, [user?.id, loadData]);
 
   const handleDeleteAccount = async (account: AdAccount) => {
     const result = await Swal.fire({
