@@ -23,6 +23,8 @@ import OrganizationDetails from './pages/organizations/OrganizationDetails'
 import OrganizationTokens from './pages/organizations/OrganizationTokens'
 import MyOrganization from './pages/organizations/MyOrganization'
 import UsersList from './pages/users/UsersList'
+import ManageChannelPartners from './pages/users/ManageChannelPartners'
+import ManageIndependentTeam from './pages/users/ManageIndependentTeam'
 import LeadManagement from './pages/lead-management/LeadManagement'
 import CreateAssignmentRule from './pages/lead-management/CreateAssignmentRule'
 
@@ -35,10 +37,27 @@ import UnitReleaseRequests from './pages/manager/UnitReleaseRequests'
 import ProfileSettings from './pages/profile/ProfileSettings'
 import HrmsProfileSettings from './pages/hrms/ProfileSettings'
 import GoogleAdsCallback from './pages/integrations/GoogleAdsCallback'
+import GoogleAdsDashboard from './pages/google-ads/Dashboard'
+import GoogleAdsCampaigns from './pages/google-ads/Campaigns'
+import GoogleAdsCampaignDetails from './pages/google-ads/CampaignDetails'
+import GoogleAdsAdGroups from './pages/google-ads/AdGroups'
+import GoogleAdsAdGroupDetails from './pages/google-ads/AdGroupDetails'
+import GoogleAdsKeywords from './pages/google-ads/Keywords'
+import GoogleAdsKeywordDetails from './pages/google-ads/KeywordDetails'
+import GoogleAdsAds from './pages/google-ads/Ads'
+import GoogleAdsAdDetails from './pages/google-ads/AdDetails'
+import GoogleAdsReports from './pages/google-ads/Reports'
+import GoogleAdsConversions from './pages/google-ads/Conversions'
+import GoogleAdsConversionDetails from './pages/google-ads/ConversionDetails'
+import GoogleAdsAudiences from './pages/google-ads/Audiences'
+import GoogleAdsBiddingStrategies from './pages/google-ads/BiddingStrategies'
+import GoogleAdsSearchTerms from './pages/google-ads/SearchTerms'
+import GoogleAdsOptimization from './pages/google-ads/Optimization'
 import MetaAdsCallback from './pages/integrations/MetaAdsCallback'
 import LinkedInAdsCallback from './pages/integrations/LinkedInAdsCallback'
 import XAdsCallback from './pages/integrations/XAdsCallback'
 import TataTeleConfig from './pages/integrations/TataTeleConfig'
+import CallerDeskConfig from './pages/integrations/Callerdeskconfig'
 import MetaWebhookConfig from './pages/integrations/MetaWebhookConfig'
 import CallingPlatforms from './pages/integrations/CallingPlatforms'
 import AdPlatforms from './pages/integrations/AdPlatforms'
@@ -47,6 +66,11 @@ import WebsiteIntegrations from './pages/integrations/WebsiteIntegrations'
 import WebhookIntegrations from './pages/integrations/WebhookIntegrations'
 import WhatsAppTemplates from './pages/integrations/WhatsAppTemplates'
 import WhatsAppConversations from './pages/integrations/WhatsAppConversations'
+import WhatsAppHistory from './pages/integrations/WhatsAppHistory'
+import WhatsAppWorkflow from './pages/integrations/WhatsAppWorkflow'
+import WhatsAppWorkflowBuilder from './pages/integrations/WhatsAppWorkflowBuilder'
+import LiveMessages from './pages/messages/LiveMessages'
+
 import CallManagementPage from './pages/calls/CallManagement'
 import CallDetails from './pages/calls/CallDetails'
 import MissedCalls from './pages/calls/MissedCalls'
@@ -139,6 +163,13 @@ export default function App() {
                           <FeatureGuard feature="leads">
                             <LeadWhatsapp />
                           </FeatureGuard>
+                        } />
+                        <Route path="/live-messages" element={
+                          <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                            <FeatureGuard feature="live_messages">
+                              <LiveMessages />
+                            </FeatureGuard>
+                          </RoleGuard>
                         } />
                         <Route path="/deals" element={
                           <FeatureGuard feature="deals">
@@ -266,6 +297,13 @@ export default function App() {
                             </FeatureGuard>
                           </RoleGuard>
                         } />
+                        <Route path="/integrations/caller-desk" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <CallerDeskConfig />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
                         <Route path="/integrations/meta-webhook-config" element={
                           <RoleGuard allowedRoles={['organization']}>
                             <FeatureGuard feature="integrations">
@@ -323,29 +361,163 @@ export default function App() {
                             </FeatureGuard>
                           </RoleGuard>
                         } />
+                        <Route path="/integrations/whatsapp/data" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <WhatsAppHistory />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/integrations/whatsapp/workflow" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <WhatsAppWorkflow />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/integrations/whatsapp/workflow/:id" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <WhatsAppWorkflowBuilder />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+
+                        <Route path="/google-ads/dashboard" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <GoogleAdsDashboard />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/google-ads/campaigns" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <GoogleAdsCampaigns />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/google-ads/campaigns/:campaignId" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <GoogleAdsCampaignDetails />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/google-ads/ad-groups" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <GoogleAdsAdGroups />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/google-ads/ad-groups/:adGroupId" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <GoogleAdsAdGroupDetails />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/google-ads/keywords" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <GoogleAdsKeywords />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/google-ads/keywords/:criterionId" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <GoogleAdsKeywordDetails />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/google-ads/ads" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <GoogleAdsAds />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/google-ads/ads/:adId" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <GoogleAdsAdDetails />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/google-ads/reports" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <GoogleAdsReports />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/google-ads/conversions" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <GoogleAdsConversions />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/google-ads/conversions/:conversionId" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <GoogleAdsConversionDetails />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/google-ads/audiences" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <GoogleAdsAudiences />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/google-ads/bidding" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <GoogleAdsBiddingStrategies />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/google-ads/optimization" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <GoogleAdsOptimization />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/google-ads/search-terms" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <GoogleAdsSearchTerms />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
                         <Route path="/calls" element={
-                          <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                          <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
                             <FeatureGuard feature="calling">
                               <CallManagementPage />
                             </FeatureGuard>
                           </RoleGuard>
                         } />
                         <Route path="/calls/:callId" element={
-                          <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                          <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
                             <FeatureGuard feature="calling">
                               <CallDetails />
                             </FeatureGuard>
                           </RoleGuard>
                         } />
                         <Route path="/calls/missed" element={
-                          <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                          <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
                             <FeatureGuard feature="calling">
                               <MissedCalls />
                             </FeatureGuard>
                           </RoleGuard>
                         } />
                         <Route path="/calls/completed" element={
-                          <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                          <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
                             <FeatureGuard feature="calling">
                               <CompletedCalls />
                             </FeatureGuard>
@@ -503,6 +675,20 @@ export default function App() {
                           <FeatureGuard feature="hrms">
                             <RoleGuard allowedRoles={['administrator', 'organization', 'hr', "manager", "agent", "other"]}>
                               <Performance />
+                            </RoleGuard>
+                          </FeatureGuard>
+                        } />
+                        <Route path="/hrms/recordings" element={
+                          <FeatureGuard feature="hrms">
+                            <RoleGuard allowedRoles={['other']}>
+                              <CallManagementPage />
+                            </RoleGuard>
+                          </FeatureGuard>
+                        } />
+                        <Route path="/hrms/recordings/:callId" element={
+                          <FeatureGuard feature="hrms">
+                            <RoleGuard allowedRoles={['other']}>
+                              <CallDetails />
                             </RoleGuard>
                           </FeatureGuard>
                         } />
@@ -1038,6 +1224,20 @@ export default function App() {
                             </FeatureGuard>
                           </RoleGuard>
                         } />
+                        <Route path="/organization/integrations/whatsapp/workflow" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <WhatsAppWorkflow />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/organization/integrations/whatsapp/data" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="integrations">
+                              <WhatsAppHistory />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
                         <Route path="/organization/rules/lead" element={
                           <RoleGuard allowedRoles={['organization']}>
                             <FeatureGuard feature="assignment_rules">
@@ -1126,6 +1326,26 @@ export default function App() {
                         <Route path="/superadmin/users" element={
                           <RoleGuard allowedRoles={['administrator']}>
                             <UsersList />
+                          </RoleGuard>
+                        } />
+                        <Route path="/superadmin/channel-partners" element={
+                          <RoleGuard allowedRoles={['administrator']}>
+                            <ManageChannelPartners />
+                          </RoleGuard>
+                        } />
+                        <Route path="/superadmin/independent-team" element={
+                          <RoleGuard allowedRoles={['administrator']}>
+                            <ManageIndependentTeam />
+                          </RoleGuard>
+                        } />
+                        <Route path="/organization/channel-partners" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <ManageChannelPartners />
+                          </RoleGuard>
+                        } />
+                        <Route path="/organization/independent-team" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <ManageIndependentTeam />
                           </RoleGuard>
                         } />
                         <Route path="/superadmin/inventory/overdue-units" element={

@@ -48,6 +48,12 @@ const STATUS_STYLES: Record<
     text: 'text-info',
     border: 'border-info',
     dot: 'bg-info'
+  },
+  resell: {
+    badge: 'bg-resell text-white',
+    text: 'text-resell',
+    border: 'border-resell',
+    dot: 'bg-resell'
   }
 }
 
@@ -56,7 +62,8 @@ const STATUS_LABELS: Record<Plot['status'], string> = {
   hold: 'Hold',
   strong_hold: 'Strong Hold',
   sold: 'Sold',
-  registry: 'Registry'
+  registry: 'Registry',
+  resell: 'Resell'
 }
 
 export function UnitSelectionList({
@@ -78,6 +85,22 @@ export function UnitSelectionList({
       maximumFractionDigits: 2,
       minimumFractionDigits: value % 1 === 0 ? 0 : 2
     })
+
+  const getHoldByDisplay = (holdBy: any): string => {
+    if (!holdBy) return ''
+    try {
+      const holdByStr = typeof holdBy === 'string' ? holdBy : JSON.stringify(holdBy)
+      if (holdByStr.trim().startsWith('[')) {
+        const holds = JSON.parse(holdByStr)
+        if (Array.isArray(holds)) {
+          return holds.map((h: any) => typeof h === 'string' ? h : h.name).join(', ')
+        }
+      }
+      return holdByStr
+    } catch (e) {
+      return String(holdBy)
+    }
+  }
 
   const formatTooltipLines = (unit: Plot): string[] => {
     const lines: string[] = [
@@ -179,6 +202,7 @@ export function UnitSelectionList({
       unit.status === 'available' ||
       unit.status === 'hold' ||
       unit.status === 'strong_hold' ||
+      unit.status === 'resell' ||
       (isMultiple && isSelected) ||
       (allowedUnitIds && allowedUnitIds.has(unit.id)) ||
       (currentHoldByName && (() => {
@@ -223,7 +247,7 @@ export function UnitSelectionList({
         <div className="text-sm text-neutral-600 space-y-1">
           {unit.hold_by && !hidePriceInTooltip && (
             <p>
-              Hold By: <span className="font-semibold">{unit.hold_by}</span>
+              Hold By: <span className="font-semibold">{getHoldByDisplay(unit.hold_by)}</span>
             </p>
           )}
           {unit.plot_size && (

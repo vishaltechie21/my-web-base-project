@@ -40,6 +40,10 @@ const getStatusColor = (status: string | null) => {
       return 'bg-error-light text-error-dark border-error-light'
     case 'Junk Lead':
       return 'bg-error-light text-error-dark border-error-light'
+    case 'Low Budget':
+      return 'bg-neutral-100 text-neutral-600 border-neutral-200'
+    case 'Follow Up':
+      return 'bg-info-light text-info-dark border-info-light'
     default:
       return 'bg-neutral-50 text-neutral-700 border-neutral-200'
   }
@@ -59,6 +63,10 @@ const getStatusIcon = (status: string | null) => {
       return 'fa-times-circle'
     case 'Junk Lead':
       return 'fa-ban'
+    case 'Low Budget':
+      return 'fa-wallet'
+    case 'Follow Up':
+      return 'fa-history'
     default:
       return 'fa-exclamation-triangle'
   }
@@ -86,6 +94,21 @@ export default function StatusChangeModal({
       console.log('📞 StatusChangeModal received callDetails:', callDetails)
       const status = callDetails.call_status?.toLowerCase()
 
+      // If lead is currently "Not Contacted", DO NOT jump to "Contacted" even if answered.
+      // We want to force the flow: Not Contacted -> Attempted to Contact
+      if (oldStatus === 'Not Contacted') {
+        setActiveNewStatus('Attempted to Contact')
+
+        if (status === 'answered' || status === 'completed') {
+          setCallStatus('Connected')
+        } else if (status === 'missed' || status === 'noanswer' || status === 'no_answer') {
+          setCallStatus('Missed')
+        } else if (status === 'busy') {
+          setCallStatus('Non Connected')
+        }
+        return
+      }
+
       if (status === 'answered' || status === 'completed') {
         setActiveNewStatus('Contacted')
         setCallStatus('Connected')
@@ -97,7 +120,7 @@ export default function StatusChangeModal({
         setCallStatus('Non Connected')
       }
     }
-  }, [callDetails])
+  }, [callDetails, oldStatus])
 
   useEffect(() => {
     if (isOpen) {

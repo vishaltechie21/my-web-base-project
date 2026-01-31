@@ -12,6 +12,7 @@ type InventoryListViewProps = {
   blocks?: Array<{ id: string; name: string; grid_rows: number; grid_cols: number; number_of_plots: number }>
   getPlotTooltipContent?: (plot: Plot | null) => string
   isPlotEditable?: (plot: Plot | null) => boolean
+  userRole?: string
 }
 
 /**
@@ -25,7 +26,8 @@ const InventoryListView = memo(function InventoryListView({
   blockNameMap,
   blocks,
   getPlotTooltipContent,
-  isPlotEditable
+  isPlotEditable,
+  userRole
 }: InventoryListViewProps) {
   const hasPlots = plots.length > 0
   const normalizedBlocks = blocks ?? []
@@ -96,39 +98,22 @@ const InventoryListView = memo(function InventoryListView({
       )
 
       const baseCols = Math.max(0, config.grid_cols || 0)
-      const plannedUnits = config.number_of_plots ?? sortedPlots.length
-      const targetSlotCount = Math.max(plannedUnits, sortedPlots.length)
+      // For list view, we only want to show actual units, effectively collapsing empty slots.
+      // So we ignore config.number_of_plots for slot count calculation.
+      const targetSlotCount = sortedPlots.length
 
       const derivedColumns = baseCols > 0 ? baseCols : Math.max(1, Math.ceil(Math.sqrt(Math.max(targetSlotCount, 1))))
       const derivedRows =
         targetSlotCount > 0 ? Math.max(1, Math.ceil(targetSlotCount / derivedColumns)) : 0
 
       const totalSlots = targetSlotCount
-      const slotMap = new Map<number, Plot>()
-      const overflow: Plot[] = []
 
-      sortedPlots.forEach(plot => {
-        const normalizedRow = derivedRows > 0 ? Math.min(derivedRows - 1, Math.max(0, plot.grid_row ?? 0)) : 0
-        const normalizedCol = Math.min(derivedColumns - 1, Math.max(0, plot.grid_col ?? 0))
-        const index = normalizedRow * derivedColumns + normalizedCol
-        if (!slotMap.has(index)) {
-          slotMap.set(index, plot)
-        } else {
-          overflow.push(plot)
-        }
-      })
-
-      const cells = Array.from({ length: totalSlots }, (_, index) => {
-        // Calculate the actual grid position for this cell index
+      // In this view, we simply pack the plots sequentially, ignoring their fixed grid positions
+      // to avoid showing empty slots.
+      const cells = sortedPlots.map((plot, index) => {
         const cellRow = Math.floor(index / derivedColumns)
         const cellCol = index % derivedColumns
-        if (slotMap.has(index)) {
-          return { plot: slotMap.get(index) ?? null, gridRow: cellRow, gridCol: cellCol }
-        }
-        if (overflow.length > 0) {
-          return { plot: overflow.shift() ?? null, gridRow: cellRow, gridCol: cellCol }
-        }
-        return { plot: null, gridRow: cellRow, gridCol: cellCol }
+        return { plot, gridRow: cellRow, gridCol: cellCol }
       })
 
       return {
@@ -234,15 +219,16 @@ const InventoryListView = memo(function InventoryListView({
                       <td className="py-3 pr-4 text-neutral-700">{blockNameMap[plot.block_id || ''] || '—'}</td>
                       <td className="py-3 pr-4">
                         <span
-                          className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold uppercase ${
-                            statusColors ? `${statusColors.bg} ${statusColors.text}` : 'bg-neutral-100 text-neutral-700'
-                          }`}
+                          className={`inline-flex items-center px-2.5 py-1 rounded-full text-xs font-semibold uppercase ${statusColors ? `${statusColors.bg} ${statusColors.text}` : 'bg-neutral-100 text-neutral-700'
+                            }`}
                         >
                           {STATUS_LABELS[plot.status] || plot.status}
                         </span>
                       </td>
                       <td className="py-3 pr-4 text-neutral-700">{plot.plot_size || '—'}</td>
-                      <td className="py-3 pr-4 text-neutral-700">{formatCurrency(plot.price)}</td>
+                      <td className="py-3 pr-4 text-neutral-700">
+                        {userRole === 'organization' ? '—' : formatCurrency(plot.price)}
+                      </td>
                       <td className="py-3 pr-4 text-neutral-700">
                         {plot.sold_to || plot.hold_by || '—'}
                       </td>
@@ -251,11 +237,10 @@ const InventoryListView = memo(function InventoryListView({
                           type="button"
                           disabled={!isEditable}
                           onClick={() => onSelectPlot(plot)}
-                          className={`inline-flex items-center px-3 py-1.5 rounded-md text-sm font-medium transition-colors duration-200 ${
-                            isEditable
-                              ? 'bg-primary text-white hover:bg-primary-dark cursor-pointer'
-                              : 'bg-neutral-200 text-neutral-500 cursor-not-allowed'
-                          }`}
+                          className={`inline-flex items-center px-3 py-1.5 rounded-md text-sm font-medium transition-colors duration-200 ${isEditable
+                            ? 'bg-primary text-white hover:bg-primary-dark cursor-pointer'
+                            : 'bg-neutral-200 text-neutral-500 cursor-not-allowed'
+                            }`}
                         >
                           <i className="fas fa-pen-to-square mr-2"></i>
                           Manage
@@ -287,79 +272,91 @@ const InventoryListView = memo(function InventoryListView({
         <p className="text-sm text-neutral-600">{plots.length} units</p>
       </div>
 
-      <div className="flex flex-wrap gap-3 mb-6">
-        {legendEntries.map(entry => (
-          <div key={entry.id} className="inline-flex items-center gap-2 px-3 py-1.5 bg-white rounded-md border border-neutral-200 shadow-sm">
-            <div className={`w-3 h-3 rounded-full ${entry.color.dot} border-2 ${entry.color.border}`}></div>
-            <span className="text-sm font-medium text-neutral-800">{entry.name}</span>
-            <span className="text-xs text-neutral-500 bg-neutral-100 px-2 py-0.5 rounded-full">
-              {entry.count} {entry.count === 1 ? 'unit' : 'units'}
-            </span>
+      {!hasPlots ? (
+        <div className="flex flex-col items-center justify-center py-12 text-neutral-600">
+          <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mb-4">
+            <i className="fas fa-filter text-neutral-400 text-2xl"></i>
           </div>
-        ))}
-      </div>
-
-      <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
-        {blockSections.map(section => (
-          <div key={section.blockId} className="border border-neutral-200 rounded-xl bg-white shadow-sm p-4 flex flex-col gap-4">
-            <div className="flex items-center justify-between text-sm font-semibold text-neutral-700">
-              <span className="flex items-center gap-2">
-                <span className={`w-2.5 h-2.5 rounded-full ${section.color.dot} border ${section.color.border}`}></span>
-                {section.blockName}
-              </span>
-              <span className="text-xs text-neutral-500">
-                {section.rows} rows × {section.columns} cols • {section.totalSlots} slots • {section.actualUnits} units
-              </span>
-            </div>
-            <div
-              className="overflow-y-auto"
-              style={minGridHeightPx ? { height: `${minGridHeightPx}px` } : undefined}
-            >
-              <div
-                className="grid gap-3 justify-center min-w-max"
-                style={{
-                  gridTemplateColumns: `repeat(${section.columns}, minmax(64px, 1fr))`
-                }}
-              >
-                {section.cells.map((cell: { plot: Plot | null; gridRow: number; gridCol: number }, index: number) => {
-                  const plot = cell.plot
-                  const statusColors = plot ? PLOT_STATUS_COLORS[plot.status] : null
-                  const editable = isPlotEditable?.(plot ?? null) ?? !plot
-                  // Use the actual grid position stored in cell, not calculated from visual index
-                  const row = cell.gridRow
-                  const col = cell.gridCol
-                  const normalizedBlockId = section.blockId === 'other' || section.blockId === 'no-block' ? null : section.blockId
-
-                  const handleCellSelect = () => {
-                    if (!editable) return
-                    if (plot) {
-                      onSelectPlot(plot)
-                      return
-                    }
-                    onSelectEmptySlot?.(normalizedBlockId, row, col)
-                  }
-
-                  return (
-                    <PlotBoxWithBlockMarker
-                      key={`${section.blockId}-${row}-${col}`}
-                      isEmpty={!plot}
-                      plot={plot}
-                      statusColors={statusColors}
-                      isEditable={editable}
-                      onClick={handleCellSelect}
-                      tooltipContent={
-                        plot ? (getPlotTooltipContent?.(plot) ?? '') : `Empty slot • ${section.blockName}`
-                      }
-                      blockColor={section.color}
-                      blockNameMap={blockNameMap}
-                    />
-                  )
-                })}
+          <h3 className="text-lg font-semibold text-neutral-900 mb-2">No units found</h3>
+          <p>No units match the applied filters.</p>
+        </div>
+      ) : (
+        <>
+          <div className="flex flex-wrap gap-3 mb-6">
+            {legendEntries.map(entry => (
+              <div key={entry.id} className="inline-flex items-center gap-2 px-3 py-1.5 bg-white rounded-md border border-neutral-200 shadow-sm">
+                <div className={`w-3 h-3 rounded-full ${entry.color.dot} border-2 ${entry.color.border}`}></div>
+                <span className="text-sm font-medium text-neutral-800">{entry.name}</span>
+                <span className="text-xs text-neutral-500 bg-neutral-100 px-2 py-0.5 rounded-full">
+                  {entry.count} {entry.count === 1 ? 'unit' : 'units'}
+                </span>
               </div>
-            </div>
+            ))}
           </div>
-        ))}
-      </div>
+
+          <div className="grid gap-6 lg:grid-cols-2 xl:grid-cols-3">
+            {blockSections.map(section => (
+              <div key={section.blockId} className="border border-neutral-200 rounded-xl bg-white shadow-sm p-4 flex flex-col gap-4">
+                <div className="flex items-center justify-between text-sm font-semibold text-neutral-700">
+                  <span className="flex items-center gap-2">
+                    <span className={`w-2.5 h-2.5 rounded-full ${section.color.dot} border ${section.color.border}`}></span>
+                    {section.blockName}
+                  </span>
+                  <span className="text-xs text-neutral-500">
+                    {section.rows} rows × {section.columns} cols • {section.totalSlots} slots • {section.actualUnits} units
+                  </span>
+                </div>
+                <div
+                  className="overflow-y-auto"
+                  style={minGridHeightPx ? { height: `${minGridHeightPx}px` } : undefined}
+                >
+                  <div
+                    className="grid gap-3 justify-center min-w-max"
+                    style={{
+                      gridTemplateColumns: `repeat(${section.columns}, minmax(64px, 1fr))`
+                    }}
+                  >
+                    {section.cells.map((cell: { plot: Plot | null; gridRow: number; gridCol: number }, index: number) => {
+                      const plot = cell.plot
+                      const statusColors = plot ? PLOT_STATUS_COLORS[plot.status] : null
+                      const editable = isPlotEditable?.(plot ?? null) ?? !plot
+                      // Use the actual grid position stored in cell, not calculated from visual index
+                      const row = cell.gridRow
+                      const col = cell.gridCol
+                      const normalizedBlockId = section.blockId === 'other' || section.blockId === 'no-block' ? null : section.blockId
+
+                      const handleCellSelect = () => {
+                        if (!editable) return
+                        if (plot) {
+                          onSelectPlot(plot)
+                          return
+                        }
+                        onSelectEmptySlot?.(normalizedBlockId, row, col)
+                      }
+
+                      return (
+                        <PlotBoxWithBlockMarker
+                          key={`${section.blockId}-${row}-${col}`}
+                          isEmpty={!plot}
+                          plot={plot}
+                          statusColors={statusColors}
+                          isEditable={editable}
+                          onClick={handleCellSelect}
+                          tooltipContent={
+                            plot ? (getPlotTooltipContent?.(plot) ?? '') : `Empty slot • ${section.blockName}`
+                          }
+                          blockColor={section.color}
+                          blockNameMap={blockNameMap}
+                        />
+                      )
+                    })}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
+      )}
     </div>
   )
 })

@@ -33,6 +33,15 @@ if (envPath) {
   dotenv.config();
 }
 
+// Temporary check for CallerDesk environment variables
+console.log("🔍 CallerDesk Environment Variables Check:");
+console.log("Callerdesk Key:", process.env.CALLERDESK_API_KEY ? "Loaded ✅" : "Missing ❌");
+console.log("Callerdesk Secret:", process.env.CALLERDESK_API_SECRET ? "Loaded ✅" : "Missing ❌");
+console.log("Callerdesk Integration Key:", process.env.CALLERDESK_INTEGRATION_KEY ? "Loaded ✅" : "Missing ❌");
+console.log("Callerdesk Login ID:", process.env.CALLERDESK_LOGIN_ID ? "Loaded ✅" : "Missing ❌");
+console.log("Google Ads Developer Token:", (process.env.GOOGLE_ADS_DEVELOPER_TOKEN || process.env.VITE_GOOGLE_ADS_DEVELOPER_TOKEN) ? "Loaded ✅" : "Missing ❌");
+console.log("Env mode:", process.env.NODE_ENV || "development");
+
 import express from 'express';
 import cors from 'cors';
 import http from 'http';
@@ -40,6 +49,8 @@ import { Server as SocketIOServer, Socket } from 'socket.io';
 import { SERVER_CONFIG } from './src/config/constants.js';
 import { KeepAliveService } from './src/services/keepAliveService.js';
 import googleAdsRoutes from './src/routes/googleAds.js';
+import googleAdsManagementRoutes from './src/routes/googleAdsManagement.js';
+import googleAdsOptimizationRoutes from './src/routes/googleAdsOptimization.js';
 import webhookRoutes from './src/routes/webhooks.js';
 import notificationRoutes from './src/routes/notifications.js';
 import xAdsRoutes from './src/routes/xAds.js';
@@ -54,6 +65,10 @@ import { WhatsAppWebhook } from './src/webhook/whatsappWebhook.js';
 import notificationWebhookRoutes from './src/routes/notificationWebhook.js';
 import emailRoutes from './src/routes/email.js';
 import tataTeleRoutes from './src/routes/tataTele.js';
+import aiCallingRoutes from './src/routes/aiCalling.js';
+import callerdeskRoutes from './src/routes/callerdesk.js';
+import { CallerDeskService } from './src/services/callerdeskService.js';
+import { supabase } from './src/config/database.js';
 import { FacebookLeadsService } from './src/services/facebookLeadsService.js';
 import websiteManagementRoutes from './src/routes/websiteManagement.js';
 import toolsRoutes from './src/routes/tools.js';
@@ -68,6 +83,7 @@ import offboardingRoutes from './src/routes/offboarding.js';
 import { QuotationExpiryService } from './src/services/quotationExpiryService.js';
 import { TataTeleService } from './src/services/tataTeleService.js';
 import housingRoutes from './src/routes/housing.js';
+import otpRoutes from './src/routes/otp.js';
 
 
 const app = express();
@@ -93,10 +109,40 @@ let errorCount = 0;
 const JSON_BODY_LIMIT = '600kb';
 
 app.use(cors());
-app.use(express.json({ limit: JSON_BODY_LIMIT }));
-app.use(express.urlencoded({ extended: true, limit: JSON_BODY_LIMIT }));
 
+// JSON body parser - MUST be before routes
+app.use(express.json({ limit: '10mb' }));
+app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
+// Debug middleware for CallerDesk webhook (only log for specific route)
+app.use('/callerdesk/webhook', (req, res, next) => {
+  console.log('🔍 [Server] CallerDesk webhook request received');
+  console.log('🔍 [Server] Method:', req.method);
+  console.log('🔍 [Server] URL:', req.url);
+  console.log('🔍 [Server] Content-Type:', req.headers['content-type']);
+  // Log body availability
+  if (req.body && Object.keys(req.body).length > 0) {
+    console.log('🔍 [Server] Body parsed successfully:', JSON.stringify(req.body).substring(0, 500));
+  } else {
+    console.log('🔍 [Server] Body is empty or not parsed. Check Content-Type header.');
+  }
+  next();
+});
+
+// Debug middleware to log all requests to /api/ai-calling
+app.use((req, res, next) => {
+  if (req.path.startsWith('/api/ai-calling')) {
+    console.log('🔍 [DEBUG] Request to /api/ai-calling:', {
+      method: req.method,
+      path: req.path,
+      url: req.url,
+      hasBody: !!req.body,
+      bodyKeys: req.body ? Object.keys(req.body) : 'null',
+      contentType: req.headers['content-type']
+    });
+  }
+  next();
+});
 // General health check endpoint
 app.get('/health', (req, res) => {
   res.json({
@@ -138,15 +184,128 @@ app.get('/webhook', (req, res) => {
 });
 
 app.post('/webhook', (req, res) => {
-  if (req.body.object === 'whatsapp_business_account') {
-    WhatsAppWebhook.handleWebhook(req, res);
-  } else {
-    FacebookLeadAdsWebhook.handleWebhook(req, res);
-  }
+  FacebookLeadAdsWebhook.handleWebhook(req, res);
 });
+
+// Dedicated WhatsApp webhook routes
+app.get('/whatsapp-webhook', WhatsAppWebhook.verifyWebhook);
+app.post('/whatsapp-webhook', WhatsAppWebhook.handleWebhook);
+
+// CallerDesk Tokenized Webhook Route
+// POST /api/callerdesk/webhook/:token
+// Secure webhook endpoint that validates token before processing
+const handleCallerDeskWebhook = async (req: express.Request, res: express.Response) => {
+  try {
+    const { token } = req.params;
+
+    // Validate that we have a body
+    if (req.body === undefined || req.body === null) {
+      req.body = {};
+    }
+
+    console.log(`📞 [Server] CallerDesk Webhook: ${req.body.CallSid || req.body.call_id || 'no-id'} (${req.body.Status || req.body.status || 'no-status'})`);
+
+    // 1. Resolve Organization ID
+    // Check if token matches integration_key in config table OR organization_token in users table
+    let organizationId: string | null = null;
+
+    // Try integration_key first
+    const { data: config } = await supabase
+      .from('organization_tata_tele_config')
+      .select('organization_id')
+      .eq('integration_key', token)
+      .eq('is_active', true)
+      .eq('calling_platform', 'callerdesk')
+      .maybeSingle();
+
+    if (config) {
+      organizationId = config.organization_id;
+    } else {
+      // Try organization_token or callerdesk_token second
+      // match organization_token OR callerdesk_token
+      const { data: userOrg } = await supabase
+        .from('users')
+        .select('id')
+        .or(`organization_token.eq.${token},callerdesk_token.eq.${token}`)
+        .eq('role', 'organization')
+        .maybeSingle();
+
+      if (userOrg) {
+        organizationId = userOrg.id;
+        console.log('✅ [Server] Matched Organization via Organization/CallerDesk Token');
+      }
+    }
+
+    if (!organizationId) {
+      console.error('❌ [Server] No active CallerDesk configuration found for token');
+      return res.status(404).send('Error processing webhook: Organization configuration not found');
+    }
+
+    // 2. Normalize Payload
+    // Check if it's the custom/legacy format (UpperCamelCase keys)
+    let payload = req.body;
+
+    if (payload.CallSid || payload.SourceNumber) {
+      console.log('🔄 [Server] Detected Custom/Legacy Payload format. Normalizing...');
+
+      const cleanTime = (t: string | undefined) => {
+        if (!t) return null;
+        // Replace 'n' or ' ' with 'T' for ISO format
+        let iso = t.replace('n', 'T').replace(' ', 'T');
+        // If no timezone specified (no Z and no +), assume IST (+05:30)
+        if (!iso.includes('Z') && !iso.includes('+') && !iso.endsWith('Z')) {
+          iso += '+05:30';
+        }
+        return iso;
+      };
+
+      let direction: 'inbound' | 'outbound' = 'outbound';
+      const rawDirection = (payload.Direction || '').toUpperCase();
+      if (rawDirection.includes('INBOUND')) direction = 'inbound';
+      else if (rawDirection.includes('OBD') || rawDirection.includes('OUTBOUND') || rawDirection === 'WEBOBD') direction = 'outbound';
+
+      let status = (payload.Status || '').toLowerCase();
+      if (status === 'answer') status = 'answered';
+
+      payload = {
+        call_id: payload.CallSid || payload.call_id,
+        from_number: payload.SourceNumber || payload.from_number || '',
+        to_number: payload.DestinationNumber || payload.to_number || '',
+        dial_whom_number: payload.DialWhomNumber,
+        start_time: cleanTime(payload.StartTime) || new Date().toISOString(),
+        end_time: cleanTime(payload.EndTime),
+        duration: parseInt(payload.CallDuration || '0', 10),
+        status: status,
+        direction: direction,
+        recording_url: payload.CallRecordingUrl || payload.recording_url,
+        event_type: 'call_report',
+        ...payload
+      };
+    }
+
+    // Process with CallerDeskService
+    await CallerDeskService.processWebhook(payload, organizationId);
+
+    return res.status(200).send('Webhook received successfully');
+
+  } catch (error) {
+    console.error('❌ [Server] Error processing webhook:', error);
+    console.error('❌ [Server] Error details:', {
+      message: error instanceof Error ? error.message : 'Unknown error',
+      stack: error instanceof Error ? error.stack : undefined
+    });
+    return res.status(500).send('Error processing webhook');
+  }
+};
+
+// Register for both paths
+app.post('/callerdesk/webhook/:token', handleCallerDeskWebhook);
+app.post('/api/callerdesk/webhook/:token', handleCallerDeskWebhook);
 
 // Routes
 app.use('/api/google-ads', googleAdsRoutes);
+app.use('/api/google-ads-management', googleAdsManagementRoutes);
+app.use('/api/google-ads-optimization', googleAdsOptimizationRoutes);
 app.use('/webhook', webhookRoutes);
 app.use('/webhooks', notificationRoutes);
 
@@ -169,7 +328,13 @@ app.use('/api/performance', performanceRoutes);
 app.use('/api/onboarding', onboardingRoutes);
 app.use('/api/offboarding', offboardingRoutes);
 app.use('/api/housing', housingRoutes);
+app.use('/api/otp', otpRoutes);
+// Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts
+console.log('🔧 [DEBUG] Registering AI calling routes at /api/ai-calling');
+app.use('/api/ai-calling', aiCallingRoutes);
+console.log('🔧 [DEBUG] AI calling routes registered');
 app.use('/', tataTeleRoutes);
+app.use('/', callerdeskRoutes);
 app.use('/', payrollRoutes);
 app.use('/', biometricRoutes);
 
@@ -504,10 +669,36 @@ app.get('/api/debug/meta-config/:organizationId', async (req, res) => {
   }
 });
 
+// Global error handler for JSON parsing and other errors (must be after all routes)
+app.use((err: unknown, req: express.Request, res: express.Response, _next: express.NextFunction): void => {
+  // Handle JSON parsing errors
+  if (err instanceof SyntaxError && 'body' in err) {
+    console.error('❌ [Server] JSON parsing error:', err.message);
+    console.error('❌ [Server] Request URL:', req.url);
+    console.error('❌ [Server] Content-Type:', req.headers['content-type']);
+    res.status(400).send('Bad Request: Invalid JSON payload');
+    return;
+  }
 
+  // Handle other errors
+  console.error('❌ [Server] Unhandled error:', err);
+  res.status(500).send('Internal server error');
+});
 
 // Start server
 server.listen(SERVER_CONFIG.PORT, () => {
+  // Get production URL from environment or use default
+  const PRODUCTION_URL = process.env.PRODUCTION_URL || 'https://crm.maxpinetechnology.com';
+  const INTEGRATION_KEY = process.env.CALLERDESK_INTEGRATION_KEY || '249785e1feb2e24ce12d58d46cb63a608dda';
+
+  console.log(`🚀 RushClick CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
+  console.log(`� Server Version: ${new Date().toISOString()} (CallerDesk Content-Type Fix Applied)`);
+  console.log(`�📊 Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
+  console.log(`🔌 Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
+  console.log(`📞 CallerDesk Webhook (Local): http://localhost:${SERVER_CONFIG.PORT}/callerdesk/webhook/${INTEGRATION_KEY}`);
+  console.log(`📞 CallerDesk Webhook (Integration Key): http://localhost:${SERVER_CONFIG.PORT}/webhooks/callerdesk/${INTEGRATION_KEY}`);
+  console.log(`🌐 Production Webhook URL: ${PRODUCTION_URL}/callerdesk/webhook/${INTEGRATION_KEY}`);
+  console.log(`🌐 Production Webhook URL (Integration Key): ${PRODUCTION_URL}/webhooks/callerdesk/${INTEGRATION_KEY}`);
   console.log(`Maxpine CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
   console.log(`Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
   console.log(`Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
@@ -517,18 +708,34 @@ server.listen(SERVER_CONFIG.PORT, () => {
 
   // Initialize TataTeleService with Socket.IO for real-time call events
   TataTeleService.setSocketIO(io);
+  CallerDeskService.setSocketIO(io);
+
+  // Initialize WhatsAppWebhook with Socket.IO
+  WhatsAppWebhook.setSocketIO(io);
+
 
 
   // Start quotation expiry scheduled check
   QuotationExpiryService.startScheduledCheck();
 
+  // Start Google Ads hourly sync job
+  import('./src/jobs/googleAdsSyncJob.js').then(({ initializeGoogleAdsSyncJob }) => {
+    initializeGoogleAdsSyncJob();
+  }).catch((error) => {
+    console.error('❌ Failed to initialize Google Ads sync job:', error);
+  });
+
   // Start keep-alive service only if explicitly enabled (for Render.com free tier)
-  // For Digital Ocean VPS, this is not needed
-  if (process.env.NODE_ENV === 'production' && process.env.ENABLE_KEEP_ALIVE === 'true') {
+  if (process.env.ENABLE_KEEP_ALIVE === 'true' || process.env.RENDER_EXTERNAL_URL) {
     setTimeout(() => {
       KeepAliveService.start();
-    }, 30000);
+    }, 10000);
   }
+
+  // Start Biometric Sync Scheduler
+  import('./src/services/soapBiometricService.js').then(({ SoapBiometricService }) => {
+    SoapBiometricService.startScheduler();
+  }).catch(err => console.error('Failed to start Biometric Service:', err));
 });
 
 // Initialize Facebook Services

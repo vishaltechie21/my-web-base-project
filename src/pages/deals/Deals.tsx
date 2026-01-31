@@ -61,22 +61,23 @@ export default function Deals() {
   const [dealSourceFilter, setDealSourceFilter] = useState('all')
   const [itemsPerPage, setItemsPerPage] = useState(10)
   const [currentPage, setCurrentPage] = useState(1)
-  
+
   // Deal counts by stage
   const [totalDealsCount, setTotalDealsCount] = useState<number>(0)
   const [qualifiedCount, setQualifiedCount] = useState<number>(0)
   const [siteVisitCount, setSiteVisitCount] = useState<number>(0)
+  const [sideVisitCount, setSideVisitCount] = useState<number>(0)
   const [quotationCount, setQuotationCount] = useState<number>(0)
   const [negotiationCount, setNegotiationCount] = useState<number>(0)
   const [otherDealsCount, setOtherDealsCount] = useState<number>(0)
-  
+
   // Filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
   const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
   const [isFilterHovered, setIsFilterHovered] = useState(false)
   const zohoFilterPanelRef = useRef<ZohoStyleFilterPanelHandle | null>(null)
-  
+
   // Performance optimization
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
 
@@ -118,18 +119,18 @@ export default function Deals() {
 
   useEffect(() => {
     let isMounted = true
-    ;(async () => {
-      const currentProfile = profile
-      if (!currentProfile) return
+      ; (async () => {
+        const currentProfile = profile
+        if (!currentProfile) return
 
-      setLoading(true)
-      setError(null)
+        setLoading(true)
+        setError(null)
 
-      try {
-        if (viewType === 'reopen') {
-          let timelineQuery = supabase
-            .from('timeline_events')
-            .select(`
+        try {
+          if (viewType === 'reopen') {
+            let timelineQuery = supabase
+              .from('timeline_events')
+              .select(`
               id,
               event_date,
               organization_id,
@@ -140,349 +141,356 @@ export default function Deals() {
                 assigned_user:users!leads_assigned_to_fkey(name, email)
               )
             `)
-            .eq('title', 'Deal Reopen Request')
-            .eq('event_type', 'status_change')
-            .contains('metadata', { request_type: 'reopen_deal', status: 'pending' })
-            .order('event_date', { ascending: false })
+              .eq('title', 'Deal Reopen Request')
+              .eq('event_type', 'status_change')
+              .contains('metadata', { request_type: 'reopen_deal', status: 'pending' })
+              .order('event_date', { ascending: false })
 
-          if (currentProfile.role === 'organization') {
-            timelineQuery = timelineQuery.eq('organization_id', currentProfile.id)
-          } else if (currentProfile.role === 'manager') {
-            // Managers can see all reopen requests from their agents
-            // First, fetch all requests for the organization, then filter client-side
-            // This is necessary because Supabase JSONB queries don't support OR with multiple contains
-            timelineQuery = timelineQuery.eq('organization_id', currentProfile.organization_id || currentProfile.id)
-          } else if (currentProfile.role === 'agent') {
-            timelineQuery = timelineQuery.contains('metadata', { requested_by_id: currentProfile.id })
-          } else if (currentProfile.role === 'administrator' && currentProfile.organization_id) {
-            timelineQuery = timelineQuery.eq('organization_id', currentProfile.organization_id)
-          }
-
-          const { data: timelineData, error: timelineError } = await timelineQuery.returns<TimelineEventWithLead[]>()
-
-          if (timelineError) {
-            throw timelineError
-          }
-
-          if (!isMounted) return
-
-          // For managers, get their agent IDs to filter requests
-          let managerAgentIds: string[] = []
-          if (currentProfile.role === 'manager') {
-            const { data: managerAgents, error: agentsError } = await supabase
-              .from('users')
-              .select('id')
-              .eq('parent_id', currentProfile.id)
-              .eq('role', 'agent')
-
-            if (agentsError) {
-              console.error('Error fetching manager agents:', agentsError)
-            } else {
-              managerAgentIds = managerAgents?.map(agent => agent.id) || []
+            if (currentProfile.role === 'organization') {
+              timelineQuery = timelineQuery.eq('organization_id', currentProfile.id)
+            } else if (currentProfile.role === 'manager') {
+              // Managers can see all reopen requests from their agents
+              // First, fetch all requests for the organization, then filter client-side
+              // This is necessary because Supabase JSONB queries don't support OR with multiple contains
+              timelineQuery = timelineQuery.eq('organization_id', currentProfile.organization_id || currentProfile.id)
+            } else if (currentProfile.role === 'agent') {
+              timelineQuery = timelineQuery.contains('metadata', { requested_by_id: currentProfile.id })
+            } else if (currentProfile.role === 'administrator' && currentProfile.organization_id) {
+              timelineQuery = timelineQuery.eq('organization_id', currentProfile.organization_id)
             }
-          }
 
-          const mappedRows = (timelineData ?? [])
-            .map((event) => {
-              const lead = event.lead as (DealRow | null)
-              if (!lead || lead.is_deal !== true) {
-                return null
+            const { data: timelineData, error: timelineError } = await timelineQuery.returns<TimelineEventWithLead[]>()
+
+            if (timelineError) {
+              throw timelineError
+            }
+
+            if (!isMounted) return
+
+            // For managers, get their agent IDs to filter requests
+            let managerAgentIds: string[] = []
+            if (currentProfile.role === 'manager') {
+              const { data: managerAgents, error: agentsError } = await supabase
+                .from('users')
+                .select('id')
+                .eq('parent_id', currentProfile.id)
+                .eq('role', 'agent')
+
+              if (agentsError) {
+                console.error('Error fetching manager agents:', agentsError)
+              } else {
+                managerAgentIds = managerAgents?.map(agent => agent.id) || []
               }
+            }
 
-              const metadata = (event.metadata && typeof event.metadata === 'object'
-                ? event.metadata
-                : {}) as Record<string, unknown>
-
-              const requestedStage = typeof metadata.requested_stage === 'string'
-                ? metadata.requested_stage
-                : lead.deal_stage || 'Qualified'
-
-              const requestedBy = typeof metadata.requested_by === 'string'
-                ? metadata.requested_by
-                : 'Unknown'
-
-              const requestedByRole = typeof metadata.requested_by_role === 'string'
-                ? metadata.requested_by_role
-                : 'agent'
-
-              const requestedById = typeof metadata.requested_by_id === 'string'
-                ? metadata.requested_by_id
-                : null
-
-              const reason = typeof metadata.reason === 'string'
-                ? metadata.reason
-                : ''
-
-              const requestedAt = typeof metadata.timestamp === 'string'
-                ? metadata.timestamp
-                : (event.event_date ?? new Date().toISOString())
-
-              const row: DealRow = {
-                ...lead,
-                reopenRequest: {
-                  eventId: event.id,
-                  requestedStage,
-                  requestedBy,
-                  requestedByRole,
-                  requestedById,
-                  reason,
-                  requestedAt
+            const mappedRows = (timelineData ?? [])
+              .map((event) => {
+                const lead = event.lead as (DealRow | null)
+                if (!lead || lead.is_deal !== true) {
+                  return null
                 }
-              }
 
-              return row
-            })
-            .filter((row): row is DealRow => row !== null)
-            .filter((row) => ['Closed Lost', 'Closed Won'].includes(row.deal_stage || ''))
-            // For managers, only show requests from their agents
-            .filter((row) => {
-              if (currentProfile.role === 'manager') {
-                if (managerAgentIds.length === 0) {
-                  return false // No agents, show nothing
+                const metadata = (event.metadata && typeof event.metadata === 'object'
+                  ? event.metadata
+                  : {}) as Record<string, unknown>
+
+                const requestedStage = typeof metadata.requested_stage === 'string'
+                  ? metadata.requested_stage
+                  : lead.deal_stage || 'Qualified'
+
+                const requestedBy = typeof metadata.requested_by === 'string'
+                  ? metadata.requested_by
+                  : 'Unknown'
+
+                const requestedByRole = typeof metadata.requested_by_role === 'string'
+                  ? metadata.requested_by_role
+                  : 'agent'
+
+                const requestedById = typeof metadata.requested_by_id === 'string'
+                  ? metadata.requested_by_id
+                  : null
+
+                const reason = typeof metadata.reason === 'string'
+                  ? metadata.reason
+                  : ''
+
+                const requestedAt = typeof metadata.timestamp === 'string'
+                  ? metadata.timestamp
+                  : (event.event_date ?? new Date().toISOString())
+
+                const row: DealRow = {
+                  ...lead,
+                  reopenRequest: {
+                    eventId: event.id,
+                    requestedStage,
+                    requestedBy,
+                    requestedByRole,
+                    requestedById,
+                    reason,
+                    requestedAt
+                  }
                 }
-                return row.reopenRequest?.requestedById && managerAgentIds.includes(row.reopenRequest.requestedById)
-              }
-              return true
-            })
 
-          setRows(mappedRows)
-        } else {
-          let query = supabase
-            .from('leads')
-            .select(`
+                return row
+              })
+              .filter((row): row is DealRow => row !== null)
+              .filter((row) => ['Closed Lost', 'Closed Won'].includes(row.deal_stage || ''))
+              // For managers, only show requests from their agents
+              .filter((row) => {
+                if (currentProfile.role === 'manager') {
+                  if (managerAgentIds.length === 0) {
+                    return false // No agents, show nothing
+                  }
+                  return row.reopenRequest?.requestedById && managerAgentIds.includes(row.reopenRequest.requestedById)
+                }
+                return true
+              })
+
+            setRows(mappedRows)
+          } else {
+            let query = supabase
+              .from('leads')
+              .select(`
               *,
               organization:users!leads_organization_id_fkey(name, email),
               assigned_user:users!leads_assigned_to_fkey(name, email)
             `)
-            .eq('is_deal', true)
-            .order('created_at', { ascending: false })
+              .eq('is_deal', true)
+              .order('created_at', { ascending: false })
 
-          if (stageFilterValue) {
-            query = query.eq('deal_stage', stageFilterValue)
-          } else if (stageFilter === 'Qualified') {
-            // Handle Qualified filter - include deals with Qualified stage or null deal_stage
-            query = query.or('deal_stage.eq.Qualified,deal_stage.is.null')
-          } else if (stageFilter !== 'all' && stageFilter !== 'Other') {
-            // Handle other stage filters
-            query = query.eq('deal_stage', stageFilter)
-          } else if (stageFilter === 'Other') {
-            // Handle Other filter - Closed Won or Closed Lost
-            query = query.in('deal_stage', ['Closed Won', 'Closed Lost'])
-          }
-
-          if (currentProfile.role === 'organization') {
-            query = query.eq('organization_id', currentProfile.id)
-          } else if (currentProfile.role === 'manager') {
-            const { data: managerAgents, error: agentsError } = await supabase
-              .from('users')
-              .select('id')
-              .eq('parent_id', currentProfile.id)
-              .eq('role', 'agent')
-
-            if (agentsError) throw agentsError
-
-            const agentIds = managerAgents?.map(agent => agent.id) || []
-            if (agentIds.length > 0) {
-              query = query.in('assigned_to', agentIds)
-            } else {
-              query = query.eq('id', 'no-deals-for-manager')
+            if (stageFilterValue) {
+              query = query.eq('deal_stage', stageFilterValue)
+            } else if (stageFilter === 'Qualified') {
+              // Handle Qualified filter - include deals with Qualified stage or null deal_stage
+              query = query.or('deal_stage.eq.Qualified,deal_stage.is.null')
+            } else if (stageFilter !== 'all' && stageFilter !== 'Other') {
+              // Handle other stage filters
+              query = query.eq('deal_stage', stageFilter)
+            } else if (stageFilter === 'Other') {
+              // Handle Other filter - Closed Won or Closed Lost
+              query = query.in('deal_stage', ['Closed Won', 'Closed Lost'])
             }
-          } else if (currentProfile.role === 'agent') {
-            query = query.eq('assigned_to', currentProfile.id)
-          }
 
-          const { data, error } = await query
+            if (currentProfile.role === 'organization') {
+              query = query.eq('organization_id', currentProfile.id)
+            } else if (currentProfile.role === 'manager') {
+              const { data: managerAgents, error: agentsError } = await supabase
+                .from('users')
+                .select('id')
+                .eq('parent_id', currentProfile.id)
+                .eq('role', 'agent')
 
-          if (!isMounted) return
+              if (agentsError) throw agentsError
 
-          if (error) {
-            throw error
-          }
-
-          const mappedDeals = (data ?? []).map(deal => ({
-            ...deal,
-            reopenRequest: null
-          }))
-
-          setRows(mappedDeals)
-
-          // Check for expired quotations in background (async, don't block UI)
-          // Check all deals (not filtered by won/lost) for expired quotations
-          if (viewType !== 'won' && viewType !== 'lost') {
-            void QuotationExpiryService.checkAllExpiredQuotations().then((processedCount: number) => {
-              if (processedCount > 0 && isMounted) {
-                // Refresh deals data to reflect released units
-                // Note: We don't automatically refresh to avoid disrupting user experience
-                console.log(`Processed ${processedCount} expired quotation(s)`)
+              const agentIds = managerAgents?.map(agent => agent.id) || []
+              if (agentIds.length > 0) {
+                query = query.in('assigned_to', agentIds)
+              } else {
+                query = query.eq('id', 'no-deals-for-manager')
               }
-            }).catch((error: unknown) => {
-              console.error('Error checking expired quotations:', error)
-            })
+            } else if (currentProfile.role === 'agent') {
+              query = query.eq('assigned_to', currentProfile.id)
+            }
+
+            const { data, error } = await query
+
+            if (!isMounted) return
+
+            if (error) {
+              throw error
+            }
+
+            const mappedDeals = (data ?? []).map(deal => ({
+              ...deal,
+              reopenRequest: null
+            }))
+
+            setRows(mappedDeals)
+
+            // Check for expired quotations in background (async, don't block UI)
+            // Check all deals (not filtered by won/lost) for expired quotations
+            if (viewType !== 'won' && viewType !== 'lost') {
+              void QuotationExpiryService.checkAllExpiredQuotations().then((processedCount: number) => {
+                if (processedCount > 0 && isMounted) {
+                  // Refresh deals data to reflect released units
+                  // Note: We don't automatically refresh to avoid disrupting user experience
+                  console.log(`Processed ${processedCount} expired quotation(s)`)
+                }
+              }).catch((error: unknown) => {
+                console.error('Error checking expired quotations:', error)
+              })
+            }
+          }
+        } catch (fetchError) {
+          if (!isMounted) return
+          const message = fetchError instanceof Error ? fetchError.message : 'Failed to load deals'
+          setError(message)
+          setRows([])
+        } finally {
+          if (isMounted) {
+            setLoading(false)
           }
         }
-      } catch (fetchError) {
-        if (!isMounted) return
-        const message = fetchError instanceof Error ? fetchError.message : 'Failed to load deals'
-        setError(message)
-        setRows([])
-      } finally {
-        if (isMounted) {
-          setLoading(false)
-        }
-      }
-    })()
+      })()
     return () => { isMounted = false }
   }, [profile?.id, profile?.role, profile?.organization_id, stageFilterValue, viewType])
 
   // Fetch deal counts by stage (only for main deals view, not won/lost/reopen)
   useEffect(() => {
     let isMounted = true
-    ;(async () => {
-      if (!profile || viewType !== 'all') {
-        setTotalDealsCount(0)
-        setQualifiedCount(0)
-        setSiteVisitCount(0)
-        setQuotationCount(0)
-        setNegotiationCount(0)
-        setOtherDealsCount(0)
-        return
-      }
-
-      try {
-        // Build base query with role-based filtering
-        const buildBaseQuery = () => {
-          let query = supabase
-            .from('leads')
-            .select('id', { count: 'exact', head: true })
-            .eq('is_deal', true)
-
-          if (profile.role === 'organization') {
-            query = query.eq('organization_id', profile.id)
-          } else if (profile.role === 'manager') {
-            // Managers see deals assigned to their agents
-            // This will be handled separately
-          } else if (profile.role === 'agent') {
-            query = query.eq('assigned_to', profile.id)
-          }
-          // Administrators see all deals (no additional filter)
-
-          return query
-        }
-
-        // Fetch total deals count
-        const { count: totalCount, error: totalError } = await buildBaseQuery()
-
-        // Fetch Qualified count (including deals with null deal_stage, as they default to Qualified)
-        const { count: qualified, error: qualifiedError } = await buildBaseQuery()
-          .or('deal_stage.eq.Qualified,deal_stage.is.null')
-
-        // Fetch Site Visit count
-        const { count: siteVisit, error: siteVisitError } = await buildBaseQuery()
-          .eq('deal_stage', 'Site Visit')
-
-        // Fetch Quotation count
-        const { count: quotation, error: quotationError } = await buildBaseQuery()
-          .eq('deal_stage', 'Quotation')
-
-        // Fetch Negotiation count
-        const { count: negotiation, error: negotiationError } = await buildBaseQuery()
-          .eq('deal_stage', 'Negotiation')
-
-        // Fetch Other Deals count (Closed Won + Closed Lost)
-        const { count: otherDeals, error: otherDealsError } = await buildBaseQuery()
-          .in('deal_stage', ['Closed Won', 'Closed Lost'])
-
-        // Handle manager role separately
-        if (profile.role === 'manager') {
-          const { data: managerAgents, error: agentsError } = await supabase
-            .from('users')
-            .select('id')
-            .eq('parent_id', profile.id)
-            .eq('role', 'agent')
-
-          if (!agentsError && managerAgents) {
-            const agentIds = managerAgents.map(agent => agent.id)
-            const allowedAssignees = [profile.id, ...agentIds]
-
-            const { count: totalCountManager } = await supabase
-              .from('leads')
-              .select('id', { count: 'exact', head: true })
-              .eq('is_deal', true)
-              .in('assigned_to', allowedAssignees)
-
-            const { count: qualifiedManager } = await supabase
-              .from('leads')
-              .select('id', { count: 'exact', head: true })
-              .eq('is_deal', true)
-              .in('assigned_to', allowedAssignees)
-              .or('deal_stage.eq.Qualified,deal_stage.is.null')
-
-            const { count: siteVisitManager } = await supabase
-              .from('leads')
-              .select('id', { count: 'exact', head: true })
-              .eq('is_deal', true)
-              .in('assigned_to', allowedAssignees)
-              .eq('deal_stage', 'Site Visit')
-
-            const { count: quotationManager } = await supabase
-              .from('leads')
-              .select('id', { count: 'exact', head: true })
-              .eq('is_deal', true)
-              .in('assigned_to', allowedAssignees)
-              .eq('deal_stage', 'Quotation')
-
-            const { count: negotiationManager } = await supabase
-              .from('leads')
-              .select('id', { count: 'exact', head: true })
-              .eq('is_deal', true)
-              .in('assigned_to', allowedAssignees)
-              .eq('deal_stage', 'Negotiation')
-
-            const { count: otherDealsManager } = await supabase
-              .from('leads')
-              .select('id', { count: 'exact', head: true })
-              .eq('is_deal', true)
-              .in('assigned_to', allowedAssignees)
-              .in('deal_stage', ['Closed Won', 'Closed Lost'])
-
-            if (!isMounted) return
-            setTotalDealsCount(totalCountManager || 0)
-            setQualifiedCount(qualifiedManager || 0)
-            setSiteVisitCount(siteVisitManager || 0)
-            setQuotationCount(quotationManager || 0)
-            setNegotiationCount(negotiationManager || 0)
-            setOtherDealsCount(otherDealsManager || 0)
-            return
-          }
-        }
-
-        if (!isMounted) return
-
-        if (totalError) console.error('Error fetching total deals count:', totalError)
-        if (qualifiedError) console.error('Error fetching qualified count:', qualifiedError)
-        if (siteVisitError) console.error('Error fetching site visit count:', siteVisitError)
-        if (quotationError) console.error('Error fetching quotation count:', quotationError)
-        if (negotiationError) console.error('Error fetching negotiation count:', negotiationError)
-        if (otherDealsError) console.error('Error fetching other deals count:', otherDealsError)
-
-        setTotalDealsCount(totalCount || 0)
-        setQualifiedCount(qualified || 0)
-        setSiteVisitCount(siteVisit || 0)
-        setQuotationCount(quotation || 0)
-        setNegotiationCount(negotiation || 0)
-        setOtherDealsCount(otherDeals || 0)
-      } catch (error) {
-        console.error('Error fetching deal counts:', error)
-        if (isMounted) {
+      ; (async () => {
+        if (!profile || viewType !== 'all') {
           setTotalDealsCount(0)
           setQualifiedCount(0)
           setSiteVisitCount(0)
+          setSideVisitCount(0)
           setQuotationCount(0)
           setNegotiationCount(0)
           setOtherDealsCount(0)
+          return
         }
-      }
-    })()
+
+        try {
+          // Build base query with role-based filtering
+          const buildBaseQuery = () => {
+            let query = supabase
+              .from('leads')
+              .select('id', { count: 'exact', head: true })
+              .eq('is_deal', true)
+
+            if (profile.role === 'organization') {
+              query = query.eq('organization_id', profile.id)
+            } else if (profile.role === 'manager') {
+              // Managers see deals assigned to their agents
+              // This will be handled separately
+            } else if (profile.role === 'agent') {
+              query = query.eq('assigned_to', profile.id)
+            }
+            // Administrators see all deals (no additional filter)
+
+            return query
+          }
+
+          // Fetch total deals count
+          const { count: totalCount, error: totalError } = await buildBaseQuery()
+
+          // Fetch Qualified count (including deals with null deal_stage, as they default to Qualified)
+          const { count: qualified, error: qualifiedError } = await buildBaseQuery()
+            .or('deal_stage.eq.Qualified,deal_stage.is.null')
+
+          // Fetch Site Visit count
+          const { count: siteVisit, error: siteVisitError } = await buildBaseQuery()
+            .eq('deal_stage', 'Site Visit')
+
+          
+
+          // Fetch Quotation count
+          const { count: quotation, error: quotationError } = await buildBaseQuery()
+            .eq('deal_stage', 'Quotation')
+
+          // Fetch Negotiation count
+          const { count: negotiation, error: negotiationError } = await buildBaseQuery()
+            .eq('deal_stage', 'Negotiation')
+
+          // Fetch Other Deals count (Closed Won + Closed Lost)
+          const { count: otherDeals, error: otherDealsError } = await buildBaseQuery()
+            .in('deal_stage', ['Closed Won', 'Closed Lost'])
+
+          // Handle manager role separately
+          if (profile.role === 'manager') {
+            const { data: managerAgents, error: agentsError } = await supabase
+              .from('users')
+              .select('id')
+              .eq('parent_id', profile.id)
+              .eq('role', 'agent')
+
+            if (!agentsError && managerAgents) {
+              const agentIds = managerAgents.map(agent => agent.id)
+              const allowedAssignees = [profile.id, ...agentIds]
+
+              const { count: totalCountManager } = await supabase
+                .from('leads')
+                .select('id', { count: 'exact', head: true })
+                .eq('is_deal', true)
+                .in('assigned_to', allowedAssignees)
+
+              const { count: qualifiedManager } = await supabase
+                .from('leads')
+                .select('id', { count: 'exact', head: true })
+                .eq('is_deal', true)
+                .in('assigned_to', allowedAssignees)
+                .or('deal_stage.eq.Qualified,deal_stage.is.null')
+
+              const { count: siteVisitManager } = await supabase
+                .from('leads')
+                .select('id', { count: 'exact', head: true })
+                .eq('is_deal', true)
+                .in('assigned_to', allowedAssignees)
+                .eq('deal_stage', 'Site Visit')
+
+              
+
+              const { count: quotationManager } = await supabase
+                .from('leads')
+                .select('id', { count: 'exact', head: true })
+                .eq('is_deal', true)
+                .in('assigned_to', allowedAssignees)
+                .eq('deal_stage', 'Quotation')
+
+              const { count: negotiationManager } = await supabase
+                .from('leads')
+                .select('id', { count: 'exact', head: true })
+                .eq('is_deal', true)
+                .in('assigned_to', allowedAssignees)
+                .eq('deal_stage', 'Negotiation')
+
+              const { count: otherDealsManager } = await supabase
+                .from('leads')
+                .select('id', { count: 'exact', head: true })
+                .eq('is_deal', true)
+                .in('assigned_to', allowedAssignees)
+                .in('deal_stage', ['Closed Won', 'Closed Lost'])
+
+              if (!isMounted) return
+              setTotalDealsCount(totalCountManager || 0)
+              setQualifiedCount(qualifiedManager || 0)
+              setSiteVisitCount(siteVisitManager || 0)
+              // setSideVisitCount(sideVisitManager || 0)
+              setQuotationCount(quotationManager || 0)
+              setNegotiationCount(negotiationManager || 0)
+              setOtherDealsCount(otherDealsManager || 0)
+              return
+            }
+          }
+
+          if (!isMounted) return
+
+          if (totalError) console.error('Error fetching total deals count:', totalError)
+          if (qualifiedError) console.error('Error fetching qualified count:', qualifiedError)
+          if (siteVisitError) console.error('Error fetching site visit count:', siteVisitError)
+         
+          if (quotationError) console.error('Error fetching quotation count:', quotationError)
+          if (negotiationError) console.error('Error fetching negotiation count:', negotiationError)
+          if (otherDealsError) console.error('Error fetching other deals count:', otherDealsError)
+
+          setTotalDealsCount(totalCount || 0)
+          setQualifiedCount(qualified || 0)
+          setSiteVisitCount(siteVisit || 0)
+          setQuotationCount(quotation || 0)
+          setNegotiationCount(negotiation || 0)
+          setOtherDealsCount(otherDeals || 0)
+        } catch (error) {
+          console.error('Error fetching deal counts:', error)
+          if (isMounted) {
+            setTotalDealsCount(0)
+            setQualifiedCount(0)
+            setSiteVisitCount(0)
+            setQuotationCount(0)
+            setNegotiationCount(0)
+            setOtherDealsCount(0)
+          }
+        }
+      })()
 
     return () => {
       isMounted = false
@@ -539,7 +547,7 @@ export default function Deals() {
         ? row.reopenRequest?.requestedStage
         : row.deal_stage
 
-      const matchesStage = stageFilter === 'all' 
+      const matchesStage = stageFilter === 'all'
         ? true
         : stageFilter === 'Other'
           ? stageToCompare === 'Closed Won' || stageToCompare === 'Closed Lost'
@@ -551,7 +559,7 @@ export default function Deals() {
       const leadSourceLower = row.lead_source?.toLowerCase() || ''
       const adPlatformValue = row.ad_platform || ''
       const matchesDealSource = dealSourceFilter === 'all' ||
-        (dealSourceFilter === 'Website' && adPlatformValue === 'website') ||
+        (dealSourceFilter === 'Website' && (adPlatformValue === 'website' || leadSourceLower.includes('website'))) ||
         (dealSourceFilter === 'Google' && (
           leadSourceLower.includes('google') ||
           leadSourceLower.includes('ads')
@@ -564,15 +572,16 @@ export default function Deals() {
           leadSourceLower.includes('housing.com') ||
           leadSourceLower.includes('housing')
         )) ||
-        (dealSourceFilter === 'Manual' && (
+        (dealSourceFilter === 'Manual Entry' && (
           leadSourceLower === 'manual' ||
           leadSourceLower === 'manual entry' ||
           leadSourceLower === 'cold call' ||
           leadSourceLower === 'external referral' ||
           leadSourceLower === 'web research' ||
-          leadSourceLower.includes('manual')
+          leadSourceLower.includes('manual') ||
+          leadSourceLower.includes('chat')
         )) ||
-        (dealSourceFilter === 'Import Lead' && (
+        (dealSourceFilter === 'Excel Import' && (
           leadSourceLower.includes('import') ||
           leadSourceLower.includes('upload') ||
           leadSourceLower.includes('excel') ||
@@ -583,8 +592,9 @@ export default function Deals() {
           leadSourceLower.includes('ivr')
         )) ||
         (dealSourceFilter === 'Other' && (
-          // Other includes Manual, Import Lead, and all deals that don't match the above categories
-          (adPlatformValue !== 'website' &&
+          // Other includes deals that don't match any of the main categories
+          adPlatformValue !== 'website' &&
+          !leadSourceLower.includes('website') &&
           !leadSourceLower.includes('google') &&
           !leadSourceLower.includes('ads') &&
           !leadSourceLower.includes('facebook') &&
@@ -592,19 +602,19 @@ export default function Deals() {
           !leadSourceLower.includes('inbound') &&
           !leadSourceLower.includes('ivr') &&
           !leadSourceLower.includes('housing.com') &&
-          !leadSourceLower.includes('housing')) ||
-          // Include Manual sources
-          (leadSourceLower === 'manual' ||
-          leadSourceLower === 'manual entry' ||
-          leadSourceLower === 'cold call' ||
-          leadSourceLower === 'external referral' ||
-          leadSourceLower === 'web research' ||
-          leadSourceLower.includes('manual')) ||
-          // Include Import Lead sources
-          (leadSourceLower.includes('import') ||
-          leadSourceLower.includes('upload') ||
-          leadSourceLower.includes('excel') ||
-          leadSourceLower.includes('csv'))
+          !leadSourceLower.includes('housing') &&
+          // Exclude Manual Entry sources
+          !leadSourceLower.includes('manual') &&
+          leadSourceLower !== 'manual entry' &&
+          leadSourceLower !== 'cold call' &&
+          leadSourceLower !== 'external referral' &&
+          leadSourceLower !== 'web research' &&
+          !leadSourceLower.includes('chat') &&
+          // Exclude Excel Import sources
+          !leadSourceLower.includes('import') &&
+          !leadSourceLower.includes('upload') &&
+          !leadSourceLower.includes('excel') &&
+          !leadSourceLower.includes('csv')
         ))
 
       const basicFiltersMatch = matchesSearch && matchesStage && matchesDealSource
@@ -761,17 +771,17 @@ export default function Deals() {
   // Count active Zoho filters
   const activeZohoFiltersCount = zohoFilters && zohoFilters.fieldFilters
     ? zohoFilters.fieldFilters.filter((f: FieldFilter) => {
-        if (f.type === 'multiselect') {
-          return Array.isArray(f.value) && f.value.length > 0
-        }
-        if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
-          return f.value.from || f.value.to
-        }
-        if (f.type === 'number') {
-          return typeof f.value === 'number' && f.value > 0
-        }
-        return f.value
-      }).length
+      if (f.type === 'multiselect') {
+        return Array.isArray(f.value) && f.value.length > 0
+      }
+      if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+        return f.value.from || f.value.to
+      }
+      if (f.type === 'number') {
+        return typeof f.value === 'number' && f.value > 0
+      }
+      return f.value
+    }).length
     : 0
 
   // Get detailed active filter information for display
@@ -989,10 +999,10 @@ export default function Deals() {
       const entityTypeKey = viewType === 'won'
         ? 'deals-won'
         : viewType === 'lost'
-        ? 'deals-lost'
-        : viewType === 'reopen'
-        ? 'deals-reopen'
-        : 'deals'
+          ? 'deals-lost'
+          : viewType === 'reopen'
+            ? 'deals-reopen'
+            : 'deals'
       localStorage.removeItem(`filters-${entityTypeKey}`)
     } catch (error) {
       console.error('Failed to clear saved filters from localStorage:', error)
@@ -1007,16 +1017,16 @@ export default function Deals() {
     setStageFilter('all')
     setDealSourceFilter('all')
     setCurrentPage(1)
-    
+
     // Clear Zoho filters from localStorage
     try {
       const entityTypeKey = viewType === 'won'
         ? 'deals-won'
         : viewType === 'lost'
-        ? 'deals-lost'
-        : viewType === 'reopen'
-        ? 'deals-reopen'
-        : 'deals'
+          ? 'deals-lost'
+          : viewType === 'reopen'
+            ? 'deals-reopen'
+            : 'deals'
       localStorage.removeItem(`filters-${entityTypeKey}`)
     } catch (error) {
       console.error('Failed to clear saved filters from localStorage:', error)
@@ -1170,7 +1180,7 @@ export default function Deals() {
     <div className="flex w-full min-h-0 overflow-x-hidden">
       {/* Filter Sidebar */}
       {showZohoFilters && (
-        <div 
+        <div
           className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
           onMouseEnter={() => setIsFilterHovered(true)}
           onMouseLeave={() => setIsFilterHovered(false)}
@@ -1203,15 +1213,15 @@ export default function Deals() {
                 <div>
                   <h1 className="text-4xl font-bold text-neutral-800 mb-2">
                     {viewType === 'won' ? 'Won Deals Management' :
-                     viewType === 'lost' ? 'Lost Deals Management' :
-                     viewType === 'reopen' ? 'Reopen Deal Requests' :
-                     'Deals Management'}
+                      viewType === 'lost' ? 'Lost Deals Management' :
+                        viewType === 'reopen' ? 'Reopen Deal Requests' :
+                          'Deals Management'}
                   </h1>
                   <p className="text-neutral-600 text-lg">
                     {viewType === 'won' ? 'View and manage successfully closed deals' :
-                     viewType === 'lost' ? 'View and analyze deals that were closed as lost' :
-                     viewType === 'reopen' ? 'Review and action pending deal reopen requests with role-based visibility' :
-                     'Track and manage your qualified deals'}
+                      viewType === 'lost' ? 'View and analyze deals that were closed as lost' :
+                        viewType === 'reopen' ? 'Review and action pending deal reopen requests with role-based visibility' :
+                          'Track and manage your qualified deals'}
                   </p>
                 </div>
               </div>
@@ -1225,9 +1235,9 @@ export default function Deals() {
                     type="text"
                     placeholder={
                       viewType === 'won' ? 'Search won deals...' :
-                      viewType === 'lost' ? 'Search lost deals...' :
-                      viewType === 'reopen' ? 'Search reopen requests...' :
-                      'Search deals...'
+                        viewType === 'lost' ? 'Search lost deals...' :
+                          viewType === 'reopen' ? 'Search reopen requests...' :
+                            'Search deals...'
                     }
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
@@ -1265,15 +1275,14 @@ export default function Deals() {
         <div className="mx-auto w-full max-w-7xl">
           {/* Deal Stage Cards - Only show for main deals view */}
           {viewType === 'all' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 mb-6">
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4 mb-6 grid-center ">
               {/* Total Deals */}
-              <div 
+              <div
                 onClick={() => handleStageCardClick('all')}
-                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
-                  stageFilter === 'all' 
-                    ? 'border-2 border-primary bg-primary-50' 
-                    : 'border hover:border-primary'
-                }`}
+                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${stageFilter === 'all'
+                  ? 'border-2 border-primary bg-primary-50'
+                  : 'border hover:border-primary'
+                  }`}
               >
                 <div className="flex items-center">
                   <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
@@ -1287,13 +1296,12 @@ export default function Deals() {
               </div>
 
               {/* Qualified */}
-              <div 
+              <div
                 onClick={() => handleStageCardClick('Qualified')}
-                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
-                  stageFilter === 'Qualified' 
-                    ? 'border-2 border-primary bg-primary-50' 
-                    : 'border hover:border-primary'
-                }`}
+                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${stageFilter === 'Qualified'
+                  ? 'border-2 border-primary bg-primary-50'
+                  : 'border hover:border-primary'
+                  }`}
               >
                 <div className="flex items-center">
                   <div className="w-10 h-10 bg-success-light rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
@@ -1307,13 +1315,12 @@ export default function Deals() {
               </div>
 
               {/* Site Visit */}
-              <div 
+              <div
                 onClick={() => handleStageCardClick('Site Visit')}
-                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
-                  stageFilter === 'Site Visit' 
-                    ? 'border-2 border-primary bg-primary-50' 
-                    : 'border hover:border-primary'
-                }`}
+                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${stageFilter === 'Site Visit'
+                  ? 'border-2 border-primary bg-primary-50'
+                  : 'border hover:border-primary'
+                  }`}
               >
                 <div className="flex items-center">
                   <div className="w-10 h-10 bg-info-light rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
@@ -1326,14 +1333,15 @@ export default function Deals() {
                 </div>
               </div>
 
+              
+
               {/* Quotation */}
-              <div 
+              <div
                 onClick={() => handleStageCardClick('Quotation')}
-                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
-                  stageFilter === 'Quotation' 
-                    ? 'border-2 border-primary bg-primary-50' 
-                    : 'border hover:border-primary'
-                }`}
+                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${stageFilter === 'Quotation'
+                  ? 'border-2 border-primary bg-primary-50'
+                  : 'border hover:border-primary'
+                  }`}
               >
                 <div className="flex items-center">
                   <div className="w-10 h-10 bg-warning-light rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
@@ -1347,13 +1355,12 @@ export default function Deals() {
               </div>
 
               {/* Negotiation */}
-              <div 
+              <div
                 onClick={() => handleStageCardClick('Negotiation')}
-                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
-                  stageFilter === 'Negotiation' 
-                    ? 'border-2 border-primary bg-primary-50' 
-                    : 'border hover:border-primary'
-                }`}
+                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${stageFilter === 'Negotiation'
+                  ? 'border-2 border-primary bg-primary-50'
+                  : 'border hover:border-primary'
+                  }`}
               >
                 <div className="flex items-center">
                   <div className="w-10 h-10 bg-success-light rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
@@ -1367,13 +1374,12 @@ export default function Deals() {
               </div>
 
               {/* Other Deals */}
-              <div 
+              <div
                 onClick={() => handleStageCardClick('Other')}
-                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${
-                  stageFilter === 'Other' 
-                    ? 'border-2 border-primary bg-primary-50' 
-                    : 'border hover:border-primary'
-                }`}
+                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${stageFilter === 'Other'
+                  ? 'border-2 border-primary bg-primary-50'
+                  : 'border hover:border-primary'
+                  }`}
               >
                 <div className="flex items-center">
                   <div className="w-10 h-10 bg-neutral-50 rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
@@ -1393,8 +1399,8 @@ export default function Deals() {
             <div className="mb-8">
               <DealSourceStats
                 organizationId={
-                  profile?.role === 'organization' 
-                    ? profile?.id 
+                  profile?.role === 'organization'
+                    ? profile?.id
                     : profile?.role === 'manager' || profile?.role === 'agent'
                       ? profile?.organization_id || undefined
                       : undefined
@@ -1425,7 +1431,7 @@ export default function Deals() {
                       </span>
                     </div>
                   </div>
-                  
+
                   {/* Detailed Filter Information */}
                   {activeFilterDetails.length > 0 && (
                     <div className="ml-11 mt-2 space-y-2">
@@ -1435,11 +1441,10 @@ export default function Deals() {
                             <span className="text-primary font-semibold text-xs flex-shrink-0">
                               {filter.name}
                               {filter.operator && (
-                                <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${
-                                  filter.operator === 'include' 
-                                    ? 'bg-success/20 text-success-dark' 
-                                    : 'bg-error/20 text-error-dark'
-                                }`}>
+                                <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${filter.operator === 'include'
+                                  ? 'bg-success/20 text-success-dark'
+                                  : 'bg-error/20 text-error-dark'
+                                  }`}>
                                   {filter.operator === 'include' ? 'Include' : 'Exclude'}
                                 </span>
                               )}
@@ -1497,296 +1502,293 @@ export default function Deals() {
           <div className="mb-8">
 
             <div className="bg-background-secondary rounded-lg shadow-lg border overflow-hidden">
-        {loading ? (
-          <div className="p-12 text-center">
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-              <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
-            </div>
-            <p className="text-neutral-600 text-lg">
-              {viewType === 'won' ? 'Loading won deals...' :
-               viewType === 'lost' ? 'Loading lost deals...' :
-               viewType === 'reopen' ? 'Loading reopen requests...' :
-               'Loading deals...'}
-            </p>
-          </div>
-        ) : error ? (
-          <div className="p-6 bg-error-light border border-error-light rounded-lg m-6">
-            <div className="flex items-center">
-              <i className="fas fa-exclamation-triangle text-error mr-3"></i>
-              <div>
-                <h3 className="text-error-dark font-semibold">
-                  {viewType === 'won' ? 'Error Loading Won Deals' :
-                   viewType === 'lost' ? 'Error Loading Lost Deals' :
-                   viewType === 'reopen' ? 'Error Loading Reopen Requests' :
-                   'Error Loading Deals'}
-                </h3>
-                <p className="text-error">{error}</p>
-              </div>
-            </div>
-          </div>
-        ) : totalItems === 0 ? (
-          <div className="p-12 text-center">
-            <div className="inline-flex items-center justify-center w-16 h-16 bg-neutral-100 rounded-full mb-4">
-              <i className={`fas text-neutral-400 text-2xl ${
-                viewType === 'won' ? 'fa-check-circle' :
-                viewType === 'lost' ? 'fa-times-circle' :
-                viewType === 'reopen' ? 'fa-undo' :
-                'fa-handshake'
-              }`}></i>
-            </div>
-            <h3 className="text-lg font-semibold text-neutral-900 mb-2">
-              {viewType === 'won' ? 'No won deals found' :
-               viewType === 'lost' ? 'No lost deals found' :
-               viewType === 'reopen' ? 'No reopen requests found' :
-               'No deals found'}
-            </h3>
-            <p className="text-neutral-600 mb-4">
-              {viewType === 'won' ? 'There are no deals with Closed Won status yet.' :
-               viewType === 'lost' ? 'There are no deals with Closed Lost status yet.' :
-               viewType === 'reopen' ? 'There are no pending reopen requests at the moment.' :
-               'Get started by converting qualified leads to deals.'}
-            </p>
-            <button
-              onClick={handleEmptyStateNavigation}
-              className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
-            >
-              <i className="fas fa-arrow-left mr-2"></i>
-              Go Back
-            </button>
-          </div>
-        ) : (
-          <div>
-            {/* Items per page selector */}
-            <div className="px-6 py-3 bg-neutral-50 flex justify-between items-center">
-              <span className="text-sm font-medium text-neutral-600">
-                {totalItems === 0 ? (
-                  'Showing 0 of 0 items'
-                ) : (
-                  `Showing ${startIndex + 1}-${Math.min(endIndex, totalItems)} of ${totalItems} items`
-                )}
-              </span>
-              <div className="flex items-center space-x-2 bg-primary/5 px-4 py-2 rounded-lg">
-                <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
-                  <i className="fas fa-list-ul text-primary"></i>
-                  Show:
-                </label>
-                <select
-                  value={itemsPerPage}
-                  onChange={(e) => {
-                    setItemsPerPage(Number(e.target.value))
-                    setCurrentPage(1)
-                  }}
-                  className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
-                >
-                  <option value={10}>10 items</option>
-                  <option value={20}>20 items</option>
-                  <option value={50}>50 items</option>
-                  <option value={100}>100 items</option>
-                </select>
-              </div>
-            </div>
+              {loading ? (
+                <div className="p-12 text-center">
+                  <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
+                    <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
+                  </div>
+                  <p className="text-neutral-600 text-lg">
+                    {viewType === 'won' ? 'Loading won deals...' :
+                      viewType === 'lost' ? 'Loading lost deals...' :
+                        viewType === 'reopen' ? 'Loading reopen requests...' :
+                          'Loading deals...'}
+                  </p>
+                </div>
+              ) : error ? (
+                <div className="p-6 bg-error-light border border-error-light rounded-lg m-6">
+                  <div className="flex items-center">
+                    <i className="fas fa-exclamation-triangle text-error mr-3"></i>
+                    <div>
+                      <h3 className="text-error-dark font-semibold">
+                        {viewType === 'won' ? 'Error Loading Won Deals' :
+                          viewType === 'lost' ? 'Error Loading Lost Deals' :
+                            viewType === 'reopen' ? 'Error Loading Reopen Requests' :
+                              'Error Loading Deals'}
+                      </h3>
+                      <p className="text-error">{error}</p>
+                    </div>
+                  </div>
+                </div>
+              ) : totalItems === 0 ? (
+                <div className="p-12 text-center">
+                  <div className="inline-flex items-center justify-center w-16 h-16 bg-neutral-100 rounded-full mb-4">
+                    <i className={`fas text-neutral-400 text-2xl ${viewType === 'won' ? 'fa-check-circle' :
+                      viewType === 'lost' ? 'fa-times-circle' :
+                        viewType === 'reopen' ? 'fa-undo' :
+                          'fa-handshake'
+                      }`}></i>
+                  </div>
+                  <h3 className="text-lg font-semibold text-neutral-900 mb-2">
+                    {viewType === 'won' ? 'No won deals found' :
+                      viewType === 'lost' ? 'No lost deals found' :
+                        viewType === 'reopen' ? 'No reopen requests found' :
+                          'No deals found'}
+                  </h3>
+                  <p className="text-neutral-600 mb-4">
+                    {viewType === 'won' ? 'There are no deals with Closed Won status yet.' :
+                      viewType === 'lost' ? 'There are no deals with Closed Lost status yet.' :
+                        viewType === 'reopen' ? 'There are no pending reopen requests at the moment.' :
+                          'Get started by converting qualified leads to deals.'}
+                  </p>
+                  <button
+                    onClick={handleEmptyStateNavigation}
+                    className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
+                  >
+                    <i className="fas fa-arrow-left mr-2"></i>
+                    Go Back
+                  </button>
+                </div>
+              ) : (
+                <div>
+                  {/* Items per page selector */}
+                  <div className="px-6 py-3 bg-neutral-50 flex justify-between items-center">
+                    <span className="text-sm font-medium text-neutral-600">
+                      {totalItems === 0 ? (
+                        'Showing 0 of 0 items'
+                      ) : (
+                        `Showing ${startIndex + 1}-${Math.min(endIndex, totalItems)} of ${totalItems} items`
+                      )}
+                    </span>
+                    <div className="flex items-center space-x-2 bg-primary/5 px-4 py-2 rounded-lg">
+                      <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
+                        <i className="fas fa-list-ul text-primary"></i>
+                        Show:
+                      </label>
+                      <select
+                        value={itemsPerPage}
+                        onChange={(e) => {
+                          setItemsPerPage(Number(e.target.value))
+                          setCurrentPage(1)
+                        }}
+                        className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
+                      >
+                        <option value={10}>10 items</option>
+                        <option value={20}>20 items</option>
+                        <option value={50}>50 items</option>
+                        <option value={100}>100 items</option>
+                      </select>
+                    </div>
+                  </div>
                   <div className="overflow-x-auto">
                     <table className="min-w-full divide-y divide-neutral-200">
-              <thead className="bg-neutral-50">
-                {viewType === 'reopen' ? (
-                  <tr>
-                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                      <i className="fas fa-user mr-2"></i>
-                      Deal Name
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                      <i className="fas fa-flag mr-2"></i>
-                      Requested Stage
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                      <i className="fas fa-user-check mr-2"></i>
-                      Requested By
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                      <i className="fas fa-comment-dots mr-2"></i>
-                      Reason
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                      <i className="fas fa-clock mr-2"></i>
-                      Requested On
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                      <i className="fas fa-user-tie mr-2"></i>
-                      Assigned To
-                    </th>
-                  </tr>
-                ) : (
-                  <tr>
-                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                      <i className="fas fa-user mr-2"></i>
-                      Deal Name
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                      <i className="fas fa-envelope mr-2"></i>
-                      Email
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                      <i className="fas fa-phone mr-2"></i>
-                      Phone
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                      <i className="fas fa-bullhorn mr-2"></i>
-                      Source
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                      <i className="fas fa-sitemap mr-2"></i>
-                      Subsource
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                      <i className="fas fa-chart-line mr-2"></i>
-                      Stage
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                      <i className="fas fa-indian-rupee-sign mr-2"></i>
-                      Deal Value
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                      <i className="fas fa-user-tie mr-2"></i>
-                      Assigned To
-                    </th>
-                    <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                      <i className="fas fa-calendar mr-2"></i>
-                      Created
-                    </th>
-                  </tr>
-                )}
-              </thead>
-              <tbody className="bg-white divide-y divide-neutral-200">
+                      <thead className="bg-neutral-50">
+                        {viewType === 'reopen' ? (
+                          <tr>
+                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                              <i className="fas fa-user mr-2"></i>
+                              Deal Name
+                            </th>
+                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                              <i className="fas fa-flag mr-2"></i>
+                              Requested Stage
+                            </th>
+                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                              <i className="fas fa-user-check mr-2"></i>
+                              Requested By
+                            </th>
+                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                              <i className="fas fa-comment-dots mr-2"></i>
+                              Reason
+                            </th>
+                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                              <i className="fas fa-clock mr-2"></i>
+                              Requested On
+                            </th>
+                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                              <i className="fas fa-user-tie mr-2"></i>
+                              Assigned To
+                            </th>
+                          </tr>
+                        ) : (
+                          <tr>
+                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                              <i className="fas fa-user mr-2"></i>
+                              Deal Name
+                            </th>
+                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                              <i className="fas fa-envelope mr-2"></i>
+                              Email
+                            </th>
+                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                              <i className="fas fa-phone mr-2"></i>
+                              Phone
+                            </th>
+                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                              <i className="fas fa-bullhorn mr-2"></i>
+                              Source
+                            </th>
+                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                              <i className="fas fa-sitemap mr-2"></i>
+                              Subsource
+                            </th>
+                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                              <i className="fas fa-chart-line mr-2"></i>
+                              Stage
+                            </th>
+                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                              <i className="fas fa-indian-rupee-sign mr-2"></i>
+                              Deal Value
+                            </th>
+                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                              <i className="fas fa-user-tie mr-2"></i>
+                              Assigned To
+                            </th>
+                            <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
+                              <i className="fas fa-calendar mr-2"></i>
+                              Created
+                            </th>
+                          </tr>
+                        )}
+                      </thead>
+                      <tbody className="bg-white divide-y divide-neutral-200">
                         {paginatedRows.map((row) => {
                           if (viewType === 'reopen') {
-                    const trimmedReason = row.reopenRequest?.reason?.trim() ?? ''
-                    const hasReason = trimmedReason.length > 0
-                    const reasonText = hasReason ? trimmedReason : 'No reason provided'
-                    const truncatedReason = truncateReasonText(reasonText)
+                            const trimmedReason = row.reopenRequest?.reason?.trim() ?? ''
+                            const hasReason = trimmedReason.length > 0
+                            const reasonText = hasReason ? trimmedReason : 'No reason provided'
+                            const truncatedReason = truncateReasonText(reasonText)
 
-                    return (
-                    <tr
-                      key={`${row.id}-reopen`}
-                      className="hover:bg-neutral-50 transition-all duration-200 cursor-pointer"
-                      onClick={() => handleRowClick(row.id)}
-                    >
-                      <td className="px-6 py-4 align-top">
-                        <div className="flex items-start">
-                          <div className="w-10 h-10 rounded-full flex items-center justify-center mr-3 bg-warning/10">
-                            <i className="fas fa-undo text-warning"></i>
-                          </div>
-                          <div>
-                            <div className="text-sm font-semibold text-neutral-900">
-                              {row.full_name || `${row.first_name ?? ''} ${row.last_name ?? ''}`.trim() || 'Unknown'}
-                            </div>
-                            <div className="text-xs text-neutral-500 mt-1">
-                              {row.email || row.phone || row.mobile || 'No contact details'}
-                            </div>
-                            <div className="mt-2 inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold border border-warning text-warning-dark bg-warning-light/40">
-                              <i className="fas fa-clock mr-1"></i>
-                              Pending Approval
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap align-top">
-                        <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStageColor(row.reopenRequest?.requestedStage || null)}`}>
-                          {row.reopenRequest?.requestedStage || 'Qualified'}
-                        </span>
-                        <div className="text-xs text-neutral-500 mt-2">
-                          Current: {row.deal_stage || 'Unknown'}
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap align-top text-sm text-neutral-900">
-                        <div className="font-semibold text-neutral-900">{row.reopenRequest?.requestedBy || 'Unknown'}</div>
-                        <div className="text-xs text-neutral-500 capitalize">{row.reopenRequest?.requestedByRole || 'agent'}</div>
-                      </td>
-                      <td className="px-6 py-4 align-top text-sm text-neutral-900">
-                        <Tooltip
-                          content={reasonText}
-                          className="block max-w-sm break-words"
-                          maxLength={MAX_REASON_PREVIEW_LENGTH}
-                        >
-                          <p className="text-sm text-neutral-900 leading-relaxed break-words">
-                            {truncatedReason}
-                          </p>
-                        </Tooltip>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap align-top text-sm text-neutral-900">
-                        {row.reopenRequest?.requestedAt ? formatDate(row.reopenRequest.requestedAt) : '-'}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap align-top text-sm text-neutral-900">
-                        {row.assigned_user?.name || 'Unassigned'}
-                      </td>
-                    </tr>
-                    )
-                  }
+                            return (
+                              <tr
+                                key={`${row.id}-reopen`}
+                                className="hover:bg-neutral-50 transition-all duration-200 cursor-pointer"
+                                onClick={() => handleRowClick(row.id)}
+                              >
+                                <td className="px-6 py-4 align-top">
+                                  <div className="flex items-start">
+                                    <div className="w-10 h-10 rounded-full flex items-center justify-center mr-3 bg-warning/10">
+                                      <i className="fas fa-undo text-warning"></i>
+                                    </div>
+                                    <div>
+                                      <div className="text-sm font-semibold text-neutral-900">
+                                        {row.full_name || `${row.first_name ?? ''} ${row.last_name ?? ''}`.trim() || 'Unknown'}
+                                      </div>
+                                      <div className="text-xs text-neutral-500 mt-1">
+                                        {row.email || row.phone || row.mobile || 'No contact details'}
+                                      </div>
+                                      <div className="mt-2 inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold border border-warning text-warning-dark bg-warning-light/40">
+                                        <i className="fas fa-clock mr-1"></i>
+                                        Pending Approval
+                                      </div>
+                                    </div>
+                                  </div>
+                                </td>
+                                <td className="px-6 py-4 whitespace-nowrap align-top">
+                                  <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStageColor(row.reopenRequest?.requestedStage || null)}`}>
+                                    {row.reopenRequest?.requestedStage || 'Qualified'}
+                                  </span>
+                                  <div className="text-xs text-neutral-500 mt-2">
+                                    Current: {row.deal_stage || 'Unknown'}
+                                  </div>
+                                </td>
+                                <td className="px-6 py-4 whitespace-nowrap align-top text-sm text-neutral-900">
+                                  <div className="font-semibold text-neutral-900">{row.reopenRequest?.requestedBy || 'Unknown'}</div>
+                                  <div className="text-xs text-neutral-500 capitalize">{row.reopenRequest?.requestedByRole || 'agent'}</div>
+                                </td>
+                                <td className="px-6 py-4 align-top text-sm text-neutral-900">
+                                  <Tooltip
+                                    content={reasonText}
+                                    className="block max-w-sm break-words"
+                                    maxLength={MAX_REASON_PREVIEW_LENGTH}
+                                  >
+                                    <p className="text-sm text-neutral-900 leading-relaxed break-words">
+                                      {truncatedReason}
+                                    </p>
+                                  </Tooltip>
+                                </td>
+                                <td className="px-6 py-4 whitespace-nowrap align-top text-sm text-neutral-900">
+                                  {row.reopenRequest?.requestedAt ? formatDate(row.reopenRequest.requestedAt) : '-'}
+                                </td>
+                                <td className="px-6 py-4 whitespace-nowrap align-top text-sm text-neutral-900">
+                                  {row.assigned_user?.name || 'Unassigned'}
+                                </td>
+                              </tr>
+                            )
+                          }
 
-                  return (
-                    <tr
-                      key={row.id}
-                      className="hover:bg-neutral-50 transition-all duration-200 cursor-pointer"
-                      onClick={() => handleRowClick(row.id)}
-                    >
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <div className="flex items-center">
-                          <div className={`w-10 h-10 rounded-full flex items-center justify-center mr-3 ${
-                            viewType === 'won' ? 'bg-success/10' :
-                            viewType === 'lost' ? 'bg-error/10' :
-                            'bg-primary/10'
-                          }`}>
-                            <i className={`fas ${
-                              viewType === 'won' ? 'fa-check-circle text-success' :
-                              viewType === 'lost' ? 'fa-times-circle text-error' :
-                              'fa-handshake text-primary'
-                            }`}></i>
-                          </div>
-                          <div>
-                            <div className="text-sm font-semibold text-neutral-900 w-xs truncate">
-                              {row.full_name || `${row.first_name} ${row.last_name}` || 'Unknown'}
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
-                        {row.email || '-'}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
-                        {row.phone || '-'}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
-                        {row.lead_source || (row.ad_platform === 'website' ? 'Website' : '-')}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
-                        {row.subsource || '-'}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap">
-                        <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStageColor(row.deal_stage)}`}>
-                          {row.deal_stage || 'Qualified'}
-                        </span>
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
-                        {row.deal_value ? (
-                          <span className="font-semibold text-success flex items-center">
-                            <i className="fas fa-indian-rupee-sign text-success mr-1"></i>
-                            {Number(row.deal_value).toLocaleString('en-IN', { 
-                              minimumFractionDigits: 0, 
-                              maximumFractionDigits: 2,
-                              useGrouping: true
-                            })}
-                          </span>
-                        ) : (
-                          <span className="text-neutral-400">-</span>
-                        )}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
-                        {row.assigned_user?.name || '-'}
-                      </td>
-                      <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
-                        {formatDate(row.created_at)}
-                      </td>
-                    </tr>
-                  )
+                          return (
+                            <tr
+                              key={row.id}
+                              className="hover:bg-neutral-50 transition-all duration-200 cursor-pointer"
+                              onClick={() => handleRowClick(row.id)}
+                            >
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <div className="flex items-center">
+                                  <div className={`w-10 h-10 rounded-full flex items-center justify-center mr-3 ${viewType === 'won' ? 'bg-success/10' :
+                                    viewType === 'lost' ? 'bg-error/10' :
+                                      'bg-primary/10'
+                                    }`}>
+                                    <i className={`fas ${viewType === 'won' ? 'fa-check-circle text-success' :
+                                      viewType === 'lost' ? 'fa-times-circle text-error' :
+                                        'fa-handshake text-primary'
+                                      }`}></i>
+                                  </div>
+                                  <div>
+                                    <div className="text-sm font-semibold text-neutral-900 w-xs truncate">
+                                      {row.full_name || `${row.first_name} ${row.last_name}` || 'Unknown'}
+                                    </div>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
+                                {row.email || '-'}
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
+                                {row.phone || '-'}
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
+                                {row.lead_source || (row.ad_platform === 'website' ? 'Website' : '-')}
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
+                                {row.subsource || '-'}
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold border ${getStageColor(row.deal_stage)}`}>
+                                  {row.deal_stage || 'Qualified'}
+                                </span>
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
+                                {row.deal_value ? (
+                                  <span className="font-semibold text-success flex items-center">
+                                    <i className="fas fa-indian-rupee-sign text-success mr-1"></i>
+                                    {Number(row.deal_value).toLocaleString('en-IN', {
+                                      minimumFractionDigits: 0,
+                                      maximumFractionDigits: 2,
+                                      useGrouping: true
+                                    })}
+                                  </span>
+                                ) : (
+                                  <span className="text-neutral-400">-</span>
+                                )}
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
+                                {row.assigned_user?.name || '-'}
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-500">
+                                {formatDate(row.created_at)}
+                              </td>
+                            </tr>
+                          )
                         })}
                       </tbody>
                     </table>

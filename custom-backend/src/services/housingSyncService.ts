@@ -342,7 +342,7 @@ export class HousingSyncService {
      * Filter out junk/self-leads based on strict criteria
      * DISABLED: User wants all leads, only filter duplicates
      */
-    private isJunkLead(lead: HousingLead): { isJunk: boolean; reason?: string } {
+    private isJunkLead(_lead: HousingLead): { isJunk: boolean; reason?: string } {
         // DISABLED: Save all leads, only filter duplicates
         return { isJunk: false };
     }
@@ -451,7 +451,7 @@ Original Date: ${new Date((housingLead.lead_date || 0) * 1000).toLocaleString()}
         email: string,
         housingLeadId: string | null | undefined,
         organizationId: string,
-        createdAt: string
+        _createdAt: string
     ): Promise<boolean> {
         try {
             const cleanedPhone = phone ? phone.replace(/\D/g, '') : '';

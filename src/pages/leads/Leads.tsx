@@ -684,17 +684,29 @@ export default function Leads() {
               query = query.or('lead_source.ilike.%facebook%,lead_source.ilike.%meta%')
             } else if (leadSourceFilter === 'Manual Entry') {
               query = query.or('lead_source.ilike.%chat%,lead_source.ilike.%manual%,lead_source.eq.Manual Entry,lead_source.eq.Cold Call,lead_source.eq.External Referral,lead_source.eq.Web Research')
+            } else if (leadSourceFilter === 'Excel Import') {
+              query = query.or('lead_source.ilike.%excel import%,lead_source.ilike.%import%,lead_source.ilike.%excel%,lead_source.ilike.%csv%,lead_source.ilike.%upload%')
             } else if (leadSourceFilter === 'Other') {
-              // Other includes Manual, Import Lead, and all other sources
-              // Use OR to include Manual and Import Lead sources
-              query = query.or('lead_source.ilike.%chat%,lead_source.ilike.%manual%,lead_source.eq.Manual Entry,lead_source.eq.Manual,lead_source.eq.Cold Call,lead_source.eq.External Referral,lead_source.eq.Web Research,lead_source.ilike.%excel import%,lead_source.ilike.%import%,lead_source.ilike.%excel%,lead_source.ilike.%csv%,lead_source.ilike.%upload%')
-              // Exclude main categories
+              // Other excludes all main categories, manual entry, and excel import
               query = query.neq('ad_platform', 'website')
               query = query.not('lead_source', 'eq', 'Google')
               query = query.not('lead_source', 'eq', 'Meta')
               query = query.not('lead_source', 'ilike', '%ivr%')
               query = query.not('lead_source', 'ilike', '%inbound%')
               query = query.not('lead_source', 'ilike', '%housing%')
+              // Exclude Manual Entry
+              query = query.not('lead_source', 'ilike', '%manual%')
+              query = query.not('lead_source', 'eq', 'Manual Entry')
+              query = query.not('lead_source', 'eq', 'Cold Call')
+              query = query.not('lead_source', 'eq', 'External Referral')
+              query = query.not('lead_source', 'eq', 'Web Research')
+              query = query.not('lead_source', 'ilike', '%chat%')
+              // Exclude Excel Import
+              query = query.not('lead_source', 'ilike', '%excel import%')
+              query = query.not('lead_source', 'ilike', '%import%')
+              query = query.not('lead_source', 'ilike', '%excel%')
+              query = query.not('lead_source', 'ilike', '%csv%')
+              query = query.not('lead_source', 'ilike', '%upload%')
             } else if (leadSourceFilter === 'Tata Tale') {
               query = query.or('lead_source.ilike.%inbound%,lead_source.ilike.%ivr%')
             } else if (leadSourceFilter === 'Housing' || leadSourceFilter === 'Housing.com') {
@@ -908,28 +920,28 @@ export default function Leads() {
           )
         )) ||
         (leadSourceFilter === 'Other' && (
-          // Other includes Manual, Import Lead, and all leads that don't match the above categories
-          (adPlatformValue !== 'website' &&
-            !leadSourceLower.includes('google') &&
-            !leadSourceLower.includes('ads') &&
-            !leadSourceLower.includes('facebook') &&
-            !leadSourceLower.includes('meta') &&
-            !leadSourceLower.includes('inbound') &&
-            !leadSourceLower.includes('ivr') &&
-            !leadSourceLower.includes('housing.com') &&
-            !leadSourceLower.includes('housing')) ||
-          // Include Manual sources
-          (leadSourceLower === 'manual' ||
-            leadSourceLower === 'manual entry' ||
-            leadSourceLower === 'cold call' ||
-            leadSourceLower === 'external referral' ||
-            leadSourceLower === 'web research' ||
-            leadSourceLower.includes('manual')) ||
-          // Include Import Lead sources
-          (leadSourceLower.includes('import') ||
-            leadSourceLower.includes('upload') ||
-            leadSourceLower.includes('excel') ||
-            leadSourceLower.includes('csv'))
+          // Other includes leads that don't match any of the main categories
+          adPlatformValue !== 'website' &&
+          !leadSourceLower.includes('google') &&
+          !leadSourceLower.includes('ads') &&
+          !leadSourceLower.includes('facebook') &&
+          !leadSourceLower.includes('meta') &&
+          !leadSourceLower.includes('inbound') &&
+          !leadSourceLower.includes('ivr') &&
+          !leadSourceLower.includes('housing.com') &&
+          !leadSourceLower.includes('housing') &&
+          // Exclude Manual Entry sources
+          !leadSourceLower.includes('manual') &&
+          leadSourceLower !== 'manual entry' &&
+          leadSourceLower !== 'cold call' &&
+          leadSourceLower !== 'external referral' &&
+          leadSourceLower !== 'web research' &&
+          !leadSourceLower.includes('chat') &&
+          // Exclude Excel Import sources
+          !leadSourceLower.includes('import') &&
+          !leadSourceLower.includes('upload') &&
+          !leadSourceLower.includes('excel') &&
+          !leadSourceLower.includes('csv')
         ))
 
       const basicFiltersMatch = matchesSearch && matchesStatus && matchesOrganization && matchesLeadSource
@@ -1712,6 +1724,10 @@ export default function Leads() {
         return 'bg-error-light text-error-dark border-error-light'
       case 'Junk Lead':
         return 'bg-error-light text-error-dark border-error-light'
+      case 'Low Budget':
+        return 'bg-neutral-100 text-neutral-600 border-neutral-200'
+      case 'Follow Up':
+        return 'bg-info-light text-info-dark border-info-light'
       default:
         return 'bg-error-light text-error-dark border-error-light'
     }
@@ -1731,6 +1747,10 @@ export default function Leads() {
         return 'fa-times-circle'
       case 'Junk Lead':
         return 'fa-ban'
+      case 'Low Budget':
+        return 'fa-wallet'
+      case 'Follow Up':
+        return 'fa-history'
       default:
         return 'fa-exclamation-triangle'
     }
@@ -2475,76 +2495,76 @@ export default function Leads() {
                         <div className='flex flex-row items-center '>
 
                           {profile?.role === 'administrator' && (
-                          <div className="relative flex items-center border border-gray-300 rounded-md">
-                            {/* Select Toggle Button */}
-                            <button
-                              onClick={() => setIsSelectionMode(!isSelectionMode)}
-                              className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md transition-all duration-200 ${isSelectionMode
+                            <div className="relative flex items-center border border-gray-300 rounded-md">
+                              {/* Select Toggle Button */}
+                              <button
+                                onClick={() => setIsSelectionMode(!isSelectionMode)}
+                                className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md transition-all duration-200 ${isSelectionMode
                                   ? 'bg-primary/10 text-primary'
                                   : 'bg-white text-neutral-700 hover:bg-neutral-50'
-                                }
+                                  }
     `}
-                              title="Select rows"
-                            >
-                              {/* Square checkbox icon (like screenshot) */}
-                              <span
-                                className={`inline-flex items-center justify-center w-4 h-4 rounded-sm border ${isSelectionMode
+                                title="Select rows"
+                              >
+                                {/* Square checkbox icon (like screenshot) */}
+                                <span
+                                  className={`inline-flex items-center justify-center w-4 h-4 rounded-sm border ${isSelectionMode
                                     ? 'bg-primary border-primary'
                                     : 'border-neutral-400'
-                                  }
+                                    }
       `}
-                              >
-                                {isSelectionMode && (
-                                  <i className="fas fa-check text-white text-[10px]" />
-                                )}
-                              </span>
-
-                              <span>Select</span>
-
-                              {/* Selected count */}
-                              {selectedLeads.size > 0 && (
-                                <span className="ml-1 text-xs font-semibold text-primary">
-                                  ({selectedLeads.size})
+                                >
+                                  {isSelectionMode && (
+                                    <i className="fas fa-check text-white text-[10px]" />
+                                  )}
                                 </span>
-                              )}
-                            </button>
 
-                            {/* Dropdown */}
-                            {isSelectionMode && (
-                              <div
-                                className="absolute left-0 top-full mt-1 w-56 bg-white border border-neutral-200 rounded-md shadow-lg z-50"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <button
-                                  onClick={() => {
-                                    const pageIds = paginatedRows.map(row => row.id)
-                                    setSelectedLeads(prev => new Set([...prev, ...pageIds]))
-                                  }}
-                                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/10"
-                                >
-                                  <i className="fas fa-check-circle text-success" />
-                                  Select all on page
-                                </button>
+                                <span>Select</span>
 
-                                <button
-                                  onClick={() => {
-                                    setSelectedLeads(new Set())
-                                    setIsSelectionMode(false)
-                                  }}
-                                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-error hover:bg-error/10 border-t border-neutral-200"
-                                >
-                                  <i className="fas fa-times-circle" />
-                                  Clear selection
-                                </button>
-
+                                {/* Selected count */}
                                 {selectedLeads.size > 0 && (
-                                  <div className="px-4 py-2 text-xs text-neutral-500 border-t bg-neutral-50">
-                                    Selection active
-                                  </div>
+                                  <span className="ml-1 text-xs font-semibold text-primary">
+                                    ({selectedLeads.size})
+                                  </span>
                                 )}
-                              </div>
-                            )}
-                          </div>
+                              </button>
+
+                              {/* Dropdown */}
+                              {isSelectionMode && (
+                                <div
+                                  className="absolute left-0 top-full mt-1 w-56 bg-white border border-neutral-200 rounded-md shadow-lg z-50"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  <button
+                                    onClick={() => {
+                                      const pageIds = paginatedRows.map(row => row.id)
+                                      setSelectedLeads(prev => new Set([...prev, ...pageIds]))
+                                    }}
+                                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/10"
+                                  >
+                                    <i className="fas fa-check-circle text-success" />
+                                    Select all on page
+                                  </button>
+
+                                  <button
+                                    onClick={() => {
+                                      setSelectedLeads(new Set())
+                                      setIsSelectionMode(false)
+                                    }}
+                                    className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-error hover:bg-error/10 border-t border-neutral-200"
+                                  >
+                                    <i className="fas fa-times-circle" />
+                                    Clear selection
+                                  </button>
+
+                                  {selectedLeads.size > 0 && (
+                                    <div className="px-4 py-2 text-xs text-neutral-500 border-t bg-neutral-50">
+                                      Selection active
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+                            </div>
                           )}
 
 

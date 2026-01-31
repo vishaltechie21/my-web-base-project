@@ -379,7 +379,7 @@ export type OnboardingStatus = 'pending' | 'in_progress' | 'completed' | 'reject
 
 export type OnboardingSource = 'walk-in' | 'referral' | 'portal'
 
-export type ProfileType = 'site_manager' | 'engineer' | 'accountant' | 'receptionist' | 'it'
+export type ProfileType = string
 
 export interface CreateOnboardingData {
   name: string
@@ -392,7 +392,7 @@ export interface CreateOnboardingData {
   hr_manager_id: string
   reporting_manager_id?: string
   date_of_joining: string
-   date_of_birth?: string
+  date_of_birth?: string
   address?: string
   aadhaar?: string
   pan?: string
@@ -481,6 +481,8 @@ export interface BiometricDevice {
   device_type: string
   api_endpoint: string | null
   api_key: string | null
+  username?: string | null
+  password?: string | null
   location: string
   is_active: boolean
   last_sync_at: string | null
@@ -510,6 +512,7 @@ export interface EmployeeFormData extends Partial<EmployeeProfile> {
   name: string
   email: string
   phone?: string
+  documents?: File[]
 }
 
 export interface LeaveRequestFormData {
@@ -548,7 +551,9 @@ export interface BiometricDeviceFormData {
   device_type: string
   api_endpoint?: string
   api_key?: string
-  location: string
+  username?: string
+  password?: string
+  location?: string
   sync_frequency: BiometricSyncFrequency
   is_active: boolean
 }

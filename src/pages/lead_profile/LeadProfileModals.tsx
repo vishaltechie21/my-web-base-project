@@ -95,9 +95,9 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                 // Capture current status before any async operations
                 const currentStatus = lead.status || 'Not Contacted'
                 const newStatus = 'Attempted to Contact'
-                
+
                 console.log('[Call Init] Current status:', currentStatus, 'Target status:', newStatus)
-                
+
                 // Close call modal first
                 setShowCallModal(false)
 
@@ -112,32 +112,22 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                 // Only show status change modal if lead is "Not Contacted"
                 // If already "Attempted to Contact" or "Contacted", just show success message
                 const shouldShowStatusChange = currentStatus === 'Not Contacted'
-                
+
                 if (shouldShowStatusChange) {
                     // Set pending status change first (before showing Swal)
                     setPendingStatusChange({
                         oldStatus: currentStatus,
                         newStatus: newStatus
                     })
-                    
+
                     console.log('[Call Init] Setting status change modal. Current:', currentStatus, 'New:', newStatus)
                     console.log('[Call Init] pendingStatusChange set')
 
-                    // Show brief success message and then open status change modal after it closes
-                    await Swal.fire({
-                        title: 'Call Initiated',
-                        text: `Call initiated successfully! Call ID: ${result.callId}`,
-                        icon: 'success',
-                        timer: 1500,
-                        showConfirmButton: false,
-                        didClose: () => {
-                            // Open status change modal after Swal is fully closed
-                            setTimeout(() => {
-                                setShowStatusChangeModal(true)
-                                console.log('[Call Init] showStatusChangeModal set to true after Swal closed')
-                            }, 100)
-                        }
-                    })
+                    // Show status change modal after 5 seconds without showing the success Swal popup
+                    setTimeout(() => {
+                        setShowStatusChangeModal(true)
+                        console.log('[Call Init] Status change modal opened after 5 seconds delay')
+                    }, 2000)
                 } else {
                     // Just show success message without status change modal
                     console.log('[Call Init] Lead already contacted, skipping status change modal')
@@ -608,7 +598,6 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                         setCallDescriptionDetails(null)
                     }}
                     leadId={lead.id}
-                    lead={lead}
                     callDetails={callDescriptionDetails}
                 />
             )}
@@ -643,8 +632,8 @@ type LeadProfileModalsProps = {
     hasInventoryFeature: boolean
     showStatusChangeModal: boolean
     setShowStatusChangeModal: React.Dispatch<React.SetStateAction<boolean>>
-    pendingStatusChange: { 
-        oldStatus: string; 
+    pendingStatusChange: {
+        oldStatus: string;
         newStatus: string;
         callDetails?: {
             call_status: string;
@@ -653,8 +642,8 @@ type LeadProfileModalsProps = {
             call_id?: string;
         }
     } | null
-    setPendingStatusChange: React.Dispatch<React.SetStateAction<{ 
-        oldStatus: string; 
+    setPendingStatusChange: React.Dispatch<React.SetStateAction<{
+        oldStatus: string;
         newStatus: string;
         callDetails?: {
             call_status: string;

@@ -24,6 +24,11 @@ export const PLOT_STATUS_COLORS: Record<string, { bg: string; text: string; bord
     bg: 'bg-info',
     text: 'text-white',
     border: 'border-info'
+  },
+  resell: {
+    bg: 'bg-resell',
+    text: 'text-white',
+    border: 'border-resell'
   }
 }
 
@@ -33,6 +38,7 @@ export const STATUS_COLOR_TOKENS: Record<string, string> = {
   hold: 'var(--color-warning)',
   strong_hold: 'var(--color-chart-purple)',
   registry: 'var(--color-info)',
+  resell: 'var(--color-resell)',
   empty: 'var(--color-gray-200)'
 }
 
@@ -46,7 +52,8 @@ export const STATUS_LABELS: Record<string, string> = {
   sold: 'Sold',
   hold: 'Hold',
   strong_hold: 'Strong Hold',
-  registry: 'Registry'
+  registry: 'Registry',
+  resell: 'Resell'
 }
 
 export const BLOCK_COLOR_FALLBACK = {

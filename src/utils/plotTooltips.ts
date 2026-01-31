@@ -13,7 +13,8 @@ type QuotationHoldInfo = {
  */
 export const getPlotTooltipContent = (
   plot: Plot | null,
-  quotationHoldInfoMap?: Record<string, QuotationHoldInfo>
+  quotationHoldInfoMap?: Record<string, QuotationHoldInfo>,
+  userRole?: string
 ): string => {
   if (!plot) return 'Click to add unit details'
 
@@ -35,7 +36,7 @@ export const getPlotTooltipContent = (
     content += `\nDimensions: ${widthFormatted} ${plot.dimension_unit.toUpperCase()} × ${lengthFormatted} ${plot.dimension_unit.toUpperCase()}`
   }
 
-  if (plot.price) content += `\nPrice: ₹${Number(plot.price).toLocaleString('en-IN')}`
+  if (plot.price && userRole !== 'organization') content += `\nPrice: ₹${Number(plot.price).toLocaleString('en-IN')}`
   if (plot.status === 'sold' || plot.status === 'registry') {
     if (plot.sold_to) content += `\nSold To: ${plot.sold_to}`
     if (plot.sold_by) content += `\nSold By: ${plot.sold_by}`
@@ -61,7 +62,7 @@ export const getPlotTooltipContent = (
           // Legacy string or simple array
           holdDisplay = Array.isArray(plot.hold_by) ? plot.hold_by.join(', ') : plot.hold_by
         }
-      } catch (e) {
+      } catch {
         holdDisplay = Array.isArray(plot.hold_by) ? plot.hold_by.join(', ') : plot.hold_by
       }
       content += `\nHold Details:\n${holdDisplay}`

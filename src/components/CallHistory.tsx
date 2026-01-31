@@ -30,7 +30,7 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
     } else if (user?.role === 'manager') {
       navigate(`/manager/calls/${callId}`);
     } else {
-    navigate(`/calls/${callId}`);
+      navigate(`/calls/${callId}`);
     }
   };
 
@@ -48,14 +48,15 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
 
   const normalizePhoneNumber = useCallback((phone: string | null | undefined): string => {
     if (!phone) return '';
-    // Remove all non-digit characters
-    return phone.replace(/\D/g, '');
+    // Remove all non-digit characters and take last 10 digits to handle 0/91 prefixes
+    const clean = phone.replace(/\D/g, '');
+    return clean.slice(-10);
   }, []);
 
   const loadCallHistory = useCallback(async () => {
     // Use organization_token or inherited token for agents
     const orgToken = user?.organization_token || (user as unknown as { organization_token_inherited?: string })?.organization_token_inherited;
-    
+
     if (!orgToken) {
       setLoading(false);
       return;

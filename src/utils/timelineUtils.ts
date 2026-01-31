@@ -1,6 +1,7 @@
 import { supabase } from '../../supabase/lib/supabase'
 import { timelineService, type TimelineEventWithNotes } from '../services/timelineService'
-import type { CreateTimelineEventData, TimelineEventType, TimelineEventSubtype } from '../types/timeline'
+import type { Json } from '../../supabase/types/database.types'
+import type { TimelineEventType, TimelineEventSubtype, TimelineEventOutcome } from '../types/timeline'
 
 export interface AutoTimelineEventData {
   leadId: string
@@ -8,8 +9,8 @@ export interface AutoTimelineEventData {
   eventSubtype?: TimelineEventSubtype
   title: string
   description: string
-  metadata?: Record<string, any>
-  outcome?: string
+  metadata?: Record<string, unknown> | null
+  outcome?: TimelineEventOutcome
   duration?: number
 }
 
@@ -61,8 +62,8 @@ export async function createAutoTimelineEvent(data: AutoTimelineEventData): Prom
       event_subtype: (data.eventSubtype || 'outbound_call') as 'outbound_call' | 'inbound_call' | 'email_sent' | 'email_received' | 'meeting_scheduled' | 'meeting_completed' | 'status_updated' | 'task_created' | 'task_completed' | 'document_uploaded' | 'lead_assigned' | 'lead_reassigned',
       title: data.title,
       description: data.description,
-      metadata: data.metadata || {},
-      outcome: data.outcome as any,
+      metadata: (data.metadata ?? null) as Json,
+      outcome: data.outcome,
       priority: 'normal' as const,
       is_private: false,
       duration: data.duration,
@@ -79,7 +80,12 @@ export async function createAutoTimelineEvent(data: AutoTimelineEventData): Prom
 
     // Dispatch custom event to notify timeline components to refresh
     window.dispatchEvent(new CustomEvent('timelineEventCreated', {
-      detail: { leadId: data.leadId, eventId }
+      detail: {
+        leadId: data.leadId,
+        eventId,
+        eventType: data.eventType,
+        eventSubtype: data.eventSubtype
+      }
     }))
 
     console.log('Timeline event created successfully:', eventId)
@@ -98,17 +104,43 @@ export async function createCallTimelineEvent(
   outcome?: string,
   duration?: number
 ): Promise<void> {
+  const baseMetadata: Record<string, unknown> = {
+    phone_number: phoneNumber,
+    call_type: callType
+  }
+
+  const allowedOutcomes: TimelineEventOutcome[] = [
+    'interested',
+    'not_interested',
+    'callback_requested',
+    'completed',
+    'no_response',
+    'wrong_number',
+    'busy',
+    'missed',
+    'other'
+  ]
+
+  let normalizedOutcome: TimelineEventOutcome | undefined
+  const metadata: Record<string, unknown> = { ...baseMetadata }
+
+  if (outcome) {
+    if (allowedOutcomes.includes(outcome as TimelineEventOutcome)) {
+      normalizedOutcome = outcome as TimelineEventOutcome
+    } else {
+      // Preserve unexpected outcomes in metadata while keeping the stored outcome enum-safe
+      metadata.raw_outcome = outcome
+    }
+  }
+
   await createAutoTimelineEvent({
     leadId,
     eventType: 'call',
     eventSubtype: callType === 'outbound' ? 'outbound_call' : 'inbound_call',
     title: `${callType === 'outbound' ? 'Outbound' : 'Inbound'} Call`,
     description: `${callType === 'outbound' ? 'Called' : 'Received call from'} ${phoneNumber}`,
-    metadata: {
-      phone_number: phoneNumber,
-      call_type: callType
-    },
-    outcome,
+    metadata,
+    outcome: normalizedOutcome,
     duration
   })
 }
@@ -124,10 +156,10 @@ export async function createWhatsAppTimelineEvent(
 ): Promise<void> {
   await createAutoTimelineEvent({
     leadId,
-    eventType: 'email', // Using email type for WhatsApp messages
-    eventSubtype: action === 'message_sent' ? 'email_sent' : 'email_received',
+    eventType: 'whatsapp',
+    eventSubtype: action === 'message_sent' ? 'whatsapp_sent' : 'whatsapp_received',
     title: `WhatsApp ${action === 'message_sent' ? 'Message Sent' : 'Message Received'}`,
-    description: `${action === 'message_sent' ? 'Sent WhatsApp message to' : 'Received WhatsApp message from'} ${phoneNumber}`,
+    description: messageContent || `${action === 'message_sent' ? 'Sent WhatsApp message to' : 'Received WhatsApp message from'} ${phoneNumber}`,
     metadata: {
       phone_number: phoneNumber,
       platform: 'whatsapp',

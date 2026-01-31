@@ -1,6 +1,6 @@
 import { supabase } from '../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../types/user'
-import type { LeaveBalance, LeaveType } from '../types/hrms'
+import type { LeaveBalance } from '../types/hrms'
 
 export interface StandardResponse<T = unknown> {
   success: boolean
@@ -9,7 +9,7 @@ export interface StandardResponse<T = unknown> {
 }
 
 export class LeaveBalanceService {
-  constructor(private user: CrmUserProfile) {}
+  constructor(private user: CrmUserProfile) { }
 
   /**
    * Initialize leave balance for a new employee

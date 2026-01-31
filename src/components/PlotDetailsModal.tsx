@@ -3,6 +3,7 @@ import { createPortal } from 'react-dom'
 import { useSearchParams } from 'react-router-dom'
 import { useProfile } from '../hooks/useProfile'
 import { ProjectService } from '../services/projectService'
+import { ProjectAgentService } from '../services/projectAgentService'
 import type { Plot, CreatePlotData, UpdatePlotData, PlotStatus } from '../types/project'
 import { NumberInput } from './NumberInput'
 import Swal from 'sweetalert2'
@@ -18,6 +19,8 @@ import {
   MAX_UNIT_DESCRIPTION_LENGTH,
   MAX_PRICE_LENGTH
 } from '../utils/inputSanitizers'
+import OtpVerificationModal from './OtpVerificationModal'
+import { API_BASE_URL } from '../api'
 
 interface PlotDetailsModalProps {
   isOpen: boolean
@@ -35,7 +38,8 @@ const PLOT_STATUSES: Array<{ value: PlotStatus; label: string }> = [
   { value: 'hold', label: 'Hold' },
   { value: 'strong_hold', label: 'Strong Hold' },
   { value: 'sold', label: 'Sold' },
-  { value: 'registry', label: 'Registry' }
+  { value: 'registry', label: 'Registry' },
+  { value: 'resell', label: 'Resell' }
 ]
 
 const UNIT_SIZE_UNITS = ['sq ft', 'sq yd', 'sq m', 'gaj'] as const
@@ -121,6 +125,9 @@ export default function PlotDetailsModal({
   const [errors, setErrors] = useState<Partial<Record<string, string>>>({})
   const [submitting, setSubmitting] = useState(false)
   const [userSuggestions, setUserSuggestions] = useState<string[]>([])
+  const [showOtpModal, setShowOtpModal] = useState(false)
+  const [isOtpVerifying, setIsOtpVerifying] = useState(false)
+  const [pendingSaveData, setPendingSaveData] = useState<any>(null)
 
   const defaultUserName = profile?.name ?? ''
   const [isHoldByValid, setIsHoldByValid] = useState(true)
@@ -200,51 +207,41 @@ export default function PlotDetailsModal({
   }, [isOpen, hasFormChanges])
 
   useEffect(() => {
-    const fetchOrganizationUsers = async () => {
-      if (!profile) {
+    const fetchProjectAgents = async () => {
+      if (!profile || !projectId) {
         setUserSuggestions([])
         return
       }
-      const urlOrgId = searchParams.get('organization')
-      const organizationScopeId =
-        profile.role === 'organization'
-          ? profile.id
-          : profile.role === 'administrator'
-            ? (urlOrgId || profile.organization_id)
-            : profile.organization_id ?? profile.parent_id
 
       try {
-        if (!organizationScopeId) {
-          setUserSuggestions(profile.name ? [profile.name] : [])
-          return
-        }
-
-        const { data, error } = await supabase
-          .from('users')
-          .select('id, name, role, organization_id')
-          .eq('organization_id', organizationScopeId)
-          .eq('role', 'agent')
-          .order('name', { ascending: true })
-
-        if (error) {
-          throw error
-        }
+        const agents = await ProjectAgentService.getProjectAgentsWithDetails(projectId)
 
         const uniqueNames = new Set<string>()
-        data?.forEach(user => {
-          if (user?.name) {
-            uniqueNames.add(user.name)
+        agents.forEach(agent => {
+          if (agent.users?.name) {
+            uniqueNames.add(agent.users.name)
           }
         })
+
+        // Also add current user if they are an agent and not already in the list
+        if (profile.role === 'agent' && profile.name) {
+          uniqueNames.add(profile.name)
+        }
+
+        // If no agents found, fallback to minimum
+        if (uniqueNames.size === 0 && profile.name) {
+          uniqueNames.add(profile.name)
+        }
+
         setUserSuggestions(Array.from(uniqueNames))
-      } catch (fetchError) {
-        console.error('Error fetching organization users:', fetchError)
+      } catch (error) {
+        console.error('Error fetching project agents:', error)
         setUserSuggestions(profile.name ? [profile.name] : [])
       }
     }
 
-    void fetchOrganizationUsers()
-  }, [profile, searchParams])
+    void fetchProjectAgents()
+  }, [profile, projectId])
 
   // Keep dimension unit aligned with selected plot size unit
   useEffect(() => {
@@ -671,13 +668,8 @@ export default function PlotDetailsModal({
     }
   }, [isOpen])
 
-  const handleSubmit = async (e: React.FormEvent) => {
-    e.preventDefault()
-
-    if (!validateForm() || !profile) {
-      return
-    }
-
+  const executeSave = async (otpVerified = false) => {
+    if (!profile) return
     setSubmitting(true)
 
     try {
@@ -689,7 +681,6 @@ export default function PlotDetailsModal({
       const lengthValue = length.trim() ? Number(length) : undefined
       const unitLocationValue = unitLocation.trim()
       const unitDescriptionValue = unitDescription.trim() || undefined
-      // If plot size is in gaj, dimension unit must be ft (if dimensions are provided)
       const dimensionUnitValue = (widthValue && lengthValue)
         ? (plotSizeUnit === 'gaj' ? 'ft' : dimensionUnit)
         : undefined
@@ -704,16 +695,54 @@ export default function PlotDetailsModal({
           })()
           : null
 
+      // If OTP was verified, we need to ensure the hold entry is marked as verified
+      let finalHoldBy = holdByValue
+      if (otpVerified && isHoldStatus && holdByValue) {
+        let holdEntries: any[] = []
+        if (plot?.hold_by) {
+          try {
+            const holdByStr = typeof plot.hold_by === 'string' ? plot.hold_by : JSON.stringify(plot.hold_by)
+            if (holdByStr.trim().startsWith('[')) {
+              holdEntries = JSON.parse(holdByStr)
+            } else {
+              holdEntries = holdByValue.split(',').map(name => ({ name: name.trim(), till: holdValidTillIso }))
+            }
+          } catch (e) {
+            holdEntries = holdByValue.split(',').map(name => ({ name: name.trim(), till: holdValidTillIso }))
+          }
+        } else {
+          holdEntries = holdByValue.split(',').map(name => ({ name: name.trim(), till: holdValidTillIso }))
+        }
+
+        // Find or create entry for current user and mark as verified
+        const userName = profile.name || holdByValue
+        const existingIndex = holdEntries.findIndex(h => h.name.toLowerCase() === userName.toLowerCase())
+        if (existingIndex >= 0) {
+          holdEntries[existingIndex].otp_verified = true
+          holdEntries[existingIndex].till = holdValidTillIso
+        } else {
+          holdEntries.push({
+            name: userName,
+            till: holdValidTillIso,
+            otp_verified: true
+          })
+        }
+        finalHoldBy = JSON.stringify(holdEntries)
+      }
+
       if (plot) {
-        // Update existing plot
         const updateData: UpdatePlotData = {
           plot_number: formData.plot_number.trim(),
           unit_location: unitLocationValue,
           unit_description: unitDescriptionValue,
           status: formData.status,
-          sold_to: (formData.status === 'sold' || formData.status === 'registry') ? formData.sold_to.trim() : undefined,
-          sold_by: (formData.status === 'sold' || formData.status === 'registry') ? formData.sold_by.trim() : undefined,
-          hold_by: holdByValue,
+          sold_to: (formData.status === 'sold' || formData.status === 'registry')
+            ? formData.sold_to.trim()
+            : (formData.status === 'available' || formData.status === 'resell' ? null : undefined),
+          sold_by: (formData.status === 'sold' || formData.status === 'registry')
+            ? formData.sold_by.trim()
+            : (formData.status === 'available' || formData.status === 'resell' ? null : undefined),
+          hold_by: finalHoldBy,
           hold_valid_till: holdValidTillIso,
           plot_size: plotSizeString,
           width: widthValue,
@@ -730,7 +759,6 @@ export default function PlotDetailsModal({
           confirmButtonText: 'OK'
         })
       } else {
-        // Create new plot
         const createData: CreatePlotData = {
           plot_number: formData.plot_number.trim(),
           grid_row: gridRow,
@@ -741,7 +769,7 @@ export default function PlotDetailsModal({
           block_id: blockId || undefined,
           sold_to: (formData.status === 'sold' || formData.status === 'registry') ? formData.sold_to.trim() : undefined,
           sold_by: (formData.status === 'sold' || formData.status === 'registry') ? formData.sold_by.trim() : undefined,
-          hold_by: holdByValue,
+          hold_by: finalHoldBy,
           hold_valid_till: holdValidTillIso,
           plot_size: plotSizeString,
           width: widthValue,
@@ -771,7 +799,112 @@ export default function PlotDetailsModal({
       })
     } finally {
       setSubmitting(false)
+      setPendingSaveData(null)
     }
+  }
+
+  const handleVerifyOtp = async (otpCode: string) => {
+    setIsOtpVerifying(true)
+    try {
+      // Find leadId if any
+      let leadId = 'manual'
+      if (plot?.hold_by) {
+        try {
+          const holdByStr = typeof plot.hold_by === 'string' ? plot.hold_by : JSON.stringify(plot.hold_by)
+          if (holdByStr.trim().startsWith('[')) {
+            const holds = JSON.parse(holdByStr)
+            const entryWithLead = holds.find((h: any) => h.lead_id)
+            if (entryWithLead) leadId = entryWithLead.lead_id
+          }
+        } catch (e) { }
+      }
+
+      const response = await fetch(`${API_BASE_URL}/api/otp/verify`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          plotIds: [plot?.id || 'new-plot'],
+          leadId: leadId,
+          otpCode
+        })
+      })
+      const result = await response.json()
+      if (result.success) {
+        setShowOtpModal(false)
+        await executeSave(true)
+      } else {
+        await Swal.fire({
+          title: 'Verification Failed',
+          text: result.message || 'Invalid or expired OTP',
+          icon: 'error'
+        })
+      }
+    } catch (error: any) {
+      await Swal.fire({
+        title: 'Error',
+        text: 'Failed to verify OTP. Please try again.',
+        icon: 'error'
+      })
+    } finally {
+      setIsOtpVerifying(false)
+    }
+  }
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault()
+
+    if (!validateForm() || !profile) {
+      return
+    }
+
+    // Trigger OTP for Strong Hold/Sold/Registry change
+    const otpStatuses = ['strong_hold', 'sold', 'registry']
+    const isResellTransition = formData.status === 'resell' && (plot?.status === 'sold' || plot?.status === 'registry')
+
+    if ((otpStatuses.includes(formData.status) || isResellTransition) && (!plot || plot.status !== formData.status)) {
+      try {
+        setSubmitting(true)
+        let leadId = 'manual'
+        if (plot?.hold_by) {
+          try {
+            const holdByStr = typeof plot.hold_by === 'string' ? plot.hold_by : JSON.stringify(plot.hold_by)
+            if (holdByStr.trim().startsWith('[')) {
+              const holds = JSON.parse(holdByStr)
+              const entryWithLead = holds.find((h: any) => h.lead_id)
+              if (entryWithLead) leadId = entryWithLead.lead_id
+            }
+          } catch (e) { }
+        }
+
+        const response = await fetch(`${API_BASE_URL}/api/otp/generate`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            userId: profile.id,
+            plotIds: plot ? [plot.id] : ['new-plot'],
+            leadId: leadId,
+            action: formData.status
+          })
+        })
+        const result = await response.json()
+        if (result.success) {
+          setShowOtpModal(true)
+        } else {
+          throw new Error(result.message || 'Failed to generate OTP')
+        }
+      } catch (error: any) {
+        Swal.fire({
+          title: 'Error',
+          text: error.message || 'Failed to start OTP verification',
+          icon: 'error'
+        })
+      } finally {
+        setSubmitting(false)
+      }
+      return
+    }
+
+    await executeSave()
   }
 
   const handleDelete = async () => {
@@ -856,7 +989,18 @@ export default function PlotDetailsModal({
       {/* Modal */}
       <div className="relative bg-white rounded-lg shadow-xl max-w-3xl w-full transform transition-all">
         {/* Header */}
-        <div className="bg-gradient-success px-6 py-4 text-white">
+        <div
+          className="px-6 py-4 text-white rounded-t-lg"
+          style={{
+            background: formData.status === 'resell'
+              ? 'linear-gradient(to right, #0d9488, #0f766e)' // Teal gradient for Resell
+              : formData.status === 'sold' || formData.status === 'registry'
+                ? 'linear-gradient(to right, var(--color-error), #b91c1c)' // Red gradient for Sold
+                : formData.status === 'hold' || formData.status === 'strong_hold'
+                  ? 'linear-gradient(to right, var(--color-warning), #d97706)' // Orange/Yellow for Hold
+                  : 'linear-gradient(to right, var(--color-success), #15803d)' // Green for Available
+          }}
+        >
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold">
@@ -1025,7 +1169,18 @@ export default function PlotDetailsModal({
                 required
                 disabled={submitting || isGeneralReadOnly}
               >
-                {PLOT_STATUSES.map((status) => (
+                {PLOT_STATUSES.filter(status => {
+                  if (status.value === 'resell') {
+                    // Always show if it's the current status to avoid confusion
+                    if (formData.status === 'resell') return true
+                    // Only show for administrators
+                    if (profile?.role !== 'administrator') return false
+                    // AND only if the unit was previously Sold or Registered
+                    const wasSoldOrRegistered = plot?.status === 'sold' || plot?.status === 'registry'
+                    return wasSoldOrRegistered
+                  }
+                  return true
+                }).map((status) => (
                   <option key={status.value} value={status.value}>
                     {status.label}
                   </option>
@@ -1532,7 +1687,7 @@ export default function PlotDetailsModal({
             </div>
             <div>
               <label className="block text-sm font-medium text-neutral-600 mb-1">
-                Price <span className="text-error">*</span>
+                {formData.status === 'resell' ? 'Resell Price' : 'Price'} <span className="text-error">*</span>
               </label>
               <div className="relative">
                 <span className="absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-600 font-medium">
@@ -1577,7 +1732,7 @@ export default function PlotDetailsModal({
                 <div className="flex items-center gap-2">
                   <i className="fas fa-info-circle text-warning"></i>
                   <p className="text-sm text-neutral-700">
-                    This unit is sold and cannot be edited. You can view the timeline to see its complete history.
+                    This unit is sold and cannot be edited.{isAdministrator && " You can view the timeline to see its complete history."}
                   </p>
                 </div>
               </div>
@@ -1587,7 +1742,7 @@ export default function PlotDetailsModal({
           {/* Footer */}
           <div className="flex items-center justify-between space-x-3 px-6 py-4 border-t border-neutral-200">
             <div className="flex items-center space-x-3">
-              {plot && (
+              {plot && isAdministrator && (
                 <button
                   type="button"
                   onClick={() => setShowTimelineModal(true)}
@@ -1645,6 +1800,16 @@ export default function PlotDetailsModal({
           plotId={plot.id}
           plotNumber={plot.plot_number || undefined}
           unitTitle={plot.plot_number || undefined}
+        />
+      )}
+      {showOtpModal && (
+        <OtpVerificationModal
+          isOpen={showOtpModal}
+          onClose={() => setShowOtpModal(false)}
+          onVerify={handleVerifyOtp}
+          onResend={() => handleSubmit({ preventDefault: () => { } } as any)}
+          loading={isOtpVerifying}
+          action={formData.status}
         />
       )}
     </>

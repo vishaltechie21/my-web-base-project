@@ -75,6 +75,7 @@ export class DealSourceStatsService {
 
       // Build queries that exclude Website deals to avoid double counting
       // Website deals are counted separately (from ad_platform = 'website' OR lead_source containing 'Website')
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const buildNonWebsiteQuery = (baseQuery: any) => {
         // Exclude deals that have ad_platform = 'website' OR lead_source containing 'Website'
         // We need: (ad_platform != 'website' OR ad_platform IS NULL) AND lead_source NOT ILIKE '%website%'
@@ -104,7 +105,7 @@ export class DealSourceStatsService {
         return buildNonWebsiteQuery(query)
       }
 
-      // Build queries with pattern matching for better coverage
+      // Build Google query excluding Website leads
       const buildGoogleQuery = () => {
         let query = supabase.from('leads').select('id', { count: 'exact', head: true })
         query = query.eq('is_deal', true)
@@ -118,6 +119,7 @@ export class DealSourceStatsService {
         return buildNonWebsiteQuery(query)
       }
 
+      // Build Meta query excluding Website leads
       const buildMetaQuery = () => {
         let query = supabase.from('leads').select('id', { count: 'exact', head: true })
         query = query.eq('is_deal', true)
@@ -220,11 +222,13 @@ export class DealSourceStatsService {
       const metaCount = results[2]?.count || 0
       sourceCounts['Meta'] = metaCount
 
-      // Manual count (excluding Website deals) - will be included in Other
+      // Manual count (excluding Website deals)
       const manualCount = results[3]?.count || 0
+      sourceCounts['Manual Entry'] = manualCount
 
-      // Import Lead count (excluding Website deals) - will be included in Other
+      // Import Lead count (excluding Website deals)
       const importCount = results[4]?.count || 0
+      sourceCounts['Excel Import'] = importCount
 
       // Tata Tale count (excluding Website deals)
       const ivrCount = results[5]?.count || 0
@@ -234,18 +238,16 @@ export class DealSourceStatsService {
       const housingCount = results[6]?.count || 0
       sourceCounts['Housing'] = housingCount
 
-      // Calculate categorized sum (Website + Google + Meta + Tata Tale + Housing)
+      // Calculate categorized sum (Website + Google + Meta + Tata Tale + Housing + Manual + Import)
       const categorizedSum = Object.values(sourceCounts).reduce((sum, count) => sum + count, 0)
 
       // Calculate "Other" category
-      // Other includes: Manual + Import Lead + any deals that don't match any category
-      // Other = total - categorizedSum
-      // This works because Manual and Import are not in categorizedSum, so they'll be in the difference
+      // Other includes: any deals that don't match any category above
       const otherCount = Math.max(0, total - categorizedSum)
       sourceCounts['Other'] = otherCount
 
       // Ensure all required categories are present (even with 0 counts)
-      const requiredCategories = ['Website', 'Google', 'Meta', 'Tata Tale', 'Housing', 'Other']
+      const requiredCategories = ['Website', 'Google', 'Meta', 'Tata Tale', 'Housing', 'Manual Entry', 'Excel Import', 'Other']
       requiredCategories.forEach(category => {
         if (!(category in sourceCounts)) {
           sourceCounts[category] = 0
@@ -277,7 +279,7 @@ export class DealSourceStatsService {
   /**
    * Debug function to show which deals fall into each category
    */
-  static debugDealCategorization(organizationId?: string): void {
+  static debugDealCategorization(_organizationId?: string): void {
     console.log('🔍 DEBUG: Deal Source Categorization Analysis')
     console.log('==========================================')
 
@@ -323,9 +325,15 @@ export class DealSourceStatsService {
       const source = stat.source.toLowerCase()
       let category = ''
 
-      // Check if it's already a direct category (like "Website" from ad_platform)
-      if (source === 'website') {
+      // Handle "Other" category - pass it through as-is
+      if (source === 'other') {
+        category = 'Other'
+      } else if (source === 'website') {
+        // Check if it's already a direct category (like "Website" from ad_platform)
         category = 'Website'
+      } else if (source === 'tata tale' || source.includes('tata')) {
+        // Handle Tata Tale category - check for exact match first, then pattern match
+        category = 'Tata Tale'
       } else if (source.includes('housing')) {
         // Match housing.com, Housing, and any housing-related sources
         category = 'Housing'
@@ -337,10 +345,11 @@ export class DealSourceStatsService {
           source === 'manual' ||
           source === 'manual entry' ||
           source === 'web research' ||
-          source.includes('manual')
+          source.includes('manual') ||
+          source === 'chat'
 
         if (isManualSource) {
-          category = 'Other' // Manual goes to Other
+          category = 'Manual Entry' // Manual goes to Manual Entry
           // Track the individual source counts for Manual subcategories
           manualSources[stat.source] = (manualSources[stat.source] || 0) + stat.count
         } else if (source.includes('facebook') || source.includes('meta')) {
@@ -349,12 +358,12 @@ export class DealSourceStatsService {
           category = 'Google'
         } else if (source.includes('import') || source.includes('upload') ||
           source.includes('excel') || source.includes('csv')) {
-          category = 'Other' // Import Lead goes to Other
+          category = 'Excel Import' // Import Lead goes to Excel Import
         } else if (source.includes('inbound') || source.includes('ivr')) {
           category = 'Tata Tale'
         } else {
-          // Sources that don't match any category go to "Other"
-          category = 'Other'
+          // Skip sources that don't match any category (they should be in "Other" already)
+          return
         }
       }
 
@@ -372,7 +381,7 @@ export class DealSourceStatsService {
     })
 
     // Ensure all categories are present, even with 0 counts (including "Other" if it exists)
-    const requiredCategories = ['Website', 'Google', 'Meta', 'Tata Tale', 'Housing']
+    const requiredCategories = ['Website', 'Google', 'Meta', 'Tata Tale', 'Housing', 'Manual Entry', 'Excel Import', 'Other']
     const result: DealSourceStats[] = []
 
     requiredCategories.forEach(category => {
@@ -386,18 +395,6 @@ export class DealSourceStatsService {
         })
       }
     })
-
-    // Add "Other" category if it exists (includes Manual and Import Lead)
-    if (categorized['Other']) {
-      result.push(categorized['Other'])
-    } else {
-      // Always show Other card, even if count is 0
-      result.push({
-        source: 'Other',
-        count: 0,
-        percentage: 0
-      })
-    }
 
     return result
   }

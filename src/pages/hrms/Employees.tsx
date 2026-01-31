@@ -33,7 +33,7 @@ export default function Employees() {
 
   const [loading, setLoading] = useState(false)
   const location = useLocation()
-  
+
   const [employees, setEmployees] = useState<CrmUserProfile[]>([])
   const [searchTerm, setSearchTerm] = useState('')
   const hasInitiallyLoadedRef = useRef(false)
@@ -79,11 +79,11 @@ export default function Employees() {
 
   useEffect(() => {
     effectRunCountRef.current += 1
-    
+
     // For administrators, wait for organization hook to finish loading
     // For others, we only need profile
     const needsOrganizationLoading = profile?.role === 'administrator'
-    
+
     // Early return if still loading required data
     if (profileLoading || (needsOrganizationLoading && organizationLoading)) {
       // Don't show loader while hooks are loading - they handle their own loading
@@ -103,7 +103,7 @@ export default function Employees() {
     // Compute effective organization ID inside the effect to avoid dependency issues
     // This ensures we only compute when all data is ready
     let effectiveOrgId: string | null
-    
+
     if (profile.role === 'administrator') {
       // For admins, use organizationId (may be null if not selected)
       // Only proceed if organizationId is actually ready (not undefined)
@@ -138,12 +138,12 @@ export default function Employees() {
     const loadEmployees = async () => {
       // Mark as loading to prevent concurrent loads
       isLoadingRef.current = true
-      
+
       // Only show loading state if this is the initial load
       if (!hasInitiallyLoadedRef.current) {
         setLoading(true)
       }
-      
+
       try {
         const employeeService = new EmployeeService(profile)
 
@@ -609,8 +609,8 @@ export default function Employees() {
                         Email
                       </th>
                       <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                        <i className="fas fa-user-tag mr-2"></i>
-                        Role
+                        <i className="fas fa-building mr-2"></i>
+                        Department
                       </th>
                       <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
                         <i className="fas fa-info-circle mr-2"></i>
@@ -677,13 +677,19 @@ export default function Employees() {
                               {employee.email}
                             </td>
                             <td className="px-3 py-4 whitespace-nowrap">
-                              <div className="flex flex-col gap-1">
-                                <span className="px-2 py-1 bg-primary/10 text-primary rounded-full text-xs font-semibold capitalize inline-block w-fit">
-                                  {employee.role}
+                              <div className="flex flex-col gap-1 max-w-[200px]">
+                                <span
+                                  className="text-sm font-medium text-neutral-900 capitalize truncate cursor-help"
+                                  title={employee.department || employee.role || 'N/A'}
+                                >
+                                  {employee.department || employee.role || 'N/A'}
                                 </span>
-                                {employee.role === 'other' && employee.profile_type && (
-                                  <span className="px-2 py-1 bg-neutral-100 text-neutral-700 rounded-full text-xs w-fit">
-                                    {employee.profile_type}
+                                {employee.designation && (
+                                  <span
+                                    className="text-xs text-neutral-500 truncate cursor-help"
+                                    title={employee.designation}
+                                  >
+                                    {employee.designation}
                                   </span>
                                 )}
                               </div>

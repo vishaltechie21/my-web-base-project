@@ -45,7 +45,7 @@ export interface CreateSaleInput {
   sold_by?: string | null
   notes?: string | null
   created_by: string
-  // total_amount is calculated automatically from items
+  total_amount?: number // Optional override for auto-calculated total
 }
 
 // Input types for updating sales

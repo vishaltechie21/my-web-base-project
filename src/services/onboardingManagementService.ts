@@ -7,8 +7,7 @@ import type {
   OnboardingStatus,
   CreateOnboardingData,
   OnboardingDashboardStats,
-  OnboardingListItem,
-  OnboardingSource
+  OnboardingListItem
 } from '../types/hrms'
 import { DocumentService } from './documentService'
 import { createEmployeeTimelineEvent } from '../utils/employeeTimelineUtils'
@@ -21,7 +20,7 @@ import { validatePasswordLength } from '../utils/inputSanitizers'
  * Handles complete onboarding workflow from candidate to active employee
  */
 export class OnboardingManagementService {
-  constructor(private user: CrmUserProfile) {}
+  constructor(private user: CrmUserProfile) { }
 
   /**
    * Generate unique employee ID
@@ -31,17 +30,17 @@ export class OnboardingManagementService {
     try {
       const today = new Date()
       const datePrefix = `EMP-${today.getFullYear()}${String(today.getMonth() + 1).padStart(2, '0')}${String(today.getDate()).padStart(2, '0')}`
-      
+
       // Get count of employees created today with this prefix
       const { data: existingEmployees } = await supabase
         .from('users')
         .select('employee_id')
         .eq('organization_id', organizationId)
         .like('employee_id', `${datePrefix}%`)
-      
+
       const count = (existingEmployees?.length || 0) + 1
       const sequence = String(count).padStart(3, '0')
-      
+
       return `${datePrefix}-${sequence}`
     } catch (error) {
       console.error('Error generating employee ID:', error)
@@ -56,7 +55,7 @@ export class OnboardingManagementService {
   private async uploadResume(file: File, userId: string): Promise<string> {
     try {
       const documentService = new DocumentService(this.user)
-      
+
       // Upload as document with type 'other' for resume
       const document = await documentService.uploadDocument(
         userId,
@@ -67,7 +66,7 @@ export class OnboardingManagementService {
           is_confidential: false
         }
       )
-      
+
       // Return the document ID as reference (we can also use file_path if available)
       return document.id
     } catch (error) {
@@ -163,7 +162,7 @@ export class OnboardingManagementService {
       if (data.resume) {
         try {
           resumePath = await this.uploadResume(data.resume, newUser.id)
-          
+
           // Update user with resume path
           await supabase
             .from('users')
@@ -676,7 +675,7 @@ export class OnboardingManagementService {
   async getDashboardStats(organizationId?: string): Promise<OnboardingDashboardStats> {
     try {
       // For administrators, use provided organizationId; for others, use user's organization_id
-      const effectiveOrgId = this.user.role === 'administrator' 
+      const effectiveOrgId = this.user.role === 'administrator'
         ? (organizationId || null)
         : (this.user.organization_id || this.user.id)
 
@@ -698,7 +697,7 @@ export class OnboardingManagementService {
           .from('users')
           .select('id')
           .eq('reporting_manager_id', this.user.id)
-        
+
         const teamMemberIds = teamMembers?.map(m => m.id) || []
         if (teamMemberIds.length > 0) {
           query = query.in('user_id', teamMemberIds)
@@ -713,7 +712,7 @@ export class OnboardingManagementService {
             .from('users')
             .select('id')
             .eq('organization_id', effectiveOrgId)
-          
+
           const orgUserIds = orgUsers?.map(u => u.id) || []
           if (orgUserIds.length > 0) {
             query = query.in('user_id', orgUserIds)
@@ -730,7 +729,7 @@ export class OnboardingManagementService {
           .from('users')
           .select('id')
           .eq('organization_id', effectiveOrgId)
-        
+
         const orgUserIds = orgUsers?.map(u => u.id) || []
         if (orgUserIds.length > 0) {
           query = query.in('user_id', orgUserIds)
@@ -772,7 +771,7 @@ export class OnboardingManagementService {
   ): Promise<OnboardingListItem[]> {
     try {
       // For administrators, use provided organizationId; for others, use user's organization_id
-      const effectiveOrgId = this.user.role === 'administrator' 
+      const effectiveOrgId = this.user.role === 'administrator'
         ? (organizationId || null)
         : (this.user.organization_id || this.user.id)
 
@@ -812,7 +811,7 @@ export class OnboardingManagementService {
           .from('users')
           .select('id')
           .eq('reporting_manager_id', this.user.id)
-        
+
         const teamMemberIds = teamMembers?.map(m => m.id) || []
         if (teamMemberIds.length > 0) {
           query = query.in('user_id', teamMemberIds)
@@ -829,7 +828,7 @@ export class OnboardingManagementService {
             .from('users')
             .select('id')
             .eq('organization_id', effectiveOrgId)
-          
+
           const orgUserIds = orgUsers?.map(u => u.id) || []
           if (orgUserIds.length > 0) {
             query = query.in('user_id', orgUserIds)
@@ -846,7 +845,7 @@ export class OnboardingManagementService {
           .from('users')
           .select('id')
           .eq('organization_id', effectiveOrgId)
-        
+
         const orgUserIds = orgUsers?.map(u => u.id) || []
         if (orgUserIds.length > 0) {
           query = query.in('user_id', orgUserIds)
@@ -939,7 +938,7 @@ export class OnboardingManagementService {
           .eq('id', data.user_id)
           .eq('reporting_manager_id', this.user.id)
           .single()
-        
+
         if (!teamMember) {
           throw new Error('You can only view onboarding for your team members')
         }
@@ -1058,6 +1057,38 @@ export class OnboardingManagementService {
     } catch (error) {
       console.error('Error in resetEmployeePassword:', error)
       throw error
+    }
+  }
+  /**
+   * Check if organization has a default checklist
+   */
+  async hasDefaultChecklist(type: 'onboarding' | 'offboarding', organizationId?: string): Promise<boolean> {
+    try {
+      // For administrators, use provided organizationId; for others, use user's organization_id
+      const effectiveOrgId = this.user.role === 'administrator'
+        ? (organizationId || null)
+        : (this.user.organization_id || this.user.id)
+
+      if (!effectiveOrgId && this.user.role !== 'administrator') return false
+
+      const table = type === 'onboarding' ? 'onboarding_checklists' : 'offboarding_checklists'
+
+      const { count, error } = await supabase
+        .from(table)
+        .select('*', { count: 'exact', head: true })
+        .eq('organization_id', effectiveOrgId)
+        .eq('is_default', true)
+
+      if (error) {
+        // If table doesn't exist or other error, return false
+        console.warn(`Error checking ${type} checklist:`, error)
+        return false
+      }
+
+      return (count || 0) > 0
+    } catch (error) {
+      console.error(`Error in hasDefaultChecklist (${type}):`, error)
+      return false
     }
   }
 }

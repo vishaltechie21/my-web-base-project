@@ -55,15 +55,39 @@ export class BiometricController {
       }
 
       // Perform sync
-      const result = await BiometricService.syncAttendance(device);
+      // Use SoapBiometricService directly as it has the actual implementation
+      const { SoapBiometricService } = await import('../services/soapBiometricService.js');
+
+      const now = new Date();
+      const startOfDay = new Date(now);
+      startOfDay.setHours(0, 0, 0, 0);
+      const endOfDay = new Date(now);
+      endOfDay.setHours(23, 59, 59, 999);
+
+      const result = await SoapBiometricService.forceSyncDevice(deviceId, startOfDay, endOfDay);
+
+      if (!result.success) {
+        // Update sync log with failure
+        await supabase
+          .from('biometric_sync_logs')
+          .update({
+            status: 'failed',
+            records_processed: 0,
+            error_message: result.message,
+            sync_completed_at: new Date().toISOString()
+          })
+          .eq('id', syncLog.id);
+
+        throw new Error(result.message);
+      }
 
       // Update sync log
       await supabase
         .from('biometric_sync_logs')
         .update({
-          status: result.status,
-          records_processed: result.records_processed,
-          error_message: result.error_message || null,
+          status: 'success',
+          records_processed: result.records,
+          error_message: null,
           sync_completed_at: new Date().toISOString()
         })
         .eq('id', syncLog.id);
@@ -78,13 +102,57 @@ export class BiometricController {
         success: true,
         data: {
           sync_log_id: syncLog.id,
-          status: result.status,
-          records_processed: result.records_processed
+          status: 'success',
+          records_processed: result.records,
+          logs: result.logs,
+          requestXml: result.requestXml,
+          responseXml: result.responseXml,
+          processingReport: result.processingReport
         }
       });
     } catch (error) {
       console.error('Error in syncAttendance:', error);
-      res.status(500).json({ 
+      res.status(500).json({
+        error: 'Internal server error',
+        message: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  }
+
+  /**
+   * Sync attendance by date range
+   */
+  static async syncByRange(req: Request, res: Response): Promise<void> {
+    try {
+      const { deviceId } = req.params;
+      const { fromDate, toDate } = req.body;
+
+      if (!deviceId || !fromDate || !toDate) {
+        res.status(400).json({ error: 'Missing required parameters: deviceId, fromDate, toDate' });
+        return;
+      }
+
+      // Dynamic import to avoid circular dependencies if any, and access the static method
+      const { SoapBiometricService } = await import('../services/soapBiometricService.js');
+
+      const result = await SoapBiometricService.forceSyncDevice(
+        deviceId,
+        new Date(fromDate),
+        new Date(toDate)
+      );
+
+      if (result.success) {
+        res.json({
+          ...result,
+          logs: result.logs // Explicitly include logs
+        });
+      } else {
+        res.status(500).json(result);
+      }
+
+    } catch (error) {
+      console.error('Error in syncByRange:', error);
+      res.status(500).json({
         error: 'Internal server error',
         message: error instanceof Error ? error.message : 'Unknown error'
       });
@@ -124,7 +192,7 @@ export class BiometricController {
       });
     } catch (error) {
       console.error('Error in testConnection:', error);
-      res.status(500).json({ 
+      res.status(500).json({
         error: 'Internal server error',
         message: error instanceof Error ? error.message : 'Unknown error'
       });
@@ -169,7 +237,7 @@ export class BiometricController {
       });
     } catch (error) {
       console.error('Error in fetchAttendance:', error);
-      res.status(500).json({ 
+      res.status(500).json({
         error: 'Internal server error',
         message: error instanceof Error ? error.message : 'Unknown error'
       });

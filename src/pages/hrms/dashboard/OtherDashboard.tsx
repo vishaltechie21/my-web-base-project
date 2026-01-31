@@ -236,6 +236,51 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
           ]
         }
 
+      case 'trainer':
+        return {
+          title: 'Trainer Dashboard',
+          subtitle: 'Manage training schedules, materials, and sessions',
+          icon: 'fas fa-chalkboard-teacher',
+          color: 'bg-primary',
+          cards: [
+            {
+              title: 'Training Attendance',
+              description: 'Log your work hours and training session times',
+              icon: 'fas fa-clock',
+              links: [
+                { label: 'Mark Attendance', path: '/hrms/attendance', color: 'bg-primary' },
+                { label: 'Time Logs', path: '/hrms/attendance', color: 'bg-info' }
+              ]
+            },
+            {
+              title: 'Leave & Time Off',
+              description: 'Apply for leave and check your leave balance',
+              icon: 'fas fa-calendar',
+              links: [
+                { label: 'Apply Leave', path: '/hrms/leaves', color: 'bg-success' },
+                { label: 'Leave Status', path: '/hrms/leaves', color: 'bg-warning' }
+              ]
+            },
+            {
+              title: 'Training Materials',
+              description: 'Access training modules, presentations, and resources',
+              icon: 'fas fa-book',
+              links: [
+                { label: 'View Documents', path: '/hrms/documents', color: 'bg-info' },
+                { label: 'Upload Material', path: '/hrms/documents', color: 'bg-primary' }
+              ]
+            },
+            {
+              title: 'Performance & KPIs',
+              description: 'Track training effectiveness and feedback',
+              icon: 'fas fa-chart-line',
+              links: [
+                { label: 'View Performance', path: '/hrms/performance', color: 'bg-warning' }
+              ]
+            }
+          ]
+        }
+
       default:
         return {
           title: 'HRMS Dashboard',
