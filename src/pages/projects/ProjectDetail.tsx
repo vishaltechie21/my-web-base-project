@@ -783,6 +783,23 @@ export default function ProjectDetail() {
 
   const gridCols = baseGridDimensions.cols
 
+  /** Map (row,col) to plot for slot-based grid lookup; uses block-scoped plots (unfiltered). */
+  const plotByPosition = useMemo(() => {
+    const map = new Map<string, Plot>()
+    blockScopedPlots.forEach(plot => {
+      if (plot.grid_row != null && plot.grid_col != null) {
+        map.set(`${plot.grid_row},${plot.grid_col}`, plot)
+      }
+    })
+    return map
+  }, [blockScopedPlots])
+
+  /** Set of plot ids that pass current filters; used to show/hide plot in slot. */
+  const filteredPlotIdSet = useMemo(
+    () => new Set(filteredPlots.map(p => p.id)),
+    [filteredPlots]
+  )
+
   const pieChartSegments = useMemo(() => {
     const primarySegments = (['empty', 'available', 'sold', 'hold', 'strong_hold', 'registry', 'resell'] as const).map((status) => ({
       key: status,
@@ -1117,30 +1134,31 @@ export default function ProjectDetail() {
                         width: 'fit-content'
                       }}
                     >
-                      {filteredPlots
-                        .filter(p => p.grid_row !== null && p.grid_row !== undefined && p.grid_col !== null && p.grid_col !== undefined)
-                        .map(plot => {
-                          const gridRow = plot.grid_row!
-                          const gridCol = plot.grid_col!
-                          const statusColors = PLOT_STATUS_COLORS[plot.status]
-                          const isEditable = isPlotEditable(plot)
+                      {Array.from({ length: totalSlotsForView }, (_, i) => {
+                        const gridRow = Math.floor(i / gridCols)
+                        const gridCol = i % gridCols
+                        const plot = plotByPosition.get(`${gridRow},${gridCol}`) ?? null
+                        const showPlot = plot !== null && filteredPlotIdSet.has(plot.id)
+                        const statusColors = showPlot && plot ? PLOT_STATUS_COLORS[plot.status] : null
+                        const isEditable = plot ? isPlotEditable(plot) : true
+                        const tooltipContent = showPlot && plot ? getPlotTooltip(plot) : 'Empty slot \u2022 Click to add unit'
 
-                          return (
-                            <div
-                              key={plot.id}
-                              style={{ gridRow: gridRow + 1, gridColumn: gridCol + 1 }}
-                            >
-                              <PlotBox
-                                isEmpty={false}
-                                plot={plot}
-                                statusColors={statusColors}
-                                isEditable={isEditable}
-                                onClick={() => handlePlotClick(gridRow, gridCol)}
-                                tooltipContent={getPlotTooltip(plot)}
-                              />
-                            </div>
-                          )
-                        })}
+                        return (
+                          <div
+                            key={`${gridRow}-${gridCol}`}
+                            style={{ gridRow: gridRow + 1, gridColumn: gridCol + 1 }}
+                          >
+                            <PlotBox
+                              isEmpty={!showPlot}
+                              plot={showPlot && plot ? plot : null}
+                              statusColors={statusColors}
+                              isEditable={isEditable}
+                              onClick={() => handlePlotClick(gridRow, gridCol)}
+                              tooltipContent={tooltipContent}
+                            />
+                          </div>
+                        )
+                      })}
                     </div>
                   </div>
                 </div>
