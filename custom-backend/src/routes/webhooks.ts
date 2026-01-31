@@ -17,8 +17,8 @@ router.post('/tata-tele-test', TataTeleController.testWebhook);
 // Facebook Lead Ads webhook routes
 router.get('/facebook-leadgen', FacebookLeadAdsWebhook.verifyWebhook);
 router.post('/facebook-leadgen', FacebookLeadAdsWebhook.handleWebhook);
-router.post('/facebook-leadgen/:organizationToken', FacebookLeadAdsWebhook.handleWebhookByOrganization);
 router.post('/facebook-leadgen/test', FacebookLeadAdsWebhook.testWebhook);
+router.post('/facebook-leadgen/:organizationToken', FacebookLeadAdsWebhook.handleWebhookByOrganization);
 router.get('/facebook-leadgen/form-id', FacebookLeadAdsWebhook.getFormId);
 router.get('/facebook-leadgen/all-forms', FacebookLeadAdsWebhook.getAllFormIds);
 

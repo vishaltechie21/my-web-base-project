@@ -845,7 +845,7 @@ export default function PlatformConfigModal({
               ) : (
                 <>
                   <i className="fas fa-save mr-2"></i>
-                  Save Configuration
+                  Sync Forms
                 </>
               )}
             </button>

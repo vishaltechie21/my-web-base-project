@@ -99,6 +99,27 @@ export class MetaFormsService {
   }
 
   /**
+   * Fetch leads for a specific form from Meta Graph API
+   */
+  static async fetchLeadsForForm(formId: string, pageToken: string, limit = 100, after?: string): Promise<any> {
+    const url = `https://graph.facebook.com/${API_VERSION}/${formId}/leads`;
+    const params = new URLSearchParams({
+      access_token: pageToken,
+      limit: limit.toString(),
+      fields: 'id,created_time,field_data,campaign_name,adset_name,ad_name,platform,form_id', // Typical fields
+      ...(after ? { after } : {})
+    });
+
+    try {
+      const response = await this.fetchWithRetry(`${url}?${params.toString()}`);
+      return await response.json();
+    } catch (error) {
+      logger.error({ formId, error }, 'Failed to fetch leads for form');
+      throw error;
+    }
+  }
+
+  /**
    * Get all Meta forms for an organization
    */
   static async getFormsByOrganization(organizationId: string): Promise<MetaForm[]> {
@@ -148,6 +169,37 @@ export class MetaFormsService {
       return data || [];
     } catch (error) {
       logger.error({ organizationId, error }, 'Error in getFormsWithConfig');
+      throw error;
+    }
+  }
+
+  /**
+   * Get a specific Meta form with config by ID
+   */
+  static async getFormWithConfigById(formId: string): Promise<MetaFormWithConfig | null> {
+    try {
+      const { data, error } = await supabase
+        .from('meta_forms')
+        .select(`
+          *,
+          meta_config:meta_config_id (
+            id,
+            app_id,
+            page_id,
+            page_token
+          )
+        `)
+        .eq('id', formId)
+        .single();
+
+      if (error) {
+        logger.error({ formId, error }, 'Error fetching Meta form with config by ID');
+        throw error;
+      }
+
+      return data;
+    } catch (error) {
+      logger.error({ formId, error }, 'Error in getFormWithConfigById');
       throw error;
     }
   }
