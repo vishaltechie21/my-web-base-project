@@ -262,26 +262,32 @@ export class FacebookLeadAdsWebhook {
       console.log('Timestamp:', new Date().toISOString());
       console.log('Body:', JSON.stringify(body, null, 2));
 
-      // Verify signature using database configuration if available
+      // Verify signature using database configuration first (preferred)
       if (signature) {
-        // Try to get app secret from database first
-        let appSecret = FacebookLeadAdsWebhook.APP_SECRET;
+        let appSecret = null;
 
-        if (!appSecret) {
-          console.log('⚠️ APP_SECRET not in environment, trying to get from database...');
-          try {
-            const { data: configs } = await supabase
-              .from('meta_webhook_config')
-              .select('app_secret')
-              .limit(1);
+        // Always try database first as requested
+        try {
+          console.log('🔍 Fetching APP_SECRET from database (meta_webhook_config)...');
+          const { data: configs } = await supabase
+            .from('meta_webhook_config')
+            .select('app_secret')
+            .limit(1);
 
-            if (configs && configs.length > 0 && configs[0]?.app_secret) {
-              appSecret = configs[0].app_secret;
-              console.log('✅ Using app secret from database for signature verification');
-            }
-          } catch (error) {
-            console.log('⚠️ Could not get app secret from database:', error);
+          if (configs && configs.length > 0 && configs[0]?.app_secret) {
+            appSecret = configs[0].app_secret;
+            console.log('✅ Using app secret from database for signature verification');
+          } else {
+            console.log('⚠️ No app secret found in database');
           }
+        } catch (error) {
+          console.log('⚠️ Error fetching app secret from database:', error);
+        }
+
+        // Fallback to environment variable if database failed
+        if (!appSecret) {
+          console.log('⚠️ Database lookup failed/empty. Checking environment variables...');
+          appSecret = FacebookLeadAdsWebhook.APP_SECRET;
         }
 
         if (appSecret) {
