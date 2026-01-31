@@ -450,27 +450,27 @@ export class MetaFormsController {
 
       // Decode URL encoding and trim whitespace
       formId = decodeURIComponent(formId).trim();
-      
+
       console.log('🔄 Setting assignment rule for form:', formId, 'to rule:', rule_id);
-      console.log('📋 FormId details:', { 
-        original: req.params.formId, 
-        decoded: formId, 
+      console.log('📋 FormId details:', {
+        original: req.params.formId,
+        decoded: formId,
         length: formId.length,
         isUUID: /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(formId)
       });
       console.log('📋 Assign existing leads:', assign_existing !== false); // Default to true
 
       const form = await MetaFormsService.setFormAssignmentRule(
-        formId, 
-        rule_id || null, 
+        formId,
+        rule_id || null,
         assign_existing !== false // Default to true unless explicitly set to false
       );
 
       res.json({
         success: true,
         form: form,
-        message: rule_id 
-          ? 'Assignment rule set successfully. Existing unassigned leads have been assigned.' 
+        message: rule_id
+          ? 'Assignment rule set successfully. Existing unassigned leads have been assigned.'
           : 'Assignment rule removed successfully'
       });
     } catch (error) {
@@ -530,6 +530,61 @@ export class MetaFormsController {
       service: 'Meta Forms API',
       timestamp: new Date().toISOString()
     });
+  }
+  /**
+   * Get leads for a specific form
+   */
+  static async getFormLeads(req: Request, res: Response): Promise<void> {
+    try {
+      const { formId } = req.params;
+      const { limit, after } = req.query;
+
+      if (!formId) {
+        res.status(400).json({ success: false, error: 'Missing formId parameter' });
+        return;
+      }
+
+      console.log('🔄 Fetching leads for form:', formId);
+
+      // 1. Get form with config to get the page token
+      const form = await MetaFormsService.getFormWithConfigById(formId);
+
+      if (!form) {
+        res.status(404).json({ success: false, error: 'Form not found' });
+        return;
+      }
+
+      // @ts-ignore - access nested meta_config
+      const pageToken = form.meta_config?.page_token;
+
+      if (!pageToken) {
+        res.status(400).json({ success: false, error: 'Form configuration missing page token' });
+        return;
+      }
+
+      // Use form.form_id (Meta's ID) not form.id (UUID)
+      const metaFormId = form.form_id;
+
+      // 2. Fetch leads
+      const leadsData = await MetaFormsService.fetchLeadsForForm(
+        metaFormId,
+        pageToken,
+        limit ? Number(limit) : undefined,
+        after as string
+      );
+
+      res.json({
+        success: true,
+        data: leadsData,
+      });
+
+    } catch (error) {
+      console.error('❌ Error in getFormLeads:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
   }
 }
 

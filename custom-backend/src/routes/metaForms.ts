@@ -23,6 +23,9 @@ router.delete('/forms/:formId', MetaFormsController.deleteForm);
 router.get('/forms/:formId/assignment-rule', MetaFormsController.getFormAssignmentRule);
 router.post('/forms/:formId/assignment-rule', MetaFormsController.setFormAssignmentRule);
 
+// Leads endpoint
+router.get('/forms/:formId/leads', MetaFormsController.getFormLeads);
+
 // Health check
 router.get('/health', MetaFormsController.healthCheck);
 
