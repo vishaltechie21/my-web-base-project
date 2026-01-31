@@ -119,10 +119,10 @@ export default function ManageChannelPartners() {
             <i className="fas fa-handshake text-white text-xl"></i>
           </div>
           <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Manage Channel Partner</h1>
-            {/* <p className="text-neutral-600 text-lg">
-              see and approve registered channel partners 
-            </p> */}
+            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Manage Channel Partners</h1>
+             <p className="text-neutral-600 text-lg">
+              approve registered channel partners 
+            </p> 
           </div>
         </div>
       </div>
