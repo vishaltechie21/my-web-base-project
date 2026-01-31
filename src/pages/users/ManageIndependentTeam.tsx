@@ -120,9 +120,9 @@ export default function ManageIndependentTeam() {
           </div>
           <div>
             <h1 className="text-4xl font-bold text-neutral-800 mb-2">Manage Independent Agents</h1>
-            {/* <p className="text-neutral-600 text-lg">
-              Independent Agent users ko dekho aur approve karo
-            </p> */}
+             <p className="text-neutral-600 text-lg">
+                Approve Independent Agent 
+            </p> 
           </div>
         </div>
       </div>
@@ -141,7 +141,7 @@ export default function ManageIndependentTeam() {
         {users.length === 0 ? (
           <div className="text-center py-12">
             <i className="fas fa-user-slash text-neutral-400 text-4xl mb-4"></i>
-            <p className="text-neutral-600 text-lg">Koi channel partner ya independent agent nahi mila</p>
+            <p className="text-neutral-600 text-lg">NO independent agent found</p>
           </div>
         ) : (
           <div className="overflow-x-auto">

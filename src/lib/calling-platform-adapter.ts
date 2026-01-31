@@ -122,7 +122,7 @@ export async function initiateCall(
     const { data: organization, error: orgError } = await supabase
       .from('users')
       .select('id')
-      .eq('organization_token', organizationToken)
+      .or(`organization_token.eq.${organizationToken},callerdesk_token.eq.${organizationToken}`)
       .eq('role', 'organization')
       .single();
 
@@ -191,7 +191,7 @@ export async function getCallLogs(
     const { data: organization, error: orgError } = await supabase
       .from('users')
       .select('id')
-      .eq('organization_token', organizationToken)
+      .or(`organization_token.eq.${organizationToken},callerdesk_token.eq.${organizationToken}`)
       .eq('role', 'organization')
       .single();
 
@@ -257,7 +257,7 @@ export async function getAvailableAgents(
     const { data: organization, error: orgError } = await supabase
       .from('users')
       .select('id')
-      .eq('organization_token', organizationToken)
+      .or(`organization_token.eq.${organizationToken},callerdesk_token.eq.${organizationToken}`)
       .eq('role', 'organization')
       .single();
 

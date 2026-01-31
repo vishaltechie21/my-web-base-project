@@ -137,7 +137,7 @@ export class OnboardingManagementService {
           onboarding_status: 'pending',
           source: data.source || null,
           organization_id: organizationId,
-          parent_id: data.reporting_manager_id || null,
+          parent_id: data.reporting_manager_id || organizationId,
           reporting_manager_id: data.reporting_manager_id || null,
           hr_manager_id: data.hr_manager_id,
           employee_id: employeeId,

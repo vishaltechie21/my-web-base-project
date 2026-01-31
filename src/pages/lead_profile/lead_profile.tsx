@@ -838,8 +838,8 @@ export default function LeadProfile() {
                     setShowStatusChangeModal(true)
                     console.log('✅ [LeadProfile] Status change modal opened for call completion')
 
-                } else if (currentStatusNormalized === 'contacted') {
-                    // Lead is already "Contacted", show generic description modal
+                } else if (currentStatusNormalized === 'contacted' || currentStatusNormalized === 'follow up') {
+                    // Lead is already "Contacted" or "Follow Up", show generic description modal
                     console.log(`✅ [LeadProfile] Lead status is "${currentLead.status}", showing call description modal`)
 
                     setCallDescriptionDetails(callDetails)
@@ -871,10 +871,11 @@ export default function LeadProfile() {
             if (detail.eventType === 'call' || detail.eventSubtype === 'outbound_call') {
                 const currentLead = leadRef.current;
                 const statusNorm = (currentLead?.status || '').trim().toLowerCase();
+                const isContactedOrFollowUp = statusNorm === 'contacted' || statusNorm === 'follow up';
 
-                // If lead is already Contacted, show description modal immediately so agent can type notes
-                if (currentLead && statusNorm === 'contacted') {
-                    console.log('✅ [LeadProfile] New call started for "Contacted" lead. Opening description modal.');
+                // If lead is already Contacted or Follow Up, show description modal immediately so agent can type notes
+                if (currentLead && isContactedOrFollowUp) {
+                    console.log(`✅ [LeadProfile] New call started for "${currentLead.status}" lead. Opening description modal.`);
                     // We don't have call details yet (duration etc), but we can open the modal for notes.
                     setCallDescriptionDetails({
                         call_status: 'Initiated',
