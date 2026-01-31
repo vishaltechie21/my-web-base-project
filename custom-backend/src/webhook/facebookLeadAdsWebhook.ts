@@ -613,7 +613,7 @@ export class FacebookLeadAdsWebhook {
       await notifyNewLeadToOrganization({
         leadId: insertedLead.id,
         leadName: leadName,
-        leadSource: 'Meta Webhook',
+        leadSource: 'Meta Ads',
         organizationId: organizationId,
         organizationName: 'Facebook Lead Organization', // You might want to get the actual org name
         leadEmail: insertedLead.email,
@@ -843,7 +843,7 @@ export class FacebookLeadAdsWebhook {
             leadName: String(transformedLead.name || 'Unknown'),
             leadEmail: String(transformedLead.email || 'No email'),
             leadPhone: String(transformedLead.phone || 'No phone'),
-            leadSource: 'Meta Webhook'
+            leadSource: 'Meta Ads'
           });
 
           console.log(`📧 Notification sent for lead ${leadData.id}`);
@@ -1073,7 +1073,7 @@ export class FacebookLeadAdsWebhook {
       await notifyNewLeadToOrganization({
         leadId: insertedLead.id,
         leadName: leadName,
-        leadSource: 'Meta Webhook',
+        leadSource: 'Meta Ads',
         organizationId: insertedLead.organization_id,
         organizationName: 'Facebook Lead Organization',
         leadEmail: insertedLead.email,
@@ -1226,7 +1226,7 @@ export class FacebookLeadAdsWebhook {
       state: fields.state || null,
 
       // Lead management fields
-      lead_source: 'Meta Webhook',
+      lead_source: 'Meta Ads',
       status: 'Not Contacted', // Default status
       priority: 'Normal', // Default priority
 
@@ -1454,7 +1454,7 @@ export class FacebookLeadAdsWebhook {
             await notifyNewLeadToOrganization({
               leadId: insertedLead.id,
               leadName: leadName,
-              leadSource: insertedLead.lead_source || 'Meta Webhook',
+              leadSource: insertedLead.lead_source || 'Meta Ads',
               organizationId: organizationId,
               organizationName: 'Meta Webhook Organization',
               leadEmail: insertedLead.email,
@@ -1778,7 +1778,7 @@ export class FacebookLeadAdsWebhook {
     console.log('🎯 Testing for organization:', organization_id);
 
     try {
-      const transformedLead = await this.transformFacebookLeadToCRMFormat(testLeadData, organization_id, undefined, undefined);
+      const transformedLead = await FacebookLeadAdsWebhook.transformFacebookLeadToCRMFormat(testLeadData, organization_id, undefined, undefined);
 
       const { data, error } = await supabase
         .from('leads')

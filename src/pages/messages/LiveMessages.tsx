@@ -14,6 +14,19 @@ interface LiveMessage {
   full_name?: string
 }
 
+interface WhatsAppResponseItem {
+  id: string
+  phone_number: string
+  updated_at: string
+  metadata?: {
+    message_id?: string
+    last_message?: string
+    last_message_type?: string
+    last_message_at?: string
+    from_name?: string
+  }
+}
+
 export default function LiveMessages() {
   const [messages, setMessages] = useState<LiveMessage[]>([])
   const navigate = useNavigate()
@@ -25,9 +38,9 @@ export default function LiveMessages() {
         const response = await axios.get(`${API_BASE_URL}/api/whatsapp/data`)
         if (response.data.success) {
           const history = response.data.data
-            .map((item: any) => ({
+            .map((item: WhatsAppResponseItem) => ({
               id: item.metadata?.message_id || item.id,
-              lead_id: '', 
+              lead_id: '',
               phone_number: item.phone_number,
               message: item.metadata?.last_message || '',
               message_type: item.metadata?.last_message_type || 'text',
@@ -35,8 +48,8 @@ export default function LiveMessages() {
               full_name: item.metadata?.from_name
             }))
             // Only show if there is a message content
-            .filter((m: any) => m.message)
-            
+            .filter((m: LiveMessage) => m.message)
+
           setMessages(history)
         }
       } catch (err) {
@@ -47,7 +60,7 @@ export default function LiveMessages() {
     fetchHistory()
 
     const socket = metaSocket.connect()
-    
+
     const handleMessage = (data: LiveMessage) => {
       console.log('⚡ Received live message:', data)
       setMessages(prev => [data, ...prev])
@@ -89,7 +102,7 @@ export default function LiveMessages() {
         ) : (
           <div className="divide-y divide-neutral-100">
             {messages.map((msg, index) => (
-              <div 
+              <div
                 key={`${msg.timestamp}-${index}`}
                 onClick={() => handleMessageClick(msg.phone_number)}
                 className="p-4 hover:bg-neutral-50 transition-colors cursor-pointer flex items-start gap-4"
@@ -114,7 +127,7 @@ export default function LiveMessages() {
                   </p>
                 </div>
                 <div className="flex-shrink-0 self-center">
-                   <i className="fas fa-chevron-right text-neutral-300"></i>
+                  <i className="fas fa-chevron-right text-neutral-300"></i>
                 </div>
               </div>
             ))}

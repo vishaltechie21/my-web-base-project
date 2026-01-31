@@ -23,6 +23,8 @@ interface AdAccount {
   is_active: boolean;
   last_sync_at: string | null;
   created_at: string;
+  source_table?: 'ad_accounts' | 'meta_webhook_config';
+  access_token?: string;
 }
 
 interface HousingConfig {
@@ -51,7 +53,7 @@ export default function AdPlatforms() {
   const [selectedPlatform, setSelectedPlatform] = useState<{
     name: string;
     icon: string;
-    handler: () => void;
+    handler: (ruleId?: string) => Promise<void> | void;
   } | null>(null);
   const [showHousingModal, setShowHousingModal] = useState(false);
   const [show99acresModal, setShow99acresModal] = useState(false);
@@ -68,25 +70,70 @@ export default function AdPlatforms() {
   // Load ad accounts and housing configs
   useEffect(() => {
     if (user?.id) {
-      loadAdAccounts();
-      loadHousingConfigs();
+      loadData();
     }
   }, [user?.id]);
 
+  const loadData = async () => {
+    setLoading(true);
+    await Promise.all([
+      loadAdAccounts(),
+      loadHousingConfigs()
+    ]);
+    setLoading(false);
+  };
+
   const loadAdAccounts = async () => {
     try {
-      const { data, error } = await supabase
+      // 1. Fetch standard ad accounts
+      const { data: adAccountsData, error: adError } = await supabase
         .from('ad_accounts')
         .select('*')
         .eq('user_id', user?.id)
         .order('created_at', { ascending: false });
 
-      if (error) throw error;
-      setAdAccounts(data || []);
+      if (adError) throw adError;
+
+      const combinedAccounts: AdAccount[] = (adAccountsData || []).map(acc => ({
+        ...acc,
+        source_table: 'ad_accounts' as const
+      }));
+
+      // 2. Fetch Meta Webhook Configs (Organization level)
+      const organizationId = user?.role === 'organization' ? user.id : user?.organization_id;
+      if (organizationId) {
+        const { data: metaData, error: metaError } = await supabase
+          .from('meta_webhook_config')
+          .select('*')
+          .eq('organization_id', organizationId);
+
+        if (!metaError && metaData) {
+          const metaAccounts = metaData.map((config: any) => ({
+            id: config.id,
+            user_id: user?.id || '',
+            platform: 'meta_ads',
+            account_id: config.page_id,
+            account_name: `Page ID: ${config.page_id}`,
+            is_active: true,
+            last_sync_at: config.updated_at,
+            created_at: config.created_at,
+            source_table: 'meta_webhook_config' as const,
+            access_token: config.page_token
+          }));
+
+          // Merge meta accounts
+          metaAccounts.forEach(metaAcc => {
+            // Avoid duplicates if for some reason it exists in both (unlikely but safe)
+            if (!combinedAccounts.find(existing => existing.platform === 'meta_ads' && existing.account_id === metaAcc.account_id)) {
+              combinedAccounts.push(metaAcc);
+            }
+          });
+        }
+      }
+
+      setAdAccounts(combinedAccounts);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load ad accounts');
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -122,10 +169,21 @@ export default function AdPlatforms() {
 
     if (result.isConfirmed) {
       try {
-        const { error } = await supabase
-          .from('ad_accounts')
-          .delete()
-          .eq('id', account.id);
+        let error;
+
+        if (account.source_table === 'meta_webhook_config') {
+          const { error: delError } = await supabase
+            .from('meta_webhook_config')
+            .delete()
+            .eq('id', account.id);
+          error = delError;
+        } else {
+          const { error: delError } = await supabase
+            .from('ad_accounts')
+            .delete()
+            .eq('id', account.id);
+          error = delError;
+        }
 
         if (error) throw error;
 
@@ -136,7 +194,7 @@ export default function AdPlatforms() {
           confirmButtonColor: '#2d65bc',
         });
 
-        loadAdAccounts();
+        loadData();
       } catch (err) {
         console.error('Error deleting account:', err);
         await Swal.fire({
@@ -166,12 +224,50 @@ export default function AdPlatforms() {
       if (account.platform === 'google_ads') {
         // Use Management Service for Google Ads (Full Data Sync)
         result = await GoogleAdsManagementService.syncAllData(account.id);
+      } else if (account.source_table === 'meta_webhook_config') {
+        // Sync logic for Meta Webhook Config
+        const { data: configData, error: fetchError } = await supabase
+          .from('meta_webhook_config')
+          .select('page_token, page_id')
+          .eq('id', account.id)
+          .single();
 
-        // Update last sync time
-        // Note: syncAllData backend update usually handles this, but we can do it here too just in case or rely on reloading.
-        // Actually the backend syncAllData updates the ad_account last_sync_at.
+        if (fetchError || !configData?.page_token) {
+          throw new Error('Page access token not found. Please reconnect the account.');
+        }
+
+        const endpoint = `${API_BASE_URL}/api/facebook-leadads/fetch-leads`;
+
+        // Ensure user ID is available
+        if (!user?.id) throw new Error('User ID not found');
+
+        const response = await fetch(endpoint, {
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+          },
+          body: JSON.stringify({
+            accessToken: configData.page_token,
+            accountId: configData.page_id, // Use page_id as account_id for Meta
+            userId: user.id
+          }),
+        });
+
+        if (!response.ok) {
+          const error = await response.json();
+          throw new Error(error.error || 'Failed to sync account');
+        }
+
+        result = await response.json();
+
+        // Update last sync time manually
+        await supabase
+          .from('meta_webhook_config')
+          .update({ updated_at: new Date().toISOString() })
+          .eq('id', account.id);
+
       } else {
-        // Existing Lead Sync logic for Meta
+        // Existing Lead Sync logic for Meta (Legacy ad_accounts)
         // Get access token from database
         const { data: accountData, error: fetchError } = await supabase
           .from('ad_accounts')
@@ -229,14 +325,9 @@ export default function AdPlatforms() {
         confirmButtonColor: '#2d65bc',
       });
 
-      loadAdAccounts();
+      loadData();
     } catch (err) {
       console.error('Error syncing account:', err);
-
-      // Also show error in the JSON visualizer if possible, or just the alert
-      // User specifically wanted payload which implies success or error response details?
-      // If error is thrown, we might catch it here.
-      // If we have an error object with response data, we could setLastSyncResult.
 
       await Swal.fire({
         title: 'Sync Failed',
@@ -316,8 +407,32 @@ export default function AdPlatforms() {
     setShowRuleModal(true);
   };
 
+  // Platform connection handlers
   const handleLinkMetaAds = () => {
-    navigate('/integrations/meta-ads/manual');
+    setSelectedPlatform({
+      name: 'Meta Ads',
+      icon: 'meta-ads-logo',
+      handler: async (ruleId?: string) => {
+        // No OAuth flow or rule selection pre-flight to API needed for manual connection
+        // The rule selection logic is handled inside the meta connection page or ignored for now
+        // But user ASKED "give an option to config the rule then open that page"
+        // So we just set the state to "connecting" and navigate.
+        setIsLinking(true);
+        setLinkingPlatform('meta_ads');
+        navigate('/integrations/meta-ads/manual', { state: { initialRuleId: ruleId } });
+      }
+    });
+    setShowRuleModal(true);
+  };
+
+  const handleConfigureMetaAds = (account: AdAccount) => {
+    // Navigate to the centralized Meta Webhook Configuration page
+    // This page lists all forms and rules for the organization
+    navigate('/integrations/meta-webhook-config', {
+      state: {
+        highlightPageId: account.account_id
+      }
+    });
   };
 
   const handleLinkLinkedInAds = () => {
@@ -375,7 +490,7 @@ export default function AdPlatforms() {
   const handleRuleSelected = async (ruleId: string) => {
     try {
       if (selectedPlatform) {
-        await selectedPlatform.handler();
+        await selectedPlatform.handler(ruleId);
       }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Connection failed');
@@ -764,7 +879,7 @@ export default function AdPlatforms() {
                 <tbody className="bg-white divide-y divide-neutral-200">
                   {/* Ad Accounts */}
                   {adAccounts.map((account) => (
-                    <tr 
+                    <tr
                       key={account.id}
                       className={account.platform === 'google_ads' ? 'cursor-pointer hover:bg-neutral-50' : ''}
                       onClick={() => {
@@ -807,6 +922,19 @@ export default function AdPlatforms() {
                       </td>
                       <td className="px-6 py-4 whitespace-nowrap text-sm">
                         <div className="flex items-center gap-2">
+                          {(account.platform === 'meta_ads') && (
+                            <button
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                // Reuse the connect logic to open modal then navigate
+                                handleConfigureMetaAds(account);
+                              }}
+                              className="text-neutral-600 hover:text-primary transition-colors"
+                              title="Configure Rules & Forms"
+                            >
+                              <i className="fas fa-cog"></i>
+                            </button>
+                          )}
                           {(account.platform === 'google_ads' || account.platform === 'meta_ads') && account.account_id !== 'pending' && (
                             <button
                               onClick={(e) => {
