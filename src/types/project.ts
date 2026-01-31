@@ -70,6 +70,7 @@ export interface Plot {
   dimension_unit: string | null
   price: number | null
   registry_date: string | null
+  expected_registry_date: string | null
   created_at: string
   updated_at: string
 }
@@ -116,6 +117,7 @@ export interface CreatePlotData {
   dimension_unit?: string
   price?: number
   registry_date?: string | null
+  expected_registry_date?: string | null
 }
 
 export interface UpdatePlotData {
@@ -134,6 +136,7 @@ export interface UpdatePlotData {
   dimension_unit?: string
   price?: number
   registry_date?: string | null
+  expected_registry_date?: string | null
   updated_at?: string
   exclude_lead_id?: string
 }

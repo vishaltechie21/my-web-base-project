@@ -1367,8 +1367,13 @@ export class ProjectService {
       }
 
       // Clear registry date if status is not registry
-      if (updatePayload.status && updatePayload.status !== 'registry') {
+      if (updatePayload.status && updatePayload.status !== 'registry' && updatePayload.registry_date === undefined) {
         updatePayload.registry_date = null
+      }
+
+      // Clear expected registry date if status is not sold
+      if (updatePayload.status && updatePayload.status !== 'sold' && updatePayload.expected_registry_date === undefined) {
+        updatePayload.expected_registry_date = null
       }
 
       if (updatePayload.status === 'strong_hold') {
@@ -1649,7 +1654,8 @@ export class ProjectService {
             data: {
               sold_to: data.sold_to || null,
               sold_by: data.sold_by || null,
-              price: data.price || previousPrice || null
+              price: data.price || previousPrice || null,
+              expected_registry_date: data.expected_registry_date || null
             }
           })
         }
@@ -1729,6 +1735,7 @@ export class ProjectService {
               combinedMetadata.sold_to = change.data.sold_to
               combinedMetadata.sold_by = change.data.sold_by
               combinedMetadata.price = change.data.price
+              combinedMetadata.expected_registry_date = change.data.expected_registry_date
             } else if (change.type === 'registry') {
               changeDescriptions.push(`Unit registered${change.data.sold_to ? ` to ${change.data.sold_to}` : ''}${change.data.sold_by ? ` by ${change.data.sold_by}` : ''}`)
               combinedMetadata.sold_to = change.data.sold_to

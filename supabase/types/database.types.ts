@@ -641,10 +641,12 @@ export type Database = {
           caller_number: string | null
           calling_platform: string | null
           created_at: string | null
+          description: string | null
           id: string
           lead_id: string | null
           notes: string | null
           organization_id: string
+          rating: number | null
           recording_url: string | null
           smartflo_call_id: string
           tata_agent_id: string | null
@@ -664,10 +666,12 @@ export type Database = {
           caller_number?: string | null
           calling_platform?: string | null
           created_at?: string | null
+          description?: string | null
           id?: string
           lead_id?: string | null
           notes?: string | null
           organization_id: string
+          rating?: number | null
           recording_url?: string | null
           smartflo_call_id: string
           tata_agent_id?: string | null
@@ -687,10 +691,12 @@ export type Database = {
           caller_number?: string | null
           calling_platform?: string | null
           created_at?: string | null
+          description?: string | null
           id?: string
           lead_id?: string | null
           notes?: string | null
           organization_id?: string
+          rating?: number | null
           recording_url?: string | null
           smartflo_call_id?: string
           tata_agent_id?: string | null
@@ -2275,6 +2281,60 @@ export type Database = {
           },
         ]
       }
+      notices: {
+        Row: {
+          author_id: string
+          content: string
+          created_at: string
+          expires_at: string | null
+          id: string
+          is_active: boolean
+          organization_id: string
+          priority: string
+          title: string
+          updated_at: string
+        }
+        Insert: {
+          author_id: string
+          content: string
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          is_active?: boolean
+          organization_id: string
+          priority?: string
+          title: string
+          updated_at?: string
+        }
+        Update: {
+          author_id?: string
+          content?: string
+          created_at?: string
+          expires_at?: string | null
+          id?: string
+          is_active?: boolean
+          organization_id?: string
+          priority?: string
+          title?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notices_author_id_fkey"
+            columns: ["author_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "notices_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       notification: {
         Row: {
           action_type: string | null
@@ -2591,6 +2651,7 @@ export type Database = {
           block_id: string | null
           created_at: string
           dimension_unit: string | null
+          expected_registry_date: string | null
           grid_col: number
           grid_row: number
           hold_by: string | null
@@ -2614,6 +2675,7 @@ export type Database = {
           block_id?: string | null
           created_at?: string
           dimension_unit?: string | null
+          expected_registry_date?: string | null
           grid_col: number
           grid_row: number
           hold_by?: string | null
@@ -2637,6 +2699,7 @@ export type Database = {
           block_id?: string | null
           created_at?: string
           dimension_unit?: string | null
+          expected_registry_date?: string | null
           grid_col?: number
           grid_row?: number
           hold_by?: string | null

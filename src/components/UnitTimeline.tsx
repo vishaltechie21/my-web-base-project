@@ -330,6 +330,13 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
       })
     }
 
+    if (metadata.expected_registry_date) {
+      items.push({
+        label: 'Expected Registry Date',
+        value: new Date(String(metadata.expected_registry_date)).toLocaleDateString()
+      })
+    }
+
     if (metadata.registry_date) {
       items.push({
         label: 'Registry Date',
