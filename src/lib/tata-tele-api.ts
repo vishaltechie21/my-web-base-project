@@ -16,6 +16,8 @@ export interface TataTeleCallLog {
   recording_url: string | null;
   call_outcome: 'interested' | 'not_interested' | 'callback_requested' | 'wrong_number' | 'no_response' | 'other' | null;
   notes: string | null;
+  rating?: number | null;
+  description?: string | null;
   created_at: string;
   // Tata Tele agent fields
   tata_agent_id: string | null;

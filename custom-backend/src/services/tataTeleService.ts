@@ -15,21 +15,6 @@ import { DuplicateLeadService } from './duplicateLeadService.js';
 import { LeadValidator } from '../utils/leadUtils.js';
 import { CrmUserProfile } from '../types/user.js';
 
-type TimelineEventPayload = {
-  lead_id: string;
-  event_type: 'assignment' | 'call';
-  event_subtype: 'lead_assigned' | 'lead_reassigned' | 'inbound_call' | 'outbound_call';
-  title: string;
-  description: string;
-  metadata?: Record<string, unknown>;
-  priority?: 'low' | 'normal' | 'high' | 'urgent';
-  is_private?: boolean;
-  event_date?: string;
-  agent_id: string;
-  organization_id: string;
-  duration?: number | null;
-};
-
 const TATA_TELE_IST_OFFSET = '+05:30';
 
 const normalizeTataTimestampToIso = (rawTimestamp?: string | null): string | null => {
@@ -1502,22 +1487,5 @@ export class TataTeleService {
     }
   }
 
-  private static async createTimelineEvents(events: TimelineEventPayload[]): Promise<void> {
-    for (const eventPayload of events) {
-      try {
-        const { error } = await supabase
-          .from('timeline_events')
-          .insert(eventPayload);
-
-        if (error) {
-          console.error('❌ [Timeline] Failed to create timeline event:', error, { eventPayload });
-        } else {
-          console.log(`🕒 [Timeline] Event logged: ${eventPayload.event_type} (${eventPayload.event_subtype}) for lead ${eventPayload.lead_id}`);
-        }
-      } catch (err) {
-        console.error('❌ [Timeline] Unexpected error creating timeline event:', err, { eventPayload });
-      }
-    }
-  }
 }
 

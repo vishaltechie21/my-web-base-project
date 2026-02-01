@@ -6,6 +6,7 @@ import { useAuth } from './layout/auth-context';
 
 import type { TataTeleCallLog, TataTeleAgent } from '../lib/tata-tele-api';
 import CallOutcomeUpdate from './CallOutcomeUpdate';
+import CallReviewModal from './CallReviewModal';
 import { formatCallTime } from '../utils/timeFormat';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from './filters/FilterSlidebar';
@@ -62,6 +63,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const [error, setError] = useState<string | null>(null);
   const [selectedCall, setSelectedCall] = useState<TataTeleCallLog | null>(null);
   const [showOutcomeModal, setShowOutcomeModal] = useState(false);
+  const [showReviewModal, setShowReviewModal] = useState(false);
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
   const audioRef = useRef<HTMLAudioElement | null>(null);
 
@@ -1001,6 +1003,11 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     setShowOutcomeModal(true);
   };
 
+  const handleAddReview = (call: TataTeleCallLog) => {
+    setSelectedCall(call);
+    setShowReviewModal(true);
+  };
+
   if (loading) {
     return <Loader embedded />
   }
@@ -1582,12 +1589,12 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                                 <button
                                   onClick={(e) => {
                                     e.stopPropagation();
-                                    handleUpdateOutcome(call);
+                                    handleAddReview(call);
                                   }}
-                                  className="text-warning hover:text-warning/80"
+                                  className="text-primary hover:text-primary-dark transition-colors duration-200"
                                 >
-                                  <i className="fas fa-edit mr-1"></i>
-                                  Update
+                                  <i className="fas fa-star mr-1"></i>
+                                  Add Review
                                 </button>
                               </td>
                             </tr>
@@ -1660,6 +1667,20 @@ export default function CallManagement({ organizationToken }: CallManagementProp
               onUpdate={async () => {
                 await loadCallData();
                 setShowOutcomeModal(false);
+              }}
+            />
+          )}
+
+          {/* Call Review Modal */}
+          {showReviewModal && selectedCall && (
+            <CallReviewModal
+              call={selectedCall}
+              onClose={() => {
+                setShowReviewModal(false);
+                setSelectedCall(null);
+              }}
+              onUpdate={() => {
+                loadCallData();
               }}
             />
           )}

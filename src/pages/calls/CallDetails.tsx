@@ -4,6 +4,7 @@ import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { formatCallTime } from '../../utils/timeFormat';
 import { buildPhoneVariants } from '../../utils/phoneUtils';
+import Swal from 'sweetalert2';
 
 interface CallDetails {
   id: string;
@@ -22,6 +23,7 @@ interface CallDetails {
   recording_url: string | null;
   call_outcome: string | null;
   notes: string | null;
+  description: string | null;
   created_at: string;
   updated_at: string;
   tata_agent_name?: string | null;
@@ -88,6 +90,8 @@ export default function CallDetails() {
   const [callDetails, setCallDetails] = useState<CallDetails | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [description, setDescription] = useState<string>('');
+  const [isSaving, setIsSaving] = useState(false);
 
   const loadCallDetails = useCallback(async () => {
     try {
@@ -200,6 +204,7 @@ export default function CallDetails() {
       }
 
       setCallDetails(callData as CallDetails);
+      setDescription(callData.description || '');
     } catch (err) {
       console.error('Error loading call details:', err);
       setError('Failed to load call details');
@@ -207,6 +212,54 @@ export default function CallDetails() {
       setLoading(false);
     }
   }, [callId, user]);
+
+  // Effect to fetch description from timeline if not available
+  useEffect(() => {
+    const fetchDescriptionFromTimeline = async () => {
+      if (!callDetails || !callDetails.lead_id || description || callDetails.description) return;
+      if (callDetails.call_status !== 'answered' && callDetails.call_status !== 'completed') return;
+
+      try {
+        // Fetch timeline events for this lead after the call started
+        const { data: events, error } = await supabase
+          .from('timeline_events')
+          .select('metadata, event_type, title, created_at')
+          .eq('lead_id', callDetails.lead_id)
+          .eq('title', 'Lead Updated') // Look specifically for Lead Updated events
+          .gte('created_at', callDetails.created_at) // Occurred after call started
+          .order('created_at', { ascending: true }) // Get the earliest one after the call
+          .limit(5);
+
+        if (error) {
+          console.error('Error fetching timeline events:', error);
+          return;
+        }
+
+        if (events && events.length > 0) {
+          // Find first event with a new description
+          for (const event of events) {
+            const metadata = event.metadata as Record<string, unknown>;
+            if (metadata && typeof metadata.new_description === 'string' && metadata.new_description) {
+              console.log('Found description in timeline event:', metadata.new_description);
+              setDescription(metadata.new_description);
+
+              // Optional: You could auto-save this to the call log if desired, 
+              // but user said "do't use another column", which might mean 
+              // "don't rely on it being stored there yet, fetch and display it".
+              // We'll just set the state for now so the user sees it in the edit box.
+              break;
+            }
+          }
+        }
+      } catch (err) {
+        console.error('Error in fetchDescriptionFromTimeline:', err);
+      }
+    };
+
+    if (callDetails) {
+      void fetchDescriptionFromTimeline();
+    }
+  }, [callDetails, description]);
 
 
   const getAnsweredAgentId = (
@@ -823,6 +876,75 @@ export default function CallDetails() {
         </div>
       </div>
 
+
+      {/* Call Description */}
+      <div className="bg-background-secondary rounded-lg shadow-lg border p-6 mb-6">
+        <h2 className="text-2xl font-bold text-neutral-800 mb-6 flex items-center justify-between">
+          <div className="flex items-center">
+            <i className="fas fa-edit text-primary mr-2"></i>
+            Call Description
+          </div>
+          {callDetails.description !== description && (
+            <button
+              onClick={async () => {
+                try {
+                  setIsSaving(true);
+                  const { error: updateError } = await supabase
+                    .from('call_logs')
+                    .update({ description })
+                    .eq('id', callId);
+
+                  if (updateError) throw updateError;
+
+                  setCallDetails(prev => prev ? { ...prev, description } : null);
+                  Swal.fire({
+                    icon: 'success',
+                    title: 'Saved!',
+                    text: 'Call description has been updated successfully.',
+                    toast: true,
+                    position: 'top-end',
+                    showConfirmButton: false,
+                    timer: 3000,
+                    timerProgressBar: true,
+                  });
+                } catch (err) {
+                  console.error('Error saving description:', err);
+                  Swal.fire({
+                    icon: 'error',
+                    title: 'Error',
+                    text: 'Failed to save description. Please try again.',
+                  });
+                } finally {
+                  setIsSaving(false);
+                }
+              }}
+              disabled={isSaving}
+              className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors text-sm font-semibold flex items-center cursor-pointer disabled:opacity-50"
+            >
+              {isSaving ? (
+                <>
+                  <i className="fas fa-spinner fa-spin mr-2"></i>
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <i className="fas fa-save mr-2"></i>
+                  Save Description
+                </>
+              )}
+            </button>
+          )}
+        </h2>
+
+        <div className="space-y-4">
+          <textarea
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Enter detailed call description..."
+            className="w-full h-40 p-4 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-transparent resize-none text-neutral-800 bg-white"
+          />
+        </div>
+      </div>
 
       {/* Raw Webhook JSON for Verification */}
       {/* comment by anish */}
