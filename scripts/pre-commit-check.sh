@@ -1,7 +1,7 @@
 #!/bin/bash
 
 # Standalone script to run pre-commit checks manually
-# Enforces lint (with baseline) + build checks
+# Enforces STRICT lint (no warnings, no errors) + build checks
 
 set -e
 
@@ -10,10 +10,6 @@ RED='\033[0;31m'
 GREEN='\033[0;32m'
 YELLOW='\033[1;33m'
 NC='\033[0m'
-
-# ---------------- Baselines ----------------
-MAX_WARNINGS=0
-MAX_ERRORS=0
 
 # ---------------- Paths ----------------
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -39,13 +35,13 @@ if [ ! -f "${CUSTOM_BACKEND_DIR}/package.json" ]; then
   exit 1
 fi
 
-# ---------------- Step 1: ESLint (count-based) ----------------
-echo -e "${YELLOW}📋 Step 1: Running ESLint (warnings ≤ ${MAX_WARNINGS}, errors ≤ ${MAX_ERRORS})...${NC}"
+# ---------------- Step 1: ESLint (STRICT) ----------------
+echo -e "${YELLOW}📋 Step 1: Running ESLint (zero tolerance for warnings & errors)...${NC}"
 cd "$ROOT_DIR"
 
 LINT_JSON=$(mktemp)
 
-# Run ESLint directly for clean JSON output
+# Run ESLint with JSON output (do not fail immediately)
 npx eslint . -f json > "$LINT_JSON" 2>/dev/null || true
 
 WARNINGS=$(jq '[.[].warningCount] | add' "$LINT_JSON")
@@ -54,21 +50,17 @@ ERRORS=$(jq '[.[].errorCount] | add' "$LINT_JSON")
 rm "$LINT_JSON"
 
 echo "🔢 ESLint results:"
-echo "   Warnings: $WARNINGS / $MAX_WARNINGS"
-echo "   Errors:   $ERRORS / $MAX_ERRORS"
+echo "   Warnings: $WARNINGS (strictly enforced)"
+echo "   Errors:   $ERRORS (strictly enforced)"
 echo ""
 
-if [ "$WARNINGS" -gt "$MAX_WARNINGS" ]; then
-  echo -e "${RED}❌ Lint warnings exceeded baseline!${NC}"
+# ❌ Any warning or error fails the check
+if [ "$WARNINGS" -ne 0 ] || [ "$ERRORS" -ne 0 ]; then
+  echo -e "${RED}❌ Lint check failed! Fix all warnings and errors before committing.${NC}"
   exit 1
 fi
 
-if [ "$ERRORS" -gt "$MAX_ERRORS" ]; then
-  echo -e "${RED}❌ Lint errors exceeded baseline!${NC}"
-  exit 1
-fi
-
-echo -e "${GREEN}✅ ESLint check passed (within baseline)!${NC}"
+echo -e "${GREEN}✅ ESLint check passed (clean)!${NC}"
 echo ""
 
 # ---------------- Step 2: Root build ----------------
