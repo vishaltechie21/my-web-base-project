@@ -85,6 +85,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   const [statusOptions, setStatusOptions] = useState<string[]>([])
   const [subsources, setSubsources] = useState<string[]>([])
   const [formNames, setFormNames] = useState<string[]>([])
+  const [websiteSources, setWebsiteSources] = useState<string[]>([])
   const [projectBlocks, setProjectBlocks] = useState<Array<{ id: string, name: string }>>([])
   const [plotSizes, setPlotSizes] = useState<string[]>([])
   const [soldByOptions, setSoldByOptions] = useState<string[]>([])
@@ -506,6 +507,58 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     }
   }, [entityType, normalizedEntityType])
 
+  // Fetch website-specific lead sources for leads page
+  useEffect(() => {
+    if (normalizedEntityType === 'leads') {
+      const fetchWebsiteSources = async () => {
+        try {
+          let query = supabase
+            .from('leads')
+            .select('lead_source, ad_platform')
+            .not('lead_source', 'is', null)
+            .not('lead_source', 'eq', '')
+
+          query = query.or('ad_platform.eq.website,lead_source.ilike.%website%')
+
+          const { data, error } = await query
+
+          if (!error && data) {
+            const rawSources = data
+              .map(item => item.lead_source)
+              .filter((value): value is string => Boolean(value && value.trim()))
+
+            const websiteSourceMap = new Map<string, string>()
+
+            const normalizeWebsiteKey = (name: string) =>
+              name.toLowerCase().replace(/\s+website\b/i, '').trim()
+
+            rawSources.forEach(source => {
+              const trimmed = source.trim()
+              const key = normalizeWebsiteKey(trimmed)
+              const existing = websiteSourceMap.get(key)
+
+              if (!existing) {
+                websiteSourceMap.set(key, trimmed)
+              } else if (!/website/i.test(existing) && /website/i.test(trimmed)) {
+                websiteSourceMap.set(key, trimmed)
+              }
+            })
+
+            const normalizedSources = Array.from(websiteSourceMap.values()).sort((a, b) => a.localeCompare(b))
+
+            setWebsiteSources(normalizedSources)
+          } else {
+            setWebsiteSources([])
+          }
+        } catch (error) {
+          console.error('Error fetching website lead sources:', error)
+          setWebsiteSources([])
+        }
+      }
+      fetchWebsiteSources()
+    }
+  }, [entityType, normalizedEntityType])
+
   // Fetch form names for leads page
   useEffect(() => {
     if (normalizedEntityType === 'leads') {
@@ -661,6 +714,16 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           operator: 'include',
           value: [],
           options: ['Website', 'Google', 'Meta', 'Manual Entry', 'Excel Import', 'Tata Tele', 'Housing.com'],
+          active: false
+        },
+        {
+          id: 'website_lead_source',
+          field: 'website_lead_source',
+          label: 'Website Source',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: websiteSources.length > 0 ? websiteSources : [],
           active: false
         },
         {
@@ -1706,7 +1769,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       return filters
     }
     return []
-  }, [normalizedEntityType, statusOptions, formNames, subsources, userRole, organizations, managers, agents, isTeamsEntity, plotSizes, soldByOptions, soldToOptions, holdByOptions])
+  }, [normalizedEntityType, statusOptions, formNames, subsources, websiteSources, userRole, organizations, managers, agents, isTeamsEntity, plotSizes, soldByOptions, soldToOptions, holdByOptions])
 
   const [fieldFilters, setFieldFilters] = useState<FieldFilter[]>(getFieldFilters())
 
@@ -1763,7 +1826,14 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     }
   }, [statusOptions, normalizedEntityType, getFieldFilters, mergeSavedFilters])
 
-  // Update fieldFilters when subsources or formNames are loaded
+  // Update fieldFilters when subsources, formNames, or websiteSources are loaded
+  useEffect(() => {
+    if (normalizedEntityType === 'leads' && (subsources.length > 0 || formNames.length > 0 || websiteSources.length > 0)) {
+      const newFilters = getFieldFilters()
+      const mergedFilters = mergeSavedFilters(newFilters)
+      setFieldFilters(mergedFilters)
+    }
+  }, [subsources, formNames, websiteSources, normalizedEntityType, getFieldFilters, mergeSavedFilters])
 
   // Update fieldFilters when agents are loaded for calls
   useEffect(() => {

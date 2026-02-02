@@ -901,7 +901,11 @@ export default function Leads() {
             const targetFieldValue = filter.field === 'assignment_status' ? row.assigned_to : fieldValue
 
             // Handle null/undefined field values (except for assignment_status because we need to check for null)
-            if (filter.field !== 'assignment_status' && (!targetFieldValue || targetFieldValue === null || targetFieldValue === undefined)) {
+            if (
+              filter.field !== 'assignment_status' &&
+              filter.field !== 'website_lead_source' &&
+              (!targetFieldValue || targetFieldValue === null || targetFieldValue === undefined)
+            ) {
               return false
             }
 
@@ -936,6 +940,20 @@ export default function Leads() {
                 }
                 return String(fieldValue) === sourceValue
               })
+            } else if (filter.field === 'website_lead_source') {
+              const adPlatformValue = String((row as Record<string, unknown>).ad_platform || '').toLowerCase()
+              if (adPlatformValue !== 'website') {
+                return false
+              }
+              const leadSourceValue = String((row as Record<string, unknown>).lead_source || '')
+              if (!leadSourceValue) {
+                return false
+              }
+              const normalizeWebsiteKey = (name: string) =>
+                name.toLowerCase().replace(/\s+website\b/i, '').trim()
+              const rowKey = normalizeWebsiteKey(leadSourceValue)
+              const selectedSources = filter.value as string[]
+              filterMatch = selectedSources.some(option => normalizeWebsiteKey(option) === rowKey)
             } else if (filter.field === 'organization_id') {
               // Special handling for organization_id filter (supports multiple organization IDs)
               filterMatch = filter.value.includes(String(targetFieldValue))
