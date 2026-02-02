@@ -479,6 +479,37 @@ export class FacebookLeadsService {
         }
       }
 
+      // 🕒 Create Timeline Event for Lead Creation
+      try {
+        console.log('🕒 Creating timeline event: Lead Created');
+        const timelineEventData = {
+          lead_id: data.id,
+          organization_id: this.organizationId,
+          agent_id: data.assigned_to || this.organizationId,
+          event_type: 'status_change',
+          event_subtype: 'status_updated',
+          title: 'Lead Created',
+          description: `Lead captured from Meta Ads`,
+          metadata: {
+            source: 'Meta Ads',
+            form_id: formId || null,
+            form_name: formName
+          },
+          event_date: new Date().toISOString(),
+          priority: 'normal',
+          is_private: false
+        };
+
+        const { error: tlError } = await supabase
+          .from('timeline_events')
+          .insert(timelineEventData);
+
+        if (tlError) console.error('❌ Failed to create timeline event:', tlError);
+        else console.log('✅ Timeline event created successfully');
+      } catch (e) {
+        console.error('❌ Exception creating timeline event:', e);
+      }
+
       console.log(`✅ Lead saved: ${data.id} - ${data.full_name} (NEW UNIQUE LEAD)`);
       return true;
     } catch (error) {

@@ -6,7 +6,7 @@ export const PRODUCTION_API_BASE_URL = 'https://crm.maxpinetechnology.com';
 
 // Optional override via Vite environment variables (e.g. VITE_API_BASE_URL)
 const ENV_API_BASE_URL = typeof import.meta !== 'undefined' && import.meta.env
-  ? import.meta.env.VITE_API_BASE_URL as string | undefined
+  ? (import.meta.env.VITE_API_URL || import.meta.env.VITE_API_BASE_URL) as string | undefined
   : undefined;
 
 function resolveApiBaseUrl(): string {
