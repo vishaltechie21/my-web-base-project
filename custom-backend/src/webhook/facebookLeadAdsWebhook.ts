@@ -16,6 +16,10 @@ interface FacebookWebhookChange {
   field: string;
   value: {
     leadgen_id: string;
+    page_id?: string;
+    ad_id?: string;
+    form_id?: string;
+    created_time?: number;
   };
 }
 
@@ -260,33 +264,72 @@ export class FacebookLeadAdsWebhook {
 
       console.log('=== FACEBOOK LEADGEN WEBHOOK RECEIVED ===');
       console.log('Timestamp:', new Date().toISOString());
-      console.log('Body:', JSON.stringify(body, null, 2));
 
-      // Verify signature using database configuration first (preferred)
-      if (signature) {
-        let appSecret = null;
+      // Extract page_id from entry or change value to find the correct config
+      let pageId: string | null = null;
+      if (body.entry && body.entry.length > 0) {
+        const firstEntry = body.entry[0];
+        if (firstEntry) {
+          pageId = firstEntry.id;
 
-        // Always try database first as requested
-        try {
-          console.log('🔍 Fetching APP_SECRET from database (meta_webhook_config)...');
-          const { data: configs } = await supabase
-            .from('meta_webhook_config')
-            .select('app_secret')
-            .limit(1);
-
-          if (configs && configs.length > 0 && configs[0]?.app_secret) {
-            appSecret = configs[0].app_secret;
-            console.log('✅ Using app secret from database for signature verification');
-          } else {
-            console.log('⚠️ No app secret found in database');
+          // Sometimes page_id is deeper in the change value
+          if (!pageId && firstEntry.changes && firstEntry.changes.length > 0) {
+            const firstChange = firstEntry.changes[0];
+            if (firstChange) {
+              pageId = firstChange.value.page_id || null;
+            }
           }
-        } catch (error) {
-          console.log('⚠️ Error fetching app secret from database:', error);
+        }
+      }
+
+      console.log('📄 Webhook for Page ID:', pageId);
+
+      let appSecret: string | null | undefined = null;
+      let organizationId: string | null | undefined = null;
+
+      // Verify signature using database configuration based on page_id
+      if (signature) {
+
+        if (pageId) {
+          try {
+            console.log(`🔍 Searching config for Page ID: ${pageId}...`);
+            const { data: config } = await supabase
+              .from('meta_webhook_config')
+              .select('app_secret, organization_id')
+              .eq('page_id', pageId)
+              .limit(1)
+              .single();
+
+            if (config?.app_secret) {
+              appSecret = config.app_secret;
+              organizationId = config.organization_id;
+              console.log('✅ Found matching config in database');
+            }
+          } catch {
+            console.log('⚠️ Could not find specific config for this Page ID, trying fallback...');
+          }
         }
 
-        // Fallback to environment variable if database failed
+        // Fallback to first available secret if page_id lookup failed
         if (!appSecret) {
-          console.log('⚠️ Database lookup failed/empty. Checking environment variables...');
+          try {
+            const { data: configs } = await supabase
+              .from('meta_webhook_config')
+              .select('app_secret, organization_id')
+              .limit(1);
+
+            if (configs && configs.length > 0 && configs[0]) {
+              appSecret = configs[0].app_secret;
+              organizationId = configs[0].organization_id;
+              console.log('⚠️ Using first available secret as fallback');
+            }
+          } catch {
+            console.log('⚠️ Error fetching fallback secret');
+          }
+        }
+
+        // Final fallback to environment variable
+        if (!appSecret) {
           appSecret = FacebookLeadAdsWebhook.APP_SECRET;
         }
 
@@ -311,24 +354,24 @@ export class FacebookLeadAdsWebhook {
       }
 
       // Process lead event
-      if (body.object === 'page') {
-        console.log('📄 Processing Facebook page object');
-        body.entry.forEach((entry: FacebookWebhookEntry, entryIndex: number) => {
-          console.log(`📝 Processing entry ${entryIndex}:`, entry.id);
-          entry.changes.forEach((change: FacebookWebhookChange, changeIndex: number) => {
-            console.log(`🔄 Processing change ${changeIndex}:`, change.field);
-            if (change.field === 'leadgen') {
-              const leadgenId = change.value.leadgen_id;
-              console.log(`🎯 NEW FACEBOOK LEAD DETECTED: ${leadgenId}`);
+      if (body.object === 'page' && body.entry) {
+        body.entry.forEach((entry: FacebookWebhookEntry) => {
+          if (entry.changes) {
+            entry.changes.forEach((change: FacebookWebhookChange) => {
+              if (change.field === 'leadgen') {
+                const leadgenId = change.value.leadgen_id;
+                const currentChangePageId = change.value.page_id || entry.id;
+                console.log(`🎯 NEW FACEBOOK LEAD: ${leadgenId} (Page: ${currentChangePageId})`);
 
-              // Process the lead asynchronously
-              // Note: For webhook processing, we'll use environment variables as fallback
-              // In production, webhooks should be configured per organization
-              FacebookLeadAdsWebhook.fetchAndProcessLead(leadgenId, 'webhook-fallback').catch(err => {
-                console.error(`❌ Error processing lead ${leadgenId}:`, err);
-              });
-            }
-          });
+                // Try to find organization_id for this lead
+                // We'll pass it to fetchAndProcessLead to ensure it saves to the right org
+                const finalOrgId = organizationId || 'webhook-fallback';
+                FacebookLeadAdsWebhook.fetchAndProcessLead(leadgenId, finalOrgId).catch(err => {
+                  console.error(`❌ Error processing lead ${leadgenId} for org ${finalOrgId}:`, err);
+                });
+              }
+            });
+          }
         });
       }
 
