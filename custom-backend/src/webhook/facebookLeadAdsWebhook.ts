@@ -39,6 +39,7 @@ interface FacebookLeadData {
   form_id?: string;
   created_time: string;
   field_data: FacebookLeadField[];
+  platform?: string;
 }
 
 interface RequestWithRawBody extends Request {
@@ -533,7 +534,7 @@ export class FacebookLeadAdsWebhook {
     }
 
     try {
-      const response = await fetch(`https://graph.facebook.com/v18.0/${leadgenId}?access_token=${config.page_token}`);
+      const response = await fetch(`https://graph.facebook.com/v18.0/${leadgenId}?fields=created_time,id,ad_id,form_id,field_data,platform&access_token=${config.page_token}`);
       const leadData = await response.json();
 
       console.log('📊 Facebook Graph API Response:', JSON.stringify(leadData, null, 2));
@@ -726,7 +727,7 @@ export class FacebookLeadAdsWebhook {
         const timelineEventData = {
           lead_id: insertedLead.id,
           organization_id: insertedLead.organization_id || organizationId,
-          agent_id: insertedLead.assigned_to,
+          agent_id: insertedLead.assigned_to || insertedLead.organization_id || organizationId,
           event_type: 'status_change',
           event_subtype: 'status_updated',
           title: 'Lead Created',
@@ -813,7 +814,7 @@ export class FacebookLeadAdsWebhook {
 
         try {
           // Try to fetch lead with this configuration
-          const response = await fetch(`https://graph.facebook.com/v18.0/${leadgenId}?access_token=${config.page_token}`);
+          const response = await fetch(`https://graph.facebook.com/v18.0/${leadgenId}?fields=created_time,id,ad_id,form_id,field_data,platform&access_token=${config.page_token}`);
           const leadData = await response.json();
 
           if (leadData.error) {
@@ -1023,7 +1024,7 @@ export class FacebookLeadAdsWebhook {
     }
 
     try {
-      const response = await fetch(`https://graph.facebook.com/v18.0/${leadgenId}?access_token=${config.page_token}`);
+      const response = await fetch(`https://graph.facebook.com/v18.0/${leadgenId}?fields=created_time,id,ad_id,form_id,field_data,platform&access_token=${config.page_token}`);
       const leadData = await response.json();
 
       console.log('📊 Facebook Graph API Response:', JSON.stringify(leadData, null, 2));
@@ -1216,7 +1217,7 @@ export class FacebookLeadAdsWebhook {
         const timelineEventData = {
           lead_id: insertedLead.id,
           organization_id: insertedLead.organization_id,
-          agent_id: insertedLead.assigned_to,
+          agent_id: insertedLead.assigned_to || insertedLead.organization_id || organizationId,
           event_type: 'status_change',
           event_subtype: 'status_updated',
           title: 'Lead Created',
@@ -1404,7 +1405,7 @@ export class FacebookLeadAdsWebhook {
       ad_platform: 'meta_ads',
       ad_campaign_id: leadData.ad_id || null,
       ad_lead_id: leadData.id, // Store Facebook lead ID
-      ad_network: 'Facebook',
+      ad_network: (leadData.platform === 'ig' || leadData.platform === 'instagram') ? 'Instagram' : 'Facebook',
       ad_device: null,
       ad_click_id: leadData.id, // Use Facebook lead ID as click ID
 
@@ -1457,7 +1458,7 @@ export class FacebookLeadAdsWebhook {
     console.log(`📋 Fetching leads from: https://graph.facebook.com/v23.0/${formId}/leads`);
 
     try {
-      const response = await fetch(`https://graph.facebook.com/v23.0/${formId}/leads?access_token=${config.page_token}`);
+      const response = await fetch(`https://graph.facebook.com/v23.0/${formId}/leads?fields=created_time,id,ad_id,form_id,field_data,platform&access_token=${config.page_token}`);
       const data = await response.json();
 
       console.log('📋 Found', data.data?.length || 0, 'Facebook leads in form');
@@ -1618,6 +1619,36 @@ export class FacebookLeadAdsWebhook {
             console.log('✅ Facebook lead saved to CRM leads table:', insertedLead.id);
             newLeadsCount++;
 
+            // 🕒 Create Timeline Event for Lead Creation
+            try {
+              console.log('🕒 Creating timeline event: Lead Created (Manual Sync)');
+              const timelineEventData = {
+                lead_id: insertedLead.id,
+                organization_id: insertedLead.organization_id || organizationId,
+                agent_id: insertedLead.assigned_to || insertedLead.organization_id || organizationId,
+                event_type: 'status_change',
+                event_subtype: 'status_updated',
+                title: 'Lead Created',
+                description: `Lead captured from Meta Ads (Manual Sync)`,
+                metadata: {
+                  source: 'Meta Ads Manual Sync',
+                  form_id: formId
+                },
+                event_date: new Date().toISOString(),
+                priority: 'normal',
+                is_private: false
+              };
+
+              const { error: tlError } = await supabase
+                .from('timeline_events')
+                .insert(timelineEventData);
+
+              if (tlError) console.error('❌ Failed to create timeline event:', tlError);
+              else console.log('✅ Timeline event created successfully');
+            } catch (e) {
+              console.error('❌ Exception creating timeline event:', e);
+            }
+
             // Send notification for new lead creation
             const leadName = insertedLead.full_name || `${insertedLead.first_name || ''} ${insertedLead.last_name || ''}`.trim() || 'Unknown Lead';
 
@@ -1715,7 +1746,7 @@ export class FacebookLeadAdsWebhook {
           console.log(`   Fetching leads from: https://graph.facebook.com/v23.0/${form.formId}/leads`);
 
           const response = await fetch(
-            `https://graph.facebook.com/v23.0/${form.formId}/leads?access_token=${config.page_token}`
+            `https://graph.facebook.com/v23.0/${form.formId}/leads?fields=created_time,id,ad_id,form_id,field_data,platform&access_token=${config.page_token}`
           );
           const data = await response.json();
 
