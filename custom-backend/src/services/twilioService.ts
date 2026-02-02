@@ -1,5 +1,4 @@
-import dotenv from "dotenv";
-dotenv.config();
+
 import axios from 'axios';
 
 type TwilioResponseData = Record<string, string | number | boolean | null | object | undefined>;

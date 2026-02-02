@@ -221,17 +221,31 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
     }
   }
 
+  const formatStatus = (status: unknown): string => {
+    const s = String(status)
+    const map: Record<string, string> = {
+      available: 'Available',
+      sold: 'Sold',
+      hold: 'Hold',
+      strong_hold: 'Strong Hold',
+      registry: 'Registry',
+      resell: 'Resell'
+    }
+    return map[s] || s
+  }
+
   const renderEventMetadata = (event: UnitTimelineEventWithCreator) => {
     if (!event.metadata || typeof event.metadata !== 'object') return null
 
     const metadata = event.metadata as Record<string, unknown>
     const items: Array<{ label: string; value: string }> = []
+    const isRegistry = metadata.new_status === 'registry' || !!metadata.registry_date
 
     // Status change
     if (metadata.previous_status && metadata.new_status) {
       items.push({
         label: 'Status Change',
-        value: `${String(metadata.previous_status)} → ${String(metadata.new_status)}`
+        value: `${formatStatus(metadata.previous_status)} → ${formatStatus(metadata.new_status)}`
       })
     }
 
@@ -281,16 +295,30 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
     }
 
     // Sold information
+    if (metadata.previous_sold_to) {
+      items.push({
+        label: 'Previously Sold To',
+        value: String(metadata.previous_sold_to)
+      })
+    }
+
+    if (metadata.previous_sold_by) {
+      items.push({
+        label: 'Previously Sold By',
+        value: String(metadata.previous_sold_by)
+      })
+    }
+
     if (metadata.sold_to) {
       items.push({
-        label: 'Sold To',
+        label: isRegistry ? 'Sold To' : 'Sold To',
         value: String(metadata.sold_to)
       })
     }
 
     if (metadata.sold_by) {
       items.push({
-        label: 'Sold By',
+        label: isRegistry ? 'Previously Sold By' : 'Sold By',
         value: String(metadata.sold_by)
       })
     }
@@ -299,6 +327,20 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
       items.push({
         label: 'Reason',
         value: String(metadata.reason)
+      })
+    }
+
+    if (metadata.expected_registry_date) {
+      items.push({
+        label: 'Expected Registry Date',
+        value: new Date(String(metadata.expected_registry_date)).toLocaleDateString()
+      })
+    }
+
+    if (metadata.registry_date) {
+      items.push({
+        label: 'Registry Date',
+        value: new Date(String(metadata.registry_date)).toLocaleDateString()
       })
     }
 

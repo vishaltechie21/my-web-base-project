@@ -102,12 +102,15 @@ export default function DealClosedWonModal({
   const [isSoldByValid, setIsSoldByValid] = useState(true)
   const [showOtpModal, setShowOtpModal] = useState(false)
   const [isOtpVerifying, setIsOtpVerifying] = useState(false)
+  const [expectedRegistryDate, setExpectedRegistryDate] = useState('')
+  const [expectedRegistryDateError, setExpectedRegistryDateError] = useState<string | null>(null)
   const [initialValues, setInitialValues] = useState<{
     amount: string
     soldTo: string
     soldBy: string
     unitIds: Set<string>
     unitSoldPrices: Map<string, string> // Map<unitId, price>
+    expectedRegistryDate: string
   } | null>(null)
   const isUserInOrg = useCallback(
     (input: string) => {
@@ -475,6 +478,8 @@ export default function DealClosedWonModal({
       setUnitSoldPrices(new Map())
       setUnitSoldPriceErrors(new Map())
       setQuotationPrices(new Map())
+      setExpectedRegistryDate('')
+      setExpectedRegistryDateError(null)
       setInitialValues(null)
     }
   }, [isOpen, currentDealValue, hasInventoryFeature, defaultUserName, loadDealDetails])
@@ -494,11 +499,12 @@ export default function DealClosedWonModal({
           soldTo: soldTo,
           soldBy: soldBy,
           unitIds: new Set(selectedSoldUnitIds),
-          unitSoldPrices: new Map(unitSoldPrices) // Store initial unit sold prices
+          unitSoldPrices: new Map(unitSoldPrices), // Store initial unit sold prices
+          expectedRegistryDate: expectedRegistryDate
         })
       }
     }
-  }, [isOpen, isLoadingDetails, hasInventoryFeature, plotIds.length, currentDealValue, soldTo, soldBy, selectedSoldUnitIds, unitSoldPrices, initialValues])
+  }, [isOpen, isLoadingDetails, hasInventoryFeature, plotIds.length, currentDealValue, soldTo, soldBy, selectedSoldUnitIds, unitSoldPrices, initialValues, expectedRegistryDate])
 
   useEffect(() => {
     setIsSoldByValid(isUserInOrg(soldBy))
@@ -511,6 +517,7 @@ export default function DealClosedWonModal({
     const amountChanged = amount !== initialValues.amount
     const soldToChanged = soldTo.trim() !== initialValues.soldTo.trim()
     const soldByChanged = soldBy.trim() !== initialValues.soldBy.trim()
+    const expectedRegistryDateChanged = expectedRegistryDate !== initialValues.expectedRegistryDate
 
     const unitIdsChanged =
       selectedSoldUnitIds.size !== initialValues.unitIds.size ||
@@ -573,8 +580,8 @@ export default function DealClosedWonModal({
       }
     }
 
-    return amountChanged || soldToChanged || soldByChanged || unitIdsChanged || unitSoldPricesChanged
-  }, [initialValues, amount, soldTo, soldBy, selectedSoldUnitIds, unitSoldPrices])
+    return amountChanged || soldToChanged || soldByChanged || unitIdsChanged || unitSoldPricesChanged || expectedRegistryDateChanged
+  }, [initialValues, amount, soldTo, soldBy, selectedSoldUnitIds, unitSoldPrices, expectedRegistryDate])
 
   const handleVerifyOtp = async (otpCode: string) => {
     setIsOtpVerifying(true)
@@ -764,6 +771,17 @@ export default function DealClosedWonModal({
       return false
     }
 
+    if (hasInventoryFeature && !expectedRegistryDate) {
+      setExpectedRegistryDateError('Expected Registry Date is required')
+      Swal.fire({
+        title: 'Registry Date Required',
+        text: 'Please select an expected registry date.',
+        icon: 'warning',
+        didOpen: bringSwalToFront
+      })
+      return false
+    }
+
     return true
   }
 
@@ -882,7 +900,8 @@ export default function DealClosedWonModal({
             sold_to: soldTo.trim(),
             sold_by: soldBy.trim(),
             created_by: userId,
-            total_amount: Number(amount)
+            total_amount: Number(amount),
+            expected_registry_date: expectedRegistryDate || null
           }, profile)
 
           // Update amount to match calculated total from sale
@@ -962,6 +981,7 @@ export default function DealClosedWonModal({
                 hold_by: null,
                 hold_valid_till: null,
                 price: Number(amount),
+                expected_registry_date: expectedRegistryDate || null,
                 exclude_lead_id: leadId
               },
               profile
@@ -1092,7 +1112,8 @@ export default function DealClosedWonModal({
                 }))
                 : undefined,
             sold_to: hasInventoryFeature ? soldTo.trim() : undefined,
-            sold_by: hasInventoryFeature ? soldBy.trim() : undefined
+            sold_by: hasInventoryFeature ? soldBy.trim() : undefined,
+            expected_registry_date: hasInventoryFeature ? expectedRegistryDate : undefined
           },
           priority: 'normal',
           is_private: false
@@ -1129,7 +1150,8 @@ export default function DealClosedWonModal({
                   }).join(', ')}`
                   : null,
                 hasInventoryFeature ? `Sold To: ${soldTo.trim()}` : null,
-                hasInventoryFeature ? `Sold By: ${soldBy.trim()}` : null
+                hasInventoryFeature ? `Sold By: ${soldBy.trim()}` : null,
+                hasInventoryFeature && expectedRegistryDate ? `Expected Registry Date: ${new Date(expectedRegistryDate).toLocaleDateString()}` : null
               ]
                 .filter(Boolean)
                 .join('\n'),
@@ -1437,6 +1459,25 @@ export default function DealClosedWonModal({
                   helperText="Defaults to the team member who placed the unit on hold. Update if the closing agent changed."
                 />
               </div>
+
+              {/* Expected Registry Date */}
+              <div>
+                <label className="block text-sm font-medium text-neutral-700 mb-2">Expected Registry Date <span className="text-error">*</span></label>
+                <input
+                  type="date"
+                  value={expectedRegistryDate}
+                  onChange={(e) => {
+                    setExpectedRegistryDate(e.target.value)
+                    if (e.target.value) setExpectedRegistryDateError(null)
+                  }}
+                  required
+                  className={`w-full px-4 py-2 border-2 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${expectedRegistryDateError ? 'border-error' : 'border-primary'}`}
+                />
+                {expectedRegistryDateError && (
+                  <p className="mt-1 text-xs text-error">{expectedRegistryDateError}</p>
+                )}
+                <p className="mt-1 text-xs text-neutral-500">The date when this unit is expected to be registered.</p>
+              </div>
             </>
           )}
 
@@ -1503,7 +1544,7 @@ export default function DealClosedWonModal({
               isSaving ||
               !amount ||
               !hasValuesChanged ||
-              (hasInventoryFeature && (!plotIds.length || !soldTo.trim() || !soldBy.trim()))
+              (hasInventoryFeature && (!plotIds.length || !soldTo.trim() || !soldBy.trim() || !expectedRegistryDate))
             }
             className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
           >

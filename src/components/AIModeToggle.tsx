@@ -22,7 +22,7 @@ export default function AIModeToggle({ className = '' }: AIModeToggleProps) {
           ? 'bg-info text-white hover:bg-info-dark hover:shadow-xl hover:scale-105'
           : 'bg-neutral-200 text-neutral-700 hover:bg-neutral-300 hover:scale-105'
       } ${className}`}
-      title={aiModeEnabled ? 'AI Mode: ON - Calls will use AI agent (Deeksha)' : 'AI Mode: OFF - Calls will use regular calling'}
+      title={aiModeEnabled ? 'AI Mode: ON - Calls will use AI agent (Shalini)' : 'AI Mode: OFF - Calls will use regular calling'}
     >
       <i className={`fas ${aiModeEnabled ? 'fa-robot' : 'fa-phone-slash'} text-lg`}></i>
     </button>

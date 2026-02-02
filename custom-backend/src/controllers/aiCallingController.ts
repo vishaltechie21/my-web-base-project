@@ -7,51 +7,19 @@ export const aiCallingController = {
    */
   initiateCall: async (req: Request, res: Response) => {
     try {
-      // #region agent log
-      fetch('http://127.0.0.1:7245/ingest/5a952894-6276-4043-87c0-a79087b1940d',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'aiCallingController.ts:8',message:'Controller entry - raw request body',data:{bodyType:typeof req.body,bodyKeys:req.body?Object.keys(req.body):'null',bodyStringified:JSON.stringify(req.body).substring(0,200)},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'A'})}).catch(()=>{});
-      // #endregion
-      
       const { organizationToken, leadId, phoneNumber, agentId, leadName, leadData } = req.body;
 
-      // #region agent log
-      fetch('http://127.0.0.1:7245/ingest/5a952894-6276-4043-87c0-a79087b1940d',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'aiCallingController.ts:12',message:'After destructuring - field values',data:{hasOrgToken:!!organizationToken,orgTokenType:typeof organizationToken,hasPhone:!!phoneNumber,phoneType:typeof phoneNumber,phoneValue:phoneNumber?phoneNumber.substring(0,5)+'***':'null/undefined',hasAgentId:!!agentId,hasLeadId:!!leadId},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'B'})}).catch(()=>{});
-      // #endregion
-
-      // Log received data for debugging
-      console.log('📞 [AICallingController] Received request:', {
-        hasOrganizationToken: !!organizationToken,
-        hasPhoneNumber: !!phoneNumber,
-        hasAgentId: !!agentId,
-        phoneNumber: phoneNumber ? phoneNumber.substring(0, 3) + '***' : 'missing',
-        agentId: agentId || 'missing',
-        leadId: leadId || 'none'
-      });
-
-      // #region agent log
-      fetch('http://127.0.0.1:7245/ingest/5a952894-6276-4043-87c0-a79087b1940d',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'aiCallingController.ts:22',message:'Before validation check',data:{orgTokenCheck:!organizationToken?'MISSING':'PRESENT',phoneCheck:!phoneNumber?'MISSING':'PRESENT',orgTokenValue:organizationToken?'***':'null/undefined',phoneValue:phoneNumber?'***':'null/undefined'},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'C'})}).catch(()=>{});
-      // #endregion
-      
       if (!organizationToken || !phoneNumber) {
         const missing = [];
         if (!organizationToken) missing.push('organizationToken');
         if (!phoneNumber) missing.push('phoneNumber');
-        
-        // #region agent log
-        fetch('http://127.0.0.1:7245/ingest/5a952894-6276-4043-87c0-a79087b1940d',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'aiCallingController.ts:28',message:'Validation failed - returning 400',data:{missingFields:missing,errorMessage:`Missing required fields: ${missing.join(', ')}`},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'D'})}).catch(()=>{});
-        // #endregion
-        
         return res.status(400).json({
           success: false,
           error: `Missing required fields: ${missing.join(', ')}`
         });
       }
 
-      // AI calling always uses "Deeksha" - agentId is optional
-      const finalAgentId = agentId || 'deeksha-ai-agent';
-
-      // #region agent log
-      fetch('http://127.0.0.1:7245/ingest/5a952894-6276-4043-87c0-a79087b1940d',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'aiCallingController.ts:36',message:'Before service call',data:{finalAgentId,paramsToService:{hasOrgToken:!!organizationToken,hasPhone:!!phoneNumber,hasLeadId:!!leadId}},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'E'})}).catch(()=>{});
-      // #endregion
+      const finalAgentId = agentId || 'Shalini-ai-agent';
 
       const result = await aiCallingService.initiateCall({
         organizationToken,
@@ -61,10 +29,6 @@ export const aiCallingController = {
         leadName,
         leadData
       });
-
-      // #region agent log
-      fetch('http://127.0.0.1:7245/ingest/5a952894-6276-4043-87c0-a79087b1940d',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({location:'aiCallingController.ts:45',message:'Service call result',data:{success:result.success,hasCallSid:!!result.callSid,message:result.message,error:result.error},timestamp:Date.now(),sessionId:'debug-session',runId:'run1',hypothesisId:'E'})}).catch(()=>{});
-      // #endregion
 
       return res.json(result);
     } catch (error: unknown) {
@@ -133,6 +97,12 @@ export const aiCallingController = {
    * Handle speech gathering (Twilio webhook)
    */
   handleGather: async (req: Request, res: Response) => {
+    // Debug: log raw request so we see what Twilio sends and if body was parsed
+    const contentType = req.headers['content-type'] ?? 'missing';
+    const bodyKeys = req.body && typeof req.body === 'object' ? Object.keys(req.body).sort().join(', ') : 'none';
+    const speechLen = req.body?.SpeechResult != null ? String(req.body.SpeechResult).length : -1;
+    const unstableLen = req.body?.UnstableSpeechResult != null ? String(req.body.UnstableSpeechResult).length : -1;
+    console.log('📞 [AI Gather] INCOMING: Content-Type=', contentType, '| body keys=', bodyKeys, '| SpeechResult length=', speechLen, '| UnstableSpeechResult length=', unstableLen);
     try {
       const twiml = await aiCallingService.handleGather(req.body);
       res.type('text/xml');

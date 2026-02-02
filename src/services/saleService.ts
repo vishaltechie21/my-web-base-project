@@ -88,6 +88,7 @@ export class SaleService {
           sold_to: input.sold_to || null,
           sold_by: input.sold_by || null,
           notes: input.notes || null,
+          expected_registry_date: input.expected_registry_date || null,
           created_by: input.created_by,
           updated_at: new Date().toISOString()
         })
@@ -146,6 +147,7 @@ export class SaleService {
                 sold_by: input.sold_by || undefined,
                 hold_by: null,
                 hold_valid_till: null,
+                expected_registry_date: input.expected_registry_date || undefined,
                 exclude_lead_id: input.lead_id
               },
               profile
@@ -326,6 +328,7 @@ export class SaleService {
           sold_to: input.sold_to !== undefined ? input.sold_to : existing.sold_to,
           sold_by: input.sold_by !== undefined ? input.sold_by : existing.sold_by,
           notes: input.notes !== undefined ? input.notes : existing.notes,
+          expected_registry_date: input.expected_registry_date !== undefined ? input.expected_registry_date : existing.expected_registry_date,
           updated_at: new Date().toISOString()
         })
         .eq('id', id)

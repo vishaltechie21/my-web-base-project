@@ -18,8 +18,7 @@ export class EmailService {
     this.apiKey = getEnvVar('SENDGRID_API_KEY');
 
     if (this.apiKey) {
-      // @ts-expect-error - Handle potential default export vs named export issues in different environments
-      const mailService = ((sgMail as Record<string, unknown>).default || sgMail) as { setApiKey: (key: string) => void };
+      const mailService = ((sgMail as unknown as Record<string, unknown>).default || sgMail) as { setApiKey: (key: string) => void };
       mailService.setApiKey(this.apiKey);
     }
   }
@@ -39,8 +38,7 @@ export class EmailService {
       throw new Error('Email service not configured. Please set SENDGRID_API_KEY and EMAIL_FROM environment variables.');
     }
 
-    // @ts-expect-error - Handle potential default export vs named export issues in different environments
-    const mailService = ((sgMail as Record<string, unknown>).default || sgMail) as { setApiKey: (key: string) => void; send: (msg: Record<string, unknown>) => Promise<Array<Record<string, unknown>>> };
+    const mailService = ((sgMail as unknown as Record<string, unknown>).default || sgMail) as { setApiKey: (key: string) => void; send: (msg: Record<string, unknown>) => Promise<Array<Record<string, unknown>>> };
     mailService.setApiKey(this.apiKey);
 
     const msg = {

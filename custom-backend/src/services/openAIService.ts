@@ -227,7 +227,7 @@ export const openAIService = {
       // Create final summary
       const conversationText = conversation
         .filter(msg => msg.role !== 'system')
-        .map(msg => `${msg.role === 'user' ? 'Lead' : 'Deeksha'}: ${msg.content}`)
+        .map(msg => `${msg.role === 'user' ? 'Lead' : 'Shalini'}: ${msg.content}`)
         .join('\n');
 
       if (openai) {
@@ -236,7 +236,7 @@ export const openAIService = {
           messages: [
             {
               role: 'system',
-              content: 'Summarize this phone conversation between Deeksha (AI agent) and a lead. Include key requirements, budget, preferences, and any important details. Keep it concise.'
+              content: 'Summarize this phone conversation between Shalini (AI agent) and a lead. Include key requirements, budget, preferences, and any important details. Keep it concise.'
             },
             {
               role: 'user',

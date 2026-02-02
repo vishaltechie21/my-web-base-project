@@ -1,37 +1,4 @@
-import dotenv from "dotenv";
-import { existsSync } from "fs";
-import { resolve } from "path";
-import { fileURLToPath } from "url";
-import { dirname } from "path";
-
-// Try to load .env file from project root (for local development)
-// In Docker, environment variables are loaded via docker-compose env_file
-// Supports both dev mode (server.ts) and production mode (dist/server.js)
-const __filename = fileURLToPath(import.meta.url);
-const __dirname = dirname(__filename);
-
-// Try multiple possible paths for .env file
-const possiblePaths = [
-  resolve(__dirname, '../../.env'),  // Production: custom-backend/dist/ -> root
-  resolve(__dirname, '../.env'),     // Dev: custom-backend/ -> root
-  resolve(process.cwd(), '.env'),     // Fallback: current working directory
-];
-
-let envPath: string | null = null;
-for (const path of possiblePaths) {
-  if (existsSync(path)) {
-    envPath = path;
-    break;
-  }
-}
-
-if (envPath) {
-  dotenv.config({ path: envPath });
-} else {
-  // In Docker/production, env vars are already set via environment
-  // dotenv.config() will use process.env values if file doesn't exist
-  dotenv.config();
-}
+import './src/config/env.js';
 
 // Temporary check for CallerDesk environment variables
 console.log("🔍 CallerDesk Environment Variables Check:");
@@ -108,7 +75,12 @@ const io = new SocketIOServer(server, {
 app.use(cors());
 
 // JSON body parser - MUST be before routes
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({
+  limit: '10mb',
+  verify: (req, _res, buf) => {
+    (req as { rawBody?: Buffer }).rawBody = buf;
+  }
+}));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Debug middleware for CallerDesk webhook (only log for specific route)
@@ -328,9 +300,9 @@ app.use('/api/housing', housingRoutes);
 app.use('/api/otp', otpRoutes);
 app.use('/api/feedback', feedbackRoutes);
 // Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts
-console.log('🔧 [DEBUG] Registering AI calling routes at /api/ai-calling');
 app.use('/api/ai-calling', aiCallingRoutes);
-console.log('🔧 [DEBUG] AI calling routes registered');
+const aiCallingBaseUrl = process.env.BASE_URL || process.env.AI_CALLING_BASE_URL || process.env.VITE_APP_URL || '(not set)';
+console.log('📞 AI calling: webhooks use', aiCallingBaseUrl, '- Twilio must reach this same server; for local dev use a tunnel (e.g. ngrok) and set AI_CALLING_BASE_URL to it.');
 app.use('/', tataTeleRoutes);
 app.use('/', callerdeskRoutes);
 app.use('/', payrollRoutes);

@@ -2,7 +2,6 @@ import axios from 'axios';
 import { parseStringPromise } from 'xml2js';
 import { supabase } from '../config/database.js';
 
-
 export interface BiometricDevice {
     id: string;
     device_name: string;

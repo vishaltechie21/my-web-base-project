@@ -12,19 +12,8 @@ router.get('/test', (req, res) => {
 // Initiate AI call
 router.post('/initiate', async (req, res, next) => {
   try {
-    console.log('🔍 [DEBUG aiCalling.ts] Route handler entry - /initiate:', {
-      method: req.method,
-      path: req.path,
-      url: req.url,
-      hasBody: !!req.body,
-      bodyType: typeof req.body,
-      bodyKeys: req.body ? Object.keys(req.body) : 'null',
-      contentType: req.headers['content-type'],
-      rawBody: JSON.stringify(req.body).substring(0, 200)
-    });
     await aiCallingController.initiateCall(req, res);
   } catch (error) {
-    console.error('❌ [DEBUG aiCalling.ts] Error in route handler:', error);
     next(error);
   }
 });

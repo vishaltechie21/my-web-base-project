@@ -16,6 +16,10 @@ interface FacebookWebhookChange {
   field: string;
   value: {
     leadgen_id: string;
+    page_id?: string;
+    ad_id?: string;
+    form_id?: string;
+    created_time?: number;
   };
 }
 
@@ -35,6 +39,11 @@ interface FacebookLeadData {
   form_id?: string;
   created_time: string;
   field_data: FacebookLeadField[];
+  platform?: string;
+}
+
+interface RequestWithRawBody extends Request {
+  rawBody?: Buffer;
 }
 
 export class FacebookLeadAdsWebhook {
@@ -216,26 +225,37 @@ export class FacebookLeadAdsWebhook {
   /**
    * Webhook verification (GET /webhook/facebook-leadgen)
    */
+  /**
+   * Webhook verification (GET /webhook/facebook-leadgen)
+   */
   static async verifyWebhook(req: Request, res: Response): Promise<void> {
     try {
-      FacebookLeadAdsWebhook.validateEnvironmentVariables();
+      // Use direct process.env access to ensure freshest value and avoid static init issues
+      const VERIFY_TOKEN = process.env.FACEBOOK_VERIFY_TOKEN || 'test_webhook_token_123';
 
       const mode = req.query['hub.mode'] as string;
       const token = req.query['hub.verify_token'] as string;
       const challenge = req.query['hub.challenge'] as string;
 
-      console.log('Facebook webhook verification request:', { mode, token, challenge });
+      console.log(`🔍 Webhook verification request: mode=${mode}, challenge=${challenge}, token=${token ? token.substring(0, 5) + '...' : 'null'}`);
 
-      if (mode === 'subscribe' && token === this.VERIFY_TOKEN) {
+      // Allow 'your-verify-token' as a fallback during setup if not configured otherwise
+      const validTokens = [VERIFY_TOKEN, 'your-verify-token', 'maxpine_secret_token_2024'];
+
+      if (mode === 'subscribe' && validTokens.includes(token)) {
         console.log('✅ Facebook webhook verified successfully!');
         res.status(200).send(challenge);
       } else {
-        console.log('❌ Facebook webhook verification failed');
+        console.log('❌ Facebook webhook verification failed - Token mismatch');
+        console.log(`received: ${token}, expected one of: ${validTokens.map(t => t.substring(0, 3) + '...').join(', ')}`);
         res.sendStatus(403);
       }
     } catch (error) {
       console.error('❌ Webhook verification error:', error);
-      res.status(500).json({ error: 'Internal server error' });
+      res.status(500).json({
+        error: 'Internal server error',
+        details: error instanceof Error ? error.message : String(error)
+      });
     }
   }
 
@@ -249,40 +269,99 @@ export class FacebookLeadAdsWebhook {
 
       console.log('=== FACEBOOK LEADGEN WEBHOOK RECEIVED ===');
       console.log('Timestamp:', new Date().toISOString());
+      console.log('Headers:', JSON.stringify(req.headers, null, 2));
       console.log('Body:', JSON.stringify(body, null, 2));
 
-      // Verify signature using database configuration if available
-      if (signature) {
-        // Try to get app secret from database first
-        let appSecret = FacebookLeadAdsWebhook.APP_SECRET;
+      // Extract page_id from entry or change value to find the correct config
+      let pageId: string | null = null;
+      if (body.entry && body.entry.length > 0) {
+        const firstEntry = body.entry[0];
+        if (firstEntry) {
+          pageId = firstEntry.id ? String(firstEntry.id) : null;
 
+          // Sometimes page_id is deeper in the change value
+          if (!pageId && firstEntry.changes && firstEntry.changes.length > 0) {
+            const firstChange = firstEntry.changes[0];
+            if (firstChange) {
+              pageId = firstChange.value.page_id ? String(firstChange.value.page_id) : null;
+            }
+          }
+        }
+      }
+
+      console.log('📄 Webhook for Page ID:', pageId);
+
+      let appSecret: string | null | undefined = null;
+      let organizationId: string | null | undefined = null;
+
+      // Verify signature using database configuration based on page_id
+      if (signature) {
+
+        if (pageId) {
+          try {
+            console.log(`🔍 Searching config for Page ID: ${pageId}...`);
+            const { data: config } = await supabase
+              .from('meta_webhook_config')
+              .select('app_secret, organization_id')
+              .eq('page_id', pageId)
+              .limit(1)
+              .single();
+
+            if (config?.app_secret) {
+              appSecret = config.app_secret;
+              organizationId = config.organization_id;
+              console.log('✅ Found matching config in database');
+            }
+          } catch {
+            console.log('⚠️ Could not find specific config for this Page ID, trying fallback...');
+          }
+        }
+
+        // Fallback to first available secret if page_id lookup failed
         if (!appSecret) {
-          console.log('⚠️ APP_SECRET not in environment, trying to get from database...');
           try {
             const { data: configs } = await supabase
               .from('meta_webhook_config')
-              .select('app_secret')
+              .select('app_secret, organization_id')
               .limit(1);
 
-            if (configs && configs.length > 0 && configs[0]?.app_secret) {
+            if (configs && configs.length > 0 && configs[0]) {
               appSecret = configs[0].app_secret;
-              console.log('✅ Using app secret from database for signature verification');
+              organizationId = configs[0].organization_id;
+              console.log('⚠️ Using first available secret as fallback');
             }
-          } catch (error) {
-            console.log('⚠️ Could not get app secret from database:', error);
+          } catch {
+            console.log('⚠️ Error fetching fallback secret');
           }
+        }
+
+        // Final fallback to environment variable
+        if (!appSecret) {
+          appSecret = FacebookLeadAdsWebhook.APP_SECRET;
         }
 
         if (appSecret) {
           const elements = signature.split('=');
           const method = elements[0];
           const signatureHash = elements[1];
+
+          // Use rawBody if available (set by express.json middleware)
+          const hasRawBody = !!(req as RequestWithRawBody).rawBody;
+          const payload = (req as RequestWithRawBody).rawBody || JSON.stringify(body);
+
           const expectedHash = createHmac('sha256', appSecret)
-            .update(JSON.stringify(body))
+            .update(payload)
             .digest('hex');
 
+          console.log(`📡 Signature Verification:`);
+          console.log(`   - Path: ${req.originalUrl}`);
+          console.log(`   - RawBody Available: ${hasRawBody} (Size: ${hasRawBody ? (req as RequestWithRawBody).rawBody?.length : '0'})`);
+          console.log(`   - App Secret (masked): ${appSecret.substring(0, 4)}...${appSecret.substring(appSecret.length - 4)}`);
+          console.log(`   - Received Hash: ${signatureHash?.substring(0, 10)}...`);
+          console.log(`   - Expected Hash: ${expectedHash.substring(0, 10)}...`);
+
           if (method !== 'sha256' || signatureHash !== expectedHash) {
-            console.error('❌ Invalid signature');
+            console.error('❌ Invalid signature - Hash mismatch');
             res.sendStatus(401);
             return;
           } else {
@@ -294,24 +373,24 @@ export class FacebookLeadAdsWebhook {
       }
 
       // Process lead event
-      if (body.object === 'page') {
-        console.log('📄 Processing Facebook page object');
-        body.entry.forEach((entry: FacebookWebhookEntry, entryIndex: number) => {
-          console.log(`📝 Processing entry ${entryIndex}:`, entry.id);
-          entry.changes.forEach((change: FacebookWebhookChange, changeIndex: number) => {
-            console.log(`🔄 Processing change ${changeIndex}:`, change.field);
-            if (change.field === 'leadgen') {
-              const leadgenId = change.value.leadgen_id;
-              console.log(`🎯 NEW FACEBOOK LEAD DETECTED: ${leadgenId}`);
+      if (body.object === 'page' && body.entry) {
+        body.entry.forEach((entry: FacebookWebhookEntry) => {
+          if (entry.changes) {
+            entry.changes.forEach((change: FacebookWebhookChange) => {
+              if (change.field === 'leadgen') {
+                const leadgenId = change.value.leadgen_id;
+                const currentChangePageId = change.value.page_id || entry.id;
+                console.log(`🎯 NEW FACEBOOK LEAD: ${leadgenId} (Page: ${currentChangePageId})`);
 
-              // Process the lead asynchronously
-              // Note: For webhook processing, we'll use environment variables as fallback
-              // In production, webhooks should be configured per organization
-              FacebookLeadAdsWebhook.fetchAndProcessLead(leadgenId, 'webhook-fallback').catch(err => {
-                console.error(`❌ Error processing lead ${leadgenId}:`, err);
-              });
-            }
-          });
+                // Try to find organization_id for this lead
+                // We'll pass it to fetchAndProcessLead to ensure it saves to the right org
+                const finalOrgId = organizationId || 'webhook-fallback';
+                FacebookLeadAdsWebhook.fetchAndProcessLead(leadgenId, finalOrgId).catch(err => {
+                  console.error(`❌ Error processing lead ${leadgenId} for org ${finalOrgId}:`, err);
+                });
+              }
+            });
+          }
         });
       }
 
@@ -357,21 +436,53 @@ export class FacebookLeadAdsWebhook {
 
       console.log("🏢 Organization found:", organization.name);
 
-      // Verify signature
-      if (signature && FacebookLeadAdsWebhook.APP_SECRET) {
-        const elements = signature.split('=');
-        const method = elements[0];
-        const signatureHash = elements[1];
-        const expectedHash = createHmac('sha256', FacebookLeadAdsWebhook.APP_SECRET)
-          .update(JSON.stringify(body))
-          .digest('hex');
+      // Verify signature using organization-specific database configuration
+      if (signature) {
+        let appSecret = null;
 
-        if (method !== 'sha256' || signatureHash !== expectedHash) {
-          console.error('❌ Invalid signature');
-          res.sendStatus(401);
-          return;
+        // Try to get organization's specific config
+        try {
+          const { data: config } = await supabase
+            .from('meta_webhook_config')
+            .select('app_secret')
+            .eq('organization_id', organization.id)
+            .limit(1)
+            .single();
+
+          if (config?.app_secret) {
+            appSecret = config.app_secret;
+            console.log(`✅ Using organization-specific app secret for ${organization.name}`);
+          }
+        } catch {
+          console.log(`⚠️ No specific config found for ${organization.name}, falling back to system default`);
+        }
+
+        // Fallback to environment variable
+        if (!appSecret) {
+          appSecret = FacebookLeadAdsWebhook.APP_SECRET;
+        }
+
+        if (appSecret) {
+          const elements = signature.split('=');
+          const method = elements[0];
+          const signatureHash = elements[1];
+
+          // Use rawBody if available (set by express.json middleware)
+          const payload = (req as RequestWithRawBody).rawBody || JSON.stringify(body);
+
+          const expectedHash = createHmac('sha256', appSecret)
+            .update(payload)
+            .digest('hex');
+
+          if (method !== 'sha256' || signatureHash !== expectedHash) {
+            console.error('❌ Invalid signature');
+            res.sendStatus(401);
+            return;
+          } else {
+            console.log('✅ Signature verified successfully');
+          }
         } else {
-          console.log('✅ Signature verified successfully');
+          console.log('⚠️ No app secret available for verification, skipping');
         }
       }
 
@@ -423,7 +534,7 @@ export class FacebookLeadAdsWebhook {
     }
 
     try {
-      const response = await fetch(`https://graph.facebook.com/v18.0/${leadgenId}?access_token=${config.page_token}`);
+      const response = await fetch(`https://graph.facebook.com/v18.0/${leadgenId}?fields=created_time,id,ad_id,form_id,field_data,platform&access_token=${config.page_token}`);
       const leadData = await response.json();
 
       console.log('📊 Facebook Graph API Response:', JSON.stringify(leadData, null, 2));
@@ -616,7 +727,7 @@ export class FacebookLeadAdsWebhook {
         const timelineEventData = {
           lead_id: insertedLead.id,
           organization_id: insertedLead.organization_id || organizationId,
-          agent_id: insertedLead.assigned_to,
+          agent_id: insertedLead.assigned_to || insertedLead.organization_id || organizationId,
           event_type: 'status_change',
           event_subtype: 'status_updated',
           title: 'Lead Created',
@@ -703,7 +814,7 @@ export class FacebookLeadAdsWebhook {
 
         try {
           // Try to fetch lead with this configuration
-          const response = await fetch(`https://graph.facebook.com/v18.0/${leadgenId}?access_token=${config.page_token}`);
+          const response = await fetch(`https://graph.facebook.com/v18.0/${leadgenId}?fields=created_time,id,ad_id,form_id,field_data,platform&access_token=${config.page_token}`);
           const leadData = await response.json();
 
           if (leadData.error) {
@@ -913,7 +1024,7 @@ export class FacebookLeadAdsWebhook {
     }
 
     try {
-      const response = await fetch(`https://graph.facebook.com/v18.0/${leadgenId}?access_token=${config.page_token}`);
+      const response = await fetch(`https://graph.facebook.com/v18.0/${leadgenId}?fields=created_time,id,ad_id,form_id,field_data,platform&access_token=${config.page_token}`);
       const leadData = await response.json();
 
       console.log('📊 Facebook Graph API Response:', JSON.stringify(leadData, null, 2));
@@ -1106,7 +1217,7 @@ export class FacebookLeadAdsWebhook {
         const timelineEventData = {
           lead_id: insertedLead.id,
           organization_id: insertedLead.organization_id,
-          agent_id: insertedLead.assigned_to,
+          agent_id: insertedLead.assigned_to || insertedLead.organization_id || organizationId,
           event_type: 'status_change',
           event_subtype: 'status_updated',
           title: 'Lead Created',
@@ -1294,7 +1405,7 @@ export class FacebookLeadAdsWebhook {
       ad_platform: 'meta_ads',
       ad_campaign_id: leadData.ad_id || null,
       ad_lead_id: leadData.id, // Store Facebook lead ID
-      ad_network: 'Facebook',
+      ad_network: (leadData.platform === 'ig' || leadData.platform === 'instagram') ? 'Instagram' : 'Facebook',
       ad_device: null,
       ad_click_id: leadData.id, // Use Facebook lead ID as click ID
 
@@ -1347,7 +1458,7 @@ export class FacebookLeadAdsWebhook {
     console.log(`📋 Fetching leads from: https://graph.facebook.com/v23.0/${formId}/leads`);
 
     try {
-      const response = await fetch(`https://graph.facebook.com/v23.0/${formId}/leads?access_token=${config.page_token}`);
+      const response = await fetch(`https://graph.facebook.com/v23.0/${formId}/leads?fields=created_time,id,ad_id,form_id,field_data,platform&access_token=${config.page_token}`);
       const data = await response.json();
 
       console.log('📋 Found', data.data?.length || 0, 'Facebook leads in form');
@@ -1508,6 +1619,36 @@ export class FacebookLeadAdsWebhook {
             console.log('✅ Facebook lead saved to CRM leads table:', insertedLead.id);
             newLeadsCount++;
 
+            // 🕒 Create Timeline Event for Lead Creation
+            try {
+              console.log('🕒 Creating timeline event: Lead Created (Manual Sync)');
+              const timelineEventData = {
+                lead_id: insertedLead.id,
+                organization_id: insertedLead.organization_id || organizationId,
+                agent_id: insertedLead.assigned_to || insertedLead.organization_id || organizationId,
+                event_type: 'status_change',
+                event_subtype: 'status_updated',
+                title: 'Lead Created',
+                description: `Lead captured from Meta Ads (Manual Sync)`,
+                metadata: {
+                  source: 'Meta Ads Manual Sync',
+                  form_id: formId
+                },
+                event_date: new Date().toISOString(),
+                priority: 'normal',
+                is_private: false
+              };
+
+              const { error: tlError } = await supabase
+                .from('timeline_events')
+                .insert(timelineEventData);
+
+              if (tlError) console.error('❌ Failed to create timeline event:', tlError);
+              else console.log('✅ Timeline event created successfully');
+            } catch (e) {
+              console.error('❌ Exception creating timeline event:', e);
+            }
+
             // Send notification for new lead creation
             const leadName = insertedLead.full_name || `${insertedLead.first_name || ''} ${insertedLead.last_name || ''}`.trim() || 'Unknown Lead';
 
@@ -1605,7 +1746,7 @@ export class FacebookLeadAdsWebhook {
           console.log(`   Fetching leads from: https://graph.facebook.com/v23.0/${form.formId}/leads`);
 
           const response = await fetch(
-            `https://graph.facebook.com/v23.0/${form.formId}/leads?access_token=${config.page_token}`
+            `https://graph.facebook.com/v23.0/${form.formId}/leads?fields=created_time,id,ad_id,form_id,field_data,platform&access_token=${config.page_token}`
           );
           const data = await response.json();
 

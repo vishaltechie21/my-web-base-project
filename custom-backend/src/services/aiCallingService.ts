@@ -16,9 +16,9 @@ if (!accountSid || !authToken || !twilioPhoneNumber) {
 
 const client = accountSid && authToken ? twilio(accountSid, authToken) : null;
 
-// Store call context (leadId, agentId, etc.)
+// In-memory call context. Twilio webhooks MUST hit this same server (see BASE_URL / AI_CALLING_BASE_URL).
 const callContexts = new Map<string, {
-  leadId?: string | undefined;
+  leadId?: string;
   agentId: string;
   organizationToken: string;
   leadData?: unknown;
@@ -59,13 +59,12 @@ export const aiCallingService = {
         targetNumber = `+91${targetNumber}`; // Assuming Indian number
       }
 
-      // Get base URL for webhooks
+      // Get base URL for webhooks - Twilio will POST outbound/gather/status to this host
       let baseUrl = process.env.BASE_URL || process.env.AI_CALLING_BASE_URL || process.env.VITE_APP_URL;
       if (!baseUrl) {
         throw new Error('BASE_URL, AI_CALLING_BASE_URL, or VITE_APP_URL must be set in environment variables');
       }
 
-      // Remove trailing slash if present
       baseUrl = baseUrl.replace(/\/$/, '');
 
       if (!twilioPhoneNumber) {
@@ -82,14 +81,14 @@ export const aiCallingService = {
         statusCallbackMethod: 'POST',
       });
 
-      // Store call context
       callContexts.set(call.sid, {
-        leadId: params.leadId || undefined,
+        ...(params.leadId ? { leadId: params.leadId } : {}),
         agentId: params.agentId,
         organizationToken: params.organizationToken,
-        leadData: params.leadData,
+        ...(params.leadData != null ? { leadData: params.leadData } : {}),
         startTime: new Date()
       });
+      console.log('📞 [AI Call] Initiate: context stored for CallSid=', call.sid.substring(0, 12) + '...', '| webhooks will be sent to', baseUrl);
 
       return {
         success: true,
@@ -114,10 +113,10 @@ export const aiCallingService = {
     const twiml = new VoiceResponse();
     const callSid = (body.CallSid as string) || '';
 
-    // Get call context
     const context = callSid ? callContexts.get(callSid) : undefined;
+    console.log('📞 [AI Call] Outbound answered: CallSid=', callSid.substring(0, 12) + '...', '| hasContext=', !!context, '| contextMapSize=', callContexts.size);
+
     if (context) {
-      // Load CRM data for this lead if available
       if (context.leadId) {
         try {
           const crmData = await crmDataService.getLeadData(context.leadId);
@@ -130,22 +129,19 @@ export const aiCallingService = {
       }
     }
 
-    // Initial greeting
     twiml.say({ voice: 'alice', language: 'en-IN' }, AI_PROMPTS.greeting);
 
-    // Gather user input
     const gather = twiml.gather({
       input: ['speech'],
       action: '/api/ai-calling/webhook/gather',
       method: 'POST',
       speechTimeout: 'auto',
-      language: 'hi-IN', // Hindi-India for better recognition
+      language: 'hi-IN',
       hints: 'hello, namaste, property, apartment, villa, budget, location, requirement'
     });
 
     gather.say({ voice: 'alice', language: 'en-IN' }, 'Please tell me about your property requirements.');
 
-    // If no input, redirect
     twiml.redirect('/api/ai-calling/webhook/gather');
 
     return twiml.toString();
@@ -154,39 +150,50 @@ export const aiCallingService = {
   /**
    * Handle speech gathering and AI response
    */
-  handleGather: async (body: { SpeechResult?: string; CallSid?: string; [key: string]: unknown }): Promise<string> => {
+  handleGather: async (body: { SpeechResult?: string; UnstableSpeechResult?: string; CallSid?: string; [key: string]: unknown }): Promise<string> => {
     const twiml = new VoiceResponse();
-    const speechResult = String(body.SpeechResult || '');
-    const callSid = String(body.CallSid || '');
+    // Twilio sends SpeechResult when final; sometimes UnstableSpeechResult has interim/result
+    let speechResult = String(body.SpeechResult ?? '').trim();
+    if (!speechResult && body.UnstableSpeechResult != null) {
+      speechResult = String(body.UnstableSpeechResult).trim();
+    }
+    const callSid = String(body.CallSid ?? '');
 
     const context = callSid ? callContexts.get(callSid) : undefined;
 
+    // Debug: exact cause of "I didn't catch that"
+    const bodyKeys = body ? Object.keys(body).sort().join(', ') : 'none';
+    const reason = !context ? 'no_context' : !speechResult ? 'no_speech' : 'ok';
+    const speechLen = speechResult.length;
+    const usedUnstable = !body.SpeechResult && !!body.UnstableSpeechResult;
+    console.log('📞 [AI Gather] CAUSE:', reason, '| speechResultLength=', speechLen, '| usedUnstableSpeechResult=', usedUnstable, '| hasContext=', !!context, '| bodyKeys=', bodyKeys);
+    if (reason === 'no_context') {
+      console.log('📞 [AI Gather] FIX: Set AI_CALLING_BASE_URL (or BASE_URL) so Twilio webhooks hit THIS same server. For local dev use ngrok and set that URL.');
+    }
+    if (reason === 'no_speech') {
+      console.log('📞 [AI Gather] FIX: Twilio sent no speech text. Check: (1) Caller spoke after beep (2) speechTimeout/language (3) body keys above – ensure SpeechResult or UnstableSpeechResult present.');
+    }
+
     if (speechResult && context) {
       try {
-        // Get CRM data for context
         const crmData = context.leadId
           ? await crmDataService.getLeadData(context.leadId)
           : null;
-
-        // Get projects data if needed
         const projectsData = await crmDataService.getProjectsData(context.organizationToken || '');
 
-        // Generate AI response with function calling
         const aiResponse = await openAIService.generateResponse(
           speechResult,
           callSid,
           {
-            leadId: context.leadId || undefined,
+            leadId: context.leadId,
             leadData: context.leadData || crmData,
             projectsData,
             organizationToken: context.organizationToken || ''
           }
         );
 
-        // Say the AI response
         twiml.say({ voice: 'alice', language: 'en-IN' }, aiResponse.text);
 
-        // Continue conversation
         const gather = twiml.gather({
           input: ['speech'],
           action: '/api/ai-calling/webhook/gather',
@@ -197,7 +204,6 @@ export const aiCallingService = {
 
         gather.say({ voice: 'alice', language: 'en-IN' }, AI_PROMPTS.followUp);
 
-        // If no input, say goodbye
         twiml.say({ voice: 'alice', language: 'en-IN' }, AI_PROMPTS.goodbye);
         twiml.hangup();
       } catch (error) {
@@ -206,7 +212,6 @@ export const aiCallingService = {
         twiml.redirect('/api/ai-calling/webhook/gather');
       }
     } else {
-      // No speech detected
       twiml.say({ voice: 'alice', language: 'en-IN' }, AI_PROMPTS.noSpeech);
       twiml.gather({
         input: ['speech'],
@@ -227,47 +232,32 @@ export const aiCallingService = {
     const callStatus = String(body.CallStatus || '');
     const callSid = String(body.CallSid || '');
 
-    console.log('AI Call status:', callStatus, 'CallSid:', callSid);
-
-    // Clean up conversation context when call ends
     if (callStatus === 'completed' || callStatus === 'failed' || callStatus === 'busy' || callStatus === 'no-answer') {
       const context = callContexts.get(callSid);
 
       if (context) {
-        // Finalize conversation summary and update CRM
         try {
           await openAIService.finalizeConversation(callSid, context);
         } catch (error) {
           console.error('Error finalizing conversation:', error);
         }
 
-        // Clean up context
         callContexts.delete(callSid);
         openAIService.clearConversationContext(callSid);
       }
     }
   },
 
-  /**
-   * Get call status
-   */
   getCallStatus: async (callSid: string): Promise<Record<string, unknown> | null> => {
     const context = callContexts.get(callSid);
-    if (!context) {
-      return null;
-    }
-
-    // You can enhance this to get real-time status from Twilio
+    if (!context) return null;
     return {
       callSid,
-      status: 'active', // This would come from Twilio API
+      status: 'active',
       context
     };
   },
 
-  /**
-   * Get error TwiML
-   */
   getErrorTwiml: (): string => {
     const twiml = new VoiceResponse();
     twiml.say({ voice: 'alice', language: 'en-IN' }, AI_PROMPTS.error);
