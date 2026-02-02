@@ -14,6 +14,8 @@ import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import { API_BASE_URL } from '../../api'
 
+const LEADS_FILTER_STORAGE_KEY = 'leads-filter-state'
+
 type LeadRow = Database['public']['Tables']['leads']['Row'] & {
   organization?: { name: string; email: string } | null;
   assigned_user?: { name: string; email: string } | null;
@@ -636,13 +638,68 @@ export default function Leads() {
     return () => { isMounted = false }
   }, [canViewLeads, profile, profile?.id, profile?.organization_id, profile?.role, agentId, debouncedSearchTerm, statusFilter, organizationFilter, leadSourceFilter, advancedFilters.conditions.length])
 
-  // Load saved filters from session storage
   useEffect(() => {
-    const savedFilters = FilterUtils.loadFiltersFromSession()
-    if (savedFilters) {
-      setAdvancedFilters(savedFilters)
+    try {
+      const saved = typeof window !== 'undefined' ? localStorage.getItem(LEADS_FILTER_STORAGE_KEY) : null
+      if (saved) {
+        const parsed = JSON.parse(saved) as {
+          searchTerm?: string
+          statusFilter?: string
+          organizationFilter?: string
+          leadSourceFilter?: string
+          advancedFilters?: FilterGroup
+          zohoFilters?: ZohoFilterData | null
+        }
+        if (parsed.searchTerm !== undefined) {
+          setSearchTerm(parsed.searchTerm)
+        }
+        if (parsed.statusFilter !== undefined) {
+          setStatusFilter(parsed.statusFilter)
+        }
+        if (parsed.organizationFilter !== undefined) {
+          setOrganizationFilter(parsed.organizationFilter)
+        }
+        if (parsed.leadSourceFilter !== undefined) {
+          setLeadSourceFilter(parsed.leadSourceFilter)
+        }
+        if (parsed.advancedFilters) {
+          setAdvancedFilters(parsed.advancedFilters)
+        } else {
+          const sessionFilters = FilterUtils.loadFiltersFromSession()
+          if (sessionFilters) {
+            setAdvancedFilters(sessionFilters)
+          }
+        }
+        if (parsed.zohoFilters) {
+          setZohoFilters(parsed.zohoFilters)
+        }
+      } else {
+        const sessionFilters = FilterUtils.loadFiltersFromSession()
+        if (sessionFilters) {
+          setAdvancedFilters(sessionFilters)
+        }
+      }
+    } catch (error) {
+      console.error('Failed to load leads filters from storage:', error)
     }
   }, [])
+
+  useEffect(() => {
+    try {
+      if (typeof window === 'undefined') return
+      const state = {
+        searchTerm,
+        statusFilter,
+        organizationFilter,
+        leadSourceFilter,
+        advancedFilters,
+        zohoFilters
+      }
+      localStorage.setItem(LEADS_FILTER_STORAGE_KEY, JSON.stringify(state))
+    } catch (error) {
+      console.error('Failed to save leads filters to storage:', error)
+    }
+  }, [searchTerm, statusFilter, organizationFilter, leadSourceFilter, advancedFilters, zohoFilters])
 
   const handleClearAdvancedFilters = () => {
     const emptyFilterGroup: FilterGroup = {
@@ -656,9 +713,9 @@ export default function Leads() {
     setSearchTerm('') // Clear search term
     setStatusFilter('') // Clear status filter (empty string = no selection)
     setZohoFilters(null) // Clear Zoho filters
-    // Clear Zoho filters from localStorage
     try {
       localStorage.removeItem('filters-leads')
+      localStorage.removeItem(LEADS_FILTER_STORAGE_KEY)
     } catch (error) {
       console.error('Failed to clear saved filters from localStorage:', error)
     }
@@ -693,7 +750,6 @@ export default function Leads() {
     setCurrentPage(1)
   }
 
-  // Handle URL parameters for status filter and ensure "all" shows every lead without saved filters
   useEffect(() => {
     if (hasAppliedUrlFilters.current) {
       return
@@ -702,36 +758,13 @@ export default function Leads() {
     const statusParam = searchParams.get('status')
 
     if (!statusParam) {
-      // No status parameter - ensure nothing is selected
       setStatusFilter('')
-      return
-    }
-
-    if (statusParam === 'all') {
-      // When coming from links like /leads?status=all, clear all saved filters
-      const emptyFilterGroup: FilterGroup = {
-        id: 'empty',
-        name: 'Empty',
-        conditions: [],
-        logic: 'AND'
-      }
-
-      setAdvancedFilters(emptyFilterGroup)
-      setLeadSourceFilter('all')
-      setSearchTerm('')
-      setStatusFilter('') // Keep empty so no card is selected, filtering will still show all leads
-      setZohoFilters(null)
-
-      try {
-        localStorage.removeItem('filters-leads')
-      } catch (error) {
-        console.error('Failed to clear saved filters from localStorage:', error)
-      }
-
-      FilterUtils.clearSavedFilters()
-      setCurrentPage(1)
     } else {
-      setStatusFilter(statusParam)
+      if (statusParam === 'all') {
+        setStatusFilter('all')
+      } else {
+        setStatusFilter(statusParam)
+      }
     }
 
     hasAppliedUrlFilters.current = true
