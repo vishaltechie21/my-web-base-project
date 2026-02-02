@@ -75,7 +75,12 @@ const io = new SocketIOServer(server, {
 app.use(cors());
 
 // JSON body parser - MUST be before routes
-app.use(express.json({ limit: '10mb' }));
+app.use(express.json({
+  limit: '10mb',
+  verify: (req, _res, buf) => {
+    (req as { rawBody?: Buffer }).rawBody = buf;
+  }
+}));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
 
 // Debug middleware for CallerDesk webhook (only log for specific route)

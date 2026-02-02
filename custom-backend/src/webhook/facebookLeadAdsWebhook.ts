@@ -41,6 +41,10 @@ interface FacebookLeadData {
   field_data: FacebookLeadField[];
 }
 
+interface RequestWithRawBody extends Request {
+  rawBody?: Buffer;
+}
+
 export class FacebookLeadAdsWebhook {
   // Webhook verification token - used for Facebook webhook verification
   private static readonly VERIFY_TOKEN = process.env.FACEBOOK_VERIFY_TOKEN || 'test_webhook_token_123';
@@ -264,19 +268,21 @@ export class FacebookLeadAdsWebhook {
 
       console.log('=== FACEBOOK LEADGEN WEBHOOK RECEIVED ===');
       console.log('Timestamp:', new Date().toISOString());
+      console.log('Headers:', JSON.stringify(req.headers, null, 2));
+      console.log('Body:', JSON.stringify(body, null, 2));
 
       // Extract page_id from entry or change value to find the correct config
       let pageId: string | null = null;
       if (body.entry && body.entry.length > 0) {
         const firstEntry = body.entry[0];
         if (firstEntry) {
-          pageId = firstEntry.id;
+          pageId = firstEntry.id ? String(firstEntry.id) : null;
 
           // Sometimes page_id is deeper in the change value
           if (!pageId && firstEntry.changes && firstEntry.changes.length > 0) {
             const firstChange = firstEntry.changes[0];
             if (firstChange) {
-              pageId = firstChange.value.page_id || null;
+              pageId = firstChange.value.page_id ? String(firstChange.value.page_id) : null;
             }
           }
         }
@@ -337,12 +343,24 @@ export class FacebookLeadAdsWebhook {
           const elements = signature.split('=');
           const method = elements[0];
           const signatureHash = elements[1];
+
+          // Use rawBody if available (set by express.json middleware)
+          const hasRawBody = !!(req as RequestWithRawBody).rawBody;
+          const payload = (req as RequestWithRawBody).rawBody || JSON.stringify(body);
+
           const expectedHash = createHmac('sha256', appSecret)
-            .update(JSON.stringify(body))
+            .update(payload)
             .digest('hex');
 
+          console.log(`📡 Signature Verification:`);
+          console.log(`   - Path: ${req.originalUrl}`);
+          console.log(`   - RawBody Available: ${hasRawBody} (Size: ${hasRawBody ? (req as RequestWithRawBody).rawBody?.length : '0'})`);
+          console.log(`   - App Secret (masked): ${appSecret.substring(0, 4)}...${appSecret.substring(appSecret.length - 4)}`);
+          console.log(`   - Received Hash: ${signatureHash?.substring(0, 10)}...`);
+          console.log(`   - Expected Hash: ${expectedHash.substring(0, 10)}...`);
+
           if (method !== 'sha256' || signatureHash !== expectedHash) {
-            console.error('❌ Invalid signature');
+            console.error('❌ Invalid signature - Hash mismatch');
             res.sendStatus(401);
             return;
           } else {
@@ -447,8 +465,12 @@ export class FacebookLeadAdsWebhook {
           const elements = signature.split('=');
           const method = elements[0];
           const signatureHash = elements[1];
+
+          // Use rawBody if available (set by express.json middleware)
+          const payload = (req as RequestWithRawBody).rawBody || JSON.stringify(body);
+
           const expectedHash = createHmac('sha256', appSecret)
-            .update(JSON.stringify(body))
+            .update(payload)
             .digest('hex');
 
           if (method !== 'sha256' || signatureHash !== expectedHash) {
