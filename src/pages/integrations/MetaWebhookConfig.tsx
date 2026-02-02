@@ -305,7 +305,7 @@ export default function MetaWebhookConfig() {
       setError(null);
 
       // Use the API to trigger lead fetch
-      const response = await fetch(`${API_BASE_URL}/leads/fetch-now`);
+      const response = await fetch(`${API_BASE_URL}/api/leads/fetch-now`);
 
       if (!response.ok) {
         throw new Error(`HTTP error! status: ${response.status}`);
