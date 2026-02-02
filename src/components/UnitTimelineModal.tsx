@@ -83,7 +83,11 @@ export default function UnitTimelineModal({
 
         {/* Content */}
         <div className="flex-1 overflow-y-auto p-6">
-          <UnitTimeline plotId={plotId} plotNumber={plotNumber} hideHeader={true} />
+          <UnitTimeline
+            plotId={plotId}
+            plotNumber={plotNumber}
+            hideHeader={true}
+          />
         </div>
       </div>
     </div>

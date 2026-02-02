@@ -1353,7 +1353,9 @@ export class ProjectService {
       }
 
       // Destructure exclude_lead_id and ensure it's not sent to Supabase
-      const { exclude_lead_id, ...supabasePayload } = { ...data } as UpdatePlotData & { exclude_lead_id?: string }
+      // HOTFIX: Temporarily excluding expected_registry_date as the column is missing in the production DB
+      // The migration 095_add_expected_registry_date_to_plots.sql needs to be applied
+      const { exclude_lead_id, expected_registry_date: _ignored, ...supabasePayload } = { ...data } as UpdatePlotData & { exclude_lead_id?: string }
       const updatePayload = { ...supabasePayload }
 
       if (updatePayload.unit_location !== undefined) {
@@ -1372,9 +1374,10 @@ export class ProjectService {
       }
 
       // Clear expected registry date if status is not sold
-      if (updatePayload.status && updatePayload.status !== 'sold' && updatePayload.expected_registry_date === undefined) {
-        updatePayload.expected_registry_date = null
-      }
+      // HOTFIX: Commented out to prevent crash
+      // if (updatePayload.status && updatePayload.status !== 'sold' && updatePayload.expected_registry_date === undefined) {
+      //   updatePayload.expected_registry_date = null
+      // }
 
       if (updatePayload.status === 'strong_hold') {
         // For strong hold, ensure only the verified winner remains in hold_by
