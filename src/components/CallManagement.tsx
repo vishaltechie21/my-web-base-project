@@ -998,10 +998,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     }
   };
 
-  const handleUpdateOutcome = (call: TataTeleCallLog) => {
-    setSelectedCall(call);
-    setShowOutcomeModal(true);
-  };
+
 
   const handleAddReview = (call: TataTeleCallLog) => {
     setSelectedCall(call);

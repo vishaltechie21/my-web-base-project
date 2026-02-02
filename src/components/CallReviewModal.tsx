@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { supabase } from '../../supabase/lib/supabase';
 import { useProfile } from '../hooks/useProfile';
 import { FeedbackService } from '../services/feedbackService';
-import type { FeedbackType, FeedbackPriority } from '../types/feedback';
+import type { FeedbackType } from '../types/feedback';
 import type { TataTeleCallLog } from '../lib/tata-tele-api';
 
 interface CallReviewModalProps {

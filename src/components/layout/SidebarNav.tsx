@@ -354,14 +354,14 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       {hasLiveMessagesFeature && (
         <div>
           <div className={`space-y-2 ${collapsed ? 'items-center' : ''}`}>
-             <NavItem 
-               to={getRoleBasedRoute('/live-messages', profile?.role)} 
-               icon={<i className="fab fa-whatsapp" aria-hidden></i>} 
-               label="Live Messages" 
-               onClick={onNavigate} 
-               collapsed={collapsed} 
-               {...guardProps} 
-             />
+            <NavItem
+              to={getRoleBasedRoute('/live-messages', profile?.role)}
+              icon={<i className="fab fa-whatsapp" aria-hidden></i>}
+              label="Live Messages"
+              onClick={onNavigate}
+              collapsed={collapsed}
+              {...guardProps}
+            />
           </div>
         </div>
       )}
@@ -380,10 +380,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && integrationsOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to={getRoleBasedRoute('/integrations/ad-platforms', profile?.role)} icon={<i className="fas fa-ad" aria-hidden></i>} label="Ad Platforms" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-              <NavItem to={getRoleBasedRoute('/integrations/calling', profile?.role)} icon={<i className="fas fa-phone-alt" aria-hidden></i>} label="Calling Platform" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-              <NavItem to={getRoleBasedRoute('/integrations/website', profile?.role)} icon={<i className="fas fa-globe" aria-hidden></i>} label="Website" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-              <NavItem to={getRoleBasedRoute('/integrations/webhook', profile?.role)} icon={<i className="fas fa-code" aria-hidden></i>} label="Webhook" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+
               <div>
                 <SectionHeader
                   title="WhatsApp"

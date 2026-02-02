@@ -572,6 +572,65 @@ export default function LeadProfileOverview({
                         onRequestRelease={onRequestUnitRelease}
                     />
                 )}
+
+                {(isEditing || lead.purpose_of_buying || lead.interested_in_location) && (
+                    <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
+                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
+                            <i className="fas fa-clipboard-check mr-3 text-primary"></i>
+                            Requirements
+                        </h2>
+                        {isEditing ? (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                <div>
+                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Purpose of Buying</label>
+                                    <select
+                                        value={formData.purpose_of_buying || ''}
+                                        onChange={(e) => setFormData(prev => ({ ...prev, purpose_of_buying: e.target.value }))}
+                                        disabled={profile?.role !== 'agent'}
+                                        className={`w-full px-3 py-2 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${profile?.role !== 'agent' ? 'bg-neutral-100 cursor-not-allowed' : ''}`}
+                                    >
+                                        <option value="">Select Purpose</option>
+                                        <option value="Investment">Investment</option>
+                                        <option value="Self Use">Self Use</option>
+                                        <option value="Resale">Resale</option>
+                                        <option value="Rental Income">Rental Income</option>
+                                    </select>
+                                </div>
+                                <div>
+                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Interested in Location</label>
+                                    <input
+                                        type="text"
+                                        value={formData.interested_in_location || ''}
+                                        onChange={(e) => setFormData(prev => ({ ...prev, interested_in_location: e.target.value }))}
+                                        disabled={profile?.role !== 'agent'}
+                                        className={`w-full px-3 py-2 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${profile?.role !== 'agent' ? 'bg-neutral-100 cursor-not-allowed' : ''}`}
+                                    />
+                                </div>
+                            </div>
+                        ) : (
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                {lead.purpose_of_buying && (
+                                    <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
+                                        <div className="flex items-center mb-2">
+                                            <i className="fas fa-bullseye text-primary mr-2"></i>
+                                            <h3 className="text-sm font-medium text-neutral-600">Purpose of Buying</h3>
+                                        </div>
+                                        <p className="text-lg font-semibold text-neutral-900">{lead.purpose_of_buying}</p>
+                                    </div>
+                                )}
+                                {lead.interested_in_location && (
+                                    <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
+                                        <div className="flex items-center mb-2">
+                                            <i className="fas fa-map-marker-alt text-info mr-2"></i>
+                                            <h3 className="text-sm font-medium text-neutral-600">Interested in Location</h3>
+                                        </div>
+                                        <p className="text-lg font-semibold text-neutral-900">{lead.interested_in_location}</p>
+                                    </div>
+                                )}
+                            </div>
+                        )}
+                    </div>
+                )}
                 {lead.is_deal && (
                     <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                         <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">

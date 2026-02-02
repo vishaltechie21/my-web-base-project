@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { parseStringPromise } from 'xml2js';
 import { supabase } from '../config/database.js';
-import cron from 'node-cron';
+
 
 export interface BiometricDevice {
     id: string;

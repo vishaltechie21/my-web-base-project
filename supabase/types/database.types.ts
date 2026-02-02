@@ -1758,6 +1758,8 @@ export type Database = {
           priority: Database["public"]["Enums"]["crm_lead_priority"] | null
           private: boolean | null
           project_interested: string | null
+          purpose_of_buying: string | null
+          interested_in_location: string | null
           salutation: string | null
           secondary_email: string | null
           skype_id: string | null
@@ -1824,6 +1826,8 @@ export type Database = {
           priority?: Database["public"]["Enums"]["crm_lead_priority"] | null
           private?: boolean | null
           project_interested?: string | null
+          purpose_of_buying?: string | null
+          interested_in_location?: string | null
           salutation?: string | null
           secondary_email?: string | null
           skype_id?: string | null
@@ -1890,6 +1894,8 @@ export type Database = {
           priority?: Database["public"]["Enums"]["crm_lead_priority"] | null
           private?: boolean | null
           project_interested?: string | null
+          purpose_of_buying?: string | null
+          interested_in_location?: string | null
           salutation?: string | null
           secondary_email?: string | null
           skype_id?: string | null
