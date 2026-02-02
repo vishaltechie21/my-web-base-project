@@ -2150,7 +2150,6 @@ export default function LeadProfile() {
                     date: formData.date,
                     time: formData.time,
                     project_interested: formData.project_interested,
-                    project_interested: formData.project_interested,
                     number_of_visitor: formData.number_of_visitor,
                     purpose_of_buying: formData.purpose_of_buying,
                     interested_in_location: formData.interested_in_location

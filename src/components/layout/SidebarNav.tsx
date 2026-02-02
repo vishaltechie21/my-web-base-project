@@ -547,7 +547,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             {!collapsed && orgOpen && (
               <div className="mt-2 space-y-2 pl-6">
                 <NavItem to={getRoleBasedRoute('/organizations', profile?.role)} icon={<i className="fas fa-building" aria-hidden></i>} label="My Organizations" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
-                <NavItem to={getRoleBasedRoute('/organizations/tokens', profile?.role)} icon={<i className="fas fa-key" aria-hidden></i>} label="Integration Tokens" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+                {/* <NavItem to={getRoleBasedRoute('/organizations/tokens', profile?.role)} icon={<i className="fas fa-key" aria-hidden></i>} label="Integration Tokens" onClick={onNavigate} collapsed={collapsed} {...guardProps} /> */}
                 {/* Temporarily hide analytics for administrators until feature is ready */}
               </div>
             )}
