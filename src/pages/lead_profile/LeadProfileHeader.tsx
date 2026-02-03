@@ -198,49 +198,6 @@ export default function LeadProfileHeader({
             return
         }
 
-        const statusList = organizationStatuses.length > 0
-            ? organizationStatuses
-            : OrganizationLeadStatusService.LEGACY_STATUSES
-
-        const statusOrder: Record<string, number> = {}
-        statusList.forEach((statusName, index) => {
-            statusOrder[statusName] = index
-        })
-
-        const currentStatusOrder = statusOrder[oldStatus || 'Not Contacted'] ?? 0
-        const newStatusOrder = statusOrder[newStatus] ?? statusList.length
-
-        if (newStatusOrder < currentStatusOrder) {
-            await Swal.fire({
-                title: 'Cannot Change Status',
-                html: `
-                    <div class="text-left">
-                        <p class="mb-4 text-sm text-neutral-600">
-                            Status cannot be changed backward. Once a lead moves forward in the status progression, it cannot return to a previous status.
-                        </p>
-                        <p class="text-sm text-neutral-700">
-                            Current status: <strong class="text-neutral-900">${oldStatus || 'Not Contacted'}</strong>
-                        </p>
-                        <p class="text-sm text-neutral-700">
-                            Attempted status: <strong class="text-neutral-900">${newStatus}</strong>
-                        </p>
-                    </div>
-                `,
-                icon: 'warning',
-                confirmButtonText: 'OK',
-                confirmButtonColor: 'var(--color-primary)',
-                customClass: {
-                    popup: 'rounded-lg shadow-2xl border-0',
-                    title: 'text-2xl font-semibold text-neutral-800 px-6 pt-6 pb-4',
-                    htmlContainer: 'px-6 pb-4',
-                    confirmButton: 'px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200',
-                    actions: 'px-6 py-4 border-t border-neutral-200 bg-neutral-50 rounded-b-lg flex gap-3 justify-end'
-                }
-            })
-            event.target.value = oldStatus || 'Not Contacted'
-            return
-        }
-
         event.target.value = oldStatus || 'Not Contacted'
         onInitiateStatusChange({
             oldStatus: oldStatus || 'Not Contacted',
@@ -253,21 +210,12 @@ export default function LeadProfileHeader({
         const statusList = organizationStatuses.length > 0
             ? organizationStatuses
             : OrganizationLeadStatusService.LEGACY_STATUSES
-        const statusOrder: Record<string, number> = {}
-        statusList.forEach((statusName, index) => {
-            statusOrder[statusName] = index
-        })
-        const currentStatusOrder = statusOrder[lead.status || 'Not Contacted'] ?? 0
 
-        return statusList.map((statusName) => {
-            const statusOrderValue = statusOrder[statusName] ?? statusList.length
-            const isDisabled = statusOrderValue < currentStatusOrder
-            return (
-                <option key={statusName} value={statusName} disabled={isDisabled}>
-                    {statusName}
-                </option>
-            )
-        })
+        return statusList.map((statusName) => (
+            <option key={statusName} value={statusName}>
+                {statusName}
+            </option>
+        ))
     })()
 
     const isDealClosed = lead.is_deal === true && lead.deal_stage && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')

@@ -361,7 +361,7 @@ export default function LeadProfile() {
         }
     }, [])
 
-    const canEditLeadStatus = profile?.role === 'agent'
+    const canEditLeadStatus = profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'organization' || profile?.role === 'administrator'
     const hasSiteVisitData = Boolean(
         lead?.date ||
         lead?.time ||
