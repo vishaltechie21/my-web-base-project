@@ -1,7 +1,6 @@
 import axios from 'axios';
 import { parseStringPromise } from 'xml2js';
 import { supabase } from '../config/database.js';
-import cron from 'node-cron';
 
 export interface BiometricDevice {
     id: string;
@@ -41,17 +40,8 @@ export class SoapBiometricService {
     private static readonly DEFAULT_SOAP_ACTION = 'http://tempuri.org/GetTransactionsLog';
 
     public static startScheduler() {
-        console.log('Starting Biometric Sync Scheduler...');
-
-        // Run every 5 minutes
-        cron.schedule('*/5 * * * *', () => {
-            this.runSync();
-        });
-
-        // Run immediately on start (with a small delay to ensure DB connection)
-        setTimeout(() => {
-            this.runSync();
-        }, 10000);
+        // Auto-sync is disabled. Sync is now manual-only.
+        console.log('Biometric Sync Scheduler is disabled (Manual mode only).');
     }
 
     public static async runSync() {
@@ -61,7 +51,6 @@ export class SoapBiometricService {
         }
 
         this.isRunning = true;
-        console.log('Running Biometric Sync Batch...');
 
         try {
             // 1. Fetch active devices
@@ -76,7 +65,6 @@ export class SoapBiometricService {
             }
 
             if (!devices || devices.length === 0) {
-                console.log('No active biometric devices found.');
                 return;
             }
 

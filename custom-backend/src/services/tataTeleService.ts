@@ -15,21 +15,6 @@ import { DuplicateLeadService } from './duplicateLeadService.js';
 import { LeadValidator } from '../utils/leadUtils.js';
 import { CrmUserProfile } from '../types/user.js';
 
-type TimelineEventPayload = {
-  lead_id: string;
-  event_type: 'assignment' | 'call';
-  event_subtype: 'lead_assigned' | 'lead_reassigned' | 'inbound_call' | 'outbound_call';
-  title: string;
-  description: string;
-  metadata?: Record<string, unknown>;
-  priority?: 'low' | 'normal' | 'high' | 'urgent';
-  is_private?: boolean;
-  event_date?: string;
-  agent_id: string;
-  organization_id: string;
-  duration?: number | null;
-};
-
 const TATA_TELE_IST_OFFSET = '+05:30';
 
 const normalizeTataTimestampToIso = (rawTimestamp?: string | null): string | null => {
@@ -57,6 +42,24 @@ const normalizeTataTimestampToIso = (rawTimestamp?: string | null): string | nul
   const istString = `${base}${TATA_TELE_IST_OFFSET}`;
   return new Date(istString).toISOString();
 };
+
+export interface TimelineEventPayload {
+  lead_id: string;
+  event_type: 'call' | 'email' | 'meeting' | 'status_change' | 'task' | 'document' | 'assignment';
+  event_subtype: 'inbound_call' | 'outbound_call' | 'email_sent' | 'email_received' | 'meeting_scheduled' | 'meeting_completed' | 'status_updated' | 'task_created' | 'task_completed' | 'document_uploaded' | 'lead_assigned' | 'lead_reassigned';
+  title: string;
+  description?: string;
+  metadata?: Record<string, unknown>;
+  outcome?: 'successful' | 'unsuccessful' | 'no_answer' | 'busy' | 'voicemail' | 'callback_requested' | 'not_interested' | 'interested' | 'follow_up_required';
+  priority?: 'low' | 'normal' | 'high' | 'urgent';
+  is_private?: boolean;
+  duration?: number | null;
+  event_date?: string;
+  created_at?: string;
+  updated_at?: string;
+  agent_id: string;
+  organization_id: string;
+}
 
 export class TataTeleService {
   /** Map of callId -> timeout handle */
@@ -407,7 +410,7 @@ export class TataTeleService {
       console.log('🔍 [TataTeleService] Fetching agent details:', request.agentId);
       const { data: agentData, error: agentError } = await supabase
         .from('users')
-        .select('id, name, phone, is_available_for_calls, current_call_id')
+        .select('id, name, phone, is_available_for_calls, current_call_id, employee_id')
         .eq('id', request.agentId)
         .single();
 
@@ -516,39 +519,29 @@ export class TataTeleService {
       let callId = `tt_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;
       console.log('🆔 [TataTeleService] Generated temporary call ID:', callId);
 
-      // Prepare Tata Tele API request - using destination_number field name
+      // Prepare Tata Tele Click-to-Call request (JSON)
+      // Public API, JSON, Agent Mobile Only, Async=1
+      console.log('📡 [TataTeleService] Preparing Public API Click-to-Call request (JSON)...');
+
+      // Strict agent-first behavior via public API
+      const tataTeleUrl = 'https://api-smartflo.tatateleservices.com/v1/click_to_call';
+
+      console.log('🌐 [TataTeleService] Making request to:', tataTeleUrl);
+
       const tataTeleRequest = {
-        destination_number: request.phoneNumber,
         agent_number: agentData.phone,
-        caller_id: agentData.phone, // Use agent's phone (DID) as caller_id for sticky routing
-        user_id: config.smartflo_account_id, // Using account_id as user_id
-        account_id: config.smartflo_account_id
+        destination_number: request.phoneNumber,
+        caller_id: config.smartflo_phone_number,
+        async: 1
       };
 
-      console.log('📡 [TataTeleService] Prepared Tata Tele request:', {
-        destination_number: request.phoneNumber,
-        agent_number: agentData.phone,
-        caller_id: agentData.phone,
-        user_id: config.smartflo_account_id,
-        account_id: config.smartflo_account_id
-      });
-
-      // Make API call to Tata Tele Click to Call
-      const tataTeleUrl = 'https://cloudphone.tatateleservices.com/api/v1/click_to_call';
-      console.log('🌐 [TataTeleService] Making request to Tata Tele API:', {
-        url: tataTeleUrl,
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Authorization': `Bearer ${config.smartflo_api_key?.substring(0, 20)}...`
-        },
-        body: tataTeleRequest
-      });
+      console.log('📦 [TataTeleService] Request Body:', tataTeleRequest);
 
       const response = await fetch(tataTeleUrl, {
         method: 'POST',
         headers: {
-          'Content-Type': 'application/json',
+          'accept': 'application/json',
+          'content-type': 'application/json',
           'Authorization': `Bearer ${config.smartflo_api_key}`
         },
         body: JSON.stringify(tataTeleRequest)
@@ -559,7 +552,6 @@ export class TataTeleService {
         statusText: response.statusText,
         ok: response.ok
       });
-
       const responseBody = await response.text();
       let responseData;
 
@@ -1502,21 +1494,24 @@ export class TataTeleService {
     }
   }
 
-  private static async createTimelineEvents(events: TimelineEventPayload[]): Promise<void> {
-    for (const eventPayload of events) {
-      try {
-        const { error } = await supabase
-          .from('timeline_events')
-          .insert(eventPayload);
+  /**
+   * Create timeline events
+   */
+  static async createTimelineEvents(events: TimelineEventPayload[]): Promise<void> {
+    if (!events || events.length === 0) return;
 
-        if (error) {
-          console.error('❌ [Timeline] Failed to create timeline event:', error, { eventPayload });
-        } else {
-          console.log(`🕒 [Timeline] Event logged: ${eventPayload.event_type} (${eventPayload.event_subtype}) for lead ${eventPayload.lead_id}`);
-        }
-      } catch (err) {
-        console.error('❌ [Timeline] Unexpected error creating timeline event:', err, { eventPayload });
+    try {
+      const { error } = await supabase
+        .from('timeline_events')
+        .insert(events);
+
+      if (error) {
+        console.error('❌ Error creating timeline events:', error);
+      } else {
+        console.log(`✅ Created ${events.length} timeline events`);
       }
+    } catch (error) {
+      console.error('❌ Exception in createTimelineEvents:', error);
     }
   }
 }

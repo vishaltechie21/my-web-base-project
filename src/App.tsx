@@ -315,7 +315,7 @@ export default function App() {
                           </RoleGuard>
                         } />
                         {/* New Integration Subsection Routes */}
-                        <Route path="/integrations/ad-platforms" element={
+                        <Route path="/integrations/setup/ad-platforms" element={
                           <RoleGuard allowedRoles={['organization']}>
                             <FeatureGuard feature="integrations">
                               <AdPlatforms />
@@ -329,21 +329,21 @@ export default function App() {
                             </FeatureGuard>
                           </RoleGuard>
                         } />
-                        <Route path="/integrations/calling" element={
+                        <Route path="/integrations/setup/calling" element={
                           <RoleGuard allowedRoles={['organization']}>
                             <FeatureGuard feature="integrations">
                               <CallingPlatforms />
                             </FeatureGuard>
                           </RoleGuard>
                         } />
-                        <Route path="/integrations/website" element={
+                        <Route path="/integrations/setup/website" element={
                           <RoleGuard allowedRoles={['organization']}>
                             <FeatureGuard feature="integrations">
                               <WebsiteIntegrations />
                             </FeatureGuard>
                           </RoleGuard>
                         } />
-                        <Route path="/integrations/webhook" element={
+                        <Route path="/integrations/setup/webhook" element={
                           <RoleGuard allowedRoles={['organization']}>
                             <FeatureGuard feature="integrations">
                               <WebhookIntegrations />

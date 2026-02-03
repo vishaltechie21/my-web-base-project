@@ -52,8 +52,8 @@ export class FeedbackService {
       // See own sent, or sent to them
       query = query.or(`sender_id.eq.${userId},recipient_id.eq.${userId},recipient_type.eq.manager`);
     } else {
-      // Employee: See only their own feedback
-      query = query.eq('sender_id', userId);
+      // Employee/Agent: See their own feedback (sent by them) AND feedback sent to them
+      query = query.or(`sender_id.eq.${userId},recipient_id.eq.${userId}`);
     }
 
     const { data: feedbackList, error } = await query;
