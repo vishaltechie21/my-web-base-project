@@ -905,7 +905,7 @@ export default function PlotDetailsModal({
     const otpStatuses = ['strong_hold', 'sold', 'registry']
     const isResellTransition = formData.status === 'resell' && (plot?.status === 'sold' || plot?.status === 'registry')
 
-    if ((otpStatuses.includes(formData.status) || isResellTransition) && (!plot || plot.status !== formData.status)) {
+    if (plot && (otpStatuses.includes(formData.status) || isResellTransition) && plot.status !== formData.status) {
       try {
         setSubmitting(true)
         let leadId = 'manual'
