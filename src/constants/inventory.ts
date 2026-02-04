@@ -45,11 +45,13 @@ export const STATUS_COLOR_TOKENS: Record<string, string> = {
 export const PLOT_BOX_SIZE_PX = 48
 export const GRID_GAP_PX = 12
 
+import { UI_TERMINOLOGY } from './terminology'
+
 // Status labels for display
 export const STATUS_LABELS: Record<string, string> = {
   empty: 'Empty',
   available: 'Available',
-  sold: 'Sold',
+  sold: UI_TERMINOLOGY.SOLD,
   hold: 'Hold',
   strong_hold: 'Strong Hold',
   registry: 'Registry',
