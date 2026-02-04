@@ -939,887 +939,290 @@ export default function DealQuotationModal({
 
     setIsSaving(true)
     try {
-            // Get current deal data
-            const { data: currentLead } = await supabase
-              .from('leads')
-              .select('deal_stage, project_interested, deal_value, plot_id, primary_plot_id, plot_ids')
-              .eq('id', leadId)
+      // Get current deal data
+      const { data: currentLead } = await supabase
+        .from('leads')
+        .select('deal_stage, project_interested, deal_value, plot_id, primary_plot_id, plot_ids')
+        .eq('id', leadId)
+        .single()
+
+      const oldStage = currentLead?.deal_stage || 'Not Set'
+      const oldProject = currentLead?.project_interested || null
+
+      const selectedProject = projects.find(p => p.id === selectedProjectId)
+      if (!selectedProject) {
+        throw new Error('Selected project not found')
+      }
+
+      // Format dates
+      const formattedQuotationDate = quotationDate.includes('-') ? quotationDate :
+        new Date(quotationDate).toISOString().split('T')[0]
+      const formattedExpiryDate = expiryDate ? (expiryDate.includes('-') ? expiryDate :
+        new Date(expiryDate).toISOString().split('T')[0]) : null
+
+      // Get current user info
+      const savedSession = localStorage.getItem('user_session')
+      interface UserSession {
+        user_id: string
+        name?: string
+      }
+      let userName = 'Unknown User'
+      if (savedSession) {
+        try {
+          const parsed = JSON.parse(savedSession) as UserSession
+          if (parsed.user_id) {
+            const { data: userProfile } = await supabase
+              .from('users')
+              .select('name')
+              .eq('id', parsed.user_id)
+              .single()
+            if (userProfile?.name) {
+              userName = userProfile.name
+            }
+          }
+        } catch (e) {
+          console.error('Error getting user name:', e)
+        }
+      }
+
+      // Handle existing negotiation units: release if not keeping them
+      if (hasInventoryFeature && existingNegotiationUnits.size > 0 && !keepExistingUnits) {
+        // Remove from selected units if they were selected
+        const newSelectedIds = new Set(selectedUnitIds)
+        const newPrices = new Map(unitPrices)
+
+        existingNegotiationUnits.forEach(unitId => {
+          newSelectedIds.delete(unitId)
+          newPrices.delete(unitId)
+        })
+
+        setSelectedUnitIds(newSelectedIds)
+        setUnitPrices(newPrices)
+
+        // Release ALL existing negotiation units back to available (or remove current user from hold)
+        // Release ALL existing negotiation units back to available (or remove current user from hold)
+        const releasePromises = Array.from(existingNegotiationUnits).map(async (unitId) => {
+          try {
+            if (profile) {
+              await ProjectService.releaseUnitFromHold(unitId, profile, userName)
+            } else {
+              console.error('Cannot release unit: User profile not found')
+            }
+          } catch (releaseError) {
+            console.error(`Error releasing existing negotiation unit ${unitId}:`, releaseError)
+          }
+        })
+
+        await Promise.all(releasePromises)
+      }
+
+      // Handle unit selection and hold status if inventory feature is enabled
+      // If keeping existing units, make sure they're all included
+      const finalSelectedUnitIds = new Set(selectedUnitIds)
+      if (hasInventoryFeature && existingNegotiationUnits.size > 0 && keepExistingUnits) {
+        existingNegotiationUnits.forEach(unitId => {
+          finalSelectedUnitIds.add(unitId)
+        })
+      }
+
+      // Release units that were previously selected but are now removed
+      if (hasInventoryFeature && previousUnitIds.size > 0) {
+        // Find units that were in previous selection but not in current selection
+        const unitsToRelease: string[] = []
+        previousUnitIds.forEach(unitId => {
+          // Don't release if it's an existing negotiation unit (handled separately above)
+          if (existingNegotiationUnits.has(unitId)) {
+            return // Skip, handled above
+          }
+          if (!finalSelectedUnitIds.has(unitId)) {
+            unitsToRelease.push(unitId)
+          }
+        })
+
+        // Release removed units
+        if (unitsToRelease.length > 0) {
+          const releasedUnits: string[] = []
+          const failedUnits: string[] = []
+
+          for (const unitId of unitsToRelease) {
+            try {
+              if (profile) {
+                await ProjectService.releaseUnitFromHold(unitId, profile, userName)
+
+                // Get unit number for success/fail logging (optional optimization to skip if not needed, but good for logs)
+                const { data: unitData } = await supabase
+                  .from('plots')
+                  .select('plot_number')
+                  .eq('id', unitId)
+                  .single()
+                releasedUnits.push(unitData?.plot_number || unitId)
+
+              } else {
+                console.error('User profile not found, cannot release unit')
+                failedUnits.push(unitId)
+              }
+            } catch (releaseError) {
+              console.error(`Error processing unit ${unitId} for release:`, releaseError)
+              failedUnits.push(unitId)
+            }
+          }
+
+          if (releasedUnits.length > 0 || failedUnits.length > 0) {
+            console.log(
+              `Released ${releasedUnits.length} removed unit(s) from quotation. ` +
+              `Failed: ${failedUnits.length}`
+            )
+          }
+        }
+      }
+
+      const selectedUnitIdsArray = Array.from(finalSelectedUnitIds)
+      const primaryUnitId = selectedUnitIdsArray.length > 0 ? selectedUnitIdsArray[0] : null
+
+      // Get current user ID for quotation creation
+      let userId = ''
+      if (savedSession) {
+        try {
+          const parsed = JSON.parse(savedSession) as UserSession
+          if (parsed.user_id) {
+            userId = parsed.user_id
+          }
+        } catch (e) {
+          console.error('Error parsing user session:', e)
+        }
+      }
+
+      if (!userId) {
+        throw new Error('User ID not found')
+      }
+
+      // Create quotation using QuotationService (if inventory feature is enabled and units are selected)
+      let quotationId: string | null = null
+      if (hasInventoryFeature && selectedUnitIdsArray.length > 0) {
+        try {
+          // Prepare quotation items from unit prices
+          const quotationItems = selectedUnitIdsArray.map(unitId => {
+            const priceStr = unitPrices.get(unitId) || ''
+            const price = Number(priceStr)
+            if (isNaN(price) || price <= 0) {
+              throw new Error(`Invalid price for unit ${unitId}`)
+            }
+            return {
+              plot_id: unitId,
+              unit_price: price,
+              quantity: 1,
+              discount_amount: 0
+            }
+          })
+
+          // Create quotation
+          const quotation = await QuotationService.createQuotation({
+            lead_id: leadId,
+            project_id: selectedProjectId,
+            quotation_date: formattedQuotationDate,
+            expiry_date: formattedExpiryDate || null,
+            items: quotationItems,
+            notes: notes.trim() || null,
+            created_by: userId
+          })
+
+          quotationId = quotation.id
+          // Update quotation amount to match calculated total from quotation
+          setQuotationAmount(String(quotation.total_amount))
+        } catch (quotationError) {
+          console.error('Error creating quotation:', quotationError)
+          await Swal.fire({
+            title: 'Error Creating Quotation!',
+            text: quotationError instanceof Error ? quotationError.message : 'Failed to create quotation. Please try again.',
+            icon: 'error',
+            didOpen: () => {
+              const container = document.querySelector('.swal2-container') as HTMLElement
+              if (container) {
+                container.style.zIndex = '10000'
+              }
+            }
+          })
+          setIsSaving(false)
+          return
+        }
+      }
+
+      if (hasInventoryFeature && selectedUnitIdsArray.length > 0) {
+        // First, validate all units before setting to hold
+        // Skip validation for existing negotiation unit if we're keeping it
+        const unitValidationErrors: string[] = []
+        const validUnits: string[] = []
+
+        // Check for pending release requests for all units at once
+        const pendingRequests = await unitReleaseRequestService.checkPendingReleaseRequests(selectedUnitIdsArray)
+
+        for (const unitId of selectedUnitIdsArray) {
+          // Skip validation for existing negotiation units if keeping them
+          if (existingNegotiationUnits.has(unitId) && keepExistingUnits) {
+            validUnits.push(unitId)
+            continue
+          }
+          try {
+            // Check for pending release request
+            if (pendingRequests.has(unitId)) {
+              const request = pendingRequests.get(unitId)!
+              unitValidationErrors.push(`Unit ${request.plot_number}: Has pending release request (${request.reason})`)
+              continue
+            }
+
+            // Fetch latest unit data to check status
+            const { data: unitData, error: unitFetchError } = await supabase
+              .from('plots')
+              .select('plot_number, status, hold_by, price')
+              .eq('id', unitId)
               .single()
 
-            const oldStage = currentLead?.deal_stage || 'Not Set'
-            const oldProject = currentLead?.project_interested || null
-
-            const selectedProject = projects.find(p => p.id === selectedProjectId)
-            if (!selectedProject) {
-              throw new Error('Selected project not found')
+            if (unitFetchError || !unitData) {
+              unitValidationErrors.push(`Unit ${unitId}: Not found`)
+              continue
             }
 
-            // Format dates
-            const formattedQuotationDate = quotationDate.includes('-') ? quotationDate :
-              new Date(quotationDate).toISOString().split('T')[0]
-            const formattedExpiryDate = expiryDate ? (expiryDate.includes('-') ? expiryDate :
-              new Date(expiryDate).toISOString().split('T')[0]) : null
-
-            // Get current user info
-            const savedSession = localStorage.getItem('user_session')
-            interface UserSession {
-              user_id: string
-              name?: string
-            }
-            let userName = 'Unknown User'
-            if (savedSession) {
-              try {
-                const parsed = JSON.parse(savedSession) as UserSession
-                if (parsed.user_id) {
-                  const { data: userProfile } = await supabase
-                    .from('users')
-                    .select('name')
-                    .eq('id', parsed.user_id)
-                    .single()
-                  if (userProfile?.name) {
-                    userName = userProfile.name
-                  }
-                }
-              } catch (e) {
-                console.error('Error getting user name:', e)
-              }
+            // Check if unit is already sold
+            if (unitData.status === 'sold') {
+              unitValidationErrors.push(`Unit ${unitData.plot_number}: Already sold`)
+              continue
             }
 
-            // Handle existing negotiation units: release if not keeping them
-            if (hasInventoryFeature && existingNegotiationUnits.size > 0 && !keepExistingUnits) {
-              // Remove from selected units if they were selected
-              const newSelectedIds = new Set(selectedUnitIds)
-              const newPrices = new Map(unitPrices)
+            // Check if unit belongs to current lead - allow reselection
+            const belongsToCurrentLead = leadPlotIds.has(unitId)
 
-              existingNegotiationUnits.forEach(unitId => {
-                newSelectedIds.delete(unitId)
-                newPrices.delete(unitId)
-              })
+            // Check if unit is on hold or strong_hold
+            if (unitData.status === 'hold' || unitData.status === 'strong_hold') {
+              // Allow if already linked to current lead (for reselection)
+              if (belongsToCurrentLead) {
+                validUnits.push(unitId)
+                continue
+              }
 
-              setSelectedUnitIds(newSelectedIds)
-              setUnitPrices(newPrices)
-
-              // Release ALL existing negotiation units back to available (or remove current user from hold)
-              // Release ALL existing negotiation units back to available (or remove current user from hold)
-              const releasePromises = Array.from(existingNegotiationUnits).map(async (unitId) => {
-                try {
-                  if (profile) {
-                    await ProjectService.releaseUnitFromHold(unitId, profile, userName)
-                  } else {
-                    console.error('Cannot release unit: User profile not found')
-                  }
-                } catch (releaseError) {
-                  console.error(`Error releasing existing negotiation unit ${unitId}:`, releaseError)
-                }
-              })
-
-              await Promise.all(releasePromises)
+              // Allow taking over the hold unconditionally
+              validUnits.push(unitId)
+              continue
             }
 
-            // Handle unit selection and hold status if inventory feature is enabled
-            // If keeping existing units, make sure they're all included
-            const finalSelectedUnitIds = new Set(selectedUnitIds)
-            if (hasInventoryFeature && existingNegotiationUnits.size > 0 && keepExistingUnits) {
-              existingNegotiationUnits.forEach(unitId => {
-                finalSelectedUnitIds.add(unitId)
-              })
-            }
-
-            // Release units that were previously selected but are now removed
-            if (hasInventoryFeature && previousUnitIds.size > 0) {
-              // Find units that were in previous selection but not in current selection
-              const unitsToRelease: string[] = []
-              previousUnitIds.forEach(unitId => {
-                // Don't release if it's an existing negotiation unit (handled separately above)
-                if (existingNegotiationUnits.has(unitId)) {
-                  return // Skip, handled above
-                }
-                if (!finalSelectedUnitIds.has(unitId)) {
-                  unitsToRelease.push(unitId)
-                }
-              })
-
-              // Release removed units
-              if (unitsToRelease.length > 0) {
-                const releasedUnits: string[] = []
-                const failedUnits: string[] = []
-
-                for (const unitId of unitsToRelease) {
-                  try {
-                    if (profile) {
-                      await ProjectService.releaseUnitFromHold(unitId, profile, userName)
-
-                      // Get unit number for success/fail logging (optional optimization to skip if not needed, but good for logs)
-                      const { data: unitData } = await supabase
-                        .from('plots')
-                        .select('plot_number')
-                        .eq('id', unitId)
-                        .single()
-                      releasedUnits.push(unitData?.plot_number || unitId)
-
-                    } else {
-                      console.error('User profile not found, cannot release unit')
-                      failedUnits.push(unitId)
-                    }
-                  } catch (releaseError) {
-                    console.error(`Error processing unit ${unitId} for release:`, releaseError)
-                    failedUnits.push(unitId)
-                  }
-                }
-
-                if (releasedUnits.length > 0 || failedUnits.length > 0) {
-                  console.log(
-                    `Released ${releasedUnits.length} removed unit(s) from quotation. ` +
-                    `Failed: ${failedUnits.length}`
-                  )
-                }
-              }
-            }
-
-            const selectedUnitIdsArray = Array.from(finalSelectedUnitIds)
-            const primaryUnitId = selectedUnitIdsArray.length > 0 ? selectedUnitIdsArray[0] : null
-
-            // Get current user ID for quotation creation
-            let userId = ''
-            if (savedSession) {
-              try {
-                const parsed = JSON.parse(savedSession) as UserSession
-                if (parsed.user_id) {
-                  userId = parsed.user_id
-                }
-              } catch (e) {
-                console.error('Error parsing user session:', e)
-              }
-            }
-
-            if (!userId) {
-              throw new Error('User ID not found')
-            }
-
-            // Create quotation using QuotationService (if inventory feature is enabled and units are selected)
-            let quotationId: string | null = null
-            if (hasInventoryFeature && selectedUnitIdsArray.length > 0) {
-              try {
-                // Prepare quotation items from unit prices
-                const quotationItems = selectedUnitIdsArray.map(unitId => {
-                  const priceStr = unitPrices.get(unitId) || ''
-                  const price = Number(priceStr)
-                  if (isNaN(price) || price <= 0) {
-                    throw new Error(`Invalid price for unit ${unitId}`)
-                  }
-                  return {
-                    plot_id: unitId,
-                    unit_price: price,
-                    quantity: 1,
-                    discount_amount: 0
-                  }
-                })
-
-                // Create quotation
-                const quotation = await QuotationService.createQuotation({
-                  lead_id: leadId,
-                  project_id: selectedProjectId,
-                  quotation_date: formattedQuotationDate,
-                  expiry_date: formattedExpiryDate || null,
-                  items: quotationItems,
-                  notes: notes.trim() || null,
-                  created_by: userId
-                })
-
-                quotationId = quotation.id
-                // Update quotation amount to match calculated total from quotation
-                setQuotationAmount(String(quotation.total_amount))
-              } catch (quotationError) {
-                console.error('Error creating quotation:', quotationError)
-                await Swal.fire({
-                  title: 'Error Creating Quotation!',
-                  text: quotationError instanceof Error ? quotationError.message : 'Failed to create quotation. Please try again.',
-                  icon: 'error',
-                  didOpen: () => {
-                    const container = document.querySelector('.swal2-container') as HTMLElement
-                    if (container) {
-                      container.style.zIndex = '10000'
-                    }
-                  }
-                })
-                setIsSaving(false)
-                return
-              }
-            }
-
-            if (hasInventoryFeature && selectedUnitIdsArray.length > 0) {
-              // First, validate all units before setting to hold
-              // Skip validation for existing negotiation unit if we're keeping it
-              const unitValidationErrors: string[] = []
-              const validUnits: string[] = []
-
-              // Check for pending release requests for all units at once
-              const pendingRequests = await unitReleaseRequestService.checkPendingReleaseRequests(selectedUnitIdsArray)
-
-              for (const unitId of selectedUnitIdsArray) {
-                // Skip validation for existing negotiation units if keeping them
-                if (existingNegotiationUnits.has(unitId) && keepExistingUnits) {
-                  validUnits.push(unitId)
-                  continue
-                }
-                try {
-                  // Check for pending release request
-                  if (pendingRequests.has(unitId)) {
-                    const request = pendingRequests.get(unitId)!
-                    unitValidationErrors.push(`Unit ${request.plot_number}: Has pending release request (${request.reason})`)
-                    continue
-                  }
-
-                  // Fetch latest unit data to check status
-                  const { data: unitData, error: unitFetchError } = await supabase
-                    .from('plots')
-                    .select('plot_number, status, hold_by, price')
-                    .eq('id', unitId)
-                    .single()
-
-                  if (unitFetchError || !unitData) {
-                    unitValidationErrors.push(`Unit ${unitId}: Not found`)
-                    continue
-                  }
-
-                  // Check if unit is already sold
-                  if (unitData.status === 'sold') {
-                    unitValidationErrors.push(`Unit ${unitData.plot_number}: Already sold`)
-                    continue
-                  }
-
-                  // Check if unit belongs to current lead - allow reselection
-                  const belongsToCurrentLead = leadPlotIds.has(unitId)
-
-                  // Check if unit is on hold or strong_hold
-                  if (unitData.status === 'hold' || unitData.status === 'strong_hold') {
-                    // Allow if already linked to current lead (for reselection)
-                    if (belongsToCurrentLead) {
-                      validUnits.push(unitId)
-                      continue
-                    }
-
-                    // Allow taking over the hold unconditionally
-                    validUnits.push(unitId)
-                    continue
-                  }
-
-                  // Unit is valid for hold
-                  validUnits.push(unitId)
-                } catch (validationError) {
-                  console.error(`Error validating unit ${unitId}:`, validationError)
-                  unitValidationErrors.push(`Unit ${unitId}: Validation failed`)
-                }
-              }
-
-              // If there are validation errors, show them to the user
-              if (unitValidationErrors.length > 0) {
-                const errorMessage = unitValidationErrors.length === selectedUnitIdsArray.length
-                  ? `Cannot proceed: All selected units have issues:\n${unitValidationErrors.join('\n')}`
-                  : `Some units cannot be put on hold:\n${unitValidationErrors.join('\n')}\n\nContinue with valid units only?`
-
-                if (unitValidationErrors.length === selectedUnitIdsArray.length) {
-                  // All units failed - don't proceed
-                  await Swal.fire({
-                    title: 'Unit Validation Failed!',
-                    html: errorMessage.replace(/\n/g, '<br>'),
-                    icon: 'error',
-                    didOpen: () => {
-                      const container = document.querySelector('.swal2-container') as HTMLElement
-                      if (container) {
-                        container.style.zIndex = '10000'
-                      }
-                    }
-                  })
-                  setIsSaving(false)
-                  return
-                } else {
-                  // Some units failed - ask user if they want to continue with valid ones
-                  const result = await Swal.fire({
-                    title: 'Some Units Cannot Be Held',
-                    html: errorMessage.replace(/\n/g, '<br>'),
-                    icon: 'warning',
-                    showCancelButton: true,
-                    confirmButtonText: 'Continue with Valid Units',
-                    cancelButtonText: 'Cancel',
-                    didOpen: () => {
-                      const container = document.querySelector('.swal2-container') as HTMLElement
-                      if (container) {
-                        container.style.zIndex = '10000'
-                      }
-                    }
-                  })
-
-                  if (!result.isConfirmed) {
-                    setIsSaving(false)
-                    return
-                  }
-
-                  // Update selectedUnitIds to only include valid units
-                  selectedUnitIdsArray.length = 0
-                  selectedUnitIdsArray.push(...validUnits)
-                  setSelectedUnitIds(new Set(validUnits))
-                }
-              }
-
-              // Set all valid units to hold status with current user name
-              const unitsUpdated: string[] = []
-              const unitsFailed: string[] = []
-
-              if (!profile) {
-                throw new Error('User profile not found')
-              }
-
-              for (const unitId of validUnits) {
-                try {
-                  const priceStr = unitPrices.get(unitId)?.replace(/,/g, '')
-                  const price = priceStr ? Number(priceStr) : undefined
-
-                  // Fetch current hold details to update structure
-                  const { data: currentUnit } = await supabase
-                    .from('plots')
-                    .select('hold_by')
-                    .eq('id', unitId)
-                    .single()
-                  let holdEntries: HoldEntry[] = []
-
-                  // Parse existing holds
-                  if (currentUnit?.hold_by) {
-                    const holdByStr = typeof currentUnit.hold_by === 'string' ? currentUnit.hold_by : JSON.stringify(currentUnit.hold_by)
-                    if (holdByStr.trim().startsWith('[')) {
-                      try {
-                        holdEntries = JSON.parse(holdByStr)
-                      } catch {
-                        holdEntries = []
-                      }
-                    } else if (typeof currentUnit.hold_by === 'string') {
-                      const names = currentUnit.hold_by.split(',').map(s => s.trim()).filter(Boolean)
-                      holdEntries = names.map(name => ({ name, till: null }))
-                    } else if (Array.isArray(currentUnit.hold_by)) {
-                      const names = currentUnit.hold_by as string[]
-                      holdEntries = names.map(name => ({ name, till: null }))
-                    }
-                  }
-                  // Update or add current user's hold
-                  const newExpiry = formattedExpiryDate ? new Date(`${formattedExpiryDate}T00:00:00Z`).toISOString() : null
-                  const existingIndex = holdEntries.findIndex(h => h.name.toLowerCase() === userName.toLowerCase())
-
-                  if (existingIndex >= 0) {
-                    holdEntries[existingIndex].till = newExpiry
-                    holdEntries[existingIndex].lead_id = leadId
-                  } else {
-                    holdEntries.push({ name: userName, till: newExpiry, lead_id: leadId })
-                  }
-
-                  // Serialize back to string for storage
-                  const newHoldBy = JSON.stringify(holdEntries)
-
-                  await ProjectService.updatePlot(
-                    unitId,
-                    {
-                      status: 'hold',
-                      hold_by: newHoldBy,
-                      // hold_valid_till is now managed inside the JSON, but we can set it to the max expiry for backward compatibility or simple querying
-                      // For now, let's leave it as is or update to match this specific hold's expiry? 
-                      // Better to leave it or set to the latest date among all holds? 
-                      // Let's set it to the latest date to prevent premature "global" expiry if logic relies on it.
-                      hold_valid_till: holdEntries.reduce((max, h) => {
-                        if (!h.till) return max
-                        if (!max) return h.till
-                        return new Date(h.till) > new Date(max) ? h.till : max
-                      }, null as string | null),
-                      price: price
-                    },
-                    profile
-                  )
-                  unitsUpdated.push(unitId)
-                } catch (unitError) {
-                  console.error(`Error setting unit ${unitId} to hold:`, unitError)
-                  unitsFailed.push(unitId)
-                }
-              }
-
-              // If some units failed to update, show warning but continue
-              if (unitsFailed.length > 0 && unitsUpdated.length === 0) {
-                // All units failed to update - this is critical
-                throw new Error(`Failed to set units to hold. Please try again.`)
-              } else if (unitsFailed.length > 0) {
-                console.warn(`Some units failed to update: ${unitsFailed.join(', ')}`)
-              }
-            }
-
-            // Update deal stage, project, deal value, and primary unit
-            // If quotation was created, use its total_amount; otherwise use manual entry
-            const finalDealValue = quotationId && hasInventoryFeature && selectedUnitIdsArray.length > 0
-              ? Number(quotationAmount) // This should match quotation.total_amount
-              : Number(quotationAmount)
-
-            const updatePayload: {
-              deal_stage: string
-              project_interested: string
-              deal_value: number
-              plot_id?: string | null
-              primary_plot_id?: string | null
-              plot_ids?: string[]
-            } = {
-              deal_stage: 'Quotation',
-              project_interested: selectedProject.name,
-              deal_value: finalDealValue
-            }
-
-            if (hasInventoryFeature) {
-              updatePayload.plot_id = primaryUnitId || null
-              updatePayload.primary_plot_id = primaryUnitId || null
-              updatePayload.plot_ids = selectedUnitIdsArray
-            } else {
-              updatePayload.plot_id = null
-              updatePayload.primary_plot_id = null
-              updatePayload.plot_ids = []
-            }
-
-            const { error } = await supabase
-              .from('leads')
-              .update(updatePayload)
-              .eq('id', leadId)
-
-            if (error) throw error
-
-            // Create timeline event
-            try {
-              // Format dates to DD/MM/YYYY for description
-              const formatDateForDescription = (dateStr: string): string => {
-                if (!dateStr) return dateStr
-                // If already in YYYY-MM-DD format, convert to DD/MM/YYYY
-                if (dateStr.includes('-') && dateStr.match(/^\d{4}-\d{2}-\d{2}/)) {
-                  const [year, month, day] = dateStr.split('-')
-                  return `${day}/${month}/${year}`
-                }
-                // Otherwise, try to format using formatDate utility
-                try {
-                  return formatDate(new Date(dateStr))
-                } catch {
-                  return dateStr
-                }
-              }
-
-              // Check if this is an update to existing quotation
-              const isUpdate = oldStage === 'Quotation'
-
-              // Get previous quotation values for comparison
-              const previousExpiryDate = initialValues?.expiryDate || ''
-              const previousAmount = initialValues?.amount || ''
-              const previousNotes = initialValues?.notes || ''
-              const previousUnitIds = initialValues?.unitIds || new Set<string>()
-              const previousUnitPrices = initialValues?.unitPrices || new Map<string, string>()
-
-              // Detect what changed
-              const expiryDateChanged = formattedExpiryDate !== previousExpiryDate
-              const amountChanged = quotationAmount !== previousAmount
-              const notesChanged = notes.trim() !== previousNotes
-
-              // Check if units changed
-              const unitsAdded = Array.from(selectedUnitIdsArray).filter(id => !previousUnitIds.has(id))
-              const unitsRemoved = Array.from(previousUnitIds).filter(id => !selectedUnitIdsArray.includes(id))
-              const unitsChanged = unitsAdded.length > 0 || unitsRemoved.length > 0
-
-              // Check if unit prices changed
-              let unitPricesChanged = false
-              if (!unitsChanged && selectedUnitIdsArray.length > 0) {
-                unitPricesChanged = selectedUnitIdsArray.some(unitId => {
-                  const currentPrice = unitPrices.get(unitId) || ''
-                  const previousPrice = previousUnitPrices.get(unitId) || ''
-                  return currentPrice !== previousPrice
-                })
-              }
-
-              // Create timeline events based on what changed
-              const timelineEvents: Array<{
-                title: string
-                description: string
-                metadata: Record<string, unknown>
-              }> = []
-
-              if (isUpdate) {
-                // This is an update - create specific events for each change
-
-                if (expiryDateChanged) {
-                  const newExpiry = formattedExpiryDate ? formatDateForDescription(formattedExpiryDate) : 'Not Set'
-                  timelineEvents.push({
-                    title: `Update Expiry date for quotation`,
-                    description: `Update Expiry date for quotation (quotation details) (Expiry date: ${newExpiry}) by ${userName}.`,
-                    metadata: {
-                      field: 'expiry_date',
-                      old_value: previousExpiryDate || null,
-                      new_value: formattedExpiryDate || null,
-                      changed_by: userName,
-                      quotation_amount: Number(quotationAmount),
-                      quotation_date: formattedQuotationDate,
-                      old_stage: oldStage,
-                      new_stage: 'Quotation'
-                    }
-                  })
-                }
-
-                if (amountChanged) {
-                  const oldAmount = previousAmount ? Number(previousAmount).toLocaleString('en-IN') : '0'
-                  const newAmount = Number(quotationAmount).toLocaleString('en-IN')
-                  timelineEvents.push({
-                    title: `Update Quotation amount for quotation`,
-                    description: `Quotation amount updated for quotation (quotation details) by ${userName}. Previous Amount: ₹${oldAmount}, New Amount: ₹${newAmount}.`,
-                    metadata: {
-                      field: 'quotation_amount',
-                      old_value: previousAmount || '0',
-                      new_value: quotationAmount,
-                      changed_by: userName,
-                      quotation_date: formattedQuotationDate,
-                      expiry_date: formattedExpiryDate,
-                      old_stage: oldStage,
-                      new_stage: 'Quotation'
-                    }
-                  })
-                }
-
-                if (unitsChanged) {
-                  const unitNumbersAdded: string[] = []
-                  const unitNumbersRemoved: string[] = []
-
-                  for (const unitId of unitsAdded) {
-                    const unit = projectDetails?.plots.find(p => p.id === unitId)
-                    if (unit) {
-                      unitNumbersAdded.push(unit.plot_number)
-                    }
-                  }
-
-                  for (const unitId of unitsRemoved) {
-                    const unit = projectDetails?.plots.find(p => p.id === unitId)
-                    if (unit) {
-                      unitNumbersRemoved.push(unit.plot_number)
-                    }
-                  }
-
-                  let changeDescription = `Units updated for quotation by ${userName}.`
-                  if (unitNumbersAdded.length > 0) {
-                    changeDescription += ` Added: ${unitNumbersAdded.join(', ')}.`
-                  }
-                  if (unitNumbersRemoved.length > 0) {
-                    changeDescription += ` Removed: ${unitNumbersRemoved.join(', ')}.`
-                  }
-
-                  timelineEvents.push({
-                    title: `Update Units for quotation`,
-                    description: changeDescription,
-                    metadata: {
-                      field: 'selected_units',
-                      units_added: unitsAdded,
-                      units_removed: unitsRemoved,
-                      changed_by: userName,
-                      quotation_amount: Number(quotationAmount),
-                      quotation_date: formattedQuotationDate,
-                      expiry_date: formattedExpiryDate,
-                      old_stage: oldStage,
-                      new_stage: 'Quotation'
-                    }
-                  })
-                }
-
-                if (unitPricesChanged && !unitsChanged) {
-                  const priceChangedUnits: string[] = []
-                  selectedUnitIdsArray.forEach(unitId => {
-                    const currentPrice = unitPrices.get(unitId) || ''
-                    const previousPrice = previousUnitPrices.get(unitId) || ''
-                    if (currentPrice !== previousPrice) {
-                      const unit = projectDetails?.plots.find(p => p.id === unitId)
-                      if (unit) {
-                        priceChangedUnits.push(unit.plot_number)
-                      }
-                    }
-                  })
-
-                  if (priceChangedUnits.length > 0) {
-                    timelineEvents.push({
-                      title: `Update Unit prices for quotation`,
-                      description: `Unit prices updated for quotation (quotation details) by ${userName}. Units affected: ${priceChangedUnits.join(', ')}.`,
-                      metadata: {
-                        field: 'unit_prices',
-                        units_updated: priceChangedUnits,
-                        changed_by: userName,
-                        quotation_amount: Number(quotationAmount),
-                        quotation_date: formattedQuotationDate,
-                        expiry_date: formattedExpiryDate,
-                        old_stage: oldStage,
-                        new_stage: 'Quotation'
-                      }
-                    })
-                  }
-                }
-
-                if (notesChanged) {
-                  timelineEvents.push({
-                    title: `Update Notes for quotation`,
-                    description: `Notes updated for quotation (quotation details) by ${userName}.`,
-                    metadata: {
-                      field: 'notes',
-                      old_value: previousNotes || null,
-                      new_value: notes.trim() || null,
-                      changed_by: userName,
-                      quotation_amount: Number(quotationAmount),
-                      quotation_date: formattedQuotationDate,
-                      expiry_date: formattedExpiryDate,
-                      old_stage: oldStage,
-                      new_stage: 'Quotation'
-                    }
-                  })
-                }
-              } else {
-                // This is a new quotation - create the standard event
-                let description = `Deal stage changed from "${oldStage}" to "Quotation" by ${userName}. Project: ${selectedProject.name}. Quotation Amount: ₹${Number(quotationAmount).toLocaleString('en-IN')}. Quotation Date: ${formatDateForDescription(formattedQuotationDate)}.`
-                if (formattedExpiryDate) {
-                  description += ` Expiry Date: ${formatDateForDescription(formattedExpiryDate)}.`
-                }
-                if (hasInventoryFeature && selectedUnitIdsArray.length > 0) {
-                  // Get unit numbers with project and block/section info for selected units
-                  const unitDescriptions: string[] = []
-                  for (const unitId of selectedUnitIdsArray) {
-                    // Try to find unit in allSelectedUnitDetails first (includes units from all projects)
-                    let unit = allSelectedUnitDetails.find(p => p.id === unitId)
-                    if (!unit) {
-                      // Fallback to projectDetails if not found
-                      unit = projectDetails?.plots.find(p => p.id === unitId)
-                    }
-
-                    if (unit) {
-                      let unitDesc = unit.plot_number
-
-                      // Fetch project name
-                      let projectName = selectedProject.name // Default to selected project
-                      if (unit.project_id && unit.project_id !== selectedProjectId) {
-                        try {
-                          const { data: projectData } = await supabase
-                            .from('projects')
-                            .select('name')
-                            .eq('id', unit.project_id)
-                            .single()
-                          if (projectData?.name) {
-                            projectName = projectData.name
-                          }
-                        } catch (e) {
-                          console.error('Error fetching project name:', e)
-                        }
-                      }
-
-                      // Fetch block/section name if available
-                      let blockName: string | null = null
-                      if (unit.block_id) {
-                        try {
-                          const { data: blockData } = await supabase
-                            .from('blocks')
-                            .select('name')
-                            .eq('id', unit.block_id)
-                            .single()
-                          if (blockData?.name) {
-                            blockName = blockData.name
-                          }
-                        } catch (e) {
-                          console.error('Error fetching block name:', e)
-                        }
-                      }
-
-                      // Format: Unit A-1 (Project Name, Section Name) or Unit A-1 (Project Name)
-                      if (blockName) {
-                        unitDesc = `${unit.plot_number} (${projectName}, ${blockName})`
-                      } else {
-                        unitDesc = `${unit.plot_number} (${projectName})`
-                      }
-
-                      unitDescriptions.push(unitDesc)
-                    }
-                  }
-                  if (unitDescriptions.length > 0) {
-                    description += ` Units on hold: ${unitDescriptions.join(', ')}.`
-                  }
-                }
-                if (notes.trim()) {
-                  description += ` Notes: ${notes.trim()}`
-                }
-
-                const metadata: Record<string, unknown> = {
-                  old_stage: oldStage,
-                  new_stage: 'Quotation',
-                  field: 'deal_stage',
-                  changed_by: userName,
-                  project_name: selectedProject.name,
-                  old_project: oldProject,
-                  quotation_amount: Number(quotationAmount),
-                  quotation_date: formattedQuotationDate,
-                  expiry_date: formattedExpiryDate,
-                  notes: notes.trim() || null
-                }
-
-                // Store selected unit IDs in metadata for Negotiation modal
-                if (hasInventoryFeature && selectedUnitIdsArray.length > 0) {
-                  metadata.selected_unit_ids = selectedUnitIdsArray
-                  metadata.primary_unit_id = primaryUnitId
-                  // Get unit details from projectDetails
-                  const unitsOnHoldData: Array<{
-                    id: string
-                    plot_number: string
-                    status: string
-                    hold_by: string
-                    hold_valid_till?: string | null
-                  }> = []
-                  for (const unitId of selectedUnitIdsArray) {
-                    const unit = projectDetails?.plots.find(p => p.id === unitId)
-                    if (unit) {
-                      unitsOnHoldData.push({
-                        id: unit.id,
-                        plot_number: unit.plot_number,
-                        status: 'hold',
-                        hold_by: userName,
-                        hold_valid_till: formattedExpiryDate || null
-                      })
-                    }
-                  }
-                  metadata.units_on_hold = unitsOnHoldData
-                }
-
-                timelineEvents.push({
-                  title: 'Deal Stage Changed to Quotation',
-                  description,
-                  metadata
-                })
-              }
-
-              // Store selected unit IDs in metadata for Negotiation modal (for all events)
-              if (hasInventoryFeature && selectedUnitIdsArray.length > 0) {
-                for (const event of timelineEvents) {
-                  event.metadata.selected_unit_ids = selectedUnitIdsArray
-                  event.metadata.primary_unit_id = primaryUnitId
-                  // Get unit details from projectDetails
-                  const unitsOnHoldData: Array<{
-                    id: string
-                    plot_number: string
-                    status: string
-                    hold_by: string
-                    hold_valid_till?: string | null
-                  }> = []
-                  for (const unitId of selectedUnitIdsArray) {
-                    const unit = projectDetails?.plots.find(p => p.id === unitId)
-                    if (unit) {
-                      unitsOnHoldData.push({
-                        id: unit.id,
-                        plot_number: unit.plot_number,
-                        status: 'hold',
-                        hold_by: userName,
-                        hold_valid_till: formattedExpiryDate || null
-                      })
-
-                      // Update hold_valid_till using ProjectService to ensure timeline events are created
-                      if (profile) {
-                        try {
-                          await ProjectService.updatePlot(
-                            unit.id,
-                            {
-                              hold_valid_till: formattedExpiryDate
-                                ? new Date(`${formattedExpiryDate}T00:00:00Z`).toISOString()
-                                : null
-                            },
-                            profile
-                          )
-                        } catch (unitUpdateError) {
-                          console.error(`Error updating hold expiry for unit ${unit.id}:`, unitUpdateError)
-                        }
-                      }
-                    }
-                  }
-                  event.metadata.units_on_hold = unitsOnHoldData
-                }
-              }
-
-              // Create timeline events
-              // Use 'status_change' and 'status_updated' for both new quotations and updates
-              // since 'update' and 'quotation_updated' are not valid timeline event types
-              let eventId: string | null = null
-              for (const event of timelineEvents) {
-                eventId = await timelineService.createTimelineEvent({
-                  lead_id: leadId,
-                  event_type: 'status_change',
-                  event_subtype: 'status_updated',
-                  title: event.title,
-                  description: event.description,
-                  metadata: event.metadata as Json,
-                  priority: 'normal',
-                  is_private: false
-                })
-              }
-
-              // Dispatch custom event to notify timeline components to refresh
-              window.dispatchEvent(new CustomEvent('timelineEventCreated', {
-                detail: { leadId: leadId, eventId }
-              }))
-
-              // Add note with quotation details
-              if (eventId) {
-                try {
-                  // Format dates to DD/MM/YYYY for note content
-                  const formatDateForNote = (dateStr: string): string => {
-                    if (!dateStr) return dateStr
-                    // If already in YYYY-MM-DD format, convert to DD/MM/YYYY
-                    if (dateStr.includes('-') && dateStr.match(/^\d{4}-\d{2}-\d{2}/)) {
-                      const [year, month, day] = dateStr.split('-')
-                      return `${day}/${month}/${year}`
-                    }
-                    // Otherwise, try to format using formatDate utility
-                    try {
-                      return formatDate(new Date(dateStr))
-                    } catch {
-                      return dateStr
-                    }
-                  }
-
-                  let noteContent = `Quotation Details:\n`
-                  noteContent += `• Project: ${selectedProject.name}\n`
-                  noteContent += `• Amount: ₹${Number(quotationAmount).toLocaleString('en-IN')}\n`
-                  noteContent += `• Date: ${formatDateForNote(formattedQuotationDate)}\n`
-                  if (formattedExpiryDate) {
-                    noteContent += `• Expiry Date: ${formatDateForNote(formattedExpiryDate)}\n`
-                  }
-                  if (hasInventoryFeature && selectedUnitIdsArray.length > 0) {
-                    // Get unit numbers for selected units
-                    const unitNumbers: string[] = []
-                    for (const unitId of selectedUnitIdsArray) {
-                      const unit = projectDetails?.plots.find(p => p.id === unitId)
-                      if (unit) {
-                        unitNumbers.push(unit.plot_number)
-                      }
-                    }
-                    if (unitNumbers.length > 0) {
-                      noteContent += `• Units on Hold: ${unitNumbers.join(', ')}\n`
-                      noteContent += `• Hold By: ${userName}\n`
-                    }
-                  }
-                  if (notes.trim()) {
-                    noteContent += `• Notes: ${notes.trim()}\n`
-                  }
-                  await timelineService.addTimelineNote({
-                    event_id: eventId,
-                    content: noteContent,
-                    is_private: false
-                  })
-                } catch (noteError) {
-                  console.error('Error adding timeline note:', noteError)
-                }
-              }
-            } catch (timelineError) {
-              console.error('Error creating timeline event:', timelineError)
-            }
-
-            onSuccess()
-            onClose()
-          } catch (error) {
-            console.error('Error saving quotation:', error)
+            // Unit is valid for hold
+            validUnits.push(unitId)
+          } catch (validationError) {
+            console.error(`Error validating unit ${unitId}:`, validationError)
+            unitValidationErrors.push(`Unit ${unitId}: Validation failed`)
+          }
+        }
+
+        // If there are validation errors, show them to the user
+        if (unitValidationErrors.length > 0) {
+          const errorMessage = unitValidationErrors.length === selectedUnitIdsArray.length
+            ? `Cannot proceed: All selected units have issues:\n${unitValidationErrors.join('\n')}`
+            : `Some units cannot be put on hold:\n${unitValidationErrors.join('\n')}\n\nContinue with valid units only?`
+
+          if (unitValidationErrors.length === selectedUnitIdsArray.length) {
+            // All units failed - don't proceed
             await Swal.fire({
-              title: 'Error',
-              text: error instanceof Error ? error.message : 'Failed to save quotation',
+              title: 'Unit Validation Failed!',
+              html: errorMessage.replace(/\n/g, '<br>'),
               icon: 'error',
               didOpen: () => {
                 const container = document.querySelector('.swal2-container') as HTMLElement
@@ -1828,470 +1231,1067 @@ export default function DealQuotationModal({
                 }
               }
             })
-          } finally {
             setIsSaving(false)
+            return
+          } else {
+            // Some units failed - ask user if they want to continue with valid ones
+            const result = await Swal.fire({
+              title: 'Some Units Cannot Be Held',
+              html: errorMessage.replace(/\n/g, '<br>'),
+              icon: 'warning',
+              showCancelButton: true,
+              confirmButtonText: 'Continue with Valid Units',
+              cancelButtonText: 'Cancel',
+              didOpen: () => {
+                const container = document.querySelector('.swal2-container') as HTMLElement
+                if (container) {
+                  container.style.zIndex = '10000'
+                }
+              }
+            })
+
+            if (!result.isConfirmed) {
+              setIsSaving(false)
+              return
+            }
+
+            // Update selectedUnitIds to only include valid units
+            selectedUnitIdsArray.length = 0
+            selectedUnitIdsArray.push(...validUnits)
+            setSelectedUnitIds(new Set(validUnits))
           }
         }
 
-        const handleCancel = () => {
-          setSelectedProjectId('')
-          setQuotationAmount('')
-          setQuotationDate('')
-          setExpiryDate('')
-          setNotes('')
-          setNotesError(null)
-          onClose()
+        // Set all valid units to hold status with current user name
+        const unitsUpdated: string[] = []
+        const unitsFailed: string[] = []
+
+        if (!profile) {
+          throw new Error('User profile not found')
         }
 
-        if (!isOpen) return null
+        for (const unitId of validUnits) {
+          try {
+            const priceStr = unitPrices.get(unitId)?.replace(/,/g, '')
+            const price = priceStr ? Number(priceStr) : undefined
 
-        const today = new Date().toISOString().split('T')[0]
+            // Fetch current hold details to update structure
+            const { data: currentUnit } = await supabase
+              .from('plots')
+              .select('hold_by')
+              .eq('id', unitId)
+              .single()
+            let holdEntries: HoldEntry[] = []
 
-        return (
-          <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-            {/* Backdrop */}
-            <div
-              className="absolute inset-0 backdrop-blur-sm transition-opacity"
-              style={{
-                backgroundColor: 'rgba(0, 0, 0, 0.5)',
-                backdropFilter: 'blur(4px)'
-              }}
-              onClick={handleCancel}
-              aria-hidden="true"
-            />
+            // Parse existing holds
+            if (currentUnit?.hold_by) {
+              const holdByStr = typeof currentUnit.hold_by === 'string' ? currentUnit.hold_by : JSON.stringify(currentUnit.hold_by)
+              if (holdByStr.trim().startsWith('[')) {
+                try {
+                  holdEntries = JSON.parse(holdByStr)
+                } catch {
+                  holdEntries = []
+                }
+              } else if (typeof currentUnit.hold_by === 'string') {
+                const names = currentUnit.hold_by.split(',').map(s => s.trim()).filter(Boolean)
+                holdEntries = names.map(name => ({ name, till: null }))
+              } else if (Array.isArray(currentUnit.hold_by)) {
+                const names = currentUnit.hold_by as string[]
+                holdEntries = names.map(name => ({ name, till: null }))
+              }
+            }
+            // Update or add current user's hold
+            const newExpiry = formattedExpiryDate ? new Date(`${formattedExpiryDate}T00:00:00Z`).toISOString() : null
+            const existingIndex = holdEntries.findIndex(h => h.name.toLowerCase() === userName.toLowerCase())
 
-            {/* Modal */}
-            <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-4xl mx-4 border border-neutral-200 max-h-[90vh] overflow-y-auto">
-              {/* Header */}
-              <div className="flex items-center justify-between p-6 border-b border-neutral-200 sticky top-0 bg-white z-10">
-                <h2 className="text-2xl font-semibold text-neutral-800">Create Quotation</h2>
-                <button
-                  onClick={handleCancel}
-                  className="text-neutral-400 hover:text-neutral-600 transition-colors duration-200 p-1 hover:bg-neutral-100 rounded cursor-pointer"
+            if (existingIndex >= 0) {
+              holdEntries[existingIndex].till = newExpiry
+              holdEntries[existingIndex].lead_id = leadId
+            } else {
+              holdEntries.push({ name: userName, till: newExpiry, lead_id: leadId })
+            }
+
+            // Serialize back to string for storage
+            const newHoldBy = JSON.stringify(holdEntries)
+
+            await ProjectService.updatePlot(
+              unitId,
+              {
+                status: 'hold',
+                hold_by: newHoldBy,
+                // hold_valid_till is now managed inside the JSON, but we can set it to the max expiry for backward compatibility or simple querying
+                // For now, let's leave it as is or update to match this specific hold's expiry? 
+                // Better to leave it or set to the latest date among all holds? 
+                // Let's set it to the latest date to prevent premature "global" expiry if logic relies on it.
+                hold_valid_till: holdEntries.reduce((max, h) => {
+                  if (!h.till) return max
+                  if (!max) return h.till
+                  return new Date(h.till) > new Date(max) ? h.till : max
+                }, null as string | null),
+                price: price
+              },
+              profile
+            )
+            unitsUpdated.push(unitId)
+          } catch (unitError) {
+            console.error(`Error setting unit ${unitId} to hold:`, unitError)
+            unitsFailed.push(unitId)
+          }
+        }
+
+        // If some units failed to update, show warning but continue
+        if (unitsFailed.length > 0 && unitsUpdated.length === 0) {
+          // All units failed to update - this is critical
+          throw new Error(`Failed to set units to hold. Please try again.`)
+        } else if (unitsFailed.length > 0) {
+          console.warn(`Some units failed to update: ${unitsFailed.join(', ')}`)
+        }
+      }
+
+      // Update deal stage, project, deal value, and primary unit
+      // If quotation was created, use its total_amount; otherwise use manual entry
+      const finalDealValue = quotationId && hasInventoryFeature && selectedUnitIdsArray.length > 0
+        ? Number(quotationAmount) // This should match quotation.total_amount
+        : Number(quotationAmount)
+
+      const updatePayload: {
+        deal_stage: string
+        project_interested: string
+        deal_value: number
+        plot_id?: string | null
+        primary_plot_id?: string | null
+        plot_ids?: string[]
+      } = {
+        deal_stage: 'Quotation',
+        project_interested: selectedProject.name,
+        deal_value: finalDealValue
+      }
+
+      if (hasInventoryFeature) {
+        updatePayload.plot_id = primaryUnitId || null
+        updatePayload.primary_plot_id = primaryUnitId || null
+        updatePayload.plot_ids = selectedUnitIdsArray
+      } else {
+        updatePayload.plot_id = null
+        updatePayload.primary_plot_id = null
+        updatePayload.plot_ids = []
+      }
+
+      const { error } = await supabase
+        .from('leads')
+        .update(updatePayload)
+        .eq('id', leadId)
+
+      if (error) throw error
+
+      // Create timeline event
+      try {
+        // Format dates to DD/MM/YYYY for description
+        const formatDateForDescription = (dateStr: string): string => {
+          if (!dateStr) return dateStr
+          // If already in YYYY-MM-DD format, convert to DD/MM/YYYY
+          if (dateStr.includes('-') && dateStr.match(/^\d{4}-\d{2}-\d{2}/)) {
+            const [year, month, day] = dateStr.split('-')
+            return `${day}/${month}/${year}`
+          }
+          // Otherwise, try to format using formatDate utility
+          try {
+            return formatDate(new Date(dateStr))
+          } catch {
+            return dateStr
+          }
+        }
+
+        // Check if this is an update to existing quotation
+        const isUpdate = oldStage === 'Quotation'
+
+        // Get previous quotation values for comparison
+        const previousExpiryDate = initialValues?.expiryDate || ''
+        const previousAmount = initialValues?.amount || ''
+        const previousNotes = initialValues?.notes || ''
+        const previousUnitIds = initialValues?.unitIds || new Set<string>()
+        const previousUnitPrices = initialValues?.unitPrices || new Map<string, string>()
+
+        // Detect what changed
+        const expiryDateChanged = formattedExpiryDate !== previousExpiryDate
+        const amountChanged = quotationAmount !== previousAmount
+        const notesChanged = notes.trim() !== previousNotes
+
+        // Check if units changed
+        const unitsAdded = Array.from(selectedUnitIdsArray).filter(id => !previousUnitIds.has(id))
+        const unitsRemoved = Array.from(previousUnitIds).filter(id => !selectedUnitIdsArray.includes(id))
+        const unitsChanged = unitsAdded.length > 0 || unitsRemoved.length > 0
+
+        // Check if unit prices changed
+        let unitPricesChanged = false
+        if (!unitsChanged && selectedUnitIdsArray.length > 0) {
+          unitPricesChanged = selectedUnitIdsArray.some(unitId => {
+            const currentPrice = unitPrices.get(unitId) || ''
+            const previousPrice = previousUnitPrices.get(unitId) || ''
+            return currentPrice !== previousPrice
+          })
+        }
+
+        // Create timeline events based on what changed
+        const timelineEvents: Array<{
+          title: string
+          description: string
+          metadata: Record<string, unknown>
+        }> = []
+
+        if (isUpdate) {
+          // This is an update - create specific events for each change
+
+          if (expiryDateChanged) {
+            const newExpiry = formattedExpiryDate ? formatDateForDescription(formattedExpiryDate) : 'Not Set'
+            timelineEvents.push({
+              title: `Update Expiry date for quotation`,
+              description: `Update Expiry date for quotation (quotation details) (Expiry date: ${newExpiry}) by ${userName}.`,
+              metadata: {
+                field: 'expiry_date',
+                old_value: previousExpiryDate || null,
+                new_value: formattedExpiryDate || null,
+                changed_by: userName,
+                quotation_amount: Number(quotationAmount),
+                quotation_date: formattedQuotationDate,
+                old_stage: oldStage,
+                new_stage: 'Quotation'
+              }
+            })
+          }
+
+          if (amountChanged) {
+            const oldAmount = previousAmount ? Number(previousAmount).toLocaleString('en-IN') : '0'
+            const newAmount = Number(quotationAmount).toLocaleString('en-IN')
+            timelineEvents.push({
+              title: `Update Quotation amount for quotation`,
+              description: `Quotation amount updated for quotation (quotation details) by ${userName}. Previous Amount: ₹${oldAmount}, New Amount: ₹${newAmount}.`,
+              metadata: {
+                field: 'quotation_amount',
+                old_value: previousAmount || '0',
+                new_value: quotationAmount,
+                changed_by: userName,
+                quotation_date: formattedQuotationDate,
+                expiry_date: formattedExpiryDate,
+                old_stage: oldStage,
+                new_stage: 'Quotation'
+              }
+            })
+          }
+
+          if (unitsChanged) {
+            const unitNumbersAdded: string[] = []
+            const unitNumbersRemoved: string[] = []
+
+            for (const unitId of unitsAdded) {
+              const unit = projectDetails?.plots.find(p => p.id === unitId)
+              if (unit) {
+                unitNumbersAdded.push(unit.plot_number)
+              }
+            }
+
+            for (const unitId of unitsRemoved) {
+              const unit = projectDetails?.plots.find(p => p.id === unitId)
+              if (unit) {
+                unitNumbersRemoved.push(unit.plot_number)
+              }
+            }
+
+            let changeDescription = `Units updated for quotation by ${userName}.`
+            if (unitNumbersAdded.length > 0) {
+              changeDescription += ` Added: ${unitNumbersAdded.join(', ')}.`
+            }
+            if (unitNumbersRemoved.length > 0) {
+              changeDescription += ` Removed: ${unitNumbersRemoved.join(', ')}.`
+            }
+
+            timelineEvents.push({
+              title: `Update Units for quotation`,
+              description: changeDescription,
+              metadata: {
+                field: 'selected_units',
+                units_added: unitsAdded,
+                units_removed: unitsRemoved,
+                changed_by: userName,
+                quotation_amount: Number(quotationAmount),
+                quotation_date: formattedQuotationDate,
+                expiry_date: formattedExpiryDate,
+                old_stage: oldStage,
+                new_stage: 'Quotation'
+              }
+            })
+          }
+
+          if (unitPricesChanged && !unitsChanged) {
+            const priceChangedUnits: string[] = []
+            selectedUnitIdsArray.forEach(unitId => {
+              const currentPrice = unitPrices.get(unitId) || ''
+              const previousPrice = previousUnitPrices.get(unitId) || ''
+              if (currentPrice !== previousPrice) {
+                const unit = projectDetails?.plots.find(p => p.id === unitId)
+                if (unit) {
+                  priceChangedUnits.push(unit.plot_number)
+                }
+              }
+            })
+
+            if (priceChangedUnits.length > 0) {
+              timelineEvents.push({
+                title: `Update Unit prices for quotation`,
+                description: `Unit prices updated for quotation (quotation details) by ${userName}. Units affected: ${priceChangedUnits.join(', ')}.`,
+                metadata: {
+                  field: 'unit_prices',
+                  units_updated: priceChangedUnits,
+                  changed_by: userName,
+                  quotation_amount: Number(quotationAmount),
+                  quotation_date: formattedQuotationDate,
+                  expiry_date: formattedExpiryDate,
+                  old_stage: oldStage,
+                  new_stage: 'Quotation'
+                }
+              })
+            }
+          }
+
+          if (notesChanged) {
+            timelineEvents.push({
+              title: `Update Notes for quotation`,
+              description: `Notes updated for quotation (quotation details) by ${userName}.`,
+              metadata: {
+                field: 'notes',
+                old_value: previousNotes || null,
+                new_value: notes.trim() || null,
+                changed_by: userName,
+                quotation_amount: Number(quotationAmount),
+                quotation_date: formattedQuotationDate,
+                expiry_date: formattedExpiryDate,
+                old_stage: oldStage,
+                new_stage: 'Quotation'
+              }
+            })
+          }
+        } else {
+          // This is a new quotation - create the standard event
+          let description = `Deal stage changed from "${oldStage}" to "Quotation" by ${userName}. Project: ${selectedProject.name}. Quotation Amount: ₹${Number(quotationAmount).toLocaleString('en-IN')}. Quotation Date: ${formatDateForDescription(formattedQuotationDate)}.`
+          if (formattedExpiryDate) {
+            description += ` Expiry Date: ${formatDateForDescription(formattedExpiryDate)}.`
+          }
+          if (hasInventoryFeature && selectedUnitIdsArray.length > 0) {
+            // Get unit numbers with project and block/section info for selected units
+            const unitDescriptions: string[] = []
+            for (const unitId of selectedUnitIdsArray) {
+              // Try to find unit in allSelectedUnitDetails first (includes units from all projects)
+              let unit = allSelectedUnitDetails.find(p => p.id === unitId)
+              if (!unit) {
+                // Fallback to projectDetails if not found
+                unit = projectDetails?.plots.find(p => p.id === unitId)
+              }
+
+              if (unit) {
+                let unitDesc = unit.plot_number
+
+                // Fetch project name
+                let projectName = selectedProject.name // Default to selected project
+                if (unit.project_id && unit.project_id !== selectedProjectId) {
+                  try {
+                    const { data: projectData } = await supabase
+                      .from('projects')
+                      .select('name')
+                      .eq('id', unit.project_id)
+                      .single()
+                    if (projectData?.name) {
+                      projectName = projectData.name
+                    }
+                  } catch (e) {
+                    console.error('Error fetching project name:', e)
+                  }
+                }
+
+                // Fetch block/section name if available
+                let blockName: string | null = null
+                if (unit.block_id) {
+                  try {
+                    const { data: blockData } = await supabase
+                      .from('blocks')
+                      .select('name')
+                      .eq('id', unit.block_id)
+                      .single()
+                    if (blockData?.name) {
+                      blockName = blockData.name
+                    }
+                  } catch (e) {
+                    console.error('Error fetching block name:', e)
+                  }
+                }
+
+                // Format: Unit A-1 (Project Name, Section Name) or Unit A-1 (Project Name)
+                if (blockName) {
+                  unitDesc = `${unit.plot_number} (${projectName}, ${blockName})`
+                } else {
+                  unitDesc = `${unit.plot_number} (${projectName})`
+                }
+
+                unitDescriptions.push(unitDesc)
+              }
+            }
+            if (unitDescriptions.length > 0) {
+              description += ` Units on hold: ${unitDescriptions.join(', ')}.`
+            }
+          }
+          if (notes.trim()) {
+            description += ` Notes: ${notes.trim()}`
+          }
+
+          const metadata: Record<string, unknown> = {
+            old_stage: oldStage,
+            new_stage: 'Quotation',
+            field: 'deal_stage',
+            changed_by: userName,
+            project_name: selectedProject.name,
+            old_project: oldProject,
+            quotation_amount: Number(quotationAmount),
+            quotation_date: formattedQuotationDate,
+            expiry_date: formattedExpiryDate,
+            notes: notes.trim() || null
+          }
+
+          // Store selected unit IDs in metadata for Negotiation modal
+          if (hasInventoryFeature && selectedUnitIdsArray.length > 0) {
+            metadata.selected_unit_ids = selectedUnitIdsArray
+            metadata.primary_unit_id = primaryUnitId
+            // Get unit details from projectDetails
+            const unitsOnHoldData: Array<{
+              id: string
+              plot_number: string
+              status: string
+              hold_by: string
+              hold_valid_till?: string | null
+            }> = []
+            for (const unitId of selectedUnitIdsArray) {
+              const unit = projectDetails?.plots.find(p => p.id === unitId)
+              if (unit) {
+                unitsOnHoldData.push({
+                  id: unit.id,
+                  plot_number: unit.plot_number,
+                  status: 'hold',
+                  hold_by: userName,
+                  hold_valid_till: formattedExpiryDate || null
+                })
+              }
+            }
+            metadata.units_on_hold = unitsOnHoldData
+          }
+
+          timelineEvents.push({
+            title: 'Deal Stage Changed to Quotation',
+            description,
+            metadata
+          })
+        }
+
+        // Store selected unit IDs in metadata for Negotiation modal (for all events)
+        if (hasInventoryFeature && selectedUnitIdsArray.length > 0) {
+          for (const event of timelineEvents) {
+            event.metadata.selected_unit_ids = selectedUnitIdsArray
+            event.metadata.primary_unit_id = primaryUnitId
+            // Get unit details from projectDetails
+            const unitsOnHoldData: Array<{
+              id: string
+              plot_number: string
+              status: string
+              hold_by: string
+              hold_valid_till?: string | null
+            }> = []
+            for (const unitId of selectedUnitIdsArray) {
+              const unit = projectDetails?.plots.find(p => p.id === unitId)
+              if (unit) {
+                unitsOnHoldData.push({
+                  id: unit.id,
+                  plot_number: unit.plot_number,
+                  status: 'hold',
+                  hold_by: userName,
+                  hold_valid_till: formattedExpiryDate || null
+                })
+
+                // Update hold_valid_till using ProjectService to ensure timeline events are created
+                if (profile) {
+                  try {
+                    await ProjectService.updatePlot(
+                      unit.id,
+                      {
+                        hold_valid_till: formattedExpiryDate
+                          ? new Date(`${formattedExpiryDate}T00:00:00Z`).toISOString()
+                          : null
+                      },
+                      profile
+                    )
+                  } catch (unitUpdateError) {
+                    console.error(`Error updating hold expiry for unit ${unit.id}:`, unitUpdateError)
+                  }
+                }
+              }
+            }
+            event.metadata.units_on_hold = unitsOnHoldData
+          }
+        }
+
+        // Create timeline events
+        // Use 'status_change' and 'status_updated' for both new quotations and updates
+        // since 'update' and 'quotation_updated' are not valid timeline event types
+        let eventId: string | null = null
+        for (const event of timelineEvents) {
+          eventId = await timelineService.createTimelineEvent({
+            lead_id: leadId,
+            event_type: 'status_change',
+            event_subtype: 'status_updated',
+            title: event.title,
+            description: event.description,
+            metadata: event.metadata as Json,
+            priority: 'normal',
+            is_private: false
+          })
+        }
+
+        // Dispatch custom event to notify timeline components to refresh
+        window.dispatchEvent(new CustomEvent('timelineEventCreated', {
+          detail: { leadId: leadId, eventId }
+        }))
+
+        // Add note with quotation details
+        if (eventId) {
+          try {
+            // Format dates to DD/MM/YYYY for note content
+            const formatDateForNote = (dateStr: string): string => {
+              if (!dateStr) return dateStr
+              // If already in YYYY-MM-DD format, convert to DD/MM/YYYY
+              if (dateStr.includes('-') && dateStr.match(/^\d{4}-\d{2}-\d{2}/)) {
+                const [year, month, day] = dateStr.split('-')
+                return `${day}/${month}/${year}`
+              }
+              // Otherwise, try to format using formatDate utility
+              try {
+                return formatDate(new Date(dateStr))
+              } catch {
+                return dateStr
+              }
+            }
+
+            let noteContent = `Quotation Details:\n`
+            noteContent += `• Project: ${selectedProject.name}\n`
+            noteContent += `• Amount: ₹${Number(quotationAmount).toLocaleString('en-IN')}\n`
+            noteContent += `• Date: ${formatDateForNote(formattedQuotationDate)}\n`
+            if (formattedExpiryDate) {
+              noteContent += `• Expiry Date: ${formatDateForNote(formattedExpiryDate)}\n`
+            }
+            if (hasInventoryFeature && selectedUnitIdsArray.length > 0) {
+              // Get unit numbers for selected units
+              const unitNumbers: string[] = []
+              for (const unitId of selectedUnitIdsArray) {
+                const unit = projectDetails?.plots.find(p => p.id === unitId)
+                if (unit) {
+                  unitNumbers.push(unit.plot_number)
+                }
+              }
+              if (unitNumbers.length > 0) {
+                noteContent += `• Units on Hold: ${unitNumbers.join(', ')}\n`
+                noteContent += `• Hold By: ${userName}\n`
+              }
+            }
+            if (notes.trim()) {
+              noteContent += `• Notes: ${notes.trim()}\n`
+            }
+            await timelineService.addTimelineNote({
+              event_id: eventId,
+              content: noteContent,
+              is_private: false
+            })
+          } catch (noteError) {
+            console.error('Error adding timeline note:', noteError)
+          }
+        }
+      } catch (timelineError) {
+        console.error('Error creating timeline event:', timelineError)
+      }
+
+      onSuccess()
+      onClose()
+    } catch (error) {
+      console.error('Error saving quotation:', error)
+      await Swal.fire({
+        title: 'Error',
+        text: error instanceof Error ? error.message : 'Failed to save quotation',
+        icon: 'error',
+        didOpen: () => {
+          const container = document.querySelector('.swal2-container') as HTMLElement
+          if (container) {
+            container.style.zIndex = '10000'
+          }
+        }
+      })
+    } finally {
+      setIsSaving(false)
+    }
+  }
+
+  const handleCancel = () => {
+    setSelectedProjectId('')
+    setQuotationAmount('')
+    setQuotationDate('')
+    setExpiryDate('')
+    setNotes('')
+    setNotesError(null)
+    onClose()
+  }
+
+  if (!isOpen) return null
+
+  const today = new Date().toISOString().split('T')[0]
+
+  return (
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+      {/* Backdrop */}
+      <div
+        className="absolute inset-0 backdrop-blur-sm transition-opacity"
+        style={{
+          backgroundColor: 'rgba(0, 0, 0, 0.5)',
+          backdropFilter: 'blur(4px)'
+        }}
+        onClick={handleCancel}
+        aria-hidden="true"
+      />
+
+      {/* Modal */}
+      <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-4xl mx-4 border border-neutral-200 max-h-[90vh] overflow-y-auto">
+        {/* Header */}
+        <div className="flex items-center justify-between p-6 border-b border-neutral-200 sticky top-0 bg-white z-10">
+          <h2 className="text-2xl font-semibold text-neutral-800">Create Quotation</h2>
+          <button
+            onClick={handleCancel}
+            className="text-neutral-400 hover:text-neutral-600 transition-colors duration-200 p-1 hover:bg-neutral-100 rounded cursor-pointer"
+          >
+            <i className="fas fa-times text-xl"></i>
+          </button>
+        </div>
+
+        {/* Content */}
+        <div className="p-6 space-y-6">
+          {/* Project Selection */}
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              <i className="fas fa-building mr-2 text-primary"></i>
+              Select Project <span className="text-error">*</span>
+            </label>
+            <div className="relative">
+              {loadingProjects ? (
+                <div className="w-full px-4 py-2 border-2 border-neutral-200 rounded-lg bg-neutral-50 flex items-center justify-center">
+                  <i className="fas fa-spinner fa-spin mr-2 text-primary"></i>
+                  <span className="text-neutral-600">Loading projects...</span>
+                </div>
+              ) : (
+                <select
+                  value={selectedProjectId}
+                  onChange={(e) => setSelectedProjectId(e.target.value)}
+                  className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
+                  style={{
+                    backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
+                    backgroundPosition: 'right 0.5rem center',
+                    backgroundRepeat: 'no-repeat',
+                    backgroundSize: '1.2em 1.2em'
+                  }}
                 >
-                  <i className="fas fa-times text-xl"></i>
-                </button>
+                  <option value="">Select a project</option>
+                  {projects.map((project) => (
+                    <option key={project.id} value={project.id}>
+                      {project.name}
+                    </option>
+                  ))}
+                </select>
+              )}
+            </div>
+            <p className="mt-1 text-xs text-neutral-500">Select or change the project for quotation</p>
+          </div>
+
+          {/* Existing Negotiation Units Section */}
+          {hasInventoryFeature && existingNegotiationUnits.size > 0 && (
+            <div className="border-t border-neutral-200 pt-6 space-y-4">
+              <div className="bg-warning/10 border border-warning/30 rounded-lg p-4">
+                <div className="flex items-start justify-between mb-3">
+                  <div className="flex-1">
+                    <h3 className="text-sm font-semibold text-neutral-800 mb-1">
+                      <i className="fas fa-info-circle mr-2 text-warning"></i>
+                      Existing Units from Negotiation Stage
+                    </h3>
+                    <p className="text-xs text-neutral-600 mb-2">
+                      {existingNegotiationUnitDetails.length > 0 ? (
+                        <>
+                          Unit{existingNegotiationUnitDetails.length > 1 ? 's' : ''}{' '}
+                          <strong>
+                            {existingNegotiationUnitDetails.map(u => u.plot_number).join(', ')}
+                          </strong>{' '}
+                          {existingNegotiationUnitDetails.length > 1 ? 'are' : 'is'} currently on hold from the Negotiation stage.
+                        </>
+                      ) : (
+                        <>
+                          {existingNegotiationUnits.size} unit{existingNegotiationUnits.size > 1 ? 's' : ''}{' '}
+                          {existingNegotiationUnits.size > 1 ? 'are' : 'is'} currently on hold from the Negotiation stage.
+                        </>
+                      )}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex items-center justify-between">
+                  <div className="flex items-center space-x-2">
+                    <label className="flex items-center cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={keepExistingUnits}
+                        onChange={(e) => {
+                          setKeepExistingUnits(e.target.checked)
+                          const newSelectedIds = new Set(selectedUnitIds)
+                          if (e.target.checked) {
+                            // Add all existing negotiation units
+                            existingNegotiationUnits.forEach(unitId => {
+                              newSelectedIds.add(unitId)
+                            })
+                          } else {
+                            // Remove all existing negotiation units
+                            existingNegotiationUnits.forEach(unitId => {
+                              newSelectedIds.delete(unitId)
+                            })
+                          }
+                          setSelectedUnitIds(newSelectedIds)
+                        }}
+                        className="w-4 h-4 text-primary border-primary rounded focus:ring-primary cursor-pointer"
+                      />
+                      <span className="ml-2 text-sm text-neutral-700">
+                        Keep {existingNegotiationUnits.size > 1 ? 'these units' : 'this unit'} in the quotation
+                      </span>
+                    </label>
+                  </div>
+                  {!keepExistingUnits && (
+                    <span className="text-xs text-warning font-medium">
+                      Unit{existingNegotiationUnits.size > 1 ? 's' : ''} will be released when quotation is saved
+                    </span>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
+
+          {/* Unit Selection Section (Only if inventory feature is enabled) */}
+          {hasInventoryFeature && selectedProjectId && projectDetails && (
+            <div className={`border-t border-neutral-200 pt-6 space-y-4 ${existingNegotiationUnits.size > 0 ? 'mt-0' : ''}`}>
+              <div className="flex items-center justify-between">
+                <label className="block text-sm font-medium text-neutral-700">
+                  <i className="fas fa-layer-group mr-2 text-primary"></i>
+                  Select Units {existingNegotiationUnits.size > 0 && keepExistingUnits ? '(Existing units included)' : '(Optional)'} - Will be set to Hold
+                </label>
+                {selectedUnitIds.size > 0 && (
+                  <span className="text-xs text-neutral-500">
+                    {selectedUnitIds.size} unit{selectedUnitIds.size !== 1 ? 's' : ''} selected
+                  </span>
+                )}
               </div>
 
-              {/* Content */}
-              <div className="p-6 space-y-6">
-                {/* Project Selection */}
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">
-                    <i className="fas fa-building mr-2 text-primary"></i>
-                    Select Project <span className="text-error">*</span>
-                  </label>
-                  <div className="relative">
-                    {loadingProjects ? (
-                      <div className="w-full px-4 py-2 border-2 border-neutral-200 rounded-lg bg-neutral-50 flex items-center justify-center">
-                        <i className="fas fa-spinner fa-spin mr-2 text-primary"></i>
-                        <span className="text-neutral-600">Loading projects...</span>
-                      </div>
-                    ) : (
+              <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
+                {/* Section/Search Column */}
+                <div className="space-y-4">
+                  {sectionOptions.length > 0 && (
+                    <div>
+                      <label className="block text-xs font-medium text-neutral-700 mb-2">Section</label>
                       <select
-                        value={selectedProjectId}
-                        onChange={(e) => setSelectedProjectId(e.target.value)}
-                        className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
+                        value={selectedSectionId}
+                        onChange={(e) => setSelectedSectionId(e.target.value)}
+                        className="w-full px-3 py-2 text-sm border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
                         style={{
                           backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
                           backgroundPosition: 'right 0.5rem center',
                           backgroundRepeat: 'no-repeat',
-                          backgroundSize: '1.2em 1.2em'
+                          backgroundSize: '1em 1em'
                         }}
                       >
-                        <option value="">Select a project</option>
-                        {projects.map((project) => (
-                          <option key={project.id} value={project.id}>
-                            {project.name}
+                        <option value="">All Sections</option>
+                        {sectionOptions.map(section => (
+                          <option key={section.id} value={section.id}>
+                            {section.name}
                           </option>
                         ))}
                       </select>
-                    )}
-                  </div>
-                  <p className="mt-1 text-xs text-neutral-500">Select or change the project for quotation</p>
-                </div>
+                    </div>
+                  )}
 
-                {/* Existing Negotiation Units Section */}
-                {hasInventoryFeature && existingNegotiationUnits.size > 0 && (
-                  <div className="border-t border-neutral-200 pt-6 space-y-4">
-                    <div className="bg-warning/10 border border-warning/30 rounded-lg p-4">
-                      <div className="flex items-start justify-between mb-3">
-                        <div className="flex-1">
-                          <h3 className="text-sm font-semibold text-neutral-800 mb-1">
-                            <i className="fas fa-info-circle mr-2 text-warning"></i>
-                            Existing Units from Negotiation Stage
-                          </h3>
-                          <p className="text-xs text-neutral-600 mb-2">
-                            {existingNegotiationUnitDetails.length > 0 ? (
-                              <>
-                                Unit{existingNegotiationUnitDetails.length > 1 ? 's' : ''}{' '}
-                                <strong>
-                                  {existingNegotiationUnitDetails.map(u => u.plot_number).join(', ')}
-                                </strong>{' '}
-                                {existingNegotiationUnitDetails.length > 1 ? 'are' : 'is'} currently on hold from the Negotiation stage.
-                              </>
-                            ) : (
-                              <>
-                                {existingNegotiationUnits.size} unit{existingNegotiationUnits.size > 1 ? 's' : ''}{' '}
-                                {existingNegotiationUnits.size > 1 ? 'are' : 'is'} currently on hold from the Negotiation stage.
-                              </>
-                            )}
-                          </p>
-                        </div>
-                      </div>
-                      <div className="flex items-center justify-between">
-                        <div className="flex items-center space-x-2">
-                          <label className="flex items-center cursor-pointer">
-                            <input
-                              type="checkbox"
-                              checked={keepExistingUnits}
-                              onChange={(e) => {
-                                setKeepExistingUnits(e.target.checked)
-                                const newSelectedIds = new Set(selectedUnitIds)
-                                if (e.target.checked) {
-                                  // Add all existing negotiation units
-                                  existingNegotiationUnits.forEach(unitId => {
-                                    newSelectedIds.add(unitId)
-                                  })
-                                } else {
-                                  // Remove all existing negotiation units
-                                  existingNegotiationUnits.forEach(unitId => {
-                                    newSelectedIds.delete(unitId)
-                                  })
-                                }
-                                setSelectedUnitIds(newSelectedIds)
-                              }}
-                              className="w-4 h-4 text-primary border-primary rounded focus:ring-primary cursor-pointer"
-                            />
-                            <span className="ml-2 text-sm text-neutral-700">
-                              Keep {existingNegotiationUnits.size > 1 ? 'these units' : 'this unit'} in the quotation
-                            </span>
-                          </label>
-                        </div>
-                        {!keepExistingUnits && (
-                          <span className="text-xs text-warning font-medium">
-                            Unit{existingNegotiationUnits.size > 1 ? 's' : ''} will be released when quotation is saved
-                          </span>
-                        )}
+                  <div>
+                    <label className="block text-xs font-medium text-neutral-700 mb-2">Search Units</label>
+                    <div className="space-y-2">
+                      <select
+                        value={searchField}
+                        onChange={(e) => setSearchField(e.target.value as 'number' | 'size' | 'location')}
+                        className="w-full px-3 py-2 text-sm border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary bg-white font-medium"
+                      >
+                        <option value="number">Unit Number</option>
+                        <option value="size">Unit Size</option>
+                        <option value="location">Unit Location</option>
+                      </select>
+                      <div className="relative">
+                        <input
+                          type="text"
+                          value={searchTerm}
+                          onChange={(e) => setSearchTerm(e.target.value)}
+                          placeholder={
+                            searchField === 'number'
+                              ? 'Search by unit number'
+                              : searchField === 'size'
+                                ? 'Search by unit size'
+                                : 'Search by unit location'
+                          }
+                          className="w-full px-3 py-2 text-sm border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                        />
+                        <i className="fas fa-search absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs" />
                       </div>
                     </div>
                   </div>
-                )}
 
-                {/* Unit Selection Section (Only if inventory feature is enabled) */}
-                {hasInventoryFeature && selectedProjectId && projectDetails && (
-                  <div className={`border-t border-neutral-200 pt-6 space-y-4 ${existingNegotiationUnits.size > 0 ? 'mt-0' : ''}`}>
-                    <div className="flex items-center justify-between">
-                      <label className="block text-sm font-medium text-neutral-700">
-                        <i className="fas fa-layer-group mr-2 text-primary"></i>
-                        Select Units {existingNegotiationUnits.size > 0 && keepExistingUnits ? '(Existing units included)' : '(Optional)'} - Will be set to Hold
-                      </label>
-                      {selectedUnitIds.size > 0 && (
-                        <span className="text-xs text-neutral-500">
-                          {selectedUnitIds.size} unit{selectedUnitIds.size !== 1 ? 's' : ''} selected
-                        </span>
-                      )}
-                    </div>
-
-                    <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                      {/* Section/Search Column */}
-                      <div className="space-y-4">
-                        {sectionOptions.length > 0 && (
-                          <div>
-                            <label className="block text-xs font-medium text-neutral-700 mb-2">Section</label>
-                            <select
-                              value={selectedSectionId}
-                              onChange={(e) => setSelectedSectionId(e.target.value)}
-                              className="w-full px-3 py-2 text-sm border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary appearance-none cursor-pointer"
-                              style={{
-                                backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
-                                backgroundPosition: 'right 0.5rem center',
-                                backgroundRepeat: 'no-repeat',
-                                backgroundSize: '1em 1em'
-                              }}
-                            >
-                              <option value="">All Sections</option>
-                              {sectionOptions.map(section => (
-                                <option key={section.id} value={section.id}>
-                                  {section.name}
-                                </option>
-                              ))}
-                            </select>
-                          </div>
-                        )}
-
-                        <div>
-                          <label className="block text-xs font-medium text-neutral-700 mb-2">Search Units</label>
-                          <div className="space-y-2">
-                            <select
-                              value={searchField}
-                              onChange={(e) => setSearchField(e.target.value as 'number' | 'size' | 'location')}
-                              className="w-full px-3 py-2 text-sm border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary bg-white font-medium"
-                            >
-                              <option value="number">Unit Number</option>
-                              <option value="size">Unit Size</option>
-                              <option value="location">Unit Location</option>
-                            </select>
-                            <div className="relative">
-                              <input
-                                type="text"
-                                value={searchTerm}
-                                onChange={(e) => setSearchTerm(e.target.value)}
-                                placeholder={
-                                  searchField === 'number'
-                                    ? 'Search by unit number'
-                                    : searchField === 'size'
-                                      ? 'Search by unit size'
-                                      : 'Search by unit location'
-                                }
-                                className="w-full px-3 py-2 text-sm border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                              />
-                              <i className="fas fa-search absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs" />
+                  {/* Selected Units List with Price Inputs */}
+                  {selectedUnits.length > 0 && (
+                    <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
+                      <div className="text-xs font-semibold text-neutral-700 mb-2">Selected Units & Prices:</div>
+                      <div className="space-y-2 max-h-64 overflow-y-auto">
+                        {selectedUnits.map(unit => (
+                          <div
+                            key={unit.id}
+                            className="bg-white border border-primary/30 rounded px-2 py-2 space-y-1"
+                          >
+                            <div className="flex items-center justify-between">
+                              <span className="font-medium text-neutral-900 text-xs">{unit.plot_number}</span>
+                              <button
+                                type="button"
+                                onClick={() => handleUnitToggle(unit.id)}
+                                className="text-error hover:text-error-dark cursor-pointer text-xs"
+                              >
+                                <i className="fas fa-times"></i>
+                              </button>
                             </div>
-                          </div>
-                        </div>
-
-                        {/* Selected Units List with Price Inputs */}
-                        {selectedUnits.length > 0 && (
-                          <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
-                            <div className="text-xs font-semibold text-neutral-700 mb-2">Selected Units & Prices:</div>
-                            <div className="space-y-2 max-h-64 overflow-y-auto">
-                              {selectedUnits.map(unit => (
-                                <div
-                                  key={unit.id}
-                                  className="bg-white border border-primary/30 rounded px-2 py-2 space-y-1"
-                                >
-                                  <div className="flex items-center justify-between">
-                                    <span className="font-medium text-neutral-900 text-xs">{unit.plot_number}</span>
-                                    <button
-                                      type="button"
-                                      onClick={() => handleUnitToggle(unit.id)}
-                                      className="text-error hover:text-error-dark cursor-pointer text-xs"
-                                    >
-                                      <i className="fas fa-times"></i>
-                                    </button>
-                                  </div>
-                                  <div className="space-y-1">
-                                    <div className="flex items-center gap-1">
-                                      <span className="text-xs text-neutral-600">₹</span>
-                                      <NumberInput
-                                        value={unitPrices.get(unit.id) || ''}
-                                        onChange={(e) => handleUnitPriceChange(unit.id, e.target.value)}
-                                        onBlur={(e) => {
-                                          // Validate on blur to ensure errors are shown even if user didn't type
-                                          const error = validateUnitPrice(e.target.value)
-                                          const newErrors = new Map(unitPriceErrors)
-                                          if (error) {
-                                            newErrors.set(unit.id, error)
-                                          } else {
-                                            newErrors.delete(unit.id)
-                                          }
-                                          setUnitPriceErrors(newErrors)
-                                        }}
-                                        placeholder="Enter price"
-                                        className={`flex-1 px-2 py-1 text-xs border rounded focus:ring-1 focus:ring-primary focus:outline-none ${unitPriceErrors.has(unit.id)
-                                          ? 'border-error focus:border-error focus:ring-error'
-                                          : 'border-primary/30 focus:border-primary'
-                                          }`}
-                                        min="0"
-                                        step="0.01"
-                                      />
-                                    </div>
-                                    {unitPriceErrors.has(unit.id) && (
-                                      <p className="text-xs text-error ml-4">
-                                        {unitPriceErrors.get(unit.id)}
-                                      </p>
-                                    )}
-                                  </div>
-                                </div>
-                              ))}
-                            </div>
-                            {selectedUnits.length > 0 && (
-                              <div className="mt-2 pt-2 border-t border-primary/20 text-xs">
-                                <div className="flex justify-between items-center">
-                                  <span className="text-neutral-700 font-medium">Total:</span>
-                                  <span className="text-primary font-semibold">
-                                    ₹{quotationAmount && Number(quotationAmount) > 0 ? Number(quotationAmount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'}
-                                  </span>
-                                </div>
-                              </div>
-                            )}
-                          </div>
-                        )}
-                      </div>
-
-                      {/* Units Grid Column */}
-                      <div className="lg:col-span-2">
-                        {loadingUnits ? (
-                          <div className="flex items-center justify-center py-8 text-neutral-500">
-                            <i className="fas fa-spinner fa-spin mr-2"></i>
-                            <span>Loading units...</span>
-                          </div>
-                        ) : (
-                          <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-3">
-                            <div className="text-xs text-neutral-500 mb-2">
-                              Click on available units to select/deselect
-                            </div>
-                            {filteredUnits.length > 0 ? (
-                              <div className="max-h-64 overflow-y-auto pr-1">
-                                <UnitSelectionList
-                                  units={filteredUnits}
-                                  selectionMode="multiple"
-                                  selectedUnitIds={selectedUnitIds}
-                                  onSelect={handleUnitToggle}
-                                  holdFallbackDate={quotationDate || undefined}
-                                  allowedUnitIds={leadPlotIds} // Allow units linked to this lead to be reselected
-                                  currentHoldByName={profile?.name || undefined} // Allow units held by current user to be reselected
-                                  hidePriceInTooltip={profile?.role === 'agent'} // Hide price in tooltip for agents
+                            <div className="space-y-1">
+                              <div className="flex items-center gap-1">
+                                <span className="text-xs text-neutral-600">₹</span>
+                                <NumberInput
+                                  value={unitPrices.get(unit.id) || ''}
+                                  onChange={(e) => handleUnitPriceChange(unit.id, e.target.value)}
+                                  onBlur={(e) => {
+                                    // Validate on blur to ensure errors are shown even if user didn't type
+                                    const error = validateUnitPrice(e.target.value)
+                                    const newErrors = new Map(unitPriceErrors)
+                                    if (error) {
+                                      newErrors.set(unit.id, error)
+                                    } else {
+                                      newErrors.delete(unit.id)
+                                    }
+                                    setUnitPriceErrors(newErrors)
+                                  }}
+                                  placeholder="Enter price"
+                                  className={`flex-1 px-2 py-1 text-xs border rounded focus:ring-1 focus:ring-primary focus:outline-none ${unitPriceErrors.has(unit.id)
+                                    ? 'border-error focus:border-error focus:ring-error'
+                                    : 'border-primary/30 focus:border-primary'
+                                    }`}
+                                  min="0"
+                                  step="0.01"
                                 />
                               </div>
-                            ) : (
-                              <div className="text-center py-8 text-neutral-500 text-sm">
-                                No units found
-                              </div>
-                            )}
+                              {unitPriceErrors.has(unit.id) && (
+                                <p className="text-xs text-error ml-4">
+                                  {unitPriceErrors.get(unit.id)}
+                                </p>
+                              )}
+                            </div>
                           </div>
-                        )}
+                        ))}
                       </div>
-                    </div>
-                  </div>
-                )}
-
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  {/* Quotation Amount */}
-                  <div>
-                    <label className="block text-sm font-medium text-neutral-700 mb-2">
-                      <span className="text-success font-semibold mr-2">₹</span>
-                      Quotation Amount <span className="text-error">*</span>
-                      {hasInventoryFeature && selectedUnitIds.size > 0 && (
-                        <span className="ml-2 text-xs text-neutral-500">(Auto-calculated from unit prices)</span>
+                      {selectedUnits.length > 0 && (
+                        <div className="mt-2 pt-2 border-t border-primary/20 text-xs">
+                          <div className="flex justify-between items-center">
+                            <span className="text-neutral-700 font-medium">Total:</span>
+                            <span className="text-primary font-semibold">
+                              ₹{quotationAmount && Number(quotationAmount) > 0 ? Number(quotationAmount).toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) : '0.00'}
+                            </span>
+                          </div>
+                        </div>
                       )}
-                    </label>
-                    <NumberInput
-                      value={quotationAmount}
-                      onChange={(e) => setQuotationAmount(e.target.value)}
-                      placeholder="Enter amount"
-                      className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                      disabled={hasInventoryFeature && selectedUnitIds.size > 0}
-                      readOnly={hasInventoryFeature && selectedUnitIds.size > 0}
-                    />
-                    <p className="mt-1 text-xs text-neutral-500">
-                      {hasInventoryFeature && selectedUnitIds.size > 0
-                        ? 'Total is calculated from unit prices above'
-                        : 'Enter the quotation amount'}
-                    </p>
-                  </div>
-
-                  {/* Quotation Date */}
-                  <div>
-                    <label className="block text-sm font-medium text-neutral-700 mb-2">
-                      <i className="fas fa-calendar mr-2 text-info"></i>
-                      Quotation Date <span className="text-error">*</span>
-                    </label>
-                    <input
-                      type="date"
-                      value={quotationDate}
-                      readOnly
-                      disabled
-                      className="w-full px-4 py-2 border-2 border-primary rounded-lg bg-neutral-100 cursor-not-allowed opacity-75"
-                    />
-                    <p className="mt-1 text-xs text-neutral-500">Date when quotation is created (automatically set to today)</p>
-                  </div>
-
-                  {/* Expiry Date */}
-                  <div>
-                    <label className="block text-sm font-medium text-neutral-700 mb-2">
-                      <i className="fas fa-calendar-times mr-2 text-warning"></i>
-                      Expiry Date (Optional)
-                    </label>
-                    <input
-                      type="date"
-                      value={expiryDate}
-                      onChange={(e) => setExpiryDate(e.target.value)}
-                      min={quotationDate || today}
-                      className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-                    />
-                    <p className="mt-1 text-xs text-neutral-500">Date when quotation expires (optional)</p>
-                  </div>
-                </div>
-
-                {/* Notes */}
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">
-                    <i className="fas fa-sticky-note mr-2 text-neutral-500"></i>
-                    Notes (Optional)
-                  </label>
-                  <textarea
-                    value={notes}
-                    onChange={(e) => {
-                      const sanitized = sanitizeNotesInput(e.target.value)
-                      setNotes(sanitized)
-                      const error = validateNotesInput(sanitized)
-                      setNotesError(error)
-                    }}
-                    onBlur={() => {
-                      const error = validateNotesInput(notes)
-                      setNotesError(error)
-                    }}
-                    placeholder="Add any additional notes about the quotation..."
-                    rows={4}
-                    className={`w-full px-4 py-2 border-2 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary resize-none ${notesError ? 'border-error' : 'border-primary'
-                      }`}
-                  />
-                  {notesError ? (
-                    <p className="mt-1 text-xs text-error">{notesError}</p>
-                  ) : (
-                    <p className="mt-1 text-xs text-neutral-500">
-                      Additional notes or remarks (max 100 words, must contain at least one alphabet)
-                    </p>
+                    </div>
                   )}
                 </div>
 
-                {/* Stage Display (Read-only) */}
-                <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">
-                    Stage
-                  </label>
-                  <div className="relative">
-                    <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary rounded-l-lg"></div>
-                    <input
-                      type="text"
-                      value="Quotation"
-                      readOnly
-                      className="w-full pl-4 py-2 border border-neutral-300 rounded-lg bg-neutral-50 text-neutral-700 cursor-not-allowed"
-                    />
-                  </div>
-                </div>
-              </div>
-
-              {/* Footer */}
-              <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg sticky bottom-0">
-                <button
-                  onClick={handleCancel}
-                  disabled={isSaving}
-                  className="px-4 py-2 text-sm font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-500 transition-colors duration-200 cursor-pointer"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleSave}
-                  disabled={isSaving || !selectedProjectId || !quotationAmount || !quotationDate || loadingProjects || !hasValuesChanged}
-                  className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center cursor-pointer"
-                >
-                  {isSaving ? (
-                    <>
+                {/* Units Grid Column */}
+                <div className="lg:col-span-2">
+                  {loadingUnits ? (
+                    <div className="flex items-center justify-center py-8 text-neutral-500">
                       <i className="fas fa-spinner fa-spin mr-2"></i>
-                      Saving...
-                    </>
+                      <span>Loading units...</span>
+                    </div>
                   ) : (
-                    <>
-                      <i className="fas fa-check mr-2"></i>
-                      Save Quotation
-                    </>
+                    <div className="bg-neutral-50 border border-neutral-200 rounded-lg p-3">
+                      <div className="text-xs text-neutral-500 mb-2">
+                        Click on available units to select/deselect
+                      </div>
+                      {filteredUnits.length > 0 ? (
+                        <div className="max-h-64 overflow-y-auto pr-1">
+                          <UnitSelectionList
+                            units={filteredUnits}
+                            selectionMode="multiple"
+                            selectedUnitIds={selectedUnitIds}
+                            onSelect={handleUnitToggle}
+                            holdFallbackDate={quotationDate || undefined}
+                            allowedUnitIds={leadPlotIds} // Allow units linked to this lead to be reselected
+                            currentHoldByName={profile?.name || undefined} // Allow units held by current user to be reselected
+                            hidePriceInTooltip={profile?.role === 'agent'} // Hide price in tooltip for agents
+                          />
+                        </div>
+                      ) : (
+                        <div className="text-center py-8 text-neutral-500 text-sm">
+                          No units found
+                        </div>
+                      )}
+                    </div>
                   )}
-                </button>
+                </div>
               </div>
             </div>
+          )}
+
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            {/* Quotation Amount */}
+            <div>
+              <label className="block text-sm font-medium text-neutral-700 mb-2">
+                <span className="text-success font-semibold mr-2">₹</span>
+                Quotation Amount <span className="text-error">*</span>
+                {hasInventoryFeature && selectedUnitIds.size > 0 && (
+                  <span className="ml-2 text-xs text-neutral-500">(Auto-calculated from unit prices)</span>
+                )}
+              </label>
+              <NumberInput
+                value={quotationAmount}
+                onChange={(e) => setQuotationAmount(e.target.value)}
+                placeholder="Enter amount"
+                className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+                disabled={hasInventoryFeature && selectedUnitIds.size > 0}
+                readOnly={hasInventoryFeature && selectedUnitIds.size > 0}
+              />
+              <p className="mt-1 text-xs text-neutral-500">
+                {hasInventoryFeature && selectedUnitIds.size > 0
+                  ? 'Total is calculated from unit prices above'
+                  : 'Enter the quotation amount'}
+              </p>
+            </div>
+
+            {/* Quotation Date */}
+            <div>
+              <label className="block text-sm font-medium text-neutral-700 mb-2">
+                <i className="fas fa-calendar mr-2 text-info"></i>
+                Quotation Date <span className="text-error">*</span>
+              </label>
+              <input
+                type="date"
+                value={quotationDate}
+                readOnly
+                disabled
+                className="w-full px-4 py-2 border-2 border-primary rounded-lg bg-neutral-100 cursor-not-allowed opacity-75"
+              />
+              <p className="mt-1 text-xs text-neutral-500">Date when quotation is created (automatically set to today)</p>
+            </div>
+
+            {/* Expiry Date */}
+            <div>
+              <label className="block text-sm font-medium text-neutral-700 mb-2">
+                <i className="fas fa-calendar-times mr-2 text-warning"></i>
+                Expiry Date (Optional)
+              </label>
+              <input
+                type="date"
+                value={expiryDate}
+                onChange={(e) => setExpiryDate(e.target.value)}
+                min={quotationDate || today}
+                className="w-full px-4 py-2 border-2 border-primary rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
+              />
+              <p className="mt-1 text-xs text-neutral-500">Date when quotation expires (optional)</p>
+            </div>
           </div>
-        )
-      }
+
+          {/* Notes */}
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              <i className="fas fa-sticky-note mr-2 text-neutral-500"></i>
+              Notes (Optional)
+            </label>
+            <textarea
+              value={notes}
+              onChange={(e) => {
+                const sanitized = sanitizeNotesInput(e.target.value)
+                setNotes(sanitized)
+                const error = validateNotesInput(sanitized)
+                setNotesError(error)
+              }}
+              onBlur={() => {
+                const error = validateNotesInput(notes)
+                setNotesError(error)
+              }}
+              placeholder="Add any additional notes about the quotation..."
+              rows={4}
+              className={`w-full px-4 py-2 border-2 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary resize-none ${notesError ? 'border-error' : 'border-primary'
+                }`}
+            />
+            {notesError ? (
+              <p className="mt-1 text-xs text-error">{notesError}</p>
+            ) : (
+              <p className="mt-1 text-xs text-neutral-500">
+                Additional notes or remarks (max 100 words, must contain at least one alphabet)
+              </p>
+            )}
+          </div>
+
+          {/* Stage Display (Read-only) */}
+          <div>
+            <label className="block text-sm font-medium text-neutral-700 mb-2">
+              Stage
+            </label>
+            <div className="relative">
+              <div className="absolute left-0 top-0 bottom-0 w-1 bg-primary rounded-l-lg"></div>
+              <input
+                type="text"
+                value="Quotation"
+                readOnly
+                className="w-full pl-4 py-2 border border-neutral-300 rounded-lg bg-neutral-50 text-neutral-700 cursor-not-allowed"
+              />
+            </div>
+          </div>
+        </div>
+
+        {/* Footer */}
+        <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg sticky bottom-0">
+          <button
+            onClick={handleCancel}
+            disabled={isSaving}
+            className="px-4 py-2 text-sm font-medium text-neutral-700 bg-white border border-neutral-300 rounded-lg hover:bg-neutral-50 focus:outline-none focus:ring-2 focus:ring-neutral-500 transition-colors duration-200 cursor-pointer"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={handleSave}
+            disabled={isSaving || !selectedProjectId || !quotationAmount || !quotationDate || loadingProjects || !hasValuesChanged}
+            className="px-4 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center cursor-pointer"
+          >
+            {isSaving ? (
+              <>
+                <i className="fas fa-spinner fa-spin mr-2"></i>
+                Saving...
+              </>
+            ) : (
+              <>
+                <i className="fas fa-check mr-2"></i>
+                Save Quotation
+              </>
+            )}
+          </button>
+        </div>
+      </div>
+    </div>
+  )
+}
