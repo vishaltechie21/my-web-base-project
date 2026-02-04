@@ -1,6 +1,7 @@
 import { useState, useEffect } from 'react'
 import { unitTimelineService, type UnitTimelineEventWithCreator } from '../services/unitTimelineService'
 import { formatDate } from '../utils/dateFormat'
+import { UI_TERMINOLOGY } from '../constants/terminology'
 
 interface UnitTimelineProps {
   plotId: string
@@ -225,7 +226,7 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
     const s = String(status)
     const map: Record<string, string> = {
       available: 'Available',
-      sold: 'Sold',
+      sold: UI_TERMINOLOGY.SOLD,
       hold: 'Hold',
       strong_hold: 'Strong Hold',
       registry: 'Registry',
@@ -297,28 +298,28 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
     // Sold information
     if (metadata.previous_sold_to) {
       items.push({
-        label: 'Previously Sold To',
+        label: `Previously ${UI_TERMINOLOGY.SOLD_TO}`,
         value: String(metadata.previous_sold_to)
       })
     }
 
     if (metadata.previous_sold_by) {
       items.push({
-        label: 'Previously Sold By',
+        label: `Previously ${UI_TERMINOLOGY.SOLD_BY}`,
         value: String(metadata.previous_sold_by)
       })
     }
 
     if (metadata.sold_to) {
       items.push({
-        label: isRegistry ? 'Sold To' : 'Sold To',
+        label: UI_TERMINOLOGY.SOLD_TO,
         value: String(metadata.sold_to)
       })
     }
 
     if (metadata.sold_by) {
       items.push({
-        label: isRegistry ? 'Previously Sold By' : 'Sold By',
+        label: isRegistry ? `Previously ${UI_TERMINOLOGY.SOLD_BY}` : UI_TERMINOLOGY.SOLD_BY,
         value: String(metadata.sold_by)
       })
     }

@@ -1,3 +1,5 @@
+import { UI_TERMINOLOGY } from '../../../constants/terminology'
+
 type StatusSummary = {
   empty: number
   available: number
@@ -87,7 +89,7 @@ export default function InventoryStatistics({ statusSummary }: InventoryStatisti
             <i className="fas fa-check-circle text-xl text-error"></i>
           </div>
           <div>
-            <p className="text-sm font-medium text-neutral-600">Units Sold</p>
+            <p className="text-sm font-medium text-neutral-600">Units {UI_TERMINOLOGY.SOLD}</p>
             <p className="text-2xl font-bold text-neutral-900">{statusSummary.sold || 0}</p>
           </div>
         </div>

@@ -19,6 +19,7 @@ import {
 } from '../utils/inputSanitizers'
 import OtpVerificationModal from './OtpVerificationModal'
 import { API_BASE_URL } from '../api'
+import { UI_TERMINOLOGY } from '../constants/terminology'
 
 interface PlotDetailsModalProps {
   isOpen: boolean
@@ -35,7 +36,7 @@ const PLOT_STATUSES: Array<{ value: PlotStatus; label: string }> = [
   { value: 'available', label: 'Available' },
   { value: 'hold', label: 'Hold' },
   { value: 'strong_hold', label: 'Strong Hold' },
-  { value: 'sold', label: 'Sold' },
+  { value: 'sold', label: UI_TERMINOLOGY.SOLD },
   { value: 'registry', label: 'Registry' },
   { value: 'resell', label: 'Resell' }
 ]
@@ -500,14 +501,14 @@ export default function PlotDetailsModal({
     if (formData.status === 'sold' || formData.status === 'registry') {
       const isAlphaOnly = (value: string) => /^[A-Za-z\s]+$/.test(value)
       if (!formData.sold_to.trim()) {
-        newErrors.sold_to = `Sold To is required when status is ${formData.status === 'registry' ? 'Registry' : 'Sold'}`
+        newErrors.sold_to = `${UI_TERMINOLOGY.SOLD_TO} is required when status is ${formData.status === 'registry' ? 'Registry' : UI_TERMINOLOGY.SOLD}`
       } else if (!isAlphaOnly(formData.sold_to.trim())) {
-        newErrors.sold_to = 'Sold To must contain letters only'
+        newErrors.sold_to = `${UI_TERMINOLOGY.SOLD_TO} must contain letters only`
       }
       if (!formData.sold_by.trim()) {
-        newErrors.sold_by = `Sold By is required when status is ${formData.status === 'registry' ? 'Registry' : 'Sold'}`
+        newErrors.sold_by = `${UI_TERMINOLOGY.SOLD_BY} is required when status is ${formData.status === 'registry' ? 'Registry' : UI_TERMINOLOGY.SOLD}`
       } else if (!isAlphaOnly(formData.sold_by.trim())) {
-        newErrors.sold_by = 'Sold By must contain letters only'
+        newErrors.sold_by = `${UI_TERMINOLOGY.SOLD_BY} must contain letters only`
       } else if (!isUserInOrg(formData.sold_by)) {
         newErrors.sold_by = 'Please select a user from your organization'
         setIsSoldByValid(false)
@@ -1271,7 +1272,7 @@ export default function PlotDetailsModal({
             {isSoldOrRegistry && (
               <div>
                 <label className="block text-sm font-medium text-neutral-600 mb-1">
-                  Sold To <span className="text-error">*</span>
+                  {UI_TERMINOLOGY.SOLD_TO} <span className="text-error">*</span>
                 </label>
                 <input
                   type="text"
@@ -1297,7 +1298,7 @@ export default function PlotDetailsModal({
               isAdministrator ? (
                 <div className="space-y-1.5">
                   <label className="block text-sm font-medium text-neutral-600">
-                    Sold By <span className="text-error">*</span>
+                    {UI_TERMINOLOGY.SOLD_BY} <span className="text-error">*</span>
                   </label>
                   <select
                     value={formData.sold_by}
@@ -1328,7 +1329,7 @@ export default function PlotDetailsModal({
                 </div>
               ) : (
                 <UserSuggestionInput
-                  label="Sold By"
+                  label={UI_TERMINOLOGY.SOLD_BY}
                   placeholder="Agent/Salesperson name"
                   value={formData.sold_by}
                   onChange={(val) => updateField('sold_by', val)}

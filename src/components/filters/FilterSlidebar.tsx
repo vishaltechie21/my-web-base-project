@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, forwardRef, useImperativeHandle, us
 import { supabase } from '../../../supabase/lib/supabase'
 import { NumberInput } from '../NumberInput'
 import { formatDate } from '../../utils/dateFormat'
+import { UI_TERMINOLOGY } from '../../constants/terminology'
 
 export interface FieldFilter {
   id: string
@@ -1612,7 +1613,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           type: 'multiselect',
           operator: 'include',
           value: [],
-          options: ['Available', 'Hold', 'Strong Hold', 'Sold', 'Registry', 'Resell'],
+          options: ['Available', 'Hold', 'Strong Hold', UI_TERMINOLOGY.SOLD, 'Registry', 'Resell'],
           active: false
         },
         {
@@ -1628,7 +1629,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         {
           id: 'sold_by',
           field: 'sold_by',
-          label: 'Sold By',
+          label: UI_TERMINOLOGY.SOLD_BY,
           type: 'multiselect',
           operator: 'include',
           value: [],
@@ -1638,7 +1639,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         {
           id: 'sold_to',
           field: 'sold_to',
-          label: 'Sold To',
+          label: UI_TERMINOLOGY.SOLD_TO,
           type: 'multiselect',
           operator: 'include',
           value: [],
