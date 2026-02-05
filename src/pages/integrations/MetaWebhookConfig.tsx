@@ -63,6 +63,7 @@ export default function MetaWebhookConfig() {
   const [loadingForms, setLoadingForms] = useState(false);
   const [updatingRule, setUpdatingRule] = useState<string | null>(null);
   const [syncingForms, setSyncingForms] = useState(false);
+  const [syncingFormId, setSyncingFormId] = useState<string | null>(null);
 
   // Load existing configs
   const loadConfigs = useCallback(async () => {
@@ -336,6 +337,32 @@ export default function MetaWebhookConfig() {
       setError('Failed to fetch leads. Ensure backend is running.');
     } finally {
       setSyncingLeads(false);
+    }
+  };
+
+  const handleSyncFormLeads = async (formId: string, formName: string) => {
+    try {
+      setSyncingFormId(formId);
+      setSuccess(null);
+      setError(null);
+
+      const res = await fetch(`${API_BASE_URL}/api/meta-forms/forms/${formId}/sync-leads`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' }
+      });
+
+      if (!res.ok) {
+        const errorData = await res.json();
+        throw new Error(errorData.error || errorData.message || 'Failed to sync leads for form');
+      }
+
+      const data = await res.json();
+      setSuccess(`✅ Successfully synced leads for "${formName}"! Found ${data.newLeads} new leads.`);
+    } catch (err) {
+      console.error('Error syncing leads for form:', err);
+      setError(`Failed to sync leads for form: ${err instanceof Error ? err.message : 'Unknown error'}`);
+    } finally {
+      setSyncingFormId(null);
     }
   };
 
@@ -933,6 +960,19 @@ export default function MetaWebhookConfig() {
                       {updatingRule === form.id && (
                         <i className="fas fa-spinner fa-spin text-primary"></i>
                       )}
+
+                      <button
+                        onClick={() => handleSyncFormLeads(form.id, form.form_name)}
+                        disabled={syncingFormId === form.id || syncingLeads}
+                        className="p-2 text-primary hover:bg-primary/10 rounded-lg transition-colors disabled:opacity-50"
+                        title="Sync leads for this form"
+                      >
+                        {syncingFormId === form.id ? (
+                          <i className="fas fa-spinner fa-spin"></i>
+                        ) : (
+                          <i className="fas fa-sync-alt"></i>
+                        )}
+                      </button>
                     </div>
                   </div>
                 </div>

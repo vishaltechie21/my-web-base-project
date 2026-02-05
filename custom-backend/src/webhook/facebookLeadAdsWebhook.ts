@@ -1490,7 +1490,7 @@ export class FacebookLeadAdsWebhook {
       state: fields.state || null,
 
       // Lead management fields
-      lead_source: 'Meta Ads',
+      lead_source: 'Meta',
       status: 'Not Contacted', // Default status
       priority: 'Normal', // Default priority
 
@@ -1544,7 +1544,7 @@ export class FacebookLeadAdsWebhook {
   /**
    * Fetch all existing leads from a specific Facebook Leadgen form
    */
-  static async fetchAllLeadsFromFormById(formId: string, organizationId: string): Promise<void> {
+  static async fetchAllLeadsFromFormById(formId: string, organizationId: string): Promise<{ newLeads: number; existingLeads: number }> {
     console.log(`🔄 Auto-fetching all Facebook leads from form: ${formId}`);
 
     // Get Meta Webhook configurations from database (your form data)
@@ -1552,14 +1552,14 @@ export class FacebookLeadAdsWebhook {
 
     if (configs.length === 0) {
       console.error('❌ No Meta Webhook configurations found. Please configure Meta Webhook settings in the UI.');
-      return;
+      return { newLeads: 0, existingLeads: 0 };
     }
 
     // Use the first configuration (you can enhance this logic later)
     const config = configs[0];
     if (!config) {
       console.error('❌ No Meta Webhook configuration available');
-      return;
+      return { newLeads: 0, existingLeads: 0 };
     }
 
     console.log(`📋 Using Page ID: ${config.page_id} for form: ${formId}`);
@@ -1572,10 +1572,10 @@ export class FacebookLeadAdsWebhook {
 
       console.log('📋 Found', data.data?.length || 0, 'Facebook leads in form');
 
-      if (data.data && data.data.length > 0) {
-        let newLeadsCount = 0;
-        let existingLeadsCount = 0;
+      let newLeadsCount = 0;
+      let existingLeadsCount = 0;
 
+      if (data.data && data.data.length > 0) {
         for (const lead of data.data) {
           try {
             // Check if lead already exists using ad_lead_id field (exact duplicate check)
@@ -1782,8 +1782,11 @@ export class FacebookLeadAdsWebhook {
         console.log('📋 No leads found in form');
       }
 
+      return { newLeads: newLeadsCount, existingLeads: existingLeadsCount };
+
     } catch (error) {
       console.error('❌ Error fetching Facebook leads:', error);
+      return { newLeads: 0, existingLeads: 0 };
     }
   }
 
