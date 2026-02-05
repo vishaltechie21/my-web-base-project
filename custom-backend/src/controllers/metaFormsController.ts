@@ -585,6 +585,63 @@ export class MetaFormsController {
       });
     }
   }
+
+  /**
+   * Sync leads for a specific form (Fetch and save to CRM)
+   */
+  static async syncFormLeads(req: Request, res: Response): Promise<void> {
+    try {
+      const { formId } = req.params;
+
+      if (!formId) {
+        res.status(400).json({
+          success: false,
+          error: 'Missing formId parameter'
+        });
+        return;
+      }
+
+      console.log('🔄 Syncing leads for Meta form:', formId);
+
+      // 1. Get form to get Meta's form_id and organization_id
+      const form = await MetaFormsService.getFormById(formId);
+
+      if (!form) {
+        res.status(404).json({
+          success: false,
+          error: 'Form not found',
+          message: `No Meta form found with internal ID: ${formId}`
+        });
+        return;
+      }
+
+      if (!form.organization_id) {
+        res.status(400).json({
+          success: false,
+          error: 'Form is not associated with an organization'
+        });
+        return;
+      }
+
+      // 2. Trigger sync
+      const { FacebookLeadAdsWebhook } = await import('../webhook/facebookLeadAdsWebhook.js');
+      const result = await FacebookLeadAdsWebhook.fetchAllLeadsFromFormById(form.form_id, form.organization_id);
+
+      res.json({
+        success: true,
+        newLeads: result.newLeads,
+        existingLeads: result.existingLeads,
+        message: `Successfully synced leads for form "${form.form_name}". Found ${result.newLeads} new leads and ${result.existingLeads} existing leads.`
+      });
+
+    } catch (error) {
+      console.error('❌ Error in syncFormLeads:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  }
 }
 
 export default MetaFormsController;

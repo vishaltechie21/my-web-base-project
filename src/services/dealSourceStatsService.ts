@@ -118,6 +118,8 @@ export class DealSourceStatsService {
           query = query.eq('assigned_to', agentId)
         }
         query = query.or('lead_source.ilike.%google%,lead_source.ilike.%ads%')
+          .not('lead_source', 'ilike', '%meta%')
+          .not('lead_source', 'ilike', '%facebook%')
         return addNonWebsiteFilters(query)
       }
 

@@ -580,6 +580,8 @@ export default function Leads() {
               query = query.eq('ad_platform', 'website')
             } else if (leadSourceFilter === 'Google') {
               query = query.or('lead_source.ilike.%google%,lead_source.ilike.%ads%')
+                .not('lead_source', 'ilike', '%facebook%')
+                .not('lead_source', 'ilike', '%meta%')
             } else if (leadSourceFilter === 'Meta') {
               query = query.or('lead_source.ilike.%facebook%,lead_source.ilike.%meta%')
             } else if (leadSourceFilter === 'Manual Entry') {
@@ -799,7 +801,7 @@ export default function Leads() {
         (leadSourceFilter === 'Website' && adPlatformValue === 'website') ||
         (leadSourceFilter === 'Google' && (
           leadSourceLower.includes('google') ||
-          leadSourceLower.includes('ads')
+          (leadSourceLower.includes('ads') && !leadSourceLower.includes('meta') && !leadSourceLower.includes('facebook'))
         )) ||
         (leadSourceFilter === 'Meta' && (
           leadSourceLower.includes('facebook') ||
