@@ -642,6 +642,47 @@ export class MetaFormsController {
       });
     }
   }
+
+  /**
+   * Subscribe Page to App
+   */
+  static async subscribePage(req: Request, res: Response): Promise<void> {
+    try {
+      const { page_id, page_token } = req.body;
+
+      if (!page_id || !page_token) {
+        res.status(400).json({
+          success: false,
+          error: 'Missing required parameters',
+          message: 'page_id and page_token are required'
+        });
+        return;
+      }
+
+      console.log('🔄 Subscribing Page to Meta App:', page_id);
+
+      const result = await MetaFormsService.subscribePageToApp(page_id, page_token);
+
+      if (result.success) {
+        res.json({
+          success: true,
+          message: result.message
+        });
+      } else {
+        res.status(500).json({
+          success: false,
+          error: result.message
+        });
+      }
+
+    } catch (error) {
+      console.error('❌ Error in subscribePage:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  }
 }
 
 export default MetaFormsController;
