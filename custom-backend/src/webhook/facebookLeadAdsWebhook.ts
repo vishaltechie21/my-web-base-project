@@ -379,6 +379,13 @@ export class FacebookLeadAdsWebhook {
             entry.changes.forEach((change: FacebookWebhookChange) => {
               if (change.field === 'leadgen') {
                 const leadgenId = change.value.leadgen_id;
+
+                // Skip processing for test lead IDs
+                if (FacebookLeadAdsWebhook.isTestLead(leadgenId)) {
+                  console.log(`ℹ️ Skipping test lead processing for ID: ${leadgenId}`);
+                  return;
+                }
+
                 const currentChangePageId = change.value.page_id || entry.id;
                 console.log(`🎯 NEW FACEBOOK LEAD: ${leadgenId} (Page: ${currentChangePageId})`);
 
@@ -495,6 +502,13 @@ export class FacebookLeadAdsWebhook {
             console.log(`🔄 Processing change ${changeIndex}:`, change.field);
             if (change.field === 'leadgen') {
               const leadgenId = change.value.leadgen_id;
+
+              // Skip processing for test lead IDs
+              if (FacebookLeadAdsWebhook.isTestLead(leadgenId)) {
+                console.log(`ℹ️ Skipping test lead processing for ID: ${leadgenId}`);
+                return;
+              }
+
               console.log(`🎯 NEW FACEBOOK LEAD DETECTED FOR ${organization.name}: ${leadgenId}`);
 
               // Process the lead asynchronously with all configurations for this organization
@@ -523,7 +537,14 @@ export class FacebookLeadAdsWebhook {
    * Includes retry logic with exponential backoff for better reliability
    */
   private static async fetchAndProcessLeadForOrganization(leadgenId: string, organizationId: string, retryCount = 0): Promise<void> {
+    // Skip processing for test lead IDs
+    if (this.isTestLead(leadgenId)) {
+      console.log(`ℹ️ Skipping test lead processing for ID: ${leadgenId}`);
+      return;
+    }
+
     console.log(`🔍 Fetching Facebook lead details for ID: ${leadgenId} for organization: ${organizationId}`);
+
 
     // Get Meta webhook configuration for this organization
     const config = await FacebookLeadAdsWebhook.getMetaWebhookConfigWithFallback(organizationId);
@@ -541,8 +562,16 @@ export class FacebookLeadAdsWebhook {
 
       if (leadData.error) {
         console.error('❌ Facebook Graph API Error:', leadData.error);
+
+        // Error code 100 or subcode 33 is "Object does not exist" or "Unsupported get request"
+        if (leadData.error.code === 100 || leadData.error.error_subcode === 33) {
+          console.log(`ℹ️ Lead ID ${leadgenId} not found or inaccessible. Stopping processing.`);
+          return;
+        }
+
         throw new Error(`Facebook Graph API error: ${leadData.error.message}`);
       }
+
 
       // Transform Facebook lead data to match your existing leads table structure with organization
       const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId, config, leadData.form_id);
@@ -763,14 +792,30 @@ export class FacebookLeadAdsWebhook {
       });
 
     } catch (error) {
-      console.error(`❌ Error fetching/processing Facebook lead ${leadgenId} for organization ${organizationId}:`, error);
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      console.error(`❌ Error fetching/processing Facebook lead ${leadgenId} for organization ${organizationId}:`, errorMessage);
 
-      // Retry logic without delay
+      // Check if it's a permanent error that shouldn't be retried
+      const isPermanentError = errorMessage.includes('Unsupported get request') ||
+        errorMessage.includes('does not exist') ||
+        errorMessage.includes('Object with ID') ||
+        errorMessage.includes('permissions');
+
+      if (isPermanentError) {
+        console.log(`ℹ️ Permanent error for lead ${leadgenId}, skipping retries.`);
+        return;
+      }
+
+      // Retry logic with delay
       if (retryCount < 3) {
-        console.log(`🔄 Retrying lead processing immediately (attempt ${retryCount + 1}/3)...`);
+        const delay = 5000; // 5 seconds
+        console.log(`🔄 Retrying lead processing in ${delay / 1000}s (attempt ${retryCount + 1}/3)...`);
 
-        // Retry immediately without delay
-        this.fetchAndProcessLeadForOrganization(leadgenId, organizationId, retryCount + 1);
+        setTimeout(() => {
+          FacebookLeadAdsWebhook.fetchAndProcessLeadForOrganization(leadgenId, organizationId, retryCount + 1).catch(err => {
+            console.error(`❌ Retry attempt ${retryCount + 1} failed for lead ${leadgenId}:`, err);
+          });
+        }, delay);
       } else {
         console.error(`❌ Failed to process lead ${leadgenId} after 3 attempts - giving up`);
 
@@ -778,11 +823,12 @@ export class FacebookLeadAdsWebhook {
         console.error('📊 Failed lead details:', {
           leadgenId,
           organizationId,
-          error: error instanceof Error ? error.message : 'Unknown error',
+          error: errorMessage,
           timestamp: new Date().toISOString()
         });
       }
     }
+
   }
 
   /**
@@ -790,7 +836,14 @@ export class FacebookLeadAdsWebhook {
    * This method tries each configuration until one succeeds
    */
   private static async fetchAndProcessLeadForAllConfigs(leadgenId: string, organizationId: string): Promise<void> {
+    // Skip processing for test lead IDs
+    if (this.isTestLead(leadgenId)) {
+      console.log(`ℹ️ Skipping test lead processing for ID: ${leadgenId}`);
+      return;
+    }
+
     console.log(`🔍 Processing lead ${leadgenId} for organization ${organizationId} with all configurations`);
+
 
     try {
       // Get all Meta webhook configurations for this organization
@@ -819,9 +872,17 @@ export class FacebookLeadAdsWebhook {
 
           if (leadData.error) {
             console.log(`⚠️ Configuration ${i + 1} failed:`, leadData.error.message);
+
+            // If it's a permanent error like object not found, stop trying other configs
+            if (leadData.error.code === 100 || leadData.error.error_subcode === 33) {
+              console.log(`ℹ️ Lead ID ${leadgenId} not found or inaccessible. Stopping all attempts.`);
+              return;
+            }
+
             lastError = new Error(`Configuration ${i + 1} error: ${leadData.error.message}`);
             continue; // Try next configuration
           }
+
 
           console.log(`✅ Configuration ${i + 1} succeeded! Processing lead...`);
 
@@ -1013,7 +1074,14 @@ export class FacebookLeadAdsWebhook {
    * Includes retry logic with exponential backoff for better reliability
    */
   private static async fetchAndProcessLead(leadgenId: string, organizationId: string, retryCount = 0): Promise<void> {
+    // Skip processing for test lead IDs
+    if (this.isTestLead(leadgenId)) {
+      console.log(`ℹ️ Skipping test lead processing for ID: ${leadgenId}`);
+      return;
+    }
+
     console.log(`🔍 Fetching Facebook lead details for ID: ${leadgenId}`);
+
 
     // Get Meta webhook configuration with fallback
     const config = await this.getMetaWebhookConfigWithFallback(organizationId);
@@ -1031,8 +1099,16 @@ export class FacebookLeadAdsWebhook {
 
       if (leadData.error) {
         console.error('❌ Facebook Graph API Error:', leadData.error);
+
+        // Error code 100 or subcode 33 is "Object does not exist" or "Unsupported get request"
+        if (leadData.error.code === 100 || leadData.error.error_subcode === 33) {
+          console.log(`ℹ️ Lead ID ${leadgenId} not found or inaccessible. Stopping processing.`);
+          return;
+        }
+
         throw new Error(`Facebook Graph API error: ${leadData.error.message}`);
       }
+
 
       // Transform Facebook lead data to match your existing leads table structure
       const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId, config, leadData.form_id);
@@ -1253,25 +1329,42 @@ export class FacebookLeadAdsWebhook {
       });
 
     } catch (error) {
-      console.error(`❌ Error fetching/processing Facebook lead ${leadgenId}:`, error);
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      console.error(`❌ Error fetching/processing Facebook lead ${leadgenId}:`, errorMessage);
 
-      // Retry logic without delay
+      // Check if it's a permanent error that shouldn't be retried
+      const isPermanentError = errorMessage.includes('Unsupported get request') ||
+        errorMessage.includes('does not exist') ||
+        errorMessage.includes('Object with ID') ||
+        errorMessage.includes('permissions');
+
+      if (isPermanentError) {
+        console.log(`ℹ️ Permanent error for lead ${leadgenId}, skipping retries.`);
+        return;
+      }
+
+      // Retry logic with delay
       if (retryCount < 3) {
-        console.log(`🔄 Retrying lead processing immediately (attempt ${retryCount + 1}/3)...`);
+        const delay = 5000; // 5 seconds
+        console.log(`🔄 Retrying lead processing in ${delay / 1000}s (attempt ${retryCount + 1}/3)...`);
 
-        // Retry immediately without delay
-        this.fetchAndProcessLead(leadgenId, organizationId, retryCount + 1);
+        setTimeout(() => {
+          FacebookLeadAdsWebhook.fetchAndProcessLead(leadgenId, organizationId, retryCount + 1).catch(err => {
+            console.error(`❌ Retry attempt ${retryCount + 1} failed for lead ${leadgenId}:`, err);
+          });
+        }, delay);
       } else {
         console.error(`❌ Failed to process lead ${leadgenId} after 3 attempts - giving up`);
 
         // Log failed lead for manual review
         console.error('📊 Failed lead details:', {
           leadgenId,
-          error: error instanceof Error ? error.message : 'Unknown error',
+          error: errorMessage,
           timestamp: new Date().toISOString()
         });
       }
     }
+
   }
 
   /**
@@ -1431,6 +1524,22 @@ export class FacebookLeadAdsWebhook {
     console.log(`   Form: ${formName}`);
     console.log(`   Organization ID: ${finalOrganizationId}`);
   }
+
+  /**
+   * Check if a lead ID is a test ID from Facebook
+   */
+  private static isTestLead(leadgenId: string | undefined | null): boolean {
+    if (!leadgenId) return true;
+
+    const idStr = String(leadgenId);
+    // Common test IDs from Facebook
+    const testIds = ['444444444444', '0', '1234567890'];
+    return testIds.includes(idStr) ||
+      idStr.startsWith('444444444') ||
+      idStr.includes('test') ||
+      idStr === 'TEST_LEAD_ID';
+  }
+
 
   /**
    * Fetch all existing leads from a specific Facebook Leadgen form
