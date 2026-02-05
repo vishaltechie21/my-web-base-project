@@ -112,7 +112,7 @@ export class ProjectService {
    * For agents: Only returns projects assigned to them via project_agents table
    * For organizations/managers: Returns all organization projects
    */
-  static async getProjects(user: CrmUserProfile): Promise<Project[]> {
+  static async getProjects(user: CrmUserProfile, includeHidden = false): Promise<Project[]> {
     try {
       const isAdministrator = user.role === 'administrator'
       const organizationId = !isAdministrator ? this.getOrganizationId(user) : null
@@ -143,11 +143,17 @@ export class ProjectService {
         }
 
         // Get projects for these IDs that belong to the organization
-        const { data, error } = await supabase
+        let agentQuery = supabase
           .from('projects')
           .select('*')
           .eq('organization_id', organizationId)
           .in('id', projectIds)
+
+        if (!includeHidden) {
+          agentQuery = agentQuery.or('is_hidden.is.null,is_hidden.eq.false')
+        }
+
+        const { data, error } = await agentQuery
           .order('created_at', { ascending: false })
 
         if (error) {
@@ -155,7 +161,8 @@ export class ProjectService {
           throw new Error(`Failed to fetch projects: ${error.message}`)
         }
 
-        return (data as Project[]) || []
+        const projects = (data as Project[]) || []
+        return includeHidden ? projects : projects.filter(p => p.is_hidden !== true)
       }
 
       // For organizations/managers/administrators
@@ -167,6 +174,10 @@ export class ProjectService {
         query = query.eq('organization_id', organizationId)
       }
 
+      if (!includeHidden) {
+        query = query.or('is_hidden.is.null,is_hidden.eq.false')
+      }
+
       const { data, error } = await query
         .order('created_at', { ascending: false })
 
@@ -175,7 +186,8 @@ export class ProjectService {
         throw new Error(`Failed to fetch projects: ${error.message}`)
       }
 
-      return (data as Project[]) || []
+      const projects = (data as Project[]) || []
+      return includeHidden ? projects : projects.filter(p => p.is_hidden !== true)
     } catch (error) {
       console.error('Error in getProjects:', error)
       throw error
@@ -186,16 +198,22 @@ export class ProjectService {
    * Get all projects for a specific organization ID
    * Used by administrators when viewing inventory for an organization
    */
-  static async getProjectsForOrganizationId(organizationId: string): Promise<Project[]> {
+  static async getProjectsForOrganizationId(organizationId: string, includeHidden = false): Promise<Project[]> {
     try {
       if (!organizationId) {
         throw new Error('Organization ID not found')
       }
 
-      const { data, error } = await supabase
+      let query = supabase
         .from('projects')
         .select('*')
         .eq('organization_id', organizationId)
+
+      if (!includeHidden) {
+        query = query.or('is_hidden.is.null,is_hidden.eq.false')
+      }
+
+      const { data, error } = await query
         .order('created_at', { ascending: false })
 
       if (error) {
@@ -203,7 +221,8 @@ export class ProjectService {
         throw new Error(`Failed to fetch projects: ${error.message}`)
       }
 
-      return (data as Project[]) || []
+      const projects = (data as Project[]) || []
+      return includeHidden ? projects : projects.filter(p => p.is_hidden !== true)
     } catch (error) {
       console.error('Error in getProjectsForOrganizationId:', error)
       throw error
@@ -399,6 +418,7 @@ export class ProjectService {
           description: data.description || null,
           address: data.address,
           number_of_plots: data.number_of_plots,
+          is_hidden: data.is_hidden || false,
           updated_at: new Date().toISOString()
         })
         .select()
@@ -471,7 +491,10 @@ export class ProjectService {
 
       const updateQuery = supabase
         .from('projects')
-        .update(data)
+        .update({
+          ...data,
+          updated_at: new Date().toISOString()
+        })
         .eq('id', projectId)
 
       if (!isAdministrator) {
@@ -1176,6 +1199,101 @@ export class ProjectService {
       throw error
     }
   }
+
+  /**
+   * Bulk create plots
+   */
+  static async bulkCreatePlots(
+    projectId: string,
+    plots: CreatePlotData[],
+    user: CrmUserProfile
+  ): Promise<Plot[]> {
+    try {
+      const isAdministrator = user.role === 'administrator'
+      const organizationId = !isAdministrator ? this.getOrganizationId(user) : (plots[0] as CreatePlotData & { organization_id: string }).organization_id
+
+      if (!isAdministrator && !organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      // Verify project exists
+      let projectCheckQuery = supabase
+        .from('projects')
+        .select('id, organization_id')
+        .eq('id', projectId)
+
+      if (!isAdministrator) {
+        projectCheckQuery = projectCheckQuery.eq('organization_id', organizationId)
+      }
+
+      const { data: project } = await projectCheckQuery.single()
+      if (!project) {
+        throw new Error('Project not found or access denied')
+      }
+
+      const plotsToInsert = plots.map(data => ({
+        project_id: projectId,
+        block_id: data.block_id || null,
+        plot_number: data.plot_number,
+        grid_row: data.grid_row,
+        grid_col: data.grid_col,
+        status: data.status,
+        unit_location: data.unit_location?.trim() || null,
+        unit_description: data.unit_description?.trim() || null,
+        sold_to: data.sold_to || null,
+        sold_by: data.sold_by || null,
+        hold_by: data.hold_by || null,
+        hold_valid_till: data.hold_valid_till || null,
+        plot_size: data.plot_size || null,
+        width: data.width || null,
+        length: data.length || null,
+        dimension_unit: data.dimension_unit || null,
+        price: data.price || null,
+        registry_date: data.registry_date || null,
+        updated_at: new Date().toISOString()
+      }))
+
+      // Batch insert into Supabase
+      const { data, error } = await supabase
+        .from('plots')
+        .insert(plotsToInsert)
+        .select()
+
+      const insertedData = data as Plot[] | null
+
+      if (error) {
+        console.error('Error bulk creating plots:', error)
+        throw new Error(`Failed to bulk create plots: ${error.message}`)
+      }
+
+      // Try to create timeline events for each (non-blocking)
+      if (insertedData) {
+        Promise.all(insertedData.map(async (plot: Plot) => {
+          try {
+            await unitTimelineService.createUnitTimelineEvent({
+              plot_id: plot.id,
+              event_type: 'unit_created',
+              title: `Unit ${plot.plot_number} Created (Bulk)`,
+              description: `Unit ${plot.plot_number} was created via bulk action with status: ${plot.status}`,
+              metadata: {
+                plot_number: plot.plot_number,
+                status: plot.status,
+                bulk: true
+              }
+            })
+          } catch (err) {
+            console.error('Failed to create timeline event for plot:', plot.id, err)
+          }
+        })).catch(err => console.error('Bulk timeline error:', err))
+      }
+
+      return (insertedData as Plot[]) || []
+    } catch (error) {
+      console.error('Error in bulkCreatePlots:', error)
+      throw error
+    }
+  }
+
 
   /**
    * Release a unit from hold for a specific user.

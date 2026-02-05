@@ -42,7 +42,8 @@ export default function EditProject() {
     name: '',
     description: '',
     address: '',
-    number_of_plots: 0
+    number_of_plots: 0,
+    is_hidden: false
   })
   const [blocks, setBlocks] = useState<Block[]>([])
   const [blockEdits, setBlockEdits] = useState<Record<string, {
@@ -112,7 +113,8 @@ export default function EditProject() {
         name: projectData.name,
         description: projectData.description || '',
         address: projectData.address,
-        number_of_plots: projectData.number_of_plots
+        number_of_plots: projectData.number_of_plots,
+        is_hidden: projectData.is_hidden || false
       })
       setBlocks(projectData.blocks || [])
       setBlockEdits({})
@@ -432,6 +434,8 @@ export default function EditProject() {
     // Clear error if resolved
     // Effect hook will re-validate and likely clear it
   }
+
+
 
   /**
    * Validate block totals in real-time
@@ -1404,6 +1408,8 @@ export default function EditProject() {
                     )
                   })()}
                 </div>
+
+
               </div>
 
               {/* Sections/Blocks - Always show section */}
