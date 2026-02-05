@@ -279,8 +279,8 @@ export class FacebookLeadAdsWebhook {
         if (firstEntry) {
           pageId = firstEntry.id ? String(firstEntry.id) : null;
 
-          // Sometimes page_id is deeper in the change value
-          if (!pageId && firstEntry.changes && firstEntry.changes.length > 0) {
+          // Sometimes page_id is deeper in the change value, especially if entry.id is "0"
+          if ((!pageId || pageId === '0') && firstEntry.changes && firstEntry.changes.length > 0) {
             const firstChange = firstEntry.changes[0];
             if (firstChange) {
               pageId = firstChange.value.page_id ? String(firstChange.value.page_id) : null;
@@ -1016,7 +1016,7 @@ export class FacebookLeadAdsWebhook {
     console.log(`🔍 Fetching Facebook lead details for ID: ${leadgenId}`);
 
     // Get Meta webhook configuration with fallback
-    const config = await this.getMetaWebhookConfigWithFallback();
+    const config = await this.getMetaWebhookConfigWithFallback(organizationId);
 
     if (!config.page_token) {
       console.error('❌ PAGE_TOKEN not available, cannot fetch lead details');
