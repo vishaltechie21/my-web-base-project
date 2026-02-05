@@ -1370,7 +1370,7 @@ export class FacebookLeadAdsWebhook {
   /**
    * Transform Facebook lead data to match your existing leads table structure
    */
-  private static async transformFacebookLeadToCRMFormat(leadData: FacebookLeadData, organizationId: string, config?: { app_id: string; app_secret: string; page_id: string; page_token: string }, formId?: string): Promise<Record<string, unknown>> {
+  public static async transformFacebookLeadToCRMFormat(leadData: FacebookLeadData, organizationId: string, config?: { app_id: string; app_secret: string; page_id: string; page_token: string }, formId?: string): Promise<Record<string, unknown>> {
     console.log(`🔄 Transforming Facebook lead ${leadData.id} for organization ${organizationId}`);
     console.log(`   Using config: Page ID ${config?.page_id || 'none'}, App ID ${config?.app_id?.substring(0, 10) || 'none'}...`);
 

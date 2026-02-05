@@ -4,6 +4,7 @@ import { useProfile } from '../../hooks/useProfile'
 import { useFeatures } from '../../hooks/useFeatures'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import Swal from 'sweetalert2'
+import { API_BASE_URL } from '../../api'
 
 type DisabledAttemptHandler = () => void
 
@@ -236,6 +237,20 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     setIndependentOpen((prev) => (section === 'independent' ? !prev : false))
   }
 
+  const handleLeadsClick = () => {
+    // 1. Trigger background sync for Meta leads (last 24h)
+    if (profile?.organization_id) {
+      const syncUrl = `${API_BASE_URL}/api/meta-forms/sync-all-configured/${profile.organization_id}`;
+      console.log('🔄 Triggering background Meta leads sync...');
+      fetch(syncUrl, { method: 'POST' }).catch(err => {
+        console.error('❌ Failed to trigger Meta sync:', err);
+      });
+    }
+
+    // 2. Standard navigation
+    onNavigate?.();
+  };
+
   return (
     <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-4 flex flex-col sidebar-scrollbar">
       {/* Dashboard - Always visible */}
@@ -259,7 +274,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           />
           {!collapsed && leadsOpen && (
             <div className="mt-2 space-y-2 pl-6">
-              <NavItem to={`${getRoleBasedRoute('/leads', profile?.role)}?status=all`} end icon={<i className="fas fa-list" aria-hidden></i>} label="View Leads" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to={`${getRoleBasedRoute('/leads', profile?.role)}?status=all`} end icon={<i className="fas fa-list" aria-hidden></i>} label="View Leads" onClick={handleLeadsClick} collapsed={collapsed} {...guardProps} />
               {profile?.role !== 'administrator' && (
                 <NavItem to={getRoleBasedRoute('/leads/create-leads', profile?.role)} icon={<i className="fas fa-plus-circle" aria-hidden></i>} label="Create Lead" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
               )}

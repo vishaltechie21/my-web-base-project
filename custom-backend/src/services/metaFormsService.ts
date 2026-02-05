@@ -939,6 +939,131 @@ export class MetaFormsService {
       throw error;
     }
   }
+
+  /**
+   * Sync leads for all forms that have an assignment rule configured
+   * Fetches only leads from the last 24 hours
+   */
+  static async syncAllLeadsForConfiguredForms(organizationId: string): Promise<{
+    formsProcessed: number;
+    totalNewLeads: number;
+    totalExistingLeads: number;
+    errors: string[];
+  }> {
+    try {
+      logger.info({ organizationId }, '🔄 Starting 24h sync for all configured forms');
+
+      // 1. Get all forms for this organization that have an assignment rule
+      const { data: forms, error: formsError } = await supabase
+        .from('meta_forms')
+        .select('*, meta_webhook_config(*)')
+        .eq('organization_id', organizationId)
+        .not('assignment_rule', 'is', null);
+
+      if (formsError) {
+        logger.error({ organizationId, error: formsError }, 'Error fetching configured forms');
+        throw formsError;
+      }
+
+      if (!forms || forms.length === 0) {
+        logger.info({ organizationId }, 'No forms with assignment rules found');
+        return { formsProcessed: 0, totalNewLeads: 0, totalExistingLeads: 0, errors: [] };
+      }
+
+      logger.info({ organizationId, count: forms.length }, `Found ${forms.length} forms to sync`);
+
+      let totalNewLeads = 0;
+      let totalExistingLeads = 0;
+      const errors: string[] = [];
+
+      // Import Webhook logic dynamically to avoid circular dependencies
+      const { FacebookLeadAdsWebhook } = await import('../webhook/facebookLeadAdsWebhook.js');
+
+      // 2. Process each form
+      for (const form of forms) {
+        try {
+          const config = form.meta_webhook_config;
+          if (!config || !config.page_token) {
+            logger.warn({ formId: form.form_id }, 'Missing config or page token for form');
+            continue;
+          }
+
+          // Calculate UTC timestamp for 24 hours ago
+          const since = Math.floor((Date.now() - 24 * 60 * 60 * 1000) / 1000);
+
+          logger.info({ formId: form.form_id, since }, `Fetching 24h leads for form: ${form.form_name}`);
+
+          // Fetch leads from Meta but with 'since' filter
+          const response = await fetch(
+            `https://graph.facebook.com/${API_VERSION}/${form.form_id}/leads?fields=created_time,id,ad_id,form_id,field_data,platform&since=${since}&access_token=${config.page_token}`
+          );
+
+          const data = await response.json() as MetaLeadsResponse & { error?: { message: string } };
+
+          if (data.error) {
+            const msg = `Meta API Error for form ${form.form_name}: ${data.error.message}`;
+            logger.error({ formId: form.form_id, error: data.error }, msg);
+            errors.push(msg);
+            continue;
+          }
+
+          const leads = data.data || [];
+          logger.info({ formId: form.form_id, count: leads.length }, `Found ${leads.length} leads in last 24h`);
+
+          for (const lead of leads) {
+            try {
+              // Check if lead already exists
+              const { data: existingLead } = await supabase
+                .from('leads')
+                .select('id')
+                .eq('ad_lead_id', lead.id)
+                .maybeSingle();
+
+              if (existingLead) {
+                totalExistingLeads++;
+                continue;
+              }
+
+              // Use existing webhook logic to transform and save (handles assignment)
+              const transformedLead = await FacebookLeadAdsWebhook.transformFacebookLeadToCRMFormat(
+                lead as unknown as Parameters<typeof FacebookLeadAdsWebhook.transformFacebookLeadToCRMFormat>[0],
+                organizationId,
+                config,
+                form.form_id
+              );
+
+              const { error: insertError } = await supabase
+                .from('leads')
+                .insert(transformedLead);
+
+              if (insertError) {
+                logger.error({ leadId: lead.id, error: insertError }, 'Error saving lead');
+                errors.push(`Error saving lead ${lead.id}: ${insertError.message}`);
+              } else {
+                totalNewLeads++;
+              }
+            } catch (leadError) {
+              logger.error({ leadId: lead.id, error: leadError }, 'Error processing individual lead');
+            }
+          }
+        } catch (formError) {
+          const errMsg = formError instanceof Error ? formError.message : 'Unknown error';
+          logger.error({ formId: form.form_id, error: errMsg }, 'Error processing form sync');
+          errors.push(`Form ${form.form_name}: ${errMsg}`);
+        }
+      }
+
+      return {
+        formsProcessed: forms.length,
+        totalNewLeads,
+        totalExistingLeads,
+        errors
+      };
+    } catch (error) {
+      logger.error({ organizationId, error }, 'Error in syncAllLeadsForConfiguredForms');
+      throw error;
+    }
+  }
 }
 
 export default MetaFormsService;
