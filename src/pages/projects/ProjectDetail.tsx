@@ -2,7 +2,7 @@ import { useState, useEffect, useRef, useMemo, useCallback } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { ProjectService } from '../../services/projectService'
-import type { ProjectWithPlots, Plot, Block, CreatePlotData } from '../../types/project'
+import type { ProjectWithPlots, Plot, Block } from '../../types/project'
 import PlotDetailsModal from '../../components/PlotDetailsModal'
 import UnitTimelineModal from '../../components/UnitTimelineModal'
 import ZohoStyleFilterPanel, { type ZohoFilterData, type ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
@@ -799,147 +799,7 @@ export default function ProjectDetail() {
     [filteredPlots]
   )
 
-  const handleInitializeBlockUnits = useCallback(async () => {
-    if (!project || !profile) return
 
-    const block = activeBlock
-    const emptyCount = statusSummary.empty
-    const totalSlots = totalSlotsForView
-
-    if (emptyCount === 0) {
-      void Swal.fire('No empty slots', 'All slots in this section are already occupied.', 'info')
-      return
-    }
-
-    const { value: formValues } = await Swal.fire({
-      title: `<div class="text-2xl font-bold text-neutral-800">Initialize ${block ? block.name : 'Project'} Units</div>`,
-      html: `
-        <div class="flex flex-col gap-4 text-left p-2">
-          <p class="text-sm text-neutral-500 mb-2">This will create <b>${emptyCount}</b> units in the currently empty slots. All units will be marked as <b>Available</b>.</p>
-          
-          <div class="grid grid-cols-2 gap-4">
-            <div>
-              <label class="block text-xs font-bold text-neutral-700 uppercase tracking-wider mb-1">Prefix (Optional)</label>
-              <input id="swal-prefix" class="swal2-input m-0 w-full text-sm border-neutral-300 rounded-lg" placeholder="e.g. A-" value="${block?.plot_number_series_start || ''}">
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-neutral-700 uppercase tracking-wider mb-1">Starting Number</label>
-              <input id="swal-start-num" type="number" class="swal2-input m-0 w-full text-sm border-neutral-300 rounded-lg" placeholder="e.g. 1" value="1">
-            </div>
-          </div>
-
-          <div>
-            <label class="block text-xs font-bold text-neutral-700 uppercase tracking-wider mb-1">Price per Unit</label>
-            <input id="swal-price" type="number" class="swal2-input m-0 w-full text-sm border-neutral-300 rounded-lg" placeholder="Enter amount">
-          </div>
-
-          <div class="grid grid-cols-2 gap-4">
-            <div>
-              <label class="block text-xs font-bold text-neutral-700 uppercase tracking-wider mb-1">Unit Size</label>
-              <input id="swal-size" type="number" class="swal2-input m-0 w-full text-sm border-neutral-300 rounded-lg" placeholder="e.g. 1200">
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-neutral-700 uppercase tracking-wider mb-1">Unit Type</label>
-              <select id="swal-size-unit" class="swal2-select m-0 w-full text-sm border-neutral-300 rounded-lg h-[54px]">
-                <option value="sq ft">sq ft</option>
-                <option value="sq yd">sq yd</option>
-              </select>
-            </div>
-          </div>
-
-          <div class="grid grid-cols-2 gap-4">
-            <div>
-              <label class="block text-xs font-bold text-neutral-700 uppercase tracking-wider mb-1">Width (ft)</label>
-              <input id="swal-width" type="number" class="swal2-input m-0 w-full text-sm border-neutral-300 rounded-lg" placeholder="Width">
-            </div>
-            <div>
-              <label class="block text-xs font-bold text-neutral-700 uppercase tracking-wider mb-1">Length (ft)</label>
-              <input id="swal-length" type="number" class="swal2-input m-0 w-full text-sm border-neutral-300 rounded-lg" placeholder="Length">
-            </div>
-          </div>
-        </div>
-      `,
-      focusConfirm: false,
-      showCancelButton: true,
-      confirmButtonText: 'Initialize All Units',
-      confirmButtonColor: 'var(--color-primary)',
-      cancelButtonText: 'Cancel',
-      width: '500px',
-      preConfirm: () => {
-        const prefix = (document.getElementById('swal-prefix') as HTMLInputElement).value
-        const startNum = parseInt((document.getElementById('swal-start-num') as HTMLInputElement).value)
-        const price = parseFloat((document.getElementById('swal-price') as HTMLInputElement).value)
-        const size = parseFloat((document.getElementById('swal-size') as HTMLInputElement).value)
-        const sizeUnit = (document.getElementById('swal-size-unit') as HTMLSelectElement).value
-        const widthVal = parseFloat((document.getElementById('swal-width') as HTMLInputElement).value)
-        const lengthVal = parseFloat((document.getElementById('swal-length') as HTMLInputElement).value)
-
-        if (isNaN(startNum) || isNaN(price) || isNaN(size)) {
-          Swal.showValidationMessage('Starting number, Price, and Size are required.')
-          return false
-        }
-
-        return { prefix, startNum, price, size, sizeUnit, width: widthVal, length: lengthVal }
-      }
-    })
-
-    if (formValues) {
-      try {
-        const { prefix, startNum, price, size, sizeUnit, width: w, length: l } = formValues
-
-        const plotsToCreate: CreatePlotData[] = []
-        const cols = baseGridDimensions.cols
-        let currentSequence = startNum
-
-        for (let slotIdx = 0; slotIdx < totalSlots; slotIdx++) {
-          const r = Math.floor(slotIdx / cols)
-          const c = slotIdx % cols
-
-          const existing = plotByPosition.get(`${r},${c}`)
-          if (!existing) {
-            plotsToCreate.push({
-              plot_number: `${prefix}${currentSequence}`,
-              grid_row: r,
-              grid_col: c,
-              status: 'available',
-              price,
-              plot_size: `${size} ${sizeUnit}`,
-              width: isNaN(w) ? undefined : w,
-              length: isNaN(l) ? undefined : l,
-              dimension_unit: 'ft',
-              block_id: block?.id || undefined,
-              unit_location: '',
-              unit_description: ''
-            })
-            currentSequence++
-          }
-        }
-
-        if (plotsToCreate.length === 0) return
-
-        void Swal.fire({
-          title: 'Creating Units...',
-          text: `Initializing ${plotsToCreate.length} units in sequence.`,
-          allowOutsideClick: false,
-          didOpen: () => Swal.showLoading()
-        })
-
-        await ProjectService.bulkCreatePlots(project.id, plotsToCreate, profile)
-
-        void Swal.fire({
-          title: 'Success!',
-          text: `${plotsToCreate.length} units have been initialized as Available.`,
-          icon: 'success',
-          confirmButtonText: 'OK'
-        })
-
-        void fetchProject()
-      } catch (err) {
-        console.error('Initialization failed:', err)
-        void Swal.fire('Error', err instanceof Error ? err.message : 'Failed to initialize units', 'error')
-      }
-    }
-  }, [project, profile, activeBlock, statusSummary.empty, totalSlotsForView, baseGridDimensions, plotByPosition, fetchProject])
 
   const pieChartSegments = useMemo(() => {
     const primarySegments = (['empty', 'available', 'sold', 'hold', 'strong_hold', 'registry', 'resell'] as const).map((status) => ({
@@ -1218,8 +1078,6 @@ export default function ProjectDetail() {
           {/* Statistics Cards */}
           <InventoryStatistics
             statusSummary={statusSummary}
-            onInitialize={handleInitializeBlockUnits}
-            showInitialize={profile?.role === 'organization'}
           />
 
           {inventoryViewMode === 'grid' ? (
