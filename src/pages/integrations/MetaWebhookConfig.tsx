@@ -27,6 +27,7 @@ export default function MetaWebhookConfig() {
   const [showAddForm, setShowAddForm] = useState(false);
   const [editingConfig, setEditingConfig] = useState<MetaWebhookConfig | null>(null);
   const [syncingLeads, setSyncingLeads] = useState(false);
+  const [subscribingPage, setSubscribingPage] = useState(false);
 
   useEffect(() => {
     const active = showAddForm || editingConfig !== null;
@@ -366,6 +367,41 @@ export default function MetaWebhookConfig() {
     }
   };
 
+  const handleSubscribePage = async () => {
+    if (!configs.length) {
+      setError('Please configure Meta credentials first');
+      return;
+    }
+
+    try {
+      setSubscribingPage(true);
+      setError(null);
+      setSuccess(null);
+
+      const config = configs[0];
+      const res = await fetch(`${API_BASE_URL}/api/meta-forms/subscribe-page`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          page_id: config.page_id,
+          page_token: config.page_token
+        })
+      });
+
+      const data = await res.json();
+      if (!res.ok) {
+        throw new Error(data.error || 'Failed to subscribe page');
+      }
+
+      setSuccess('✅ Successfully connected Page to Meta App! Your leads will now arrive in real-time.');
+    } catch (err) {
+      console.error('Error subscribing page:', err);
+      setError(`Page connection failed: ${err instanceof Error ? err.message : 'Unknown error'}`);
+    } finally {
+      setSubscribingPage(false);
+    }
+  };
+
   // Save configuration
   const handleSave = async () => {
     // Validate required fields
@@ -613,16 +649,29 @@ export default function MetaWebhookConfig() {
           </div>
         </div>
 
-        <div className="mt-6 bg-blue-50 border border-blue-200 rounded-lg p-4 flex gap-3">
-          <i className="fas fa-info-circle text-blue-500 mt-0.5"></i>
-          <div>
-            <h4 className="font-semibold text-blue-800 text-sm">Critical Step: Subscribe App to Page</h4>
-            <p className="text-sm text-blue-700 mt-1">
-              Simply configuring the webhook isn't enough. You must also <strong>subscribe your Meta App to the Facebook Page</strong> to receive events.
-            </p>
-            <p className="text-sm text-blue-700 mt-2">
-              POST request needed: <code className="bg-blue-100 px-1 py-0.5 rounded text-blue-900 font-mono">/{'{page-id}'}/subscribed_apps</code>
-            </p>
+        <div className="mt-6 bg-blue-50 border border-blue-200 rounded-lg p-4 flex flex-col gap-3">
+          <div className="flex gap-3">
+            <i className="fas fa-info-circle text-blue-500 mt-0.5"></i>
+            <div>
+              <h4 className="font-semibold text-blue-800 text-sm">Critical Step: Subscribe App to Page</h4>
+              <p className="text-sm text-blue-700 mt-1">
+                Simply configuring the webhook isn't enough. You must also <strong>subscribe your Meta App to the Facebook Page</strong> to receive events.
+              </p>
+            </div>
+          </div>
+          <div className="flex justify-end mt-2">
+            <button
+              onClick={handleSubscribePage}
+              disabled={subscribingPage || !configs.length}
+              className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors flex items-center shadow-sm ${subscribingPage || !configs.length ? 'bg-blue-200 text-blue-500 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-800'
+                }`}
+            >
+              {subscribingPage ? (
+                <><i className="fas fa-circle-notch fa-spin mr-2"></i> Connecting...</>
+              ) : (
+                <><i className="fas fa-link mr-2"></i> Connect Page to App Now</>
+              )}
+            </button>
           </div>
         </div>
 

@@ -55,6 +55,38 @@ interface MetaLeadsResponse {
 
 export class MetaFormsService {
   /**
+   * Subscribe Page to the App for Webhook events
+   */
+  static async subscribePageToApp(pageId: string, pageToken: string): Promise<{ success: boolean; message: string }> {
+    try {
+      // Use the internal fetchWithRetry for reliability
+      const url = `https://graph.facebook.com/${API_VERSION}/${pageId}/subscribed_apps`;
+      const response = await fetch(url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          access_token: pageToken,
+          subscribed_fields: ['leadgen']
+        })
+      });
+
+      const data = await response.json() as { success?: boolean; error?: { message: string } };
+      if (response.ok && data.success) {
+        logger.info({ pageId }, 'Successfully subscribed Page to App');
+        return { success: true, message: 'Successfully subscribed Page to App' };
+      } else {
+        const errorMsg = data.error?.message || 'Failed to subscribe Page';
+        logger.error({ pageId, error: errorMsg }, 'Failed to subscribe Page to App');
+        return { success: false, message: errorMsg };
+      }
+    } catch (error) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      logger.error({ pageId, error: errorMessage }, 'Exception during Page subscription');
+      return { success: false, message: errorMessage };
+    }
+  }
+
+  /**
    * Fetch all pages of forms from Meta Graph API with retry logic
    */
   private static async fetchAllForms(pageId: string, pageToken: string, platform: string): Promise<MetaGraphAPIForm[]> {

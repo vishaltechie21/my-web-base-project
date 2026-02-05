@@ -382,8 +382,8 @@ export class FacebookLeadAdsWebhook {
 
                 // Skip processing for test lead IDs
                 if (FacebookLeadAdsWebhook.isTestLead(leadgenId)) {
-                  console.log(`ℹ️ Skipping test lead processing for ID: ${leadgenId}`);
-                  return;
+                  console.log(`ℹ️ [TEST MODE] Processing test lead ID: ${leadgenId}`);
+                  // return; // Commented out to allow testing
                 }
 
                 const currentChangePageId = change.value.page_id || entry.id;
@@ -1076,8 +1076,8 @@ export class FacebookLeadAdsWebhook {
   private static async fetchAndProcessLead(leadgenId: string, organizationId: string, retryCount = 0): Promise<void> {
     // Skip processing for test lead IDs
     if (this.isTestLead(leadgenId)) {
-      console.log(`ℹ️ Skipping test lead processing for ID: ${leadgenId}`);
-      return;
+      console.log(`ℹ️ [TEST MODE] Processing test lead ID: ${leadgenId}`);
+      // return;
     }
 
     console.log(`🔍 Fetching Facebook lead details for ID: ${leadgenId}`);
