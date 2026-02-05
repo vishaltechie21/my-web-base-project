@@ -12,14 +12,13 @@ type StatusSummary = {
 
 type InventoryStatisticsProps = {
   statusSummary: StatusSummary
-  onInitialize?: () => void | Promise<void>
-  showInitialize?: boolean
+
 }
 
 /**
  * InventoryStatistics Component - Statistics cards showing unit counts by status
  */
-export default function InventoryStatistics({ statusSummary, onInitialize, showInitialize }: InventoryStatisticsProps) {
+export default function InventoryStatistics({ statusSummary }: InventoryStatisticsProps) {
   const totalUnits = (statusSummary.empty || 0) +
     (statusSummary.available || 0) +
     (statusSummary.hold || 0) +
@@ -52,17 +51,7 @@ export default function InventoryStatistics({ statusSummary, onInitialize, showI
               <p className="text-2xl font-bold text-neutral-900">{statusSummary.empty || 0}</p>
             </div>
           </div>
-          {showInitialize && statusSummary.empty > 0 && onInitialize && (
-            <button
-              type="button"
-              onClick={() => void onInitialize()}
-              className="ml-2 px-3 py-1.5 bg-primary text-white text-xs font-semibold rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer shadow-sm whitespace-nowrap"
-              title="Initialize all empty units"
-            >
-              <i className="fas fa-magic mr-1"></i>
-              Initialize
-            </button>
-          )}
+
         </div>
       </div>
       <div className="bg-background-secondary border border-neutral-200 rounded-xl shadow-lg p-5 cursor-default">
