@@ -299,7 +299,7 @@ export default function Leads() {
     return () => { isMounted = false }
   }, [canViewLeads, profile?.id, profile?.organization_id, profile?.role, agentId])
 
-  // Fetch assignable users (organizations can assign managers/agents; managers can assign their agents)
+  // Fetch assignable users (organizations/administrators can assign agents; managers can assign their agents)
   useEffect(() => {
     const fetchAssignableUsers = async () => {
       if (!profile) {
@@ -319,6 +319,8 @@ export default function Leads() {
           query = query.eq('role', 'agent').eq('organization_id', profile.id)
         } else if (profile.role === 'manager') {
           query = query.eq('parent_id', profile.id).eq('role', 'agent')
+        } else if (profile.role === 'administrator') {
+          query = query.eq('role', 'agent')
         } else {
           setAssignableUsers([])
           setLoadingUsers(false)
@@ -2586,7 +2588,7 @@ export default function Leads() {
                               </th>
                             )}
                             <th className="px-3 py-4 text-center text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px] ">
-                              {profile?.role === 'organization' ? (
+                              {(profile?.role === 'organization' || profile?.role === 'administrator') ? (
                                 <>
                                   <i className="fas fa-cog mr-2"></i>
                                   Actions
@@ -2706,8 +2708,8 @@ export default function Leads() {
                               )}
                               <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500 text-center min-w-[200px]">
                                 <div className="flex items-center justify-center space-x-3">
-                                  {/* Only organizations and managers can assign leads */}
-                                  {(profile?.role === 'organization' || profile?.role === 'manager') && (
+                                  {/* Only organizations, administrators, and managers can assign leads */}
+                                  {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator') && (
                                     <div className="flex flex-col items-center space-y-3">
                                       {/* Show assignment status */}
                                       {row.assigned_user ? (
@@ -2745,8 +2747,8 @@ export default function Leads() {
                                       )}
                                     </div>
                                   )}
-                                  {/* Show assigned user info for other roles */}
-                                  {profile?.role !== 'organization' && row.assigned_user && (
+                                  {/* Show assigned user info for roles without assign permissions */}
+                                  {profile?.role !== 'organization' && profile?.role !== 'manager' && profile?.role !== 'administrator' && row.assigned_user && (
                                     <div className="text-sm text-neutral-600">
                                       <i className="fas fa-user-check text-success mr-1"></i>
                                       {row.assigned_user.name}
@@ -2859,7 +2861,7 @@ function AssignLeadModal({
   const filteredAssignableUsers = useMemo(() => {
     const byOrganization = lead.organization_id
       ? assignableUsers.filter(user => user.organization_id === lead.organization_id)
-      : assignableUsers
+      : []
 
     return byOrganization
       .filter(user => user.id !== lead.assigned_to)
