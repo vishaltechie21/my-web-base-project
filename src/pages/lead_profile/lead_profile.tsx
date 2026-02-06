@@ -2796,7 +2796,7 @@ export default function LeadProfile() {
     }
 
     const handleDeleteLead = async () => {
-        if (!lead || !profile || profile.role !== 'administrator') return
+        if (!lead || !profile || (profile.role !== 'administrator' && profile.role !== 'organization')) return
         // demo
 
         const result = await Swal.fire({

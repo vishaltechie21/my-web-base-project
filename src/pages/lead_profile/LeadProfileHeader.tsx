@@ -384,7 +384,7 @@ export default function LeadProfileHeader({
                         </div>
                     )}
 
-                    {profile?.role === 'administrator' && (
+                    {(profile?.role === 'administrator' || profile?.role === 'organization') && (
                         <button
                             data-top-action-button="delete"
                             onClick={handleDeleteClick}
