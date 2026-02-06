@@ -377,8 +377,8 @@ export class FacebookLeadsService {
         email: leadData.email || '',
         phone: cleanedPhone, // Store cleaned phone number
         city: leadData.city || '',
-        lead_source: 'meta', // Source: meta (always)
-        subsource: platform, // Sub-source: facebook or instagram (from meta_forms table)
+        lead_source: 'Meta Ads', // Source: Meta Ads
+        subsource: platform || 'facebook', // Sub-source: facebook or instagram (from meta_forms table)
         form_name: formName, // Form name: "Skyline Form", "AH Form"
         organization_id: this.organizationId,
         status: 'Not Contacted',

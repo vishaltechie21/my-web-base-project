@@ -261,6 +261,7 @@ export class LeadTransformer {
       postal_code: lead.postalCode ? LeadValidator.sanitizeString(lead.postalCode) : null,
       country: lead.country ? LeadValidator.sanitizeString(lead.country) : null,
       lead_source: 'Meta Ads Manual Sync',
+      subsource: lead.adNetwork || 'facebook',
       status: 'Not Contacted',
       priority: 'Normal',
       activity_time: new Date().toISOString(),

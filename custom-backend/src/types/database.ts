@@ -58,6 +58,7 @@ export interface Lead {
   updated_at: string;
   purpose_of_buying?: string | null;
   interested_in_location?: string | null;
+  subsource?: string | null;
 }
 
 export interface AdSyncLog {

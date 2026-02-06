@@ -1497,7 +1497,8 @@ export class FacebookLeadAdsWebhook {
       state: fields.state || null,
 
       // Lead management fields
-      lead_source: 'Meta',
+      lead_source: 'Meta Ads',
+      subsource: leadData.platform || 'facebook',
       status: 'Not Contacted', // Default status
       priority: 'Normal', // Default priority
 

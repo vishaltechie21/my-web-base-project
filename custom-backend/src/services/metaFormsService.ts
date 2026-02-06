@@ -66,6 +66,7 @@ interface TimelineLead {
   created_at?: string | null;
   purpose_of_buying?: string | null;
   interested_in_location?: string | null;
+  subsource?: string | null;
 }
 
 interface MetaGraphAPIResponse {

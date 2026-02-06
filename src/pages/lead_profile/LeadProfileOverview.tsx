@@ -55,6 +55,7 @@ export default function LeadProfileOverview({
 
     const leadDetailsVisibleCount = [
         lead.lead_source,
+        lead.subsource,
         lead.form_name,
         lead.priority,
         lead.website,
@@ -720,6 +721,20 @@ export default function LeadProfileOverview({
                                         </span>
                                     </div>
                                 </div>
+                                {lead.subsource && (
+                                    <div>
+                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Subsource</label>
+                                        <div className="flex items-center">
+                                            <span className="bg-info-light text-info-dark px-3 py-1 rounded-full text-sm font-semibold">
+                                                {lead.subsource}
+                                            </span>
+                                            <span className="ml-2 text-xs text-neutral-500 flex items-center">
+                                                <i className="fas fa-lock mr-1"></i>
+                                                Read-only
+                                            </span>
+                                        </div>
+                                    </div>
+                                )}
                                 {lead.form_name && (
                                     <div>
                                         <label className="block text-sm font-medium text-neutral-600 mb-1">Form Name</label>
@@ -802,6 +817,23 @@ export default function LeadProfileOverview({
                                         >
                                             <p className="text-lg font-semibold text-neutral-900 select-none">
                                                 {lead.lead_source}
+                                            </p>
+                                        </Tooltip>
+                                    </div>
+                                )}
+                                {lead.subsource && (
+                                    <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
+                                        <div className="flex items-center mb-2">
+                                            <i className="fas fa-tag text-info mr-2"></i>
+                                            <h3 className="text-sm font-medium text-neutral-600">Subsource</h3>
+                                        </div>
+                                        <Tooltip
+                                            content={lead.subsource}
+                                            className="w-full"
+                                            maxLength={20}
+                                        >
+                                            <p className="text-lg font-semibold text-neutral-900 select-none">
+                                                {lead.subsource}
                                             </p>
                                         </Tooltip>
                                     </div>
