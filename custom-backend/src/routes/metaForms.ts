@@ -27,6 +27,7 @@ router.post('/forms/:formId/assignment-rule', MetaFormsController.setFormAssignm
 router.get('/forms/:formId/leads', MetaFormsController.getFormLeads);
 router.post('/forms/:formId/sync-leads', MetaFormsController.syncFormLeads);
 router.post('/sync-all-configured/:organizationId', MetaFormsController.syncAllConfiguredLeads);
+router.post('/refresh-tokens/:organizationId', MetaFormsController.validateAndRefreshTokens);
 router.post('/subscribe-page', MetaFormsController.subscribePage);
 
 // Health check

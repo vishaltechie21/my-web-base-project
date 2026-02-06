@@ -717,6 +717,36 @@ export class MetaFormsController {
       });
     }
   }
+
+  /**
+   * Validate and refresh Meta Page Access Tokens
+   */
+  static async validateAndRefreshTokens(req: Request, res: Response): Promise<void> {
+    try {
+      const { organizationId } = req.params;
+
+      if (!organizationId) {
+        res.status(400).json({
+          success: false,
+          error: 'Missing organizationId parameter'
+        });
+        return;
+      }
+
+      console.log('🔄 Triggered Meta token validation/refresh for org:', organizationId);
+
+      const result = await MetaFormsService.validateAndRefreshPageTokens(organizationId);
+
+      res.json(result);
+
+    } catch (error) {
+      console.error('❌ Error in validateAndRefreshTokens:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  }
 }
 
 export default MetaFormsController;

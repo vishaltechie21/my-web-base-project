@@ -631,6 +631,7 @@ export default function LeadProfileOverview({
                         )}
                     </div>
                 )}
+
                 {lead.is_deal && (
                     <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                         <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
