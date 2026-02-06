@@ -1855,7 +1855,6 @@ export default function LeadProfile() {
         }
     }
 
-    // Fetch assignable users for reassignment (Organization, Administrator, and Manager only)
     useEffect(() => {
         const fetchAssignableUsers = async () => {
             // Only organizations, administrators, and managers can reassign
@@ -1882,9 +1881,12 @@ export default function LeadProfile() {
                         .eq('role', 'agent')
                         .eq('parent_id', profile.id)
                 } else if (profile.role === 'administrator') {
-                    // Administrator can see all agents across organizations
                     query = query
                         .eq('role', 'agent')
+
+                    if (lead?.organization_id) {
+                        query = query.eq('organization_id', lead.organization_id)
+                    }
                 }
 
                 const { data, error } = await query.order('name')
@@ -1900,7 +1902,7 @@ export default function LeadProfile() {
         }
 
         fetchAssignableUsers()
-    }, [profile?.id, profile?.role, profile])
+    }, [profile?.id, profile?.role, profile, lead?.organization_id])
 
     // Handle deal/lead reassignment
     const handleReassign = async (newAgentId: string, newAgentName: string) => {
