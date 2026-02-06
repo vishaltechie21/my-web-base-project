@@ -14,6 +14,7 @@ import { ManagerService } from '../../services/managerService'
 import MissedCallNotifications from '../../components/MissedCallNotifications'
 import { supabase } from '../../../supabase/lib/supabase'
 import { formatDate } from '../../utils/dateFormat'
+import { API_BASE_URL } from '../../api'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 type UserRow = Database['public']['Tables']['users']['Row']
@@ -245,6 +246,34 @@ export default function Dashboard() {
       isMounted = false
     }
   }, [profile])
+
+  // Fetch Meta tokens on mount (Dashboard click)
+  useEffect(() => {
+    const refreshMetaTokens = async () => {
+      const orgId = profile?.organization_id || (profile?.role === 'organization' ? profile?.id : null);
+      if (!orgId) return;
+
+      try {
+        console.log('🔄 Triggering Meta token refresh check from Dashboard...');
+        const response = await fetch(`${API_BASE_URL}/api/meta-forms/refresh-tokens/${orgId}`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' }
+        });
+        const result = await response.json();
+        if (result.success && result.refreshed > 0) {
+          console.log(`✅ Meta tokens refreshed: ${result.refreshed} updated.`);
+        } else {
+          console.log('ℹ️ Meta tokens are already up to date.');
+        }
+      } catch (err) {
+        console.error('❌ Failed to refresh Meta tokens:', err);
+      }
+    };
+
+    if (profile) {
+      refreshMetaTokens();
+    }
+  }, [profile]);
 
   // Update analytics data when date range changes
   useEffect(() => {

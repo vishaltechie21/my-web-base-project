@@ -2176,30 +2176,36 @@ export type Database = {
           app_secret: string
           created_at: string | null
           id: string
+          last_refreshed_at: string | null
           organization_id: string | null
           page_id: string
           page_token: string
           updated_at: string | null
+          user_access_token: string | null
         }
         Insert: {
           app_id: string
           app_secret: string
           created_at?: string | null
           id?: string
+          last_refreshed_at?: string | null
           organization_id?: string | null
           page_id: string
           page_token: string
           updated_at?: string | null
+          user_access_token?: string | null
         }
         Update: {
           app_id?: string
           app_secret?: string
           created_at?: string | null
           id?: string
+          last_refreshed_at?: string | null
           organization_id?: string | null
           page_id?: string
           page_token?: string
           updated_at?: string | null
+          user_access_token?: string | null
         }
         Relationships: [
           {
@@ -2599,7 +2605,6 @@ export type Database = {
           unit_location: string | null
           updated_at: string
           width: number | null
-          expected_registry_date: string | null
         }
         Insert: {
           block_id?: string | null
@@ -2623,7 +2628,6 @@ export type Database = {
           unit_location?: string | null
           updated_at?: string
           width?: number | null
-          expected_registry_date?: string | null
         }
         Update: {
           block_id?: string | null
@@ -2647,7 +2651,6 @@ export type Database = {
           unit_location?: string | null
           updated_at?: string
           width?: number | null
-          expected_registry_date?: string | null
         }
         Relationships: [
           {
@@ -2762,9 +2765,8 @@ export type Database = {
           plot_id: string
           quantity: number
           quotation_id: string
-          unit_price: number | null
+          unit_price: number
           updated_at: string
-          expected_registry_date: string | null
         }
         Insert: {
           created_at?: string
@@ -2775,9 +2777,8 @@ export type Database = {
           plot_id: string
           quantity?: number
           quotation_id: string
-          unit_price?: number | null
+          unit_price: number
           updated_at?: string
-          expected_registry_date?: string | null
         }
         Update: {
           created_at?: string
@@ -2788,9 +2789,8 @@ export type Database = {
           plot_id?: string
           quantity?: number
           quotation_id?: string
-          unit_price?: number | null
+          unit_price?: number
           updated_at?: string
-          expected_registry_date?: string | null
         }
         Relationships: [
           {
@@ -2931,7 +2931,6 @@ export type Database = {
           sold_to: string | null
           total_amount: number
           updated_at: string
-          expected_registry_date: string | null
         }
         Insert: {
           created_at?: string
@@ -2945,7 +2944,6 @@ export type Database = {
           sold_to?: string | null
           total_amount: number
           updated_at?: string
-          expected_registry_date?: string | null
         }
         Update: {
           created_at?: string
@@ -2959,7 +2957,6 @@ export type Database = {
           sold_to?: string | null
           total_amount?: number
           updated_at?: string
-          expected_registry_date?: string | null
         }
         Relationships: [
           {

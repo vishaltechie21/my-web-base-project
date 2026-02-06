@@ -377,8 +377,8 @@ export class FacebookLeadsService {
         email: leadData.email || '',
         phone: cleanedPhone, // Store cleaned phone number
         city: leadData.city || '',
-        lead_source: 'meta', // Source: meta (always)
-        subsource: platform, // Sub-source: facebook or instagram (from meta_forms table)
+        lead_source: 'Meta Ads', // Source: Meta Ads
+        subsource: platform || 'facebook', // Sub-source: facebook or instagram (from meta_forms table)
         form_name: formName, // Form name: "Skyline Form", "AH Form"
         organization_id: this.organizationId,
         status: 'Not Contacted',
@@ -481,31 +481,38 @@ export class FacebookLeadsService {
 
       // 🕒 Create Timeline Event for Lead Creation
       try {
-        console.log('🕒 Creating timeline event: Lead Created');
-        const timelineEventData = {
-          lead_id: data.id,
-          organization_id: this.organizationId,
-          agent_id: data.assigned_to || this.organizationId,
-          event_type: 'status_change',
-          event_subtype: 'status_updated',
-          title: 'Lead Created',
-          description: `Lead captured from Meta Ads`,
-          metadata: {
-            source: 'Meta Ads',
-            form_id: formId || null,
-            form_name: formName
-          },
-          event_date: new Date().toISOString(),
-          priority: 'normal',
-          is_private: false
-        };
+        const orgUuid = data.organization_id;
+        const agentUuid = data.assigned_to || orgUuid;
 
-        const { error: tlError } = await supabase
-          .from('timeline_events')
-          .insert(timelineEventData);
+        if (orgUuid) {
+          console.log('🕒 Creating timeline event: Lead Created');
+          const timelineEventData = {
+            lead_id: data.id,
+            organization_id: orgUuid,
+            agent_id: agentUuid,
+            event_type: 'status_change',
+            event_subtype: 'status_updated',
+            title: 'Lead Created',
+            description: `Lead captured from Meta Ads`,
+            metadata: {
+              source: 'Meta Ads',
+              form_id: formId || null,
+              form_name: formName
+            },
+            event_date: new Date().toISOString(),
+            priority: 'normal',
+            is_private: false
+          };
 
-        if (tlError) console.error('❌ Failed to create timeline event:', tlError);
-        else console.log('✅ Timeline event created successfully');
+          const { error: tlError } = await supabase
+            .from('timeline_events')
+            .insert(timelineEventData);
+
+          if (tlError) console.error('❌ Failed to create timeline event:', tlError);
+          else console.log('✅ Timeline event created successfully');
+        } else {
+          console.error('❌ Cannot create timeline event: Missing organization_id in data');
+        }
       } catch (e) {
         console.error('❌ Exception creating timeline event:', e);
       }

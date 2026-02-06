@@ -1289,30 +1289,37 @@ export class FacebookLeadAdsWebhook {
 
       // 🕒 Create Timeline Event for Lead Creation
       try {
-        console.log('🕒 Creating timeline event: Lead Created');
-        const timelineEventData = {
-          lead_id: insertedLead.id,
-          organization_id: insertedLead.organization_id,
-          agent_id: insertedLead.assigned_to || insertedLead.organization_id || organizationId,
-          event_type: 'status_change',
-          event_subtype: 'status_updated',
-          title: 'Lead Created',
-          description: `Lead captured from Meta Ads`,
-          metadata: {
-            source: 'Meta Ads',
-            form_id: leadgenId // fallback as we might not have form name easily here without lookup
-          },
-          event_date: new Date().toISOString(),
-          priority: 'normal',
-          is_private: false
-        };
+        const orgUuid = insertedLead.organization_id;
+        const agentUuid = insertedLead.assigned_to || orgUuid;
 
-        const { error: tlError } = await supabase
-          .from('timeline_events')
-          .insert(timelineEventData);
+        if (orgUuid) {
+          console.log('🕒 Creating timeline event: Lead Created');
+          const timelineEventData = {
+            lead_id: insertedLead.id,
+            organization_id: orgUuid,
+            agent_id: agentUuid,
+            event_type: 'status_change',
+            event_subtype: 'status_updated',
+            title: 'Lead Created',
+            description: `Lead captured from Meta Ads`,
+            metadata: {
+              source: 'Meta Ads',
+              form_id: leadgenId
+            },
+            event_date: new Date().toISOString(),
+            priority: 'normal',
+            is_private: false
+          };
 
-        if (tlError) console.error('❌ Failed to create timeline event:', tlError);
-        else console.log('✅ Timeline event created successfully');
+          const { error: tlError } = await supabase
+            .from('timeline_events')
+            .insert(timelineEventData);
+
+          if (tlError) console.error('❌ Failed to create timeline event:', tlError);
+          else console.log('✅ Timeline event created successfully');
+        } else {
+          console.error('❌ Cannot create timeline event: Missing organization_id in inserted lead');
+        }
       } catch (e) {
         console.error('❌ Exception creating timeline event:', e);
       }
@@ -1490,7 +1497,8 @@ export class FacebookLeadAdsWebhook {
       state: fields.state || null,
 
       // Lead management fields
-      lead_source: 'Meta',
+      lead_source: 'Meta Ads',
+      subsource: leadData.platform || 'facebook',
       status: 'Not Contacted', // Default status
       priority: 'Normal', // Default priority
 
