@@ -50,6 +50,8 @@ type CallLogStatsRow = {
   users?: { name?: string } | null;
 };
 
+const CALLS_FILTER_STORAGE_KEY = 'calls-all-filter-state';
+
 export default function CallManagement({ organizationToken }: CallManagementProps) {
   const { data: user, loading: profileLoading } = useProfile();
   const { isAuthenticated, loading: authLoading } = useAuth();
@@ -133,17 +135,57 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   }, [user]);
 
   // Enhanced state for filtering and stats
-  const [filters, setFilters] = useState<CallFilters>({
-    dateRange: {
-      start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], // 30 days ago
-      end: new Date().toISOString().split('T')[0] // today
-    },
-    callType: 'all',
-    callStatus: 'all',
-    agentId: '',
-    leadId: '',
-    searchTerm: ''
-  });
+  const initialFiltersRef = useRef<CallFilters | null>(null);
+  if (!initialFiltersRef.current) {
+    const defaultFilters: CallFilters = {
+      dateRange: {
+        start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        end: new Date().toISOString().split('T')[0]
+      },
+      callType: 'all',
+      callStatus: 'all',
+      agentId: '',
+      leadId: '',
+      searchTerm: ''
+    };
+
+    try {
+      const saved = typeof window !== 'undefined' ? localStorage.getItem(CALLS_FILTER_STORAGE_KEY) : null;
+      if (saved) {
+        const parsed = JSON.parse(saved) as Partial<CallFilters> | null;
+        const hasRealFilters = Boolean(parsed?.searchTerm && parsed.searchTerm.trim()) ||
+          Boolean(parsed?.callType && parsed.callType !== 'all') ||
+          Boolean(parsed?.callStatus && parsed.callStatus !== 'all') ||
+          Boolean(parsed?.agentId) ||
+          Boolean(parsed?.leadId);
+
+        if (hasRealFilters && parsed) {
+          initialFiltersRef.current = {
+            ...defaultFilters,
+            ...parsed,
+            dateRange: {
+              ...defaultFilters.dateRange,
+              ...(parsed.dateRange || {})
+            }
+          } as CallFilters;
+        } else {
+          localStorage.removeItem(CALLS_FILTER_STORAGE_KEY);
+          initialFiltersRef.current = defaultFilters;
+        }
+      } else {
+        initialFiltersRef.current = defaultFilters;
+      }
+    } catch {
+      try {
+        localStorage.removeItem(CALLS_FILTER_STORAGE_KEY);
+      } catch {
+        // ignore
+      }
+      initialFiltersRef.current = defaultFilters;
+    }
+  }
+
+  const [filters, setFilters] = useState<CallFilters>(initialFiltersRef.current);
   const [stats, setStats] = useState<CallStats>({
     totalCalls: 0,
     availableAgents: 0,
@@ -169,13 +211,32 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const entityTypeForFilters = 'calls-all';
 
   // Local search input state (doesn't trigger fetch)
-  const [searchInput, setSearchInput] = useState('');
+  const [searchInput, setSearchInput] = useState(() => initialFiltersRef.current?.searchTerm || '');
 
   // State for active card highlighting
   const [activeCard, setActiveCard] = useState<string | null>(null);
 
   // Get organization token - inherit from organization if user doesn't have one
   const orgToken = organizationToken || user?.organization_token || user?.organization_token_inherited;
+
+  useEffect(() => {
+    try {
+      const hasRealFilters = Boolean(filters.searchTerm && filters.searchTerm.trim()) ||
+        filters.callType !== 'all' ||
+        filters.callStatus !== 'all' ||
+        Boolean(filters.agentId) ||
+        Boolean(filters.leadId);
+
+      if (!hasRealFilters) {
+        localStorage.removeItem(CALLS_FILTER_STORAGE_KEY);
+        return;
+      }
+
+      localStorage.setItem(CALLS_FILTER_STORAGE_KEY, JSON.stringify(filters));
+    } catch (error) {
+      console.error('Failed to save calls filters to storage:', error);
+    }
+  }, [filters]);
 
 
 
@@ -1194,6 +1255,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                 }`}
               onClick={() => {
                 setActiveCard('total-calls');
+                setShowAvailableAgents(false);
                 // Show all calls - reset status filter
                 handleFilterChange('callStatus', 'all');
               }}
@@ -1216,8 +1278,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                 }`}
               onClick={() => {
                 setActiveCard('completed-calls');
-                // Navigate to completed calls page
-                navigate('/calls/completed');
+                setShowAvailableAgents(false);
+                // Filter list to show completed calls
+                handleFilterChange('callStatus', 'completed');
               }}
             >
               <div className="flex items-center">
@@ -1238,6 +1301,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                 }`}
               onClick={() => {
                 setActiveCard('other-calls');
+                setShowAvailableAgents(false);
                 // Filter list to show all non-completed/non-missed calls
                 handleFilterChange('callStatus', 'other');
               }}
@@ -1260,8 +1324,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                 }`}
               onClick={() => {
                 setActiveCard('missed-calls');
-                // Navigate to missed calls page
-                navigate('/calls/missed');
+                setShowAvailableAgents(false);
+                // Filter list to show missed calls
+                handleFilterChange('callStatus', 'missed');
               }}
             >
               <div className="flex items-center">
@@ -1283,8 +1348,20 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                   }`}
                 onClick={() => {
                   setActiveCard('available-agents');
-                  // Toggle showing available agents
-                  setShowAvailableAgents(!showAvailableAgents);
+                  const nextShow = !showAvailableAgents;
+                  setShowAvailableAgents(nextShow);
+                  if (nextShow) {
+                    handleClearZohoFilters();
+                    setFilters(prev => ({
+                      ...prev,
+                      callType: 'all',
+                      callStatus: 'all',
+                      agentId: '',
+                      leadId: '',
+                      searchTerm: ''
+                    }));
+                    setCurrentPage(1);
+                  }
                 }}
               >
                 <div className="flex items-center">
@@ -1431,6 +1508,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             </div>
           )}
 
+          {!showAvailableAgents && (
           <div className="grid grid-cols-1 gap-8">
             {/* Recent Calls Table */}
             <div>
@@ -1655,6 +1733,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
               </div>
             </div>
           </div>
+          )}
 
           {/* Call Outcome Update Modal */}
           {showOutcomeModal && selectedCall && (
