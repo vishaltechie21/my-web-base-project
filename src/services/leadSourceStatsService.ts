@@ -151,7 +151,11 @@ export class LeadSourceStatsService {
       // Build Google query excluding Website leads
       const buildGoogleQuery = () => {
         const query = buildCountQuery({ excludeAdPlatform: 'website' })
-        return query.or('lead_source.ilike.%google%,lead_source.ilike.%ads%')
+        // Added exclusions to avoid double counting Meta Ads leads that contain the word "Ads"
+        return query
+          .or('lead_source.ilike.%google%,lead_source.ilike.%ads%')
+          .not('lead_source', 'ilike', '%facebook%')
+          .not('lead_source', 'ilike', '%meta%')
       }
 
       // Build Meta query excluding Website leads

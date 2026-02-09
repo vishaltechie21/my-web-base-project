@@ -53,12 +53,16 @@ export default function LeadProfileOverview({
         setIndividualFieldValues(prev => ({ ...prev, [field]: value }))
     }
 
+    const canEditRequirements = profile?.role === 'agent'
+
     const leadDetailsVisibleCount = [
         lead.lead_source,
+        lead.subsource,
         lead.form_name,
         lead.priority,
         lead.website,
-        lead.web_page
+        lead.web_page,
+        lead.message
     ].filter(Boolean).length
 
     return (
@@ -299,7 +303,7 @@ export default function LeadProfileOverview({
                     </div>
                 )}
 
-                {(lead.lead_source === 'Website' && lead.message) && (
+                {lead.message && (
                     <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
                         <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                             <i className="fas fa-comment-dots mr-3 text-primary"></i>
@@ -573,21 +577,61 @@ export default function LeadProfileOverview({
                     />
                 )}
 
-                {(isEditing || lead.purpose_of_buying || lead.interested_in_location) && (
-                    <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                            <i className="fas fa-clipboard-check mr-3 text-primary"></i>
-                            Requirements
-                        </h2>
-                        {isEditing ? (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div>
-                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Purpose of Buying</label>
+                <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
+                    <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
+                        <i className="fas fa-clipboard-check mr-3 text-primary"></i>
+                        Requirements
+                    </h2>
+                    {isEditing ? (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label className="block text-sm font-medium text-neutral-600 mb-1">Purpose of Buying</label>
+                                <select
+                                    value={formData.purpose_of_buying || ''}
+                                    onChange={(e) => setFormData(prev => ({ ...prev, purpose_of_buying: e.target.value }))}
+                                    disabled={profile?.role !== 'agent'}
+                                    className={`w-full px-3 py-2 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${profile?.role !== 'agent' ? 'bg-neutral-100 cursor-not-allowed' : ''}`}
+                                >
+                                    <option value="">Select Purpose</option>
+                                    <option value="Investment">Investment</option>
+                                    <option value="Self Use">Self Use</option>
+                                    <option value="Resale">Resale</option>
+                                    <option value="Rental Income">Rental Income</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-neutral-600 mb-1">Interested in Location</label>
+                                <input
+                                    type="text"
+                                    value={formData.interested_in_location || ''}
+                                    onChange={(e) => setFormData(prev => ({ ...prev, interested_in_location: e.target.value }))}
+                                    disabled={profile?.role !== 'agent'}
+                                    className={`w-full px-3 py-2 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${profile?.role !== 'agent' ? 'bg-neutral-100 cursor-not-allowed' : ''}`}
+                                />
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label className="block text-sm font-medium text-neutral-600 mb-1">Purpose of Buying</label>
+                                <div className="flex items-start gap-2">
                                     <select
-                                        value={formData.purpose_of_buying || ''}
-                                        onChange={(e) => setFormData(prev => ({ ...prev, purpose_of_buying: e.target.value }))}
-                                        disabled={profile?.role !== 'agent'}
-                                        className={`w-full px-3 py-2 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${profile?.role !== 'agent' ? 'bg-neutral-100 cursor-not-allowed' : ''}`}
+                                        value={
+                                            editingFields.has('purpose_of_buying')
+                                                ? (individualFieldValues.purpose_of_buying ?? '')
+                                                : (lead.purpose_of_buying ?? '')
+                                        }
+                                        onFocus={() => {
+                                            if (canEditRequirements && !editingFields.has('purpose_of_buying')) {
+                                                handleStartIndividualEdit('purpose_of_buying')
+                                            }
+                                        }}
+                                        onChange={(e) => {
+                                            if (canEditRequirements) handleFieldValueChange('purpose_of_buying', e.target.value)
+                                        }}
+                                        disabled={!canEditRequirements}
+                                        className={`flex-1 min-w-0 px-3 py-2 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${!canEditRequirements ? 'bg-neutral-100 text-neutral-600 cursor-not-allowed appearance-none' : ''}`}
+                                        aria-readonly={!canEditRequirements}
                                     >
                                         <option value="">Select Purpose</option>
                                         <option value="Investment">Investment</option>
@@ -595,42 +639,77 @@ export default function LeadProfileOverview({
                                         <option value="Resale">Resale</option>
                                         <option value="Rental Income">Rental Income</option>
                                     </select>
+                                    {canEditRequirements && editingFields.has('purpose_of_buying') && (
+                                        <div className="flex items-center gap-1.5 mt-0.5 flex-shrink-0" data-field-edit-controls="purpose_of_buying">
+                                            <button
+                                                onClick={() => handleIndividualFieldSave('purpose_of_buying')}
+                                                className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                                title="Save"
+                                                data-field-save="purpose_of_buying"
+                                            >
+                                                <i className="fas fa-check text-sm"></i>
+                                            </button>
+                                            <button
+                                                onClick={() => handleCancelIndividualEdit('purpose_of_buying')}
+                                                className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                                title="Cancel"
+                                                data-field-cancel="purpose_of_buying"
+                                            >
+                                                <i className="fas fa-times text-sm"></i>
+                                            </button>
+                                        </div>
+                                    )}
                                 </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Interested in Location</label>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-neutral-600 mb-1">Interested in Location</label>
+                                <div className="flex items-start gap-2">
                                     <input
                                         type="text"
-                                        value={formData.interested_in_location || ''}
-                                        onChange={(e) => setFormData(prev => ({ ...prev, interested_in_location: e.target.value }))}
-                                        disabled={profile?.role !== 'agent'}
-                                        className={`w-full px-3 py-2 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${profile?.role !== 'agent' ? 'bg-neutral-100 cursor-not-allowed' : ''}`}
+                                        value={
+                                            editingFields.has('interested_in_location')
+                                                ? (individualFieldValues.interested_in_location ?? '')
+                                                : (lead.interested_in_location ?? '')
+                                        }
+                                        onFocus={() => {
+                                            if (canEditRequirements && !editingFields.has('interested_in_location')) {
+                                                handleStartIndividualEdit('interested_in_location')
+                                            }
+                                        }}
+                                        onChange={(e) => {
+                                            if (canEditRequirements) handleFieldValueChange('interested_in_location', e.target.value)
+                                        }}
+                                        disabled={!canEditRequirements}
+                                        readOnly={!canEditRequirements}
+                                        className={`flex-1 min-w-0 px-3 py-2 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${!canEditRequirements ? 'bg-neutral-100 text-neutral-600 cursor-not-allowed' : ''}`}
+                                        aria-readonly={!canEditRequirements}
                                     />
+                                    {canEditRequirements && editingFields.has('interested_in_location') && (
+                                        <div className="flex items-center gap-1.5 mt-0.5 flex-shrink-0" data-field-edit-controls="interested_in_location">
+                                            <button
+                                                onClick={() => handleIndividualFieldSave('interested_in_location')}
+                                                className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                                title="Save"
+                                                data-field-save="interested_in_location"
+                                            >
+                                                <i className="fas fa-check text-sm"></i>
+                                            </button>
+                                            <button
+                                                onClick={() => handleCancelIndividualEdit('interested_in_location')}
+                                                className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                                title="Cancel"
+                                                data-field-cancel="interested_in_location"
+                                            >
+                                                <i className="fas fa-times text-sm"></i>
+                                            </button>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
-                        ) : (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                {lead.purpose_of_buying && (
-                                    <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
-                                        <div className="flex items-center mb-2">
-                                            <i className="fas fa-bullseye text-primary mr-2"></i>
-                                            <h3 className="text-sm font-medium text-neutral-600">Purpose of Buying</h3>
-                                        </div>
-                                        <p className="text-lg font-semibold text-neutral-900">{lead.purpose_of_buying}</p>
-                                    </div>
-                                )}
-                                {lead.interested_in_location && (
-                                    <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
-                                        <div className="flex items-center mb-2">
-                                            <i className="fas fa-map-marker-alt text-info mr-2"></i>
-                                            <h3 className="text-sm font-medium text-neutral-600">Interested in Location</h3>
-                                        </div>
-                                        <p className="text-lg font-semibold text-neutral-900">{lead.interested_in_location}</p>
-                                    </div>
-                                )}
-                            </div>
-                        )}
-                    </div>
-                )}
+                        </div>
+                    )}
+                </div>
+
                 {lead.is_deal && (
                     <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                         <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
@@ -719,6 +798,20 @@ export default function LeadProfileOverview({
                                         </span>
                                     </div>
                                 </div>
+                                {lead.subsource && (
+                                    <div>
+                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Subsource</label>
+                                        <div className="flex items-center">
+                                            <span className="bg-info-light text-info-dark px-3 py-1 rounded-full text-sm font-semibold">
+                                                {lead.subsource}
+                                            </span>
+                                            <span className="ml-2 text-xs text-neutral-500 flex items-center">
+                                                <i className="fas fa-lock mr-1"></i>
+                                                Read-only
+                                            </span>
+                                        </div>
+                                    </div>
+                                )}
                                 {lead.form_name && (
                                     <div>
                                         <label className="block text-sm font-medium text-neutral-600 mb-1">Form Name</label>
@@ -785,6 +878,21 @@ export default function LeadProfileOverview({
                                         </p>
                                     </div>
                                 </div>
+                                {lead.message && (
+                                    <div>
+                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Message</label>
+                                        <textarea
+                                            value={lead.message}
+                                            disabled
+                                            readOnly
+                                            className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-neutral-100 text-neutral-600 cursor-not-allowed min-h-[120px] whitespace-pre-line"
+                                        />
+                                        <p className="mt-1 text-xs text-neutral-500 flex items-center">
+                                            <i className="fas fa-lock mr-1"></i>
+                                            Read-only
+                                        </p>
+                                    </div>
+                                )}
                             </div>
                         ) : (
                             <div className={`grid grid-cols-1 ${leadDetailsVisibleCount > 1 ? 'md:grid-cols-2' : ''} gap-4`}>
@@ -801,6 +909,23 @@ export default function LeadProfileOverview({
                                         >
                                             <p className="text-lg font-semibold text-neutral-900 select-none">
                                                 {lead.lead_source}
+                                            </p>
+                                        </Tooltip>
+                                    </div>
+                                )}
+                                {lead.subsource && (
+                                    <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
+                                        <div className="flex items-center mb-2">
+                                            <i className="fas fa-tag text-info mr-2"></i>
+                                            <h3 className="text-sm font-medium text-neutral-600">Subsource</h3>
+                                        </div>
+                                        <Tooltip
+                                            content={lead.subsource}
+                                            className="w-full"
+                                            maxLength={20}
+                                        >
+                                            <p className="text-lg font-semibold text-neutral-900 select-none">
+                                                {lead.subsource}
                                             </p>
                                         </Tooltip>
                                     </div>
@@ -858,8 +983,50 @@ export default function LeadProfileOverview({
                                         </div>
                                     </div>
                                 )}
-                                {lead.website && renderEditableCard('Website', lead.website, 'website', 'fa-globe', 'success', 'text')}
-                                {lead.web_page && renderEditableCard('Web Page', lead.web_page, 'web_page', 'fa-link', 'warning', 'text')}
+                                {lead.website && (
+                                    <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
+                                        <div className="flex items-center mb-2">
+                                            <i className="fas fa-globe text-success mr-2"></i>
+                                            <h3 className="text-sm font-medium text-neutral-600">Website</h3>
+                                        </div>
+                                        <div className="w-full min-w-0 overflow-hidden">
+                                            <Tooltip content={lead.website} className="w-full min-w-0 block" maxLength={35}>
+                                                <p className="text-lg font-semibold text-neutral-900 select-none truncate overflow-hidden text-ellipsis whitespace-nowrap w-full">
+                                                    {lead.website}
+                                                </p>
+                                            </Tooltip>
+                                        </div>
+                                    </div>
+                                )}
+                                {lead.web_page && (
+                                    <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
+                                        <div className="flex items-center mb-2">
+                                            <i className="fas fa-link text-warning mr-2"></i>
+                                            <h3 className="text-sm font-medium text-neutral-600">Web Page</h3>
+                                        </div>
+                                        <div className="w-full min-w-0 overflow-hidden">
+                                            <Tooltip content={lead.web_page} className="w-full min-w-0 block" maxLength={35}>
+                                                <p className="text-lg font-semibold text-neutral-900 select-none truncate overflow-hidden text-ellipsis whitespace-nowrap w-full">
+                                                    {lead.web_page}
+                                                </p>
+                                            </Tooltip>
+                                        </div>
+                                    </div>
+                                )}
+                                {lead.message && (
+                                    <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20 md:col-span-2">
+                                        <div className="flex items-center mb-2">
+                                            <i className="fas fa-comment-dots text-primary mr-2"></i>
+                                            <h3 className="text-sm font-medium text-neutral-600">Message</h3>
+                                        </div>
+                                        <textarea
+                                            value={lead.message}
+                                            readOnly
+                                            rows={Math.min(10, Math.max(3, Math.ceil((lead.message?.length ?? 0) / 60)))}
+                                            className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-white/60 text-neutral-900 text-sm font-semibold resize-none focus:outline-none whitespace-pre-wrap leading-snug"
+                                        />
+                                    </div>
+                                )}
                             </div>
                         )}
                     </div>

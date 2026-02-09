@@ -14,6 +14,8 @@ import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import { API_BASE_URL } from '../../api'
 
+const LEADS_FILTER_STORAGE_KEY = 'leads-filter-state'
+
 type LeadRow = Database['public']['Tables']['leads']['Row'] & {
   organization?: { name: string; email: string } | null;
   assigned_user?: { name: string; email: string } | null;
@@ -92,6 +94,22 @@ export default function Leads() {
 
   // Track whether we've already applied URL-based filters to avoid re-running effects
   const hasAppliedUrlFilters = useRef(false)
+
+  const hasActiveZohoFilters = (filters: ZohoFilterData | null | undefined): boolean => {
+    if (!filters?.fieldFilters) return false
+    return filters.fieldFilters.some((f: FieldFilter) => {
+      if (f.type === 'multiselect') {
+        return Array.isArray(f.value) && f.value.length > 0
+      }
+      if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
+        return Boolean(f.value.from || f.value.to)
+      }
+      if (f.type === 'number') {
+        return typeof f.value === 'number' && f.value > 0
+      }
+      return Boolean(f.value)
+    })
+  }
 
   useEffect(() => {
     if (!showZohoFilters) return
@@ -297,7 +315,7 @@ export default function Leads() {
     return () => { isMounted = false }
   }, [canViewLeads, profile?.id, profile?.organization_id, profile?.role, agentId])
 
-  // Fetch assignable users (organizations can assign managers/agents; managers can assign their agents)
+  // Fetch assignable users (organizations/administrators can assign agents; managers can assign their agents)
   useEffect(() => {
     const fetchAssignableUsers = async () => {
       if (!profile) {
@@ -317,6 +335,8 @@ export default function Leads() {
           query = query.eq('role', 'agent').eq('organization_id', profile.id)
         } else if (profile.role === 'manager') {
           query = query.eq('parent_id', profile.id).eq('role', 'agent')
+        } else if (profile.role === 'administrator') {
+          query = query.eq('role', 'agent')
         } else {
           setAssignableUsers([])
           setLoadingUsers(false)
@@ -578,6 +598,8 @@ export default function Leads() {
               query = query.eq('ad_platform', 'website')
             } else if (leadSourceFilter === 'Google') {
               query = query.or('lead_source.ilike.%google%,lead_source.ilike.%ads%')
+                .not('lead_source', 'ilike', '%facebook%')
+                .not('lead_source', 'ilike', '%meta%')
             } else if (leadSourceFilter === 'Meta') {
               query = query.or('lead_source.ilike.%facebook%,lead_source.ilike.%meta%')
             } else if (leadSourceFilter === 'Manual Entry') {
@@ -636,13 +658,99 @@ export default function Leads() {
     return () => { isMounted = false }
   }, [canViewLeads, profile, profile?.id, profile?.organization_id, profile?.role, agentId, debouncedSearchTerm, statusFilter, organizationFilter, leadSourceFilter, advancedFilters.conditions.length])
 
-  // Load saved filters from session storage
   useEffect(() => {
-    const savedFilters = FilterUtils.loadFiltersFromSession()
-    if (savedFilters) {
-      setAdvancedFilters(savedFilters)
+    try {
+      const saved = typeof window !== 'undefined' ? localStorage.getItem(LEADS_FILTER_STORAGE_KEY) : null
+      if (saved) {
+        const parsed = JSON.parse(saved) as {
+          searchTerm?: string
+          statusFilter?: string
+          organizationFilter?: string
+          leadSourceFilter?: string
+          advancedFilters?: FilterGroup
+          zohoFilters?: ZohoFilterData | null
+        }
+        const normalizedStatusFilter = parsed.statusFilter === 'all' ? '' : parsed.statusFilter
+        const hasRealFilters = Boolean(parsed.searchTerm && parsed.searchTerm.trim()) ||
+          Boolean(normalizedStatusFilter && normalizedStatusFilter !== 'all') ||
+          Boolean(parsed.organizationFilter && parsed.organizationFilter !== 'all') ||
+          Boolean(parsed.leadSourceFilter && parsed.leadSourceFilter !== 'all') ||
+          Boolean(parsed.advancedFilters?.conditions?.length) ||
+          hasActiveZohoFilters(parsed.zohoFilters)
+
+        if (!hasRealFilters) {
+          localStorage.removeItem(LEADS_FILTER_STORAGE_KEY)
+          const sessionFilters = FilterUtils.loadFiltersFromSession()
+          if (sessionFilters) {
+            setAdvancedFilters(sessionFilters)
+          }
+          return
+        }
+
+        if (parsed.searchTerm !== undefined) {
+          setSearchTerm(parsed.searchTerm)
+        }
+        if (normalizedStatusFilter !== undefined) {
+          setStatusFilter(normalizedStatusFilter)
+        }
+        if (parsed.organizationFilter !== undefined) {
+          setOrganizationFilter(parsed.organizationFilter)
+        }
+        if (parsed.leadSourceFilter !== undefined) {
+          setLeadSourceFilter(parsed.leadSourceFilter)
+        }
+        if (parsed.advancedFilters) {
+          setAdvancedFilters(parsed.advancedFilters)
+        } else {
+          const sessionFilters = FilterUtils.loadFiltersFromSession()
+          if (sessionFilters) {
+            setAdvancedFilters(sessionFilters)
+          }
+        }
+        if (parsed.zohoFilters) {
+          setZohoFilters(parsed.zohoFilters)
+        }
+        hasAppliedUrlFilters.current = true
+      } else {
+        const sessionFilters = FilterUtils.loadFiltersFromSession()
+        if (sessionFilters) {
+          setAdvancedFilters(sessionFilters)
+        }
+      }
+    } catch (error) {
+      console.error('Failed to load leads filters from storage:', error)
     }
   }, [])
+
+  useEffect(() => {
+    try {
+      if (typeof window === 'undefined') return
+      const normalizedStatusFilter = statusFilter === 'all' ? '' : statusFilter
+      const state = {
+        searchTerm,
+        statusFilter: normalizedStatusFilter,
+        organizationFilter,
+        leadSourceFilter,
+        advancedFilters,
+        zohoFilters
+      }
+      const hasRealFilters = Boolean(searchTerm && searchTerm.trim()) ||
+        Boolean(normalizedStatusFilter && normalizedStatusFilter !== 'all') ||
+        Boolean(organizationFilter && organizationFilter !== 'all') ||
+        Boolean(leadSourceFilter && leadSourceFilter !== 'all') ||
+        Boolean(advancedFilters?.conditions?.length) ||
+        hasActiveZohoFilters(zohoFilters)
+
+      if (!hasRealFilters) {
+        localStorage.removeItem(LEADS_FILTER_STORAGE_KEY)
+        return
+      }
+
+      localStorage.setItem(LEADS_FILTER_STORAGE_KEY, JSON.stringify(state))
+    } catch (error) {
+      console.error('Failed to save leads filters to storage:', error)
+    }
+  }, [searchTerm, statusFilter, organizationFilter, leadSourceFilter, advancedFilters, zohoFilters])
 
   const handleClearAdvancedFilters = () => {
     const emptyFilterGroup: FilterGroup = {
@@ -656,9 +764,9 @@ export default function Leads() {
     setSearchTerm('') // Clear search term
     setStatusFilter('') // Clear status filter (empty string = no selection)
     setZohoFilters(null) // Clear Zoho filters
-    // Clear Zoho filters from localStorage
     try {
       localStorage.removeItem('filters-leads')
+      localStorage.removeItem(LEADS_FILTER_STORAGE_KEY)
     } catch (error) {
       console.error('Failed to clear saved filters from localStorage:', error)
     }
@@ -693,7 +801,6 @@ export default function Leads() {
     setCurrentPage(1)
   }
 
-  // Handle URL parameters for status filter and ensure "all" shows every lead without saved filters
   useEffect(() => {
     if (hasAppliedUrlFilters.current) {
       return
@@ -701,35 +808,8 @@ export default function Leads() {
 
     const statusParam = searchParams.get('status')
 
-    if (!statusParam) {
-      // No status parameter - ensure nothing is selected
+    if (!statusParam || statusParam === 'all') {
       setStatusFilter('')
-      return
-    }
-
-    if (statusParam === 'all') {
-      // When coming from links like /leads?status=all, clear all saved filters
-      const emptyFilterGroup: FilterGroup = {
-        id: 'empty',
-        name: 'Empty',
-        conditions: [],
-        logic: 'AND'
-      }
-
-      setAdvancedFilters(emptyFilterGroup)
-      setLeadSourceFilter('all')
-      setSearchTerm('')
-      setStatusFilter('') // Keep empty so no card is selected, filtering will still show all leads
-      setZohoFilters(null)
-
-      try {
-        localStorage.removeItem('filters-leads')
-      } catch (error) {
-        console.error('Failed to clear saved filters from localStorage:', error)
-      }
-
-      FilterUtils.clearSavedFilters()
-      setCurrentPage(1)
     } else {
       setStatusFilter(statusParam)
     }
@@ -766,7 +846,7 @@ export default function Leads() {
         (leadSourceFilter === 'Website' && adPlatformValue === 'website') ||
         (leadSourceFilter === 'Google' && (
           leadSourceLower.includes('google') ||
-          leadSourceLower.includes('ads')
+          (leadSourceLower.includes('ads') && !leadSourceLower.includes('meta') && !leadSourceLower.includes('facebook'))
         )) ||
         (leadSourceFilter === 'Meta' && (
           leadSourceLower.includes('facebook') ||
@@ -901,7 +981,11 @@ export default function Leads() {
             const targetFieldValue = filter.field === 'assignment_status' ? row.assigned_to : fieldValue
 
             // Handle null/undefined field values (except for assignment_status because we need to check for null)
-            if (filter.field !== 'assignment_status' && (!targetFieldValue || targetFieldValue === null || targetFieldValue === undefined)) {
+            if (
+              filter.field !== 'assignment_status' &&
+              filter.field !== 'website_lead_source' &&
+              (!targetFieldValue || targetFieldValue === null || targetFieldValue === undefined)
+            ) {
               return false
             }
 
@@ -936,6 +1020,20 @@ export default function Leads() {
                 }
                 return String(fieldValue) === sourceValue
               })
+            } else if (filter.field === 'website_lead_source') {
+              const adPlatformValue = String((row as Record<string, unknown>).ad_platform || '').toLowerCase()
+              if (adPlatformValue !== 'website') {
+                return false
+              }
+              const leadSourceValue = String((row as Record<string, unknown>).lead_source || '')
+              if (!leadSourceValue) {
+                return false
+              }
+              const normalizeWebsiteKey = (name: string) =>
+                name.toLowerCase().replace(/\s+website\b/i, '').trim()
+              const rowKey = normalizeWebsiteKey(leadSourceValue)
+              const selectedSources = filter.value as string[]
+              filterMatch = selectedSources.some(option => normalizeWebsiteKey(option) === rowKey)
             } else if (filter.field === 'organization_id') {
               // Special handling for organization_id filter (supports multiple organization IDs)
               filterMatch = filter.value.includes(String(targetFieldValue))
@@ -2533,7 +2631,7 @@ export default function Leads() {
                               </th>
                             )}
                             <th className="px-3 py-4 text-center text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px] ">
-                              {profile?.role === 'organization' ? (
+                              {(profile?.role === 'organization' || profile?.role === 'administrator') ? (
                                 <>
                                   <i className="fas fa-cog mr-2"></i>
                                   Actions
@@ -2653,8 +2751,8 @@ export default function Leads() {
                               )}
                               <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500 text-center min-w-[200px]">
                                 <div className="flex items-center justify-center space-x-3">
-                                  {/* Only organizations and managers can assign leads */}
-                                  {(profile?.role === 'organization' || profile?.role === 'manager') && (
+                                  {/* Only organizations, administrators, and managers can assign leads */}
+                                  {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator') && (
                                     <div className="flex flex-col items-center space-y-3">
                                       {/* Show assignment status */}
                                       {row.assigned_user ? (
@@ -2692,8 +2790,8 @@ export default function Leads() {
                                       )}
                                     </div>
                                   )}
-                                  {/* Show assigned user info for other roles */}
-                                  {profile?.role !== 'organization' && row.assigned_user && (
+                                  {/* Show assigned user info for roles without assign permissions */}
+                                  {profile?.role !== 'organization' && profile?.role !== 'manager' && profile?.role !== 'administrator' && row.assigned_user && (
                                     <div className="text-sm text-neutral-600">
                                       <i className="fas fa-user-check text-success mr-1"></i>
                                       {row.assigned_user.name}
@@ -2806,7 +2904,7 @@ function AssignLeadModal({
   const filteredAssignableUsers = useMemo(() => {
     const byOrganization = lead.organization_id
       ? assignableUsers.filter(user => user.organization_id === lead.organization_id)
-      : assignableUsers
+      : []
 
     return byOrganization
       .filter(user => user.id !== lead.assigned_to)

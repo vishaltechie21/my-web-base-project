@@ -13,6 +13,7 @@ import type { HoldEntry } from '../types/project'
 import { DEAL_VALUE_DIGIT_LIMIT, formatDealValueInput, isDealValueWithinLimit } from '../utils/dealValue'
 import Loader from './Loader'
 import { API_BASE_URL } from '../api'
+import { UI_TERMINOLOGY } from '../constants/terminology'
 import OtpVerificationModal from './OtpVerificationModal'
 
 const bringSwalToFront = () => {
@@ -642,7 +643,7 @@ export default function DealClosedWonModal({
         }
       })
       Swal.fire({
-        title: 'Sold Price Validation Error!',
+        title: `${UI_TERMINOLOGY.SOLD} Price Validation Error!`,
         html: errorMessages.join('<br>'),
         icon: 'warning',
         didOpen: bringSwalToFront
@@ -713,7 +714,7 @@ export default function DealClosedWonModal({
     if (hasInventoryFeature && selectedSoldUnitIds.size === 0) {
       Swal.fire({
         title: 'Select Units to Sell',
-        text: 'Please select at least one unit to mark as sold or release the deal instead.',
+        text: `Please select at least one unit to mark as ${UI_TERMINOLOGY.SOLD.toLowerCase()} or release the deal instead.`,
         icon: 'warning',
         didOpen: bringSwalToFront
       })
@@ -722,8 +723,8 @@ export default function DealClosedWonModal({
 
     if (hasInventoryFeature && !soldTo.trim()) {
       Swal.fire({
-        title: 'Sold To Required!',
-        text: 'Please enter who the unit is sold to.',
+        title: `${UI_TERMINOLOGY.SOLD_TO} Required!`,
+        text: `Please enter who the unit is ${UI_TERMINOLOGY.SOLD.toLowerCase()} to.`,
         icon: 'warning',
         didOpen: bringSwalToFront
       })
@@ -742,8 +743,8 @@ export default function DealClosedWonModal({
 
     if (hasInventoryFeature && !soldBy.trim()) {
       Swal.fire({
-        title: 'Sold By Required!',
-        text: 'Please enter who sold this unit.',
+        title: `${UI_TERMINOLOGY.SOLD_BY} Required!`,
+        text: `Please enter who ${UI_TERMINOLOGY.SOLD.toLowerCase()} this unit.`,
         icon: 'warning',
         didOpen: bringSwalToFront
       })
@@ -1340,14 +1341,14 @@ export default function DealClosedWonModal({
                       className="w-4 h-4 text-primary border-primary rounded focus:ring-primary cursor-pointer"
                     />
                     <div className="text-sm text-neutral-800 font-medium">
-                      {isSelected ? 'Mark as Sold' : 'Release this Unit'}
+                      {isSelected ? `Mark as ${UI_TERMINOLOGY.SOLD}` : 'Release this Unit'}
                     </div>
                   </div>
                   {isSelected && (
                     <div className="flex items-center gap-1 mt-2">
                       <div className="flex-1 space-y-1">
                         <div className="flex items-center gap-1">
-                          <span className="text-xs text-neutral-600 font-medium">Sold Price: ₹</span>
+                          <span className="text-xs text-neutral-600 font-medium">{UI_TERMINOLOGY.SOLD} Price: ₹</span>
                           <NumberInput
                             value={unitSoldPrices.get(unit.id) || ''}
                             onChange={(e) => handleUnitSoldPriceChange(unit.id, e.target.value)}
@@ -1434,7 +1435,7 @@ export default function DealClosedWonModal({
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {/* Sold To */}
                 <div>
-                  <label className="block text-sm font-medium text-neutral-700 mb-2">Sold To <span className="text-error">*</span></label>
+                  <label className="block text-sm font-medium text-neutral-700 mb-2">{UI_TERMINOLOGY.SOLD_TO} <span className="text-error">*</span></label>
                   <div className="relative">
                     <input
                       type="text"
@@ -1449,7 +1450,7 @@ export default function DealClosedWonModal({
 
                 {/* Sold By */}
                 <OrgUserInput
-                  label="Sold By"
+                  label={UI_TERMINOLOGY.SOLD_BY}
                   value={soldBy}
                   onChange={setSoldBy}
                   placeholder="Enter agent/salesperson name"

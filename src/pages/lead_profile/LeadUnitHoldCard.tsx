@@ -5,6 +5,7 @@ import type { Database } from '../../../supabase/types/database.types'
 import { formatDatePreserveInput } from '../../utils/dateFormat'
 import { QuotationService } from '../../services/quotationService'
 import { SaleService } from '../../services/saleService'
+import { UI_TERMINOLOGY } from '../../constants/terminology'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 
@@ -40,7 +41,7 @@ const STATUS_STYLES: Record<
 
 const STATUS_LABELS: Record<LeadUnitSummary['status'], string> = {
   available: 'Available',
-  sold: 'Sold',
+  sold: UI_TERMINOLOGY.SOLD,
   hold: 'Hold',
   strong_hold: 'Strong Hold',
   registry: 'Registry',
@@ -287,7 +288,7 @@ export default function LeadUnitHoldCard({
           {/* Show sold price if unit is sold, otherwise show quotation amount */}
           {isSold && soldPrice !== undefined && (
             <p>
-              Sold Price:{' '}
+              {UI_TERMINOLOGY.SOLD} Price:{' '}
               <span className="font-semibold text-success">
                 ₹{soldPrice.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </span>

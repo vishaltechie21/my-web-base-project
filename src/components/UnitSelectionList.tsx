@@ -1,6 +1,7 @@
 import Tooltip from './Tooltip'
 import type { Plot, HoldEntry } from '../types/project'
 import { formatDatePreserveInput } from '../utils/dateFormat'
+import { UI_TERMINOLOGY } from '../constants/terminology'
 
 interface UnitSelectionListProps {
   units: Plot[]
@@ -61,7 +62,7 @@ const STATUS_LABELS: Record<Plot['status'], string> = {
   available: 'Available',
   hold: 'Hold',
   strong_hold: 'Strong Hold',
-  sold: 'Sold',
+  sold: UI_TERMINOLOGY.SOLD,
   registry: 'Registry',
   resell: 'Resell'
 }
@@ -176,11 +177,11 @@ export function UnitSelectionList({
 
     if (unit.status === 'sold' || unit.status === 'registry') {
       if (unit.sold_to) {
-        lines.push(`Sold To: ${unit.sold_to}`)
+        lines.push(`${UI_TERMINOLOGY.SOLD_TO}: ${unit.sold_to}`)
       }
 
       if (unit.sold_by) {
-        lines.push(`Sold By: ${unit.sold_by}`)
+        lines.push(`${UI_TERMINOLOGY.SOLD_BY}: ${unit.sold_by}`)
       }
     }
 
@@ -271,7 +272,7 @@ export function UnitSelectionList({
           )}
           {unit.status === 'hold' && <p className="text-xs text-warning mt-1">This unit is currently on Hold.</p>}
           {unit.status === 'strong_hold' && <p className="text-xs text-warning mt-1">This unit is on Strong Hold.</p>}
-          {unit.status === 'sold' && <p className="text-xs text-error mt-1">This unit is sold and cannot be selected.</p>}
+          {unit.status === 'sold' && <p className="text-xs text-error mt-1">This unit is {UI_TERMINOLOGY.SOLD.toLowerCase()} and cannot be selected.</p>}
         </div>
       </button>
     )

@@ -388,7 +388,7 @@ export default function ProjectDetail() {
     setInventoryFilters(null)
     setSelectedBlockId(project?.blocks?.[0]?.id ?? null)
     filterPanelRef.current?.clearFilters()
-    
+
     // Clear localStorage to ensure sidebar state is reset even if unmounted
     if (project?.id) {
       try {
@@ -683,7 +683,6 @@ export default function ProjectDetail() {
 
       await Promise.all([...updatePromises, ...createPromises])
 
-      // Refresh project data
       await fetchProject()
 
       setShowDistributionModal(false)
@@ -799,6 +798,8 @@ export default function ProjectDetail() {
     () => new Set(filteredPlots.map(p => p.id)),
     [filteredPlots]
   )
+
+
 
   const pieChartSegments = useMemo(() => {
     const primarySegments = (['empty', 'available', 'sold', 'hold', 'strong_hold', 'registry', 'resell'] as const).map((status) => ({
@@ -1075,7 +1076,9 @@ export default function ProjectDetail() {
           )}
 
           {/* Statistics Cards */}
-          <InventoryStatistics statusSummary={statusSummary} />
+          <InventoryStatistics
+            statusSummary={statusSummary}
+          />
 
           {inventoryViewMode === 'grid' ? (
             activeInventoryFiltersCount > 0 && filteredPlots.length === 0 ? (

@@ -585,6 +585,168 @@ export class MetaFormsController {
       });
     }
   }
+
+  /**
+   * Sync leads for a specific form (Fetch and save to CRM)
+   */
+  static async syncFormLeads(req: Request, res: Response): Promise<void> {
+    try {
+      const { formId } = req.params;
+
+      if (!formId) {
+        res.status(400).json({
+          success: false,
+          error: 'Missing formId parameter'
+        });
+        return;
+      }
+
+      console.log('🔄 Syncing leads for Meta form:', formId);
+
+      // 1. Get form to get Meta's form_id and organization_id
+      const form = await MetaFormsService.getFormById(formId);
+
+      if (!form) {
+        res.status(404).json({
+          success: false,
+          error: 'Form not found',
+          message: `No Meta form found with internal ID: ${formId}`
+        });
+        return;
+      }
+
+      if (!form.organization_id) {
+        res.status(400).json({
+          success: false,
+          error: 'Form is not associated with an organization'
+        });
+        return;
+      }
+
+      // 2. Trigger sync
+      const { FacebookLeadAdsWebhook } = await import('../webhook/facebookLeadAdsWebhook.js');
+      const result = await FacebookLeadAdsWebhook.fetchAllLeadsFromFormById(form.form_id, form.organization_id);
+
+      res.json({
+        success: true,
+        newLeads: result.newLeads,
+        existingLeads: result.existingLeads,
+        message: `Successfully synced leads for form "${form.form_name}". Found ${result.newLeads} new leads and ${result.existingLeads} existing leads.`
+      });
+
+    } catch (error) {
+      console.error('❌ Error in syncFormLeads:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  }
+
+  /**
+   * Subscribe Page to App
+   */
+  static async subscribePage(req: Request, res: Response): Promise<void> {
+    try {
+      const { page_id, page_token } = req.body;
+
+      if (!page_id || !page_token) {
+        res.status(400).json({
+          success: false,
+          error: 'Missing required parameters',
+          message: 'page_id and page_token are required'
+        });
+        return;
+      }
+
+      console.log('🔄 Subscribing Page to Meta App:', page_id);
+
+      const result = await MetaFormsService.subscribePageToApp(page_id, page_token);
+
+      if (result.success) {
+        res.json({
+          success: true,
+          message: result.message
+        });
+      } else {
+        res.status(500).json({
+          success: false,
+          error: result.message
+        });
+      }
+
+    } catch (error) {
+      console.error('❌ Error in subscribePage:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  }
+
+  /**
+   * Sync leads for all forms with assignment rules (Last 24h)
+   */
+  static async syncAllConfiguredLeads(req: Request, res: Response): Promise<void> {
+    try {
+      const { organizationId } = req.params;
+
+      if (!organizationId) {
+        res.status(400).json({
+          success: false,
+          error: 'Missing organizationId parameter'
+        });
+        return;
+      }
+
+      console.log('🔄 Syncing 24h leads for all configured Meta forms for org:', organizationId);
+
+      const result = await MetaFormsService.syncAllLeadsForConfiguredForms(organizationId);
+
+      res.json({
+        success: true,
+        ...result,
+        message: `Processed ${result.formsProcessed} forms. Found ${result.totalNewLeads} new leads.`
+      });
+
+    } catch (error) {
+      console.error('❌ Error in syncAllConfiguredLeads:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  }
+
+  /**
+   * Validate and refresh Meta Page Access Tokens
+   */
+  static async validateAndRefreshTokens(req: Request, res: Response): Promise<void> {
+    try {
+      const { organizationId } = req.params;
+
+      if (!organizationId) {
+        res.status(400).json({
+          success: false,
+          error: 'Missing organizationId parameter'
+        });
+        return;
+      }
+
+      console.log('🔄 Triggered Meta token validation/refresh for org:', organizationId);
+
+      const result = await MetaFormsService.validateAndRefreshPageTokens(organizationId);
+
+      res.json(result);
+
+    } catch (error) {
+      console.error('❌ Error in validateAndRefreshTokens:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Unknown error'
+      });
+    }
+  }
 }
 
 export default MetaFormsController;

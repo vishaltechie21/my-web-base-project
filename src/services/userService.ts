@@ -36,7 +36,7 @@ interface CreateAgentRequest {
   organizationId: string;
   profileImage?: string;
   can_call?: boolean;
-  callerdesk_member_id?: string;
+  callerdesk_member_id?: string | null;
 }
 
 interface UserCreationResponse {

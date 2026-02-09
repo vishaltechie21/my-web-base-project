@@ -98,21 +98,20 @@ app.use('/callerdesk/webhook', (req, res, next) => {
   next();
 });
 
-// Debug middleware to log all requests to /api/ai-calling
+// Debug middleware for all webhook requests
 app.use((req, res, next) => {
-  if (req.path.startsWith('/api/ai-calling')) {
-    console.log('🔍 [DEBUG] Request to /api/ai-calling:', {
-      method: req.method,
-      path: req.path,
-      url: req.url,
-      hasBody: !!req.body,
-      bodyKeys: req.body ? Object.keys(req.body) : 'null',
-      contentType: req.headers['content-type']
-    });
+  if (req.path.includes('webhook')) {
+    console.log(`🌐 [Incoming Request] ${req.method} ${req.path}`);
+    console.log('🔍 Headers:', JSON.stringify({
+      'user-agent': req.headers['user-agent'],
+      'x-hub-signature-256': req.headers['x-hub-signature-256'] ? 'Present' : 'Missing',
+      'host': req.headers['host']
+    }));
   }
   next();
 });
-// General health check endpoint
+
+// Direct Facebook webhook routes (Facebook expects /webhook, not /webhook/facebook-leadgen)
 app.get('/health', (req, res) => {
   res.json({
     status: 'healthy',
