@@ -1367,6 +1367,25 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           active: false
         },
         {
+          id: 'purpose_of_buying',
+          field: 'purpose_of_buying',
+          label: 'Purpose of Buying',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['Investment', 'Self Use', 'Resale', 'Rental Income'],
+          active: false
+        },
+        {
+          id: 'interested_in_location',
+          field: 'interested_in_location',
+          label: 'Interested in Location',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
           id: 'deal_stage',
           field: 'deal_stage',
           label: 'Deal Stage',
