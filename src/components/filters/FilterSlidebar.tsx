@@ -738,6 +738,15 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           active: false
         },
         {
+          id: 'interested_in_location',
+          field: 'interested_in_location',
+          label: 'Interested in Location',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
           id: 'company',
           field: 'company',
           label: 'Company',
