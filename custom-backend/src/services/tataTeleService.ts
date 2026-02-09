@@ -12,6 +12,7 @@ import {
   CallRoutingResponse
 } from '../types/tataTele.js';
 import { DuplicateLeadService } from './duplicateLeadService.js';
+import { AssignmentService } from './assignmentService.js';
 import { LeadValidator } from '../utils/leadUtils.js';
 import { CrmUserProfile } from '../types/user.js';
 
@@ -750,18 +751,62 @@ export class TataTeleService {
       let agentId: string | null = null;
       let resolvedAgentId: string = organizationId;
 
-      if (callType === 'inbound' && payload.call_to_number) {
-        console.log(`🔍 [Inbound Assignment] Looking for agent by call_to_number: ${payload.call_to_number}`);
+      if (callType === 'inbound') {
+        let matchedAgents: CrmUserProfile[] | null = null;
+        let searchNumber: string = '';
+        let searchSource: string = '';
 
-        const matchedAgents = await TataTeleService.findAgentIdByPhone(
-          organizationId,
-          payload.call_to_number // This is the agent's number in CRM that received the call
-        );
+        // Strategy 1: Try to find agent by answered_agent_number (Actual Agent Mobile)
+        // This is critical when agents are mapped by their real mobile numbers, not the DID
+        if (payload.answered_agent_number) {
+          console.log(`🔍 [Inbound Assignment] Strategy 1: Looking for agent by answered_agent_number: ${payload.answered_agent_number}`);
+          matchedAgents = await TataTeleService.findAgentIdByPhone(
+            organizationId,
+            payload.answered_agent_number
+          );
+          if (matchedAgents && matchedAgents.length > 0) {
+            searchNumber = payload.answered_agent_number || '';
+            searchSource = 'answered_agent_number';
+          }
+        }
+
+        // Strategy 2: If no agent found yet, check if it was a missed call and use missed_agent info
+        if ((!matchedAgents || matchedAgents.length === 0) && payload.missed_agent) {
+          // missed_agent can be a single number or comma-separated list. We'll try the first one.
+          // Or sometimes it is an array in other systems, but here it's string|null.
+          const missedAgents = payload.missed_agent.split(',').map(s => s.trim()).filter(Boolean);
+          if (missedAgents.length > 0) {
+            const firstMissedAgent = missedAgents[0];
+            console.log(`🔍 [Inbound Assignment] Strategy 2: Looking for agent by missed_agent: ${firstMissedAgent}`);
+            matchedAgents = await TataTeleService.findAgentIdByPhone(
+              organizationId,
+              firstMissedAgent
+            );
+            if (matchedAgents && matchedAgents.length > 0) {
+              searchNumber = firstMissedAgent || '';
+              searchSource = 'missed_agent';
+            }
+          }
+        }
+
+        // Strategy 3: If no agent found yet, try call_to_number (Virtual Number/DID)
+        // This generally maps to the Organization or specific Agent DID if configured that way
+        if ((!matchedAgents || matchedAgents.length === 0) && payload.call_to_number) {
+          console.log(`🔍 [Inbound Assignment] Strategy 3: Looking for agent by call_to_number (DID): ${payload.call_to_number}`);
+          matchedAgents = await TataTeleService.findAgentIdByPhone(
+            organizationId,
+            payload.call_to_number
+          );
+          if (matchedAgents && matchedAgents.length > 0) {
+            searchNumber = payload.call_to_number || '';
+            searchSource = 'call_to_number';
+          }
+        }
 
         if (matchedAgents && matchedAgents.length > 0) {
-          console.log(`🔍 [Inbound Assignment] Found ${matchedAgents.length} agents matching phone number: ${payload.call_to_number}`);
+          console.log(`🔍 [Inbound Assignment] Found ${matchedAgents.length} agents matching ${searchSource}: ${searchNumber}`);
 
-          // Get agent name from Tata Tele payload
+          // Get agent name from Tata Tele payload for verification
           const tataTeleAgentName = payload.answered_agent_name ||
             (payload.answered_agent && typeof payload.answered_agent === 'object' ? payload.answered_agent.name : null);
 
@@ -804,7 +849,7 @@ export class TataTeleService {
             resolvedAgentId = organizationId; // Fallback to organizationId for timeline events if no agent
           }
         } else {
-          console.log(`❌ [Inbound Assignment] No agents found with phone number: ${payload.call_to_number}`);
+          console.log(`❌ [Inbound Assignment] No agents found. Checked answered_agent_number=${payload.answered_agent_number}, call_to_number=${payload.call_to_number}`);
         }
       }
 
@@ -962,6 +1007,9 @@ export class TataTeleService {
                 // Create new lead with available data
                 const newLeadData = {
                   id: newLeadId,
+                  full_name: 'Unknown Tata',
+                  first_name: 'Unknown',
+                  last_name: 'Tata',
                   phone: cleanedPhone,
                   mobile: cleanedPhone,
                   organization_id: organizationId,
@@ -1157,11 +1205,35 @@ export class TataTeleService {
         }
       }
 
-      // Handle agent assignment for inbound calls
-      console.log(`🔍 [Inbound Assignment] Checking conditions: callType=${callType}, answered_agent=${payload.answered_agent}, answered_agent_number=${payload.answered_agent_number}, leadId=${leadId}`);
+      // Fallback: If agentId is still null (e.g. missed call "no_agent_found"), try to assign via AssignmentService
+      if (callType === 'inbound' && !agentId && leadId) {
+        console.log('⚠️ [Inbound Assignment] No specific agent identified (e.g. missed call). Attempting fallback assignment via AssignmentService.');
+        try {
+          const fallbackAgentId = await AssignmentService.assignLeadToRule(
+            { id: leadId },
+            organizationId,
+            null, // No specific rule, use organization default/random
+            'round_robin'
+          );
 
-      if (callType === 'inbound' && (payload.answered_agent || payload.answered_agent_number)) {
-        console.log(`✅ [Inbound Assignment] Processing inbound call assignment...`);
+          if (fallbackAgentId) {
+            agentId = fallbackAgentId;
+            resolvedAgentId = fallbackAgentId;
+            console.log(`✅ [Inbound Assignment] Assigned agent via fallback: ${agentId}`);
+          } else {
+            console.log('❌ [Inbound Assignment] Fallback assignment failed to return an agent.');
+          }
+        } catch (err) {
+          console.error('❌ [Inbound Assignment] Error during fallback assignment:', err);
+        }
+      }
+
+      // Handle agent assignment for inbound calls
+      console.log(`🔍 [Inbound Assignment] Checking conditions: callType=${callType}, agentId=${agentId}, leadId=${leadId}`);
+
+      // We proceed if there is a resolved agentId from our lookup strategies (answered_agent, missed_agent, or call_to_number)
+      if (callType === 'inbound' && agentId) {
+        console.log(`✅ [Inbound Assignment] Processing inbound call assignment for agent: ${agentId}`);
 
         // Update agent's current call using the resolved agent ID
         if (agentId && typeof agentId === 'string' && callIdentifier && typeof callIdentifier === 'string') {
