@@ -53,6 +53,8 @@ export default function LeadProfileOverview({
         setIndividualFieldValues(prev => ({ ...prev, [field]: value }))
     }
 
+    const canEditRequirements = profile?.role === 'agent'
+
     const leadDetailsVisibleCount = [
         lead.lead_source,
         lead.subsource,
@@ -575,21 +577,61 @@ export default function LeadProfileOverview({
                     />
                 )}
 
-                {(isEditing || lead.purpose_of_buying || lead.interested_in_location) && (
-                    <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                            <i className="fas fa-clipboard-check mr-3 text-primary"></i>
-                            Requirements
-                        </h2>
-                        {isEditing ? (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                <div>
-                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Purpose of Buying</label>
+                <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
+                    <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
+                        <i className="fas fa-clipboard-check mr-3 text-primary"></i>
+                        Requirements
+                    </h2>
+                    {isEditing ? (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label className="block text-sm font-medium text-neutral-600 mb-1">Purpose of Buying</label>
+                                <select
+                                    value={formData.purpose_of_buying || ''}
+                                    onChange={(e) => setFormData(prev => ({ ...prev, purpose_of_buying: e.target.value }))}
+                                    disabled={profile?.role !== 'agent'}
+                                    className={`w-full px-3 py-2 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${profile?.role !== 'agent' ? 'bg-neutral-100 cursor-not-allowed' : ''}`}
+                                >
+                                    <option value="">Select Purpose</option>
+                                    <option value="Investment">Investment</option>
+                                    <option value="Self Use">Self Use</option>
+                                    <option value="Resale">Resale</option>
+                                    <option value="Rental Income">Rental Income</option>
+                                </select>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-neutral-600 mb-1">Interested in Location</label>
+                                <input
+                                    type="text"
+                                    value={formData.interested_in_location || ''}
+                                    onChange={(e) => setFormData(prev => ({ ...prev, interested_in_location: e.target.value }))}
+                                    disabled={profile?.role !== 'agent'}
+                                    className={`w-full px-3 py-2 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${profile?.role !== 'agent' ? 'bg-neutral-100 cursor-not-allowed' : ''}`}
+                                />
+                            </div>
+                        </div>
+                    ) : (
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            <div>
+                                <label className="block text-sm font-medium text-neutral-600 mb-1">Purpose of Buying</label>
+                                <div className="flex items-start gap-2">
                                     <select
-                                        value={formData.purpose_of_buying || ''}
-                                        onChange={(e) => setFormData(prev => ({ ...prev, purpose_of_buying: e.target.value }))}
-                                        disabled={profile?.role !== 'agent'}
-                                        className={`w-full px-3 py-2 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${profile?.role !== 'agent' ? 'bg-neutral-100 cursor-not-allowed' : ''}`}
+                                        value={
+                                            editingFields.has('purpose_of_buying')
+                                                ? (individualFieldValues.purpose_of_buying ?? '')
+                                                : (lead.purpose_of_buying ?? '')
+                                        }
+                                        onFocus={() => {
+                                            if (canEditRequirements && !editingFields.has('purpose_of_buying')) {
+                                                handleStartIndividualEdit('purpose_of_buying')
+                                            }
+                                        }}
+                                        onChange={(e) => {
+                                            if (canEditRequirements) handleFieldValueChange('purpose_of_buying', e.target.value)
+                                        }}
+                                        disabled={!canEditRequirements}
+                                        className={`flex-1 min-w-0 px-3 py-2 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${!canEditRequirements ? 'bg-neutral-100 text-neutral-600 cursor-not-allowed appearance-none' : ''}`}
+                                        aria-readonly={!canEditRequirements}
                                     >
                                         <option value="">Select Purpose</option>
                                         <option value="Investment">Investment</option>
@@ -597,42 +639,76 @@ export default function LeadProfileOverview({
                                         <option value="Resale">Resale</option>
                                         <option value="Rental Income">Rental Income</option>
                                     </select>
+                                    {canEditRequirements && editingFields.has('purpose_of_buying') && (
+                                        <div className="flex items-center gap-1.5 mt-0.5 flex-shrink-0" data-field-edit-controls="purpose_of_buying">
+                                            <button
+                                                onClick={() => handleIndividualFieldSave('purpose_of_buying')}
+                                                className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                                title="Save"
+                                                data-field-save="purpose_of_buying"
+                                            >
+                                                <i className="fas fa-check text-sm"></i>
+                                            </button>
+                                            <button
+                                                onClick={() => handleCancelIndividualEdit('purpose_of_buying')}
+                                                className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                                title="Cancel"
+                                                data-field-cancel="purpose_of_buying"
+                                            >
+                                                <i className="fas fa-times text-sm"></i>
+                                            </button>
+                                        </div>
+                                    )}
                                 </div>
-                                <div>
-                                    <label className="block text-sm font-medium text-neutral-600 mb-1">Interested in Location</label>
+                            </div>
+                            <div>
+                                <label className="block text-sm font-medium text-neutral-600 mb-1">Interested in Location</label>
+                                <div className="flex items-start gap-2">
                                     <input
                                         type="text"
-                                        value={formData.interested_in_location || ''}
-                                        onChange={(e) => setFormData(prev => ({ ...prev, interested_in_location: e.target.value }))}
-                                        disabled={profile?.role !== 'agent'}
-                                        className={`w-full px-3 py-2 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${profile?.role !== 'agent' ? 'bg-neutral-100 cursor-not-allowed' : ''}`}
+                                        value={
+                                            editingFields.has('interested_in_location')
+                                                ? (individualFieldValues.interested_in_location ?? '')
+                                                : (lead.interested_in_location ?? '')
+                                        }
+                                        onFocus={() => {
+                                            if (canEditRequirements && !editingFields.has('interested_in_location')) {
+                                                handleStartIndividualEdit('interested_in_location')
+                                            }
+                                        }}
+                                        onChange={(e) => {
+                                            if (canEditRequirements) handleFieldValueChange('interested_in_location', e.target.value)
+                                        }}
+                                        disabled={!canEditRequirements}
+                                        readOnly={!canEditRequirements}
+                                        className={`flex-1 min-w-0 px-3 py-2 border border-neutral-200 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary ${!canEditRequirements ? 'bg-neutral-100 text-neutral-600 cursor-not-allowed' : ''}`}
+                                        aria-readonly={!canEditRequirements}
                                     />
+                                    {canEditRequirements && editingFields.has('interested_in_location') && (
+                                        <div className="flex items-center gap-1.5 mt-0.5 flex-shrink-0" data-field-edit-controls="interested_in_location">
+                                            <button
+                                                onClick={() => handleIndividualFieldSave('interested_in_location')}
+                                                className="px-2 py-1.5 text-success border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                                title="Save"
+                                                data-field-save="interested_in_location"
+                                            >
+                                                <i className="fas fa-check text-sm"></i>
+                                            </button>
+                                            <button
+                                                onClick={() => handleCancelIndividualEdit('interested_in_location')}
+                                                className="px-2 py-1.5 text-error border border-neutral-300 rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center cursor-pointer"
+                                                title="Cancel"
+                                                data-field-cancel="interested_in_location"
+                                            >
+                                                <i className="fas fa-times text-sm"></i>
+                                            </button>
+                                        </div>
+                                    )}
                                 </div>
                             </div>
-                        ) : (
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                                {lead.purpose_of_buying && (
-                                    <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
-                                        <div className="flex items-center mb-2">
-                                            <i className="fas fa-bullseye text-primary mr-2"></i>
-                                            <h3 className="text-sm font-medium text-neutral-600">Purpose of Buying</h3>
-                                        </div>
-                                        <p className="text-lg font-semibold text-neutral-900">{lead.purpose_of_buying}</p>
-                                    </div>
-                                )}
-                                {lead.interested_in_location && (
-                                    <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20">
-                                        <div className="flex items-center mb-2">
-                                            <i className="fas fa-map-marker-alt text-info mr-2"></i>
-                                            <h3 className="text-sm font-medium text-neutral-600">Interested in Location</h3>
-                                        </div>
-                                        <p className="text-lg font-semibold text-neutral-900">{lead.interested_in_location}</p>
-                                    </div>
-                                )}
-                            </div>
-                        )}
-                    </div>
-                )}
+                        </div>
+                    )}
+                </div>
 
                 {lead.is_deal && (
                     <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
