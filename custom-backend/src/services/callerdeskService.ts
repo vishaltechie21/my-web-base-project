@@ -633,6 +633,19 @@ export class CallerDeskService {
         workingStatus: workingStatus
       });
 
+      // Priority 1: v4 with member_id (Newer, more reliable)
+      let memberId = request.memberId;
+
+      // Auto-detect memberId from extension if not provided
+      if (!memberId && agentData.extension) {
+        const potentialMemberId = String(agentData.extension).trim();
+        // Assume member IDs are typically 4-6 digits, unlike phone numbers
+        if (/^\d{4,7}$/.test(potentialMemberId)) {
+          console.log(`ℹ️ [CallerDeskService] Using agent extension as member_id: ${potentialMemberId}`);
+          memberId = potentialMemberId;
+        }
+      }
+
       // Step 1: Set agent login status using the exact identifier we will dial with
       const statusMemberNum = fromValue;
       const statusUrl = `${this.getBaseUrl()}/update-working-status-v2?authcode=${encodeURIComponent(config.api_key)}&member_name=${encodeURIComponent(memberName)}&member_num=${encodeURIComponent(statusMemberNum)}&direction=IVR&working_status=${encodeURIComponent(workingStatus)}`;
@@ -686,42 +699,60 @@ export class CallerDeskService {
       // Step 2: Actually initiate the call by dialing the destination number
       // CallerDesk uses click_to_call_v2 endpoint for outbound calls
       // Format phone numbers (remove any non-digit characters except +)
+      // Format phone numbers (remove any non-digit characters except + for destination, but CallerDesk usually wants 10 digits for deskphone)
       const destinationNumber = normalizedTo;
       const agentNumber = fromValue;
-      const deskphone = config.phone_number?.replace(/[^\d+]/g, '') || '';
+
+      let deskphone = config.phone_number?.replace(/[^\d]/g, '') || '';
+      // CallerDesk deskphone parameter handling
+      // If starts with 91 and > 10, strip 91. But if starts with 0 and 11 digits, keep 0.
+      if (deskphone.length > 10 && deskphone.startsWith('91')) {
+        deskphone = deskphone.substring(2);
+      }
 
       const baseUrl = this.getBaseUrl();
       console.log(`🌐 [CallerDeskService] Using CallerDesk API base URL: ${baseUrl}`);
       console.log(`📞 [CallerDeskService] Call parameters:`, {
         agentNumber: agentNumber,
         destinationNumber: destinationNumber,
-        deskphone: deskphone || 'NOT SET - Please configure phone_number in CallerDesk config'
+        deskphone: deskphone || 'NOT SET - Please configure phone_number in CallerDesk config',
+        memberId: memberId || 'NOT FOUND'
       });
 
       if (!deskphone) {
-        console.warn('⚠️ [CallerDeskService] deskphone (virtual number) is not configured. This may cause the call to fail.');
+        console.error('❌ [CallerDeskService] deskphone (virtual number) is not configured.');
+        return {
+          success: false,
+          callId: '',
+          message: 'CallerDesk Virtual Number (Deskphone) is not configured. Please add your Virtual Number in the CallerDesk integration settings.',
+          error: 'CONFIG_ERROR'
+        };
       }
 
-      // Priority 1: v4 with member_id (Newer, more reliable)
-      const memberId = request.memberId;
       const v4Url = memberId ? `${baseUrl}/click_to_call_v4?authcode=${encodeURIComponent(config.api_key)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=1&member_id=${encodeURIComponent(memberId)}` : null;
 
-      // Priority 2: click_to_call_v2 with calling_party_a/b
+      // Priority 2: click_to_call_v2 with calling_party_a/b (Standard 10-digit)
       const makeCallUrl = `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(config.api_key)}&calling_party_a=${encodeURIComponent(agentNumber)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=${encodeURIComponent(callFromDid)}`;
+
+      // Priority 3: click_to_call_v2 with 91 prefix (Some accounts require country code)
+      const agentNumberWithPrefix = `91${agentNumber}`;
+      const destinationNumberWithPrefix = `91${destinationNumber}`;
+      const makeCallUrlWithPrefix = `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(config.api_key)}&calling_party_a=${encodeURIComponent(agentNumberWithPrefix)}&calling_party_b=${encodeURIComponent(destinationNumberWithPrefix)}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=${encodeURIComponent(callFromDid)}`;
 
       // Fallback endpoints
       const fallbackUrls = [
-        // Alternative endpoint format (with hyphens)
-        `${baseUrl}/click-to-call-v2?authcode=${encodeURIComponent(config.api_key)}&calling_party_a=${encodeURIComponent(agentNumber)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=${encodeURIComponent(callFromDid)}`,
-        // Legacy format with member_name
+        // Variant with member_num and calling_party_b (10 digits)
+        `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(config.api_key)}&member_num=${encodeURIComponent(agentNumber)}&calling_party_b=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=${encodeURIComponent(callFromDid)}`,
+        // Legacy with destination_number
         `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(config.api_key)}&member_name=${encodeURIComponent(memberName)}&member_num=${encodeURIComponent(agentNumber)}&destination_number=${encodeURIComponent(destinationNumber)}&deskphone=${encodeURIComponent(deskphone)}&call_from_did=${encodeURIComponent(callFromDid)}`
       ];
 
-      const makeCallUrls = [v4Url, makeCallUrl, ...fallbackUrls].filter(Boolean) as string[];
+      const makeCallUrls = [v4Url, makeCallUrl, makeCallUrlWithPrefix, ...fallbackUrls].filter(Boolean) as string[];
 
       let apiCallId = callId;
       let callResponseData = null;
       let callSuccess = false;
+      let lastErrorMessage = '';
 
       // Try each endpoint until one works
       for (let i = 0; i < makeCallUrls.length; i++) {
@@ -755,16 +786,21 @@ export class CallerDeskService {
               console.log(`✅ [CallerDeskService] Call initiated successfully using method ${i + 1}, call ID: ${apiCallId}`);
               break;
             } else if (callResponseData.type === 'error' || callResponseData.error) {
-              console.warn(`⚠️ [CallerDeskService] Method ${i + 1} failed:`, callResponseData.message || callResponseData.error);
+              const msg = callResponseData.message || callResponseData.error;
+              lastErrorMessage = msg;
+              console.warn(`⚠️ [CallerDeskService] Method ${i + 1} failed:`, msg);
               // Continue to next method
               continue;
             }
           } catch {
             console.warn(`⚠️ [CallerDeskService] Method ${i + 1} returned non-JSON response:`, callResponseText);
+            lastErrorMessage = 'Non-JSON response from API';
             // Continue to next method
             continue;
           }
         } catch (error) {
+          const errText = error instanceof Error ? error.message : String(error);
+          lastErrorMessage = `Network request failed: ${errText}`;
           console.warn(`⚠️ [CallerDeskService] Method ${i + 1} request failed:`, error);
           // Continue to next method
           continue;
@@ -780,7 +816,7 @@ export class CallerDeskService {
         return {
           success: false,
           callId: '',
-          message: `Failed to initiate call. All ${makeCallUrls.length} endpoint attempts failed. Please check: 1) CallerDesk API base URL (currently: ${baseUrl}), 2) API credentials, 3) deskphone (virtual number) is configured, 4) CallerDesk API documentation for correct endpoint.`,
+          message: `Failed to initiate call. reason: ${lastErrorMessage || 'Unknown error from CallerDesk API'}`,
           error: 'CALLERDESK_API_ERROR'
         };
       }
@@ -1000,30 +1036,54 @@ export class CallerDeskService {
       }
 
       if (!agentId && agentPhoneToMatch) {
-        console.log(`🔍 [CallerDeskService] Attempting to resolve matching agent for phone: ${agentPhoneToMatch}`);
+        console.log(`🔍 [CallerDeskService] Attempting to resolve matching agent for phone/extension: ${agentPhoneToMatch}`);
 
         // Normalize to last 10 digits for better matching
         const cleanInput = agentPhoneToMatch.replace(/\D/g, '').slice(-10);
 
-        if (cleanInput.length >= 10) {
-          const { data: agents } = await supabase
+        if (cleanInput.length >= 3) {
+          // Fetch ALL users in org, not just agents (Managers/Admins might handle calls)
+          const { data: agents, error: usersError } = await supabase
             .from('users')
             .select('id, name, phone')
-            .eq('organization_id', organizationId)
-            .eq('role', 'agent')
-            .not('phone', 'is', null);
+            .eq('organization_id', organizationId);
+
+          if (usersError) {
+            console.error('❌ [CallerDeskService] Error fetching users:', usersError);
+          }
+
+          console.log(`🔍 [CallerDeskService] Found ${agents?.length || 0} potential users for assignment check`);
 
           if (agents) {
-            const matchedAgent = agents.find(a => {
-              const p = (a.phone || '').replace(/\D/g, '').slice(-10);
-              return p === cleanInput;
-            });
+            let matchedAgent: { id: string, name: string, phone: string | null } | undefined;
+
+            console.log(`🔍 [CallerDeskService] Matching against ${agents.length} users. Looking for: ${cleanInput}`);
+
+            // 1. Identify by Phone Number (PRIMARY for CallerDesk as per user request)
+            if (cleanInput.length >= 10) {
+              matchedAgent = agents.find(a => {
+                const p = (a.phone || '').replace(/\D/g, '').slice(-10);
+                // Check if phone matches (CallerDesk sends agent phone in DialWhomNumber)
+                return p === cleanInput;
+              });
+
+              if (matchedAgent) {
+                console.log(`✅ [CallerDeskService] Resolved agent via Phone Number (Primary): ${matchedAgent.name} (${matchedAgent.phone})`);
+              } else {
+                // Debug: Log why it failed if we have agents
+                console.log(`⚠️ [CallerDeskService] Match failed. Available agents:`);
+                agents.forEach(a => {
+                  const p = (a.phone || '').replace(/\D/g, '').slice(-10);
+                  console.log(`   - ${a.name}: ${a.phone} (Normalized: ${p})`);
+                });
+              }
+            }
 
             if (matchedAgent) {
               agentId = matchedAgent.id;
               console.log(`✅ [CallerDeskService] Resolved agent: ${matchedAgent.name} (${matchedAgent.id})`);
             } else {
-              console.log(`⚠️ [CallerDeskService] No matching agent found for phone ending in ${cleanInput}`);
+              console.log(`⚠️ [CallerDeskService] No matching agent found for input: ${agentPhoneToMatch}`);
             }
           }
         }
@@ -1084,9 +1144,10 @@ export class CallerDeskService {
                     phone: customerPhone,
                     mobile: cleanCustomerPhone,
                     first_name: 'Unknown',
-                    last_name: 'Caller',
-                    full_name: 'Unknown Caller',
+                    last_name: 'Desk',
+                    full_name: 'Unknown Desk',
                     lead_source: 'Inbound Call',
+                    subsource: subSource, // Set subsource to formatted call status
                     status: 'Contacted', // They called us, so it's a contact
                     description: `Inbound ${callStatus} call via CallerDesk / ${subSource}`,
                     assigned_to: agentId
