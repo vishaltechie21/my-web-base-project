@@ -82,7 +82,7 @@ export default function LeadOwnerCard({
                             </div>
                         )}
 
-                        {(profile?.role === 'organization' || profile?.role === 'manager') &&
+                        {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator') &&
                         !(lead.is_deal && lead.deal_stage && (lead.deal_stage === 'Closed Won' || lead.deal_stage === 'Closed Lost')) && (
                             <button
                                 onClick={() => {

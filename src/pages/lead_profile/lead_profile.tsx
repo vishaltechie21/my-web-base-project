@@ -1855,11 +1855,10 @@ export default function LeadProfile() {
         }
     }
 
-    // Fetch assignable users for reassignment (Organization and Manager only)
     useEffect(() => {
         const fetchAssignableUsers = async () => {
-            // Only organizations and managers can reassign
-            if (!profile || (profile.role !== 'organization' && profile.role !== 'manager')) {
+            // Only organizations, administrators, and managers can reassign
+            if (!profile || (profile.role !== 'organization' && profile.role !== 'manager' && profile.role !== 'administrator')) {
                 setAssignableUsers([])
                 return
             }
@@ -1881,6 +1880,13 @@ export default function LeadProfile() {
                     query = query
                         .eq('role', 'agent')
                         .eq('parent_id', profile.id)
+                } else if (profile.role === 'administrator') {
+                    query = query
+                        .eq('role', 'agent')
+
+                    if (lead?.organization_id) {
+                        query = query.eq('organization_id', lead.organization_id)
+                    }
                 }
 
                 const { data, error } = await query.order('name')
@@ -1896,7 +1902,7 @@ export default function LeadProfile() {
         }
 
         fetchAssignableUsers()
-    }, [profile?.id, profile?.role, profile])
+    }, [profile?.id, profile?.role, profile, lead?.organization_id])
 
     // Handle deal/lead reassignment
     const handleReassign = async (newAgentId: string, newAgentName: string) => {
@@ -2792,7 +2798,7 @@ export default function LeadProfile() {
     }
 
     const handleDeleteLead = async () => {
-        if (!lead || !profile || profile.role !== 'administrator') return
+        if (!lead || !profile || (profile.role !== 'administrator' && profile.role !== 'organization')) return
         // demo
 
         const result = await Swal.fire({
