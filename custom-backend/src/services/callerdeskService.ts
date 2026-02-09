@@ -1040,8 +1040,6 @@ export class CallerDeskService {
 
         // Normalize to last 10 digits for better matching
         const cleanInput = agentPhoneToMatch.replace(/\D/g, '').slice(-10);
-        // Also keep raw input for extension matching (extensions might be short)
-        const rawInput = agentPhoneToMatch.trim();
 
         if (cleanInput.length >= 3) {
           // Fetch ALL users in org, not just agents (Managers/Admins might handle calls)
