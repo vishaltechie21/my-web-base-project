@@ -728,6 +728,25 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           active: false
         },
         {
+          id: 'purpose_of_buying',
+          field: 'purpose_of_buying',
+          label: 'Purpose of Buying',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['Investment', 'Self Use', 'Resale', 'Rental Income'],
+          active: false
+        },
+        {
+          id: 'interested_in_location',
+          field: 'interested_in_location',
+          label: 'Interested in Location',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
           id: 'company',
           field: 'company',
           label: 'Company',
@@ -1342,6 +1361,25 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           id: 'phone',
           field: 'phone',
           label: 'Phone',
+          type: 'text',
+          operator: 'include',
+          value: '',
+          active: false
+        },
+        {
+          id: 'purpose_of_buying',
+          field: 'purpose_of_buying',
+          label: 'Purpose of Buying',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['Investment', 'Self Use', 'Resale', 'Rental Income'],
+          active: false
+        },
+        {
+          id: 'interested_in_location',
+          field: 'interested_in_location',
+          label: 'Interested in Location',
           type: 'text',
           operator: 'include',
           value: '',
