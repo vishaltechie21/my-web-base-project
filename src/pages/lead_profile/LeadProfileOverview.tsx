@@ -59,7 +59,8 @@ export default function LeadProfileOverview({
         lead.form_name,
         lead.priority,
         lead.website,
-        lead.web_page
+        lead.web_page,
+        lead.message
     ].filter(Boolean).length
 
     return (
@@ -300,7 +301,7 @@ export default function LeadProfileOverview({
                     </div>
                 )}
 
-                {(lead.lead_source === 'Website' && lead.message) && (
+                {lead.message && (
                     <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
                         <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
                             <i className="fas fa-comment-dots mr-3 text-primary"></i>
@@ -801,6 +802,21 @@ export default function LeadProfileOverview({
                                         </p>
                                     </div>
                                 </div>
+                                {lead.message && (
+                                    <div>
+                                        <label className="block text-sm font-medium text-neutral-600 mb-1">Message</label>
+                                        <textarea
+                                            value={lead.message}
+                                            disabled
+                                            readOnly
+                                            className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-neutral-100 text-neutral-600 cursor-not-allowed min-h-[120px] whitespace-pre-line"
+                                        />
+                                        <p className="mt-1 text-xs text-neutral-500 flex items-center">
+                                            <i className="fas fa-lock mr-1"></i>
+                                            Read-only
+                                        </p>
+                                    </div>
+                                )}
                             </div>
                         ) : (
                             <div className={`grid grid-cols-1 ${leadDetailsVisibleCount > 1 ? 'md:grid-cols-2' : ''} gap-4`}>
@@ -891,8 +907,50 @@ export default function LeadProfileOverview({
                                         </div>
                                     </div>
                                 )}
-                                {lead.website && renderEditableCard('Website', lead.website, 'website', 'fa-globe', 'success', 'text')}
-                                {lead.web_page && renderEditableCard('Web Page', lead.web_page, 'web_page', 'fa-link', 'warning', 'text')}
+                                {lead.website && (
+                                    <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
+                                        <div className="flex items-center mb-2">
+                                            <i className="fas fa-globe text-success mr-2"></i>
+                                            <h3 className="text-sm font-medium text-neutral-600">Website</h3>
+                                        </div>
+                                        <div className="w-full min-w-0 overflow-hidden">
+                                            <Tooltip content={lead.website} className="w-full min-w-0 block" maxLength={35}>
+                                                <p className="text-lg font-semibold text-neutral-900 select-none truncate overflow-hidden text-ellipsis whitespace-nowrap w-full">
+                                                    {lead.website}
+                                                </p>
+                                            </Tooltip>
+                                        </div>
+                                    </div>
+                                )}
+                                {lead.web_page && (
+                                    <div className="bg-gradient-to-br from-warning/5 to-warning/10 rounded-lg p-4 border border-warning/20">
+                                        <div className="flex items-center mb-2">
+                                            <i className="fas fa-link text-warning mr-2"></i>
+                                            <h3 className="text-sm font-medium text-neutral-600">Web Page</h3>
+                                        </div>
+                                        <div className="w-full min-w-0 overflow-hidden">
+                                            <Tooltip content={lead.web_page} className="w-full min-w-0 block" maxLength={35}>
+                                                <p className="text-lg font-semibold text-neutral-900 select-none truncate overflow-hidden text-ellipsis whitespace-nowrap w-full">
+                                                    {lead.web_page}
+                                                </p>
+                                            </Tooltip>
+                                        </div>
+                                    </div>
+                                )}
+                                {lead.message && (
+                                    <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20 md:col-span-2">
+                                        <div className="flex items-center mb-2">
+                                            <i className="fas fa-comment-dots text-primary mr-2"></i>
+                                            <h3 className="text-sm font-medium text-neutral-600">Message</h3>
+                                        </div>
+                                        <textarea
+                                            value={lead.message}
+                                            readOnly
+                                            rows={Math.min(10, Math.max(3, Math.ceil((lead.message?.length ?? 0) / 60)))}
+                                            className="w-full px-3 py-2 border border-neutral-200 rounded-lg bg-white/60 text-neutral-900 text-sm font-semibold resize-none focus:outline-none whitespace-pre-wrap leading-snug"
+                                        />
+                                    </div>
+                                )}
                             </div>
                         )}
                     </div>
