@@ -1023,13 +1023,13 @@ export default function Leads() {
                   return fieldStr.includes('import') || fieldStr.includes('upload') || fieldStr.includes('excel')
                 } else if (sourceValue === 'Tata Tele') {
                   const fieldStr = String(fieldValue).toLowerCase()
-                  const descStr = String((row as any).description || '').toLowerCase()
+                  const descStr = String(row.description || '').toLowerCase()
                   return (fieldStr.includes('inbound') || fieldStr.includes('ivr')) &&
                     !fieldStr.includes('callerdesk') && !descStr.includes('callerdesk')
                 } else if (sourceValue === 'CallerDesk') {
                   const fieldStr = String(fieldValue).toLowerCase()
                   // Check description for CallerDesk string as well since lead_source might be generic 'Inbound Call'
-                  const descStr = String((row as any).description || '').toLowerCase()
+                  const descStr = String(row.description || '').toLowerCase()
                   return fieldStr.includes('callerdesk') || descStr.includes('callerdesk')
                 } else if (sourceValue === 'Housing' || sourceValue === 'Housing.com') {
                   const fieldStr = String(fieldValue).toLowerCase()
