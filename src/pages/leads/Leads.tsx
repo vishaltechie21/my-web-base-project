@@ -628,7 +628,12 @@ export default function Leads() {
               query = query.not('lead_source', 'ilike', '%csv%')
               query = query.not('lead_source', 'ilike', '%upload%')
             } else if (leadSourceFilter === 'Tata Tele') {
+              // Match Inbound/IVR but EXCLUDE CallerDesk leads
               query = query.or('lead_source.ilike.%inbound%,lead_source.ilike.%ivr%')
+              query = query.not('description', 'ilike', '%callerdesk%')
+              query = query.not('lead_source', 'ilike', '%callerdesk%')
+            } else if (leadSourceFilter === 'CallerDesk') {
+              query = query.or('lead_source.ilike.%callerdesk%,description.ilike.%callerdesk%')
             } else if (leadSourceFilter === 'Housing' || leadSourceFilter === 'Housing.com') {
               query = query.or('lead_source.ilike.%housing.com%,lead_source.ilike.%housing%')
               // Exclude Website leads to avoid double counting (matching counting logic)
@@ -876,8 +881,13 @@ export default function Leads() {
           leadSourceLower.includes('csv')
         )) ||
         (leadSourceFilter === 'Tata Tele' && (
-          leadSourceLower.includes('inbound') ||
-          leadSourceLower.includes('ivr')
+          (leadSourceLower.includes('inbound') || leadSourceLower.includes('ivr')) &&
+          !leadSourceLower.includes('callerdesk') &&
+          (!row.description || !row.description.toLowerCase().includes('callerdesk'))
+        )) ||
+        (leadSourceFilter === 'CallerDesk' && (
+          leadSourceLower.includes('callerdesk') ||
+          (row.description && row.description.toLowerCase().includes('callerdesk'))
         )) ||
         ((leadSourceFilter === 'Housing' || leadSourceFilter === 'Housing.com') && (
           adPlatformValue !== 'website' && (
@@ -1013,7 +1023,14 @@ export default function Leads() {
                   return fieldStr.includes('import') || fieldStr.includes('upload') || fieldStr.includes('excel')
                 } else if (sourceValue === 'Tata Tele') {
                   const fieldStr = String(fieldValue).toLowerCase()
-                  return fieldStr.includes('inbound') || fieldStr.includes('ivr')
+                  const descStr = String((row as any).description || '').toLowerCase()
+                  return (fieldStr.includes('inbound') || fieldStr.includes('ivr')) &&
+                    !fieldStr.includes('callerdesk') && !descStr.includes('callerdesk')
+                } else if (sourceValue === 'CallerDesk') {
+                  const fieldStr = String(fieldValue).toLowerCase()
+                  // Check description for CallerDesk string as well since lead_source might be generic 'Inbound Call'
+                  const descStr = String((row as any).description || '').toLowerCase()
+                  return fieldStr.includes('callerdesk') || descStr.includes('callerdesk')
                 } else if (sourceValue === 'Housing' || sourceValue === 'Housing.com') {
                   const fieldStr = String(fieldValue).toLowerCase()
                   return fieldStr.includes('housing.com') || fieldStr.includes('housing')

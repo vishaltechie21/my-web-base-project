@@ -104,6 +104,8 @@ export default function LeadSourceStats({
         return 'tata-ivr-logo' // Special marker for TATA Tele Business Services logo
       case 'housing':
         return 'housing-logo' // Special marker for housing logo
+      case 'callerdesk':
+        return 'fas fa-headset' // Icon for CallerDesk
       case 'manual entry':
         return 'fas fa-keyboard' // Icon for manual entry
       case 'excel import':
@@ -127,6 +129,8 @@ export default function LeadSourceStats({
         return 'bg-transparent'
       case 'housing':
         return 'bg-transparent'
+      case 'callerdesk':
+        return 'bg-gradient-to-r from-blue-500 to-blue-600 text-white'
       case 'manual entry':
         return 'bg-gradient-warning text-white' // Color for manual entry
       case 'excel import':
