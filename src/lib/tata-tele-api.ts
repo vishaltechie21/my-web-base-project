@@ -19,6 +19,7 @@ export interface TataTeleCallLog {
   rating?: number | null;
   description?: string | null;
   created_at: string;
+  calling_platform?: 'tata_tele' | 'callerdesk' | null;
   // Tata Tele agent fields
   tata_agent_id: string | null;
   tata_agent_name: string | null;

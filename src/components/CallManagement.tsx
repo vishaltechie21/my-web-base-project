@@ -40,6 +40,8 @@ interface CallStats {
   otherCalls: number;
   callsByDay: { [key: string]: number };
   callsByAgent: { [key: string]: number };
+  tataTeleCalls: number;
+  callerDeskCalls: number;
 }
 
 // Minimal shape used for statistics aggregation
@@ -192,6 +194,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     completedCalls: 0,
     missedCalls: 0,
     otherCalls: 0,
+    tataTeleCalls: 0,
+    callerDeskCalls: 0,
     callsByDay: {},
     callsByAgent: {}
   });
@@ -416,6 +420,22 @@ export default function CallManagement({ organizationToken }: CallManagementProp
               query = query.not('agent_id', 'in', valueString);
             } else {
               query = query.in('agent_id', filter.value);
+            }
+          }
+
+          // Platform filter
+          else if (filter.id === 'calling_platform' && Array.isArray(filter.value) && filter.value.length > 0) {
+            const platforms = filter.value.map((v: string) => {
+              if (v === 'Tata Tele') return 'tata_tele';
+              if (v === 'CallerDesk') return 'callerdesk';
+              return v;
+            });
+
+            if (filter.operator === 'exclude') {
+              const valueString = `(${platforms.map((p: string) => `"${p}"`).join(',')})`;
+              query = query.not('calling_platform', 'in', valueString);
+            } else {
+              query = query.in('calling_platform', platforms);
             }
           }
 
@@ -647,6 +667,22 @@ export default function CallManagement({ organizationToken }: CallManagementProp
               }
             }
 
+            // Platform filter
+            else if (filter.id === 'calling_platform' && Array.isArray(filter.value) && filter.value.length > 0) {
+              const platforms = filter.value.map((v: string) => {
+                if (v === 'Tata Tele') return 'tata_tele';
+                if (v === 'CallerDesk') return 'callerdesk';
+                return v;
+              });
+
+              if (filter.operator === 'exclude') {
+                const valueString = `(${platforms.map((p: string) => `"${p}"`).join(',')})`;
+                query = query.not('calling_platform', 'in', valueString);
+              } else {
+                query = query.in('calling_platform', platforms);
+              }
+            }
+
             // NOTE: We're NOT applying date_range filter here - we want all-time statistics
           });
         }
@@ -659,11 +695,15 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       const completedCountResult = await buildStatsQuery('id', true).in('call_status', ['completed', 'answered']);
       const missedCountResult = await buildStatsQuery('id', true).eq('call_status', 'missed');
       const otherCountResult = await buildStatsQuery('id', true).not('call_status', 'in', '("completed","answered","missed")');
+      const tataTeleCountResult = await buildStatsQuery('id', true).eq('calling_platform', 'tata_tele');
+      const callerDeskCountResult = await buildStatsQuery('id', true).eq('calling_platform', 'callerdesk');
 
       const totalCalls = totalCountResult.count || 0;
       const completedCalls = completedCountResult.count || 0;
       const missedCalls = missedCountResult.count || 0;
       const otherCalls = otherCountResult.count || 0;
+      const tataTeleCalls = tataTeleCountResult.count || 0;
+      const callerDeskCalls = callerDeskCountResult.count || 0;
 
       // Fetch sample data (with fields) for charts/tables - limit high to reduce truncation
       const { data: allCalls, error } = await buildStatsQuery(`
@@ -713,6 +753,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         completedCalls,
         missedCalls,
         otherCalls,
+        tataTeleCalls,
+        callerDeskCalls,
         callsByDay,
         callsByAgent
       };
@@ -1245,19 +1287,24 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
           {/* Stats Cards */}
           <div
-            className={`grid grid-cols-1 md:grid-cols-2 ${user?.role === 'agent' ? 'lg:grid-cols-4' : 'lg:grid-cols-5'
-              } gap-6 mb-8`}
+            className="flex overflow-x-auto pb-4 gap-6 mb-8 custom-scrollbar snap-x snap-mandatory"
           >
             <div
-              className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'total-calls'
+              className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'total-calls'
                 ? 'border-primary ring-2 ring-primary-200 shadow-xl'
                 : 'hover:shadow-xl hover:border-primary-200'
                 }`}
               onClick={() => {
                 setActiveCard('total-calls');
                 setShowAvailableAgents(false);
-                // Show all calls - reset status filter
+                // Show all calls - reset status filter and platform filter
                 handleFilterChange('callStatus', 'all');
+                // We should also clear platform filter if it was set via card
+                if (zohoFilters?.fieldFilters.some(f => f.id === 'calling_platform')) {
+                  const newZohoFilters = { ...zohoFilters };
+                  newZohoFilters.fieldFilters = newZohoFilters.fieldFilters.filter(f => f.id !== 'calling_platform');
+                  handleApplyZohoFilters(newZohoFilters);
+                }
               }}
             >
               <div className="flex items-center">
@@ -1272,7 +1319,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             </div>
 
             <div
-              className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'completed-calls'
+              className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'completed-calls'
                 ? 'border-primary ring-2 ring-primary-200 shadow-xl'
                 : 'hover:shadow-xl hover:border-primary-200'
                 }`}
@@ -1295,7 +1342,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             </div>
 
             <div
-              className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'other-calls'
+              className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'other-calls'
                 ? 'border-primary ring-2 ring-primary-200 shadow-xl'
                 : 'hover:shadow-xl hover:border-primary-200'
                 }`}
@@ -1318,7 +1365,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             </div>
 
             <div
-              className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'missed-calls'
+              className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'missed-calls'
                 ? 'border-primary ring-2 ring-primary-200 shadow-xl'
                 : 'hover:shadow-xl hover:border-primary-200'
                 }`}
@@ -1340,9 +1387,89 @@ export default function CallManagement({ organizationToken }: CallManagementProp
               </div>
             </div>
 
+            <div
+              className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'tata-tele-calls'
+                ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+                : 'hover:shadow-xl hover:border-primary-200'
+                }`}
+              onClick={() => {
+                setActiveCard('tata-tele-calls');
+                setShowAvailableAgents(false);
+                // Apply Zoho filter for Tata Tele
+                const newFilters: ZohoFilterData = zohoFilters ? { ...zohoFilters } : { fieldFilters: [] };
+
+                // Remove existing calling_platform filter if any
+                newFilters.fieldFilters = newFilters.fieldFilters.filter(f => f.id !== 'calling_platform');
+
+                // Add new calling_platform filter
+                newFilters.fieldFilters.push({
+                  id: 'calling_platform',
+                  field: 'calling_platform',
+                  label: 'Platform',
+                  type: 'multiselect',
+                  operator: 'include',
+                  value: ['Tata Tele'],
+                  active: true,
+                  options: ['Tata Tele', 'CallerDesk']
+                });
+
+                handleApplyZohoFilters(newFilters);
+              }}
+            >
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center mr-4 text-blue-600">
+                  <i className="fas fa-phone-alt text-xl"></i>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-neutral-600">Tata Tele Calls</p>
+                  <p className="text-2xl font-bold text-neutral-900">{stats.tataTeleCalls}</p>
+                </div>
+              </div>
+            </div>
+
+            <div
+              className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'callerdesk-calls'
+                ? 'border-primary ring-2 ring-primary-200 shadow-xl'
+                : 'hover:shadow-xl hover:border-primary-200'
+                }`}
+              onClick={() => {
+                setActiveCard('callerdesk-calls');
+                setShowAvailableAgents(false);
+                // Apply Zoho filter for CallerDesk
+                const newFilters: ZohoFilterData = zohoFilters ? { ...zohoFilters } : { fieldFilters: [] };
+
+                // Remove existing calling_platform filter if any
+                newFilters.fieldFilters = newFilters.fieldFilters.filter(f => f.id !== 'calling_platform');
+
+                // Add new calling_platform filter
+                newFilters.fieldFilters.push({
+                  id: 'calling_platform',
+                  field: 'calling_platform',
+                  label: 'Platform',
+                  type: 'multiselect',
+                  operator: 'include',
+                  value: ['CallerDesk'],
+                  active: true,
+                  options: ['Tata Tele', 'CallerDesk']
+                });
+
+                handleApplyZohoFilters(newFilters);
+              }}
+            >
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-neutral-100 rounded-xl flex items-center justify-center mr-4 overflow-hidden border border-neutral-200">
+                  <img src="/callerdesk.png" alt="CD" className="w-8 h-8 object-contain" />
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-neutral-600">CallerDesk Calls</p>
+                  <p className="text-2xl font-bold text-neutral-900">{stats.callerDeskCalls}</p>
+                </div>
+              </div>
+            </div>
+
             {user?.role !== 'agent' && (
               <div
-                className={`bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 ${activeCard === 'available-agents'
+                className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'available-agents'
                   ? 'border-primary ring-2 ring-primary-200 shadow-xl'
                   : 'hover:shadow-xl hover:border-primary-200'
                   }`}
@@ -1509,230 +1636,230 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           )}
 
           {!showAvailableAgents && (
-          <div className="grid grid-cols-1 gap-8">
-            {/* Recent Calls Table */}
-            <div>
-              <div className="bg-background-secondary rounded-lg shadow-lg border">
-                <div className="px-6 py-4 border-b border-neutral-200">
-                  <div className="flex justify-between items-center">
-                    <div>
-                      <h2 className="text-lg font-semibold text-neutral-900">Recent Calls</h2>
-                      <p className="text-sm text-neutral-500 mt-1">
-                        View {startIndex}-{endIndex} of total {totalCallsCount} calls
-                      </p>
-                    </div>
-                    <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
-                      <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
-                        <i className="fas fa-list-ul text-primary"></i>
-                        Show:
-                      </label>
-                      <select
-                        value={callLimit}
-                        onChange={(e) => {
-                          setCallLimit(Number(e.target.value));
-                          setCurrentPage(1); // Reset to first page when limit changes
-                        }}
-                        className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
-                      >
-                        <option value={5}>5 calls</option>
-                        <option value={10}>10 calls</option>
-                        <option value={20}>20 calls</option>
-                        <option value={50}>50 calls</option>
-                        <option value={100}>100 calls</option>
-                      </select>
+            <div className="grid grid-cols-1 gap-8">
+              {/* Recent Calls Table */}
+              <div>
+                <div className="bg-background-secondary rounded-lg shadow-lg border">
+                  <div className="px-6 py-4 border-b border-neutral-200">
+                    <div className="flex justify-between items-center">
+                      <div>
+                        <h2 className="text-lg font-semibold text-neutral-900">Recent Calls</h2>
+                        <p className="text-sm text-neutral-500 mt-1">
+                          View {startIndex}-{endIndex} of total {totalCallsCount} calls
+                        </p>
+                      </div>
+                      <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
+                        <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
+                          <i className="fas fa-list-ul text-primary"></i>
+                          Show:
+                        </label>
+                        <select
+                          value={callLimit}
+                          onChange={(e) => {
+                            setCallLimit(Number(e.target.value));
+                            setCurrentPage(1); // Reset to first page when limit changes
+                          }}
+                          className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
+                        >
+                          <option value={5}>5 calls</option>
+                          <option value={10}>10 calls</option>
+                          <option value={20}>20 calls</option>
+                          <option value={50}>50 calls</option>
+                          <option value={100}>100 calls</option>
+                        </select>
+                      </div>
                     </div>
                   </div>
-                </div>
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-neutral-200">
-                    <thead className="bg-neutral-100">
-                      <tr>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                          Call Details
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                          Date
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                          Time
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                          Direction
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                          Status
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                          Duration
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                          Agent
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                          Recording
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                          Actions
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="bg-background-secondary divide-y divide-neutral-200">
-                      {callLogs.length === 0 ? (
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full divide-y divide-neutral-200">
+                      <thead className="bg-neutral-100">
                         <tr>
-                          <td colSpan={8} className="px-6 py-12 text-center text-neutral-500">
-                            <i className="fas fa-phone-slash text-4xl mb-4 block"></i>
-                            No calls found
-                          </td>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                            Call Details
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                            Date
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                            Time
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                            Direction
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                            Status
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                            Duration
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                            Agent
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                            Recording
+                          </th>
+                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                            Actions
+                          </th>
                         </tr>
-                      ) : (
-                        callLogs.map((call) => {
-                          const callTime = formatCallTime(call.created_at);
-                          return (
-                            <tr
-                              key={call.id}
-                              className="hover:bg-neutral-50 cursor-pointer"
-                              onClick={() => handleCallDetails(call)}
-                            >
-                              <td className="px-6 py-4 whitespace-nowrap">
-                                <div className="flex items-center">
-                                  <i className="fas fa-phone text-primary mr-3"></i>
-                                  <div>
-                                    <div className="text-sm font-medium text-neutral-900">
-                                      {call.caller_number}
-                                    </div>
-                                    <div className="text-xs text-neutral-500">
-                                      → {call.called_number}
+                      </thead>
+                      <tbody className="bg-background-secondary divide-y divide-neutral-200">
+                        {callLogs.length === 0 ? (
+                          <tr>
+                            <td colSpan={8} className="px-6 py-12 text-center text-neutral-500">
+                              <i className="fas fa-phone-slash text-4xl mb-4 block"></i>
+                              No calls found
+                            </td>
+                          </tr>
+                        ) : (
+                          callLogs.map((call) => {
+                            const callTime = formatCallTime(call.created_at);
+                            return (
+                              <tr
+                                key={call.id}
+                                className="hover:bg-neutral-50 cursor-pointer"
+                                onClick={() => handleCallDetails(call)}
+                              >
+                                <td className="px-6 py-4 whitespace-nowrap">
+                                  <div className="flex items-center">
+                                    <i className="fas fa-phone text-primary mr-3"></i>
+                                    <div>
+                                      <div className="text-sm font-medium text-neutral-900">
+                                        {call.caller_number}
+                                      </div>
+                                      <div className="text-xs text-neutral-500">
+                                        → {call.called_number}
+                                      </div>
                                     </div>
                                   </div>
-                                </div>
-                              </td>
-                              <td className="px-6 py-4 whitespace-nowrap">
-                                <div className="text-sm text-neutral-900">{callTime.date}</div>
-                              </td>
-                              <td className="px-6 py-4 whitespace-nowrap">
-                                <div className="text-sm text-neutral-900">{callTime.time}</div>
-                                <div className="text-xs text-neutral-400">{callTime.relative}</div>
-                              </td>
-                              <td className="px-6 py-4 whitespace-nowrap">
-                                <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-info/10 text-info">
-                                  {call.call_type === 'inbound' ? 'Inbound' : 'Outbound'}
-                                </span>
-                              </td>
-                              <td className="px-6 py-4 whitespace-nowrap">
-                                <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${call.call_status === 'completed'
-                                  ? 'bg-success/10 text-success'
-                                  : call.call_status === 'missed'
-                                    ? 'bg-error/10 text-error'
-                                    : 'bg-warning/10 text-warning'
-                                  }`}>
-                                  <i className={`fas ${call.call_status === 'completed'
-                                    ? 'fa-check-circle'
+                                </td>
+                                <td className="px-6 py-4 whitespace-nowrap">
+                                  <div className="text-sm text-neutral-900">{callTime.date}</div>
+                                </td>
+                                <td className="px-6 py-4 whitespace-nowrap">
+                                  <div className="text-sm text-neutral-900">{callTime.time}</div>
+                                  <div className="text-xs text-neutral-400">{callTime.relative}</div>
+                                </td>
+                                <td className="px-6 py-4 whitespace-nowrap">
+                                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-info/10 text-info">
+                                    {call.call_type === 'inbound' ? 'Inbound' : 'Outbound'}
+                                  </span>
+                                </td>
+                                <td className="px-6 py-4 whitespace-nowrap">
+                                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${call.call_status === 'completed'
+                                    ? 'bg-success/10 text-success'
                                     : call.call_status === 'missed'
-                                      ? 'fa-times-circle'
-                                      : 'fa-clock'
-                                    } mr-1`}></i>
-                                  {call.call_status}
-                                </span>
-                              </td>
-                              <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
-                                {formatDuration(call.call_duration)}
-                              </td>
-                              <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
-                                {call.tata_agent_name || call.users?.name || 'Unknown'}
-                              </td>
+                                      ? 'bg-error/10 text-error'
+                                      : 'bg-warning/10 text-warning'
+                                    }`}>
+                                    <i className={`fas ${call.call_status === 'completed'
+                                      ? 'fa-check-circle'
+                                      : call.call_status === 'missed'
+                                        ? 'fa-times-circle'
+                                        : 'fa-clock'
+                                      } mr-1`}></i>
+                                    {call.call_status}
+                                  </span>
+                                </td>
+                                <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
+                                  {formatDuration(call.call_duration)}
+                                </td>
+                                <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
+                                  {call.tata_agent_name || call.users?.name || 'Unknown'}
+                                </td>
 
-                              <td className="px-6 py-4 whitespace-nowrap">
-                                {call.recording_url ? (
+                                <td className="px-6 py-4 whitespace-nowrap">
+                                  {call.recording_url ? (
+                                    <button
+                                      disabled={!call.call_duration || call.call_duration === 0}
+                                      onClick={(e) => handlePlayAudio(e, call.id, call.recording_url!)}
+                                      className={`transition-colors duration-200 focus:outline-none ${(!call.call_duration || call.call_duration === 0)
+                                        ? 'text-success opacity-50 cursor-not-allowed'
+                                        : playingAudioId === call.id
+                                          ? 'text-primary scale-110'
+                                          : 'text-success hover:text-success-dark hover:scale-110'
+                                        }`}
+                                      title={(!call.call_duration || call.call_duration === 0) ? "No recording (0s duration)" : (playingAudioId === call.id ? "Pause Recording" : "Play Recording")}
+                                    >
+                                      <i className={`fas ${playingAudioId === call.id ? 'fa-pause-circle' : 'fa-play-circle'} text-2xl`}></i>
+                                    </button>
+                                  ) : (
+                                    <i className="fas fa-volume-mute text-neutral-300 text-xl" title="No recording available"></i>
+                                  )}
+                                </td>
+                                <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
                                   <button
-                                    disabled={!call.call_duration || call.call_duration === 0}
-                                    onClick={(e) => handlePlayAudio(e, call.id, call.recording_url!)}
-                                    className={`transition-colors duration-200 focus:outline-none ${(!call.call_duration || call.call_duration === 0)
-                                      ? 'text-success opacity-50 cursor-not-allowed'
-                                      : playingAudioId === call.id
-                                        ? 'text-primary scale-110'
-                                        : 'text-success hover:text-success-dark hover:scale-110'
-                                      }`}
-                                    title={(!call.call_duration || call.call_duration === 0) ? "No recording (0s duration)" : (playingAudioId === call.id ? "Pause Recording" : "Play Recording")}
+                                    onClick={(e) => {
+                                      e.stopPropagation();
+                                      handleAddReview(call);
+                                    }}
+                                    className="text-primary hover:text-primary-dark transition-colors duration-200"
                                   >
-                                    <i className={`fas ${playingAudioId === call.id ? 'fa-pause-circle' : 'fa-play-circle'} text-2xl`}></i>
+                                    <i className="fas fa-star mr-1"></i>
+                                    Add Review
                                   </button>
-                                ) : (
-                                  <i className="fas fa-volume-mute text-neutral-300 text-xl" title="No recording available"></i>
-                                )}
-                              </td>
-                              <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                                <button
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                    handleAddReview(call);
-                                  }}
-                                  className="text-primary hover:text-primary-dark transition-colors duration-200"
-                                >
-                                  <i className="fas fa-star mr-1"></i>
-                                  Add Review
-                                </button>
-                              </td>
-                            </tr>
-                          );
-                        })
-                      )}
-                    </tbody>
-                  </table>
-                </div>
+                                </td>
+                              </tr>
+                            );
+                          })
+                        )}
+                      </tbody>
+                    </table>
+                  </div>
 
-                {/* Pagination Controls */}
-                {totalPages > 1 && (
-                  <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary">
-                    <div className="flex items-center justify-between">
-                      <div className="flex items-center space-x-2">
-                        <button
-                          onClick={goToFirstPage}
-                          disabled={currentPage === 1}
-                          className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          <i className="fas fa-angle-double-left mr-1"></i>
-                          First
-                        </button>
-                        <button
-                          onClick={goToPreviousPage}
-                          disabled={currentPage === 1}
-                          className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          <i className="fas fa-angle-left mr-1"></i>
-                          Previous
-                        </button>
-                      </div>
+                  {/* Pagination Controls */}
+                  {totalPages > 1 && (
+                    <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary">
+                      <div className="flex items-center justify-between">
+                        <div className="flex items-center space-x-2">
+                          <button
+                            onClick={goToFirstPage}
+                            disabled={currentPage === 1}
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            <i className="fas fa-angle-double-left mr-1"></i>
+                            First
+                          </button>
+                          <button
+                            onClick={goToPreviousPage}
+                            disabled={currentPage === 1}
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            <i className="fas fa-angle-left mr-1"></i>
+                            Previous
+                          </button>
+                        </div>
 
-                      <div className="flex items-center space-x-2">
-                        <span className="text-sm text-neutral-600">
-                          Page {currentPage} of {totalPages}
-                        </span>
-                      </div>
+                        <div className="flex items-center space-x-2">
+                          <span className="text-sm text-neutral-600">
+                            Page {currentPage} of {totalPages}
+                          </span>
+                        </div>
 
-                      <div className="flex items-center space-x-2">
-                        <button
-                          onClick={goToNextPage}
-                          disabled={currentPage === totalPages}
-                          className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          Next
-                          <i className="fas fa-angle-right ml-1"></i>
-                        </button>
-                        <button
-                          onClick={goToLastPage}
-                          disabled={currentPage === totalPages}
-                          className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
-                        >
-                          Last
-                          <i className="fas fa-angle-double-right ml-1"></i>
-                        </button>
+                        <div className="flex items-center space-x-2">
+                          <button
+                            onClick={goToNextPage}
+                            disabled={currentPage === totalPages}
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            Next
+                            <i className="fas fa-angle-right ml-1"></i>
+                          </button>
+                          <button
+                            onClick={goToLastPage}
+                            disabled={currentPage === totalPages}
+                            className="px-3 py-1 text-sm border border-neutral-300 rounded-md hover:bg-neutral-100 disabled:opacity-50 disabled:cursor-not-allowed"
+                          >
+                            Last
+                            <i className="fas fa-angle-double-right ml-1"></i>
+                          </button>
+                        </div>
                       </div>
                     </div>
-                  </div>
-                )}
+                  )}
+                </div>
               </div>
             </div>
-          </div>
           )}
 
           {/* Call Outcome Update Modal */}

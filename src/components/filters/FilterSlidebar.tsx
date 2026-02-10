@@ -1312,6 +1312,16 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           active: false
         },
         {
+          id: 'calling_platform',
+          field: 'calling_platform',
+          label: 'Platform',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['Tata Tele', 'CallerDesk'],
+          active: false
+        },
+        {
           id: 'date_range',
           field: 'created_at',
           label: 'Date Range',
