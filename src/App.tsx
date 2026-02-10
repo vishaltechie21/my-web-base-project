@@ -84,6 +84,7 @@ import CreateProject from './pages/projects/CreateProject'
 import EditProject from './pages/projects/EditProject'
 import ProjectDetail from './pages/projects/ProjectDetail'
 import OverdueUnits from './pages/inventory/OverdueUnits'
+import InventoryDashboard from './pages/inventory/InventoryDashboard'
 import HRMSDashboard from './pages/hrms/Dashboard'
 import Employees from './pages/hrms/Employees'
 import EmployeeProfile from './pages/hrms/EmployeeProfile'
@@ -931,6 +932,13 @@ export default function App() {
                             </FeatureGuard>
                           </RoleGuard>
                         } />
+                        <Route path="/agent/inventory/dashboard" element={
+                          <RoleGuard allowedRoles={['agent']}>
+                            <FeatureGuard feature="inventory_management">
+                              <InventoryDashboard />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
                         <Route path="/agent/calls/history" element={
                           <RoleGuard allowedRoles={['agent']}>
                             <FeatureGuard feature="calling">
@@ -1019,6 +1027,13 @@ export default function App() {
                           <RoleGuard allowedRoles={['manager']}>
                             <FeatureGuard feature="inventory_management">
                               <OverdueUnits />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/manager/inventory/dashboard" element={
+                          <RoleGuard allowedRoles={['manager']}>
+                            <FeatureGuard feature="inventory_management">
+                              <InventoryDashboard />
                             </FeatureGuard>
                           </RoleGuard>
                         } />
@@ -1281,6 +1296,13 @@ export default function App() {
                             </FeatureGuard>
                           </RoleGuard>
                         } />
+                        <Route path="/organization/inventory/dashboard" element={
+                          <RoleGuard allowedRoles={['organization']}>
+                            <FeatureGuard feature="inventory_management">
+                              <InventoryDashboard />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
 
                         {/* Role-based routes - Superadmin */}
                         <Route path="/superadmin/dashboard" element={
@@ -1367,6 +1389,13 @@ export default function App() {
                           <RoleGuard allowedRoles={['administrator']}>
                             <FeatureGuard feature="inventory_management">
                               <OverdueUnits />
+                            </FeatureGuard>
+                          </RoleGuard>
+                        } />
+                        <Route path="/superadmin/inventory/dashboard" element={
+                          <RoleGuard allowedRoles={['administrator']}>
+                            <FeatureGuard feature="inventory_management">
+                              <InventoryDashboard />
                             </FeatureGuard>
                           </RoleGuard>
                         } />
