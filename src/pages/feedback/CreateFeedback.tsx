@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
+import { useHRMSOrganization } from '../../hooks/useHRMSOrganization';
 import { FeedbackService } from '../../services/feedbackService';
 import { DocumentService } from '../../services/documentService';
 import type { CreateFeedbackDTO, FeedbackAttachment } from '../../types/feedback';
@@ -8,6 +9,7 @@ import type { CreateFeedbackDTO, FeedbackAttachment } from '../../types/feedback
 export default function CreateFeedback() {
   const navigate = useNavigate();
   const { data: user } = useProfile();
+  const { organizationId } = useHRMSOrganization();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -94,7 +96,7 @@ export default function CreateFeedback() {
       }
 
       setUploadStatus('Submitting feedback...');
-      const service = new FeedbackService(user);
+      const service = new FeedbackService(user, organizationId);
 
       // Update form data with attachments
       const finalData = {
