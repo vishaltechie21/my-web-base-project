@@ -12,7 +12,7 @@ export interface HoldEntry {
     otp_verified?: boolean;
 }
 
-export const IS_OTP = true;
+export const IS_OTP = false;
 
 export class OtpService {
     public static readonly isOTP = IS_OTP;
