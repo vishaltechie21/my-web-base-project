@@ -8,4 +8,5 @@ export interface CrmUserProfile {
   phone?: string | null;
   organization_id: string | null;
   current_call_id?: string | null;
+  is_available_for_calls?: boolean;
 }
