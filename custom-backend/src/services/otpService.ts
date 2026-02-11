@@ -12,7 +12,11 @@ export interface HoldEntry {
     otp_verified?: boolean;
 }
 
+export const IS_OTP = true;
+
 export class OtpService {
+    public static readonly isOTP = IS_OTP;
+
     /**
      * Generate an OTP and store it in the plot's hold_by JSON
      */
