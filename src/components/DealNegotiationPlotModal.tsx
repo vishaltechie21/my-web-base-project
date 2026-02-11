@@ -667,7 +667,11 @@ export default function DealNegotiationPlotModal({
         })
         const result = await response.json()
         if (result.success) {
-          setShowOtpModal(true)
+          if (result.otpRequired === false) {
+            await executeSave(true)
+          } else {
+            setShowOtpModal(true)
+          }
         } else {
           throw new Error(result.message || 'Failed to generate OTP')
         }

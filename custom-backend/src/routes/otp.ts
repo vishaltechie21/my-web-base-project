@@ -1,5 +1,5 @@
 import express from 'express';
-import { otpService } from '../services/otpService.js';
+import { otpService, IS_OTP } from '../services/otpService.js';
 
 const router = express.Router();
 
@@ -14,10 +14,14 @@ router.post('/generate', async (req, res) => {
             return res.status(400).json({ success: false, message: 'userId, plotIds, and leadId are required' });
         }
 
+        if (!IS_OTP) {
+            return res.json({ success: true, message: 'OTP is disabled', otpRequired: false });
+        }
+
         const otpCode = await otpService.generatePlotOtp(plotIds, leadId, userId);
         await otpService.sendOtp(userId, otpCode, action, plotIds);
 
-        return res.json({ success: true, message: 'OTP sent successfully' });
+        return res.json({ success: true, message: 'OTP sent successfully', otpRequired: true });
     } catch (error: unknown) {
         console.error('Error generating OTP:', error);
         return res.status(500).json({ success: false, message: (error as Error).message || 'Internal server error' });
