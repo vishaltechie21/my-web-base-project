@@ -92,7 +92,7 @@ export default function LeadSourceStats({
     fetchStats()
   }, [organizationId, agentId])
 
-  const getSourceIcon = (source: string) => {
+  const getSourceIcon = (source: string): string => {
     switch (source.toLowerCase()) {
       case 'meta':
         return 'meta-ads-logo' // Special marker for Meta Ads logo
@@ -104,6 +104,8 @@ export default function LeadSourceStats({
         return 'tata-ivr-logo' // Special marker for TATA Tele Business Services logo
       case 'housing':
         return 'housing-logo' // Special marker for housing logo
+      case 'callerdesk':
+        return 'callerdesk-logo' // Special marker for CallerDesk logo
       case 'manual entry':
         return 'fas fa-keyboard' // Icon for manual entry
       case 'excel import':
@@ -126,6 +128,8 @@ export default function LeadSourceStats({
       case 'tata tele':
         return 'bg-transparent'
       case 'housing':
+        return 'bg-transparent'
+      case 'callerdesk':
         return 'bg-transparent'
       case 'manual entry':
         return 'bg-gradient-warning text-white' // Color for manual entry
@@ -253,6 +257,12 @@ export default function LeadSourceStats({
                         src="/meta-ads-logo.png"
                         alt="Meta Ads"
                         className="w-full h-full object-contain rounded-lg p-1"
+                      />
+                    ) : getSourceIcon(stat.source) === 'callerdesk-logo' ? (
+                      <img
+                        src="/callerdesk.png"
+                        alt="CallerDesk"
+                        className="w-full h-full object-contain rounded-lg"
                       />
                     ) : getSourceIcon(stat.source) === 'tata-ivr-logo' ? (
                       <img

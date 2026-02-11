@@ -714,7 +714,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           type: 'multiselect',
           operator: 'include',
           value: [],
-          options: ['Website', 'Google', 'Meta', 'Manual Entry', 'Excel Import', 'Tata Tele', 'Housing.com'],
+          options: ['Website', 'Google', 'Meta', 'Manual Entry', 'Excel Import', 'Tata Tele', 'Housing.com', 'CallerDesk'],
           active: false
         },
         {
@@ -1309,6 +1309,16 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           operator: 'include',
           value: '',
           options: ['Yes', 'No'],
+          active: false
+        },
+        {
+          id: 'calling_platform',
+          field: 'calling_platform',
+          label: 'Platform',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: ['Tata Tele', 'CallerDesk'],
           active: false
         },
         {
