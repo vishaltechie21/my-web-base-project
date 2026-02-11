@@ -29,6 +29,8 @@ import LeadManagement from './pages/lead-management/LeadManagement'
 import CreateAssignmentRule from './pages/lead-management/CreateAssignmentRule'
 
 import './App.css'
+import 'react-toastify/dist/ReactToastify.css'
+import { ToastContainer } from 'react-toastify'
 import LeadForm from './pages/leads/CreateLeads'
 import ImportLeads from './pages/leads/ImportLeads'
 import CreateSampleFilePage from './pages/leads/CreateSampleFilePage'
@@ -1407,6 +1409,18 @@ export default function App() {
               </FeatureProvider>
             </PermissionProvider>
           </AuthProvider>
+          <ToastContainer
+            position="top-right"
+            autoClose={3000}
+            hideProgressBar={false}
+            newestOnTop
+            closeOnClick
+            rtl={false}
+            pauseOnFocusLoss
+            draggable
+            pauseOnHover
+            theme="colored"
+          />
         </SocketProvider>
       </BrowserRouter>
     </ErrorBoundary>

@@ -1,4 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
+import { supabase } from '../../supabase/lib/supabase';
+import { toast } from 'react-toastify';
 import { NotificationService } from '../services/notificationService';
 import { useAuth } from './layout/auth-context';
 import type { Notification } from '../types/notification';
@@ -33,44 +35,17 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
       setLoading(false);
     }
   }, [user?.id]);
-
-  // Load notifications
-  useEffect(() => {
-    if (user?.id) {
-      loadNotifications();
+  const getPriorityIcon = (priority: Notification['priority']) => {
+    switch (priority) {
+      case 'urgent': return 'fa-circle-exclamation';
+      case 'high': return 'fa-triangle-exclamation';
+      case 'normal': return 'fa-circle-info';
+      case 'low': return 'fa-circle';
+      default: return 'fa-circle-info';
     }
-  }, [user?.id, loadNotifications]);
+  };
 
-  // Handle clicks outside the notification popup
-  useEffect(() => {
-    const handleClickOutside = (event: MouseEvent) => {
-      if (!isOpen) return;
-
-      const target = event.target as Node;
-      
-      // Check if click is outside both the notification button and the popup
-      if (
-        notificationRef.current &&
-        popupRef.current &&
-        !notificationRef.current.contains(target) &&
-        !popupRef.current.contains(target)
-      ) {
-        setIsOpen(false);
-      }
-    };
-
-    // Add event listener when popup is open
-    if (isOpen) {
-      document.addEventListener('mousedown', handleClickOutside);
-    }
-
-    // Cleanup event listener
-    return () => {
-      document.removeEventListener('mousedown', handleClickOutside);
-    };
-  }, [isOpen]);
-
-  const handleNotificationClick = async (notification: Notification) => {
+  const handleNotificationClick = useCallback(async (notification: Notification) => {
     // Mark notification as read if it's unread
     if (!notification.read) {
       try {
@@ -95,7 +70,105 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
         setIsOpen(false);
       }
     }
-  };
+  }, [attemptNavigation]);
+
+  // Load notifications
+  useEffect(() => {
+    if (user?.id) {
+      loadNotifications();
+    }
+  }, [user?.id, loadNotifications]);
+
+  // Realtime notifications listener
+  useEffect(() => {
+    if (!user?.id) return;
+
+    console.log('🔔 Setting up realtime notifications for user:', user.id);
+
+    const channel = supabase
+      .channel(`user-notifications-${user.id}`)
+      .on(
+        'postgres_changes',
+        {
+          event: 'INSERT',
+          schema: 'public',
+          table: 'notification',
+          filter: `user_id=eq.${user.id}`
+        },
+        async (payload) => {
+          const newNotification = payload.new as Notification;
+          console.log('🔔 New notification received via realtime:', newNotification);
+
+          // Update local state
+          setNotifications(prev => [newNotification, ...prev]);
+          setUnreadCount(prev => prev + 1);
+
+          // Show toast
+          toast.info(
+            <div
+              onClick={async () => {
+                await handleNotificationClick(newNotification);
+              }}
+              className="cursor-pointer"
+            >
+              <div className="font-bold">{newNotification.title}</div>
+              <div className="text-sm line-clamp-2">{newNotification.body}</div>
+            </div>,
+            {
+              position: "top-right",
+              autoClose: 5000,
+              hideProgressBar: false,
+              closeOnClick: true,
+              pauseOnHover: true,
+              draggable: true,
+              theme: "colored",
+              icon: () => {
+                const iconClass = getPriorityIcon(newNotification.priority);
+                return <i className={`fa-solid ${iconClass}`}></i>;
+              }
+            }
+          );
+        }
+      )
+      .subscribe((status) => {
+        console.log(`🔔 Notification channel status for ${user.id}:`, status);
+      });
+
+    return () => {
+      console.log('🔕 Cleaning up realtime notifications for user:', user.id);
+      supabase.removeChannel(channel);
+    };
+  }, [user?.id, attemptNavigation, handleNotificationClick]);
+
+  // Handle clicks outside the notification popup
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (!isOpen) return;
+
+      const target = event.target as Node;
+
+      // Check if click is outside both the notification button and the popup
+      if (
+        notificationRef.current &&
+        popupRef.current &&
+        !notificationRef.current.contains(target) &&
+        !popupRef.current.contains(target)
+      ) {
+        setIsOpen(false);
+      }
+    };
+
+    // Add event listener when popup is open
+    if (isOpen) {
+      document.addEventListener('mousedown', handleClickOutside);
+    }
+
+    // Cleanup event listener
+    return () => {
+      document.removeEventListener('mousedown', handleClickOutside);
+    };
+  }, [isOpen]);
+
 
   const handleMarkAllAsRead = async () => {
     if (!user?.id || unreadCount === 0) return;
@@ -170,15 +243,6 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
     }
   };
 
-  const getPriorityIcon = (priority: Notification['priority']) => {
-    switch (priority) {
-      case 'urgent': return 'fa-circle-exclamation';
-      case 'high': return 'fa-triangle-exclamation';
-      case 'normal': return 'fa-circle-info';
-      case 'low': return 'fa-circle';
-      default: return 'fa-circle-info';
-    }
-  };
 
   return (
     <div className={`relative ${className}`} ref={notificationRef}>
@@ -207,7 +271,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
             onClick={() => setIsOpen(false)}
           />
 
-          <div 
+          <div
             ref={popupRef}
             className="fixed right-4 top-20 w-96 bg-white rounded-xl shadow-2xl border border-neutral-300 z-[9999] overflow-hidden"
             onClick={(e) => e.stopPropagation()}
@@ -315,8 +379,8 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
                   onClick={handleMarkAllAsRead}
                   disabled={unreadCount === 0}
                   className={`w-full text-center text-sm font-semibold transition-colors cursor-pointer ${unreadCount === 0
-                      ? 'text-neutral-400 cursor-not-allowed'
-                      : 'text-primary hover:text-primary-dark'
+                    ? 'text-neutral-400 cursor-not-allowed'
+                    : 'text-primary hover:text-primary-dark'
                     }`}
                 >
                   <i className="fa-solid fa-check-double mr-2"></i>
