@@ -795,9 +795,21 @@ input[type="number"] {
   background-color: rgb(148, 163, 184);
 }
 
-/* Firefox scrollbar */
-.sidebar-scrollbar {
+/* Hide scrollbar for Chrome, Safari and Opera */
+.scrollbar-hide::-webkit-scrollbar {
+  display: none;
+}
+
+/* Hide scrollbar for IE, Edge and Firefox */
+.scrollbar-hide {
+  -ms-overflow-style: none;
+  /* IE and Edge */
   scrollbar-width: none;
+  /* Firefox */
+}
+
+.sidebar-scrollbar {
+  scrollbar-width: thin;
   scrollbar-color: rgb(203, 213, 225) transparent;
 }
 

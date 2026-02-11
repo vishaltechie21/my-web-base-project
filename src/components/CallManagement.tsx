@@ -1287,7 +1287,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
           {/* Stats Cards */}
           <div
-            className="flex overflow-x-auto pb-4 gap-6 mb-8 custom-scrollbar snap-x snap-mandatory"
+            className="flex overflow-x-auto pb-4 gap-6 mb-8 scrollbar-hide snap-x snap-mandatory"
           >
             <div
               className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'total-calls'
