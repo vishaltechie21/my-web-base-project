@@ -43,8 +43,8 @@
     --color-info-light: rgb(224, 242, 254);
     --color-info-dark: rgb(11, 132, 186);
 
-    /* Resell (Teal Mix) - Mixed with Green */
-    --color-resell: color-mix(in srgb, var(--color-info), var(--color-success) 60%);
+    /* Resell (Green-Gold-Black Metallic) - Unique & Professional */
+    --color-resell: rgb(22, 101, 52);
     --color-resell-light: color-mix(in srgb, var(--color-resell), transparent 90%);
     --color-resell-dark: color-mix(in srgb, var(--color-resell), black 20%);
 
@@ -429,6 +429,10 @@
 
   .bg-resell-dark {
     background-color: var(--color-resell-dark);
+  }
+
+  .bg-gradient-resell {
+    background: linear-gradient(135deg, #166534 0%, #d4af37 50%, #000000 100%);
   }
 
   /* Neutral Colors - Theme Gray */

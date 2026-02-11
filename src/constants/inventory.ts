@@ -26,7 +26,7 @@ export const PLOT_STATUS_COLORS: Record<string, { bg: string; text: string; bord
     border: 'border-info'
   },
   resell: {
-    bg: 'bg-resell',
+    bg: 'bg-gradient-resell',
     text: 'text-white',
     border: 'border-resell'
   }

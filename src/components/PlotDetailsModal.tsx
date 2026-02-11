@@ -1001,7 +1001,7 @@ export default function PlotDetailsModal({
           className="px-6 py-4 text-white rounded-t-lg"
           style={{
             background: formData.status === 'resell'
-              ? 'linear-gradient(to right, #0d9488, #0f766e)' // Teal gradient for Resell
+              ? 'linear-gradient(to right, #166534, #d4af37, #000000)' // Green-Gold-Black gradient for Resell
               : formData.status === 'sold' || formData.status === 'registry'
                 ? 'linear-gradient(to right, var(--color-error), #b91c1c)' // Red gradient for Sold
                 : formData.status === 'hold' || formData.status === 'strong_hold'
