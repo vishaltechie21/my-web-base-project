@@ -1747,6 +1747,7 @@ export type Database = {
           full_name: string | null
           id: string
           industry: string | null
+          interested_in_location: string | null
           is_deal: boolean | null
           last_call_time: string | null
           last_name: string | null
@@ -1764,6 +1765,7 @@ export type Database = {
           priority: Database["public"]["Enums"]["crm_lead_priority"] | null
           private: boolean | null
           project_interested: string | null
+          purpose_of_buying: string | null
           salutation: string | null
           secondary_email: string | null
           skype_id: string | null
@@ -1777,8 +1779,6 @@ export type Database = {
           twitter: string | null
           web_page: string | null
           website: string | null
-          purpose_of_buying: string | null
-          interested_in_location: string | null
         }
         Insert: {
           activity_time?: string | null
@@ -1815,6 +1815,7 @@ export type Database = {
           full_name?: string | null
           id: string
           industry?: string | null
+          interested_in_location?: string | null
           is_deal?: boolean | null
           last_call_time?: string | null
           last_name?: string | null
@@ -1832,6 +1833,7 @@ export type Database = {
           priority?: Database["public"]["Enums"]["crm_lead_priority"] | null
           private?: boolean | null
           project_interested?: string | null
+          purpose_of_buying?: string | null
           salutation?: string | null
           secondary_email?: string | null
           skype_id?: string | null
@@ -1845,8 +1847,6 @@ export type Database = {
           twitter?: string | null
           web_page?: string | null
           website?: string | null
-          purpose_of_buying?: string | null
-          interested_in_location?: string | null
         }
         Update: {
           activity_time?: string | null
@@ -1883,6 +1883,7 @@ export type Database = {
           full_name?: string | null
           id?: string
           industry?: string | null
+          interested_in_location?: string | null
           is_deal?: boolean | null
           last_call_time?: string | null
           last_name?: string | null
@@ -1900,6 +1901,7 @@ export type Database = {
           priority?: Database["public"]["Enums"]["crm_lead_priority"] | null
           private?: boolean | null
           project_interested?: string | null
+          purpose_of_buying?: string | null
           salutation?: string | null
           secondary_email?: string | null
           skype_id?: string | null
@@ -1913,8 +1915,6 @@ export type Database = {
           twitter?: string | null
           web_page?: string | null
           website?: string | null
-          purpose_of_buying?: string | null
-          interested_in_location?: string | null
         }
         Relationships: [
           {
@@ -2587,6 +2587,7 @@ export type Database = {
           block_id: string | null
           created_at: string
           dimension_unit: string | null
+          expected_registry_date: string | null
           grid_col: number
           grid_row: number
           hold_by: string | null
@@ -2598,7 +2599,9 @@ export type Database = {
           price: number | null
           project_id: string
           registry_date: string | null
+          registry_name: string | null
           sold_by: string | null
+          sold_date: string | null
           sold_to: string | null
           status: Database["public"]["Enums"]["plot_status"]
           unit_description: string | null
@@ -2610,6 +2613,7 @@ export type Database = {
           block_id?: string | null
           created_at?: string
           dimension_unit?: string | null
+          expected_registry_date?: string | null
           grid_col: number
           grid_row: number
           hold_by?: string | null
@@ -2621,7 +2625,9 @@ export type Database = {
           price?: number | null
           project_id: string
           registry_date?: string | null
+          registry_name?: string | null
           sold_by?: string | null
+          sold_date?: string | null
           sold_to?: string | null
           status?: Database["public"]["Enums"]["plot_status"]
           unit_description?: string | null
@@ -2633,6 +2639,7 @@ export type Database = {
           block_id?: string | null
           created_at?: string
           dimension_unit?: string | null
+          expected_registry_date?: string | null
           grid_col?: number
           grid_row?: number
           hold_by?: string | null
@@ -2644,7 +2651,9 @@ export type Database = {
           price?: number | null
           project_id?: string
           registry_date?: string | null
+          registry_name?: string | null
           sold_by?: string | null
+          sold_date?: string | null
           sold_to?: string | null
           status?: Database["public"]["Enums"]["plot_status"]
           unit_description?: string | null
@@ -3314,8 +3323,8 @@ export type Database = {
           emergency_contact_relation: string | null
           employee_id: string | null
           employment_status:
-          | Database["public"]["Enums"]["employment_status"]
-          | null
+            | Database["public"]["Enums"]["employment_status"]
+            | null
           employment_type: Database["public"]["Enums"]["employment_type"] | null
           fcm_token: string | null
           features: string[] | null
@@ -3329,8 +3338,8 @@ export type Database = {
           lead_statuses: string[] | null
           name: string
           onboarding_status:
-          | Database["public"]["Enums"]["onboarding_status"]
-          | null
+            | Database["public"]["Enums"]["onboarding_status"]
+            | null
           organization_id: string | null
           organization_token: string | null
           pan_number: string | null
@@ -3375,11 +3384,11 @@ export type Database = {
           emergency_contact_relation?: string | null
           employee_id?: string | null
           employment_status?:
-          | Database["public"]["Enums"]["employment_status"]
-          | null
+            | Database["public"]["Enums"]["employment_status"]
+            | null
           employment_type?:
-          | Database["public"]["Enums"]["employment_type"]
-          | null
+            | Database["public"]["Enums"]["employment_type"]
+            | null
           fcm_token?: string | null
           features?: string[] | null
           hr_manager_id?: string | null
@@ -3392,8 +3401,8 @@ export type Database = {
           lead_statuses?: string[] | null
           name: string
           onboarding_status?:
-          | Database["public"]["Enums"]["onboarding_status"]
-          | null
+            | Database["public"]["Enums"]["onboarding_status"]
+            | null
           organization_id?: string | null
           organization_token?: string | null
           pan_number?: string | null
@@ -3438,11 +3447,11 @@ export type Database = {
           emergency_contact_relation?: string | null
           employee_id?: string | null
           employment_status?:
-          | Database["public"]["Enums"]["employment_status"]
-          | null
+            | Database["public"]["Enums"]["employment_status"]
+            | null
           employment_type?:
-          | Database["public"]["Enums"]["employment_type"]
-          | null
+            | Database["public"]["Enums"]["employment_type"]
+            | null
           fcm_token?: string | null
           features?: string[] | null
           hr_manager_id?: string | null
@@ -3455,8 +3464,8 @@ export type Database = {
           lead_statuses?: string[] | null
           name?: string
           onboarding_status?:
-          | Database["public"]["Enums"]["onboarding_status"]
-          | null
+            | Database["public"]["Enums"]["onboarding_status"]
+            | null
           organization_id?: string | null
           organization_token?: string | null
           pan_number?: string | null
@@ -3712,34 +3721,34 @@ export type Database = {
       biometric_sync_type: "attendance" | "users" | "full"
       crm_lead_priority: "Normal" | "High" | "Urgent"
       crm_notification_delivery_status:
-      | "pending"
-      | "sent"
-      | "failed"
-      | "delivered"
+        | "pending"
+        | "sent"
+        | "failed"
+        | "delivered"
       crm_notification_priority: "low" | "normal" | "high" | "urgent"
       crm_notification_type:
-      | "lead_assigned"
-      | "lead_updated"
-      | "lead_created"
-      | "user_created"
-      | "user_approved"
-      | "permission_granted"
-      | "system_alert"
-      | "integration_sync"
-      | "task_reminder"
-      | "message"
+        | "lead_assigned"
+        | "lead_updated"
+        | "lead_created"
+        | "user_created"
+        | "user_approved"
+        | "permission_granted"
+        | "system_alert"
+        | "integration_sync"
+        | "task_reminder"
+        | "message"
       crm_role:
-      | "administrator"
-      | "super_admin"
-      | "sub_admin"
-      | "user"
-      | "organization"
-      | "manager"
-      | "agent"
-      | "hr"
-      | "other"
-      | "channel_partner"
-      | "independent_agent"
+        | "administrator"
+        | "super_admin"
+        | "sub_admin"
+        | "user"
+        | "organization"
+        | "manager"
+        | "agent"
+        | "hr"
+        | "other"
+        | "channel_partner"
+        | "independent_agent"
       crm_user_status: "active" | "inactive" | "suspended"
       employment_status: "active" | "on_leave" | "terminated" | "resigned"
       employment_type: "full_time" | "part_time" | "contract" | "intern"
@@ -3748,46 +3757,46 @@ export type Database = {
       feedback_status: "new" | "in_progress" | "waiting" | "resolved" | "closed"
       feedback_type: "complaint" | "suggestion" | "appreciation" | "issue"
       hrms_document_type:
-      | "offer_letter"
-      | "id_proof"
-      | "address_proof"
-      | "experience_certificate"
-      | "salary_slip"
-      | "policy"
-      | "other"
+        | "offer_letter"
+        | "id_proof"
+        | "address_proof"
+        | "experience_certificate"
+        | "salary_slip"
+        | "policy"
+        | "other"
       hrms_task_priority: "low" | "normal" | "high" | "urgent"
       hrms_task_status:
-      | "pending"
-      | "in_progress"
-      | "completed"
-      | "overdue"
-      | "cancelled"
+        | "pending"
+        | "in_progress"
+        | "completed"
+        | "overdue"
+        | "cancelled"
       kpi_status: "on_track" | "at_risk" | "below_target"
       leave_request_status: "pending" | "approved" | "rejected" | "cancelled"
       onboarding_status: "pending" | "in_progress" | "completed" | "rejected"
       payroll_sync_status: "success" | "failed" | "partial"
       payroll_sync_type: "salary" | "incentive" | "attendance" | "full"
       plot_status:
-      | "available"
-      | "sold"
-      | "hold"
-      | "strong_hold"
-      | "registry"
-      | "resell"
+        | "available"
+        | "sold"
+        | "hold"
+        | "strong_hold"
+        | "registry"
+        | "resell"
       profile_type:
-      | "site_manager"
-      | "engineer"
-      | "accountant"
-      | "receptionist"
-      | "it"
-      | "trainer"
+        | "site_manager"
+        | "engineer"
+        | "accountant"
+        | "receptionist"
+        | "it"
+        | "trainer"
       task_status: "open" | "closed"
       task_type: "call" | "meeting" | "email"
       unit_release_request_status:
-      | "requested"
-      | "approved"
-      | "rejected"
-      | "cancelled"
+        | "requested"
+        | "approved"
+        | "rejected"
+        | "cancelled"
     }
     CompositeTypes: {
       [_ in never]: never
@@ -3801,116 +3810,116 @@ type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
 
 export type Tables<
   DefaultSchemaTableNameOrOptions extends
-  | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
-  | { schema: keyof DatabaseWithoutInternals },
+    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
+    | { schema: keyof DatabaseWithoutInternals },
   TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
-  ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
-    DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-  : never = never,
+    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
+        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
+    : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
   ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
-    DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
+      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
       Row: infer R
     }
-  ? R
-  : never
+    ? R
+    : never
   : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
-    DefaultSchema["Views"])
-  ? (DefaultSchema["Tables"] &
-    DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
-      Row: infer R
-    }
-  ? R
-  : never
-  : never
+        DefaultSchema["Views"])
+    ? (DefaultSchema["Tables"] &
+        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
+        Row: infer R
+      }
+      ? R
+      : never
+    : never
 
 export type TablesInsert<
   DefaultSchemaTableNameOrOptions extends
-  | keyof DefaultSchema["Tables"]
-  | { schema: keyof DatabaseWithoutInternals },
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
   TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
-  ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-  : never = never,
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
-    Insert: infer I
-  }
-  ? I
-  : never
+      Insert: infer I
+    }
+    ? I
+    : never
   : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-    Insert: infer I
-  }
-  ? I
-  : never
-  : never
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Insert: infer I
+      }
+      ? I
+      : never
+    : never
 
 export type TablesUpdate<
   DefaultSchemaTableNameOrOptions extends
-  | keyof DefaultSchema["Tables"]
-  | { schema: keyof DatabaseWithoutInternals },
+    | keyof DefaultSchema["Tables"]
+    | { schema: keyof DatabaseWithoutInternals },
   TableName extends DefaultSchemaTableNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
-  ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-  : never = never,
+    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
+    : never = never,
 > = DefaultSchemaTableNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
   ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
-    Update: infer U
-  }
-  ? U
-  : never
+      Update: infer U
+    }
+    ? U
+    : never
   : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-  ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-    Update: infer U
-  }
-  ? U
-  : never
-  : never
+    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
+        Update: infer U
+      }
+      ? U
+      : never
+    : never
 
 export type Enums<
   DefaultSchemaEnumNameOrOptions extends
-  | keyof DefaultSchema["Enums"]
-  | { schema: keyof DatabaseWithoutInternals },
+    | keyof DefaultSchema["Enums"]
+    | { schema: keyof DatabaseWithoutInternals },
   EnumName extends DefaultSchemaEnumNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
-  ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-  : never = never,
+    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
+    : never = never,
 > = DefaultSchemaEnumNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
   ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
   : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
-  ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
-  : never
+    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
+    : never
 
 export type CompositeTypes<
   PublicCompositeTypeNameOrOptions extends
-  | keyof DefaultSchema["CompositeTypes"]
-  | { schema: keyof DatabaseWithoutInternals },
+    | keyof DefaultSchema["CompositeTypes"]
+    | { schema: keyof DatabaseWithoutInternals },
   CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
     schema: keyof DatabaseWithoutInternals
   }
-  ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-  : never = never,
+    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
+    : never = never,
 > = PublicCompositeTypeNameOrOptions extends {
   schema: keyof DatabaseWithoutInternals
 }
   ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
   : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
-  ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
-  : never
+    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
+    : never
 
 export const Constants = {
   public: {
