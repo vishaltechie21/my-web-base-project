@@ -819,8 +819,185 @@ export default function CompletedCalls() {
         <div className="grid grid-cols-1 gap-8">
           {/* Calls List */}
           <div>
-            <div className="bg-white p-4">
-              List Placeholder
+            <div className="bg-background-secondary rounded-lg shadow-lg border">
+              <div className="px-6 py-4 border-b border-neutral-200">
+                <div className="flex justify-between items-center">
+                  <div>
+                    <h2 className="text-lg font-semibold text-neutral-900">Completed Calls</h2>
+                    <p className="text-sm text-neutral-500 mt-1">
+                      View {startIndex}-{endIndex} of total {totalCallsCount} calls
+                    </p>
+                  </div>
+                  <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
+                    <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
+                      <i className="fas fa-list-ul text-primary"></i>
+                      Show:
+                    </label>
+                    <select
+                      value={callLimit}
+                      onChange={(e) => {
+                        const nextValue = Number(e.target.value)
+                        setCallLimit(nextValue);
+                        const nextSearchParams = withCallsPerPageInSearchParams(searchParams, nextValue)
+                        if (nextSearchParams.toString() !== searchParams.toString()) {
+                          setSearchParams(nextSearchParams, { replace: true })
+                        }
+                        setCurrentPage(1); // Reset to first page when limit changes
+                      }}
+                      className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
+                    >
+                      <option value={10}>10 calls</option>
+                      <option value={20}>20 calls</option>
+                      <option value={50}>50 calls</option>
+                      <option value={100}>100 calls</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {callLogs.length === 0 ? (
+                <div className="p-8 text-center">
+                  <div className="w-16 h-16 bg-neutral-200 rounded-full flex items-center justify-center mx-auto mb-4">
+                    <i className="fas fa-check-circle text-2xl text-neutral-400"></i>
+                  </div>
+                  <h3 className="text-lg font-medium text-neutral-900 mb-2">No Completed Calls</h3>
+                  <p className="text-neutral-600">You haven't completed any calls yet.</p>
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="min-w-full divide-y divide-neutral-200">
+                    <thead className="bg-neutral-50">
+                      <tr>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          Call Details
+                        </th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          Date & Time
+                        </th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          Direction
+                        </th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          Duration
+                        </th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          Agent
+                        </th>
+                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          Actions
+                        </th>
+                      </tr>
+                    </thead>
+                    <tbody className="bg-white divide-y divide-neutral-200">
+                      {callLogs.map((call) => (
+                        <tr key={call.id} className="hover:bg-neutral-50">
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="flex items-center">
+                              <div className="w-10 h-10 bg-success rounded-full flex items-center justify-center mr-3">
+                                <i className="fas fa-phone text-white text-sm"></i>
+                              </div>
+                              <div>
+                                <div className="text-sm font-medium text-neutral-900">
+                                  {call.caller_number}
+                                </div>
+                                <div className="text-sm text-neutral-500">
+                                  {call.call_type === 'inbound' ? 'Incoming' : 'Outgoing'}
+                                </div>
+                              </div>
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <div className="text-sm text-neutral-900">
+                              {call.call_start_time ? formatCallTime(call.call_start_time).time : 'N/A'}
+                            </div>
+                            <div className="text-sm text-neutral-500">
+                              {call.call_start_time ? formatDate(call.call_start_time) : ''}
+                            </div>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-info/10 text-info">
+                              {call.call_type === 'inbound' ? 'Inbound' : 'Outbound'}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap">
+                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success/10 text-success">
+                              {formatDuration(call.call_duration)}
+                            </span>
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
+                            {call.tata_agent_name || 'Unassigned'}
+                          </td>
+                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                            <button
+                              onClick={() => {
+                                if (user?.role === 'agent') {
+                                  navigate(`/agent/calls/${call.id}`);
+                                } else if (user?.role === 'manager') {
+                                  navigate(`/manager/calls/${call.id}`);
+                                } else {
+                                  navigate(`/calls/${call.id}`);
+                                }
+                              }}
+                              className="text-primary hover:text-primary-dark"
+                            >
+                              <i className="fas fa-eye mr-1"></i>
+                              View
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
+
+              {/* Pagination Controls */}
+              {totalCallsCount > 0 && (
+                <div className="px-6 py-4 border-t border-neutral-200 bg-white rounded-b-lg">
+                  <div className="flex items-center justify-between">
+                    {/* Left side: First and Previous buttons */}
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={goToFirstPage}
+                        disabled={currentPage === 1}
+                        className="px-3 py-1 text-sm border border-neutral-300 rounded bg-neutral-100 text-neutral-900 hover:bg-neutral-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                      >
+                        <i className="fas fa-angle-double-left"></i> First
+                      </button>
+                      <button
+                        onClick={goToPreviousPage}
+                        disabled={currentPage === 1}
+                        className="px-3 py-1 text-sm border border-neutral-300 rounded bg-neutral-100 text-neutral-900 hover:bg-neutral-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                      >
+                        <i className="fas fa-angle-left"></i> Previous
+                      </button>
+                    </div>
+
+                    {/* Center: Page indicator */}
+                    <span className="px-4 py-1 text-sm text-neutral-900">
+                      Page {currentPage} of {totalPages}
+                    </span>
+
+                    {/* Right side: Next and Last buttons */}
+                    <div className="flex items-center gap-2">
+                      <button
+                        onClick={goToNextPage}
+                        disabled={currentPage === totalPages}
+                        className="px-3 py-1 text-sm border border-neutral-300 rounded bg-white text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                      >
+                        Next <i className="fas fa-angle-right"></i>
+                      </button>
+                      <button
+                        onClick={goToLastPage}
+                        disabled={currentPage === totalPages}
+                        className="px-3 py-1 text-sm border border-neutral-300 rounded bg-white text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                      >
+                        Last <i className="fas fa-angle-double-right"></i>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              )}
             </div>
           </div>
         </div>
