@@ -1160,6 +1160,9 @@ export class ProjectService {
           dimension_unit: data.dimension_unit || null,
           price: data.price || null,
           registry_date: data.registry_date || null,
+          sold_date: data.sold_date || (['sold', 'registry'].includes(data.status) ? new Date().toISOString().split('T')[0] : null),
+          registry_name: data.registry_name || null,
+          expected_registry_date: data.expected_registry_date || null,
           updated_at: new Date().toISOString()
         })
         .select()
@@ -1472,9 +1475,7 @@ export class ProjectService {
       }
 
       // Destructure exclude_lead_id and ensure it's not sent to Supabase
-      // HOTFIX: Temporarily excluding expected_registry_date as the column is missing in the production DB
-      // The migration 095_add_expected_registry_date_to_plots.sql needs to be applied
-      const { exclude_lead_id, expected_registry_date: _ignored, ...supabasePayload } = { ...data } as UpdatePlotData & { exclude_lead_id?: string }
+      const { exclude_lead_id, ...supabasePayload } = { ...data } as UpdatePlotData & { exclude_lead_id?: string }
       const updatePayload = { ...supabasePayload }
 
       if (updatePayload.unit_location !== undefined) {
@@ -1493,10 +1494,22 @@ export class ProjectService {
       }
 
       // Clear expected registry date if status is not sold
-      // HOTFIX: Commented out to prevent crash
-      // if (updatePayload.status && updatePayload.status !== 'sold' && updatePayload.expected_registry_date === undefined) {
-      //   updatePayload.expected_registry_date = null
-      // }
+      if (updatePayload.status && updatePayload.status !== 'sold' && updatePayload.expected_registry_date === undefined) {
+        updatePayload.expected_registry_date = null
+      }
+
+      // Clear sold date and registry name if status is available or resell
+      if (updatePayload.status && (updatePayload.status === 'available' || updatePayload.status === 'resell') && updatePayload.sold_date === undefined) {
+        updatePayload.sold_date = null
+        updatePayload.registry_name = null
+      }
+
+      // Auto-set sold_date if status is changed to sold or registry and sold_date is not provided
+      if (updatePayload.status && (updatePayload.status === 'sold' || updatePayload.status === 'registry') &&
+        previousStatus !== 'sold' && previousStatus !== 'registry' &&
+        updatePayload.sold_date === undefined) {
+        updatePayload.sold_date = new Date().toISOString().split('T')[0]
+      }
 
       if (updatePayload.status === 'strong_hold') {
         // For strong hold, ensure only the verified winner remains in hold_by
@@ -1776,6 +1789,7 @@ export class ProjectService {
             data: {
               sold_to: data.sold_to || null,
               sold_by: data.sold_by || null,
+              sold_date: data.sold_date || null,
               price: data.price || previousPrice || null,
               expected_registry_date: data.expected_registry_date || null
             }
@@ -1790,6 +1804,8 @@ export class ProjectService {
             data: {
               sold_to: data.sold_to || null,
               sold_by: data.sold_by || null,
+              sold_date: data.sold_date || null,
+              registry_name: data.registry_name || null,
               registry_date: data.registry_date || null
             }
           })
@@ -1860,11 +1876,14 @@ export class ProjectService {
               combinedMetadata.sold_to = change.data.sold_to
               combinedMetadata.sold_by = change.data.sold_by
               combinedMetadata.price = change.data.price
+              combinedMetadata.sold_date = change.data.sold_date
               combinedMetadata.expected_registry_date = change.data.expected_registry_date
             } else if (change.type === 'registry') {
               changeDescriptions.push(`Unit registered${change.data.sold_to ? ` to ${change.data.sold_to}` : ''}${change.data.sold_by ? ` by ${change.data.sold_by}` : ''}`)
               combinedMetadata.sold_to = change.data.sold_to
               combinedMetadata.sold_by = change.data.sold_by
+              combinedMetadata.sold_date = change.data.sold_date
+              combinedMetadata.registry_name = change.data.registry_name
               combinedMetadata.registry_date = change.data.registry_date
             }
           })

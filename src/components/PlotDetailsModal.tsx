@@ -98,6 +98,8 @@ export default function PlotDetailsModal({
     hold_valid_till: string
     price: string
     registry_date: string
+    sold_date: string
+    registry_name: string
     expected_registry_date: string
   }>({
     plot_number: '',
@@ -108,6 +110,8 @@ export default function PlotDetailsModal({
     hold_valid_till: '',
     price: '',
     registry_date: '',
+    sold_date: '',
+    registry_name: '',
     expected_registry_date: ''
   })
   const [plotSizeValue, setPlotSizeValue] = useState('')
@@ -168,6 +172,8 @@ export default function PlotDetailsModal({
         length !== (plot.length ? String(plot.length) : '') ||
         dimensionUnit !== (plot.dimension_unit || 'ft') ||
         formData.registry_date !== (plot.registry_date ? new Date(plot.registry_date).toISOString().slice(0, 10) : '') ||
+        formData.sold_date !== (plot.sold_date ? new Date(plot.sold_date).toISOString().slice(0, 10) : '') ||
+        formData.registry_name !== (plot.registry_name || '') ||
         formData.expected_registry_date !== (plot.expected_registry_date ? new Date(plot.expected_registry_date).toISOString().slice(0, 10) : '')
       )
     }
@@ -188,6 +194,8 @@ export default function PlotDetailsModal({
       length.trim() !== '' ||
       formData.price.trim() !== '' ||
       formData.registry_date.trim() !== '' ||
+      formData.sold_date.trim() !== '' ||
+      formData.registry_name.trim() !== '' ||
       formData.expected_registry_date.trim() !== ''
     )
   }, [plot, formData, plotSizeValue, plotSizeUnit, unitLocation, unitDescription, width, length, dimensionUnit, defaultUserName])
@@ -339,6 +347,8 @@ export default function PlotDetailsModal({
           : '',
         price: plot.price ? String(plot.price) : '',
         registry_date: plot.registry_date ? new Date(plot.registry_date).toISOString().slice(0, 10) : '',
+        sold_date: plot.sold_date ? new Date(plot.sold_date).toISOString().slice(0, 10) : '',
+        registry_name: plot.registry_name || '',
         expected_registry_date: plot.expected_registry_date ? new Date(plot.expected_registry_date).toISOString().slice(0, 10) : ''
       })
       if (plot.plot_size) {
@@ -373,6 +383,8 @@ export default function PlotDetailsModal({
         hold_valid_till: '',
         price: '',
         registry_date: '',
+        sold_date: '',
+        registry_name: '',
         expected_registry_date: ''
       })
       setPlotSizeValue('')
@@ -724,6 +736,15 @@ export default function PlotDetailsModal({
           })()
           : (formData.status === 'sold' ? null : (plot?.registry_date || null))
 
+      const soldDateIso =
+        (formData.status === 'sold' || formData.status === 'registry') && formData.sold_date
+          ? (() => {
+            const sDate = new Date(formData.sold_date)
+            sDate.setHours(12, 0, 0, 0)
+            return sDate.toISOString()
+          })()
+          : (formData.status === 'available' || formData.status === 'resell' ? null : (plot?.sold_date || null))
+
       const expectedRegistryDateIso =
         formData.status === 'sold' && formData.expected_registry_date
           ? (() => {
@@ -789,6 +810,8 @@ export default function PlotDetailsModal({
           dimension_unit: dimensionUnitValue,
           price: priceValue || undefined,
           registry_date: registryDateIso,
+          sold_date: soldDateIso,
+          registry_name: formData.status === 'registry' ? formData.registry_name.trim() : (formData.status === 'available' || formData.status === 'resell' ? null : (plot?.registry_name || null)),
           expected_registry_date: expectedRegistryDateIso
         }
 
@@ -1343,6 +1366,39 @@ export default function PlotDetailsModal({
                   helperText="Select the agent responsible for closing this unit."
                 />
               )
+            )}
+
+            {/* Booking Date - Conditional */}
+            {isSoldOrRegistry && (
+              <div>
+                <label className="block text-sm font-medium text-neutral-600 mb-1">
+                  {UI_TERMINOLOGY.SOLD_DATE}
+                </label>
+                <input
+                  type="date"
+                  value={formData.sold_date}
+                  onChange={(e) => updateField('sold_date', e.target.value)}
+                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 border-neutral-300 focus:ring-success ${isSaleReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
+                  disabled={submitting || isSaleReadOnly}
+                />
+              </div>
+            )}
+
+            {/* Registry Name - Conditional */}
+            {formData.status === 'registry' && (
+              <div>
+                <label className="block text-sm font-medium text-neutral-600 mb-1">
+                  Registry Name
+                </label>
+                <input
+                  type="text"
+                  value={formData.registry_name}
+                  onChange={(e) => updateField('registry_name', e.target.value)}
+                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 border-neutral-300 focus:ring-success ${isSaleReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
+                  placeholder="Registry holder name"
+                  disabled={submitting || isSaleReadOnly}
+                />
+              </div>
             )}
 
             {/* Expected Registry Date - Conditional */}
