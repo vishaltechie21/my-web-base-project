@@ -12,6 +12,7 @@ import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '..
 import { formatDate } from '../../utils/dateFormat'
 import DealSourceStats from '../../components/DealSourceStats'
 import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
+import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 
 type ReopenRequestInfo = {
   eventId: string;
@@ -917,35 +918,14 @@ export default function Deals() {
     }
     if (filter.kind !== 'zoho' || !filter.zohoFilterId || !filter.zohoFilterType) return
     setZohoFilters(prev => {
-      if (!prev) return prev
-      const nextFieldFilters = prev.fieldFilters.map(f => {
-        if (f.id !== filter.zohoFilterId) return f
-        if (filter.operator && f.operator !== filter.operator) return f
-        if (f.type !== filter.zohoFilterType) return f
-        if (f.type === 'multiselect') {
-          const current = Array.isArray(f.value) ? (f.value as string[]).map(v => String(v)) : []
-          const nextValues = rawValue ? current.filter(v => v !== rawValue) : []
-          return { ...f, value: nextValues, active: nextValues.length > 0 }
-        }
-        if (f.type === 'daterange') {
-          const current = (f.value && typeof f.value === 'object') ? (f.value as { from?: string; to?: string }) : { from: '', to: '' }
-          if (rawValue === 'from') {
-            const nextValue = { ...current, from: '' }
-            return { ...f, value: nextValue, active: Boolean(nextValue.to) }
-          }
-          if (rawValue === 'to') {
-            const nextValue = { ...current, to: '' }
-            return { ...f, value: nextValue, active: Boolean(nextValue.from) }
-          }
-          return { ...f, value: { from: '', to: '' }, active: false }
-        }
-        if (f.type === 'number') {
-          return { ...f, value: 0, active: false }
-        }
-        return { ...f, value: '', active: false }
+      const next = removeSingleZohoFilterValue(prev, {
+        zohoFilterId: filter.zohoFilterId!,
+        zohoFilterType: filter.zohoFilterType!,
+        operator: filter.operator,
+        rawValue
       })
       if (filter.zohoFilterId === 'lead_source') {
-        const values = nextFieldFilters.find(ff => ff.id === 'lead_source' && ff.type === 'multiselect')
+        const values = next?.fieldFilters.find(ff => ff.id === 'lead_source' && ff.type === 'multiselect')
         if (values && Array.isArray(values.value)) {
           const v = (values.value as string[]).map(x => String(x))
           if (v.length === 1) {
@@ -964,7 +944,7 @@ export default function Deals() {
           setDealSourceFilter('all')
         }
       }
-      return { ...prev, fieldFilters: nextFieldFilters }
+      return next
     })
   }
 

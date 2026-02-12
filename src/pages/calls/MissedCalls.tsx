@@ -9,6 +9,7 @@ import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from 
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
+import { removeSingleZohoFilterValue } from '../../utils/zohoFilters';
 
 interface CallLog {
   id: string;
@@ -369,10 +370,16 @@ export default function MissedCalls() {
     : 0;
 
   // Get detailed active filter information for display
+  type FilterKind = 'search' | 'call_type' | 'agent' | 'lead' | 'zoho'
   interface FilterDetail {
+    key: string;
+    kind: FilterKind;
     name: string;
     subFilters?: string[];
+    rawSubFilters?: string[];
     operator?: 'include' | 'exclude';
+    zohoFilterId?: string;
+    zohoFilterType?: FieldFilter['type'];
   }
 
   const activeFilterDetails = useMemo(() => {
@@ -381,32 +388,44 @@ export default function MissedCalls() {
     // Add search term if active
     if (filters.searchTerm && filters.searchTerm.trim()) {
       filterDetails.push({
+        key: 'search',
+        kind: 'search',
         name: 'Search',
         subFilters: [filters.searchTerm.trim()],
+        rawSubFilters: [filters.searchTerm.trim()],
       });
     }
 
     // Add call type filter if not 'all'
     if (filters.callType !== 'all') {
       filterDetails.push({
+        key: 'call_type',
+        kind: 'call_type',
         name: 'Call Type',
         subFilters: [filters.callType],
+        rawSubFilters: [filters.callType],
       });
     }
 
     // Add agent filter if active
     if (filters.agentId) {
       filterDetails.push({
+        key: 'agent',
+        kind: 'agent',
         name: 'Agent',
         subFilters: [filters.agentId],
+        rawSubFilters: [filters.agentId],
       });
     }
 
     // Add lead filter if active
     if (filters.leadId) {
       filterDetails.push({
+        key: 'lead',
+        kind: 'lead',
         name: 'Lead',
         subFilters: [filters.leadId],
+        rawSubFilters: [filters.leadId],
       });
     }
 
@@ -415,11 +434,13 @@ export default function MissedCalls() {
       zohoFilters.fieldFilters.forEach((f: FieldFilter) => {
         let isActive = false;
         let subFilters: string[] = [];
+        let rawSubFilters: string[] = [];
 
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0;
           if (isActive) {
-            subFilters = f.value as string[];
+            rawSubFilters = (f.value as string[]).map(v => String(v))
+            subFilters = rawSubFilters;
           }
         } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
           isActive = Boolean(f.value.from || f.value.to);
@@ -427,9 +448,11 @@ export default function MissedCalls() {
             const dateParts: string[] = [];
             if (f.value.from) {
               dateParts.push(`From: ${f.value.from}`);
+              rawSubFilters.push('from');
             }
             if (f.value.to) {
               dateParts.push(`To: ${f.value.to}`);
+              rawSubFilters.push('to');
             }
             subFilters = dateParts;
           }
@@ -437,24 +460,32 @@ export default function MissedCalls() {
           isActive = typeof f.value === 'number' && f.value > 0;
           if (isActive && f.value !== null) {
             subFilters = [f.value.toString()];
+            rawSubFilters = [f.value.toString()];
           }
         } else if (f.type === 'date') {
           isActive = Boolean(f.value);
           if (isActive && typeof f.value === 'string') {
             subFilters = [f.value];
+            rawSubFilters = [f.value];
           }
         } else {
           isActive = Boolean(f.value);
           if (isActive && typeof f.value === 'string') {
             subFilters = [f.value];
+            rawSubFilters = [f.value];
           }
         }
 
         if (isActive) {
           filterDetails.push({
+            key: `zoho:${f.id}:${f.operator}:${f.type}`,
+            kind: 'zoho',
             name: f.label,
             subFilters: subFilters.length > 0 ? subFilters : undefined,
+            rawSubFilters: rawSubFilters.length > 0 ? rawSubFilters : undefined,
             operator: f.operator,
+            zohoFilterId: f.id,
+            zohoFilterType: f.type,
           });
         }
       });
@@ -467,6 +498,39 @@ export default function MissedCalls() {
   const activeFilterNames = useMemo(() => {
     return activeFilterDetails.map(f => f.name);
   }, [activeFilterDetails]);
+
+  const handleRemoveSingleFilter = (filter: FilterDetail, rawValue?: string) => {
+    if (filter.kind === 'search') {
+      setSearchInput('');
+      setFilters(prev => ({ ...prev, searchTerm: '' }));
+      setCurrentPage(1);
+      return;
+    }
+    if (filter.kind === 'call_type') {
+      setFilters(prev => ({ ...prev, callType: 'all' }));
+      setCurrentPage(1);
+      return;
+    }
+    if (filter.kind === 'agent') {
+      setFilters(prev => ({ ...prev, agentId: '' }));
+      setCurrentPage(1);
+      return;
+    }
+    if (filter.kind === 'lead') {
+      setFilters(prev => ({ ...prev, leadId: '' }));
+      setCurrentPage(1);
+      return;
+    }
+    if (filter.kind !== 'zoho' || !filter.zohoFilterId || !filter.zohoFilterType) return;
+
+    setZohoFilters(prev => removeSingleZohoFilterValue(prev, {
+      zohoFilterId: filter.zohoFilterId!,
+      zohoFilterType: filter.zohoFilterType!,
+      operator: filter.operator,
+      rawValue
+    }));
+    setCurrentPage(1);
+  };
 
   // Pagination functions
   const goToFirstPage = () => setCurrentPage(1);
@@ -632,6 +696,18 @@ export default function MissedCalls() {
                                       className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
                                     >
                                       {subFilter}
+                                      <button
+                                        type="button"
+                                        onClick={(e) => {
+                                          e.preventDefault()
+                                          e.stopPropagation()
+                                          handleRemoveSingleFilter(filter, filter.rawSubFilters?.[subIndex] ?? subFilter)
+                                        }}
+                                        className="ml-1.5 text-primary/80 hover:text-primary transition-colors duration-200 cursor-pointer"
+                                        aria-label={`Remove ${filter.name} filter`}
+                                      >
+                                        <i className="fas fa-times text-[10px]"></i>
+                                      </button>
                                     </span>
                                   ))}
                                 </div>

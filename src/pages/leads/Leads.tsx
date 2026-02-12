@@ -14,6 +14,7 @@ import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import { API_BASE_URL } from '../../api'
 import { withItemsPerPageInSearchParams, parseItemsPerPageParam } from '../../utils/pagination'
+import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 
 const LEADS_FILTER_STORAGE_KEY = 'leads-filter-state'
 const LEADS_ITEMS_PER_PAGE_STORAGE_KEY = 'leads-items-per-page'
@@ -1971,43 +1972,18 @@ export default function Leads() {
     if (filter.kind !== 'zoho' || !filter.zohoFilterId || !filter.zohoFilterType) return
 
     setZohoFilters(prev => {
-      if (!prev) return prev
-      const nextFieldFilters = prev.fieldFilters.map(f => {
-        if (f.id !== filter.zohoFilterId) return f
-        if (filter.operator && f.operator !== filter.operator) return f
-        if (f.type !== filter.zohoFilterType) return f
-
-        if (f.type === 'multiselect') {
-          const current = Array.isArray(f.value) ? (f.value as string[]).map(v => String(v)) : []
-          const nextValues = rawValue ? current.filter(v => v !== rawValue) : []
-          return { ...f, value: nextValues, active: nextValues.length > 0 }
-        }
-
-        if (f.type === 'daterange') {
-          const current = (f.value && typeof f.value === 'object') ? (f.value as { from?: string; to?: string }) : { from: '', to: '' }
-          if (rawValue === 'from') {
-            const nextValue = { ...current, from: '' }
-            return { ...f, value: nextValue, active: Boolean(nextValue.to) }
-          }
-          if (rawValue === 'to') {
-            const nextValue = { ...current, to: '' }
-            return { ...f, value: nextValue, active: Boolean(nextValue.from) }
-          }
-          return { ...f, value: { from: '', to: '' }, active: false }
-        }
-
-        if (f.type === 'number') {
-          return { ...f, value: 0, active: false }
-        }
-
-        return { ...f, value: '', active: false }
+      const next = removeSingleZohoFilterValue(prev, {
+        zohoFilterId: filter.zohoFilterId!,
+        zohoFilterType: filter.zohoFilterType!,
+        operator: filter.operator,
+        rawValue
       })
 
       if (filter.zohoFilterId === 'lead_source') {
-        setLeadSourceFilter(getLeadSourceFilterFromZoho(nextFieldFilters))
+        setLeadSourceFilter(getLeadSourceFilterFromZoho(next?.fieldFilters ?? []))
       }
 
-      return { ...prev, fieldFilters: nextFieldFilters }
+      return next
     })
   }
 

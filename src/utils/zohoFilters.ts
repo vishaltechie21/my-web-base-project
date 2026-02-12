@@ -118,3 +118,54 @@ export const matchesZohoFilters = <T extends object>(row: T, filters: ZohoFilter
   return Array.from(filtersByField.values()).every((fieldFilters) => fieldFilters.some((f) => matchesSingleFilter(record, f)))
 }
 
+export const removeSingleZohoFilterValue = (
+  prev: ZohoFilterData | null,
+  args: {
+    zohoFilterId: string
+    zohoFilterType: FieldFilter['type']
+    operator?: 'include' | 'exclude'
+    rawValue?: string
+  }
+): ZohoFilterData | null => {
+  if (!prev) return prev
+
+  const nextFieldFilters = prev.fieldFilters.map((f) => {
+    if (f.id !== args.zohoFilterId) return f
+    if (args.operator && f.operator !== args.operator) return f
+    if (f.type !== args.zohoFilterType) return f
+
+    if (f.type === 'multiselect') {
+      const current = Array.isArray(f.value) ? (f.value as string[]).map((v) => String(v)) : []
+      const nextValues = args.rawValue ? current.filter((v) => v !== args.rawValue) : []
+      return { ...f, value: nextValues, active: nextValues.length > 0 }
+    }
+
+    if (f.type === 'daterange') {
+      const current =
+        f.value && typeof f.value === 'object'
+          ? (f.value as { from?: string; to?: string })
+          : { from: '', to: '' }
+
+      if (args.rawValue === 'from') {
+        const nextValue = { ...current, from: '' }
+        return { ...f, value: nextValue, active: Boolean(nextValue.from || nextValue.to) }
+      }
+
+      if (args.rawValue === 'to') {
+        const nextValue = { ...current, to: '' }
+        return { ...f, value: nextValue, active: Boolean(nextValue.from || nextValue.to) }
+      }
+
+      return { ...f, value: { from: '', to: '' }, active: false }
+    }
+
+    if (f.type === 'number') {
+      return { ...f, value: null, active: false }
+    }
+
+    return { ...f, value: '', active: false }
+  })
+
+  return { ...prev, fieldFilters: nextFieldFilters }
+}
+
