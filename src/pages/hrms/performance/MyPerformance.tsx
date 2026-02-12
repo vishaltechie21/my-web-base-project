@@ -44,7 +44,7 @@ export default function MyPerformance() {
 
           try {
             // 1. Get Employees
-            const employees = await employeeService.getEmployeesByOrganization(organizationId)
+            const employees: CrmUserProfile[] = await employeeService.getEmployeesByOrganization(organizationId)
 
             // 2. Get All Tasks for Organization
             // We fetch all tasks and filter in memory for efficiency
@@ -385,7 +385,7 @@ export default function MyPerformance() {
           </select>
         </div>
 
-        {loading ? (
+        {loading || orgLoading ? (
           <Loader embedded />
         ) : error ? (
           <div className="bg-error/10 border border-error rounded-lg p-4 text-center">

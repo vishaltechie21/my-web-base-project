@@ -122,6 +122,7 @@ export default function FeedbackDetail() {
       setNewMessage('');
       // The real-time subscription will trigger a re-fetch
     } catch (err) {
+      console.error('Error sending message:', err);
       alert('Failed to send message');
     } finally {
       setSending(false);
@@ -137,6 +138,7 @@ export default function FeedbackDetail() {
         setFeedback({ ...feedback, status: newStatus });
       }
     } catch (err) {
+      console.error('Error updating status:', err);
       alert('Failed to update status');
     }
   };
@@ -157,6 +159,15 @@ export default function FeedbackDetail() {
     </div>
   );
 
+  if (error) return (
+    <div className="flex flex-col items-center justify-center h-screen bg-gray-50">
+      <i className="fas fa-exclamation-circle text-4xl text-red-500 mb-4"></i>
+      <h2 className="text-xl font-bold text-gray-700">Error loading feedback</h2>
+      <p className="text-gray-500 mt-2">{error}</p>
+      <button onClick={() => navigate('/feedback')} className="mt-4 text-primary hover:underline">Return to list</button>
+    </div>
+  );
+
   return (
     <div className="flex flex-col h-[calc(100vh-64px)] bg-gray-50">
       {/* Header */}
@@ -172,8 +183,8 @@ export default function FeedbackDetail() {
             <div className="flex items-center gap-3">
               <h1 className="text-xl font-bold text-gray-900">{feedback.title}</h1>
               <span className={`px-2 py-0.5 text-xs font-medium rounded-full border ${feedback.priority === 'high' ? 'bg-red-50 text-red-700 border-red-200' :
-                  feedback.priority === 'medium' ? 'bg-yellow-50 text-yellow-700 border-yellow-200' :
-                    'bg-green-50 text-green-700 border-green-200'
+                feedback.priority === 'medium' ? 'bg-yellow-50 text-yellow-700 border-yellow-200' :
+                  'bg-green-50 text-green-700 border-green-200'
                 }`}>
                 {feedback.priority.toUpperCase()}
               </span>

@@ -81,6 +81,12 @@ export default function CompletedCalls() {
   const [callLimit, setCallLimit] = useState(5);
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCallsCount, setTotalCallsCount] = useState(0);
+  const [activePlatformTab, setActivePlatformTab] = useState<'all' | 'tata_tele' | 'callerdesk'>('all');
+  const [platformStats, setPlatformStats] = useState({
+    all: 0,
+    tata_tele: 0,
+    callerdesk: 0
+  });
 
   // Zoho-style filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false);
@@ -145,6 +151,11 @@ export default function CompletedCalls() {
         .select('*', { count: 'exact' })
         .eq('organization_id', organizationId)
         .in('call_status', ['completed', 'answered']);
+
+      // Apply Platform Tab filter
+      if (activePlatformTab !== 'all') {
+        query = query.eq('calling_platform', activePlatformTab);
+      }
 
       // Role-based visibility
       if (user?.role === 'agent') {
@@ -253,7 +264,34 @@ export default function CompletedCalls() {
     } finally {
       setLoading(false);
     }
-  }, [user, filters, callLimit, currentPage, zohoFilters]);
+  }, [user, filters, callLimit, currentPage, zohoFilters, activePlatformTab]);
+
+  const loadPlatformStats = useCallback(async () => {
+    try {
+      const organizationId = user?.organization_id || user?.id;
+      if (!organizationId) return;
+
+      const baseQuery = supabase
+        .from('call_logs')
+        .select('id', { count: 'exact', head: true })
+        .eq('organization_id', organizationId)
+        .in('call_status', ['completed', 'answered']);
+
+      const [allRes, tataRes, cdRes] = await Promise.all([
+        baseQuery,
+        supabase.from('call_logs').select('id', { count: 'exact', head: true }).eq('organization_id', organizationId).in('call_status', ['completed', 'answered']).eq('calling_platform', 'tata_tele'),
+        supabase.from('call_logs').select('id', { count: 'exact', head: true }).eq('organization_id', organizationId).in('call_status', ['completed', 'answered']).eq('calling_platform', 'callerdesk')
+      ]);
+
+      setPlatformStats({
+        all: allRes.count || 0,
+        tata_tele: tataRes.count || 0,
+        callerdesk: cdRes.count || 0
+      });
+    } catch (err) {
+      console.error('Error loading platform stats:', err);
+    }
+  }, [user]);
 
   useEffect(() => {
     if (authLoading || profileLoading) return;
@@ -265,11 +303,12 @@ export default function CompletedCalls() {
 
     if (user?.organization_token || user?.organization_token_inherited) {
       loadCompletedCalls();
+      loadPlatformStats();
     } else {
       setError('Organization token not found');
       setLoading(false);
     }
-  }, [user, isAuthenticated, authLoading, profileLoading, navigate, loadCompletedCalls]);
+  }, [user, isAuthenticated, authLoading, profileLoading, navigate, loadCompletedCalls, loadPlatformStats]);
 
   // Load agents when component mounts
   useEffect(() => {
@@ -282,8 +321,9 @@ export default function CompletedCalls() {
   useEffect(() => {
     if ((user?.organization_token || user?.organization_token_inherited) && isAuthenticated) {
       loadCompletedCalls();
+      loadPlatformStats();
     }
-  }, [filters, callLimit, currentPage, user?.organization_token, user?.organization_token_inherited, isAuthenticated, zohoFilters, loadCompletedCalls]);
+  }, [filters, callLimit, currentPage, user?.organization_token, user?.organization_token_inherited, isAuthenticated, zohoFilters, loadCompletedCalls, loadPlatformStats, activePlatformTab]);
 
 
 
@@ -684,6 +724,53 @@ export default function CompletedCalls() {
                 </div>
               </div>
             )}
+
+            {/* Platform Tabs */}
+            <div className="mb-4">
+              <div className="border-b border-neutral-200">
+                <nav className="-mb-px flex space-x-8" aria-label="Tabs">
+                  <button
+                    onClick={() => setActivePlatformTab('all')}
+                    className={`${activePlatformTab === 'all'
+                      ? 'border-primary text-primary'
+                      : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
+                      } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
+                  >
+                    <i className="fas fa-list mr-2"></i>
+                    Total Completed
+                    <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'all' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
+                      {platformStats.all}
+                    </span>
+                  </button>
+                  <button
+                    onClick={() => setActivePlatformTab('tata_tele')}
+                    className={`${activePlatformTab === 'tata_tele'
+                      ? 'border-primary text-primary'
+                      : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
+                      } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
+                  >
+                    <i className="fas fa-building mr-2"></i>
+                    Tata Tele
+                    <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'tata_tele' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
+                      {platformStats.tata_tele}
+                    </span>
+                  </button>
+                  <button
+                    onClick={() => setActivePlatformTab('callerdesk')}
+                    className={`${activePlatformTab === 'callerdesk'
+                      ? 'border-primary text-primary'
+                      : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
+                      } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
+                  >
+                    <i className="fas fa-headset mr-2"></i>
+                    CallerDesk
+                    <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'callerdesk' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
+                      {platformStats.callerdesk}
+                    </span>
+                  </button>
+                </nav>
+              </div>
+            </div>
           </div>
 
           {/* Stats Card */}
@@ -694,8 +781,12 @@ export default function CompletedCalls() {
                   <i className="fas fa-check-circle text-xl text-success"></i>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-neutral-600">Total Completed Calls</p>
-                  <p className="text-2xl font-bold text-neutral-900">{totalCallsCount}</p>
+                  <p className="text-sm font-medium text-neutral-600">
+                    {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'tata_tele' ? 'Tata Tele' : 'CallerDesk'} Completed Calls (All Time)
+                  </p>
+                  <p className="text-2xl font-bold text-neutral-900">
+                    {activePlatformTab === 'all' ? platformStats.all : activePlatformTab === 'tata_tele' ? platformStats.tata_tele : platformStats.callerdesk}
+                  </p>
                 </div>
               </div>
             </div>
