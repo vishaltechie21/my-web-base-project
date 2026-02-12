@@ -21,6 +21,7 @@ import { unitTimelineService } from './unitTimelineService'
 import { timelineService } from './timelineService'
 import { unitReleaseRequestService } from './unitReleaseRequestService'
 import { NotificationService } from './notificationService'
+import { UI_TERMINOLOGY } from '../constants/terminology'
 
 type TimelineChangeType = 'status' | 'hold_released' | 'hold_assigned' | 'hold_reassigned' | 'price' | 'sold' | 'registry' | 'other'
 type TimelineChangeData = Record<string, Json | undefined>
@@ -1620,8 +1621,8 @@ export class ProjectService {
 
               try {
                 // Determine reason for loss
-                const lossReason = isStrongHoldStatus ? 'another customer put unit on Strong Hold' : 'unit was sold to another customer'
-                const lossTitle = isStrongHoldStatus ? 'Unit Put on Strong Hold by Another' : 'Unit Sold to Someone Else'
+                const lossReason = isStrongHoldStatus ? 'another customer put unit on Strong Hold' : `unit was ${UI_TERMINOLOGY.SOLD.toLowerCase()} to another customer`
+                const lossTitle = isStrongHoldStatus ? 'Unit Put on Strong Hold by Another' : `Unit ${UI_TERMINOLOGY.SOLD} to Someone Else`
 
                 // LOGGER: Audit logs for status changes
                 await timelineService.createTimelineEvent({
@@ -1652,8 +1653,8 @@ export class ProjectService {
                 if (targetAgentId) {
                   await NotificationService.createNotification({
                     user_id: targetAgentId,
-                    title: `Unit ${plotData.plot_number} ${isStrongHoldStatus ? 'on Strong Hold' : 'Sold'}`,
-                    body: `You have lost the hold on unit ${plotData.plot_number} for your lead as it was ${isStrongHoldStatus ? 'placed on Strong Hold' : 'sold'} to another customer. Deal stage updated to Side Visit.`,
+                    title: `Unit ${plotData.plot_number} ${isStrongHoldStatus ? 'on Strong Hold' : UI_TERMINOLOGY.SOLD}`,
+                    body: `You have lost the hold on unit ${plotData.plot_number} for your lead as it was ${isStrongHoldStatus ? 'placed on Strong Hold' : UI_TERMINOLOGY.SOLD.toLowerCase()} to another customer. Deal stage updated to Side Visit.`,
                     type: 'system',
                     priority: 'high',
                     lead_id: leadId,
@@ -1822,7 +1823,9 @@ export class ProjectService {
 
           changes.forEach(change => {
             if (change.type === 'status') {
-              changeDescriptions.push(`Status changed from ${change.data.previous_status} to ${change.data.new_status}`)
+              const prev = this.formatStatusForTimeline(change.data.previous_status)
+              const next = this.formatStatusForTimeline(change.data.new_status)
+              changeDescriptions.push(`Status changed from ${prev} to ${next}`)
               combinedMetadata.previous_status = change.data.previous_status
               combinedMetadata.new_status = change.data.new_status
               combinedMetadata.previous_sold_to = change.data.previous_sold_to
@@ -1833,7 +1836,8 @@ export class ProjectService {
               combinedMetadata.previous_hold_by = change.data.previous_hold_by
             } else if (change.type === 'hold_assigned') {
               const holderNames = this.formatHoldByForTimeline(change.data.hold_by)
-              changeDescriptions.push(`Unit put on ${data.status === 'strong_hold' ? 'strong hold' : 'hold'} by ${holderNames}`)
+              const statusName = this.formatStatusForTimeline(data.status)
+              changeDescriptions.push(`Unit put on ${statusName.toLowerCase()} by ${holderNames}`)
               combinedMetadata.hold_by = change.data.hold_by
               combinedMetadata.hold_valid_till = change.data.hold_valid_till
               combinedMetadata.previous_hold_by = change.data.previous_hold_by
@@ -1852,7 +1856,7 @@ export class ProjectService {
               combinedMetadata.new_price = change.data.new_price
               combinedMetadata.price_change = change.data.price_change
             } else if (change.type === 'sold') {
-              changeDescriptions.push(`Unit sold${change.data.sold_to ? ` to ${change.data.sold_to}` : ''}${change.data.sold_by ? ` by ${change.data.sold_by}` : ''}`)
+              changeDescriptions.push(`Unit ${UI_TERMINOLOGY.SOLD.toLowerCase()}${change.data.sold_to ? ` to ${change.data.sold_to}` : ''}${change.data.sold_by ? ` by ${change.data.sold_by}` : ''}`)
               combinedMetadata.sold_to = change.data.sold_to
               combinedMetadata.sold_by = change.data.sold_by
               combinedMetadata.price = change.data.price
@@ -1882,8 +1886,8 @@ export class ProjectService {
               unitTimelineService.createUnitTimelineEvent({
                 plot_id: plotId,
                 event_type: 'status_change',
-                title: `Status Changed: ${change.data.previous_status} → ${change.data.new_status}`,
-                description: `Unit status changed from ${change.data.previous_status} to ${change.data.new_status}`,
+                title: `Status Changed: ${this.formatStatusForTimeline(change.data.previous_status)} → ${this.formatStatusForTimeline(change.data.new_status)}`,
+                description: `Unit status changed from ${this.formatStatusForTimeline(change.data.previous_status)} to ${this.formatStatusForTimeline(change.data.new_status)}`,
                 metadata: {
                   ...change.data,
                   previous_sold_to: change.data.previous_sold_to || null,
@@ -1908,7 +1912,7 @@ export class ProjectService {
                 plot_id: plotId,
                 event_type: 'hold_assigned',
                 title: 'Unit Put on Hold',
-                description: `Unit was put on ${data.status === 'strong_hold' ? 'strong hold' : 'hold'} by ${holderNames}${change.data.hold_valid_till ? ` until ${new Date(String(change.data.hold_valid_till)).toLocaleDateString()}` : ''}`,
+                description: `Unit was put on ${this.formatStatusForTimeline(data.status).toLowerCase()} by ${holderNames}${change.data.hold_valid_till ? ` until ${new Date(String(change.data.hold_valid_till)).toLocaleDateString()}` : ''}`,
                 metadata: change.data
               })
             )
@@ -1941,8 +1945,8 @@ export class ProjectService {
               unitTimelineService.createUnitTimelineEvent({
                 plot_id: plotId,
                 event_type: 'sold',
-                title: 'Unit Sold',
-                description: `Unit was sold${change.data.sold_to ? ` to ${change.data.sold_to}` : ''}${change.data.sold_by ? ` by ${change.data.sold_by}` : ''}`,
+                title: `Unit ${UI_TERMINOLOGY.SOLD}`,
+                description: `Unit was ${UI_TERMINOLOGY.SOLD.toLowerCase()}${change.data.sold_to ? ` to ${change.data.sold_to}` : ''}${change.data.sold_by ? ` by ${change.data.sold_by}` : ''}`,
                 metadata: change.data
               })
             )
@@ -2573,5 +2577,21 @@ export class ProjectService {
     }
 
     return trimmed
+  }
+
+  /**
+   * Safe formatter for status for timeline descriptions
+   */
+  private static formatStatusForTimeline(status: unknown): string {
+    const s = String(status)
+    const map: Record<string, string> = {
+      available: 'Available',
+      sold: UI_TERMINOLOGY.SOLD,
+      hold: 'Hold',
+      strong_hold: 'Strong Hold',
+      registry: 'Registry',
+      resell: 'Resell'
+    }
+    return map[s] || s
   }
 }
