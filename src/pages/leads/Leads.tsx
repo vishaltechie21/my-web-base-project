@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
-import { useNavigate, useSearchParams, useParams } from 'react-router-dom'
+import { useNavigate, useSearchParams, useParams, useLocation } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
@@ -13,8 +13,10 @@ import { useDebounce } from '../../hooks/useDebounce'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import { API_BASE_URL } from '../../api'
+import { withItemsPerPageInSearchParams, parseItemsPerPageParam } from '../../utils/pagination'
 
 const LEADS_FILTER_STORAGE_KEY = 'leads-filter-state'
+const LEADS_ITEMS_PER_PAGE_STORAGE_KEY = 'leads-items-per-page'
 
 type LeadRow = Database['public']['Tables']['leads']['Row'] & {
   organization?: { name: string; email: string } | null;
@@ -23,7 +25,8 @@ type LeadRow = Database['public']['Tables']['leads']['Row'] & {
 
 export default function Leads() {
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
+  const location = useLocation()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { agentId } = useParams<{ agentId?: string }>()
   const { data: profile, loading: profileLoading } = useProfile()
   const [rows, setRows] = useState<LeadRow[]>([])
@@ -54,7 +57,17 @@ export default function Leads() {
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
-  const [itemsPerPage, setItemsPerPage] = useState(10)
+  const [itemsPerPage, setItemsPerPage] = useState(() => {
+    try {
+      if (typeof window === 'undefined') return parseItemsPerPageParam(null)
+      const sp = new URLSearchParams(window.location.search)
+      const raw = sp.get('perPage')
+      if (raw) return parseItemsPerPageParam(raw)
+      return parseItemsPerPageParam(localStorage.getItem(LEADS_ITEMS_PER_PAGE_STORAGE_KEY))
+    } catch {
+      return parseItemsPerPageParam(null)
+    }
+  })
   const [isPaginating, setIsPaginating] = useState(false)
 
   // Advanced filtering state
@@ -1306,7 +1319,7 @@ export default function Leads() {
   }, [paginatedRows.length]) // Re-run when table content changes
 
   const handleRowClick = (leadId: string) => {
-    navigate(`/leads/profile/${leadId}`)
+    navigate(`/leads/profile/${leadId}`, { state: { backTo: `${location.pathname}${location.search}` } })
   }
 
   const handleCardClick = (source: string) => {
@@ -2571,7 +2584,19 @@ export default function Leads() {
                             <select
                               value={itemsPerPage}
                               onChange={(e) => {
-                                setItemsPerPage(Number(e.target.value))
+                                const nextValue = Number(e.target.value)
+                                setItemsPerPage(nextValue)
+                                try {
+                                  if (typeof window !== 'undefined') {
+                                    localStorage.setItem(LEADS_ITEMS_PER_PAGE_STORAGE_KEY, String(nextValue))
+                                  }
+                                } catch {
+                                  // ignore
+                                }
+                                const nextSearchParams = withItemsPerPageInSearchParams(searchParams, nextValue)
+                                if (nextSearchParams.toString() !== searchParams.toString()) {
+                                  setSearchParams(nextSearchParams, { replace: true })
+                                }
                                 handlePageChange(1)
                               }}
                               disabled={isPaginating}
@@ -3037,8 +3062,7 @@ function AssignLeadModal({
               Assign Lead
             </button>
           </div>
-        </form>
-      </div>
+        </form>     </div>
     </div>
   )
 }
