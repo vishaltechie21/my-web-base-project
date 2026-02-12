@@ -1,6 +1,6 @@
 import React, { useEffect, useState, useRef, useCallback } from 'react'
 import { createPortal } from 'react-dom'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
@@ -206,6 +206,7 @@ const collectLeadValidationErrors = (data: Partial<LeadRow>): string[] => {
 export default function LeadProfile() {
     const { id } = useParams<{ id: string }>()
     const navigate = useNavigate()
+    const location = useLocation()
     const { data: profile } = useProfile()
     const { hasFeature } = useFeatures()
     const { setIsFormActive, setFormType, setHasUserInteracted } = useFormContext()
@@ -2889,7 +2890,14 @@ export default function LeadProfile() {
                 onToggleReopenDealModal={setShowReopenDealModal}
                 onToggleConvertModal={setShowConvertModal}
                 onToggleReassignModal={setShowReassignModal}
-                onBack={() => navigate(-1)}
+                onBack={() => {
+                    const state = location.state as { backTo?: string } | null
+                    if (state?.backTo && typeof state.backTo === 'string') {
+                        navigate(state.backTo)
+                        return
+                    }
+                    navigate(-1)
+                }}
                 onNavigateToWhatsapp={(phoneNumber: string) => navigate(`/lead_whatsapp/${encodeURIComponent(phoneNumber)}`)}
                 onInitiateStatusChange={(change: { oldStatus: string; newStatus: string }) => setPendingStatusChange(change)}
                 onToggleStatusChangeModal={setShowStatusChangeModal}

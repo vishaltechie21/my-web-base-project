@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
-import { useNavigate, useLocation } from 'react-router-dom';
+import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../supabase/lib/supabase';
 import { useProfile } from '../hooks/useProfile';
 import { useAuth } from './layout/auth-context';
@@ -13,6 +13,8 @@ import ZohoStyleFilterPanel from './filters/FilterSlidebar';
 import type { ZohoFilterData, FieldFilter } from './filters/FilterSlidebar';
 import { buildPhoneVariants } from '../utils/phoneUtils';
 import Loader from './Loader';
+import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../utils/pagination';
+import { removeSingleZohoFilterValue } from '../utils/zohoFilters';
 
 
 
@@ -60,6 +62,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const { isAuthenticated, loading: authLoading } = useAuth();
   const navigate = useNavigate();
   const location = useLocation();
+  const [searchParams, setSearchParams] = useSearchParams()
   const [callLogs, setCallLogs] = useState<TataTeleCallLog[]>([]);
   const [availableAgents, setAvailableAgents] = useState<TataTeleAgent[]>([]);
   const [allAgents, setAllAgents] = useState<{ id: string; name: string }[]>([]);
@@ -202,7 +205,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     callsByAgent: {}
   });
   const [showFilters, _setShowFilters] = useState(false);
-  const [callLimit, setCallLimit] = useState(5);
+  const [callLimit, setCallLimit] = useState(() => getCallsPerPageFromSearchParams(searchParams))
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCallsCount, setTotalCallsCount] = useState(0);
   const [showAvailableAgents, setShowAvailableAgents] = useState(false);
@@ -981,10 +984,16 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     : 0;
 
   // Get detailed active filter information for display
+  type FilterKind = 'search' | 'call_type' | 'call_status' | 'agent' | 'lead' | 'zoho'
   interface FilterDetail {
+    key: string;
+    kind: FilterKind;
     name: string;
     subFilters?: string[];
+    rawSubFilters?: string[];
     operator?: 'include' | 'exclude';
+    zohoFilterId?: string;
+    zohoFilterType?: FieldFilter['type'];
   }
 
   const activeFilterDetails = useMemo(() => {
@@ -993,24 +1002,33 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     // Add search term if active
     if (filters.searchTerm && filters.searchTerm.trim()) {
       filterDetails.push({
+        key: 'search',
+        kind: 'search',
         name: 'Search',
         subFilters: [filters.searchTerm.trim()],
+        rawSubFilters: [filters.searchTerm.trim()],
       });
     }
 
     // Add call type filter if not 'all'
     if (filters.callType !== 'all') {
       filterDetails.push({
+        key: 'call_type',
+        kind: 'call_type',
         name: 'Call Type',
         subFilters: [filters.callType],
+        rawSubFilters: [filters.callType],
       });
     }
 
     // Add call status filter if not 'all'
     if (filters.callStatus !== 'all') {
       filterDetails.push({
+        key: 'call_status',
+        kind: 'call_status',
         name: 'Call Status',
         subFilters: [filters.callStatus],
+        rawSubFilters: [filters.callStatus],
       });
     }
 
@@ -1018,16 +1036,22 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     if (filters.agentId) {
       const agentName = availableAgents.find(a => a.agent_id === filters.agentId)?.agent_name || filters.agentId;
       filterDetails.push({
+        key: 'agent',
+        kind: 'agent',
         name: 'Agent',
         subFilters: [agentName],
+        rawSubFilters: [filters.agentId],
       });
     }
 
     // Add lead filter if active
     if (filters.leadId) {
       filterDetails.push({
+        key: 'lead',
+        kind: 'lead',
         name: 'Lead',
         subFilters: [filters.leadId],
+        rawSubFilters: [filters.leadId],
       });
     }
 
@@ -1036,18 +1060,20 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       zohoFilters.fieldFilters.forEach((f: FieldFilter) => {
         let isActive = false;
         let subFilters: string[] = [];
+        let rawSubFilters: string[] = [];
 
         if (f.type === 'multiselect') {
           isActive = Array.isArray(f.value) && f.value.length > 0;
           if (isActive) {
+            rawSubFilters = (f.value as string[]).map(v => String(v))
             // Map agent IDs to names for agent filters
             if (f.id === 'agent_id' || f.id === 'assigned_to') {
-              subFilters = (f.value as string[]).map(id => {
+              subFilters = rawSubFilters.map(id => {
                 const agent = allAgents.find(a => a.id === id);
                 return agent ? agent.name : id;
               });
             } else {
-              subFilters = f.value as string[];
+              subFilters = rawSubFilters;
             }
           }
         } else if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
@@ -1056,9 +1082,11 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             const dateParts: string[] = [];
             if (f.value.from) {
               dateParts.push(`From: ${f.value.from}`);
+              rawSubFilters.push('from');
             }
             if (f.value.to) {
               dateParts.push(`To: ${f.value.to}`);
+              rawSubFilters.push('to');
             }
             subFilters = dateParts;
           }
@@ -1066,24 +1094,32 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           isActive = typeof f.value === 'number' && f.value > 0;
           if (isActive && f.value !== null) {
             subFilters = [f.value.toString()];
+            rawSubFilters = [f.value.toString()];
           }
         } else if (f.type === 'date') {
           isActive = Boolean(f.value);
           if (isActive && typeof f.value === 'string') {
             subFilters = [f.value];
+            rawSubFilters = [f.value];
           }
         } else {
           isActive = Boolean(f.value);
           if (isActive && typeof f.value === 'string') {
             subFilters = [f.value];
+            rawSubFilters = [f.value];
           }
         }
 
         if (isActive) {
           filterDetails.push({
+            key: `zoho:${f.id}:${f.operator}:${f.type}`,
+            kind: 'zoho',
             name: f.label,
             subFilters: subFilters.length > 0 ? subFilters : undefined,
+            rawSubFilters: rawSubFilters.length > 0 ? rawSubFilters : undefined,
             operator: f.operator,
+            zohoFilterId: f.id,
+            zohoFilterType: f.type,
           });
         }
       });
@@ -1096,6 +1132,44 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const activeFilterNames = useMemo(() => {
     return activeFilterDetails.map(f => f.name);
   }, [activeFilterDetails]);
+
+  const handleRemoveSingleFilter = (filter: FilterDetail, rawValue?: string) => {
+    if (filter.kind === 'search') {
+      setSearchInput('');
+      setFilters(prev => ({ ...prev, searchTerm: '' }));
+      setCurrentPage(1);
+      return;
+    }
+    if (filter.kind === 'call_type') {
+      setFilters(prev => ({ ...prev, callType: 'all' }));
+      setCurrentPage(1);
+      return;
+    }
+    if (filter.kind === 'call_status') {
+      setFilters(prev => ({ ...prev, callStatus: 'all' }));
+      setCurrentPage(1);
+      return;
+    }
+    if (filter.kind === 'agent') {
+      setFilters(prev => ({ ...prev, agentId: '' }));
+      setCurrentPage(1);
+      return;
+    }
+    if (filter.kind === 'lead') {
+      setFilters(prev => ({ ...prev, leadId: '' }));
+      setCurrentPage(1);
+      return;
+    }
+    if (filter.kind !== 'zoho' || !filter.zohoFilterId || !filter.zohoFilterType) return;
+
+    setZohoFilters(prev => removeSingleZohoFilterValue(prev, {
+      zohoFilterId: filter.zohoFilterId!,
+      zohoFilterType: filter.zohoFilterType!,
+      operator: filter.operator,
+      rawValue
+    }));
+    setCurrentPage(1);
+  };
 
   // Pagination functions
   const goToFirstPage = () => setCurrentPage(1);
@@ -1549,6 +1623,18 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                                     className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
                                   >
                                     {subFilter}
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.preventDefault()
+                                        e.stopPropagation()
+                                        handleRemoveSingleFilter(filter, filter.rawSubFilters?.[subIndex] ?? subFilter)
+                                      }}
+                                      className="ml-1.5 text-primary/80 hover:text-primary transition-colors duration-200 cursor-pointer"
+                                      aria-label={`Remove ${filter.name} filter`}
+                                    >
+                                      <i className="fas fa-times text-[10px]"></i>
+                                    </button>
                                   </span>
                                 ))}
                               </div>
@@ -1648,12 +1734,16 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                         <select
                           value={callLimit}
                           onChange={(e) => {
-                            setCallLimit(Number(e.target.value));
+                            const nextValue = Number(e.target.value)
+                            setCallLimit(nextValue)
+                            const nextSearchParams = withCallsPerPageInSearchParams(searchParams, nextValue)
+                            if (nextSearchParams.toString() !== searchParams.toString()) {
+                              setSearchParams(nextSearchParams, { replace: true })
+                            }
                             setCurrentPage(1); // Reset to first page when limit changes
                           }}
                           className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
                         >
-                          <option value={5}>5 calls</option>
                           <option value={10}>10 calls</option>
                           <option value={20}>20 calls</option>
                           <option value={50}>50 calls</option>

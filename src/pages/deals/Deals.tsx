@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import { useProfile } from '../../hooks/useProfile'
@@ -11,6 +11,8 @@ import Tooltip from '../../components/Tooltip'
 import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import { formatDate } from '../../utils/dateFormat'
 import DealSourceStats from '../../components/DealSourceStats'
+import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
+import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 
 type ReopenRequestInfo = {
   eventId: string;
@@ -52,6 +54,7 @@ const truncateReasonText = (text: string, maxLength = MAX_REASON_PREVIEW_LENGTH)
 export default function Deals() {
   const navigate = useNavigate()
   const location = useLocation()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { data: profile } = useProfile()
   const [rows, setRows] = useState<DealRow[]>([])
   const [loading, setLoading] = useState(true)
@@ -59,7 +62,7 @@ export default function Deals() {
   const [searchTerm, setSearchTerm] = useState('')
   const [stageFilter, setStageFilter] = useState('all')
   const [dealSourceFilter, setDealSourceFilter] = useState('all')
-  const [itemsPerPage, setItemsPerPage] = useState(10)
+  const [itemsPerPage, setItemsPerPage] = useState(() => getItemsPerPageFromSearchParams(searchParams))
   const [currentPage, setCurrentPage] = useState(1)
 
   // Deal counts by stage
@@ -915,35 +918,14 @@ export default function Deals() {
     }
     if (filter.kind !== 'zoho' || !filter.zohoFilterId || !filter.zohoFilterType) return
     setZohoFilters(prev => {
-      if (!prev) return prev
-      const nextFieldFilters = prev.fieldFilters.map(f => {
-        if (f.id !== filter.zohoFilterId) return f
-        if (filter.operator && f.operator !== filter.operator) return f
-        if (f.type !== filter.zohoFilterType) return f
-        if (f.type === 'multiselect') {
-          const current = Array.isArray(f.value) ? (f.value as string[]).map(v => String(v)) : []
-          const nextValues = rawValue ? current.filter(v => v !== rawValue) : []
-          return { ...f, value: nextValues, active: nextValues.length > 0 }
-        }
-        if (f.type === 'daterange') {
-          const current = (f.value && typeof f.value === 'object') ? (f.value as { from?: string; to?: string }) : { from: '', to: '' }
-          if (rawValue === 'from') {
-            const nextValue = { ...current, from: '' }
-            return { ...f, value: nextValue, active: Boolean(nextValue.to) }
-          }
-          if (rawValue === 'to') {
-            const nextValue = { ...current, to: '' }
-            return { ...f, value: nextValue, active: Boolean(nextValue.from) }
-          }
-          return { ...f, value: { from: '', to: '' }, active: false }
-        }
-        if (f.type === 'number') {
-          return { ...f, value: 0, active: false }
-        }
-        return { ...f, value: '', active: false }
+      const next = removeSingleZohoFilterValue(prev, {
+        zohoFilterId: filter.zohoFilterId!,
+        zohoFilterType: filter.zohoFilterType!,
+        operator: filter.operator,
+        rawValue
       })
       if (filter.zohoFilterId === 'lead_source') {
-        const values = nextFieldFilters.find(ff => ff.id === 'lead_source' && ff.type === 'multiselect')
+        const values = next?.fieldFilters.find(ff => ff.id === 'lead_source' && ff.type === 'multiselect')
         if (values && Array.isArray(values.value)) {
           const v = (values.value as string[]).map(x => String(x))
           if (v.length === 1) {
@@ -962,7 +944,7 @@ export default function Deals() {
           setDealSourceFilter('all')
         }
       }
-      return { ...prev, fieldFilters: nextFieldFilters }
+      return next
     })
   }
 
@@ -1574,7 +1556,12 @@ export default function Deals() {
                       <select
                         value={itemsPerPage}
                         onChange={(e) => {
-                          setItemsPerPage(Number(e.target.value))
+                          const nextValue = Number(e.target.value)
+                          setItemsPerPage(nextValue)
+                          const nextSearchParams = withItemsPerPageInSearchParams(searchParams, nextValue)
+                          if (nextSearchParams.toString() !== searchParams.toString()) {
+                            setSearchParams(nextSearchParams, { replace: true })
+                          }
                           setCurrentPage(1)
                         }}
                         className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"

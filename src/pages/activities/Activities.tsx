@@ -22,6 +22,7 @@ import type {
   FieldFilter,
 } from "../../components/filters/FilterSlidebar";
 import { formatDate } from "../../utils/dateFormat";
+import { removeSingleZohoFilterValue } from "../../utils/zohoFilters";
 
 export default function Activities() {
   const { data: user } = useProfile();
@@ -461,10 +462,16 @@ export default function Activities() {
       : 0;
 
   // Get detailed active filter information for display
+  type FilterKind = "search" | "task_type" | "zoho";
   interface FilterDetail {
+    key: string;
+    kind: FilterKind;
     name: string;
     subFilters?: string[];
+    rawSubFilters?: string[];
     operator?: "include" | "exclude";
+    zohoFilterId?: string;
+    zohoFilterType?: FieldFilter["type"];
   }
 
   const activeFilterDetails = useMemo(() => {
@@ -473,8 +480,11 @@ export default function Activities() {
     // Add search term if active
     if (debouncedSearchTerm && debouncedSearchTerm.trim()) {
       filterDetails.push({
+        key: "search",
+        kind: "search",
         name: "Search",
         subFilters: [debouncedSearchTerm.trim()],
+        rawSubFilters: [debouncedSearchTerm.trim()],
       });
     }
 
@@ -486,8 +496,11 @@ export default function Activities() {
         meetings: "Meetings",
       };
       filterDetails.push({
+        key: "task_type",
+        kind: "task_type",
         name: "Task Type",
         subFilters: [taskTypeLabels[filter] || filter],
+        rawSubFilters: [filter],
       });
     }
 
@@ -496,11 +509,13 @@ export default function Activities() {
       zohoFilters.fieldFilters.forEach((f: FieldFilter) => {
         let isActive = false;
         let subFilters: string[] = [];
+        let rawSubFilters: string[] = [];
 
         if (f.type === "multiselect") {
           isActive = Array.isArray(f.value) && f.value.length > 0;
           if (isActive) {
-            subFilters = f.value as string[];
+            rawSubFilters = (f.value as string[]).map((v) => String(v));
+            subFilters = rawSubFilters;
           }
         } else if (
           f.type === "daterange" &&
@@ -514,9 +529,11 @@ export default function Activities() {
             const dateParts: string[] = [];
             if (f.value.from) {
               dateParts.push(`From: ${f.value.from}`);
+              rawSubFilters.push("from");
             }
             if (f.value.to) {
               dateParts.push(`To: ${f.value.to}`);
+              rawSubFilters.push("to");
             }
             subFilters = dateParts;
           }
@@ -524,24 +541,33 @@ export default function Activities() {
           isActive = typeof f.value === "number" && f.value > 0;
           if (isActive && f.value !== null) {
             subFilters = [f.value.toString()];
+            rawSubFilters = [f.value.toString()];
           }
         } else if (f.type === "date") {
           isActive = Boolean(f.value);
           if (isActive && typeof f.value === "string") {
             subFilters = [f.value];
+            rawSubFilters = [f.value];
           }
         } else {
           isActive = Boolean(f.value);
           if (isActive && typeof f.value === "string") {
             subFilters = [f.value];
+            rawSubFilters = [f.value];
           }
         }
 
         if (isActive) {
           filterDetails.push({
+            key: `zoho:${f.id}:${f.operator}:${f.type}`,
+            kind: "zoho",
             name: f.label,
             subFilters: subFilters.length > 0 ? subFilters : undefined,
+            rawSubFilters:
+              rawSubFilters.length > 0 ? rawSubFilters : undefined,
             operator: f.operator,
+            zohoFilterId: f.id,
+            zohoFilterType: f.type,
           });
         }
       });
@@ -554,6 +580,51 @@ export default function Activities() {
   const activeFilterNames = useMemo(() => {
     return activeFilterDetails.map((f) => f.name);
   }, [activeFilterDetails]);
+
+  const handleRemoveSingleFilter = (filterDetail: FilterDetail, rawValue?: string) => {
+    if (filterDetail.kind === "search") {
+      setSearchInput("");
+      return;
+    }
+
+    if (filterDetail.kind === "task_type") {
+      setFilter("all");
+      return;
+    }
+
+    if (
+      filterDetail.kind !== "zoho" ||
+      !filterDetail.zohoFilterId ||
+      !filterDetail.zohoFilterType
+    ) {
+      return;
+    }
+
+    setZohoFilters((prev) => {
+      const next = removeSingleZohoFilterValue(prev, {
+        zohoFilterId: filterDetail.zohoFilterId!,
+        zohoFilterType: filterDetail.zohoFilterType!,
+        operator: filterDetail.operator,
+        rawValue,
+      });
+
+      try {
+        const entityTypeKey = isClosedTasksPage ? "activities-closed" : "activities";
+        if (next?.fieldFilters && next.fieldFilters.length > 0) {
+          localStorage.setItem(
+            `filters-${entityTypeKey}`,
+            JSON.stringify({ fieldFilters: next.fieldFilters })
+          );
+        } else {
+          localStorage.removeItem(`filters-${entityTypeKey}`);
+        }
+      } catch (error) {
+        console.error("Failed to update saved filters from localStorage:", error);
+      }
+
+      return next;
+    });
+  };
 
   // Zoho filter handlers
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
@@ -985,6 +1056,22 @@ export default function Activities() {
                                         className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
                                       >
                                         {subFilter}
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            const raw =
+                                              filter.rawSubFilters?.[subIndex];
+                                            handleRemoveSingleFilter(
+                                              filter,
+                                              raw
+                                            );
+                                          }}
+                                          className="ml-1.5 text-primary/70 hover:text-primary transition-colors duration-200"
+                                        >
+                                          <i className="fas fa-times text-[10px]"></i>
+                                        </button>
                                       </span>
                                     ))}
                                   </div>

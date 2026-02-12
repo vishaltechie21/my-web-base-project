@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
-import { useNavigate, useSearchParams, useParams } from 'react-router-dom'
+import { useNavigate, useSearchParams, useParams, useLocation } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
@@ -13,8 +13,11 @@ import { useDebounce } from '../../hooks/useDebounce'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import { API_BASE_URL } from '../../api'
+import { withItemsPerPageInSearchParams, parseItemsPerPageParam } from '../../utils/pagination'
+import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 
 const LEADS_FILTER_STORAGE_KEY = 'leads-filter-state'
+const LEADS_ITEMS_PER_PAGE_STORAGE_KEY = 'leads-items-per-page'
 
 type LeadRow = Database['public']['Tables']['leads']['Row'] & {
   organization?: { name: string; email: string } | null;
@@ -23,7 +26,8 @@ type LeadRow = Database['public']['Tables']['leads']['Row'] & {
 
 export default function Leads() {
   const navigate = useNavigate()
-  const [searchParams] = useSearchParams()
+  const location = useLocation()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { agentId } = useParams<{ agentId?: string }>()
   const { data: profile, loading: profileLoading } = useProfile()
   const [rows, setRows] = useState<LeadRow[]>([])
@@ -54,7 +58,17 @@ export default function Leads() {
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
-  const [itemsPerPage, setItemsPerPage] = useState(10)
+  const [itemsPerPage, setItemsPerPage] = useState(() => {
+    try {
+      if (typeof window === 'undefined') return parseItemsPerPageParam(null)
+      const sp = new URLSearchParams(window.location.search)
+      const raw = sp.get('perPage')
+      if (raw) return parseItemsPerPageParam(raw)
+      return parseItemsPerPageParam(localStorage.getItem(LEADS_ITEMS_PER_PAGE_STORAGE_KEY))
+    } catch {
+      return parseItemsPerPageParam(null)
+    }
+  })
   const [isPaginating, setIsPaginating] = useState(false)
 
   // Advanced filtering state
@@ -1306,7 +1320,7 @@ export default function Leads() {
   }, [paginatedRows.length]) // Re-run when table content changes
 
   const handleRowClick = (leadId: string) => {
-    navigate(`/leads/profile/${leadId}`)
+    navigate(`/leads/profile/${leadId}`, { state: { backTo: `${location.pathname}${location.search}` } })
   }
 
   const handleCardClick = (source: string) => {
@@ -1958,43 +1972,18 @@ export default function Leads() {
     if (filter.kind !== 'zoho' || !filter.zohoFilterId || !filter.zohoFilterType) return
 
     setZohoFilters(prev => {
-      if (!prev) return prev
-      const nextFieldFilters = prev.fieldFilters.map(f => {
-        if (f.id !== filter.zohoFilterId) return f
-        if (filter.operator && f.operator !== filter.operator) return f
-        if (f.type !== filter.zohoFilterType) return f
-
-        if (f.type === 'multiselect') {
-          const current = Array.isArray(f.value) ? (f.value as string[]).map(v => String(v)) : []
-          const nextValues = rawValue ? current.filter(v => v !== rawValue) : []
-          return { ...f, value: nextValues, active: nextValues.length > 0 }
-        }
-
-        if (f.type === 'daterange') {
-          const current = (f.value && typeof f.value === 'object') ? (f.value as { from?: string; to?: string }) : { from: '', to: '' }
-          if (rawValue === 'from') {
-            const nextValue = { ...current, from: '' }
-            return { ...f, value: nextValue, active: Boolean(nextValue.to) }
-          }
-          if (rawValue === 'to') {
-            const nextValue = { ...current, to: '' }
-            return { ...f, value: nextValue, active: Boolean(nextValue.from) }
-          }
-          return { ...f, value: { from: '', to: '' }, active: false }
-        }
-
-        if (f.type === 'number') {
-          return { ...f, value: 0, active: false }
-        }
-
-        return { ...f, value: '', active: false }
+      const next = removeSingleZohoFilterValue(prev, {
+        zohoFilterId: filter.zohoFilterId!,
+        zohoFilterType: filter.zohoFilterType!,
+        operator: filter.operator,
+        rawValue
       })
 
       if (filter.zohoFilterId === 'lead_source') {
-        setLeadSourceFilter(getLeadSourceFilterFromZoho(nextFieldFilters))
+        setLeadSourceFilter(getLeadSourceFilterFromZoho(next?.fieldFilters ?? []))
       }
 
-      return { ...prev, fieldFilters: nextFieldFilters }
+      return next
     })
   }
 
@@ -2571,7 +2560,19 @@ export default function Leads() {
                             <select
                               value={itemsPerPage}
                               onChange={(e) => {
-                                setItemsPerPage(Number(e.target.value))
+                                const nextValue = Number(e.target.value)
+                                setItemsPerPage(nextValue)
+                                try {
+                                  if (typeof window !== 'undefined') {
+                                    localStorage.setItem(LEADS_ITEMS_PER_PAGE_STORAGE_KEY, String(nextValue))
+                                  }
+                                } catch {
+                                  // ignore
+                                }
+                                const nextSearchParams = withItemsPerPageInSearchParams(searchParams, nextValue)
+                                if (nextSearchParams.toString() !== searchParams.toString()) {
+                                  setSearchParams(nextSearchParams, { replace: true })
+                                }
                                 handlePageChange(1)
                               }}
                               disabled={isPaginating}
@@ -3037,8 +3038,7 @@ function AssignLeadModal({
               Assign Lead
             </button>
           </div>
-        </form>
-      </div>
+        </form>     </div>
     </div>
   )
 }
