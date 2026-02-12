@@ -1822,7 +1822,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
 
   const [fieldFilters, setFieldFilters] = useState<FieldFilter[]>(getFieldFilters())
 
-  // Load saved filters on mount
+  // Load saved filters on mount and when dependencies change
   useEffect(() => {
     const savedFilters = localStorage.getItem(filterStorageKey)
     if (savedFilters) {
@@ -1832,12 +1832,15 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           const newFilters = getFieldFilters()
           const mergedFilters = mergeSavedFilters(newFilters)
           setFieldFilters(mergedFilters)
+
+          // Apply filters to parent component to ensure persistence
+          onApplyFilters({ fieldFilters: mergedFilters })
         }
       } catch (error) {
         console.error('Failed to load saved filters:', error)
       }
     }
-  }, [filterStorageKey, getFieldFilters, mergeSavedFilters])
+  }, [filterStorageKey, getFieldFilters, mergeSavedFilters, onApplyFilters])
 
   // Update fieldFilters when organizations are loaded for admin
   useEffect(() => {

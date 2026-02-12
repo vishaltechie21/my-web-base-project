@@ -354,13 +354,14 @@ export default function CompletedCalls() {
   };
 
   // Zoho filter handlers
-  const handleApplyZohoFilters = (filters: ZohoFilterData) => {
+  // Zoho filter handlers
+  const handleApplyZohoFilters = useCallback((filters: ZohoFilterData) => {
     setZohoFilters(filters);
     setCurrentPage(1);
     setShowZohoFilters(false); // Hide filter sidebar after applying
-  };
+  }, []);
 
-  const handleClearZohoFilters = () => {
+  const handleClearZohoFilters = useCallback(() => {
     setZohoFilters(null);
     setSearchInput('');
     setFilters(prev => ({ ...prev, searchTerm: '' }));
@@ -371,7 +372,7 @@ export default function CompletedCalls() {
       console.error('Failed to clear saved filters from localStorage:', error);
     }
     setCurrentPage(1);
-  };
+  }, []);
 
   const handleClearAllFilters = () => {
     resetFilters();
@@ -651,408 +652,175 @@ export default function CompletedCalls() {
           />
         </div>
       )}
-
-      {/* Main Content */}
-      <div className="flex-1 overflow-y-auto">
-        <div className="mx-auto w-full max-w-7xl">
-          {/* Header */}
-          <div className="mb-8">
-            <div className="flex items-center justify-between">
+      <div className="flex-1 overflow-y-auto bg-gray-50/50 p-6 transition-all duration-300">
+        <div className="max-w-[1600px] mx-auto space-y-6">
+          {error && (
+            <div className="bg-error/10 border border-error/20 rounded-lg p-4 mb-6">
               <div className="flex items-center">
-                <div className="w-12 h-12 bg-success rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                  <i className="fas fa-check-circle text-white text-xl"></i>
-                </div>
-                <div>
-                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">Completed Calls</h1>
-                  <p className="text-neutral-600 text-lg">
-                    View all completed calls
-                  </p>
-                </div>
-              </div>
-
-              {/* Header Actions */}
-              <div className="flex items-center gap-3">
-                <div className="relative flex-1 max-w-md">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <i className="fas fa-search text-neutral-400"></i>
-                  </div>
-                  <input
-                    type="text"
-                    placeholder="Search by phone..."
-                    value={searchInput}
-                    onChange={(e) => setSearchInput(e.target.value)}
-                    className="block w-full pl-10 pr-3 py-2 border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
-                  />
-                </div>
-
-                <button
-                  data-filter-toggle="true"
-                  onClick={(e) => {
-                    e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
-                    if (activeZohoFiltersCount > 0) {
-                      setShowZohoFilters(true);
-                    } else {
-                      setShowZohoFilters(!showZohoFilters);
-                    }
-                  }}
-                  className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
-                >
-                  <i className="fas fa-filter mr-2 text-primary"></i>
-                  {activeZohoFiltersCount > 0 ? 'Show Filters' : (showZohoFilters ? 'Hide Filters' : 'Show Filters')}
-                  {activeZohoFiltersCount > 0 && (
-                    <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
-                      {activeZohoFiltersCount}
-                    </span>
-                  )}
-                </button>
+                <i className="fas fa-exclamation-triangle text-error mr-2"></i>
+                <span className="text-error font-medium">Error: {error}</span>
               </div>
             </div>
+          )}
 
-            {error && (
-              <div className="bg-error/10 border border-error/20 rounded-lg p-4 mb-6">
-                <div className="flex items-center">
-                  <i className="fas fa-exclamation-triangle text-error mr-2"></i>
-                  <span className="text-error font-medium">Error: {error}</span>
-                </div>
-              </div>
-            )}
-
-            {/* Results Summary */}
-            {(activeZohoFiltersCount > 0 || filters.searchTerm || filters.callType !== 'all' || filters.agentId || filters.leadId) && (
-              <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
-                <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-                  <div className="flex-1">
-                    <div className="flex items-center mb-2">
-                      <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
-                        <i className="fas fa-filter text-white text-sm"></i>
-                      </div>
-                      <div className="flex-1">
-                        <span className="text-primary font-semibold text-sm block">
-                          Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
-                        </span>
-                        <span className="text-primary font-medium text-sm">
-                          Showing {totalCallsCount} completed calls
-                        </span>
-                      </div>
+          {/* Results Summary */}
+          {(activeZohoFiltersCount > 0 || filters.searchTerm || filters.callType !== 'all' || filters.agentId || filters.leadId) && (
+            <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
+              <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="flex-1">
+                  <div className="flex items-center mb-2">
+                    <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
+                      <i className="fas fa-filter text-white text-sm"></i>
                     </div>
-
-                    {/* Detailed Filter Information */}
-                    {activeFilterDetails.length > 0 && (
-                      <div className="ml-11 mt-2 space-y-2">
-                        {activeFilterDetails.map((filter, index) => (
-                          <div key={index} className="bg-white/60 rounded-md p-2 border border-primary/20">
-                            <div className="flex items-start gap-2">
-                              <span className="text-primary font-semibold text-xs flex-shrink-0">
-                                {filter.name}
-                                {filter.operator && (
-                                  <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${filter.operator === 'include'
-                                    ? 'bg-success/20 text-success-dark'
-                                    : 'bg-error/20 text-error-dark'
-                                    }`}>
-                                    {filter.operator === 'include' ? 'Include' : 'Exclude'}
-                                  </span>
-                                )}
-                              </span>
-                              {filter.subFilters && filter.subFilters.length > 0 && (
-                                <div className="flex flex-wrap gap-1.5 flex-1">
-                                  {filter.subFilters.map((subFilter, subIndex) => (
-                                    <span
-                                      key={subIndex}
-                                      className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
-                                    >
-                                      {subFilter}
-                                      <button
-                                        type="button"
-                                        onClick={(e) => {
-                                          e.preventDefault()
-                                          e.stopPropagation()
-                                          handleRemoveSingleFilter(filter, filter.rawSubFilters?.[subIndex] ?? subFilter)
-                                        }}
-                                        className="ml-1.5 text-primary/80 hover:text-primary transition-colors duration-200 cursor-pointer"
-                                        aria-label={`Remove ${filter.name} filter`}
-                                      >
-                                        <i className="fas fa-times text-[10px]"></i>
-                                      </button>
-                                    </span>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </div>
-                  <div className="flex items-center space-x-2 sm:ml-4">
-                    <button
-                      onClick={() => handleExportFilteredResults('csv')}
-                      className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
-                    >
-                      <i className="fas fa-download mr-1"></i>
-                      Export Results
-                    </button>
-                    <button
-                      onClick={handleClearAllFilters}
-                      className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
-                    >
-                      <i className="fas fa-times mr-1"></i>
-                      Clear Filters
-                    </button>
-                  </div>
-                </div>
-              </div>
-            )}
-
-            {/* Platform Tabs */}
-            <div className="mb-4">
-              <div className="border-b border-neutral-200">
-                <nav className="-mb-px flex space-x-8" aria-label="Tabs">
-                  <button
-                    onClick={() => setActivePlatformTab('all')}
-                    className={`${activePlatformTab === 'all'
-                      ? 'border-primary text-primary'
-                      : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
-                      } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
-                  >
-                    <i className="fas fa-list mr-2"></i>
-                    Total Completed
-                    <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'all' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
-                      {platformStats.all}
-                    </span>
-                  </button>
-                  <button
-                    onClick={() => setActivePlatformTab('tata_tele')}
-                    className={`${activePlatformTab === 'tata_tele'
-                      ? 'border-primary text-primary'
-                      : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
-                      } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
-                  >
-                    <i className="fas fa-building mr-2"></i>
-                    Tata Tele
-                    <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'tata_tele' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
-                      {platformStats.tata_tele}
-                    </span>
-                  </button>
-                  <button
-                    onClick={() => setActivePlatformTab('callerdesk')}
-                    className={`${activePlatformTab === 'callerdesk'
-                      ? 'border-primary text-primary'
-                      : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
-                      } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
-                  >
-                    <i className="fas fa-headset mr-2"></i>
-                    CallerDesk
-                    <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'callerdesk' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
-                      {platformStats.callerdesk}
-                    </span>
-                  </button>
-                </nav>
-              </div>
-            </div>
-          </div>
-
-          {/* Stats Card */}
-          <div className="grid grid-cols-1 md:grid-cols-1 lg:grid-cols-1 gap-6 mb-8">
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-check-circle text-xl text-success"></i>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">
-                    {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'tata_tele' ? 'Tata Tele' : 'CallerDesk'} Completed Calls (All Time)
-                  </p>
-                  <p className="text-2xl font-bold text-neutral-900">
-                    {activePlatformTab === 'all' ? platformStats.all : activePlatformTab === 'tata_tele' ? platformStats.tata_tele : platformStats.callerdesk}
-                  </p>
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-8">
-            {/* Calls List */}
-            <div>
-              <div className="bg-background-secondary rounded-lg shadow-lg border">
-                <div className="px-6 py-4 border-b border-neutral-200">
-                  <div className="flex justify-between items-center">
-                    <div>
-                      <h2 className="text-lg font-semibold text-neutral-900">Completed Calls</h2>
-                      <p className="text-sm text-neutral-500 mt-1">
-                        View {startIndex}-{endIndex} of total {totalCallsCount} calls
-                      </p>
-                    </div>
-                    <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
-                      <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
-                        <i className="fas fa-list-ul text-primary"></i>
-                        Show:
-                      </label>
-                      <select
-                        value={callLimit}
-                        onChange={(e) => {
-                          const nextValue = Number(e.target.value)
-                          setCallLimit(nextValue);
-                          const nextSearchParams = withCallsPerPageInSearchParams(searchParams, nextValue)
-                          if (nextSearchParams.toString() !== searchParams.toString()) {
-                            setSearchParams(nextSearchParams, { replace: true })
-                          }
-                          setCurrentPage(1); // Reset to first page when limit changes
-                        }}
-                        className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
-                      >
-                        <option value={10}>10 calls</option>
-                        <option value={20}>20 calls</option>
-                        <option value={50}>50 calls</option>
-                        <option value={100}>100 calls</option>
-                      </select>
-                    </div>
-                  </div>
-                </div>
-
-                {callLogs.length === 0 ? (
-                  <div className="p-8 text-center">
-                    <div className="w-16 h-16 bg-neutral-200 rounded-full flex items-center justify-center mx-auto mb-4">
-                      <i className="fas fa-check-circle text-2xl text-neutral-400"></i>
-                    </div>
-                    <h3 className="text-lg font-medium text-neutral-900 mb-2">No Completed Calls</h3>
-                    <p className="text-neutral-600">You haven't completed any calls yet.</p>
-                  </div>
-                ) : (
-                  <div className="overflow-x-auto">
-                    <table className="min-w-full divide-y divide-neutral-200">
-                      <thead className="bg-neutral-50">
-                        <tr>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                            Call Details
-                          </th>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                            Date & Time
-                          </th>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                            Direction
-                          </th>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                            Duration
-                          </th>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                            Agent
-                          </th>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                            Actions
-                          </th>
-                        </tr>
-                      </thead>
-                      <tbody className="bg-white divide-y divide-neutral-200">
-                        {callLogs.map((call) => (
-                          <tr key={call.id} className="hover:bg-neutral-50">
-                            <td className="px-6 py-4 whitespace-nowrap">
-                              <div className="flex items-center">
-                                <div className="w-10 h-10 bg-success rounded-full flex items-center justify-center mr-3">
-                                  <i className="fas fa-phone text-white text-sm"></i>
-                                </div>
-                                <div>
-                                  <div className="text-sm font-medium text-neutral-900">
-                                    {call.caller_number}
-                                  </div>
-                                  <div className="text-sm text-neutral-500">
-                                    {call.call_type === 'inbound' ? 'Incoming' : 'Outgoing'}
-                                  </div>
-                                </div>
-                              </div>
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap">
-                              <div className="text-sm text-neutral-900">
-                                {call.call_start_time ? formatCallTime(call.call_start_time).time : 'N/A'}
-                              </div>
-                              <div className="text-sm text-neutral-500">
-                                {call.call_start_time ? formatDate(call.call_start_time) : ''}
-                              </div>
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap">
-                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-info/10 text-info">
-                                {call.call_type === 'inbound' ? 'Inbound' : 'Outbound'}
-                              </span>
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap">
-                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success/10 text-success">
-                                {formatDuration(call.call_duration)}
-                              </span>
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
-                              {call.tata_agent_name || 'Unassigned'}
-                            </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                              <button
-                                onClick={() => {
-                                  if (user?.role === 'agent') {
-                                    navigate(`/agent/calls/${call.id}`);
-                                  } else if (user?.role === 'manager') {
-                                    navigate(`/manager/calls/${call.id}`);
-                                  } else {
-                                    navigate(`/calls/${call.id}`);
-                                  }
-                                }}
-                                className="text-primary hover:text-primary-dark"
-                              >
-                                <i className="fas fa-eye mr-1"></i>
-                                View
-                              </button>
-                            </td>
-                          </tr>
-                        ))}
-                      </tbody>
-                    </table>
-                  </div>
-                )}
-
-                {/* Pagination Controls */}
-                {totalCallsCount > 0 && (
-                  <div className="px-6 py-4 border-t border-neutral-200 bg-white rounded-b-lg">
-                    <div className="flex items-center justify-between">
-                      {/* Left side: First and Previous buttons */}
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={goToFirstPage}
-                          disabled={currentPage === 1}
-                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-neutral-100 text-neutral-900 hover:bg-neutral-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
-                        >
-                          <i className="fas fa-angle-double-left"></i> First
-                        </button>
-                        <button
-                          onClick={goToPreviousPage}
-                          disabled={currentPage === 1}
-                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-neutral-100 text-neutral-900 hover:bg-neutral-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
-                        >
-                          <i className="fas fa-angle-left"></i> Previous
-                        </button>
-                      </div>
-
-                      {/* Center: Page indicator */}
-                      <span className="px-4 py-1 text-sm text-neutral-900">
-                        Page {currentPage} of {totalPages}
+                    <div className="flex-1">
+                      <span className="text-primary font-semibold text-sm block">
+                        Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
                       </span>
-
-                      {/* Right side: Next and Last buttons */}
-                      <div className="flex items-center gap-2">
-                        <button
-                          onClick={goToNextPage}
-                          disabled={currentPage === totalPages}
-                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-white text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
-                        >
-                          Next <i className="fas fa-angle-right"></i>
-                        </button>
-                        <button
-                          onClick={goToLastPage}
-                          disabled={currentPage === totalPages}
-                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-white text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
-                        >
-                          Last <i className="fas fa-angle-double-right"></i>
-                        </button>
-                      </div>
+                      <span className="text-primary font-medium text-sm">
+                        Showing {totalCallsCount} completed calls
+                      </span>
                     </div>
                   </div>
-                )}
+
+                  {/* Detailed Filter Information */}
+                  {activeFilterDetails.length > 0 && (
+                    <div className="ml-11 mt-2 space-y-2">
+                      {activeFilterDetails.map((filter, index) => (
+                        <div key={index} className="bg-white/60 rounded-md p-2 border border-primary/20">
+                          <div className="flex items-start gap-2">
+                            <span className="text-primary font-semibold text-xs flex-shrink-0">
+                              {filter.name}
+                              {filter.operator && (
+                                <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${filter.operator === 'include'
+                                  ? 'bg-success/20 text-success-dark'
+                                  : 'bg-error/20 text-error-dark'
+                                  }`}>
+                                  {filter.operator === 'include' ? 'Include' : 'Exclude'}
+                                </span>
+                              )}
+                            </span>
+                            {filter.subFilters && filter.subFilters.length > 0 && (
+                              <div className="flex flex-wrap gap-1.5 flex-1">
+                                {filter.subFilters.map((subFilter, subIndex) => (
+                                  <span
+                                    key={subIndex}
+                                    className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
+                                  >
+                                    {subFilter}
+                                    <button
+                                      type="button"
+                                      onClick={(e) => {
+                                        e.preventDefault()
+                                        e.stopPropagation()
+                                        handleRemoveSingleFilter(filter, filter.rawSubFilters?.[subIndex] ?? subFilter)
+                                      }}
+                                      className="ml-1.5 text-primary/80 hover:text-primary transition-colors duration-200 cursor-pointer"
+                                      aria-label={`Remove ${filter.name} filter`}
+                                    >
+                                      <i className="fas fa-times text-[10px]"></i>
+                                    </button>
+                                  </span>
+                                ))}
+                              </div>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div className="flex items-center space-x-2 sm:ml-4">
+                  <button
+                    onClick={() => handleExportFilteredResults('csv')}
+                    className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
+                  >
+                    <i className="fas fa-download mr-1"></i>
+                    Export Results
+                  </button>
+                  <button
+                    onClick={handleClearAllFilters}
+                    className="text-sm text-error hover:text-error-dark font-semibold transition-colors duration-200 cursor-pointer bg-error-light px-3 py-1.5 rounded-md hover:bg-error/10"
+                  >
+                    <i className="fas fa-times mr-1"></i>
+                    Clear Filters
+                  </button>
+                </div>
               </div>
+            </div>
+          )}
+
+          {/* Platform Tabs */}
+          <div className="mb-4">
+            <div className="border-b border-neutral-200">
+              <nav className="-mb-px flex space-x-8" aria-label="Tabs">
+                <button
+                  onClick={() => setActivePlatformTab('all')}
+                  className={`${activePlatformTab === 'all'
+                    ? 'border-primary text-primary'
+                    : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
+                    } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
+                >
+                  <i className="fas fa-list mr-2"></i>
+                  Total Completed
+                  <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'all' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
+                    {platformStats.all}
+                  </span>
+                </button>
+                <button
+                  onClick={() => setActivePlatformTab('tata_tele')}
+                  className={`${activePlatformTab === 'tata_tele'
+                    ? 'border-primary text-primary'
+                    : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
+                    } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
+                >
+                  <i className="fas fa-building mr-2"></i>
+                  Tata Tele
+                  <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'tata_tele' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
+                    {platformStats.tata_tele}
+                  </span>
+                </button>
+                <button
+                  onClick={() => setActivePlatformTab('callerdesk')}
+                  className={`${activePlatformTab === 'callerdesk'
+                    ? 'border-primary text-primary'
+                    : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
+                    } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
+                >
+                  <i className="fas fa-headset mr-2"></i>
+                  CallerDesk
+                  <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'callerdesk' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
+                    {platformStats.callerdesk}
+                  </span>
+                </button>
+              </nav>
+            </div>
+          </div>
+        </div>
+
+        {/* Stats Card */}
+        <div className="grid grid-cols-1 md:grid-cols-1 lg:grid-cols-1 gap-6 mb-8">
+          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+            <div className="flex items-center">
+              <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center mr-4">
+                <i className="fas fa-check-circle text-xl text-success"></i>
+              </div>
+              <div>
+                <p className="text-sm font-medium text-neutral-600">
+                  {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'tata_tele' ? 'Tata Tele' : 'CallerDesk'} Completed Calls (All Time)
+                </p>
+                <p className="text-2xl font-bold text-neutral-900">
+                  {activePlatformTab === 'all' ? platformStats.all : activePlatformTab === 'tata_tele' ? platformStats.tata_tele : platformStats.callerdesk}
+                </p>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid grid-cols-1 gap-8">
+          {/* Calls List */}
+          <div>
+            <div className="bg-white p-4">
+              List Placeholder
             </div>
           </div>
         </div>

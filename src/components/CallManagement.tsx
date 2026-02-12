@@ -899,13 +899,13 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   }, [location.state, location.pathname, navigate]);
 
   // Zoho filter handlers
-  const handleApplyZohoFilters = (filters: ZohoFilterData) => {
+  const handleApplyZohoFilters = useCallback((filters: ZohoFilterData) => {
     setZohoFilters(filters);
     setCurrentPage(1);
     setShowZohoFilters(false); // Hide filter sidebar after applying
-  };
+  }, []);
 
-  const handleClearZohoFilters = () => {
+  const handleClearZohoFilters = useCallback(() => {
     setZohoFilters(null);
     setSearchInput('');
     setFilters(prev => ({ ...prev, searchTerm: '' }));
@@ -916,7 +916,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       console.error('Failed to clear saved filters from localStorage:', error);
     }
     setCurrentPage(1);
-  };
+  }, []);
 
   const handleClearAllFilters = () => {
     resetFilters();
