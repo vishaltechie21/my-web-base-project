@@ -1,12 +1,14 @@
 import React, { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
+import { useHRMSOrganization } from '../../hooks/useHRMSOrganization';
 import { FeedbackService } from '../../services/feedbackService';
 import type { Feedback, FeedbackPriority, FeedbackStatus } from '../../types/feedback';
 
 export default function FeedbackList() {
   const navigate = useNavigate();
   const { data: user } = useProfile();
+  const { organizationId } = useHRMSOrganization();
   const [feedbacks, setFeedbacks] = useState<Feedback[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -20,7 +22,8 @@ export default function FeedbackList() {
     if (!user) return;
     try {
       setLoading(true);
-      const service = new FeedbackService(user);
+      setError(null);
+      const service = new FeedbackService(user, organizationId);
       const data = await service.getFeedbackList({
         status: statusFilter || undefined,
         type: typeFilter || undefined,
@@ -33,11 +36,11 @@ export default function FeedbackList() {
     } finally {
       setLoading(false);
     }
-  }, [user, statusFilter, typeFilter, priorityFilter]);
+  }, [user, organizationId, statusFilter, typeFilter, priorityFilter]);
 
   useEffect(() => {
     loadFeedbacks();
-  }, [user, statusFilter, typeFilter, priorityFilter, loadFeedbacks]);
+  }, [loadFeedbacks]);
 
   const getPriorityBadge = (priority: FeedbackPriority) => {
     switch (priority) {

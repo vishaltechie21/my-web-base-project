@@ -1028,11 +1028,19 @@ export class CallerDeskService {
 
       // Try to find agent by phone number if agent_id is not provided
       let agentId = payload.agent_id || null;
+      let isResolvedAgentAvailable = false;
 
       // Optimization: use existing call log's agent_id if available to avoid DB lookup
       if (!agentId && existingCall?.agent_id) {
         agentId = existingCall.agent_id;
-        console.log(`✅ [CallerDeskService] Resolved agent from existing call log: ${agentId}`);
+        // Fetch availability for existing agent
+        const { data: existingAgent } = await supabase
+          .from('users')
+          .select('is_available_for_calls')
+          .eq('id', agentId)
+          .single();
+        isResolvedAgentAvailable = !!existingAgent?.is_available_for_calls;
+        console.log(`✅ [CallerDeskService] Resolved agent from existing call log: ${agentId}, Available: ${isResolvedAgentAvailable}`);
       }
 
       if (!agentId && agentPhoneToMatch) {
@@ -1045,7 +1053,7 @@ export class CallerDeskService {
           // Fetch ALL users in org, not just agents (Managers/Admins might handle calls)
           const { data: agents, error: usersError } = await supabase
             .from('users')
-            .select('id, name, phone')
+            .select('id, name, phone, is_available_for_calls')
             .eq('organization_id', organizationId);
 
           if (usersError) {
@@ -1055,7 +1063,7 @@ export class CallerDeskService {
           console.log(`🔍 [CallerDeskService] Found ${agents?.length || 0} potential users for assignment check`);
 
           if (agents) {
-            let matchedAgent: { id: string, name: string, phone: string | null } | undefined;
+            let matchedAgent: { id: string, name: string, phone: string | null, is_available_for_calls: boolean | null } | undefined;
 
             console.log(`🔍 [CallerDeskService] Matching against ${agents.length} users. Looking for: ${cleanInput}`);
 
@@ -1081,7 +1089,8 @@ export class CallerDeskService {
 
             if (matchedAgent) {
               agentId = matchedAgent.id;
-              console.log(`✅ [CallerDeskService] Resolved agent: ${matchedAgent.name} (${matchedAgent.id})`);
+              isResolvedAgentAvailable = !!matchedAgent.is_available_for_calls;
+              console.log(`✅ [CallerDeskService] Resolved agent: ${matchedAgent.name} (${matchedAgent.id}), Available: ${isResolvedAgentAvailable}`);
             } else {
               console.log(`⚠️ [CallerDeskService] No matching agent found for input: ${agentPhoneToMatch}`);
             }
@@ -1150,7 +1159,7 @@ export class CallerDeskService {
                     subsource: subSource, // Set subsource to formatted call status
                     status: 'Contacted', // They called us, so it's a contact
                     description: `Inbound ${callStatus} call via CallerDesk / ${subSource}`,
-                    assigned_to: agentId
+                    assigned_to: isResolvedAgentAvailable ? agentId : null
                   })
                   .select('id, full_name')
                   .single();
@@ -1187,16 +1196,20 @@ export class CallerDeskService {
 
       // --- CRITICAL FIX: Ensure Inbound Lead Assignment ---
       if (callType === 'inbound' && leadId && agentId) {
-        // Force assignment to the agent answering the call
-        const { error: assignError } = await supabase
-          .from('leads')
-          .update({ assigned_to: agentId })
-          .eq('id', leadId);
-
-        if (assignError) {
-          console.error(`❌ [CallerDeskService] Failed to assign lead ${leadId} to agent ${agentId}:`, assignError);
+        if (!isResolvedAgentAvailable) {
+          console.log(`🚫 [CallerDeskService] Skipping lead assignment for agent ${agentId} because is_available_for_calls is FALSE.`);
         } else {
-          console.log(`✅ [CallerDeskService] Ensured lead ${leadId} is assigned to agent ${agentId}`);
+          // Force assignment to the agent answering the call
+          const { error: assignError } = await supabase
+            .from('leads')
+            .update({ assigned_to: agentId })
+            .eq('id', leadId);
+
+          if (assignError) {
+            console.error(`❌ [CallerDeskService] Failed to assign lead ${leadId} to agent ${agentId}:`, assignError);
+          } else {
+            console.log(`✅ [CallerDeskService] Ensured lead ${leadId} is assigned to agent ${agentId}`);
+          }
         }
       }
       // ----------------------------------------------------

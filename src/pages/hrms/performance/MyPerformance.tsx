@@ -7,16 +7,18 @@ import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
 import Loader from '../../../components/Loader'
 import { startOfDay, startOfWeek, startOfMonth, isAfter } from 'date-fns'
 import { type CrmUserProfile } from '../../../types/user'
+import { useHRMSOrganization } from '../../../hooks/useHRMSOrganization'
 
 export default function MyPerformance() {
   const { data: profile } = useProfile()
+  const { organizationId, loading: orgLoading } = useHRMSOrganization()
   const [period, setPeriod] = useState<PeriodType>('monthly')
   const [data, setData] = useState<EmployeeKpi | null>(null)
   const [employeeData, setEmployeeData] = useState<OrganizationKpi[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const isOrganizationOrHr = profile?.role === 'organization' || profile?.role === 'hr'
+  const isOrganizationOrHr = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'hr'
 
   useEffect(() => {
     let isMounted = true
@@ -27,22 +29,22 @@ export default function MyPerformance() {
       try {
         setLoading(true)
         if (isOrganizationOrHr) {
+          if (!organizationId) {
+            if (isMounted) {
+              setEmployeeData([])
+              setLoading(false)
+            }
+            return
+          }
+
           // Load employee performance data for Organization or HR directly from Supabase
           // instead of the failing API
           const employeeService = new EmployeeService(profile)
           const taskService = new HrmsTaskService(profile)
-          const organizationId = profile.organization_id || profile.id
 
           try {
             // 1. Get Employees
-            let employees: CrmUserProfile[] = []
-            if (profile.role === 'organization') {
-              employees = await employeeService.getEmployeesByOrganization(organizationId)
-            } else {
-              // For HR, get managed employees is tricky without specific service method
-              // Fallback to fetching all for org if HR, or rely on RLS
-              employees = await employeeService.getEmployeesByOrganization(organizationId)
-            }
+            const employees: CrmUserProfile[] = await employeeService.getEmployeesByOrganization(organizationId)
 
             // 2. Get All Tasks for Organization
             // We fetch all tasks and filter in memory for efficiency
@@ -225,7 +227,7 @@ export default function MyPerformance() {
     return () => {
       isMounted = false
     }
-  }, [period, isOrganizationOrHr, profile])
+  }, [period, isOrganizationOrHr, profile, organizationId])
 
   // Prepare chart data for combo chart
   const chartData = useMemo(() => {
@@ -383,7 +385,7 @@ export default function MyPerformance() {
           </select>
         </div>
 
-        {loading ? (
+        {loading || orgLoading ? (
           <Loader embedded />
         ) : error ? (
           <div className="bg-error/10 border border-error rounded-lg p-4 text-center">

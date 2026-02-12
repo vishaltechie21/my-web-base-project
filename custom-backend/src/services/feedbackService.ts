@@ -33,12 +33,21 @@ export class FeedbackService {
   /**
    * Get Feedback List based on Role
    */
-  static async getFeedbackList(userId: string, orgId: string, role: string, filters: { status?: string; type?: string; priority?: string } = {}): Promise<Feedback[]> {
+  static async getFeedbackList(userId: string, orgId: string | null, role: string, filters: { status?: string; type?: string; priority?: string } = {}): Promise<Feedback[]> {
     let query = supabase
       .from('feedback')
-      .select('*')
-      .eq('organization_id', orgId)
-      .order('updated_at', { ascending: false });
+      .select('*');
+
+    // Only apply organization filter if orgId is provided
+    // For administrators, if no orgId is provided, they see everything
+    if (orgId && orgId !== 'null' && orgId !== 'undefined') {
+      query = query.eq('organization_id', orgId);
+    } else if (role !== 'administrator') {
+      // For non-admins, we still want to scope to their organization even if it's null (which shouldn't happen)
+      query = query.eq('organization_id', orgId);
+    }
+
+    query = query.order('updated_at', { ascending: false });
 
     // Apply Filters
     if (filters.status) query = query.eq('status', filters.status);

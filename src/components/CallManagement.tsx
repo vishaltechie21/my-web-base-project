@@ -40,6 +40,7 @@ interface CallStats {
   completedCalls: number;
   missedCalls: number;
   otherCalls: number;
+  allTimeTotalCalls: number;
   callsByDay: { [key: string]: number };
   callsByAgent: { [key: string]: number };
   tataTeleCalls: number;
@@ -199,6 +200,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     otherCalls: 0,
     tataTeleCalls: 0,
     callerDeskCalls: 0,
+    allTimeTotalCalls: 0,
     callsByDay: {},
     callsByAgent: {}
   });
@@ -207,6 +209,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCallsCount, setTotalCallsCount] = useState(0);
   const [showAvailableAgents, setShowAvailableAgents] = useState(false);
+  const [activePlatformTab, setActivePlatformTab] = useState<'all' | 'tata_tele' | 'callerdesk'>('all');
 
   // Zoho-style filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false);
@@ -353,9 +356,13 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         query = query.eq('lead_id', filters.leadId);
       }
 
-      // Apply search filter
       if (filters.searchTerm) {
         query = query.or(`caller_number.ilike.%${filters.searchTerm}%,called_number.ilike.%${filters.searchTerm}%`);
+      }
+
+      // Apply Platform Tab filter
+      if (activePlatformTab !== 'all') {
+        query = query.eq('calling_platform', activePlatformTab);
       }
 
       // Apply Zoho filters
@@ -515,7 +522,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       console.error('❌ Database load error:', error);
       throw error;
     }
-  }, [user, filters, callLimit, currentPage, zohoFilters]);
+  }, [user, filters, callLimit, currentPage, zohoFilters, activePlatformTab]);
 
   const loadStatisticsData = useCallback(async () => {
     try {
@@ -694,27 +701,45 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       };
 
       // Get accurate counts using head-only queries (avoids 1000 row limit)
-      const totalCountResult = await buildStatsQuery('id', true);
-      const completedCountResult = await buildStatsQuery('id', true).in('call_status', ['completed', 'answered']);
-      const missedCountResult = await buildStatsQuery('id', true).eq('call_status', 'missed');
-      const otherCountResult = await buildStatsQuery('id', true).not('call_status', 'in', '("completed","answered","missed")');
-      const tataTeleCountResult = await buildStatsQuery('id', true).eq('calling_platform', 'tata_tele');
-      const callerDeskCountResult = await buildStatsQuery('id', true).eq('calling_platform', 'callerdesk');
+      // Overall counts for tabs (unfiltered by activePlatformTab)
+      const allTimeTotalCountResult = await buildStatsQuery('id', true);
+      const allTimeTataCountResult = await buildStatsQuery('id', true).eq('calling_platform', 'tata_tele');
+      const allTimeCallerDeskCountResult = await buildStatsQuery('id', true).eq('calling_platform', 'callerdesk');
+
+      // Helper to get a platform-filtered query builder
+      const getPlatformFilteredQuery = () => {
+        let q = buildStatsQuery('id', true);
+        if (activePlatformTab !== 'all') {
+          q = q.eq('calling_platform', activePlatformTab);
+        }
+        return q;
+      };
+
+      // Filtered counts for cards (filtered by activePlatformTab)
+      const totalCountResult = await getPlatformFilteredQuery();
+      const completedCountResult = await getPlatformFilteredQuery().in('call_status', ['completed', 'answered']);
+      const missedCountResult = await getPlatformFilteredQuery().eq('call_status', 'missed');
+      const otherCountResult = await getPlatformFilteredQuery().not('call_status', 'in', '("completed","answered","missed")');
 
       const totalCalls = totalCountResult.count || 0;
+      const allTimeTotalCalls = allTimeTotalCountResult.count || 0;
       const completedCalls = completedCountResult.count || 0;
       const missedCalls = missedCountResult.count || 0;
       const otherCalls = otherCountResult.count || 0;
-      const tataTeleCalls = tataTeleCountResult.count || 0;
-      const callerDeskCalls = callerDeskCountResult.count || 0;
+      const tataTeleCalls = allTimeTataCountResult.count || 0;
+      const callerDeskCalls = allTimeCallerDeskCountResult.count || 0;
 
       // Fetch sample data (with fields) for charts/tables - limit high to reduce truncation
-      const { data: allCalls, error } = await buildStatsQuery(`
+      let sampleDataQuery = buildStatsQuery(`
         call_status,
         call_duration,
         created_at,
         users!call_logs_agent_id_fkey(name)
-      `).limit(5000);
+      `);
+      if (activePlatformTab !== 'all') {
+        sampleDataQuery = sampleDataQuery.eq('calling_platform', activePlatformTab);
+      }
+      const { data: allCalls, error } = await sampleDataQuery.limit(5000);
 
       if (error) {
         console.error('❌ Statistics query error:', error);
@@ -752,6 +777,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
       const newStats = {
         totalCalls,
+        allTimeTotalCalls,
         availableAgents: availableAgentsCount,
         completedCalls,
         missedCalls,
@@ -768,7 +794,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     } catch (error) {
       console.error('❌ Error loading statistics:', error);
     }
-  }, [user, filters, zohoFilters]);
+  }, [user, filters, zohoFilters, activePlatformTab]);
 
 
   const loadCallData = useCallback(async () => {
@@ -776,6 +802,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       console.log('🚀 Starting to load call data with token:', orgToken);
       console.log('🔍 Filters applied:', filters);
       console.log('📊 Call limit:', callLimit);
+      console.log('📱 Platform Tab:', activePlatformTab);
 
       setLoading(true);
       setError(null);
@@ -792,7 +819,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     } finally {
       setLoading(false);
     }
-  }, [filters, callLimit, orgToken, loadCallDataFromDatabase, loadStatisticsData]);
+  }, [filters, callLimit, orgToken, loadCallDataFromDatabase, loadStatisticsData, activePlatformTab]);
 
   useEffect(() => {
     console.log('🔍 CallManagement Debug:', {
@@ -872,13 +899,13 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   }, [location.state, location.pathname, navigate]);
 
   // Zoho filter handlers
-  const handleApplyZohoFilters = (filters: ZohoFilterData) => {
+  const handleApplyZohoFilters = useCallback((filters: ZohoFilterData) => {
     setZohoFilters(filters);
     setCurrentPage(1);
     setShowZohoFilters(false); // Hide filter sidebar after applying
-  };
+  }, []);
 
-  const handleClearZohoFilters = () => {
+  const handleClearZohoFilters = useCallback(() => {
     setZohoFilters(null);
     setSearchInput('');
     setFilters(prev => ({ ...prev, searchTerm: '' }));
@@ -889,7 +916,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       console.error('Failed to clear saved filters from localStorage:', error);
     }
     setCurrentPage(1);
-  };
+  }, []);
 
   const handleClearAllFilters = () => {
     resetFilters();
@@ -1360,6 +1387,51 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           )}
 
           {/* Stats Cards */}
+          <div className="mb-4">
+            <div className="border-b border-neutral-200">
+              <nav className="-mb-px flex space-x-8" aria-label="Tabs">
+                <button
+                  onClick={() => setActivePlatformTab('all')}
+                  className={`${activePlatformTab === 'all'
+                    ? 'border-primary text-primary'
+                    : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
+                    } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
+                >
+                  <i className="fas fa-list mr-2"></i>
+                  All Calls
+                  <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'all' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
+                    {stats.allTimeTotalCalls}
+                  </span>
+                </button>
+                <button
+                  onClick={() => setActivePlatformTab('tata_tele')}
+                  className={`${activePlatformTab === 'tata_tele'
+                    ? 'border-primary text-primary'
+                    : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
+                    } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
+                >
+                  <i className="fas fa-building mr-2"></i>
+                  Tata Tele
+                  <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'tata_tele' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
+                    {stats.tataTeleCalls}
+                  </span>
+                </button>
+                <button
+                  onClick={() => setActivePlatformTab('callerdesk')}
+                  className={`${activePlatformTab === 'callerdesk'
+                    ? 'border-primary text-primary'
+                    : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
+                    } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
+                >
+                  <i className="fas fa-headset mr-2"></i>
+                  CallerDesk
+                  <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'callerdesk' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
+                    {stats.callerDeskCalls}
+                  </span>
+                </button>
+              </nav>
+            </div>
+          </div>
           <div
             className="flex overflow-x-auto pb-4 gap-6 mb-8 scrollbar-hide snap-x snap-mandatory"
           >
@@ -1457,86 +1529,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                 <div>
                   <p className="text-sm font-medium text-neutral-600">Missed Calls</p>
                   <p className="text-2xl font-bold text-neutral-900">{stats.missedCalls}</p>
-                </div>
-              </div>
-            </div>
-
-            <div
-              className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'tata-tele-calls'
-                ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-                : 'hover:shadow-xl hover:border-primary-200'
-                }`}
-              onClick={() => {
-                setActiveCard('tata-tele-calls');
-                setShowAvailableAgents(false);
-                // Apply Zoho filter for Tata Tele
-                const newFilters: ZohoFilterData = zohoFilters ? { ...zohoFilters } : { fieldFilters: [] };
-
-                // Remove existing calling_platform filter if any
-                newFilters.fieldFilters = newFilters.fieldFilters.filter(f => f.id !== 'calling_platform');
-
-                // Add new calling_platform filter
-                newFilters.fieldFilters.push({
-                  id: 'calling_platform',
-                  field: 'calling_platform',
-                  label: 'Platform',
-                  type: 'multiselect',
-                  operator: 'include',
-                  value: ['Tata Tele'],
-                  active: true,
-                  options: ['Tata Tele', 'CallerDesk']
-                });
-
-                handleApplyZohoFilters(newFilters);
-              }}
-            >
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center mr-4 text-blue-600">
-                  <i className="fas fa-phone-alt text-xl"></i>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">Tata Tele Calls</p>
-                  <p className="text-2xl font-bold text-neutral-900">{stats.tataTeleCalls}</p>
-                </div>
-              </div>
-            </div>
-
-            <div
-              className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'callerdesk-calls'
-                ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-                : 'hover:shadow-xl hover:border-primary-200'
-                }`}
-              onClick={() => {
-                setActiveCard('callerdesk-calls');
-                setShowAvailableAgents(false);
-                // Apply Zoho filter for CallerDesk
-                const newFilters: ZohoFilterData = zohoFilters ? { ...zohoFilters } : { fieldFilters: [] };
-
-                // Remove existing calling_platform filter if any
-                newFilters.fieldFilters = newFilters.fieldFilters.filter(f => f.id !== 'calling_platform');
-
-                // Add new calling_platform filter
-                newFilters.fieldFilters.push({
-                  id: 'calling_platform',
-                  field: 'calling_platform',
-                  label: 'Platform',
-                  type: 'multiselect',
-                  operator: 'include',
-                  value: ['CallerDesk'],
-                  active: true,
-                  options: ['Tata Tele', 'CallerDesk']
-                });
-
-                handleApplyZohoFilters(newFilters);
-              }}
-            >
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-neutral-100 rounded-xl flex items-center justify-center mr-4 overflow-hidden border border-neutral-200">
-                  <img src="/callerdesk.png" alt="CD" className="w-8 h-8 object-contain" />
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">CallerDesk Calls</p>
-                  <p className="text-2xl font-bold text-neutral-900">{stats.callerDeskCalls}</p>
                 </div>
               </div>
             </div>
