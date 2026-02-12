@@ -33,31 +33,6 @@ export default function Activities() {
     taskType?: string;
   }>();
   const [searchParams] = useSearchParams();
-  const [tasks, setTasks] = useState<TaskWithDetails[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<string>("all");
-  const [selectedTask, setSelectedTask] = useState<TaskWithDetails | null>(
-    null
-  );
-  const [taskLoading, setTaskLoading] = useState(false);
-  const [showZohoFilters, setShowZohoFilters] = useState(false);
-  const [searchInput, setSearchInput] = useState("");
-  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null);
-  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false);
-  const [isFilterHovered, setIsFilterHovered] = useState(false);
-  const defaultNavigationGuardMessage =
-    "Please save or cancel your changes before leaving.";
-  const [navigationGuard, setNavigationGuard] = useState<{
-    disabled: boolean;
-    message: string;
-  }>({
-    disabled: false,
-    message: defaultNavigationGuardMessage,
-  });
-
-  // Debounce search input
-  const debouncedSearchTerm = useDebounce(searchInput, 300);
-
   // Determine task status based on route (supports role-based prefixes like /agent, /manager, /organization, /superadmin)
   const isClosedTasksPage = useMemo(() => {
     const path = location.pathname;
@@ -84,15 +59,52 @@ export default function Activities() {
     return "activities";
   }, [isClosedTasksPage]);
 
-  // Reset filters and filter visibility when switching between open and closed tasks
-  useEffect(() => {
-    if (!isTaskDetailPage && !isCreateTaskPage) {
-      setZohoFilters(null);
-      setSearchInput("");
-      setShowZohoFilters(false); // Reset filter visibility when switching views
-      setIsFilterCollapsed(false); // Reset collapse state
-    }
-  }, [isClosedTasksPage, isTaskDetailPage, isCreateTaskPage]);
+  const [tasks, setTasks] = useState<TaskWithDetails[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Initialize filter from sessionStorage
+  const [filter, setFilter] = useState<string>(() => {
+    try {
+      return sessionStorage.getItem(`${entityTypeForFilters}-taskType`) || "all";
+    } catch { return "all"; }
+  });
+
+  const [selectedTask, setSelectedTask] = useState<TaskWithDetails | null>(
+    null
+  );
+  const [taskLoading, setTaskLoading] = useState(false);
+  const [showZohoFilters, setShowZohoFilters] = useState(false);
+
+  // Initialize searchInput from sessionStorage
+  const [searchInput, setSearchInput] = useState(() => {
+    try {
+      return sessionStorage.getItem(`${entityTypeForFilters}-searchInput`) || "";
+    } catch { return ""; }
+  });
+
+  // Initialize zohoFilters from sessionStorage
+  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(() => {
+    try {
+      const saved = sessionStorage.getItem(`${entityTypeForFilters}-zohoFilters`);
+      return saved ? JSON.parse(saved) : null;
+    } catch { return null; }
+  });
+  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false);
+  const [isFilterHovered, setIsFilterHovered] = useState(false);
+  const defaultNavigationGuardMessage =
+    "Please save or cancel your changes before leaving.";
+  const [navigationGuard, setNavigationGuard] = useState<{
+    disabled: boolean;
+    message: string;
+  }>({
+    disabled: false,
+    message: defaultNavigationGuardMessage,
+  });
+
+  // Debounce search input
+  const debouncedSearchTerm = useDebounce(searchInput, 300);
+
+
   const searchLeadId = searchParams.get("leadId") || "";
   const storedLeadId = useMemo(() => {
     if (searchLeadId) return "";
@@ -132,6 +144,39 @@ export default function Activities() {
       }
     }
   }, [searchLeadId]);
+
+  // Persist filters to sessionStorage
+  useEffect(() => {
+    sessionStorage.setItem(`${entityTypeForFilters}-taskType`, filter);
+  }, [filter, entityTypeForFilters]);
+
+  useEffect(() => {
+    sessionStorage.setItem(`${entityTypeForFilters}-searchInput`, searchInput);
+  }, [searchInput, entityTypeForFilters]);
+
+  useEffect(() => {
+    if (zohoFilters) {
+      sessionStorage.setItem(`${entityTypeForFilters}-zohoFilters`, JSON.stringify(zohoFilters));
+    } else {
+      sessionStorage.removeItem(`${entityTypeForFilters}-zohoFilters`);
+    }
+  }, [zohoFilters, entityTypeForFilters]);
+
+  // Load saved filters when switching stored views (open/closed)
+  useEffect(() => {
+    if (!isTaskDetailPage && !isCreateTaskPage) {
+      setShowZohoFilters(false);
+      setIsFilterCollapsed(false);
+
+      const savedTaskType = sessionStorage.getItem(`${entityTypeForFilters}-taskType`) || "all";
+      const savedSearch = sessionStorage.getItem(`${entityTypeForFilters}-searchInput`) || "";
+      const savedZoho = sessionStorage.getItem(`${entityTypeForFilters}-zohoFilters`);
+
+      setFilter(savedTaskType);
+      setSearchInput(savedSearch);
+      setZohoFilters(savedZoho ? JSON.parse(savedZoho) : null);
+    }
+  }, [isClosedTasksPage, isTaskDetailPage, isCreateTaskPage, entityTypeForFilters]);
 
   useEffect(() => {
     const handler = (event: Event) => {
@@ -609,17 +654,10 @@ export default function Activities() {
       });
 
       try {
-        const entityTypeKey = isClosedTasksPage ? "activities-closed" : "activities";
-        if (next?.fieldFilters && next.fieldFilters.length > 0) {
-          localStorage.setItem(
-            `filters-${entityTypeKey}`,
-            JSON.stringify({ fieldFilters: next.fieldFilters })
-          );
-        } else {
-          localStorage.removeItem(`filters-${entityTypeKey}`);
-        }
+        // Updated to use sessionStorage for zohoFilters persistence handled by useEffect
+        // No explicit storage save needed here anymore as state change triggers useEffect
       } catch (error) {
-        console.error("Failed to update saved filters from localStorage:", error);
+        console.error("Failed to update saved filters:", error);
       }
 
       return next;
@@ -636,14 +674,7 @@ export default function Activities() {
     setZohoFilters(null);
     setSearchInput("");
     // Clear Zoho filters from localStorage
-    try {
-      const entityTypeKey = isClosedTasksPage
-        ? "activities-closed"
-        : "activities";
-      localStorage.removeItem(`filters-${entityTypeKey}`);
-    } catch (error) {
-      console.error("Failed to clear saved filters from localStorage:", error);
-    }
+    // Zoho filters are cleared from sessionStorage via the useEffect when state becomes null
   };
 
   const handleClearAllFilters = () => {

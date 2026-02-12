@@ -53,16 +53,28 @@ export default function CompletedCalls() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
+
+  // Use view-specific entity type for filter storage
+  const entityTypeForFilters = 'calls-completed';
+
   // Filter and pagination state
-  const [filters, setFilters] = useState<CallFilters>({
-    dateRange: {
-      start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], // 30 days ago
-      end: new Date().toISOString().split('T')[0] // today
-    },
-    callType: 'all',
-    agentId: '',
-    leadId: '',
-    searchTerm: ''
+  const [filters, setFilters] = useState<CallFilters>(() => {
+    try {
+      const saved = sessionStorage.getItem(`${entityTypeForFilters}-filters`);
+      if (saved) return JSON.parse(saved);
+    } catch (e) {
+      console.error('Failed to parse filters', e);
+    }
+    return {
+      dateRange: {
+        start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], // 30 days ago
+        end: new Date().toISOString().split('T')[0] // today
+      },
+      callType: 'all',
+      agentId: '',
+      leadId: '',
+      searchTerm: ''
+    };
   });
 
   // Separate state for search input to allow instant UI update
@@ -87,12 +99,33 @@ export default function CompletedCalls() {
 
   // Zoho-style filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false);
-  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null);
+
+  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(() => {
+    try {
+      const saved = sessionStorage.getItem(`${entityTypeForFilters}-zoho-filters`);
+      if (saved) return JSON.parse(saved);
+    } catch (e) {
+      console.error('Failed to parse zoho filters', e);
+    }
+    return null;
+  });
+
+  // Persist filters to sessionStorage
+  useEffect(() => {
+    sessionStorage.setItem(`${entityTypeForFilters}-filters`, JSON.stringify(filters));
+  }, [filters]);
+
+  useEffect(() => {
+    if (zohoFilters) {
+      sessionStorage.setItem(`${entityTypeForFilters}-zoho-filters`, JSON.stringify(zohoFilters));
+    } else {
+      sessionStorage.removeItem(`${entityTypeForFilters}-zoho-filters`);
+    }
+  }, [zohoFilters]);
   const [isFilterCollapsed] = useState(false);
   const [isFilterHovered, setIsFilterHovered] = useState(false);
 
-  // Use view-specific entity type for filter storage
-  const entityTypeForFilters = 'calls-completed';
+
 
   const loadAgents = useCallback(async () => {
     try {
@@ -324,12 +357,7 @@ export default function CompletedCalls() {
     setZohoFilters(null);
     setSearchInput('');
     setFilters(prev => ({ ...prev, searchTerm: '' }));
-    // Clear Zoho filters from localStorage
-    try {
-      localStorage.removeItem('filters-calls-completed');
-    } catch (error) {
-      console.error('Failed to clear saved filters from localStorage:', error);
-    }
+    // Zoho filters are cleared from sessionStorage via the useEffect when state becomes null
     setCurrentPage(1);
   };
 

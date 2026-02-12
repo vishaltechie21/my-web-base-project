@@ -54,7 +54,7 @@ type CallLogStatsRow = {
   users?: { name?: string } | null;
 };
 
-const CALLS_FILTER_STORAGE_KEY = 'calls-all-filter-state';
+
 
 export default function CallManagement({ organizationToken }: CallManagementProps) {
   const { data: user, loading: profileLoading } = useProfile();
@@ -140,9 +140,26 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   }, [user]);
 
   // Enhanced state for filtering and stats
-  const initialFiltersRef = useRef<CallFilters | null>(null);
-  if (!initialFiltersRef.current) {
-    const defaultFilters: CallFilters = {
+  const entityTypeForFilters = 'calls-all';
+
+  const [filters, setFilters] = useState<CallFilters>(() => {
+    try {
+      const saved = sessionStorage.getItem(`${entityTypeForFilters}-filters`);
+      if (saved) {
+        const parsed = JSON.parse(saved);
+        // Ensure dateRange exists
+        if (!parsed.dateRange) {
+          parsed.dateRange = {
+            start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+            end: new Date().toISOString().split('T')[0]
+          };
+        }
+        return parsed;
+      }
+    } catch (e) {
+      console.error('Failed to parse filters', e);
+    }
+    return {
       dateRange: {
         start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
         end: new Date().toISOString().split('T')[0]
@@ -153,44 +170,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       leadId: '',
       searchTerm: ''
     };
+  });
 
-    try {
-      const saved = typeof window !== 'undefined' ? localStorage.getItem(CALLS_FILTER_STORAGE_KEY) : null;
-      if (saved) {
-        const parsed = JSON.parse(saved) as Partial<CallFilters> | null;
-        const hasRealFilters = Boolean(parsed?.searchTerm && parsed.searchTerm.trim()) ||
-          Boolean(parsed?.callType && parsed.callType !== 'all') ||
-          Boolean(parsed?.callStatus && parsed.callStatus !== 'all') ||
-          Boolean(parsed?.agentId) ||
-          Boolean(parsed?.leadId);
 
-        if (hasRealFilters && parsed) {
-          initialFiltersRef.current = {
-            ...defaultFilters,
-            ...parsed,
-            dateRange: {
-              ...defaultFilters.dateRange,
-              ...(parsed.dateRange || {})
-            }
-          } as CallFilters;
-        } else {
-          localStorage.removeItem(CALLS_FILTER_STORAGE_KEY);
-          initialFiltersRef.current = defaultFilters;
-        }
-      } else {
-        initialFiltersRef.current = defaultFilters;
-      }
-    } catch {
-      try {
-        localStorage.removeItem(CALLS_FILTER_STORAGE_KEY);
-      } catch {
-        // ignore
-      }
-      initialFiltersRef.current = defaultFilters;
-    }
-  }
-
-  const [filters, setFilters] = useState<CallFilters>(initialFiltersRef.current);
   const [stats, setStats] = useState<CallStats>({
     totalCalls: 0,
     availableAgents: 0,
@@ -210,15 +192,23 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
   // Zoho-style filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false);
-  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null);
+  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(() => {
+    try {
+      const saved = sessionStorage.getItem(`${entityTypeForFilters}-zoho-filters`);
+      if (saved) return JSON.parse(saved);
+    } catch (e) {
+      console.error('Failed to parse zoho filters', e);
+    }
+    return null;
+  });
   const [isFilterCollapsed] = useState(false);
   const [isFilterHovered, setIsFilterHovered] = useState(false);
 
   // Use view-specific entity type for filter storage
-  const entityTypeForFilters = 'calls-all';
+
 
   // Local search input state (doesn't trigger fetch)
-  const [searchInput, setSearchInput] = useState(() => initialFiltersRef.current?.searchTerm || '');
+  const [searchInput, setSearchInput] = useState(() => filters.searchTerm || '');
 
   // State for active card highlighting
   const [activeCard, setActiveCard] = useState<string | null>(null);
@@ -226,24 +216,18 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   // Get organization token - inherit from organization if user doesn't have one
   const orgToken = organizationToken || user?.organization_token || user?.organization_token_inherited;
 
+  // Persist filters to sessionStorage
   useEffect(() => {
-    try {
-      const hasRealFilters = Boolean(filters.searchTerm && filters.searchTerm.trim()) ||
-        filters.callType !== 'all' ||
-        filters.callStatus !== 'all' ||
-        Boolean(filters.agentId) ||
-        Boolean(filters.leadId);
-
-      if (!hasRealFilters) {
-        localStorage.removeItem(CALLS_FILTER_STORAGE_KEY);
-        return;
-      }
-
-      localStorage.setItem(CALLS_FILTER_STORAGE_KEY, JSON.stringify(filters));
-    } catch (error) {
-      console.error('Failed to save calls filters to storage:', error);
-    }
+    sessionStorage.setItem(`${entityTypeForFilters}-filters`, JSON.stringify(filters));
   }, [filters]);
+
+  useEffect(() => {
+    if (zohoFilters) {
+      sessionStorage.setItem(`${entityTypeForFilters}-zoho-filters`, JSON.stringify(zohoFilters));
+    } else {
+      sessionStorage.removeItem(`${entityTypeForFilters}-zoho-filters`);
+    }
+  }, [zohoFilters]);
 
 
 
@@ -883,11 +867,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     setSearchInput('');
     setFilters(prev => ({ ...prev, searchTerm: '' }));
     // Clear Zoho filters from localStorage
-    try {
-      localStorage.removeItem('filters-calls-all');
-    } catch (error) {
-      console.error('Failed to clear saved filters from localStorage:', error);
-    }
+    // Zoho filters are cleared from sessionStorage via the useEffect when state becomes null
     setCurrentPage(1);
   };
 

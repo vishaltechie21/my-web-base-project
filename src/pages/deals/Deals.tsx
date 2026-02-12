@@ -56,32 +56,6 @@ export default function Deals() {
   const location = useLocation()
   const [searchParams, setSearchParams] = useSearchParams()
   const { data: profile } = useProfile()
-  const [rows, setRows] = useState<DealRow[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [searchTerm, setSearchTerm] = useState('')
-  const [stageFilter, setStageFilter] = useState('all')
-  const [dealSourceFilter, setDealSourceFilter] = useState('all')
-  const [itemsPerPage, setItemsPerPage] = useState(() => getItemsPerPageFromSearchParams(searchParams))
-  const [currentPage, setCurrentPage] = useState(1)
-
-  // Deal counts by stage
-  const [totalDealsCount, setTotalDealsCount] = useState<number>(0)
-  const [qualifiedCount, setQualifiedCount] = useState<number>(0)
-  const [siteVisitCount, setSiteVisitCount] = useState<number>(0)
-  const [quotationCount, setQuotationCount] = useState<number>(0)
-  const [negotiationCount, setNegotiationCount] = useState<number>(0)
-  const [otherDealsCount, setOtherDealsCount] = useState<number>(0)
-
-  // Filter state
-  const [showZohoFilters, setShowZohoFilters] = useState(false)
-  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
-  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
-  const [isFilterHovered, setIsFilterHovered] = useState(false)
-  const zohoFilterPanelRef = useRef<ZohoStyleFilterPanelHandle | null>(null)
-
-  // Performance optimization
-  const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
 
   // Determine view type based on route (supports role-based prefixes like /agent, /manager, /organization, /superadmin)
   const viewType = useMemo(() => {
@@ -102,15 +76,95 @@ export default function Deals() {
     return 'deals'
   }, [viewType])
 
+  const [rows, setRows] = useState<DealRow[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  // Initialize state from sessionStorage
+  const [searchTerm, setSearchTerm] = useState(() => {
+    try {
+      return sessionStorage.getItem(`${entityTypeForFilters}-searchTerm`) || ''
+    } catch { return '' }
+  })
+
+  const [stageFilter, setStageFilter] = useState(() => {
+    try {
+      return sessionStorage.getItem(`${entityTypeForFilters}-stageFilter`) || 'all'
+    } catch { return 'all' }
+  })
+
+  const [dealSourceFilter, setDealSourceFilter] = useState(() => {
+    try {
+      return sessionStorage.getItem(`${entityTypeForFilters}-dealSourceFilter`) || 'all'
+    } catch { return 'all' }
+  })
+  const [itemsPerPage, setItemsPerPage] = useState(() => getItemsPerPageFromSearchParams(searchParams))
+  const [currentPage, setCurrentPage] = useState(1)
+
+  // Deal counts by stage
+  const [totalDealsCount, setTotalDealsCount] = useState<number>(0)
+  const [qualifiedCount, setQualifiedCount] = useState<number>(0)
+  const [siteVisitCount, setSiteVisitCount] = useState<number>(0)
+  const [quotationCount, setQuotationCount] = useState<number>(0)
+  const [negotiationCount, setNegotiationCount] = useState<number>(0)
+  const [otherDealsCount, setOtherDealsCount] = useState<number>(0)
+
+  // Filter state
+  const [showZohoFilters, setShowZohoFilters] = useState(false)
+  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(() => {
+    try {
+      const saved = sessionStorage.getItem(`${entityTypeForFilters}-zohoFilters`)
+      return saved ? JSON.parse(saved) : null
+    } catch { return null }
+  })
+  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
+  const [isFilterHovered, setIsFilterHovered] = useState(false)
+  const zohoFilterPanelRef = useRef<ZohoStyleFilterPanelHandle | null>(null)
+
+  // Performance optimization
+  const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
+
+
+
   // Reset filters and filter visibility when view type changes
+  // Persist filters to sessionStorage
   useEffect(() => {
-    setZohoFilters(null)
-    setSearchTerm('')
-    setDealSourceFilter('all')
+    sessionStorage.setItem(`${entityTypeForFilters}-searchTerm`, searchTerm)
+  }, [searchTerm, entityTypeForFilters])
+
+  useEffect(() => {
+    sessionStorage.setItem(`${entityTypeForFilters}-stageFilter`, stageFilter)
+  }, [stageFilter, entityTypeForFilters])
+
+  useEffect(() => {
+    sessionStorage.setItem(`${entityTypeForFilters}-dealSourceFilter`, dealSourceFilter)
+  }, [dealSourceFilter, entityTypeForFilters])
+
+  useEffect(() => {
+    if (zohoFilters) {
+      sessionStorage.setItem(`${entityTypeForFilters}-zohoFilters`, JSON.stringify(zohoFilters))
+    } else {
+      sessionStorage.removeItem(`${entityTypeForFilters}-zohoFilters`)
+    }
+  }, [zohoFilters, entityTypeForFilters])
+
+  // Load saved filters when view type changes
+  useEffect(() => {
     setCurrentPage(1)
-    setShowZohoFilters(false) // Reset filter visibility when switching views
-    setIsFilterCollapsed(false) // Reset collapse state
-  }, [viewType])
+    setShowZohoFilters(false)
+    setIsFilterCollapsed(false)
+
+    // Load persisted filters for the new view type
+    const savedSearch = sessionStorage.getItem(`${entityTypeForFilters}-searchTerm`) || ''
+    const savedStage = sessionStorage.getItem(`${entityTypeForFilters}-stageFilter`) || 'all'
+    const savedSource = sessionStorage.getItem(`${entityTypeForFilters}-dealSourceFilter`) || 'all'
+    const savedZoho = sessionStorage.getItem(`${entityTypeForFilters}-zohoFilters`)
+
+    setSearchTerm(savedSearch)
+    setStageFilter(savedStage)
+    setDealSourceFilter(savedSource)
+    setZohoFilters(savedZoho ? JSON.parse(savedZoho) : null)
+  }, [viewType, entityTypeForFilters])
 
   // Get stage filter based on view type
   const stageFilterValue = useMemo(() => {

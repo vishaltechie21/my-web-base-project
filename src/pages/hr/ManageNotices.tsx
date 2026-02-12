@@ -250,6 +250,8 @@ export default function ManageNotices() {
                                     onChange={(e) => setFormData({ ...formData, content: e.target.value })}
                                     className="w-full px-4 py-2 border border-neutral-300 rounded-xl focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all min-h-[120px]"
                                     placeholder="Enter notice details..."
+                                    maxLength={200}
+                                    
                                 />
                             </div>
                             <div className="grid grid-cols-2 gap-4">

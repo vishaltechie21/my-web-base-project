@@ -501,7 +501,7 @@ export default function Leaves() {
             )}
           </div>
         </div>
-        {(profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr') && (
+        {(profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other') && (
           <button
             onClick={() => setShowRequestForm(true)}
             className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors cursor-pointer"
@@ -557,7 +557,7 @@ export default function Leaves() {
       )}
 
       {/* Summary Cards for Managers and Agents */}
-      {(profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr') && (
+      {(profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other') && (
         <>
           {/* Main Summary Stats */}
           <div className="mb-8 grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
@@ -688,8 +688,8 @@ export default function Leaves() {
         <div className="flex space-x-1">
           {[
             { id: 'requests', label: 'Leave Requests', icon: 'fas fa-list' },
-            // Only show Leave Balance tab for employees (agents and managers), not for organizations
-            ...(profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' ? [{ id: 'balance', label: 'Leave Balance', icon: 'fas fa-chart-pie' }] : []),
+            // Only show Leave Balance tab for employees (agents, managers, hr, other), not for organizations
+            ...(profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other' ? [{ id: 'balance', label: 'Leave Balance', icon: 'fas fa-chart-pie' }] : []),
             { id: 'calendar', label: 'Calendar', icon: 'fas fa-calendar' },
             ...(profile?.role === 'administrator' || profile?.role === 'organization' ? [{ id: 'types', label: 'Leave Types', icon: 'fas fa-cog' }] : [])
           ].map((tab) => (
@@ -719,7 +719,7 @@ export default function Leaves() {
             profile={profile}
           />
         )}
-        {activeTab === 'balance' && (profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr') && (
+        {activeTab === 'balance' && (profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'other') && (
           <LeaveBalanceTab balances={displayBalances} year={currentYear} />
         )}
         {activeTab === 'calendar' && (

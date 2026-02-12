@@ -315,7 +315,8 @@ export class AssignmentService {
         .eq('rule_id', ruleId)
         .eq('is_active', true)
         .eq('users.role', 'agent')
-        .eq('users.status', 'active');
+        .eq('users.status', 'active')
+        .eq('users.is_available_for_calls', true);
 
       if (error) {
         console.error('❌ Error getting rule agents:', error);
@@ -354,7 +355,8 @@ export class AssignmentService {
         .select('id, name, role, status')
         .eq('organization_id', organizationId)
         .eq('role', 'agent')
-        .eq('status', 'active');
+        .eq('status', 'active')
+        .eq('is_available_for_calls', true);
 
       if (error) {
         console.error('❌ Error getting organization agents:', error);

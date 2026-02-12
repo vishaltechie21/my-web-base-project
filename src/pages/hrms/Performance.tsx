@@ -34,7 +34,9 @@ export default function Performance() {
       try {
         const performanceService = new PerformanceService(profile)
         const employeeService = new EmployeeService(profile)
-        const organizationId = profile.role === 'administrator' ? null : profile.organization_id || profile.id
+        const organizationId = profile.role === 'administrator'
+          ? localStorage.getItem('hrms_selected_organization_id')
+          : (profile.organization_id || profile.id)
 
         if (organizationId) {
           const templates = await performanceService.getKPITemplates(organizationId)
@@ -45,10 +47,10 @@ export default function Performance() {
             const kpis = await performanceService.getEmployeeKPIs(profile.id)
             setEmployeeKpis(kpis)
           } else {
-            // For managers/HR/org, load employees and their KPIs
+            // For managers/HR/org/admin, load employees and their KPIs
             const orgEmployees = await employeeService.getEmployeesByOrganization(organizationId)
             setEmployees(orgEmployees)
-            
+
             // Load KPIs for current user if they have any
             const myKpis = await performanceService.getEmployeeKPIs(profile.id)
             setEmployeeKpis(myKpis)
@@ -217,22 +219,20 @@ export default function Performance() {
         <div className="flex space-x-1">
           <button
             onClick={() => setActiveTab('kpis')}
-            className={`px-4 py-3 font-medium text-sm border-b-2 transition-colors ${
-              activeTab === 'kpis'
+            className={`px-4 py-3 font-medium text-sm border-b-2 transition-colors ${activeTab === 'kpis'
                 ? 'border-primary text-primary'
                 : 'border-transparent text-neutral-600 hover:text-neutral-900'
-            }`}
+              }`}
           >
             <i className="fas fa-chart-bar mr-2"></i>
             KPIs
           </button>
           <button
             onClick={() => setActiveTab('appraisals')}
-            className={`px-4 py-3 font-medium text-sm border-b-2 transition-colors ${
-              activeTab === 'appraisals'
+            className={`px-4 py-3 font-medium text-sm border-b-2 transition-colors ${activeTab === 'appraisals'
                 ? 'border-primary text-primary'
                 : 'border-transparent text-neutral-600 hover:text-neutral-900'
-            }`}
+              }`}
           >
             <i className="fas fa-star mr-2"></i>
             Appraisals
@@ -344,11 +344,10 @@ function KPIsTab({
                     <p className="text-xs text-neutral-500 mt-1">{kpi.kpi_template.description}</p>
                   )}
                 </div>
-                <span className={`px-2 py-1 rounded text-sm ${
-                  kpi.status === 'on_track' ? 'bg-success/10 text-success' :
-                  kpi.status === 'at_risk' ? 'bg-warning/10 text-warning' :
-                  'bg-error/10 text-error'
-                }`}>
+                <span className={`px-2 py-1 rounded text-sm ${kpi.status === 'on_track' ? 'bg-success/10 text-success' :
+                    kpi.status === 'at_risk' ? 'bg-warning/10 text-warning' :
+                      'bg-error/10 text-error'
+                  }`}>
                   {kpi.status}
                 </span>
               </div>
@@ -437,11 +436,10 @@ function AppraisalsTab({
                   {appraisal.overall_rating && (
                     <div className="text-2xl font-bold text-primary mb-1">{appraisal.overall_rating}/5</div>
                   )}
-                  <span className={`px-2 py-1 rounded text-sm ${
-                    appraisal.status === 'completed' ? 'bg-success/10 text-success' :
-                    appraisal.status === 'in_progress' ? 'bg-warning/10 text-warning' :
-                    'bg-neutral-200 text-neutral-600'
-                  }`}>
+                  <span className={`px-2 py-1 rounded text-sm ${appraisal.status === 'completed' ? 'bg-success/10 text-success' :
+                      appraisal.status === 'in_progress' ? 'bg-warning/10 text-warning' :
+                        'bg-neutral-200 text-neutral-600'
+                    }`}>
                     {appraisal.status}
                   </span>
                 </div>
