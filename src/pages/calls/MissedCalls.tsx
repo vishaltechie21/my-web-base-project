@@ -76,6 +76,12 @@ export default function MissedCalls() {
   const [callLimit, setCallLimit] = useState(() => getCallsPerPageFromSearchParams(searchParams));
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCallsCount, setTotalCallsCount] = useState(0);
+  const [activePlatformTab, setActivePlatformTab] = useState<'all' | 'tata_tele' | 'callerdesk'>('all');
+  const [platformStats, setPlatformStats] = useState({
+    all: 0,
+    tata_tele: 0,
+    callerdesk: 0
+  });
 
   // Zoho-style filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false);
@@ -123,6 +129,11 @@ export default function MissedCalls() {
         .select('*', { count: 'exact' })
         .eq('organization_id', organizationId)
         .eq('call_status', 'missed');
+
+      // Apply Platform Tab filter
+      if (activePlatformTab !== 'all') {
+        query = query.eq('calling_platform', activePlatformTab);
+      }
 
       // Role-based visibility
       if (user?.role === 'agent') {
@@ -259,7 +270,34 @@ export default function MissedCalls() {
     } finally {
       setLoading(false);
     }
-  }, [user, filters, callLimit, currentPage, zohoFilters]);
+  }, [user, filters, callLimit, currentPage, zohoFilters, activePlatformTab]);
+
+  const loadPlatformStats = useCallback(async () => {
+    try {
+      const organizationId = user?.organization_id || user?.id;
+      if (!organizationId) return;
+
+      const baseQuery = supabase
+        .from('call_logs')
+        .select('id', { count: 'exact', head: true })
+        .eq('organization_id', organizationId)
+        .eq('call_status', 'missed');
+
+      const [allRes, tataRes, cdRes] = await Promise.all([
+        baseQuery,
+        supabase.from('call_logs').select('id', { count: 'exact', head: true }).eq('organization_id', organizationId).eq('call_status', 'missed').eq('calling_platform', 'tata_tele'),
+        supabase.from('call_logs').select('id', { count: 'exact', head: true }).eq('organization_id', organizationId).eq('call_status', 'missed').eq('calling_platform', 'callerdesk')
+      ]);
+
+      setPlatformStats({
+        all: allRes.count || 0,
+        tata_tele: tataRes.count || 0,
+        callerdesk: cdRes.count || 0
+      });
+    } catch (err) {
+      console.error('Error loading platform stats:', err);
+    }
+  }, [user]);
 
   useEffect(() => {
     if (authLoading || profileLoading) return;
@@ -271,18 +309,20 @@ export default function MissedCalls() {
 
     if (user?.organization_token || user?.organization_token_inherited) {
       loadMissedCalls();
+      loadPlatformStats();
     } else {
       setError('Organization token not found');
       setLoading(false);
     }
-  }, [user, isAuthenticated, authLoading, profileLoading, navigate, loadMissedCalls]);
+  }, [user, isAuthenticated, authLoading, profileLoading, navigate, loadMissedCalls, loadPlatformStats]);
 
   // Reload data whenever filters change
   useEffect(() => {
     if ((user?.organization_token || user?.organization_token_inherited) && isAuthenticated) {
       loadMissedCalls();
+      loadPlatformStats();
     }
-  }, [filters, callLimit, currentPage, user?.organization_token, user?.organization_token_inherited, isAuthenticated, zohoFilters, loadMissedCalls]);
+  }, [filters, callLimit, currentPage, user?.organization_token, user?.organization_token_inherited, isAuthenticated, zohoFilters, loadMissedCalls, loadPlatformStats, activePlatformTab]);
 
 
 
@@ -317,19 +357,19 @@ export default function MissedCalls() {
   };
 
   // Zoho filter handlers
-  const handleApplyZohoFilters = (filters: ZohoFilterData) => {
+  const handleApplyZohoFilters = useCallback((filters: ZohoFilterData) => {
     setZohoFilters(filters);
     setCurrentPage(1);
     setShowZohoFilters(false); // Hide filter sidebar after applying
-  };
+  }, []);
 
-  const handleClearZohoFilters = () => {
+  const handleClearZohoFilters = useCallback(() => {
     setZohoFilters(null);
     setSearchInput('');
     setFilters(prev => ({ ...prev, searchTerm: '' }));
     // Zoho filters are cleared from sessionStorage via the useEffect when state becomes null
     setCurrentPage(1);
-  };
+  }, []);
 
   const handleClearAllFilters = () => {
     resetFilters();
@@ -765,6 +805,53 @@ export default function MissedCalls() {
                 </div>
               </div>
             )}
+
+            {/* Platform Tabs */}
+            <div className="mb-4">
+              <div className="border-b border-neutral-200">
+                <nav className="-mb-px flex space-x-8" aria-label="Tabs">
+                  <button
+                    onClick={() => setActivePlatformTab('all')}
+                    className={`${activePlatformTab === 'all'
+                      ? 'border-primary text-primary'
+                      : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
+                      } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
+                  >
+                    <i className="fas fa-list mr-2"></i>
+                    Total Missed
+                    <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'all' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
+                      {platformStats.all}
+                    </span>
+                  </button>
+                  <button
+                    onClick={() => setActivePlatformTab('tata_tele')}
+                    className={`${activePlatformTab === 'tata_tele'
+                      ? 'border-primary text-primary'
+                      : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
+                      } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
+                  >
+                    <i className="fas fa-building mr-2"></i>
+                    Tata Tele
+                    <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'tata_tele' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
+                      {platformStats.tata_tele}
+                    </span>
+                  </button>
+                  <button
+                    onClick={() => setActivePlatformTab('callerdesk')}
+                    className={`${activePlatformTab === 'callerdesk'
+                      ? 'border-primary text-primary'
+                      : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
+                      } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
+                  >
+                    <i className="fas fa-headset mr-2"></i>
+                    CallerDesk
+                    <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'callerdesk' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
+                      {platformStats.callerdesk}
+                    </span>
+                  </button>
+                </nav>
+              </div>
+            </div>
           </div>
 
           {/* Stats Card */}
@@ -775,8 +862,12 @@ export default function MissedCalls() {
                   <i className="fas fa-phone-slash text-xl text-error"></i>
                 </div>
                 <div>
-                  <p className="text-sm font-medium text-neutral-600">Total Missed Calls</p>
-                  <p className="text-2xl font-bold text-neutral-900">{totalCallsCount}</p>
+                  <p className="text-sm font-medium text-neutral-600">
+                    {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'tata_tele' ? 'Tata Tele' : 'CallerDesk'} Missed Calls (All Time)
+                  </p>
+                  <p className="text-2xl font-bold text-neutral-900">
+                    {activePlatformTab === 'all' ? platformStats.all : activePlatformTab === 'tata_tele' ? platformStats.tata_tele : platformStats.callerdesk}
+                  </p>
                 </div>
               </div>
             </div>
