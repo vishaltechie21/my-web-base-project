@@ -50,8 +50,7 @@ export default function Employees() {
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
-  const itemsPerPageFromUrl = useMemo(() => getItemsPerPageFromSearchParams(searchParams), [searchParams])
-  const [itemsPerPage, setItemsPerPage] = useState(itemsPerPageFromUrl)
+  const [itemsPerPage, setItemsPerPage] = useState(() => getItemsPerPageFromSearchParams(searchParams))
   const [isPaginating, setIsPaginating] = useState(false)
 
   // Role filter state for stat cards
@@ -78,18 +77,6 @@ export default function Employees() {
 
   // Debounce search term
   const debouncedSearchTerm = useDebounce(searchTerm, 300)
-
-  useEffect(() => {
-    if (itemsPerPage !== itemsPerPageFromUrl) {
-      setItemsPerPage(itemsPerPageFromUrl)
-    }
-  }, [itemsPerPageFromUrl, itemsPerPage])
-
-  useEffect(() => {
-    const next = withItemsPerPageInSearchParams(searchParams, itemsPerPage)
-    if (next.toString() === searchParams.toString()) return
-    setSearchParams(next, { replace: true })
-  }, [itemsPerPage, searchParams, setSearchParams])
 
   useEffect(() => {
     effectRunCountRef.current += 1
@@ -586,7 +573,12 @@ export default function Employees() {
                     <select
                       value={itemsPerPage}
                       onChange={(e) => {
-                        setItemsPerPage(Number(e.target.value))
+                        const nextValue = Number(e.target.value)
+                        setItemsPerPage(nextValue)
+                        const nextSearchParams = withItemsPerPageInSearchParams(searchParams, nextValue)
+                        if (nextSearchParams.toString() !== searchParams.toString()) {
+                          setSearchParams(nextSearchParams, { replace: true })
+                        }
                         handlePageChange(1)
                       }}
                       disabled={isPaginating}

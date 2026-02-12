@@ -61,8 +61,7 @@ export default function Deals() {
   const [searchTerm, setSearchTerm] = useState('')
   const [stageFilter, setStageFilter] = useState('all')
   const [dealSourceFilter, setDealSourceFilter] = useState('all')
-  const itemsPerPageFromUrl = useMemo(() => getItemsPerPageFromSearchParams(searchParams), [searchParams])
-  const [itemsPerPage, setItemsPerPage] = useState(itemsPerPageFromUrl)
+  const [itemsPerPage, setItemsPerPage] = useState(() => getItemsPerPageFromSearchParams(searchParams))
   const [currentPage, setCurrentPage] = useState(1)
 
   // Deal counts by stage
@@ -82,18 +81,6 @@ export default function Deals() {
 
   // Performance optimization
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
-
-  useEffect(() => {
-    if (itemsPerPage !== itemsPerPageFromUrl) {
-      setItemsPerPage(itemsPerPageFromUrl)
-    }
-  }, [itemsPerPageFromUrl, itemsPerPage])
-
-  useEffect(() => {
-    const next = withItemsPerPageInSearchParams(searchParams, itemsPerPage)
-    if (next.toString() === searchParams.toString()) return
-    setSearchParams(next, { replace: true })
-  }, [itemsPerPage, searchParams, setSearchParams])
 
   // Determine view type based on route (supports role-based prefixes like /agent, /manager, /organization, /superadmin)
   const viewType = useMemo(() => {
@@ -1589,7 +1576,12 @@ export default function Deals() {
                       <select
                         value={itemsPerPage}
                         onChange={(e) => {
-                          setItemsPerPage(Number(e.target.value))
+                          const nextValue = Number(e.target.value)
+                          setItemsPerPage(nextValue)
+                          const nextSearchParams = withItemsPerPageInSearchParams(searchParams, nextValue)
+                          if (nextSearchParams.toString() !== searchParams.toString()) {
+                            setSearchParams(nextSearchParams, { replace: true })
+                          }
                           setCurrentPage(1)
                         }}
                         className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"

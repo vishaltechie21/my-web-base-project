@@ -29,8 +29,7 @@ export default function OnboardingDashboard() {
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
-  const itemsPerPageFromUrl = useMemo(() => getItemsPerPageFromSearchParams(searchParams), [searchParams])
-  const [itemsPerPage, setItemsPerPage] = useState(itemsPerPageFromUrl)
+  const [itemsPerPage, setItemsPerPage] = useState(() => getItemsPerPageFromSearchParams(searchParams))
   const [isPaginating, setIsPaginating] = useState(false)
 
   // Filter state
@@ -52,18 +51,6 @@ export default function OnboardingDashboard() {
       setBoardingType('onboarding')
     }
   }, [location.pathname])
-
-  useEffect(() => {
-    if (itemsPerPage !== itemsPerPageFromUrl) {
-      setItemsPerPage(itemsPerPageFromUrl)
-    }
-  }, [itemsPerPageFromUrl, itemsPerPage])
-
-  useEffect(() => {
-    const next = withItemsPerPageInSearchParams(searchParams, itemsPerPage)
-    if (next.toString() === searchParams.toString()) return
-    setSearchParams(next, { replace: true })
-  }, [itemsPerPage, searchParams, setSearchParams])
 
   // Role check - allow administrators, organizations, HR, and managers
   const hasAccess = profile && ['administrator', 'organization', 'hr', 'manager'].includes(profile.role)
@@ -414,7 +401,12 @@ export default function OnboardingDashboard() {
                   <select
                     value={itemsPerPage}
                     onChange={(e) => {
-                      setItemsPerPage(Number(e.target.value))
+                      const nextValue = Number(e.target.value)
+                      setItemsPerPage(nextValue)
+                      const nextSearchParams = withItemsPerPageInSearchParams(searchParams, nextValue)
+                      if (nextSearchParams.toString() !== searchParams.toString()) {
+                        setSearchParams(nextSearchParams, { replace: true })
+                      }
                       handlePageChange(1)
                     }}
                     disabled={isPaginating}

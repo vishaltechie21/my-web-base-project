@@ -136,15 +136,6 @@ export default function Leads() {
     }
   }, [leadSourceFilter])
 
-  useEffect(() => {
-    try {
-      if (typeof window === 'undefined') return
-      localStorage.setItem(LEADS_ITEMS_PER_PAGE_STORAGE_KEY, String(itemsPerPage))
-    } catch {
-      return
-    }
-  }, [itemsPerPage])
-
   // Handle URL parameters for organization filter
   useEffect(() => {
     if (hasAppliedUrlFilters.current) {
@@ -3071,8 +3062,7 @@ function AssignLeadModal({
               Assign Lead
             </button>
           </div>
-        </form>
-      </div>
+        </form>     </div>
     </div>
   )
 }
