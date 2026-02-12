@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../../hooks/useProfile'
 import { useHRMSOrganization } from '../../../hooks/useHRMSOrganization'
 import { OnboardingManagementService } from '../../../services/onboardingManagementService'
@@ -7,12 +7,14 @@ import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../../
 import ActiveFiltersIndicator from '../../../components/filters/ActiveFiltersIndicator'
 import type { OnboardingDashboardStats, OnboardingListItem, OnboardingStatus, ChecklistItem } from '../../../types/hrms'
 import Loader from '../../../components/Loader'
+import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../../utils/pagination'
 
 export default function OnboardingDashboard() {
   const { data: profile } = useProfile()
   const { organizationId } = useHRMSOrganization()
   const navigate = useNavigate()
   const location = useLocation()
+  const [searchParams, setSearchParams] = useSearchParams()
   const [loading, setLoading] = useState(true)
   const [stats, setStats] = useState<OnboardingDashboardStats>({
     total: 0,
@@ -27,7 +29,8 @@ export default function OnboardingDashboard() {
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
-  const [itemsPerPage, setItemsPerPage] = useState(10)
+  const itemsPerPageFromUrl = useMemo(() => getItemsPerPageFromSearchParams(searchParams), [searchParams])
+  const [itemsPerPage, setItemsPerPage] = useState(itemsPerPageFromUrl)
   const [isPaginating, setIsPaginating] = useState(false)
 
   // Filter state
@@ -49,6 +52,18 @@ export default function OnboardingDashboard() {
       setBoardingType('onboarding')
     }
   }, [location.pathname])
+
+  useEffect(() => {
+    if (itemsPerPage !== itemsPerPageFromUrl) {
+      setItemsPerPage(itemsPerPageFromUrl)
+    }
+  }, [itemsPerPageFromUrl, itemsPerPage])
+
+  useEffect(() => {
+    const next = withItemsPerPageInSearchParams(searchParams, itemsPerPage)
+    if (next.toString() === searchParams.toString()) return
+    setSearchParams(next, { replace: true })
+  }, [itemsPerPage, searchParams, setSearchParams])
 
   // Role check - allow administrators, organizations, HR, and managers
   const hasAccess = profile && ['administrator', 'organization', 'hr', 'manager'].includes(profile.role)

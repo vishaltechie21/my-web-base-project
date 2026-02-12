@@ -1,5 +1,5 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import { useProfile } from '../../hooks/useProfile'
@@ -11,6 +11,7 @@ import Tooltip from '../../components/Tooltip'
 import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import { formatDate } from '../../utils/dateFormat'
 import DealSourceStats from '../../components/DealSourceStats'
+import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
 
 type ReopenRequestInfo = {
   eventId: string;
@@ -52,6 +53,7 @@ const truncateReasonText = (text: string, maxLength = MAX_REASON_PREVIEW_LENGTH)
 export default function Deals() {
   const navigate = useNavigate()
   const location = useLocation()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { data: profile } = useProfile()
   const [rows, setRows] = useState<DealRow[]>([])
   const [loading, setLoading] = useState(true)
@@ -59,7 +61,8 @@ export default function Deals() {
   const [searchTerm, setSearchTerm] = useState('')
   const [stageFilter, setStageFilter] = useState('all')
   const [dealSourceFilter, setDealSourceFilter] = useState('all')
-  const [itemsPerPage, setItemsPerPage] = useState(10)
+  const itemsPerPageFromUrl = useMemo(() => getItemsPerPageFromSearchParams(searchParams), [searchParams])
+  const [itemsPerPage, setItemsPerPage] = useState(itemsPerPageFromUrl)
   const [currentPage, setCurrentPage] = useState(1)
 
   // Deal counts by stage
@@ -79,6 +82,18 @@ export default function Deals() {
 
   // Performance optimization
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
+
+  useEffect(() => {
+    if (itemsPerPage !== itemsPerPageFromUrl) {
+      setItemsPerPage(itemsPerPageFromUrl)
+    }
+  }, [itemsPerPageFromUrl, itemsPerPage])
+
+  useEffect(() => {
+    const next = withItemsPerPageInSearchParams(searchParams, itemsPerPage)
+    if (next.toString() === searchParams.toString()) return
+    setSearchParams(next, { replace: true })
+  }, [itemsPerPage, searchParams, setSearchParams])
 
   // Determine view type based on route (supports role-based prefixes like /agent, /manager, /organization, /superadmin)
   const viewType = useMemo(() => {

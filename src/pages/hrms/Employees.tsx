@@ -1,6 +1,6 @@
 
 import { useState, useEffect, useMemo, useRef } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 import { EmployeeService } from '../../services/employeeService'
@@ -8,6 +8,7 @@ import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../com
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
+import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
 
 // Import useDebounce hook
 function useDebounce<T>(value: T, delay: number): T {
@@ -30,6 +31,7 @@ export default function Employees() {
   const { data: profile, loading: profileLoading } = useProfile()
   const { organizationId, loading: organizationLoading } = useHRMSOrganization()
   const navigate = useNavigate()
+  const [searchParams, setSearchParams] = useSearchParams()
 
   const [loading, setLoading] = useState(false)
   const location = useLocation()
@@ -48,7 +50,8 @@ export default function Employees() {
 
   // Pagination state
   const [currentPage, setCurrentPage] = useState(1)
-  const [itemsPerPage, setItemsPerPage] = useState(10)
+  const itemsPerPageFromUrl = useMemo(() => getItemsPerPageFromSearchParams(searchParams), [searchParams])
+  const [itemsPerPage, setItemsPerPage] = useState(itemsPerPageFromUrl)
   const [isPaginating, setIsPaginating] = useState(false)
 
   // Role filter state for stat cards
@@ -75,6 +78,18 @@ export default function Employees() {
 
   // Debounce search term
   const debouncedSearchTerm = useDebounce(searchTerm, 300)
+
+  useEffect(() => {
+    if (itemsPerPage !== itemsPerPageFromUrl) {
+      setItemsPerPage(itemsPerPageFromUrl)
+    }
+  }, [itemsPerPageFromUrl, itemsPerPage])
+
+  useEffect(() => {
+    const next = withItemsPerPageInSearchParams(searchParams, itemsPerPage)
+    if (next.toString() === searchParams.toString()) return
+    setSearchParams(next, { replace: true })
+  }, [itemsPerPage, searchParams, setSearchParams])
 
   useEffect(() => {
     effectRunCountRef.current += 1
