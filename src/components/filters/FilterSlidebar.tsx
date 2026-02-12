@@ -410,6 +410,34 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     if ((normalizedEntityType === 'attendance' || normalizedEntityType === 'documents' || normalizedEntityType === 'employees' || normalizedEntityType === 'teams') && organizationId) {
       const fetchEmployees = async () => {
         try {
+          if (normalizedEntityType === 'teams') {
+            let query = supabase
+              .from('users')
+              .select('id, name')
+              .eq('organization_id', organizationId)
+              .eq('role', 'agent')
+              .order('name')
+
+            if (userRole === 'manager') {
+              query = query.eq('parent_id', userId)
+            }
+
+            const { data, error } = await query
+
+            if (!error && data) {
+              const teamAgents = data.map(emp => ({
+                id: emp.id,
+                name: emp.name,
+                manager_id: '',
+                manager_name: ''
+              }))
+              setAgents(teamAgents)
+            } else if (error) {
+              console.error('FilterSlidebar: Error fetching agents for teams:', error)
+            }
+            return
+          }
+
           let query = supabase
             .from('users')
             .select('id, name')
@@ -949,6 +977,19 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           operator: 'include',
           value: [],
           options: managers.map(m => m.name),
+          active: false
+        })
+      }
+
+      if (userRole === 'organization' && agents.length > 0) {
+        baseFilters.push({
+          id: 'agent_id',
+          field: 'id',
+          label: 'Agent',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: agents.map(a => a.name),
           active: false
         })
       }

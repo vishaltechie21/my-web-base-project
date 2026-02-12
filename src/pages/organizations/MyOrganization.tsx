@@ -145,6 +145,21 @@ export default function MyOrganization() {
         return true
       }
 
+      if (filter.id === 'agent_id' && filter.type === 'multiselect' && Array.isArray(filter.value) && filter.value.length > 0) {
+        const selected = filter.value.map(v => String(v))
+
+        if (item.role === 'manager') {
+          return true
+        }
+
+        if (item.role === 'agent') {
+          const isMatch = selected.includes(item.id)
+          return filter.operator === 'exclude' ? !isMatch : isMatch
+        }
+
+        return true
+      }
+
       const itemValue = item[filter.field as keyof CrmUserProfile]
       const stringValue = String(itemValue || '').toLowerCase()
 
