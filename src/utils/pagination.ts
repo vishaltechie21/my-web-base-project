@@ -26,3 +26,32 @@ export const withItemsPerPageInSearchParams = (
   next.set('perPage', String(itemsPerPage))
   return next
 }
+
+export const DEFAULT_CALLS_PER_PAGE = 10
+export const CALLS_PER_PAGE_OPTIONS = [10, 20, 50, 100] as const
+
+export const parseCallsPerPageParam = (value: string | null): number => {
+  const parsed = Number(value)
+  return CALLS_PER_PAGE_OPTIONS.includes(parsed as (typeof CALLS_PER_PAGE_OPTIONS)[number])
+    ? parsed
+    : DEFAULT_CALLS_PER_PAGE
+}
+
+export const getCallsPerPageFromSearchParams = (searchParams: URLSearchParams): number => {
+  return parseCallsPerPageParam(searchParams.get('perPage'))
+}
+
+export const withCallsPerPageInSearchParams = (
+  searchParams: URLSearchParams,
+  callsPerPage: number
+): URLSearchParams => {
+  const next = new URLSearchParams(searchParams)
+
+  if (callsPerPage === DEFAULT_CALLS_PER_PAGE) {
+    next.delete('perPage')
+    return next
+  }
+
+  next.set('perPage', String(callsPerPage))
+  return next
+}

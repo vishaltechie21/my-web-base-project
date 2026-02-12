@@ -1,10 +1,11 @@
 import { useState, useEffect, useMemo, useCallback } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { useAuth } from '../../components/layout/auth-context';
 import { formatCallTime } from '../../utils/timeFormat';
 import { buildPhoneVariants } from '../../utils/phoneUtils';
+import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../utils/pagination';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
@@ -43,6 +44,7 @@ export default function MissedCalls() {
   const { data: user, loading: profileLoading } = useProfile();
   const { isAuthenticated, loading: authLoading } = useAuth();
   const navigate = useNavigate();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [callLogs, setCallLogs] = useState<CallLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -58,7 +60,7 @@ export default function MissedCalls() {
     leadId: '',
     searchTerm: ''
   });
-  const [callLimit, setCallLimit] = useState(5);
+  const [callLimit, setCallLimit] = useState(() => getCallsPerPageFromSearchParams(searchParams));
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCallsCount, setTotalCallsCount] = useState(0);
 
@@ -696,14 +698,18 @@ export default function MissedCalls() {
                       <select
                         value={callLimit}
                         onChange={(e) => {
-                          setCallLimit(Number(e.target.value));
+                          const nextValue = Number(e.target.value)
+                          setCallLimit(nextValue);
+                          const nextSearchParams = withCallsPerPageInSearchParams(searchParams, nextValue)
+                          if (nextSearchParams.toString() !== searchParams.toString()) {
+                            setSearchParams(nextSearchParams, { replace: true })
+                          }
                           setCurrentPage(1); // Reset to first page when limit changes
                         }}
                         className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
                       >
-                        <option value={5}>5 calls</option>
                         <option value={10}>10 calls</option>
-                        <option value={25}>25 calls</option>
+                        <option value={20}>20 calls</option>
                         <option value={50}>50 calls</option>
                         <option value={100}>100 calls</option>
                       </select>
