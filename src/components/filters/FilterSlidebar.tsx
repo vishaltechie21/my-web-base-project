@@ -350,6 +350,30 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     }
   }, [userRole, entityType, organizationId, normalizedEntityType])
 
+  useEffect(() => {
+    if (userRole === 'organization' && normalizedEntityType === 'teams' && organizationId) {
+      const fetchManagers = async () => {
+        try {
+          const { data: managersData, error: managersError } = await supabase
+            .from('users')
+            .select('id, name')
+            .eq('role', 'manager')
+            .eq('organization_id', organizationId)
+            .order('name')
+
+          if (!managersError && managersData) {
+            setManagers(managersData)
+          } else if (managersError) {
+            console.error('FilterSlidebar: Error fetching managers for teams:', managersError)
+          }
+        } catch (error) {
+          console.error('FilterSlidebar: Error fetching managers for teams:', error)
+        }
+      }
+      fetchManagers()
+    }
+  }, [userRole, organizationId, normalizedEntityType])
+
   // Fetch agents for manager users in leads, deals, and activities pages
   useEffect(() => {
     if (userRole === 'manager' && (normalizedEntityType === 'leads' || normalizedEntityType === 'deals' || normalizedEntityType === 'activities') && userId) {
@@ -876,7 +900,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
 
       return baseFilters
     } else if (normalizedEntityType === 'teams') {
-      return [
+      const baseFilters: FieldFilter[] = [
         {
           id: 'name',
           field: 'name',
@@ -915,6 +939,21 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           active: false
         }
       ]
+
+      if (userRole === 'organization' && managers.length > 0) {
+        baseFilters.push({
+          id: 'manager_id',
+          field: 'manager_id',
+          label: 'Manager',
+          type: 'multiselect',
+          operator: 'include',
+          value: [],
+          options: managers.map(m => m.name),
+          active: false
+        })
+      }
+
+      return baseFilters
     } else if (normalizedEntityType === 'google_ads_campaigns') {
       return [
         {
@@ -1850,7 +1889,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
 
   // Update fieldFilters when agents or managers are loaded for organization users
   useEffect(() => {
-    if (userRole === 'organization' && (normalizedEntityType === 'leads' || normalizedEntityType === 'deals' || normalizedEntityType === 'activities') && (agents.length > 0 || managers.length > 0)) {
+    if (userRole === 'organization' && (normalizedEntityType === 'leads' || normalizedEntityType === 'deals' || normalizedEntityType === 'activities' || normalizedEntityType === 'teams') && (agents.length > 0 || managers.length > 0)) {
       const newFilters = getFieldFilters()
       const mergedFilters = mergeSavedFilters(newFilters)
       setFieldFilters(mergedFilters)
@@ -2052,6 +2091,24 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
 
       // Map manager names to agent IDs for manager filter
       if (filter.id === 'manager_id' && Array.isArray(filter.value) && filter.value.length > 0) {
+        if (normalizedEntityType === 'teams') {
+          const selectedManagerIds: string[] = []
+          for (const name of filter.value) {
+            if (typeof name === 'string') {
+              const manager = managers.find(m => m.name === name)
+              if (manager?.id) {
+                selectedManagerIds.push(manager.id)
+              }
+            }
+          }
+
+          return {
+            ...filter,
+            value: selectedManagerIds,
+            field: 'parent_id'
+          }
+        }
+
         // Get all agents under the selected managers
         const selectedManagerIds: string[] = []
         for (const name of filter.value) {

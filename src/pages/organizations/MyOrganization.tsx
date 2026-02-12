@@ -126,6 +126,25 @@ export default function MyOrganization() {
     return filters.fieldFilters.every(filter => {
       if (!filter.active) return true
 
+      if (filter.id === 'manager_id' && filter.type === 'multiselect' && Array.isArray(filter.value) && filter.value.length > 0) {
+        const selected = filter.value.map(v => String(v))
+
+        if (item.role === 'manager') {
+          const isMatch =
+            selected.includes(item.id) ||
+            (item.name ? selected.some(v => v.toLowerCase() === String(item.name).toLowerCase()) : false)
+          return filter.operator === 'exclude' ? !isMatch : isMatch
+        }
+
+        if (item.role === 'agent') {
+          const parentId = String((item as unknown as { parent_id?: string | null }).parent_id || '')
+          const isMatch = selected.includes(parentId)
+          return filter.operator === 'exclude' ? !isMatch : isMatch
+        }
+
+        return true
+      }
+
       const itemValue = item[filter.field as keyof CrmUserProfile]
       const stringValue = String(itemValue || '').toLowerCase()
 
