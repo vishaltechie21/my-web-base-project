@@ -33,31 +33,6 @@ export default function Activities() {
     taskType?: string;
   }>();
   const [searchParams] = useSearchParams();
-  const [tasks, setTasks] = useState<TaskWithDetails[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<string>("all");
-  const [selectedTask, setSelectedTask] = useState<TaskWithDetails | null>(
-    null
-  );
-  const [taskLoading, setTaskLoading] = useState(false);
-  const [showZohoFilters, setShowZohoFilters] = useState(false);
-  const [searchInput, setSearchInput] = useState("");
-  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null);
-  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false);
-  const [isFilterHovered, setIsFilterHovered] = useState(false);
-  const defaultNavigationGuardMessage =
-    "Please save or cancel your changes before leaving.";
-  const [navigationGuard, setNavigationGuard] = useState<{
-    disabled: boolean;
-    message: string;
-  }>({
-    disabled: false,
-    message: defaultNavigationGuardMessage,
-  });
-
-  // Debounce search input
-  const debouncedSearchTerm = useDebounce(searchInput, 300);
-
   // Determine task status based on route (supports role-based prefixes like /agent, /manager, /organization, /superadmin)
   const isClosedTasksPage = useMemo(() => {
     const path = location.pathname;
@@ -84,15 +59,52 @@ export default function Activities() {
     return "activities";
   }, [isClosedTasksPage]);
 
-  // Reset filters and filter visibility when switching between open and closed tasks
-  useEffect(() => {
-    if (!isTaskDetailPage && !isCreateTaskPage) {
-      setZohoFilters(null);
-      setSearchInput("");
-      setShowZohoFilters(false); // Reset filter visibility when switching views
-      setIsFilterCollapsed(false); // Reset collapse state
-    }
-  }, [isClosedTasksPage, isTaskDetailPage, isCreateTaskPage]);
+  const [tasks, setTasks] = useState<TaskWithDetails[]>([]);
+  const [loading, setLoading] = useState(true);
+
+  // Initialize filter from sessionStorage
+  const [filter, setFilter] = useState<string>(() => {
+    try {
+      return sessionStorage.getItem(`${entityTypeForFilters}-taskType`) || "all";
+    } catch { return "all"; }
+  });
+
+  const [selectedTask, setSelectedTask] = useState<TaskWithDetails | null>(
+    null
+  );
+  const [taskLoading, setTaskLoading] = useState(false);
+  const [showZohoFilters, setShowZohoFilters] = useState(false);
+
+  // Initialize searchInput from sessionStorage
+  const [searchInput, setSearchInput] = useState(() => {
+    try {
+      return sessionStorage.getItem(`${entityTypeForFilters}-searchInput`) || "";
+    } catch { return ""; }
+  });
+
+  // Initialize zohoFilters from sessionStorage
+  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(() => {
+    try {
+      const saved = sessionStorage.getItem(`${entityTypeForFilters}-zohoFilters`);
+      return saved ? JSON.parse(saved) : null;
+    } catch { return null; }
+  });
+  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false);
+  const [isFilterHovered, setIsFilterHovered] = useState(false);
+  const defaultNavigationGuardMessage =
+    "Please save or cancel your changes before leaving.";
+  const [navigationGuard, setNavigationGuard] = useState<{
+    disabled: boolean;
+    message: string;
+  }>({
+    disabled: false,
+    message: defaultNavigationGuardMessage,
+  });
+
+  // Debounce search input
+  const debouncedSearchTerm = useDebounce(searchInput, 300);
+
+
   const searchLeadId = searchParams.get("leadId") || "";
   const storedLeadId = useMemo(() => {
     if (searchLeadId) return "";
@@ -132,6 +144,39 @@ export default function Activities() {
       }
     }
   }, [searchLeadId]);
+
+  // Persist filters to sessionStorage
+  useEffect(() => {
+    sessionStorage.setItem(`${entityTypeForFilters}-taskType`, filter);
+  }, [filter, entityTypeForFilters]);
+
+  useEffect(() => {
+    sessionStorage.setItem(`${entityTypeForFilters}-searchInput`, searchInput);
+  }, [searchInput, entityTypeForFilters]);
+
+  useEffect(() => {
+    if (zohoFilters) {
+      sessionStorage.setItem(`${entityTypeForFilters}-zohoFilters`, JSON.stringify(zohoFilters));
+    } else {
+      sessionStorage.removeItem(`${entityTypeForFilters}-zohoFilters`);
+    }
+  }, [zohoFilters, entityTypeForFilters]);
+
+  // Load saved filters when switching stored views (open/closed)
+  useEffect(() => {
+    if (!isTaskDetailPage && !isCreateTaskPage) {
+      setShowZohoFilters(false);
+      setIsFilterCollapsed(false);
+
+      const savedTaskType = sessionStorage.getItem(`${entityTypeForFilters}-taskType`) || "all";
+      const savedSearch = sessionStorage.getItem(`${entityTypeForFilters}-searchInput`) || "";
+      const savedZoho = sessionStorage.getItem(`${entityTypeForFilters}-zohoFilters`);
+
+      setFilter(savedTaskType);
+      setSearchInput(savedSearch);
+      setZohoFilters(savedZoho ? JSON.parse(savedZoho) : null);
+    }
+  }, [isClosedTasksPage, isTaskDetailPage, isCreateTaskPage, entityTypeForFilters]);
 
   useEffect(() => {
     const handler = (event: Event) => {
@@ -609,17 +654,10 @@ export default function Activities() {
       });
 
       try {
-        const entityTypeKey = isClosedTasksPage ? "activities-closed" : "activities";
-        if (next?.fieldFilters && next.fieldFilters.length > 0) {
-          localStorage.setItem(
-            `filters-${entityTypeKey}`,
-            JSON.stringify({ fieldFilters: next.fieldFilters })
-          );
-        } else {
-          localStorage.removeItem(`filters-${entityTypeKey}`);
-        }
+        // Updated to use sessionStorage for zohoFilters persistence handled by useEffect
+        // No explicit storage save needed here anymore as state change triggers useEffect
       } catch (error) {
-        console.error("Failed to update saved filters from localStorage:", error);
+        console.error("Failed to update saved filters:", error);
       }
 
       return next;
@@ -636,14 +674,8 @@ export default function Activities() {
     setZohoFilters(null);
     setSearchInput("");
     // Clear Zoho filters from localStorage
-    try {
-      const entityTypeKey = isClosedTasksPage
-        ? "activities-closed"
-        : "activities";
-      localStorage.removeItem(`filters-${entityTypeKey}`);
-    } catch (error) {
-      console.error("Failed to clear saved filters from localStorage:", error);
-    }
+    localStorage.removeItem(`filters-${entityTypeForFilters}`);
+    // Zoho filters are cleared from sessionStorage via the useEffect when state becomes null
   };
 
   const handleClearAllFilters = () => {
@@ -980,30 +1012,39 @@ export default function Activities() {
                     )}
                   </div>
 
-                  <button
-                    data-filter-toggle="true"
-                    onClick={(e) => {
-                      e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
-                      if (activeZohoFiltersCount > 0) {
-                        setShowZohoFilters(true);
-                      } else {
+                  <div className="relative group">
+                    <button
+                      data-filter-toggle="true"
+                      disabled={activeZohoFiltersCount > 0}
+                      onClick={(e) => {
+                        e.stopPropagation();
                         setShowZohoFilters(!showZohoFilters);
-                      }
-                    }}
-                    className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
-                  >
-                    <i className="fas fa-filter mr-2 text-primary"></i>
-                    {activeZohoFiltersCount > 0
-                      ? "Show Filters"
-                      : showZohoFilters
-                        ? "Hide Filters"
-                        : "Show Filters"}
-                    {activeZohoFiltersCount > 0 && (
-                      <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
-                        {activeZohoFiltersCount}
+                      }}
+                      className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${activeZohoFiltersCount > 0
+                        ? 'bg-neutral-100 text-neutral-400 border-2 border-neutral-200 cursor-not-allowed opacity-70'
+                        : showZohoFilters
+                          ? 'bg-white text-primary border-2 border-primary shadow-md'
+                          : 'bg-primary text-white border-2 border-primary hover:bg-primary-50'
+                        } relative`}
+                    >
+                      <i className={`fas fa-filter mr-2 ${activeZohoFiltersCount > 0 ? 'text-neutral-400' : showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
+                      <span data-filter-toggle="true">
+                        {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
                       </span>
+                      {activeZohoFiltersCount > 0 && (
+                        <span
+                          data-filter-toggle="true"
+                          className="ml-2 text-xs px-2 py-1 rounded-full font-bold bg-neutral-300 text-neutral-600">
+                          {activeZohoFiltersCount}
+                        </span>
+                      )}
+                    </button>
+                    {activeZohoFiltersCount > 0 && (
+                      <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 px-2 py-1 bg-gray-800 text-white text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-50 pointer-events-none">
+                        Remove the filter
+                      </div>
                     )}
-                  </button>
+                  </div>
                 </div>
               </div>
             </div>
