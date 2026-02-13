@@ -9,7 +9,13 @@ import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from 
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
-import { removeSingleZohoFilterValue } from '../../utils/zohoFilters';
+import { formatDate } from '../../utils/dateFormat';
+import {
+  countActiveZohoFilters,
+  getSafeSessionItem,
+  getSafeZohoFilters,
+  removeSingleZohoFilterValue
+} from '../../utils/zohoFilters';
 
 interface CallLog {
   id: string;
@@ -55,23 +61,38 @@ export default function MissedCalls() {
   const entityTypeForFilters = 'calls-missed';
 
   // Filter and pagination state
+  // Filter and pagination state
   const [filters, setFilters] = useState<CallFilters>(() => {
-    try {
-      const saved = sessionStorage.getItem(`${entityTypeForFilters}-filters`);
-      if (saved) return JSON.parse(saved);
-    } catch (e) {
-      console.error('Failed to parse filters', e);
-    }
-    return {
+    const defaultFilters: CallFilters = {
       dateRange: {
-        start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], // 30 days ago
-        end: new Date().toISOString().split('T')[0] // today
+        start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        end: new Date().toISOString().split('T')[0]
       },
       callType: 'all',
       agentId: '',
       leadId: '',
       searchTerm: ''
     };
+
+    const saved = getSafeSessionItem(`${entityTypeForFilters}-filters`);
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        // Merge with defaults to ensure structure
+        return {
+          ...defaultFilters,
+          ...parsed,
+          // Ensure nested objects like dateRange are also merged if partial
+          dateRange: {
+            ...defaultFilters.dateRange,
+            ...(parsed.dateRange || {})
+          }
+        };
+      } catch (e) {
+        console.error('Failed to parse filters', e);
+      }
+    }
+    return defaultFilters;
   });
   const [callLimit, setCallLimit] = useState(() => getCallsPerPageFromSearchParams(searchParams));
   const [currentPage, setCurrentPage] = useState(1);
@@ -87,13 +108,7 @@ export default function MissedCalls() {
   const [showZohoFilters, setShowZohoFilters] = useState(false);
 
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(() => {
-    try {
-      const saved = sessionStorage.getItem(`${entityTypeForFilters}-zoho-filters`);
-      if (saved) return JSON.parse(saved);
-    } catch (e) {
-      console.error('Failed to parse zoho filters', e);
-    }
-    return null;
+    return getSafeZohoFilters(`${entityTypeForFilters}-zoho-filters`);
   });
 
   // Persist filters to sessionStorage
@@ -334,7 +349,7 @@ export default function MissedCalls() {
   };
 
   // Filter and pagination handlers
-  const handleFilterChange = (key: keyof CallFilters, value: CallFilters[keyof CallFilters]) => {
+  const _handleFilterChange = (key: keyof CallFilters, value: CallFilters[keyof CallFilters]) => {
     setFilters(prev => ({
       ...prev,
       [key]: value
@@ -367,9 +382,15 @@ export default function MissedCalls() {
     setZohoFilters(null);
     setSearchInput('');
     setFilters(prev => ({ ...prev, searchTerm: '' }));
+    // Clear Zoho filters from localStorage
+    try {
+      localStorage.removeItem(`filters-${entityTypeForFilters}`);
+    } catch (error) {
+      console.error('Failed to clear Zoho filters from localStorage:', error);
+    }
     // Zoho filters are cleared from sessionStorage via the useEffect when state becomes null
     setCurrentPage(1);
-  }, []);
+  }, [entityTypeForFilters]);
 
   const handleClearAllFilters = () => {
     resetFilters();
@@ -422,20 +443,7 @@ export default function MissedCalls() {
   };
 
   // Count active Zoho filters
-  const activeZohoFiltersCount = zohoFilters && zohoFilters.fieldFilters
-    ? zohoFilters.fieldFilters.filter((f: FieldFilter) => {
-      if (f.type === 'multiselect') {
-        return Array.isArray(f.value) && f.value.length > 0;
-      }
-      if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
-        return f.value.from || f.value.to;
-      }
-      if (f.type === 'number') {
-        return typeof f.value === 'number' && f.value > 0;
-      }
-      return f.value;
-    }).length
-    : 0;
+  const activeZohoFiltersCount = zohoFilters ? countActiveZohoFilters(zohoFilters) : 0;
 
   // Get detailed active filter information for display
   type FilterKind = 'search' | 'call_type' | 'agent' | 'lead' | 'zoho'
@@ -628,7 +636,7 @@ export default function MissedCalls() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex w-full h-full min-h-0 overflow-hidden">
       {/* Zoho-Style Filter Sidebar */}
       {showZohoFilters && (
         <div
@@ -670,44 +678,50 @@ export default function MissedCalls() {
 
               {/* Header Actions */}
               <div className="flex items-center gap-3">
-                <div className="relative flex-1 max-w-md">
-                  <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                    <i className="fas fa-search text-neutral-400"></i>
-                  </div>
+                <div className="relative">
+                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
                   <input
                     type="text"
                     placeholder="Search by phone..."
                     value={searchInput}
                     onChange={(e) => setSearchInput(e.target.value)}
-                    onKeyPress={(e) => {
-                      if (e.key === 'Enter') {
-                        handleFilterChange('searchTerm', searchInput);
-                      }
-                    }}
-                    className="block w-full pl-10 pr-3 py-2 border border-neutral-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent"
+                    className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-96 font-medium"
                   />
                 </div>
 
-                <button
-                  data-filter-toggle="true"
-                  onClick={(e) => {
-                    e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
-                    if (activeZohoFiltersCount > 0) {
-                      setShowZohoFilters(true);
-                    } else {
+                <div className="relative group">
+                  <button
+                    data-filter-toggle="true"
+                    disabled={activeZohoFiltersCount > 0}
+                    onClick={(e) => {
+                      e.stopPropagation();
                       setShowZohoFilters(!showZohoFilters);
-                    }
-                  }}
-                  className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
-                >
-                  <i className="fas fa-filter mr-2 text-primary"></i>
-                  {activeZohoFiltersCount > 0 ? 'Show Filters' : (showZohoFilters ? 'Hide Filters' : 'Show Filters')}
-                  {activeZohoFiltersCount > 0 && (
-                    <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
-                      {activeZohoFiltersCount}
+                    }}
+                    className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${activeZohoFiltersCount > 0
+                      ? 'bg-neutral-100 text-neutral-400 border-2 border-neutral-200 cursor-not-allowed opacity-70'
+                      : showZohoFilters
+                        ? 'bg-white text-primary border-2 border-primary shadow-md'
+                        : 'bg-primary text-white border-2 border-primary hover:bg-primary-700'
+                      } relative`}
+                  >
+                    <i className={`fas fa-filter mr-2 ${activeZohoFiltersCount > 0 ? 'text-neutral-400' : showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
+                    <span data-filter-toggle="true">
+                      {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
                     </span>
+                    {activeZohoFiltersCount > 0 && (
+                      <span
+                        data-filter-toggle="true"
+                        className="ml-2 text-xs px-2 py-1 rounded-full font-bold bg-neutral-300 text-neutral-600">
+                        {activeZohoFiltersCount}
+                      </span>
+                    )}
+                  </button>
+                  {activeZohoFiltersCount > 0 && (
+                    <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 px-2 py-1 bg-gray-800 text-white text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-50 pointer-events-none">
+                      Remove the filter
+                    </div>
                   )}
-                </button>
+                </div>
               </div>
             </div>
 
@@ -817,9 +831,9 @@ export default function MissedCalls() {
                       : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
                       } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
                   >
-                    <i className="fas fa-list mr-2"></i>
+                    <i className="fas fa-list-ul mr-2"></i>
                     Total Missed
-                    <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'all' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
+                    <span className={`ml-2 py-0.5 px-1.5 rounded text-xs font-semibold ${activePlatformTab === 'all' ? 'text-primary' : 'text-neutral-400'}`}>
                       {platformStats.all}
                     </span>
                   </button>
@@ -832,7 +846,7 @@ export default function MissedCalls() {
                   >
                     <i className="fas fa-building mr-2"></i>
                     Tata Tele
-                    <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'tata_tele' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
+                    <span className={`ml-2 py-0.5 px-1.5 rounded text-xs font-semibold ${activePlatformTab === 'tata_tele' ? 'text-primary' : 'text-neutral-400'}`}>
                       {platformStats.tata_tele}
                     </span>
                   </button>
@@ -844,8 +858,8 @@ export default function MissedCalls() {
                       } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
                   >
                     <i className="fas fa-headset mr-2"></i>
-                    CallerDesk
-                    <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'callerdesk' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
+                    Caller Desk
+                    <span className={`ml-2 py-0.5 px-1.5 rounded text-xs font-semibold ${activePlatformTab === 'callerdesk' ? 'text-primary' : 'text-neutral-400'}`}>
                       {platformStats.callerdesk}
                     </span>
                   </button>
@@ -885,9 +899,9 @@ export default function MissedCalls() {
                         View {startIndex}-{endIndex} of total {totalCallsCount} calls
                       </p>
                     </div>
-                    <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
-                      <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
-                        <i className="fas fa-list-ul text-primary"></i>
+                    <div className="flex items-center space-x-3 px-4 py-2 rounded-lg">
+                      <label className="text-sm font-semibold text-neutral-600 flex items-center gap-2">
+                        <i className="fas fa-list-ul text-neutral-400"></i>
                         Show:
                       </label>
                       <select
@@ -901,7 +915,7 @@ export default function MissedCalls() {
                           }
                           setCurrentPage(1); // Reset to first page when limit changes
                         }}
-                        className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
+                        className="px-4 py-1.5 bg-white border border-neutral-300 rounded-lg text-sm font-bold text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:border-neutral-400 cursor-pointer"
                       >
                         <option value={10}>10 calls</option>
                         <option value={20}>20 calls</option>
@@ -925,63 +939,63 @@ export default function MissedCalls() {
                     <table className="min-w-full divide-y divide-neutral-200">
                       <thead className="bg-neutral-50">
                         <tr>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
                             Call Details
                           </th>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
                             Date & Time
                           </th>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
                             Direction
                           </th>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
                             Duration
                           </th>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
                             Agent
                           </th>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
                             Actions
                           </th>
                         </tr>
                       </thead>
                       <tbody className="bg-white divide-y divide-neutral-200">
                         {callLogs.map((call) => (
-                          <tr key={call.id} className="hover:bg-neutral-50">
+                          <tr key={call.id} className="hover:bg-neutral-50 cursor-pointer">
                             <td className="px-6 py-4 whitespace-nowrap">
                               <div className="flex items-center">
-                                <div className="w-10 h-10 bg-error rounded-full flex items-center justify-center mr-3">
+                                <div className="w-10 h-10 bg-error-700 rounded-full flex items-center justify-center mr-4">
                                   <i className="fas fa-phone-slash text-white text-sm"></i>
                                 </div>
                                 <div>
-                                  <div className="text-sm font-medium text-neutral-900">
+                                  <div className="text-sm font-bold text-neutral-900 leading-tight">
                                     {call.caller_number}
                                   </div>
-                                  <div className="text-sm text-neutral-500">
+                                  <div className="text-xs text-neutral-400 mt-1 font-medium">
                                     {call.call_type === 'inbound' ? 'Incoming' : 'Outgoing'}
                                   </div>
                                 </div>
                               </div>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
-                              <div className="text-sm text-neutral-900">
+                              <div className="text-sm font-bold text-neutral-800">
                                 {call.call_start_time ? formatCallTime(call.call_start_time).time : 'N/A'}
                               </div>
-                              <div className="text-sm text-neutral-500">
-                                {call.call_start_time ? new Date(call.call_start_time).toLocaleDateString() : ''}
+                              <div className="text-[11px] text-neutral-400 font-medium">
+                                {call.call_start_time ? formatDate(call.call_start_time) : ''}
                               </div>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
-                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-info/10 text-info">
+                              <span className="text-sm font-semibold text-info-600">
                                 {call.call_type === 'inbound' ? 'Inbound' : 'Outbound'}
                               </span>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap">
-                              <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-error/10 text-error">
+                              <span className="text-sm font-bold text-error-700">
                                 {formatDuration(call.call_duration)}
                               </span>
                             </td>
-                            <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
+                            <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-neutral-900">
                               {call.tata_agent_name || 'Unassigned'}
                             </td>
                             <td className="px-6 py-4 text-sm font-medium">
@@ -995,9 +1009,9 @@ export default function MissedCalls() {
                                     navigate(`/calls/${call.id}`);
                                   }
                                 }}
-                                className="text-primary hover:text-primary-dark"
+                                className="text-primary-600 hover:text-primary-800 transition-colors duration-200 flex items-center font-bold text-xs"
                               >
-                                <i className="fas fa-eye mr-1"></i>
+                                <i className="fas fa-eye mr-1.5 text-primary-500"></i>
                                 View
                               </button>
                             </td>

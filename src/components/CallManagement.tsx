@@ -14,7 +14,12 @@ import type { ZohoFilterData, FieldFilter } from './filters/FilterSlidebar';
 import { buildPhoneVariants } from '../utils/phoneUtils';
 import Loader from './Loader';
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../utils/pagination';
-import { removeSingleZohoFilterValue } from '../utils/zohoFilters';
+import {
+  countActiveZohoFilters,
+  getSafeSessionItem,
+  getSafeZohoFilters,
+  removeSingleZohoFilterValue
+} from '../utils/zohoFilters';
 
 
 
@@ -144,23 +149,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const entityTypeForFilters = 'calls-all';
 
   const [filters, setFilters] = useState<CallFilters>(() => {
-    try {
-      const saved = sessionStorage.getItem(`${entityTypeForFilters}-filters`);
-      if (saved) {
-        const parsed = JSON.parse(saved);
-        // Ensure dateRange exists
-        if (!parsed.dateRange) {
-          parsed.dateRange = {
-            start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-            end: new Date().toISOString().split('T')[0]
-          };
-        }
-        return parsed;
-      }
-    } catch (e) {
-      console.error('Failed to parse filters', e);
-    }
-    return {
+    const defaultFilters: CallFilters = {
       dateRange: {
         start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
         end: new Date().toISOString().split('T')[0]
@@ -171,6 +160,26 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       leadId: '',
       searchTerm: ''
     };
+
+    const saved = getSafeSessionItem(`${entityTypeForFilters}-filters`);
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        // Merge with defaults to ensure structure
+        return {
+          ...defaultFilters,
+          ...parsed,
+          // Ensure nested objects like dateRange are also merged if partial
+          dateRange: {
+            ...defaultFilters.dateRange,
+            ...(parsed.dateRange || {})
+          }
+        };
+      } catch (e) {
+        console.error('Failed to parse filters', e);
+      }
+    }
+    return defaultFilters;
   });
 
 
@@ -196,13 +205,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   // Zoho-style filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false);
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(() => {
-    try {
-      const saved = sessionStorage.getItem(`${entityTypeForFilters}-zoho-filters`);
-      if (saved) return JSON.parse(saved);
-    } catch (e) {
-      console.error('Failed to parse zoho filters', e);
-    }
-    return null;
+    return getSafeZohoFilters(`${entityTypeForFilters}-zoho-filters`);
   });
   const [isFilterCollapsed] = useState(false);
   const [isFilterHovered, setIsFilterHovered] = useState(false);
@@ -889,14 +892,23 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     setShowZohoFilters(false); // Hide filter sidebar after applying
   }, []);
 
+  const handleCloseZohoFilters = useCallback(() => {
+    setShowZohoFilters(false);
+  }, []);
+
   const handleClearZohoFilters = useCallback(() => {
     setZohoFilters(null);
     setSearchInput('');
     setFilters(prev => ({ ...prev, searchTerm: '' }));
     // Clear Zoho filters from localStorage
+    try {
+      localStorage.removeItem(`filters-${entityTypeForFilters}`);
+    } catch (error) {
+      console.error('Failed to clear Zoho filters from localStorage:', error);
+    }
     // Zoho filters are cleared from sessionStorage via the useEffect when state becomes null
     setCurrentPage(1);
-  }, []);
+  }, [entityTypeForFilters]);
 
   const handleClearAllFilters = () => {
     resetFilters();
@@ -948,20 +960,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   };
 
   // Count active Zoho filters
-  const activeZohoFiltersCount = zohoFilters && zohoFilters.fieldFilters
-    ? zohoFilters.fieldFilters.filter((f: FieldFilter) => {
-      if (f.type === 'multiselect') {
-        return Array.isArray(f.value) && f.value.length > 0;
-      }
-      if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
-        return f.value.from || f.value.to;
-      }
-      if (f.type === 'number') {
-        return typeof f.value === 'number' && f.value > 0;
-      }
-      return f.value;
-    }).length
-    : 0;
+  const activeZohoFiltersCount = zohoFilters ? countActiveZohoFilters(zohoFilters) : 0;
 
   // Get detailed active filter information for display
   type FilterKind = 'search' | 'call_type' | 'call_status' | 'agent' | 'lead' | 'zoho'
@@ -1194,7 +1193,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   }
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex w-full h-full min-h-0 overflow-hidden">
       {/* Zoho-Style Filter Sidebar */}
       {showZohoFilters && (
         <div
@@ -1211,7 +1210,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             onClearFilters={handleClearZohoFilters}
             activeFilterCount={activeZohoFiltersCount}
             isCollapsed={isFilterCollapsed && !isFilterHovered}
-            onClose={() => setShowZohoFilters(false)}
+            onClose={handleCloseZohoFilters}
           />
         </div>
       )}
@@ -1242,7 +1241,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                       placeholder="Search by phone..."
                       value={searchInput}
                       onChange={(e) => setSearchInput(e.target.value)}
-                      className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
+                      className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-96 font-medium"
                       onKeyPress={(e) => {
                         if (e.key === 'Enter') {
                           handleFilterChange('searchTerm', searchInput);
@@ -1252,26 +1251,39 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                   </div>
                 </div>
                 {/* Filter Toggle Button */}
-                <button
-                  data-filter-toggle="true"
-                  onClick={(e) => {
-                    e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
-                    if (activeZohoFiltersCount > 0) {
-                      setShowZohoFilters(true);
-                    } else {
+                <div className="relative group">
+                  <button
+                    data-filter-toggle="true"
+                    disabled={activeZohoFiltersCount > 0}
+                    onClick={(e) => {
+                      e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
                       setShowZohoFilters(!showZohoFilters);
-                    }
-                  }}
-                  className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
-                >
-                  <i className="fas fa-filter mr-2 text-primary"></i>
-                  {activeZohoFiltersCount > 0 ? 'Show Filters' : (showZohoFilters ? 'Hide Filters' : 'Show Filters')}
-                  {activeZohoFiltersCount > 0 && (
-                    <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
-                      {activeZohoFiltersCount}
+                    }}
+                    className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${activeZohoFiltersCount > 0
+                      ? 'bg-neutral-100 text-neutral-400 border-2 border-neutral-200 cursor-not-allowed opacity-70'
+                      : showZohoFilters
+                        ? 'bg-white text-primary border-2 border-primary shadow-md'
+                        : 'bg-primary text-white border-2 border-primary hover:bg-primary-700'
+                      } relative`}
+                  >
+                    <i className={`fas fa-filter mr-2 ${activeZohoFiltersCount > 0 ? 'text-neutral-400' : showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
+                    <span data-filter-toggle="true">
+                      {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
                     </span>
+                    {activeZohoFiltersCount > 0 && (
+                      <span
+                        data-filter-toggle="true"
+                        className="ml-2 text-xs px-2 py-1 rounded-full font-bold bg-neutral-300 text-neutral-600">
+                        {activeZohoFiltersCount}
+                      </span>
+                    )}
+                  </button>
+                  {activeZohoFiltersCount > 0 && (
+                    <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 px-2 py-1 bg-gray-800 text-white text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-50 pointer-events-none">
+                      Remove the filter
+                    </div>
                   )}
-                </button>
+                </div>
               </div>
             </div>
           </div>
@@ -1377,9 +1389,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                     : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
                     } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
                 >
-                  <i className="fas fa-list mr-2"></i>
+                  <i className="fas fa-list-ul mr-2"></i>
                   All Calls
-                  <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'all' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
+                  <span className={`ml-2 py-0.5 px-1.5 rounded text-xs font-semibold ${activePlatformTab === 'all' ? 'text-primary' : 'text-neutral-400'}`}>
                     {stats.allTimeTotalCalls}
                   </span>
                 </button>
@@ -1392,7 +1404,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                 >
                   <i className="fas fa-building mr-2"></i>
                   Tata Tele
-                  <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'tata_tele' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
+                  <span className={`ml-2 py-0.5 px-1.5 rounded text-xs font-semibold ${activePlatformTab === 'tata_tele' ? 'text-primary' : 'text-neutral-400'}`}>
                     {stats.tataTeleCalls}
                   </span>
                 </button>
@@ -1404,8 +1416,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                     } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
                 >
                   <i className="fas fa-headset mr-2"></i>
-                  CallerDesk
-                  <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'callerdesk' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
+                  Caller Desk
+                  <span className={`ml-2 py-0.5 px-1.5 rounded text-xs font-semibold ${activePlatformTab === 'callerdesk' ? 'text-primary' : 'text-neutral-400'}`}>
                     {stats.callerDeskCalls}
                   </span>
                 </button>
@@ -1706,9 +1718,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                           View {startIndex}-{endIndex} of total {totalCallsCount} calls
                         </p>
                       </div>
-                      <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
-                        <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
-                          <i className="fas fa-list-ul text-primary"></i>
+                      <div className="flex items-center space-x-3 px-4 py-2 rounded-lg">
+                        <label className="text-sm font-semibold text-neutral-600 flex items-center gap-2">
+                          <i className="fas fa-list-ul text-neutral-400"></i>
                           Show:
                         </label>
                         <select
@@ -1722,7 +1734,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                             }
                             setCurrentPage(1); // Reset to first page when limit changes
                           }}
-                          className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
+                          className="px-4 py-1.5 bg-white border border-neutral-300 rounded-lg text-sm font-bold text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:border-neutral-400 cursor-pointer"
                         >
                           <option value={10}>10 calls</option>
                           <option value={20}>20 calls</option>
@@ -1734,33 +1746,33 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                   </div>
                   <div className="overflow-x-auto">
                     <table className="min-w-full divide-y divide-neutral-200">
-                      <thead className="bg-neutral-100">
+                      <thead className="bg-neutral-50">
                         <tr>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
                             Call Details
                           </th>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
                             Date
                           </th>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
                             Time
                           </th>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
                             Direction
                           </th>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
                             Status
                           </th>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
                             Duration
                           </th>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
                             Agent
                           </th>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
                             Recording
                           </th>
-                          <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
                             Actions
                           </th>
                         </tr>
@@ -1784,44 +1796,46 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                               >
                                 <td className="px-6 py-4 whitespace-nowrap">
                                   <div className="flex items-center">
-                                    <i className="fas fa-phone text-primary mr-3"></i>
+                                    <i className="fas fa-phone text-primary-500 mr-4 text-base"></i>
                                     <div>
-                                      <div className="text-sm font-medium text-neutral-900">
+                                      <div className="text-sm font-bold text-neutral-900 leading-tight">
                                         {call.caller_number}
                                       </div>
-                                      <div className="text-xs text-neutral-500">
-                                        → {call.called_number}
+                                      <div className="text-xs text-neutral-400 mt-0.5 font-medium">
+                                        — {call.called_number}
                                       </div>
                                     </div>
                                   </div>
                                 </td>
                                 <td className="px-6 py-4 whitespace-nowrap">
-                                  <div className="text-sm text-neutral-900">{callTime.date}</div>
+                                  <div className="text-sm font-medium text-neutral-700">{callTime.date}</div>
                                 </td>
                                 <td className="px-6 py-4 whitespace-nowrap">
-                                  <div className="text-sm text-neutral-900">{callTime.time}</div>
-                                  <div className="text-xs text-neutral-400">{callTime.relative}</div>
+                                  <div className="text-sm font-bold text-neutral-800">{callTime.time}</div>
+                                  <div className="text-[11px] text-neutral-400 font-medium">{callTime.relative}</div>
                                 </td>
                                 <td className="px-6 py-4 whitespace-nowrap">
-                                  <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-info/10 text-info">
+                                  <span className="text-sm font-semibold text-info-600">
                                     {call.call_type === 'inbound' ? 'Inbound' : 'Outbound'}
                                   </span>
                                 </td>
                                 <td className="px-6 py-4 whitespace-nowrap">
-                                  <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${call.call_status === 'completed'
-                                    ? 'bg-success/10 text-success'
-                                    : call.call_status === 'missed'
-                                      ? 'bg-error/10 text-error'
-                                      : 'bg-warning/10 text-warning'
-                                    }`}>
-                                    <i className={`fas ${call.call_status === 'completed'
-                                      ? 'fa-check-circle'
+                                  <div className="flex items-center">
+                                    <div className={`w-2 h-2 rounded-full mr-2 ${call.call_status === 'completed'
+                                      ? 'bg-success'
                                       : call.call_status === 'missed'
-                                        ? 'fa-times-circle'
-                                        : 'fa-clock'
-                                      } mr-1`}></i>
-                                    {call.call_status}
-                                  </span>
+                                        ? 'bg-error'
+                                        : 'bg-warning'
+                                      }`} />
+                                    <span className={`text-sm font-medium ${call.call_status === 'completed'
+                                      ? 'text-success-700'
+                                      : call.call_status === 'missed'
+                                        ? 'text-error-700'
+                                        : 'text-warning-700'
+                                      }`}>
+                                      {(call.call_status || '').toLowerCase()}
+                                    </span>
+                                  </div>
                                 </td>
                                 <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
                                   {formatDuration(call.call_duration)}
@@ -1835,18 +1849,18 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                                     <button
                                       disabled={!call.call_duration || call.call_duration === 0}
                                       onClick={(e) => handlePlayAudio(e, call.id, call.recording_url!)}
-                                      className={`transition-colors duration-200 focus:outline-none ${(!call.call_duration || call.call_duration === 0)
-                                        ? 'text-success opacity-50 cursor-not-allowed'
+                                      className={`transition-all duration-200 focus:outline-none ${(!call.call_duration || call.call_duration === 0)
+                                        ? 'text-neutral-300 cursor-not-allowed'
                                         : playingAudioId === call.id
                                           ? 'text-primary scale-110'
-                                          : 'text-success hover:text-success-dark hover:scale-110'
+                                          : 'text-[#22c55e] hover:scale-110'
                                         }`}
                                       title={(!call.call_duration || call.call_duration === 0) ? "No recording (0s duration)" : (playingAudioId === call.id ? "Pause Recording" : "Play Recording")}
                                     >
                                       <i className={`fas ${playingAudioId === call.id ? 'fa-pause-circle' : 'fa-play-circle'} text-2xl`}></i>
                                     </button>
                                   ) : (
-                                    <i className="fas fa-volume-mute text-neutral-300 text-xl" title="No recording available"></i>
+                                    <i className="fas fa-volume-mute text-neutral-200 text-xl" title="No recording available"></i>
                                   )}
                                 </td>
                                 <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
@@ -1855,9 +1869,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                                       e.stopPropagation();
                                       handleAddReview(call);
                                     }}
-                                    className="text-primary hover:text-primary-dark transition-colors duration-200"
+                                    className="text-primary-600 hover:text-primary-800 transition-colors duration-200 flex items-center font-bold text-xs"
                                   >
-                                    <i className="fas fa-star mr-1"></i>
+                                    <i className="fas fa-star mr-1.5 text-primary-500"></i>
                                     Add Review
                                   </button>
                                 </td>

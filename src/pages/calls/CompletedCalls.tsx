@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
@@ -11,7 +11,12 @@ import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
 import { formatDate } from '../../utils/dateFormat';
-import { removeSingleZohoFilterValue } from '../../utils/zohoFilters';
+import {
+  countActiveZohoFilters,
+  getSafeSessionItem,
+  getSafeZohoFilters,
+  removeSingleZohoFilterValue
+} from '../../utils/zohoFilters';
 
 interface CallLog {
   id: string;
@@ -29,7 +34,11 @@ interface CallLog {
   call_outcome: string | null;
   notes: string | null;
   tata_agent_name: string | null;
+  recording_url?: string | null;
   created_at: string;
+  users?: {
+    name: string;
+  } | null;
 }
 
 interface CallFilters {
@@ -59,22 +68,36 @@ export default function CompletedCalls() {
 
   // Filter and pagination state
   const [filters, setFilters] = useState<CallFilters>(() => {
-    try {
-      const saved = sessionStorage.getItem(`${entityTypeForFilters}-filters`);
-      if (saved) return JSON.parse(saved);
-    } catch (e) {
-      console.error('Failed to parse filters', e);
-    }
-    return {
+    const defaultFilters: CallFilters = {
       dateRange: {
-        start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0], // 30 days ago
-        end: new Date().toISOString().split('T')[0] // today
+        start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
+        end: new Date().toISOString().split('T')[0]
       },
       callType: 'all',
       agentId: '',
       leadId: '',
       searchTerm: ''
     };
+
+    const saved = getSafeSessionItem(`${entityTypeForFilters}-filters`);
+    if (saved) {
+      try {
+        const parsed = JSON.parse(saved);
+        // Merge with defaults to ensure structure
+        return {
+          ...defaultFilters,
+          ...parsed,
+          // Ensure nested objects like dateRange are also merged if partial
+          dateRange: {
+            ...defaultFilters.dateRange,
+            ...(parsed.dateRange || {})
+          }
+        };
+      } catch (e) {
+        console.error('Failed to parse filters', e);
+      }
+    }
+    return defaultFilters;
   });
 
   // Separate state for search input to allow instant UI update
@@ -107,13 +130,7 @@ export default function CompletedCalls() {
   const [showZohoFilters, setShowZohoFilters] = useState(false);
 
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(() => {
-    try {
-      const saved = sessionStorage.getItem(`${entityTypeForFilters}-zoho-filters`);
-      if (saved) return JSON.parse(saved);
-    } catch (e) {
-      console.error('Failed to parse zoho filters', e);
-    }
-    return null;
+    return getSafeZohoFilters(`${entityTypeForFilters}-zoho-filters`);
   });
 
   // Persist filters to sessionStorage
@@ -130,6 +147,41 @@ export default function CompletedCalls() {
   }, [zohoFilters]);
   const [isFilterCollapsed] = useState(false);
   const [isFilterHovered, setIsFilterHovered] = useState(false);
+
+  // Audio Playback State
+  const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const handlePlayAudio = (e: React.MouseEvent, callId: string, url: string) => {
+    e.stopPropagation();
+
+    if (playingAudioId === callId) {
+      if (audioRef.current) {
+        audioRef.current.pause();
+        audioRef.current = null;
+      }
+      setPlayingAudioId(null);
+    } else {
+      if (audioRef.current) {
+        audioRef.current.pause();
+      }
+
+      const audio = new Audio(url);
+      audio.onended = () => {
+        setPlayingAudioId(null);
+        audioRef.current = null;
+      };
+      audio.onerror = () => {
+        console.error('Error playing audio:', url);
+        setPlayingAudioId(null);
+        audioRef.current = null;
+      };
+
+      audioRef.current = audio;
+      audio.play();
+      setPlayingAudioId(callId);
+    }
+  };
 
 
 
@@ -398,9 +450,15 @@ export default function CompletedCalls() {
     setZohoFilters(null);
     setSearchInput('');
     setFilters(prev => ({ ...prev, searchTerm: '' }));
+    // Clear Zoho filters from localStorage
+    try {
+      localStorage.removeItem(`filters-${entityTypeForFilters}`);
+    } catch (error) {
+      console.error('Failed to clear Zoho filters from localStorage:', error);
+    }
     // Zoho filters are cleared from sessionStorage via the useEffect when state becomes null
     setCurrentPage(1);
-  }, []);
+  }, [entityTypeForFilters]);
 
   const handleClearAllFilters = () => {
     resetFilters();
@@ -453,20 +511,7 @@ export default function CompletedCalls() {
   };
 
   // Count active Zoho filters
-  const activeZohoFiltersCount = zohoFilters && zohoFilters.fieldFilters
-    ? zohoFilters.fieldFilters.filter((f: FieldFilter) => {
-      if (f.type === 'multiselect') {
-        return Array.isArray(f.value) && f.value.length > 0;
-      }
-      if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) {
-        return f.value.from || f.value.to;
-      }
-      if (f.type === 'number') {
-        return typeof f.value === 'number' && f.value > 0;
-      }
-      return f.value;
-    }).length
-    : 0;
+  const activeZohoFiltersCount = zohoFilters ? countActiveZohoFilters(zohoFilters) : 0;
 
   // Get detailed active filter information for display
   type FilterKind = 'search' | 'call_type' | 'agent' | 'lead' | 'zoho'
@@ -659,7 +704,7 @@ export default function CompletedCalls() {
   }
 
   return (
-    <div className="flex h-screen overflow-hidden">
+    <div className="flex w-full h-full min-h-0 overflow-hidden">
       {/* Zoho-Style Filter Sidebar */}
       {showZohoFilters && (
         <div
@@ -680,8 +725,8 @@ export default function CompletedCalls() {
           />
         </div>
       )}
-      <div className="flex-1 overflow-y-auto bg-gray-50/50 p-6 transition-all duration-300">
-        <div className="max-w-[1600px] mx-auto space-y-6">
+      <div className="flex-1 overflow-y-auto bg-neutral-50 px-8 py-8 transition-all duration-300">
+        <div className="mx-auto w-full max-w-7xl space-y-6">
           {error && (
             <div className="bg-error/10 border border-error/20 rounded-lg p-4 mb-6">
               <div className="flex items-center">
@@ -690,6 +735,66 @@ export default function CompletedCalls() {
               </div>
             </div>
           )}
+
+          {/* Header */}
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+            <div className="flex items-center">
+              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                <i className="fas fa-phone text-white text-xl"></i>
+              </div>
+              <div>
+                <h1 className="text-4xl font-bold text-neutral-800 mb-2">Completed Calls</h1>
+                <p className="text-neutral-600 text-lg">View and manage all completed calls</p>
+              </div>
+            </div>
+
+            <div className="flex items-center space-x-3">
+              <div className="relative">
+                <input
+                  type="text"
+                  placeholder="Search by phone..."
+                  value={searchInput}
+                  onChange={(e) => setSearchInput(e.target.value)}
+                  className="pl-10 pr-4 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent w-full md:w-64 transition-all duration-200"
+                />
+                <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+              </div>
+
+              <div className="relative group">
+                <button
+                  data-filter-toggle="true"
+                  disabled={activeZohoFiltersCount > 0}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setShowZohoFilters(!showZohoFilters);
+                  }}
+                  className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${activeZohoFiltersCount > 0
+                    ? 'bg-neutral-100 text-neutral-400 border-2 border-neutral-200 cursor-not-allowed opacity-70'
+                    : showZohoFilters
+                      ? 'bg-primary text-white border-2 border-primary shadow-md'
+                      : 'bg-white text-primary border-2 border-primary hover:bg-primary-50'
+                    } relative`}
+                >
+                  <i className={`fas fa-filter mr-2 ${activeZohoFiltersCount > 0 ? 'text-neutral-400' : showZohoFilters ? 'text-white' : 'text-primary'}`} data-filter-toggle="true"></i>
+                  <span data-filter-toggle="true">
+                    {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
+                  </span>
+                  {activeZohoFiltersCount > 0 && (
+                    <span
+                      data-filter-toggle="true"
+                      className="ml-2 text-xs px-2 py-1 rounded-full font-bold bg-neutral-300 text-neutral-600">
+                      {activeZohoFiltersCount}
+                    </span>
+                  )}
+                </button>
+                {activeZohoFiltersCount > 0 && (
+                  <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 px-2 py-1 bg-gray-800 text-white text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-50 pointer-events-none">
+                    Remove the filter
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
 
           {/* Results Summary */}
           {(activeZohoFiltersCount > 0 || filters.searchTerm || filters.callType !== 'all' || filters.agentId || filters.leadId) && (
@@ -823,140 +928,114 @@ export default function CompletedCalls() {
               </nav>
             </div>
           </div>
-        </div>
 
-        {/* Stats Card */}
-        <div className="grid grid-cols-1 md:grid-cols-1 lg:grid-cols-1 gap-6 mb-8">
-          <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-            <div className="flex items-center">
-              <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center mr-4">
-                <i className="fas fa-check-circle text-xl text-success"></i>
-              </div>
-              <div>
-                <p className="text-sm font-medium text-neutral-600">
-                  {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'tata_tele' ? 'Tata Tele' : 'CallerDesk'} Completed Calls (All Time)
-                </p>
-                <p className="text-2xl font-bold text-neutral-900">
-                  {activePlatformTab === 'all' ? platformStats.all : activePlatformTab === 'tata_tele' ? platformStats.tata_tele : platformStats.callerdesk}
-                </p>
+          {/* Stats Card */}
+          <div className="grid grid-cols-1 md:grid-cols-1 lg:grid-cols-1 gap-6 mb-8">
+            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
+              <div className="flex items-center">
+                <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center mr-4">
+                  <i className="fas fa-check-circle text-xl text-success"></i>
+                </div>
+                <div>
+                  <p className="text-sm font-medium text-neutral-600">
+                    {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'tata_tele' ? 'Tata Tele' : 'CallerDesk'} Completed Calls (All Time)
+                  </p>
+                  <p className="text-2xl font-bold text-neutral-900">
+                    {activePlatformTab === 'all' ? platformStats.all : activePlatformTab === 'tata_tele' ? platformStats.tata_tele : platformStats.callerdesk}
+                  </p>
+                </div>
               </div>
             </div>
           </div>
-        </div>
 
-        <div className="grid grid-cols-1 gap-8">
-          {/* Calls List */}
-          <div>
-            <div className="bg-background-secondary rounded-lg shadow-lg border">
-              <div className="px-6 py-4 border-b border-neutral-200">
-                <div className="flex justify-between items-center">
-                  <div>
-                    <h2 className="text-lg font-semibold text-neutral-900">Completed Calls</h2>
-                    <p className="text-sm text-neutral-500 mt-1">
-                      View {startIndex}-{endIndex} of total {totalCallsCount} calls
-                    </p>
-                  </div>
-                  <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
-                    <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
-                      <i className="fas fa-list-ul text-primary"></i>
-                      Show:
-                    </label>
-                    <select
-                      value={callLimit}
-                      onChange={(e) => {
-                        const nextValue = Number(e.target.value)
-                        setCallLimit(nextValue);
-                        const nextSearchParams = withCallsPerPageInSearchParams(searchParams, nextValue)
-                        if (nextSearchParams.toString() !== searchParams.toString()) {
-                          setSearchParams(nextSearchParams, { replace: true })
-                        }
-                        setCurrentPage(1); // Reset to first page when limit changes
-                      }}
-                      className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
-                    >
-                      <option value={10}>10 calls</option>
-                      <option value={20}>20 calls</option>
-                      <option value={50}>50 calls</option>
-                      <option value={100}>100 calls</option>
-                    </select>
+          <div className="grid grid-cols-1 gap-8">
+            {/* Calls List */}
+            <div>
+              <div className="bg-background-secondary rounded-lg shadow-lg border">
+                <div className="px-6 py-4 border-b border-neutral-200">
+                  <div className="flex justify-between items-center">
+                    <div>
+                      <h2 className="text-lg font-semibold text-neutral-900">Completed Calls</h2>
+                      <p className="text-sm text-neutral-500 mt-1">
+                        View {startIndex}-{endIndex} of total {totalCallsCount} calls
+                      </p>
+                    </div>
+                    <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
+                      <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
+                        <i className="fas fa-list-ul text-primary"></i>
+                        Show:
+                      </label>
+                      <select
+                        value={callLimit}
+                        onChange={(e) => {
+                          const nextValue = Number(e.target.value)
+                          setCallLimit(nextValue);
+                          const nextSearchParams = withCallsPerPageInSearchParams(searchParams, nextValue)
+                          if (nextSearchParams.toString() !== searchParams.toString()) {
+                            setSearchParams(nextSearchParams, { replace: true })
+                          }
+                          setCurrentPage(1); // Reset to first page when limit changes
+                        }}
+                        className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
+                      >
+                        <option value={10}>10 calls</option>
+                        <option value={20}>20 calls</option>
+                        <option value={50}>50 calls</option>
+                        <option value={100}>100 calls</option>
+                      </select>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              {callLogs.length === 0 ? (
-                <div className="p-8 text-center">
-                  <div className="w-16 h-16 bg-neutral-200 rounded-full flex items-center justify-center mx-auto mb-4">
-                    <i className="fas fa-check-circle text-2xl text-neutral-400"></i>
+                {callLogs.length === 0 ? (
+                  <div className="p-8 text-center">
+                    <div className="w-16 h-16 bg-neutral-200 rounded-full flex items-center justify-center mx-auto mb-4">
+                      <i className="fas fa-check-circle text-2xl text-neutral-400"></i>
+                    </div>
+                    <h3 className="text-lg font-medium text-neutral-900 mb-2">No Completed Calls</h3>
+                    <p className="text-neutral-600">You haven't completed any calls yet.</p>
                   </div>
-                  <h3 className="text-lg font-medium text-neutral-900 mb-2">No Completed Calls</h3>
-                  <p className="text-neutral-600">You haven't completed any calls yet.</p>
-                </div>
-              ) : (
-                <div className="overflow-x-auto">
-                  <table className="min-w-full divide-y divide-neutral-200">
-                    <thead className="bg-neutral-50">
-                      <tr>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                          Call Details
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                          Date & Time
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                          Direction
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                          Duration
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                          Agent
-                        </th>
-                        <th className="px-6 py-3 text-left text-xs font-medium text-neutral-500 uppercase tracking-wider">
-                          Actions
-                        </th>
-                      </tr>
-                    </thead>
-                    <tbody className="bg-white divide-y divide-neutral-200">
-                      {callLogs.map((call) => (
-                        <tr key={call.id} className="hover:bg-neutral-50">
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="flex items-center">
-                              <div className="w-10 h-10 bg-success rounded-full flex items-center justify-center mr-3">
-                                <i className="fas fa-phone text-white text-sm"></i>
-                              </div>
-                              <div>
-                                <div className="text-sm font-medium text-neutral-900">
-                                  {call.caller_number}
-                                </div>
-                                <div className="text-sm text-neutral-500">
-                                  {call.call_type === 'inbound' ? 'Incoming' : 'Outgoing'}
-                                </div>
-                              </div>
-                            </div>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <div className="text-sm text-neutral-900">
-                              {call.call_start_time ? formatCallTime(call.call_start_time).time : 'N/A'}
-                            </div>
-                            <div className="text-sm text-neutral-500">
-                              {call.call_start_time ? formatDate(call.call_start_time) : ''}
-                            </div>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-info/10 text-info">
-                              {call.call_type === 'inbound' ? 'Inbound' : 'Outbound'}
-                            </span>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap">
-                            <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-success/10 text-success">
-                              {formatDuration(call.call_duration)}
-                            </span>
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm text-neutral-900">
-                            {call.tata_agent_name || 'Unassigned'}
-                          </td>
-                          <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
-                            <button
+                ) : (
+                  <div className="overflow-x-auto">
+                    <table className="min-w-full divide-y divide-neutral-200">
+                      <thead className="bg-neutral-50">
+                        <tr>
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
+                            Call Details
+                          </th>
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
+                            Date
+                          </th>
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
+                            Time
+                          </th>
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
+                            Direction
+                          </th>
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
+                            Status
+                          </th>
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
+                            Duration
+                          </th>
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
+                            Agent
+                          </th>
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
+                            Recording
+                          </th>
+                          <th className="px-6 py-4 text-left text-[10px] font-bold text-neutral-500 uppercase tracking-widest border-b border-neutral-200">
+                            Actions
+                          </th>
+                        </tr>
+                      </thead>
+                      <tbody className="bg-white divide-y divide-neutral-200">
+                        {callLogs.map((call) => {
+                          const callTime = formatCallTime(call.created_at || '');
+                          return (
+                            <tr
+                              key={call.id}
+                              className="hover:bg-neutral-50 cursor-pointer"
                               onClick={() => {
                                 if (user?.role === 'agent') {
                                   navigate(`/agent/calls/${call.id}`);
@@ -966,66 +1045,153 @@ export default function CompletedCalls() {
                                   navigate(`/calls/${call.id}`);
                                 }
                               }}
-                              className="text-primary hover:text-primary-dark"
                             >
-                              <i className="fas fa-eye mr-1"></i>
-                              View
-                            </button>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
-                </div>
-              )}
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <div className="flex items-center">
+                                  <i className="fas fa-phone text-primary-500 mr-4 text-base"></i>
+                                  <div>
+                                    <div className="text-sm font-bold text-neutral-900 leading-tight">
+                                      {call.caller_number}
+                                    </div>
+                                    <div className="text-xs text-neutral-400 mt-0.5 font-medium">
+                                      — {call.called_number}
+                                    </div>
+                                  </div>
+                                </div>
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <div className="text-sm font-medium text-neutral-700">{callTime.date}</div>
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <div className="text-sm font-bold text-neutral-800">{callTime.time}</div>
+                                <div className="text-[11px] text-neutral-400 font-medium">{callTime.relative}</div>
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <span className="text-sm font-semibold text-info-600">
+                                  {call.call_type === 'inbound' ? 'Inbound' : 'Outbound'}
+                                </span>
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <div className="flex items-center">
+                                  <div className={`w-2 h-2 rounded-full mr-2 ${call.call_status === 'completed' || call.call_status === 'answered'
+                                    ? 'bg-success'
+                                    : call.call_status === 'missed'
+                                      ? 'bg-error'
+                                      : 'bg-warning'
+                                    }`} />
+                                  <span className={`text-sm font-medium ${call.call_status === 'completed' || call.call_status === 'answered'
+                                    ? 'text-success-700'
+                                    : call.call_status === 'missed'
+                                      ? 'text-error-700'
+                                      : 'text-warning-700'
+                                    }`}>
+                                    {(call.call_status || '').toLowerCase()}
+                                  </span>
+                                </div>
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                <span className="text-sm font-bold text-[#15803d]">
+                                  {formatDuration(call.call_duration || 0)}
+                                </span>
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-neutral-900">
+                                {call.tata_agent_name || call.users?.name || 'Unassigned'}
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap">
+                                {call.recording_url ? (
+                                  <button
+                                    disabled={!call.call_duration || call.call_duration === 0}
+                                    onClick={(e) => handlePlayAudio(e, call.id, call.recording_url!)}
+                                    className={`transition-all duration-200 focus:outline-none ${(!call.call_duration || call.call_duration === 0)
+                                      ? 'text-neutral-300 cursor-not-allowed'
+                                      : playingAudioId === call.id
+                                        ? 'text-primary scale-110'
+                                        : 'text-[#22c55e] hover:scale-110'
+                                      }`}
+                                    title={(!call.call_duration || call.call_duration === 0) ? "No recording for 0s call" : playingAudioId === call.id ? "Pause" : "Play"}
+                                  >
+                                    <i className={`fas ${playingAudioId === call.id ? 'fa-pause-circle' : 'fa-play-circle'} text-xl`}></i>
+                                  </button>
+                                ) : (
+                                  <span className="text-neutral-300" title="No recording available">
+                                    <i className="fas fa-volume-mute text-lg"></i>
+                                  </span>
+                                )}
+                              </td>
+                              <td className="px-6 py-4 whitespace-nowrap text-sm font-medium">
+                                <button
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                    if (user?.role === 'agent') {
+                                      navigate(`/agent/calls/${call.id}`);
+                                    } else if (user?.role === 'manager') {
+                                      navigate(`/manager/calls/${call.id}`);
+                                    } else {
+                                      navigate(`/calls/${call.id}`);
+                                    }
+                                  }}
+                                  className="text-primary-600 hover:text-primary-800 transition-colors duration-200 flex items-center font-bold text-xs"
+                                >
+                                  <i className="fas fa-eye mr-1.5 text-primary-500"></i>
+                                  View
+                                </button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
 
-              {/* Pagination Controls */}
-              {totalCallsCount > 0 && (
-                <div className="px-6 py-4 border-t border-neutral-200 bg-white rounded-b-lg">
-                  <div className="flex items-center justify-between">
-                    {/* Left side: First and Previous buttons */}
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={goToFirstPage}
-                        disabled={currentPage === 1}
-                        className="px-3 py-1 text-sm border border-neutral-300 rounded bg-neutral-100 text-neutral-900 hover:bg-neutral-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
-                      >
-                        <i className="fas fa-angle-double-left"></i> First
-                      </button>
-                      <button
-                        onClick={goToPreviousPage}
-                        disabled={currentPage === 1}
-                        className="px-3 py-1 text-sm border border-neutral-300 rounded bg-neutral-100 text-neutral-900 hover:bg-neutral-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
-                      >
-                        <i className="fas fa-angle-left"></i> Previous
-                      </button>
-                    </div>
+                {/* Pagination Controls */}
+                {totalCallsCount > 0 && (
+                  <div className="px-6 py-4 border-t border-neutral-200 bg-white rounded-b-lg">
+                    <div className="flex items-center justify-between">
+                      {/* Left side: First and Previous buttons */}
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={goToFirstPage}
+                          disabled={currentPage === 1}
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-neutral-100 text-neutral-900 hover:bg-neutral-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                        >
+                          <i className="fas fa-angle-double-left"></i> First
+                        </button>
+                        <button
+                          onClick={goToPreviousPage}
+                          disabled={currentPage === 1}
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-neutral-100 text-neutral-900 hover:bg-neutral-200 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                        >
+                          <i className="fas fa-angle-left"></i> Previous
+                        </button>
+                      </div>
 
-                    {/* Center: Page indicator */}
-                    <span className="px-4 py-1 text-sm text-neutral-900">
-                      Page {currentPage} of {totalPages}
-                    </span>
+                      {/* Center: Page indicator */}
+                      <span className="px-4 py-1 text-sm text-neutral-900">
+                        Page {currentPage} of {totalPages}
+                      </span>
 
-                    {/* Right side: Next and Last buttons */}
-                    <div className="flex items-center gap-2">
-                      <button
-                        onClick={goToNextPage}
-                        disabled={currentPage === totalPages}
-                        className="px-3 py-1 text-sm border border-neutral-300 rounded bg-white text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
-                      >
-                        Next <i className="fas fa-angle-right"></i>
-                      </button>
-                      <button
-                        onClick={goToLastPage}
-                        disabled={currentPage === totalPages}
-                        className="px-3 py-1 text-sm border border-neutral-300 rounded bg-white text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
-                      >
-                        Last <i className="fas fa-angle-double-right"></i>
-                      </button>
+                      {/* Right side: Next and Last buttons */}
+                      <div className="flex items-center gap-2">
+                        <button
+                          onClick={goToNextPage}
+                          disabled={currentPage === totalPages}
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-white text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                        >
+                          Next <i className="fas fa-angle-right"></i>
+                        </button>
+                        <button
+                          onClick={goToLastPage}
+                          disabled={currentPage === totalPages}
+                          className="px-3 py-1 text-sm border border-neutral-300 rounded bg-white text-neutral-900 hover:bg-neutral-50 disabled:opacity-50 disabled:cursor-not-allowed transition-colors duration-200"
+                        >
+                          Last <i className="fas fa-angle-double-right"></i>
+                        </button>
+                      </div>
                     </div>
                   </div>
-                </div>
-              )}
+                )}
+              </div>
             </div>
           </div>
         </div>
