@@ -1,8 +1,8 @@
 import { supabase } from '../../supabase/lib/supabase';
-import type { 
-  Feedback, 
-  CreateFeedbackDTO, 
-  CreateMessageDTO, 
+import type {
+  Feedback,
+  CreateFeedbackDTO,
+  CreateMessageDTO,
   FeedbackMessage,
   FeedbackStatus
 } from '../types/feedback';
@@ -11,18 +11,24 @@ import type { CrmUserProfile } from '../types/user';
 export class FeedbackService {
   private baseUrl: string;
 
-  constructor(private user: CrmUserProfile) {
+  constructor(private user: CrmUserProfile, private organizationId?: string | null) {
     this.baseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:3002';
   }
 
   private async getHeaders() {
     const { data: { session } } = await supabase.auth.getSession();
-    return {
+    const headers: Record<string, string> = {
       'Content-Type': 'application/json',
       'Authorization': `Bearer ${session?.access_token || ''}`,
       'x-user-id': this.user.id,
       'x-user-role': this.user.role
     };
+
+    if (this.organizationId) {
+      headers['x-organization-id'] = this.organizationId;
+    }
+
+    return headers;
   }
 
   /**

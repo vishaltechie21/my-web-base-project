@@ -1,6 +1,7 @@
 import React, { useState, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
+import { useHRMSOrganization } from '../../hooks/useHRMSOrganization';
 import { FeedbackService } from '../../services/feedbackService';
 import { DocumentService } from '../../services/documentService';
 import type { CreateFeedbackDTO, FeedbackAttachment } from '../../types/feedback';
@@ -8,6 +9,7 @@ import type { CreateFeedbackDTO, FeedbackAttachment } from '../../types/feedback
 export default function CreateFeedback() {
   const navigate = useNavigate();
   const { data: user } = useProfile();
+  const { organizationId } = useHRMSOrganization();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -94,7 +96,7 @@ export default function CreateFeedback() {
       }
 
       setUploadStatus('Submitting feedback...');
-      const service = new FeedbackService(user);
+      const service = new FeedbackService(user, organizationId);
 
       // Update form data with attachments
       const finalData = {
@@ -113,32 +115,34 @@ export default function CreateFeedback() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50/50 py-8 px-4 sm:px-6 lg:px-8">
-      <div className="max-w-4xl mx-auto">
+    <div className="min-h-screen bg-background py-8 px-4 sm:px-6 lg:px-8">
+      <div className="mx-auto w-full max-w-7xl">
         {/* Navigation & Header */}
         <div className="mb-8">
           <button
             onClick={() => navigate('/feedback')}
-            className="group flex items-center text-sm font-medium text-gray-500 hover:text-primary transition-colors mb-6"
+            className="group flex items-center text-sm font-medium text-neutral-500 hover:text-primary transition-colors mb-6"
           >
-            <div className="w-8 h-8 rounded-full bg-white border border-gray-200 flex items-center justify-center mr-3 group-hover:border-primary/50 group-hover:shadow-sm transition-all">
+            <div className="w-8 h-8 rounded-full bg-white border border-neutral-200 flex items-center justify-center mr-3 group-hover:border-primary/50 group-hover:shadow-sm transition-all text-neutral-600">
               <i className="fas fa-arrow-left text-xs group-hover:-translate-x-0.5 transition-transform"></i>
             </div>
             Back to Feedback List
           </button>
 
-          <div className="flex items-center gap-4">
-            <div className="w-14 h-14 bg-gradient-to-br from-primary to-primary-dark rounded-2xl shadow-lg flex items-center justify-center text-white transform -rotate-3">
-              <i className="fas fa-pen-nib text-2xl"></i>
+          <div className="flex items-center">
+            <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg text-white">
+              <i className="fas fa-pen-nib text-xl"></i>
             </div>
             <div>
-              <h1 className="text-3xl font-bold text-gray-900 tracking-tight">Submit Feedback</h1>
-              <p className="text-gray-500 mt-1">Share your thoughts, report issues, or send suggestions to the team.</p>
+              <h1 className="text-4xl font-bold text-neutral-800 mb-2">Submit Feedback</h1>
+              <p className="text-neutral-600 text-lg">
+                Share your thoughts, report issues, or send suggestions to the team.
+              </p>
             </div>
           </div>
         </div>
 
-        <div className="bg-white rounded-2xl shadow-xl shadow-gray-100/50 border border-gray-100 overflow-hidden">
+        <div className="bg-background-secondary rounded-lg shadow-lg border border-neutral-200 overflow-hidden">
           {/* Progress/Status Bar - Visual Polish */}
           <div className="h-1 w-full bg-gray-50">
             <div className={`h-full bg-primary transition-all duration-500 ease-out ${loading ? 'w-full animate-pulse' : 'w-0'}`}></div>

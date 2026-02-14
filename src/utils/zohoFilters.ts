@@ -5,6 +5,81 @@ type GenericRow = Record<string, unknown>
 const asRecord = (value: unknown): GenericRow =>
   typeof value === 'object' && value !== null ? (value as GenericRow) : {}
 
+/**
+ * Safely retrieves an item from sessionStorage with SSR protection and error handling.
+ * @param key The sessionStorage key
+ * @param defaultValue The default value if not found or error
+ * @returns The stored string or default value
+ */
+export const getSafeSessionItem = (key: string, defaultValue: string = ''): string => {
+  if (typeof window === 'undefined' || typeof sessionStorage === 'undefined') {
+    return defaultValue
+  }
+  try {
+    const item = sessionStorage.getItem(key)
+    return item === null ? defaultValue : item
+  } catch (error) {
+    console.warn(`Error reading from sessionStorage for key "${key}":`, error)
+    return defaultValue
+  }
+}
+
+/**
+ * Safely parses ZohoFilterData from sessionStorage.
+ * Validates the structure to avoid runtime crashes.
+ * @param key The sessionStorage key
+ * @returns ZohoFilterData or null if not found/invalid
+ */
+export const getSafeZohoFilters = (key: string): ZohoFilterData | null => {
+  if (typeof window === 'undefined' || typeof sessionStorage === 'undefined') {
+    return null
+  }
+
+  try {
+    const raw = sessionStorage.getItem(key)
+    if (!raw) return null
+
+    const parsed = JSON.parse(raw) as unknown
+
+    // Basic structural validation
+    if (
+      typeof parsed === 'object' &&
+      parsed !== null &&
+      'fieldFilters' in parsed &&
+      Array.isArray((parsed as ZohoFilterData).fieldFilters)
+    ) {
+      return parsed as ZohoFilterData
+    }
+
+    console.warn(`Invalid filter structure found in sessionStorage for key "${key}", resetting filters.`)
+    return null
+  } catch (error) {
+    console.error(`Failed to parse filters from sessionStorage for key "${key}":`, error)
+    return null
+  }
+}
+
+/**
+ * Safely saves ZohoFilterData to sessionStorage.
+ * @param key The sessionStorage key
+ * @param filters The filters to save
+ */
+export const setSafeZohoFilters = (key: string, filters: ZohoFilterData | null): void => {
+  if (typeof window === 'undefined' || typeof sessionStorage === 'undefined') {
+    return
+  }
+
+  try {
+    if (filters) {
+      sessionStorage.setItem(key, JSON.stringify(filters))
+    } else {
+      sessionStorage.removeItem(key)
+    }
+  } catch (error) {
+    console.error(`Failed to save filters to sessionStorage for key "${key}":`, error)
+  }
+}
+
 const matchesSingleFilter = (row: GenericRow, filter: FieldFilter): boolean => {
   const fieldValue = row[filter.field]
 

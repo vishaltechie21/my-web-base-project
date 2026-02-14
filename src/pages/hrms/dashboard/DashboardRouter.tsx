@@ -1,8 +1,6 @@
 import { useProfile } from '../../../hooks/useProfile'
 import OrganizationDashboard from './OrganizationDashboard'
 import HrDashboard from './HrDashboard'
-import ManagerDashboard from './ManagerDashboard'
-import AgentDashboard from './AgentDashboard'
 import OtherDashboard from './OtherDashboard'
 
 export default function DashboardRouter() {
@@ -26,15 +24,15 @@ export default function DashboardRouter() {
     case 'hr':
       return <HrDashboard />
     case 'manager':
-      return <ManagerDashboard />
+      // Managers now use the unified employee dashboard (with team stats)
+      return <OtherDashboard profile={profile} />
     case 'agent':
-      return <AgentDashboard />
+      // Agents now use the unified employee dashboard
+      return <OtherDashboard profile={profile} />
     case 'other':
-      // "Other" role users see a custom HRMS dashboard
+      // Trainers and other roles use the unified employee dashboard
       return <OtherDashboard profile={profile} />
     default:
       return <OrganizationDashboard />
   }
 }
-
-

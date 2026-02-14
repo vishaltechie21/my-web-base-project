@@ -471,41 +471,18 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     }
   }, [entityType, organizationId, userRole, userId, normalizedEntityType])
 
-  // Fetch agents for calls page - only agents who have calls in call_logs table
+  // Fetch agents for calls page - optimized by fetching from users table
   useEffect(() => {
     if (normalizedEntityType === 'calls' && organizationId) {
       const fetchCallsAgents = async () => {
         try {
-          // Get unique agent IDs from call_logs - agents from call management table only
-          // These are the actual agents who have made/received calls
-          const { data: callLogsData, error: callLogsError } = await supabase
-            .from('call_logs')
-            .select('agent_id')
-            .eq('organization_id', organizationId)
-            .not('agent_id', 'is', null)
-
-          if (callLogsError) {
-            console.error('Error fetching agent IDs from calls:', callLogsError)
-            return
-          }
-
-          // Extract unique agent IDs
-          const uniqueAgentIds = Array.from(
-            new Set((callLogsData || []).map((call: { agent_id: string | null }) => call.agent_id).filter(Boolean))
-          ) as string[]
-
-          if (uniqueAgentIds.length === 0) {
-            setAgents([])
-            return
-          }
-
-          // Fetch agent details for agents who have calls
+          // Fetch all agents for this organization instead of scanning huge call_logs table
           const { data, error } = await supabase
             .from('users')
             .select('id, name')
-            .in('id', uniqueAgentIds)
+            .eq('organization_id', organizationId)
             .eq('role', 'agent')
-            .order('name')
+            .order('name');
 
           if (!error && data) {
             const callsAgents = data.map(agent => ({
@@ -516,7 +493,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
             }))
             setAgents(callsAgents)
           } else if (error) {
-            console.error('FilterSlidebar: Error fetching agents:', error)
+            console.error('FilterSlidebar: Error fetching agents from users:', error)
           }
         } catch (error) {
           console.error('Error fetching calls agents:', error)
@@ -1902,7 +1879,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
 
   const [fieldFilters, setFieldFilters] = useState<FieldFilter[]>(getFieldFilters())
 
-  // Load saved filters on mount
+  // Load saved filters on mount and when dependencies change
   useEffect(() => {
     const savedFilters = localStorage.getItem(filterStorageKey)
     if (savedFilters) {
@@ -1912,12 +1889,15 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           const newFilters = getFieldFilters()
           const mergedFilters = mergeSavedFilters(newFilters)
           setFieldFilters(mergedFilters)
+
+          // Apply filters to parent component to ensure persistence
+          onApplyFilters({ fieldFilters: mergedFilters })
         }
       } catch (error) {
         console.error('Failed to load saved filters:', error)
       }
     }
-  }, [filterStorageKey, getFieldFilters, mergeSavedFilters])
+  }, [filterStorageKey, getFieldFilters, mergeSavedFilters, onApplyFilters])
 
   // Update fieldFilters when organizations are loaded for admin
   useEffect(() => {
@@ -2323,13 +2303,17 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
     const handleClickOutside = (event: MouseEvent) => {
       const target = event.target as HTMLElement
 
-      // Check if click is on the filter toggle button or its children
-      let element = target
+      // Check if click is on any element with data-filter-toggle or data-sidebar-toggle
+      let element: HTMLElement | null = target
       while (element) {
-        if (element.dataset?.filterToggle === 'true') {
-          return // Don't close if clicking the filter toggle button
+        if (
+          element.getAttribute?.('data-filter-toggle') === 'true' ||
+          element.getAttribute?.('data-sidebar-toggle') === 'true' ||
+          element.dataset?.filterToggle === 'true'
+        ) {
+          return // Don't close if clicking a toggle button
         }
-        element = element.parentElement as HTMLElement
+        element = element.parentElement
       }
 
       // Check if click is inside the sidebar component
