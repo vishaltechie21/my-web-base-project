@@ -208,7 +208,7 @@ export class DashboardService {
         .eq('is_deal', true),
       supabase.from('users').select('id', { count: 'exact', head: true }).eq('role', 'organization'),
       supabase.from('users').select('id', { count: 'exact', head: true }).eq('role', 'manager'),
-      supabase.from('users').select('id', { count: 'exact', head: true }).eq('role', 'agent')
+      supabase.from('users').select('id', { count: 'exact', head: true }).in('role', ['agent', 'independent_agent', 'channel_partner'])
     ])
 
     const totalLeads = totalLeadsResult.count || 0
@@ -243,7 +243,7 @@ export class DashboardService {
         .lte('created_at', lastMonthEndISO),
       supabase.from('users')
         .select('id', { count: 'exact', head: true })
-        .eq('role', 'agent')
+        .in('role', ['agent', 'independent_agent', 'channel_partner'])
         .gte('created_at', lastMonthStartISO)
         .lte('created_at', lastMonthEndISO)
     ])
@@ -294,7 +294,7 @@ export class DashboardService {
           .from('users')
           .select('id')
           .eq('parent_id', this.user.id)
-          .eq('role', 'agent')
+          .in('role', ['agent', 'independent_agent', 'channel_partner'])
 
         const agentIds = managerAgents?.map(agent => agent.id) || []
         if (agentIds.length > 0) {
@@ -305,6 +305,8 @@ export class DashboardService {
         break
       }
       case 'agent':
+      case 'independent_agent':
+      case 'channel_partner':
         countQuery = countQuery.eq('assigned_to', this.user.id)
         break
     }
@@ -374,7 +376,7 @@ export class DashboardService {
           .from('users')
           .select('id')
           .eq('parent_id', this.user.id)
-          .eq('role', 'agent')
+          .in('role', ['agent', 'independent_agent', 'channel_partner'])
 
         const agentIds = managerAgents?.map(agent => agent.id) || []
         if (agentIds.length > 0) {
@@ -385,6 +387,8 @@ export class DashboardService {
         break
       }
       case 'agent':
+      case 'independent_agent':
+      case 'channel_partner':
         dealCountQuery = dealCountQuery.eq('assigned_to', this.user.id)
         break
     }
@@ -410,7 +414,7 @@ export class DashboardService {
           .from('users')
           .select('id')
           .eq('parent_id', this.user.id)
-          .eq('role', 'agent')
+          .in('role', ['agent', 'independent_agent', 'channel_partner'])
 
         const agentIds = managerAgents?.map(agent => agent.id) || []
         if (agentIds.length > 0) {
@@ -506,7 +510,7 @@ export class DashboardService {
       .from('users')
       .select('id')
       .eq('parent_id', this.user?.id)
-      .eq('role', 'agent')
+      .in('role', ['agent', 'independent_agent', 'channel_partner'])
 
     if (teamError) {
       console.error('Error fetching team members:', teamError)

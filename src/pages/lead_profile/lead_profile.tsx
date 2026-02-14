@@ -1874,16 +1874,16 @@ export default function LeadProfile() {
                 if (profile.role === 'organization') {
                     // Organization can see all agents in their org (managers are excluded)
                     query = query
-                        .eq('role', 'agent')
+                        .in('role', ['agent', 'independent_agent', 'channel_partner'])
                         .eq('organization_id', profile.id)
                 } else if (profile.role === 'manager') {
                     // Manager can only see their own agents
                     query = query
-                        .eq('role', 'agent')
+                        .in('role', ['agent', 'independent_agent', 'channel_partner'])
                         .eq('parent_id', profile.id)
                 } else if (profile.role === 'administrator') {
                     query = query
-                        .eq('role', 'agent')
+                        .in('role', ['agent', 'independent_agent', 'channel_partner'])
 
                     if (lead?.organization_id) {
                         query = query.eq('organization_id', lead.organization_id)
