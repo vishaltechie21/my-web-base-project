@@ -83,7 +83,6 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
   useEffect(() => {
     if (!user?.id) return;
 
-    console.log('🔔 Setting up realtime notifications for user:', user.id);
 
     const channel = supabase
       .channel(`user-notifications-${user.id}`)
@@ -97,7 +96,6 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
         },
         async (payload) => {
           const newNotification = payload.new as Notification;
-          console.log('🔔 New notification received via realtime:', newNotification);
 
           // Update local state
           setNotifications(prev => [newNotification, ...prev]);
@@ -131,11 +129,9 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
         }
       )
       .subscribe((status) => {
-        console.log(`🔔 Notification channel status for ${user.id}:`, status);
       });
 
     return () => {
-      console.log('🔕 Cleaning up realtime notifications for user:', user.id);
       supabase.removeChannel(channel);
     };
   }, [user?.id, attemptNavigation, handleNotificationClick]);
@@ -190,11 +186,6 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
 
   const formatTimeAgo = (dateString: string) => {
     try {
-      console.log('🔍 DEBUG formatTimeAgo:', {
-        input: dateString,
-        currentTime: new Date().toISOString(),
-        localTime: new Date().toString()
-      });
 
       // Ensure the timestamp is treated as UTC
       // Supabase might return timestamps without 'Z' suffix
@@ -203,21 +194,14 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
         utcString = utcString + 'Z';
       }
 
-      console.log('🔍 DEBUG UTC string:', utcString);
 
       // Parse the date string as ISO format (UTC)
       const date = parseISO(utcString);
 
-      console.log('🔍 DEBUG parsed date:', {
-        parsed: date.toString(),
-        parsedISO: date.toISOString(),
-        timezoneOffset: date.getTimezoneOffset()
-      });
 
       // Get the time difference in a human-readable format
       const timeAgo = formatDistanceToNow(date, { addSuffix: true });
 
-      console.log('🔍 DEBUG timeAgo result:', timeAgo);
 
       // Customize the output to match the existing format
       if (timeAgo.includes('less than a minute')) {

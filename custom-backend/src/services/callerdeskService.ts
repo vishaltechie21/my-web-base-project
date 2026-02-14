@@ -474,7 +474,7 @@ export class CallerDeskService {
           .select('call_status, call_end_time, created_at')
           .eq('smartflo_call_id', agentData.current_call_id)
           .eq('calling_platform', 'callerdesk')
-          .single();
+          .maybeSingle();
 
         const isStale = !callLog ||
           (callLog.call_status && ['completed', 'failed', 'busy', 'no_answer', 'missed'].includes(callLog.call_status)) ||
@@ -490,12 +490,8 @@ export class CallerDeskService {
             .eq('id', agentData.id);
           agentData.current_call_id = null;
         } else {
-          return {
-            success: false,
-            callId: '',
-            message: `Agent is currently on another call. Please wait for the call to end or assign a different agent.`,
-            error: 'AGENT_BUSY'
-          };
+          // If not stale, we still allow the call because the agent might be trying to bypass a stuck state
+          console.log(`⚠️ [CallerDeskService] Agent ${agentData.id} already has an active call record (${agentData.current_call_id}), but allowing new call initiation.`);
         }
       }
 
