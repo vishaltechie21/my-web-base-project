@@ -97,7 +97,7 @@ export const FILTER_FIELDS: Record<string, FilterField> = {
     key: 'status',
     label: 'Status',
     type: 'select',
-    options: ['Not Contacted', 'Attempted to Contact', 'Contacted', 'Qualified', 'Unqualified', 'Junk Lead', 'Lost Lead'],
+    options: ['Not Contacted', 'Attempted to Contact', 'Contacted', 'Qualified', 'Unqualified', 'Junk Lead', 'Lost Lead', 'Dealer', 'Associate Disposition'],
     roles: ['administrator', 'organization', 'manager', 'agent']
   },
   priority: {
@@ -283,23 +283,23 @@ export const FILTER_PRESETS: Record<string, FilterPreset> = {
 }
 
 export function getAvailableFields(userRole: string): FilterField[] {
-  return Object.values(FILTER_FIELDS).filter(field => 
+  return Object.values(FILTER_FIELDS).filter(field =>
     !field.roles || field.roles.includes(userRole)
   )
 }
 
 export function getAvailableOperators(fieldType: string, userRole: string): string[] {
   const operators = FILTER_OPERATORS[fieldType] || []
-  
+
   // Limit operators based on role
   if (userRole === 'agent') {
     return operators.filter(op => ['is', 'isn\'t', 'contains', 'is empty', 'is not empty'].includes(op))
   }
-  
+
   if (userRole === 'manager') {
     return operators.filter(op => !['is greater than', 'is less than', 'is greater than or equal to', 'is less than or equal to', 'is between'].includes(op))
   }
-  
+
   return operators
 }
 
@@ -308,7 +308,7 @@ export function getAvailableLogicOperators(userRole: string): string[] {
 }
 
 export function getAvailablePresets(userRole: string): FilterPreset[] {
-  return Object.values(FILTER_PRESETS).filter(preset => 
+  return Object.values(FILTER_PRESETS).filter(preset =>
     preset.roles.includes(userRole)
   )
 }
@@ -318,25 +318,25 @@ export function getAvailablePresets(userRole: string): FilterPreset[] {
  */
 export function getFilterFieldsWithOptions(filterOptions: FilterOptions): Record<string, FilterField> {
   const fieldsWithOptions = { ...FILTER_FIELDS }
-  
+
   // Update lead_source options
   if (fieldsWithOptions.lead_source) {
     fieldsWithOptions.lead_source.options = filterOptions.lead_sources
   }
-  
+
   // Update status options if they exist
   if (fieldsWithOptions.status) {
-    fieldsWithOptions.status.options = filterOptions.statuses.length > 0 
-      ? filterOptions.statuses 
-      : ['Not Contacted', 'Attempted to Contact', 'Contacted', 'Qualified', 'Unqualified', 'Junk Lead', 'Lost Lead']
+    fieldsWithOptions.status.options = filterOptions.statuses.length > 0
+      ? filterOptions.statuses
+      : ['Not Contacted', 'Attempted to Contact', 'Contacted', 'Qualified', 'Unqualified', 'Junk Lead', 'Lost Lead', 'Dealer', 'Associate Disposition']
   }
-  
+
   // Update priority options if they exist
   if (fieldsWithOptions.priority) {
-    fieldsWithOptions.priority.options = filterOptions.priorities.length > 0 
-      ? filterOptions.priorities 
+    fieldsWithOptions.priority.options = filterOptions.priorities.length > 0
+      ? filterOptions.priorities
       : ['Normal', 'High', 'Urgent']
   }
-  
+
   return fieldsWithOptions
 }
