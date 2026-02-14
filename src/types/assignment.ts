@@ -66,7 +66,7 @@ export interface Agent {
   id: string;
   name: string;
   email: string;
-  role: 'agent';
+  role: 'agent' | 'independent_agent';
   status: string;
   parent_id?: string | null; // Manager ID
 }

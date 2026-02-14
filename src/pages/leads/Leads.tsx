@@ -346,11 +346,11 @@ export default function Leads() {
           .order('name')
 
         if (profile.role === 'organization') {
-          query = query.eq('role', 'agent').eq('organization_id', profile.id)
+          query = query.in('role', ['agent', 'independent_agent']).eq('organization_id', profile.id)
         } else if (profile.role === 'manager') {
-          query = query.eq('parent_id', profile.id).eq('role', 'agent')
+          query = query.eq('parent_id', profile.id).in('role', ['agent', 'independent_agent'])
         } else if (profile.role === 'administrator') {
-          query = query.eq('role', 'agent')
+          query = query.in('role', ['agent', 'independent_agent'])
         } else {
           setAssignableUsers([])
           setLoadingUsers(false)
@@ -2926,7 +2926,7 @@ function AssignLeadModal({
 
     return byOrganization
       .filter(user => user.id !== lead.assigned_to)
-      .filter(user => user.role === 'agent')
+      .filter(user => user.role === 'agent' || user.role === 'independent_agent')
   }, [assignableUsers, lead.organization_id, lead.assigned_to])
 
   // Reset form when modal opens
@@ -3013,7 +3013,7 @@ function AssignLeadModal({
                 <option value="">Select a profile...</option>
                 {filteredAssignableUsers.map((user) => (
                   <option key={user.id} value={user.id}>
-                    {user.name} ({user.email}) - Agent
+                    {user.name} ({user.email}) - {user.role === 'independent_agent' ? 'Independent Agent' : 'Agent'}
                   </option>
                 ))}
               </select>

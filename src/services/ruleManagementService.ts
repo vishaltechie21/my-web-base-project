@@ -242,7 +242,7 @@ export class RuleManagementService {
         .from('users')
         .select('id, name, email, role, status, parent_id')
         .eq('organization_id', organizationId)
-        .eq('role', 'agent')
+        .in('role', ['agent', 'independent_agent'])
         .eq('status', 'active');
 
       if (error) {
@@ -362,7 +362,7 @@ export class RuleManagementService {
         .from('users')
         .select('id, name, email, role, status, parent_id')
         .eq('parent_id', managerId)
-        .eq('role', 'agent')
+        .in('role', ['agent', 'independent_agent'])
         .eq('status', 'active');
 
       if (error) {

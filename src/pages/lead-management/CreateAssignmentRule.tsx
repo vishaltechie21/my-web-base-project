@@ -186,9 +186,9 @@ export default function CreateAssignmentRule() {
       const typedManagers = managers.map(m => ({
         ...m,
         role: 'manager' as const,
-        agents: m.agents?.filter(a => a.role === 'agent').map(a => ({ 
+        agents: m.agents?.filter(a => a.role === 'agent' || a.role === 'independent_agent').map(a => ({ 
           ...a, 
-          role: 'agent' as const,
+          role: a.role as 'agent' | 'independent_agent',
           parent_id: a.parent_id ?? undefined
         })) || []
       }));
@@ -209,9 +209,9 @@ export default function CreateAssignmentRule() {
         selectedManagers
       );
       // Filter to ensure only agents
-      const agentOnlyList = individualAgents.filter(a => a.role === 'agent').map(a => ({ 
+      const agentOnlyList = individualAgents.filter(a => a.role === 'agent' || a.role === 'independent_agent').map(a => ({ 
         ...a, 
-        role: 'agent' as const,
+        role: a.role as 'agent' | 'independent_agent',
         parent_id: a.parent_id ?? undefined
       }));
       setAvailableIndividualAgents(agentOnlyList);
@@ -360,15 +360,15 @@ export default function CreateAssignmentRule() {
         })
       );
       const flatAgentsFromManagers = agentsFromManagersList.flat()
-        .filter(a => a.role === 'agent')
-        .map(a => ({ ...a, role: 'agent' as const, parent_id: a.parent_id ?? undefined }));
+        .filter(a => a.role === 'agent' || a.role === 'independent_agent')
+        .map(a => ({ ...a, role: a.role as 'agent' | 'independent_agent', parent_id: a.parent_id ?? undefined }));
       setAgentsFromManagers(flatAgentsFromManagers);
 
       // Get individual selected agents details
       const allAgents = await RuleManagementService.getAvailableAgents(profile.organization_id);
       const selectedIndividualAgentsList = allAgents
-        .filter(agent => selectedIndividualAgents.includes(agent.id) && agent.role === 'agent')
-        .map(a => ({ ...a, role: 'agent' as const, parent_id: a.parent_id ?? undefined }));
+        .filter(agent => selectedIndividualAgents.includes(agent.id) && (agent.role === 'agent' || agent.role === 'independent_agent'))
+        .map(a => ({ ...a, role: a.role as 'agent' | 'independent_agent', parent_id: a.parent_id ?? undefined }));
 
       // Combine all selected agents (from managers + individual)
       const allSelected = [...flatAgentsFromManagers, ...selectedIndividualAgentsList];

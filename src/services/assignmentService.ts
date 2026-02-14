@@ -338,7 +338,7 @@ export class AssignmentService {
 
           const normalizedRole = (user.role || '').toLowerCase();
           const normalizedStatus = (user.status || 'active').toLowerCase();
-          const isValidRole = normalizedRole === 'agent';
+          const isValidRole = normalizedRole === 'agent' || normalizedRole === 'independent_agent';
           const isValidStatus = VALID_AGENT_STATUSES.has(normalizedStatus);
           
           if (!isValidRole || !isValidStatus) {
@@ -384,7 +384,7 @@ export class AssignmentService {
         .from('users')
         .select('id, name, role, status')
         .eq('organization_id', organizationId)
-        .eq('role', 'agent')
+        .in('role', ['agent', 'independent_agent'])
         .eq('status', 'active');
 
       if (error) {
