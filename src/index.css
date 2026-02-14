@@ -823,26 +823,107 @@ input[type="number"] {
   max-width: 95vw;
 }
 
-@keyframes slideDown {
+/* --- Advanced Click-to-Call System --- */
+@keyframes call-dialing-pulse {
   0% {
-    opacity: 0;
-    transform: translate(-50%, -10px);
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0.4);
+  }
+
+  50% {
+    transform: scale(1.05);
+    box-shadow: 0 0 0 10px rgba(16, 185, 129, 0);
   }
 
   100% {
-    opacity: 1;
-    transform: translate(-50%, 0);
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(16, 185, 129, 0);
   }
 }
 
-.animate-slide-down {
-  animation: slideDown 0.35s ease-out;
+@keyframes call-ringing-vibration {
+  0% {
+    transform: rotate(0);
+  }
+
+  25% {
+    transform: rotate(5deg);
+  }
+
+  50% {
+    transform: rotate(0);
+  }
+
+  75% {
+    transform: rotate(-5deg);
+  }
+
+  100% {
+    transform: rotate(0);
+  }
 }
 
-@keyframes fadeInUp {
+@keyframes call-connected-glow {
+  0% {
+    box-shadow: 0 0 5px rgba(16, 185, 129, 0.5), inset 0 0 5px rgba(16, 185, 129, 0.5);
+  }
+
+  50% {
+    box-shadow: 0 0 20px rgba(16, 185, 129, 0.8), inset 0 0 10px rgba(16, 185, 129, 0.8);
+  }
+
+  100% {
+    box-shadow: 0 0 5px rgba(16, 185, 129, 0.5), inset 0 0 5px rgba(16, 185, 129, 0.5);
+  }
+}
+
+.animate-call-dialing {
+  animation: call-dialing-pulse 1.5s infinite ease-in-out;
+  background-color: var(--success) !important;
+}
+
+.animate-call-ringing {
+  animation: call-dialing-pulse 1s infinite ease-in-out, call-ringing-vibration 0.2s infinite ease-in-out;
+  background-color: var(--warning) !important;
+}
+
+.animate-call-connected {
+  animation: call-connected-glow 2s infinite ease-in-out;
+  background-color: var(--success-dark) !important;
+}
+
+.call-timer-badge {
+  position: absolute;
+  top: -12px;
+  right: -8px;
+  background-color: var(--primary);
+  color: white;
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 9999px;
+  border: 2px solid white;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.2);
+  z-index: 10;
+  display: flex;
+  align-items: center;
+  gap: 3px;
+  animation: fade-in 0.3s ease-out;
+}
+
+.call-timer-badge::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  background-color: #ef4444;
+  border-radius: 50%;
+  animation: subtle-pulse 1s infinite;
+}
+
+@keyframes fade-in {
   from {
     opacity: 0;
-    transform: translateY(20px);
+    transform: translateY(4px);
   }
 
   to {
@@ -851,6 +932,20 @@ input[type="number"] {
   }
 }
 
-.animate-fade-in-up {
-  animation: fadeInUp 0.5s ease-out forwards;
+@keyframes subtle-pulse {
+  0% {
+    opacity: 0.4;
+  }
+
+  50% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0.4;
+  }
+}
+
+.animate-idle-pulse {
+  animation: subtle-pulse 3s infinite ease-in-out;
 }

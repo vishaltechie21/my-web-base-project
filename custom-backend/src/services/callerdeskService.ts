@@ -1320,5 +1320,76 @@ export class CallerDeskService {
       throw error;
     }
   }
+
+  /**
+   * NEW: Emit real-time status updates for all call states.
+   * This handles the matching and emission logic without modifying existing functions.
+   */
+  static async emitRealtimeCallStatus(payload: any, organizationId: string, ioOverride?: any): Promise<void> {
+    try {
+      const io = ioOverride || (this as any).io;
+      if (!io || typeof io.emit !== 'function') return;
+
+      const callId = payload.call_id || payload.CallSid;
+      const callStatus = (payload.status || payload.Status || '').toLowerCase();
+      const direction = (payload.direction || payload.Direction || 'outbound').toLowerCase();
+
+      // Resolve Agent & Lead (Simplified for speed)
+      let agentId = payload.agent_id;
+      let leadId = null;
+
+      // Find identifying phone number based on direction
+      const agentPhone = direction.includes('outbound')
+        ? (payload.from_number || payload.SourceNumber)
+        : (payload.to_number || payload.DestinationNumber);
+
+      const customerPhone = direction.includes('outbound')
+        ? (payload.to_number || payload.DestinationNumber)
+        : (payload.from_number || payload.SourceNumber);
+
+      if (!agentId && agentPhone) {
+        const cleanPhone = agentPhone.replace(/\D/g, '').slice(-10);
+        const { data: agent } = await supabase
+          .from('users')
+          .select('id')
+          .eq('organization_id', organizationId)
+          .filter('phone', 'ilike', `%${cleanPhone}%`)
+          .maybeSingle();
+        if (agent) agentId = agent.id;
+      }
+
+      if (customerPhone) {
+        const cleanCustomer = customerPhone.replace(/\D/g, '').slice(-10);
+        const { data: lead } = await supabase
+          .from('leads')
+          .select('id')
+          .eq('organization_id', organizationId)
+          .filter('phone', 'ilike', `%${cleanCustomer}%`)
+          .maybeSingle();
+        if (lead) leadId = lead.id;
+      }
+
+      if (!agentId || !leadId) return;
+
+      const isTerminal = ['completed', 'failed', 'busy', 'no_answer', 'missed'].includes(callStatus);
+      const eventName = isTerminal ? 'call-completed' : 'call-status-update';
+
+      const broadcastPayload = {
+        leadId,
+        agentId,
+        organizationId,
+        callId,
+        callStatus,
+        callDuration: parseInt(payload.duration || payload.CallDuration || '0', 10),
+        recordingUrl: payload.recording_url || payload.CallRecordingUrl || null,
+        timestamp: new Date().toISOString()
+      };
+
+      console.log(`📡 [Realtime] Emitting ${eventName} for Lead: ${leadId}, Agent: ${agentId}, Status: ${callStatus}`);
+      io.emit(eventName, broadcastPayload);
+    } catch (err) {
+      console.error('❌ Error emitting realtime status:', err);
+    }
+  }
 }
 
