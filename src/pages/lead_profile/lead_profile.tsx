@@ -1879,7 +1879,7 @@ export default function LeadProfile() {
                 } else if (profile.role === 'manager') {
                     // Manager can only see their own agents
                     query = query
-                        .in('role', ['agent', 'independent_agent', 'channel_partner'])
+                        .eq('role', 'agent')
                         .eq('parent_id', profile.id)
                 } else if (profile.role === 'administrator') {
                     query = query
@@ -1920,6 +1920,28 @@ export default function LeadProfile() {
             })
             setShowReassignModal(false)
             return
+        }
+
+        if (profile?.role === 'manager') {
+            const { data: managedAgent, error: managedAgentError } = await supabase
+                .from('users')
+                .select('id')
+                .eq('id', newAgentId)
+                .eq('parent_id', profile.id)
+                .eq('role', 'agent')
+                .single()
+
+            if (managedAgentError || !managedAgent) {
+                await Swal.fire({
+                    title: 'Permission Denied',
+                    text: 'You can only reassign to agents under your management.',
+                    icon: 'error',
+                    confirmButtonText: 'OK'
+                })
+                setShowReassignModal(false)
+                setSelectedNewAgent(null)
+                return
+            }
         }
 
         try {

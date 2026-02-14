@@ -174,6 +174,7 @@ export default function Leads() {
 
           if (profile.role === 'manager') {
             agentQuery.eq('parent_id', profile.id)
+            agentQuery.eq('role', 'agent')
           }
 
           const { data: agentData, error: agentError } = await agentQuery.single()
@@ -255,7 +256,7 @@ export default function Leads() {
               .from('users')
               .select('id')
               .eq('parent_id', profile.id)
-              .in('role', ['agent', 'independent_agent', 'channel_partner'])
+              .eq('role', 'agent')
 
             if (agentsError) {
               fetchError = agentsError
@@ -348,7 +349,7 @@ export default function Leads() {
         if (profile.role === 'organization') {
           query = query.in('role', ['agent', 'independent_agent', 'channel_partner']).eq('organization_id', profile.id)
         } else if (profile.role === 'manager') {
-          query = query.eq('parent_id', profile.id).in('role', ['agent', 'independent_agent', 'channel_partner'])
+          query = query.eq('parent_id', profile.id).eq('role', 'agent')
         } else if (profile.role === 'administrator') {
           query = query.in('role', ['agent', 'independent_agent', 'channel_partner'])
         } else {
@@ -400,7 +401,7 @@ export default function Leads() {
                 .from('users')
                 .select('id')
                 .eq('parent_id', profile.id)
-                .in('role', ['agent', 'independent_agent', 'channel_partner'])
+                .eq('role', 'agent')
 
               if (agentsError) throw agentsError
 
@@ -573,7 +574,7 @@ export default function Leads() {
                 .from('users')
                 .select('id')
                 .eq('parent_id', profile.id)
-                .in('role', ['agent', 'independent_agent', 'channel_partner'])
+                .eq('role', 'agent')
 
               if (agentsError) throw agentsError
 
@@ -1469,6 +1470,28 @@ export default function Leads() {
         }
 
         userData = fetchedUserData
+      }
+
+      if (profile?.role === 'manager') {
+        const { data: managedAgent, error: managedAgentError } = await supabase
+          .from('users')
+          .select('id')
+          .eq('id', userId)
+          .eq('parent_id', profile.id)
+          .eq('role', 'agent')
+          .single()
+
+        if (managedAgentError || !managedAgent) {
+          await Swal.fire({
+            title: 'Permission Denied',
+            text: 'You can only assign leads to agents under your management.',
+            icon: 'error',
+            confirmButtonText: 'OK'
+          })
+          setShowAssignModal(false)
+          setAssigningLead(null)
+          return
+        }
       }
 
       console.log('User data fetched:', userData)
@@ -2931,7 +2954,7 @@ function AssignLeadModal({
       .filter(user => user.id !== lead.assigned_to)
       .filter(user => (
         user.role === 'agent' ||
-        user.role === 'independent_agent' ||
+        (user.role === 'independent_agent' && (currentUserRole === 'administrator' || currentUserRole === 'organization')) ||
         (user.role === 'channel_partner' && (currentUserRole === 'administrator' || currentUserRole === 'organization'))
       ))
   }, [assignableUsers, lead.organization_id, lead.assigned_to, currentUserRole])

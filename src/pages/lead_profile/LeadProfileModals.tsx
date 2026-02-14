@@ -505,7 +505,7 @@ export default function LeadProfileModals(props: LeadProfileModalsProps) {
                                         {assignableUsers
                                             .filter(user => user.id !== lead.assigned_to && (
                                                 user.role === 'agent' ||
-                                                user.role === 'independent_agent' ||
+                                                (user.role === 'independent_agent' && (profile?.role === 'administrator' || profile?.role === 'organization')) ||
                                                 (user.role === 'channel_partner' && (profile?.role === 'administrator' || profile?.role === 'organization'))
                                             ))
                                             .map((user) => (

@@ -294,7 +294,7 @@ export class DashboardService {
           .from('users')
           .select('id')
           .eq('parent_id', this.user.id)
-          .in('role', ['agent', 'independent_agent', 'channel_partner'])
+          .eq('role', 'agent')
 
         const agentIds = managerAgents?.map(agent => agent.id) || []
         if (agentIds.length > 0) {
@@ -376,7 +376,7 @@ export class DashboardService {
           .from('users')
           .select('id')
           .eq('parent_id', this.user.id)
-          .in('role', ['agent', 'independent_agent', 'channel_partner'])
+          .eq('role', 'agent')
 
         const agentIds = managerAgents?.map(agent => agent.id) || []
         if (agentIds.length > 0) {
@@ -414,7 +414,7 @@ export class DashboardService {
           .from('users')
           .select('id')
           .eq('parent_id', this.user.id)
-          .in('role', ['agent', 'independent_agent', 'channel_partner'])
+          .eq('role', 'agent')
 
         const agentIds = managerAgents?.map(agent => agent.id) || []
         if (agentIds.length > 0) {
@@ -510,7 +510,7 @@ export class DashboardService {
       .from('users')
       .select('id')
       .eq('parent_id', this.user?.id)
-      .in('role', ['agent', 'independent_agent', 'channel_partner'])
+      .eq('role', 'agent')
 
     if (teamError) {
       console.error('Error fetching team members:', teamError)
