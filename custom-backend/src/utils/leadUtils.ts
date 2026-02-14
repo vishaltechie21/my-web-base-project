@@ -269,6 +269,9 @@ export class LeadTransformer {
       private: false,
       organization_id: null,
       assigned_to: null,
+      form_data: lead as unknown as Record<string, unknown>,
+      form_name: lead.formId || 'Unknown Form',
+      description: null
     };
 
     return this.cleanLeadData(leadData);

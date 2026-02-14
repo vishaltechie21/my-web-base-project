@@ -1743,6 +1743,7 @@ export type Database = {
           email_opt_out: boolean | null
           fax: string | null
           first_name: string | null
+          form_data: Json | null
           form_name: string | null
           full_name: string | null
           id: string
@@ -1811,6 +1812,7 @@ export type Database = {
           email_opt_out?: boolean | null
           fax?: string | null
           first_name?: string | null
+          form_data?: Json | null
           form_name?: string | null
           full_name?: string | null
           id: string
@@ -1879,6 +1881,7 @@ export type Database = {
           email_opt_out?: boolean | null
           fax?: string | null
           first_name?: string | null
+          form_data?: Json | null
           form_name?: string | null
           full_name?: string | null
           id?: string

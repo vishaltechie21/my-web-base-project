@@ -59,6 +59,9 @@ export interface Lead {
   purpose_of_buying?: string | null;
   interested_in_location?: string | null;
   subsource?: string | null;
+  form_data?: Record<string, unknown> | null;
+  form_name?: string | null;
+  description?: string | null;
 }
 
 export interface AdSyncLog {
