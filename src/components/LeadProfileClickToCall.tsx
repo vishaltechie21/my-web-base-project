@@ -1,9 +1,12 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useProfile } from '../hooks/useProfile';
-import { tataTeleAPI, type InitiateCallResponse as TataInitiateResponse } from '../lib/tata-tele-api';
-import { aiCallingAPI, type AICallInitiateResponse } from '../lib/ai-calling-api';
-import { callerdeskAPI, type InitiateCallResponse as CallerDeskInitiateResponse } from '../lib/callerdesk-api';
+import { tataTeleAPI } from '../lib/tata-tele-api';
+import { aiCallingAPI } from '../lib/ai-calling-api';
+import { callerdeskAPI } from '../lib/callerdesk-api';
+import type { InitiateCallResponse as TataInitiateResponse } from '../lib/tata-tele-api';
+import type { AICallInitiateResponse } from '../lib/ai-calling-api';
+import type { InitiateCallResponse as CallerDeskInitiateResponse } from '../lib/callerdesk-api';
 import { useAIMode } from '../hooks/useAIMode';
 import { supabase } from '../../supabase/lib/supabase';
 import Swal from 'sweetalert2';
@@ -52,7 +55,6 @@ export default function LeadProfileClickToCall({
     // --- Real-time State Management ---
     const [callState, setCallState] = useState<CallState>('idle');
     const [duration, setDuration] = useState(0);
-    const [activeCallId, setActiveCallId] = useState<string | null>(null);
     const [message, setMessage] = useState<{ text: string; type: 'success' | 'error' | 'info' } | null>(null);
 
     const [configs, setConfigs] = useState({
@@ -85,7 +87,6 @@ export default function LeadProfileClickToCall({
                 const isTerminal = terminalStates.includes(callLog.call_status);
 
                 if (!isTerminal) {
-                    setActiveCallId(user.current_call_id);
 
                     // Map DB status to UI state
                     if (callLog.call_status === 'answered') {
@@ -120,14 +121,14 @@ export default function LeadProfileClickToCall({
 
     // --- 2. REAL-TIME SOCKET LISTENERS ---
     useEffect(() => {
-        const handleStatusUpdate = (event: any) => {
-            const { leadId: eventLeadId, callStatus, callId, agentId: eventAgentId } = event.detail;
+        const handleStatusUpdate = (event: Event) => {
+            const customEvent = event as CustomEvent;
+            const { leadId: eventLeadId, callStatus, agentId: eventAgentId } = customEvent.detail;
 
             // Security: Only react if it's for this lead AND the current agent
             if (eventLeadId !== leadId || (eventAgentId && eventAgentId !== user?.id)) return;
 
             console.log(`📡 [ClickToCall] Real-time Status: ${callStatus}`);
-            setActiveCallId(callId);
 
             // Handle transitions
             if (callStatus === 'ringing') {
@@ -140,8 +141,9 @@ export default function LeadProfileClickToCall({
             }
         };
 
-        const handleCallCompleted = (event: any) => {
-            const { leadId: eventLeadId, agentId: eventAgentId } = event.detail;
+        const handleCallCompleted = (event: Event) => {
+            const customEvent = event as CustomEvent;
+            const { leadId: eventLeadId, agentId: eventAgentId } = customEvent.detail;
             if (eventLeadId !== leadId || (eventAgentId && eventAgentId !== user?.id)) return;
 
             console.log('🏁 [ClickToCall] Call Terminal State reached');
@@ -156,7 +158,6 @@ export default function LeadProfileClickToCall({
             setTimeout(() => {
                 setCallState('idle');
                 setDuration(0);
-                setActiveCallId(null);
             }, 3000);
         };
 
@@ -255,7 +256,7 @@ export default function LeadProfileClickToCall({
             setMessage(null);
 
             const orgToken = user.organization_token || user.organization_token_inherited;
-            let result: any = null;
+            let result: AICallInitiateResponse | TataInitiateResponse | CallerDeskInitiateResponse | null = null;
 
             if (platform === 'ai_agent') {
                 result = await aiCallingAPI.initiateCall({
@@ -335,9 +336,10 @@ export default function LeadProfileClickToCall({
             } else {
                 throw new Error(result?.message || 'Failed to connect');
             }
-        } catch (err: any) {
-            console.error('Call initiation error:', err);
-            void Swal.fire('Call Failed', err.message || 'Check your connection.', 'error');
+        } catch (err: unknown) {
+            const error = err as Error;
+            console.error('Call initiation error:', error);
+            void Swal.fire('Call Failed', error.message || 'Check your connection.', 'error');
             setCallState('idle');
         }
     };
@@ -373,8 +375,8 @@ export default function LeadProfileClickToCall({
                 title={callState === 'idle' ? 'Start Call' : `Call Progress: ${callState}`}
             >
                 <i className={`fas text-xl ${callState === 'idle' ? 'fa-phone' :
-                        callState === 'dialing' ? 'fa-spinner fa-spin' :
-                            callState === 'ringing' ? 'fa-phone-volume' : 'fa-headset'
+                    callState === 'dialing' ? 'fa-spinner fa-spin' :
+                        callState === 'ringing' ? 'fa-phone-volume' : 'fa-headset'
                     }`}></i>
 
                 {/* Real-time duration badge */}

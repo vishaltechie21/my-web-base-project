@@ -1325,30 +1325,47 @@ export class CallerDeskService {
    * NEW: Emit real-time status updates for all call states.
    * This handles the matching and emission logic without modifying existing functions.
    */
-  static async emitRealtimeCallStatus(payload: any, organizationId: string, ioOverride?: any): Promise<void> {
+  static async emitRealtimeCallStatus(payload: Record<string, unknown>, organizationId: string, ioOverride?: unknown): Promise<void> {
     try {
-      const io = ioOverride || (this as any).io;
+      const io = (ioOverride || (this as unknown as { io?: unknown }).io) as { emit: (event: string, ...args: unknown[]) => void } | undefined;
       if (!io || typeof io.emit !== 'function') return;
 
-      const callId = payload.call_id || payload.CallSid;
-      const callStatus = (payload.status || payload.Status || '').toLowerCase();
-      const direction = (payload.direction || payload.Direction || 'outbound').toLowerCase();
+      const p = payload as {
+        call_id?: string;
+        CallSid?: string;
+        status?: string;
+        Status?: string;
+        direction?: string;
+        Direction?: string;
+        agent_id?: string;
+        from_number?: string;
+        SourceNumber?: string;
+        to_number?: string;
+        DestinationNumber?: string;
+        duration?: string | number;
+        CallDuration?: string | number;
+        recording_url?: string;
+        CallRecordingUrl?: string;
+      };
+      const callId = (p.call_id || p.CallSid) as string;
+      const callStatus = ((p.status || p.Status || '') as string).toLowerCase();
+      const direction = ((p.direction || p.Direction || 'outbound') as string).toLowerCase();
 
       // Resolve Agent & Lead (Simplified for speed)
-      let agentId = payload.agent_id;
+      let agentId = p.agent_id;
       let leadId = null;
 
       // Find identifying phone number based on direction
       const agentPhone = direction.includes('outbound')
-        ? (payload.from_number || payload.SourceNumber)
-        : (payload.to_number || payload.DestinationNumber);
+        ? (p.from_number || p.SourceNumber)
+        : (p.to_number || p.DestinationNumber);
 
       const customerPhone = direction.includes('outbound')
-        ? (payload.to_number || payload.DestinationNumber)
-        : (payload.from_number || payload.SourceNumber);
+        ? (p.to_number || p.DestinationNumber)
+        : (p.from_number || p.SourceNumber);
 
       if (!agentId && agentPhone) {
-        const cleanPhone = agentPhone.replace(/\D/g, '').slice(-10);
+        const cleanPhone = (agentPhone as string).replace(/\D/g, '').slice(-10);
         const { data: agent } = await supabase
           .from('users')
           .select('id')
@@ -1359,7 +1376,7 @@ export class CallerDeskService {
       }
 
       if (customerPhone) {
-        const cleanCustomer = customerPhone.replace(/\D/g, '').slice(-10);
+        const cleanCustomer = (customerPhone as string).replace(/\D/g, '').slice(-10);
         const { data: lead } = await supabase
           .from('leads')
           .select('id')
@@ -1380,12 +1397,12 @@ export class CallerDeskService {
         organizationId,
         callId,
         callStatus,
-        callDuration: parseInt(payload.duration || payload.CallDuration || '0', 10),
-        recordingUrl: payload.recording_url || payload.CallRecordingUrl || null,
+        callDuration: parseInt((p.duration || p.CallDuration || '0') as string, 10),
+        recordingUrl: p.recording_url || p.CallRecordingUrl || null,
         timestamp: new Date().toISOString()
       };
 
-      console.log(`📡 [Realtime] Emitting ${eventName} for Lead: ${leadId}, Agent: ${agentId}, Status: ${callStatus}`);
+      console.log(`\u{1F4E1} [Realtime] Emitting ${eventName} for Lead: ${leadId}, Agent: ${agentId}, Status: ${callStatus}`);
       io.emit(eventName, broadcastPayload);
     } catch (err) {
       console.error('❌ Error emitting realtime status:', err);

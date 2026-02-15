@@ -949,7 +949,7 @@ export default function Deals() {
       })
     }
     return filterDetails
-  }, [searchTerm, stageFilter, stageFilterValue, dealSourceFilter, zohoFilters])
+  }, [searchTerm, stageFilter, stageFilterValue, dealSourceFilter, zohoFilters, viewType])
 
   // Get active filter names for backward compatibility
   const activeFilterNames = useMemo(() => {

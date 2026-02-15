@@ -128,7 +128,7 @@ export function NotificationCentre({ className = '' }: NotificationCentreProps) 
           );
         }
       )
-      .subscribe((status) => {
+      .subscribe((_status) => {
       });
 
     return () => {

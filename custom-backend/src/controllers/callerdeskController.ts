@@ -177,7 +177,7 @@ export class CallerDeskController {
     console.log("🏢 [CallerDeskController] Organization found:", organization.name, "(matched logic)");
 
     // NEW: Fire real-time status updates (ringing, answered, etc.)
-    await CallerDeskService.emitRealtimeCallStatus(payload, organization.id);
+    await CallerDeskService.emitRealtimeCallStatus(payload as unknown as Record<string, unknown>, organization.id);
 
     // Process the webhook
     await CallerDeskService.processWebhook(payload, organization.id);
@@ -235,7 +235,7 @@ export class CallerDeskController {
       }
 
       // NEW: Fire real-time status updates (ringing, answered, etc.)
-      await CallerDeskService.emitRealtimeCallStatus(payload, organization.id);
+      await CallerDeskService.emitRealtimeCallStatus(payload as unknown as Record<string, unknown>, organization.id);
 
       // Process the webhook
       await CallerDeskService.processWebhook(payload, organization.id);
