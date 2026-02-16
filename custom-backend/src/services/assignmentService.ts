@@ -274,34 +274,76 @@ export class AssignmentService {
     return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
   }
 
-  private static locationMatches(leadLocation: string, agentLocation: string): boolean {
-    if (!leadLocation || !agentLocation) return false;
-    if (leadLocation === agentLocation) return true;
-    if (leadLocation.includes(agentLocation) || agentLocation.includes(leadLocation)) return true;
-    const agentRegex = new RegExp(`\\b${this.escapeRegExp(agentLocation)}\\b`, 'i');
-    const leadRegex = new RegExp(`\\b${this.escapeRegExp(leadLocation)}\\b`, 'i');
-    return agentRegex.test(leadLocation) || leadRegex.test(agentLocation);
+  private static wordBoundaryMatch(value: string, text: string): boolean {
+    if (!value || !text) return false;
+    const regex = new RegExp(`\\b${this.escapeRegExp(value)}\\b`, 'i');
+    return regex.test(text);
   }
 
-  private static buildAgentLocation(agent: Agent): string {
-    return this.normalizeLocation([agent.address, agent.city, agent.state].filter(Boolean).join(' '));
+  private static buildAgentLocationParts(agent: Agent): { city: string; state: string; address: string } {
+    return {
+      city: this.normalizeLocation(agent.city || ''),
+      state: this.normalizeLocation(agent.state || ''),
+      address: this.normalizeLocation(agent.address || '')
+    };
   }
 
-  private static buildLeadLocation(lead: Record<string, unknown>): string {
+  private static buildLeadLocationParts(lead: Record<string, unknown>): { city: string; state: string; street: string } {
     const address = lead.address;
     const addressText = typeof address === 'string' ? address : '';
     const addressCity = typeof address === 'object' && address ? (address as Record<string, string>)?.city : '';
-    return this.normalizeLocation(
-      [
-        lead.city as string,
-        lead.location as string,
-        addressCity,
-        addressText,
-        lead.state as string
-      ]
-        .filter(Boolean)
-        .join(' ')
-    );
+    const street = this.normalizeLocation((lead.street as string) || '') || this.normalizeLocation(addressText);
+    return {
+      city: this.normalizeLocation((lead.city as string) || addressCity || ''),
+      state: this.normalizeLocation((lead.state as string) || ''),
+      street
+    };
+  }
+
+  private static async resolveLeadLocationParts(lead: Record<string, unknown>): Promise<{ city: string; state: string; street: string }> {
+    const initialParts = this.buildLeadLocationParts(lead);
+    if (initialParts.city || initialParts.state || initialParts.street) {
+      return initialParts;
+    }
+
+    const leadId = (lead.id as string | undefined) || (lead.ad_lead_id as string | undefined);
+    if (!leadId) {
+      return initialParts;
+    }
+
+    const { data, error } = await supabase
+      .from('leads')
+      .select('street, city, state')
+      .or(`id.eq.${leadId},ad_lead_id.eq.${leadId}`)
+      .maybeSingle();
+
+    if (error || !data) {
+      return initialParts;
+    }
+
+    return this.buildLeadLocationParts(data as Record<string, unknown>);
+  }
+
+  private static locationMatches(
+    leadParts: { city: string; state: string; street: string },
+    agentParts: { city: string; state: string; address: string }
+  ): boolean {
+    if (leadParts.city && agentParts.city) {
+      if (leadParts.city === agentParts.city) {
+        return true;
+      }
+      return this.wordBoundaryMatch(leadParts.city, agentParts.city) || this.wordBoundaryMatch(agentParts.city, leadParts.city);
+    }
+    if (leadParts.city && !agentParts.city && agentParts.address) {
+      return this.wordBoundaryMatch(leadParts.city, agentParts.address);
+    }
+    if (!leadParts.city && leadParts.state && agentParts.state) {
+      return leadParts.state === agentParts.state;
+    }
+    if (!leadParts.city && !leadParts.state && leadParts.street && agentParts.address) {
+      return this.wordBoundaryMatch(leadParts.street, agentParts.address);
+    }
+    return false;
   }
 
   private static async assignLocationBased(agents: Agent[], lead: Record<string, unknown>, ruleId?: string | null): Promise<string | null> {
@@ -313,25 +355,26 @@ export class AssignmentService {
 
       console.log('📍 Location-Based Assignment: Checking lead location...');
 
-      const leadLocation = this.buildLeadLocation(lead);
+      const leadParts = await this.resolveLeadLocationParts(lead);
+      const leadLocationLabel = [leadParts.street, leadParts.city, leadParts.state].filter(Boolean).join(' ');
 
-      console.log('📍 Lead Location:', leadLocation || 'Unknown');
+      console.log('📍 Lead Location:', leadLocationLabel || 'Unknown');
 
-      if (!leadLocation) {
+      if (!leadParts.city && !leadParts.street && !leadParts.state) {
         console.warn('⚠️ Lead has no location/city. Fallback to Round Robin.');
         return await this.assignRoundRobin(agents, ruleId);
       }
 
       const matchingAgents = agents.filter(agent => {
-        const agentLocation = this.buildAgentLocation(agent);
-        return this.locationMatches(leadLocation, agentLocation);
+        const agentParts = this.buildAgentLocationParts(agent);
+        return this.locationMatches(leadParts, agentParts);
       });
 
-      console.log(`📍 Found ${matchingAgents.length} agents matching location "${leadLocation}"`);
+      console.log(`📍 Found ${matchingAgents.length} agents matching location "${leadLocationLabel}"`);
 
       if (matchingAgents.length === 0) {
-        console.warn(`⚠️ No agents found for location "${leadLocation}". Fallback to Round Robin.`);
-        return await this.assignRoundRobin(agents, ruleId);
+        console.warn(`⚠️ No agents found for location "${leadLocationLabel}". Skipping assignment.`);
+        return null;
       }
 
       const sortedAgents = [...matchingAgents].sort((a, b) => {
