@@ -45,6 +45,10 @@ export default function LeadConversionActivities({ activities, navigate }: LeadC
         return 'text-error'
       case 'Low Budget':
         return 'text-neutral-500'
+      case 'Dealer':
+        return 'text-purple-600'
+      case 'Associate Disposition':
+        return 'text-primary'
       case 'Follow Up':
         return 'text-info'
       default:

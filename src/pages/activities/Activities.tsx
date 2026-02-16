@@ -85,9 +85,32 @@ export default function Activities() {
   // Initialize zohoFilters from sessionStorage
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(() => {
     try {
-      const saved = sessionStorage.getItem(`${entityTypeForFilters}-zohoFilters`);
-      return saved ? JSON.parse(saved) : null;
-    } catch { return null; }
+      const saved = sessionStorage.getItem(`${entityTypeForFilters}-zohoFilters`)
+      if (!saved) return null
+
+      const parsed = JSON.parse(saved) as ZohoFilterData
+
+      // Validate filters to prevent "showing IDs" issue from legacy data
+      if (parsed.fieldFilters) {
+        // Check for invalid manager filters (IDs without display names)
+        const hasInvalidManagerFilter = parsed.fieldFilters.some(f =>
+          f.id === 'manager_id' &&
+          f.type === 'multiselect' &&
+          Array.isArray(f.value) &&
+          f.value.length > 0 &&
+          (!f.displayValues || f.displayValues.length === 0) &&
+          // Check if values are UUIDs (legacy data stored IDs but no displayValues)
+          f.value.some(v => /^[0-9a-f]{8}-[0-9a-f]{4}/.test(String(v)))
+        )
+
+        if (hasInvalidManagerFilter) {
+          // Clear filters if we detect the broken state
+          return null
+        }
+      }
+
+      return parsed
+    } catch { return null }
   });
   const [isFilterCollapsed, setIsFilterCollapsed] = useState(false);
   const [isFilterHovered, setIsFilterHovered] = useState(false);
@@ -559,7 +582,12 @@ export default function Activities() {
         if (f.type === "multiselect") {
           isActive = Array.isArray(f.value) && f.value.length > 0;
           if (isActive) {
-            rawSubFilters = (f.value as string[]).map((v) => String(v));
+            // Use displayValues if available (for mapped IDs like managers/agents)
+            if (f.displayValues && f.displayValues.length > 0) {
+              rawSubFilters = f.displayValues;
+            } else {
+              rawSubFilters = (f.value as string[]).map((v) => String(v));
+            }
             subFilters = rawSubFilters;
           }
         } else if (
