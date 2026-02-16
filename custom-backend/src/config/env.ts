@@ -9,23 +9,39 @@ const __dirname = dirname(__filename);
 
 console.log('🔌 initializing env from:', __dirname);
 
+// Determine which env file to use
+const isProduction = process.env.NODE_ENV === 'production';
+const envFile = isProduction ? '.env.production' : '.env';
+
+console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}, searching for: ${envFile}`);
+
 // Try multiple possible paths for .env file
 // We want to reach the project root or the monorepo root
 const possiblePaths = [
     // If running from dist/src/config (production)
-    resolve(__dirname, '../../../../.env'),
+    resolve(__dirname, `../../../../${envFile}`),
     // If running from src/config (local dev) -> ../../.. goes to Maxpine_CRM/
-    resolve(__dirname, '../../../.env'),
+    resolve(__dirname, `../../../${envFile}`),
     // Fallback to current working directory
-    resolve(process.cwd(), '.env'),
-    resolve(process.cwd(), '../.env')
+    resolve(process.cwd(), envFile),
+    resolve(process.cwd(), `../${envFile}`)
 ];
+
+// If production env file not found, fallback to standard .env
+if (isProduction) {
+    possiblePaths.push(
+        resolve(__dirname, '../../../../.env'),
+        resolve(__dirname, '../../../.env'),
+        resolve(process.cwd(), '.env'),
+        resolve(process.cwd(), '../.env')
+    );
+}
 
 let envPath: string | null = null;
 for (const path of possiblePaths) {
     if (existsSync(path)) {
         envPath = path;
-        console.log(`✅ Found .env file at: ${envPath}`);
+        console.log(`✅ Found environment file at: ${envPath}`);
         break;
     }
 }
@@ -33,7 +49,7 @@ for (const path of possiblePaths) {
 if (envPath) {
     dotenv.config({ path: envPath });
 } else {
-    console.log('⚠️ No .env file found, using process.env');
+    console.log(`⚠️ No ${envFile} file found, using process.env`);
     dotenv.config();
 }
 
