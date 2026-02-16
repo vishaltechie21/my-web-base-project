@@ -311,7 +311,7 @@ export class AssignmentService {
         `)
         .eq('rule_id', ruleId)
         .eq('is_active', true)
-        .in('users.role', ['agent', 'independent_agent'])
+        .in('users.role', ['agent', 'independent_agent', 'channel_partner'])
         .eq('users.status', 'active')
         .eq('users.is_available_for_calls', true);
 
@@ -351,7 +351,7 @@ export class AssignmentService {
         .from('users')
         .select('id, name, role, status')
         .eq('organization_id', organizationId)
-        .in('role', ['agent', 'independent_agent'])
+        .in('role', ['agent', 'independent_agent', 'channel_partner'])
         .eq('status', 'active')
         .eq('is_available_for_calls', true);
 
