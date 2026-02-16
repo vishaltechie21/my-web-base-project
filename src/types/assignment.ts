@@ -1,4 +1,4 @@
-export type AssignmentMethod = 'round_robin' | 'load_based' | 'performance_based';
+export type AssignmentMethod = 'round_robin' | 'load_based' | 'performance_based' | 'location_based';
 
 // Assignment rule interface
 export interface AssignmentRule {

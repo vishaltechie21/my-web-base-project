@@ -5,10 +5,13 @@ interface Agent {
   name: string;
   assignment_order?: number;
   leadCount?: number;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
 }
 
 // Assignment algorithm type
-type AssignmentMethod = 'round_robin' | 'load_based' | 'performance_based';
+type AssignmentMethod = 'round_robin' | 'load_based' | 'performance_based' | 'location_based';
 
 export class AssignmentService {
 
@@ -82,6 +85,9 @@ export class AssignmentService {
           break;
         case 'performance_based':
           assignedAgentId = await this.assignPerformanceBased(agents, ruleId);
+          break;
+        case 'location_based':
+          assignedAgentId = await this.assignLocationBased(agents, lead, ruleId);
           break;
         default:
           console.warn(`⚠️ Unknown assignment algorithm: ${assignmentMethod}, falling back to round_robin`);
@@ -254,6 +260,117 @@ export class AssignmentService {
     }
   }
 
+  private static normalizeLocation(value?: string | null): string {
+    return (value || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  private static escapeRegExp(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  private static locationMatches(leadLocation: string, agentLocation: string): boolean {
+    if (!leadLocation || !agentLocation) return false;
+    if (leadLocation === agentLocation) return true;
+    if (leadLocation.includes(agentLocation) || agentLocation.includes(leadLocation)) return true;
+    const agentRegex = new RegExp(`\\b${this.escapeRegExp(agentLocation)}\\b`, 'i');
+    const leadRegex = new RegExp(`\\b${this.escapeRegExp(leadLocation)}\\b`, 'i');
+    return agentRegex.test(leadLocation) || leadRegex.test(agentLocation);
+  }
+
+  private static buildAgentLocation(agent: Agent): string {
+    return this.normalizeLocation([agent.address, agent.city, agent.state].filter(Boolean).join(' '));
+  }
+
+  private static buildLeadLocation(lead: Record<string, unknown>): string {
+    const address = lead.address;
+    const addressText = typeof address === 'string' ? address : '';
+    const addressCity = typeof address === 'object' && address ? (address as Record<string, string>)?.city : '';
+    return this.normalizeLocation(
+      [
+        lead.city as string,
+        lead.location as string,
+        addressCity,
+        addressText,
+        lead.state as string
+      ]
+        .filter(Boolean)
+        .join(' ')
+    );
+  }
+
+  private static async assignLocationBased(agents: Agent[], lead: Record<string, unknown>, ruleId?: string | null): Promise<string | null> {
+    try {
+      if (!ruleId) {
+        console.warn('⚠️ Location-based assignment is only supported for assignment rules. Fallback to Round Robin.');
+        return await this.assignRoundRobin(agents, ruleId);
+      }
+
+      console.log('📍 Location-Based Assignment: Checking lead location...');
+
+      const leadLocation = this.buildLeadLocation(lead);
+
+      console.log('📍 Lead Location:', leadLocation || 'Unknown');
+
+      if (!leadLocation) {
+        console.warn('⚠️ Lead has no location/city. Fallback to Round Robin.');
+        return await this.assignRoundRobin(agents, ruleId);
+      }
+
+      const matchingAgents = agents.filter(agent => {
+        const agentLocation = this.buildAgentLocation(agent);
+        return this.locationMatches(leadLocation, agentLocation);
+      });
+
+      console.log(`📍 Found ${matchingAgents.length} agents matching location "${leadLocation}"`);
+
+      if (matchingAgents.length === 0) {
+        console.warn(`⚠️ No agents found for location "${leadLocation}". Fallback to Round Robin.`);
+        return await this.assignRoundRobin(agents, ruleId);
+      }
+
+      const sortedAgents = [...matchingAgents].sort((a, b) => {
+        const aOrder = a.assignment_order || 0;
+        const bOrder = b.assignment_order || 0;
+        if (aOrder !== bOrder) return aOrder - bOrder;
+        return a.agent_id.localeCompare(b.agent_id);
+      });
+
+      const lastAssignedIndex = sortedAgents.length - 1;
+      const nextAgentIndex = (lastAssignedIndex + 1) % sortedAgents.length;
+      const selectedAgent = sortedAgents[nextAgentIndex];
+
+      if (!selectedAgent) {
+        console.error('No agent found at calculated index');
+        return null;
+      }
+
+      const maxOrder = sortedAgents[sortedAgents.length - 1]?.assignment_order || 0;
+      const newOrder = maxOrder >= 2147483640 ? 1 : maxOrder + 1;
+
+      const { error: updateError } = await supabase
+        .from('assignment_rule_agents')
+        .update({ assignment_order: newOrder })
+        .eq('rule_id', ruleId)
+        .eq('agent_id', selectedAgent.agent_id);
+
+      if (updateError) {
+        console.error('Error updating assignment order:', updateError);
+        return null;
+      }
+
+      console.log(`🔄 Location-Based: Assigned to ${selectedAgent.name} (Order: ${newOrder})`);
+      return selectedAgent.agent_id;
+
+    } catch (error) {
+      console.error('Error in assignLocationBased:', error);
+      return await this.assignRoundRobin(agents, ruleId);
+    }
+  }
+
   // Performance-Based Assignment (PLACEHOLDER - TO BE IMPLEMENTED)
   private static async assignPerformanceBased(agents: Agent[], ruleId?: string | null): Promise<string | null> {
     try {
@@ -290,6 +407,12 @@ export class AssignmentService {
         implemented: true
       },
       {
+        value: 'location_based',
+        label: 'Location-Based',
+        description: 'Matches lead location (City) with agent location',
+        implemented: true
+      },
+      {
         value: 'performance_based',
         label: 'Performance-Based',
         description: 'Assigns to agent with highest conversion rate and fastest response time',
@@ -307,7 +430,7 @@ export class AssignmentService {
         .select(`
           agent_id,
           assignment_order,
-          users!assignment_rule_agents_agent_id_fkey(id, name, role, status)
+          users!assignment_rule_agents_agent_id_fkey(id, name, role, status, address, city, state)
         `)
         .eq('rule_id', ruleId)
         .eq('is_active', true)
@@ -322,7 +445,10 @@ export class AssignmentService {
       const agents = data?.map(item => ({
         agent_id: item.agent_id,
         name: (item as unknown as { users: { name: string } }).users.name,
-        assignment_order: item.assignment_order
+        assignment_order: item.assignment_order,
+        address: (item as unknown as { users: { address?: string | null } }).users.address ?? null,
+        city: (item as unknown as { users: { city?: string | null } }).users.city ?? null,
+        state: (item as unknown as { users: { state?: string | null } }).users.state ?? null
       })) || [];
 
       console.log('✅ getRuleAgents result:', {
@@ -348,7 +474,7 @@ export class AssignmentService {
     try {
       const { data, error } = await supabase
         .from('users')
-        .select('id, name, role, status')
+        .select('id, name, role, status, address, city, state')
         .eq('organization_id', organizationId)
         .in('role', ['agent', 'independent_agent', 'channel_partner'])
         .eq('status', 'active');
@@ -360,7 +486,10 @@ export class AssignmentService {
 
       const agents = data?.map(agent => ({
         agent_id: agent.id,
-        name: agent.name
+        name: agent.name,
+        address: (agent.address as string | null) ?? null,
+        city: (agent.city as string | null) ?? null,
+        state: (agent.state as string | null) ?? null
       })) || [];
 
       console.log('✅ getOrganizationAgents result:', {
