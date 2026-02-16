@@ -1517,11 +1517,13 @@ export class FacebookLeadAdsWebhook {
 
       // Optional fields that might be populated
       message: fields.message || fields.comments || null,
-      industry: formName, // Store form name in industry field as requested
+      industry: formName, // Keep this for legacy compatibility
+      form_name: formName, // Store in the dedicated form_name field
       project_interested: fields.project_interested || null,
 
-      // Store raw Facebook data in a field if you have one, or skip if not available
-      // raw_data: leadData // Only if you have a JSON field for raw data
+      // NEW: Store form data and description
+      form_data: fields,
+      description: fields.description || fields.message || null
     };
 
     console.log(`✅ Successfully transformed lead ${leadData.id}:`);

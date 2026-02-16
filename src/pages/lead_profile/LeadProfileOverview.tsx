@@ -505,6 +505,31 @@ export default function LeadProfileOverview({
                     </div>
                 )}
 
+                {lead.form_data && typeof lead.form_data === 'object' && Object.keys(lead.form_data as object).length > 0 && (
+                    <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
+                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
+                            <i className="fas fa-file-alt mr-3 text-primary"></i>
+                            Form Submission Data
+                        </h2>
+                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                            {Object.entries(lead.form_data as Record<string, unknown>).map(([key, value]) => {
+                                // Skip some internal or basic info that's already shown
+                                if (['first_name', 'last_name', 'full_name', 'email', 'phone', 'phone_number', 'ad_id', 'form_id', 'campaign_id', 'form_name'].includes(key.toLowerCase())) return null;
+                                return (
+                                    <div key={key} className="bg-neutral-50 rounded-lg p-3 border border-neutral-200">
+                                        <h3 className="text-xs font-semibold text-neutral-500 uppercase tracking-wider mb-1">
+                                            {key.replace(/_/g, ' ')}
+                                        </h3>
+                                        <p className="text-base text-neutral-900 font-medium break-all whitespace-pre-wrap">
+                                            {typeof value === 'object' ? JSON.stringify(value) : String(value)}
+                                        </p>
+                                    </div>
+                                );
+                            })}
+                        </div>
+                    </div>
+                )}
+
                 {hasSiteVisitData && !isEditing && (
                     <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                         <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
@@ -777,6 +802,7 @@ export default function LeadProfileOverview({
                     </div>
                 )}
 
+
                 {(isEditing || lead.lead_source || lead.priority || lead.currency || lead.website || lead.web_page || lead.created_at) && (
                     <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
                         <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
@@ -907,7 +933,7 @@ export default function LeadProfileOverview({
                                             className="w-full"
                                             maxLength={20}
                                         >
-                                            <p className="text-lg font-semibold text-neutral-900 select-none">
+                                            <p className="text-lg font-semibold text-neutral-900 select-none truncate overflow-hidden text-ellipsis whitespace-nowrap">
                                                 {lead.lead_source}
                                             </p>
                                         </Tooltip>
@@ -924,7 +950,7 @@ export default function LeadProfileOverview({
                                             className="w-full"
                                             maxLength={20}
                                         >
-                                            <p className="text-lg font-semibold text-neutral-900 select-none">
+                                            <p className="text-lg font-semibold text-neutral-900 select-none truncate overflow-hidden text-ellipsis whitespace-nowrap">
                                                 {lead.subsource}
                                             </p>
                                         </Tooltip>
@@ -941,7 +967,7 @@ export default function LeadProfileOverview({
                                             className="w-full"
                                             maxLength={30}
                                         >
-                                            <p className="text-lg font-semibold text-neutral-900 select-none">
+                                            <p className="text-lg font-semibold text-neutral-900 select-none truncate overflow-hidden text-ellipsis whitespace-nowrap">
                                                 {lead.form_name}
                                             </p>
                                         </Tooltip>
