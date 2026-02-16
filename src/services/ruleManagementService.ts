@@ -362,7 +362,7 @@ export class RuleManagementService {
         .from('users')
         .select('id, name, email, role, status, parent_id')
         .eq('parent_id', managerId)
-        .in('role', ['agent', 'independent_agent', 'channel_partner'])
+        .eq('role', 'agent')
         .eq('status', 'active');
 
       if (error) {
