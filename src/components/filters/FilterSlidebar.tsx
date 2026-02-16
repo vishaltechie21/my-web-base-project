@@ -13,6 +13,7 @@ export interface FieldFilter {
   value: string | string[] | number | { from?: string; to?: string } | null
   options?: string[]
   active: boolean
+  displayValues?: string[]
   disableOperatorToggle?: boolean
 }
 
@@ -257,20 +258,20 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
 
           if (!error && data?.lead_statuses && Array.isArray(data.lead_statuses)) {
             // Include default statuses + custom organization statuses
-            const defaults = ['Not Contacted', 'Attempted to Contact', 'Contacted', 'Qualified', 'Unqualified']
+            const defaults = ['Not Contacted', 'Attempted to Contact', 'Contacted', 'Qualified', 'Unqualified', 'Junk Lead', 'Lost Lead', 'Dealer', 'Associate Disposition']
             const allStatuses = [...new Set([...defaults, ...data.lead_statuses])]
             setStatusOptions(allStatuses)
           } else {
             // Fallback to defaults
-            setStatusOptions(['Not Contacted', 'Attempted to Contact', 'Contacted', 'Qualified', 'Unqualified'])
+            setStatusOptions(['Not Contacted', 'Attempted to Contact', 'Contacted', 'Qualified', 'Unqualified', 'Junk Lead', 'Lost Lead', 'Dealer', 'Associate Disposition'])
           }
         } catch (error) {
           console.error('Error fetching status options:', error)
-          setStatusOptions(['Not Contacted', 'Attempted to Contact', 'Contacted', 'Qualified', 'Unqualified'])
+          setStatusOptions(['Not Contacted', 'Attempted to Contact', 'Contacted', 'Qualified', 'Unqualified', 'Junk Lead', 'Lost Lead', 'Dealer', 'Associate Disposition'])
         }
       } else {
         // Default statuses for admin or other entities
-        setStatusOptions(['Not Contacted', 'Attempted to Contact', 'Contacted', 'Qualified', 'Unqualified'])
+        setStatusOptions(['Not Contacted', 'Attempted to Contact', 'Contacted', 'Qualified', 'Unqualified', 'Junk Lead', 'Lost Lead', 'Dealer', 'Associate Disposition'])
       }
     }
 
@@ -2095,18 +2096,22 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       if (filter.id === 'organization_id' && Array.isArray(filter.value) && filter.value.length > 0) {
         // Map organization names to IDs
         const orgIds: string[] = []
+        const displayValues: string[] = []
+
         for (const name of filter.value) {
           if (typeof name === 'string') {
             const org = organizations.find(o => o.name === name)
             if (org?.id) {
               orgIds.push(org.id)
+              displayValues.push(name)
             }
           }
         }
 
         return {
           ...filter,
-          value: orgIds
+          value: orgIds,
+          displayValues
         }
       }
 
@@ -2114,11 +2119,14 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       if (filter.id === 'manager_id' && Array.isArray(filter.value) && filter.value.length > 0) {
         if (normalizedEntityType === 'teams') {
           const selectedManagerIds: string[] = []
+          const displayValues: string[] = []
+
           for (const name of filter.value) {
             if (typeof name === 'string') {
               const manager = managers.find(m => m.name === name)
               if (manager?.id) {
                 selectedManagerIds.push(manager.id)
+                displayValues.push(name)
               }
             }
           }
@@ -2126,17 +2134,21 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           return {
             ...filter,
             value: selectedManagerIds,
+            displayValues,
             field: 'parent_id'
           }
         }
 
         // Get all agents under the selected managers
         const selectedManagerIds: string[] = []
+        const displayValues: string[] = []
+
         for (const name of filter.value) {
           if (typeof name === 'string') {
             const manager = managers.find(m => m.name === name)
             if (manager?.id) {
               selectedManagerIds.push(manager.id)
+              displayValues.push(name)
             }
           }
         }
@@ -2146,46 +2158,58 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           .filter(agent => selectedManagerIds.includes(agent.manager_id))
           .map(agent => agent.id)
 
+        // Include both agents AND managers (so manager's own tasks show up)
+        const allIds = [...agentIds, ...selectedManagerIds]
+
         return {
           ...filter,
-          value: agentIds,
-          field: 'assigned_to' // Change field to assigned_to since we're filtering by agent IDs
+          value: allIds,
+          displayValues,
+          field: 'assigned_to' // Change field to assigned_to since we're filtering by agent/manager IDs
         }
       }
 
       // Map agent names to IDs for agent filter (leads and deals)
       if ((filter.id === 'assigned_to' || filter.id === 'agent_id') && Array.isArray(filter.value) && filter.value.length > 0) {
         const agentIds: string[] = []
+        const displayValues: string[] = []
+
         for (const name of filter.value) {
           if (typeof name === 'string') {
             const agent = agents.find(a => a.name === name)
             if (agent?.id) {
               agentIds.push(agent.id)
+              displayValues.push(name)
             }
           }
         }
 
         return {
           ...filter,
-          value: agentIds
+          value: agentIds,
+          displayValues
         }
       }
 
       // Map employee names to IDs for attendance, documents user_id filter, and employees id filter
       if ((filter.id === 'user_id' || filter.id === 'id') && Array.isArray(filter.value) && filter.value.length > 0) {
         const userIds: string[] = []
+        const displayValues: string[] = []
+
         for (const name of filter.value) {
           if (typeof name === 'string') {
             const agent = agents.find(a => a.name === name)
             if (agent?.id) {
               userIds.push(agent.id)
+              displayValues.push(name)
             }
           }
         }
 
         return {
           ...filter,
-          value: userIds
+          value: userIds,
+          displayValues
         }
       }
 
