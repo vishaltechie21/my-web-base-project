@@ -10,6 +10,8 @@ interface Agent {
   state?: string | null;
 }
 
+const ASSIGNEE_ROLES = ['agent', 'independent_agent', 'channel_partner'];
+
 // Assignment algorithm type
 type AssignmentMethod = 'round_robin' | 'load_based' | 'performance_based' | 'location_based';
 
@@ -434,7 +436,7 @@ export class AssignmentService {
         `)
         .eq('rule_id', ruleId)
         .eq('is_active', true)
-        .in('users.role', ['agent', 'independent_agent', 'channel_partner'])
+        .in('users.role', ASSIGNEE_ROLES)
         .eq('users.status', 'active');
 
       if (error) {
@@ -476,7 +478,7 @@ export class AssignmentService {
         .from('users')
         .select('id, name, role, status, address, city, state')
         .eq('organization_id', organizationId)
-        .in('role', ['agent', 'independent_agent', 'channel_partner'])
+        .in('role', ASSIGNEE_ROLES)
         .eq('status', 'active');
 
       if (error) {

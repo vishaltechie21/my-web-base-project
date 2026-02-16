@@ -7,6 +7,7 @@ type AssignmentMethod = 'round_robin' | 'load_based' | 'performance_based' | 'lo
 type Lead = { id: string; city?: string; location?: string; address?: Record<string, string> | string; state?: string };
 
 const VALID_AGENT_STATUSES = new Set(['active', 'available', 'pending']);
+const ASSIGNEE_ROLES = ['agent', 'independent_agent', 'channel_partner'];
 
 interface AgentWithLoad {
   agent_id: string;
@@ -454,7 +455,7 @@ export class AssignmentService {
 
           const normalizedRole = (user.role || '').toLowerCase();
           const normalizedStatus = (user.status || 'active').toLowerCase();
-          const isValidRole = normalizedRole === 'agent' || normalizedRole === 'independent_agent' || normalizedRole === 'channel_partner';
+          const isValidRole = ASSIGNEE_ROLES.includes(normalizedRole);
           const isValidStatus = VALID_AGENT_STATUSES.has(normalizedStatus);
           
           if (!isValidRole || !isValidStatus) {
@@ -503,7 +504,7 @@ export class AssignmentService {
         .from('users')
         .select('id, name, role, status, address, city, state')
         .eq('organization_id', organizationId)
-        .in('role', ['agent', 'independent_agent', 'channel_partner'])
+        .in('role', ASSIGNEE_ROLES)
         .eq('status', 'active');
 
       if (error) {
