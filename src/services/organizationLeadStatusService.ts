@@ -35,7 +35,7 @@ export class OrganizationLeadStatusService {
     'Attempted to Contact',
     'Contacted',
     'Dealer',
-    'Associate Disposition'
+    // 'Associate Disposition'
   ]
 
   /**
