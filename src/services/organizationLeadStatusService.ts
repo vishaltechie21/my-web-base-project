@@ -33,7 +33,9 @@ export class OrganizationLeadStatusService {
   static readonly DEFAULT_STATUSES: string[] = [
     'Not Contacted',
     'Attempted to Contact',
-    'Contacted'
+    'Contacted',
+    'Dealer',
+    // 'Associate Disposition'
   ]
 
   /**
@@ -57,6 +59,8 @@ export class OrganizationLeadStatusService {
     { status: 'Warm Lead', category: 'qualification', icon: 'fa-sun', color: 'bg-warning-light text-warning-dark border-warning-light' },
     { status: 'Hot Lead', category: 'qualification', icon: 'fa-fire', color: 'bg-neutral-50 text-neutral-700 border-neutral-200' },
     { status: 'Low Budget', category: 'qualification', icon: 'fa-wallet', color: 'bg-neutral-100 text-neutral-600 border-neutral-200' },
+    { status: 'Dealer', category: 'qualification', icon: 'fa-handshake', color: 'bg-purple-100 text-purple-700 border-purple-200' },
+    { status: 'Associate Disposition', category: 'qualification', icon: 'fa-user-tag', color: 'bg-primary-100 text-primary-dark border-primary-100' },
     { status: 'Pending Review', category: 'qualification', icon: 'fa-hourglass-half', color: 'bg-info-light text-info-dark border-info-light' },
 
     // Engagement statuses
@@ -90,7 +94,9 @@ export class OrganizationLeadStatusService {
     'Attempted to Contact',
     'Contacted',
     'Unqualified',
-    'Junk Lead'
+    'Junk Lead',
+    'Dealer',
+    'Associate Disposition'
   ]
 
   /**
