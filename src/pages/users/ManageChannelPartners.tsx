@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react'
+import React, { useCallback, useEffect, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
@@ -16,6 +16,33 @@ interface ChannelPartnerUser {
   [key: string]: unknown
 }
 
+interface AgentUser {
+  id: string
+  name: string | null
+  email: string | null
+  phone: string | null
+  role?: string | null
+  status?: string | null
+  created_at: string
+  [key: string]: unknown
+}
+
+function StatCard({ title, value, icon }: { title: string; value: string; icon: string }) {
+  return (
+    <div className="bg-white p-6 rounded-lg shadow-lg border cursor-pointer hover:shadow-xl transition-shadow duration-200">
+      <div className="flex items-center">
+        <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
+          <i className={`${icon} text-xl text-primary`}></i>
+        </div>
+        <div>
+          <p className="text-sm font-medium text-neutral-600">{title}</p>
+          <p className="text-2xl font-bold text-neutral-900">{value}</p>
+        </div>
+      </div>
+    </div>
+  )
+}
+
 export default function ManageChannelPartners() {
   const { data: profile } = useProfile()
   const navigate = useNavigate()
@@ -23,22 +50,52 @@ export default function ManageChannelPartners() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [updatingId, setUpdatingId] = useState<string | null>(null)
+  const [expandedPartnerId, setExpandedPartnerId] = useState<string | null>(null)
+  const [partnerAgents, setPartnerAgents] = useState<Record<string, AgentUser[]>>({})
+  const [partnerAgentsLoadingId, setPartnerAgentsLoadingId] = useState<string | null>(null)
+  const [partnerAgentsErrors, setPartnerAgentsErrors] = useState<Record<string, string | null>>({})
+  const [partnerAgentCounts, setPartnerAgentCounts] = useState<Record<string, number>>({})
   const [selectedUser, setSelectedUser] = useState<ChannelPartnerUser | null>(null)
 
-  useEffect(() => {
-    if (!profile) {
+  const fetchPartnerAgentCounts = useCallback(async (partnersList: ChannelPartnerUser[]) => {
+    const partnerIds = partnersList.map((partner) => partner.id)
+
+    if (partnerIds.length === 0) {
+      setPartnerAgentCounts({})
       return
     }
 
-    if (profile.role !== 'administrator' && profile.role !== 'organization') {
-      navigate(getRoleBasedRoute('/dashboard', profile.role))
-      return
+    try {
+      const { data, error: countsError } = await supabase
+        .from('users')
+        .select('id, parent_id')
+        .eq('role', 'agent')
+        .in('parent_id', partnerIds)
+
+      if (countsError) {
+        throw countsError
+      }
+
+      const counts = (data || []).reduce<Record<string, number>>((acc, agent) => {
+        const parentId = agent.parent_id as string | null
+        if (!parentId) return acc
+        acc[parentId] = (acc[parentId] || 0) + 1
+        return acc
+      }, {})
+
+      partnerIds.forEach((partnerId) => {
+        if (counts[partnerId] === undefined) {
+          counts[partnerId] = 0
+        }
+      })
+
+      setPartnerAgentCounts(counts)
+    } catch (_err) {
+      setPartnerAgentCounts((prev) => ({ ...prev }))
     }
+  }, [])
 
-    void fetchPartners()
-  }, [profile, navigate])
-
-  const fetchPartners = async () => {
+  const fetchPartners = useCallback(async () => {
     try {
       setLoading(true)
       setError(null)
@@ -53,13 +110,15 @@ export default function ManageChannelPartners() {
         throw usersError
       }
 
-      setPartners(data || [])
+      const nextPartners = data || []
+      setPartners(nextPartners)
+      await fetchPartnerAgentCounts(nextPartners)
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load channel partners')
     } finally {
       setLoading(false)
     }
-  }
+  }, [fetchPartnerAgentCounts])
 
   const handleApprove = async (id: string) => {
     try {
@@ -87,12 +146,61 @@ export default function ManageChannelPartners() {
     }
   }
 
-  const formatRoleLabel = (role: string | null | undefined): string => {
-    if (!role) return 'Unknown'
-    if (role === 'channel_partner') return 'Channel Partner'
-    if (role === 'independent_agent') return 'Independent Agent'
-    return role.charAt(0).toUpperCase() + role.slice(1)
+  useEffect(() => {
+    if (!profile) {
+      return
+    }
+
+    if (profile.role !== 'administrator' && profile.role !== 'organization') {
+      navigate(getRoleBasedRoute('/dashboard', profile.role))
+      return
+    }
+
+    void fetchPartners()
+  }, [fetchPartners, navigate, profile])
+
+  const fetchPartnerAgents = async (partnerId: string) => {
+    try {
+      setPartnerAgentsLoadingId(partnerId)
+      setPartnerAgentsErrors((prev) => ({ ...prev, [partnerId]: null }))
+
+      const { data, error: agentsError } = await supabase
+        .from('users')
+        .select('id, name, email, phone, role, status, created_at')
+        .eq('parent_id', partnerId)
+        .eq('role', 'agent')
+        .order('created_at', { ascending: false })
+
+      if (agentsError) {
+        throw agentsError
+      }
+
+      const agentsList = data || []
+      setPartnerAgents((prev) => ({ ...prev, [partnerId]: agentsList }))
+      setPartnerAgentCounts((prev) => ({ ...prev, [partnerId]: agentsList.length }))
+    } catch (err) {
+      setPartnerAgentsErrors((prev) => ({
+        ...prev,
+        [partnerId]: err instanceof Error ? err.message : 'Failed to load agents'
+      }))
+    } finally {
+      setPartnerAgentsLoadingId((prev) => (prev === partnerId ? null : prev))
+    }
   }
+
+  const handleTogglePartner = (partnerId: string) => {
+    if (expandedPartnerId === partnerId) {
+      setExpandedPartnerId(null)
+      return
+    }
+
+    setExpandedPartnerId(partnerId)
+    if (!partnerAgents[partnerId]) {
+      void fetchPartnerAgents(partnerId)
+    }
+  }
+
+  const totalAgentsCount = Object.values(partnerAgentCounts).reduce((sum, count) => sum + count, 0)
 
   if (loading) {
     return <Loader />
@@ -127,6 +235,19 @@ export default function ManageChannelPartners() {
         </div>
       </div>
 
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 mb-8">
+        <StatCard
+          title="Channel Partners"
+          value={partners.length.toString()}
+          icon="fas fa-handshake"
+        />
+        <StatCard
+          title="Total Agents"
+          value={totalAgentsCount.toString()}
+          icon="fas fa-users"
+        />
+      </div>
+
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
         <div className="mb-6 flex items-center justify-between">
           <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
@@ -144,99 +265,89 @@ export default function ManageChannelPartners() {
             <p className="text-neutral-600 text-lg"> NO channel partner found </p>
           </div>
         ) : (
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-neutral-200">
-              <thead className="bg-neutral-50">
-                <tr>
-                  <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                    <i className="fas fa-user mr-2"></i>
-                    Name
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                    <i className="fas fa-envelope mr-2"></i>
-                    Email
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                    <i className="fas fa-phone mr-2"></i>
-                    Phone
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                    <i className="fas fa-user-tag mr-2"></i>
-                    Role
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                    <i className="fas fa-check-circle mr-2"></i>
-                    Status
-                  </th>
-                  <th className="px-6 py-3 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider">
-                    <i className="fas fa-cogs mr-2"></i>
-                    Action
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="bg-white divide-y divide-neutral-200">
-                {partners.map((partner) => (
-                  <tr
-                    key={partner.id}
-                    className="hover:bg-neutral-50 transition-colors cursor-pointer"
-                    onClick={() => setSelectedUser(partner)}
-                  >
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm font-medium text-neutral-900">
-                        {partner.name || 'N/A'}
+          <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+            {partners.map((partner) => {
+              const isExpanded = expandedPartnerId === partner.id
+              const agents = partnerAgents[partner.id] || []
+              const isLoadingAgents = partnerAgentsLoadingId === partner.id
+              const agentsError = partnerAgentsErrors[partner.id]
+              const agentCountLabel = partnerAgentCounts[partner.id] ?? agents.length
+
+              return (
+                <div
+                  key={partner.id}
+                  className="bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200"
+                >
+                  <div className="p-6">
+                    <div className="flex items-start justify-between gap-3 mb-4">
+                      <div className="flex items-center space-x-3 min-w-0 flex-1">
+                        <div className="w-12 h-12 bg-primary-100 rounded-full flex items-center justify-center flex-shrink-0">
+                          <i className="fas fa-handshake text-primary text-lg"></i>
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <h3 className="font-semibold text-neutral-800 truncate" title={partner.name || ''}>
+                            {partner.name || 'N/A'}
+                          </h3>
+                          <p className="text-sm text-neutral-500 truncate" title={partner.email || ''}>
+                            {partner.email || 'N/A'}
+                          </p>
+                          <p className="text-xs text-neutral-400 truncate" title={partner.phone || ''}>
+                            {partner.phone || 'N/A'}
+                          </p>
+                        </div>
                       </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm text-neutral-600">
-                        {partner.email || 'N/A'}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <div className="text-sm text-neutral-600">
-                        {partner.phone || 'N/A'}
-                      </div>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
-                      <span className="inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium bg-neutral-100 text-neutral-800">
-                        <i className="fas fa-id-badge mr-1"></i>
-                        {formatRoleLabel(partner.role)}
-                      </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
                       <span
-                        className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
+                        className={`flex-shrink-0 self-start px-2 py-1 text-xs font-medium rounded-full ${
                           partner.is_approved
                             ? 'bg-success-light text-success'
                             : 'bg-warning-light text-warning'
                         }`}
                       >
-                        <i
-                          className={`fas ${
-                            partner.is_approved ? 'fa-check-circle' : 'fa-clock'
-                          } mr-1`}
-                        ></i>
-                        {partner.is_approved ? 'Approved' : 'Pending Approval'}
+                        {partner.is_approved ? 'Approved' : 'Pending'}
                       </span>
-                    </td>
-                    <td className="px-6 py-4 whitespace-nowrap">
+                    </div>
+
+                    <div className="mb-4">
+                      <div
+                        className="text-center p-3 bg-neutral-100 rounded-lg cursor-pointer hover:bg-neutral-200 transition-colors"
+                        onClick={() => handleTogglePartner(partner.id)}
+                      >
+                        <div className="text-lg font-bold text-neutral-800">
+                          {isLoadingAgents ? '...' : agentCountLabel}
+                        </div>
+                        <div className="text-sm text-neutral-500">Agents</div>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap gap-2">
+                      <button
+                        onClick={() => handleTogglePartner(partner.id)}
+                        className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+                      >
+                        <i className="fas fa-eye mr-1"></i>
+                        {isExpanded ? 'Hide Agents' : 'View Agents'}
+                      </button>
+                      <button
+                        onClick={() => setSelectedUser(partner)}
+                        className="flex-1 px-3 py-2 text-xs font-medium text-info bg-info-light rounded-md hover:bg-info-light/80 transition-colors cursor-pointer"
+                      >
+                        <i className="fas fa-info-circle mr-1"></i>
+                        View Details
+                      </button>
                       {partner.is_approved ? (
                         <button
                           type="button"
-                          className="px-4 py-2 text-xs font-semibold rounded-lg border border-neutral-200 text-neutral-500 cursor-default"
+                          className="flex-1 px-3 py-2 text-xs font-medium rounded-md border border-neutral-200 text-neutral-500 cursor-default"
                           disabled
-                          onClick={(e) => e.stopPropagation()}
                         >
                           Already Approved
                         </button>
                       ) : (
                         <button
                           type="button"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            void handleApprove(partner.id)
-                          }}
+                          onClick={() => void handleApprove(partner.id)}
                           disabled={updatingId === partner.id}
-                          className={`px-4 py-2 text-xs font-semibold rounded-lg text-white shadow-sm transition-colors ${
+                          className={`flex-1 px-3 py-2 text-xs font-medium rounded-md text-white shadow-sm transition-colors ${
                             updatingId === partner.id
                               ? 'bg-primary/60 cursor-not-allowed'
                               : 'bg-primary hover:bg-primary-dark'
@@ -245,11 +356,64 @@ export default function ManageChannelPartners() {
                           {updatingId === partner.id ? 'Approving...' : 'Approve'}
                         </button>
                       )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+                    </div>
+
+                    {isExpanded && (
+                      <div className="mt-4 border-t border-neutral-200 pt-4">
+                        <div className="flex items-center justify-between mb-3">
+                          <div className="text-sm font-semibold text-neutral-700">
+                            Agents under {partner.name || 'Channel Partner'} ({agents.length})
+                          </div>
+                        </div>
+                        {isLoadingAgents ? (
+                          <div className="text-sm text-neutral-500">Loading agents...</div>
+                        ) : agentsError ? (
+                          <div className="text-sm text-error">{agentsError}</div>
+                        ) : agents.length === 0 ? (
+                          <div className="text-sm text-neutral-500">
+                            No agents found under this channel partner
+                          </div>
+                        ) : (
+                          <div className="space-y-3">
+                            {agents.map((agent) => (
+                              <div key={agent.id} className="w-full bg-white rounded-lg border p-4 shadow-sm">
+                                <div className="flex items-start justify-between gap-3">
+                                  <div className="flex items-center space-x-3 min-w-0">
+                                    <div className="w-10 h-10 bg-success-light rounded-full flex items-center justify-center flex-shrink-0">
+                                      <i className="fas fa-user text-success text-sm"></i>
+                                    </div>
+                                    <div className="min-w-0">
+                                      <h4 className="text-sm font-semibold text-neutral-800 truncate" title={agent.name || ''}>
+                                        {agent.name || 'N/A'}
+                                      </h4>
+                                      <p className="text-xs text-neutral-500 truncate" title={agent.email || ''}>
+                                        {agent.email || 'N/A'}
+                                      </p>
+                                      <p className="text-xs text-neutral-400 truncate" title={agent.phone || ''}>
+                                        {agent.phone || 'N/A'}
+                                      </p>
+                                    </div>
+                                  </div>
+                                  <span
+                                    className={`flex-shrink-0 self-start px-2 py-1 text-xs font-medium rounded-full ${
+                                      agent.status === 'active'
+                                        ? 'bg-success-light text-success'
+                                        : 'bg-error-light text-error'
+                                    }`}
+                                  >
+                                    {agent.status || 'inactive'}
+                                  </span>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                </div>
+              )
+            })}
           </div>
         )}
       </div>
