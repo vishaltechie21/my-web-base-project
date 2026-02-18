@@ -1643,7 +1643,7 @@ export class TataTeleService {
 
       if (agentPhone) {
         const agents = await this.findAgentIdByPhone(organizationId, agentPhone as string);
-        if (agents && agents.length > 0) agentId = agents[0].id;
+        if (agents && agents.length > 0) agentId = agents[0]?.id;
       }
 
       if (customerPhone) {
