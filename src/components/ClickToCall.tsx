@@ -342,18 +342,29 @@ export default function ClickToCall({
           const members = await callerdeskAPI.getMembers(apiKey);
           const matchedMember = members.find(m => {
             const mPhone = m.agent_phone ? normalizeForCallerDesk(m.agent_phone) : '';
-            return mPhone === userPhone || mPhone.endsWith(userPhone) || userPhone.endsWith(mPhone);
+            // STRICT MATCH: Only connect if the 10-digit mobile numbers are identical.
+            return mPhone === userPhone && userPhone.length === 10;
           });
 
           if (matchedMember) {
-            console.log('Found matching member on CallerDesk:', matchedMember);
+            console.log(`🎯 [ClickToCall] Exact match found! CRM User: ${user.name}, CallerDesk Member: ${matchedMember.agent_name} (ID: ${matchedMember.agent_id})`);
+
+            // Safety Check: If the names are completely different, warn the user
+            const crmFirstName = user.name.split(' ')[0].toLowerCase();
+            const cdFirstName = matchedMember.agent_name.split(' ')[0].toLowerCase();
+
+            if (crmFirstName !== cdFirstName && !matchedMember.agent_name.toLowerCase().includes(crmFirstName)) {
+              console.warn(`⚠️ [ClickToCall] Name mismatch! Matched CD agent "${matchedMember.agent_name}" for CRM user "${user.name}"`);
+            }
+
             memberId = matchedMember.agent_id;
             await supabase
               .from('users')
               .update({ callerdesk_member_id: memberId })
               .eq('id', user.id);
           } else {
-            showErrorAlert('Could not find your phone number in CallerDesk member list.');
+            console.error(`❌ [ClickToCall] No exact phone match for ${userPhone}. Available on CD:`, members.map(m => `${m.agent_name}: ${m.agent_phone}`));
+            showErrorAlert(`Could not find a CallerDesk member with your exact 10-digit phone number (${userPhone}). Please verify your phone number in both systems.`);
             return;
           }
         }

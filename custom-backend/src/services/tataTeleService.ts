@@ -1595,5 +1595,90 @@ export class TataTeleService {
       console.error('❌ Exception in createTimelineEvents:', error);
     }
   }
+
+  /**
+   * NEW: Emit real-time status updates for all call states.
+   * This handles the matching and emission logic for Tata Tele calls.
+   */
+  static async emitRealtimeCallStatus(payload: Record<string, unknown>, organizationId: string, ioOverride?: unknown): Promise<void> {
+    try {
+      const io = (ioOverride || (this as unknown as { io?: unknown }).io) as { emit: (event: string, ...args: unknown[]) => void } | undefined;
+      if (!io || typeof io.emit !== 'function') return;
+
+      const p = payload as {
+        uuid?: string;
+        call_id?: string;
+        ref_id?: string;
+        call_status?: string;
+        direction?: string;
+        call_connected?: boolean;
+        agent_number?: string;
+        answered_agent_number?: string;
+        call_to_number?: string;
+        destination_number?: string;
+        caller_id_number?: string;
+        from_number?: string;
+        duration?: string | number;
+        billsec?: string | number;
+        recording_url?: string;
+      };
+      const callId = (p.uuid || p.call_id || p.ref_id) as string;
+      let callStatus = ((p.call_status || '') as string).toLowerCase();
+      const direction = ((p.direction || 'outbound') as string).toLowerCase();
+
+      // Map statuses for UI consistency
+      if (p.call_connected === true) callStatus = 'answered';
+
+      // Resolve Agent & Lead
+      let agentId = null;
+      let leadId = null;
+
+      const agentPhone = direction.includes('outbound')
+        ? (p.agent_number || p.answered_agent_number)
+        : (p.answered_agent_number || p.call_to_number);
+
+      const customerPhone = direction.includes('outbound')
+        ? (p.destination_number || p.call_to_number)
+        : (p.caller_id_number || p.from_number);
+
+      if (agentPhone) {
+        const agents = await this.findAgentIdByPhone(organizationId, agentPhone as string);
+        if (agents && agents.length > 0) agentId = agents[0].id;
+      }
+
+      if (customerPhone) {
+        const cleanedCustomer = (customerPhone as string).replace(/\D/g, '').slice(-10);
+        const { data: lead } = await supabase
+          .from('leads')
+          .select('id')
+          .eq('organization_id', organizationId)
+          .filter('phone', 'ilike', `%${cleanedCustomer}%`)
+          .maybeSingle();
+        if (lead) leadId = lead.id;
+      }
+
+      if (!agentId || !leadId) return;
+
+      const terminalStates = ['completed', 'failed', 'busy', 'no_answer', 'missed', 'hangup', 'normal_clearing'];
+      const isTerminal = terminalStates.includes(callStatus);
+      const eventName = isTerminal ? 'call-completed' : 'call-status-update';
+
+      const broadcastPayload = {
+        leadId,
+        agentId,
+        organizationId,
+        callId,
+        callStatus: isTerminal ? 'completed' : callStatus,
+        callDuration: parseInt((p.duration || p.billsec || '0') as string, 10),
+        recordingUrl: p.recording_url || null,
+        timestamp: new Date().toISOString()
+      };
+
+      console.log(`\u{1F4E1} [Tata Realtime] Emitting ${eventName} for Lead: ${leadId}, Agent: ${agentId}, Status: ${callStatus}`);
+      io.emit(eventName, broadcastPayload);
+    } catch (err) {
+      console.error('\u274C Error emitting Tata realtime status:', err);
+    }
+  }
 }
 

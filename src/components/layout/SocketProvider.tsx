@@ -89,6 +89,25 @@ export function SocketProvider({ children }: SocketProviderProps) {
           console.log('ℹ️ [Socket] Call-completed event is not for current agent, ignoring');
         }
       });
+      // Listen for call status update events (ringing, answered, etc.)
+      socketInstance.on('call-status-update', (data: {
+        leadId: string;
+        agentId: string;
+        organizationId: string;
+        callId: string;
+        callStatus: string;
+        callDuration: number;
+        timestamp: string;
+      }) => {
+        console.log('📞 [Socket] Received call-status-update event:', data);
+
+        // Only process if it's for the current user
+        if (profile && data.agentId === profile.id) {
+          window.dispatchEvent(new CustomEvent('callStatusUpdate', {
+            detail: data
+          }));
+        }
+      });
     }
 
     // Cleanup on unmount
@@ -99,6 +118,7 @@ export function SocketProvider({ children }: SocketProviderProps) {
         socketInstance.off('connect_error');
         socketInstance.off('quotation-expired');
         socketInstance.off('call-completed');
+        socketInstance.off('call-status-update');
       }
     };
   }, [profile]);
