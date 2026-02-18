@@ -386,6 +386,21 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
                 const newMetadata = { ...(event.metadata as Record<string, unknown>) }
                 let changed = false
 
+                if (newMetadata.previous_status !== undefined) {
+                  const val = prompt('Edit Previous Status:', String(newMetadata.previous_status))
+                  if (val !== null && val !== String(newMetadata.previous_status)) {
+                    newMetadata.previous_status = val
+                    changed = true
+                  }
+                }
+                if (newMetadata.new_status !== undefined) {
+                  const val = prompt('Edit New Status:', String(newMetadata.new_status))
+                  if (val !== null && val !== String(newMetadata.new_status)) {
+                    newMetadata.new_status = val
+                    changed = true
+                  }
+                }
+
                 if (newMetadata.sold_to !== undefined) {
                   const val = prompt(`Edit ${UI_TERMINOLOGY.SOLD_TO}:`, String(newMetadata.sold_to))
                   if (val !== null && val !== String(newMetadata.sold_to)) {
