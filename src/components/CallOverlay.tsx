@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { useCall } from '../context/CallContext';
+import { useCall } from '../hooks/useCall';
 
 export default function CallOverlay() {
     const { currentCall, callStatus, endCall } = useCall();
@@ -9,7 +9,7 @@ export default function CallOverlay() {
     // Timer logic
     useEffect(() => {
         let interval: NodeJS.Timeout;
-        if (callStatus === 'answered' && currentCall?.startTime) {
+        if ((callStatus === 'answered' || callStatus === 'dialing' || callStatus === 'ringing') && currentCall?.startTime) {
             // Calculate elapsed time from start
             interval = setInterval(() => {
                 const now = Date.now();
@@ -21,7 +21,11 @@ export default function CallOverlay() {
         return () => clearInterval(interval);
     }, [callStatus, currentCall]);
 
-    if (!currentCall && callStatus === 'idle') return null;
+
+
+    if ((!currentCall && callStatus === 'idle')) {
+        return null;
+    }
 
     const formatTime = (seconds: number) => {
         const mins = Math.floor(seconds / 60);
@@ -31,7 +35,7 @@ export default function CallOverlay() {
 
     const getStatusText = () => {
         switch (callStatus) {
-            case 'dialing': return 'Dialing...';
+            case 'dialing': return 'Calling...';
             case 'ringing': return 'Ringing...';
             case 'answered': return 'Connected';
             case 'completed': return 'Call Ended';
@@ -52,44 +56,46 @@ export default function CallOverlay() {
     };
 
     return createPortal(
-        <div className="fixed bottom-6 right-6 z-[9999] animate-in slide-in-from-bottom-10 fade-in duration-300">
-            <div className="bg-white rounded-2xl shadow-2xl border border-neutral-100 p-4 w-80 flex items-center gap-4 relative overflow-hidden group hover:shadow-3xl transition-all">
+        <div className="fixed bottom-8 right-8 z-[9999] animate-in slide-in-from-bottom-10 fade-in duration-300">
+            <div className="bg-white rounded-3xl shadow-2xl border border-neutral-100 p-6 w-[400px] flex items-center gap-6 relative overflow-hidden group hover:shadow-3xl transition-all">
 
                 {/* Status Indicator / Avatar Placeholder */}
-                <div className={`w-12 h-12 rounded-full flex items-center justify-center shadow-inner ${getStatusColor()} transition-colors duration-500`}>
+                <div className={`w-20 h-20 rounded-full flex items-center justify-center shadow-inner ${getStatusColor()} transition-colors duration-500 shrink-0`}>
                     <i className={`fas ${callStatus === 'dialing' ? 'fa-spinner fa-spin' :
-                            callStatus === 'ringing' ? 'fa-phone-volume animate-bounce' :
-                                callStatus === 'answered' ? 'fa-microphone' :
-                                    callStatus === 'failed' ? 'fa-times' :
-                                        'fa-phone'
-                        } text-lg`}></i>
+                        callStatus === 'ringing' ? 'fa-phone-volume animate-bounce' :
+                            callStatus === 'answered' ? 'fa-microphone' :
+                                callStatus === 'failed' ? 'fa-times' :
+                                    'fa-phone'
+                        } text-3xl`}></i>
                 </div>
 
                 {/* Content */}
-                <div className="flex-1 min-w-0">
-                    <h4 className="font-bold text-neutral-800 truncate text-base leading-tight">
+                <div className="flex-1 min-w-0 flex flex-col gap-2">
+                    <h4 className="font-bold text-neutral-800 truncate text-2xl leading-tight">
                         {currentCall?.leadName || 'Unknown Lead'}
                     </h4>
-                    <div className="flex items-center gap-2 mt-1">
-                        <span className={`text-xs font-medium px-2 py-0.5 rounded-full ${callStatus === 'answered' ? 'bg-success/10 text-success' : 'bg-neutral-100 text-neutral-500'
+
+                    <div className="flex items-center gap-3">
+                        <span className={`text-lg font-mono font-bold tracking-wider ${['answered', 'dialing', 'ringing'].includes(callStatus) ? 'text-neutral-700' : 'text-neutral-400'}`}>
+                            {formatTime(duration)}
+                        </span>
+                        <div className="h-4 w-[1px] bg-neutral-300"></div>
+                        <span className={`text-sm font-medium px-3 py-1 rounded-full ${callStatus === 'answered' ? 'bg-success/10 text-success' :
+                            (callStatus === 'dialing' || callStatus === 'ringing') ? 'bg-warning/10 text-warning-dark' :
+                                'bg-neutral-100 text-neutral-500'
                             }`}>
                             {getStatusText()}
                         </span>
-                        {callStatus === 'answered' && (
-                            <span className="text-xs font-mono text-neutral-600 font-semibold">
-                                {formatTime(duration)}
-                            </span>
-                        )}
                     </div>
                 </div>
 
                 {/* Action Button (Hangup/Close) */}
                 <button
                     onClick={endCall}
-                    className="w-8 h-8 rounded-full bg-neutral-100 hover:bg-error hover:text-white text-neutral-400 transition-colors flex items-center justify-center absolute top-2 right-2 opacity-0 group-hover:opacity-100"
+                    className="w-10 h-10 rounded-full bg-neutral-100 hover:bg-error hover:text-white text-neutral-400 transition-colors flex items-center justify-center absolute top-4 right-4 opacity-0 group-hover:opacity-100"
                     title="End Call / Close"
                 >
-                    <i className="fas fa-times text-xs"></i>
+                    <i className="fas fa-times text-sm"></i>
                 </button>
 
                 {/* Background decorative pulse for ringing */}

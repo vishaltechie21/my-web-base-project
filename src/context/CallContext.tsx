@@ -12,7 +12,7 @@ import Swal from 'sweetalert2';
 
 type CallStatus = 'idle' | 'dialing' | 'ringing' | 'answered' | 'finalizing' | 'failed' | 'completed';
 
-interface ActiveCall {
+export interface ActiveCall {
     leadId: string;
     leadName: string;
     phoneNumber: string;
@@ -21,7 +21,7 @@ interface ActiveCall {
     startTime?: number; // timestamp
 }
 
-interface CallContextType {
+export interface CallContextType {
     currentCall: ActiveCall | null;
     callStatus: CallStatus;
     initiateCall: (params: {
@@ -34,7 +34,7 @@ interface CallContextType {
     endCall: () => void; // Mostly for UI cleanup since actual hangup might happen elsewhere
 }
 
-const CallContext = createContext<CallContextType | undefined>(undefined);
+export const CallContext = createContext<CallContextType | undefined>(undefined);
 
 export function CallProvider({ children }: { children: ReactNode }) {
     const { data: user } = useProfile();
@@ -46,10 +46,54 @@ export function CallProvider({ children }: { children: ReactNode }) {
         const restoreCall = async () => {
             if (!user?.id || !user?.current_call_id) return;
 
-            // Simplified restore logic for now
-            // In a real app, we'd fetch the lead details associated with this call ID
-            // For now, we wait for a socket event to potentially populate more info
-            // or we just trust the component state if it was persisted (not persisted here yet)
+            try {
+                const { data: callData, error } = await supabase
+                    .from('call_logs')
+                    .select(`
+                        id,
+                        lead_id,
+                        call_start_time,
+                        call_status,
+                        leads (
+                            id,
+                            full_name,
+                            first_name,
+                            last_name,
+                            phone
+                        )
+                    `)
+                    .eq('id', user.current_call_id)
+                    .single();
+
+                if (error || !callData) return;
+
+                const rawStatus = callData.call_status?.toLowerCase();
+                let status: CallStatus = 'idle';
+
+                if (rawStatus === 'ringing') status = 'ringing';
+                else if (rawStatus === 'answered' || rawStatus === 'answering' || rawStatus === 'in-progress') status = 'answered';
+                else if (rawStatus === 'completed') status = 'completed';
+                else if (rawStatus === 'failed' || rawStatus === 'busy' || rawStatus === 'no_answer') status = 'failed';
+                else status = 'dialing';
+
+                // If completed/failed, don't restore state as it's done
+                if (status === 'completed' || status === 'failed' || status === 'idle') return;
+
+                const lead = Array.isArray(callData.leads) ? callData.leads[0] : callData.leads;
+                const leadName = lead ? (lead.full_name || `${lead.first_name || ''} ${lead.last_name || ''}`).trim() : 'Unknown Lead';
+
+                setCurrentCall({
+                    leadId: callData.lead_id || '',
+                    leadName: leadName || 'Unknown Lead',
+                    phoneNumber: lead?.phone || '',
+                    platform: 'tata_tele', // Defaulting since platform isn't strictly tracked in basic logs yet
+                    callId: callData.id,
+                    startTime: callData.call_start_time ? new Date(callData.call_start_time).getTime() : undefined
+                });
+                setCallStatus(status);
+            } catch (err) {
+                console.error('Error restoring call state:', err);
+            }
         };
         restoreCall();
     }, [user]);
@@ -166,13 +210,15 @@ export function CallProvider({ children }: { children: ReactNode }) {
             return;
         }
 
+        console.log('CallContext initiateCall:', { leadId, phoneNumber, platform });
+
         // Set immediate optimistic state
         setCurrentCall({
             leadId,
             leadName,
             phoneNumber,
             platform,
-            startTime: undefined
+            startTime: Date.now()
         });
         setCallStatus('dialing');
 
@@ -260,10 +306,11 @@ export function CallProvider({ children }: { children: ReactNode }) {
             // If successful, we wait for socket events to update state to 'ringing', etc.
             // But we keep 'dialing' for now.
 
-        } catch (error: any) {
+        } catch (error: unknown) {
             console.error('Call init error:', error);
             setCallStatus('failed');
-            Swal.fire('Call Failed', error.message || 'Unknown error', 'error');
+            const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+            Swal.fire('Call Failed', errorMessage, 'error');
             setTimeout(() => {
                 setCurrentCall(null);
                 setCallStatus('idle');
@@ -283,12 +330,4 @@ export function CallProvider({ children }: { children: ReactNode }) {
             {children}
         </CallContext.Provider>
     );
-}
-
-export function useCall() {
-    const context = useContext(CallContext);
-    if (!context) {
-        throw new Error('useCall must be used within a CallProvider');
-    }
-    return context;
 }

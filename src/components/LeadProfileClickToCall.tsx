@@ -4,7 +4,7 @@ import { useProfile } from '../hooks/useProfile';
 import { useAIMode } from '../hooks/useAIMode';
 import { supabase } from '../../supabase/lib/supabase';
 import Swal from 'sweetalert2';
-import { useCall } from '../context/CallContext';
+import { useCall } from '../hooks/useCall';
 
 interface LeadProfileClickToCallProps {
     leadId: string;
@@ -121,6 +121,27 @@ export default function LeadProfileClickToCall({
             return;
         }
 
+        // 2. Trigger status transition popup if applicable (Optimistic UI update)
+        // We do this BEFORE awaiting initiateCall so it appears immediately for the user
+        const normalizedStatus = (currentStatus || '').trim().toLowerCase();
+        const nextMap: Record<string, string> = {
+            'uncontacted': 'Attempted to Contact',
+            'new': 'Attempted to Contact',
+            'new lead': 'Attempted to Contact',
+            'not contacted': 'Attempted to Contact',
+            'fresh': 'Attempted to Contact',
+            'attempted to contact': 'Contacted',
+            'attempted': 'Contacted',
+            'contacted': 'Follow Up',
+            'follow up': 'Follow Up',
+            'followup': 'Follow Up'
+        };
+
+        if (onStatusChangeInitiated && nextMap[normalizedStatus]) {
+            console.log(`🚀 [LeadProfileClickToCall] Optimistically triggering status change modal for: ${normalizedStatus} -> ${nextMap[normalizedStatus]}`);
+            onStatusChangeInitiated(currentStatus || 'Not Contacted', nextMap[normalizedStatus]);
+        }
+
         try {
             await initiateCall({
                 leadId,
@@ -129,22 +150,6 @@ export default function LeadProfileClickToCall({
                 assignedAgentId,
                 platform
             });
-
-            // Trigger status transition popup if applicable (Optimistic UI update)
-            const normalizedStatus = (currentStatus || '').toLowerCase();
-            const nextMap: Record<string, string> = {
-                'uncontacted': 'Attempted to Contact',
-                'new': 'Attempted to Contact',
-                'not contacted': 'Attempted to Contact',
-                'attempted to contact': 'Contacted',
-                'contacted': 'Follow Up'
-            };
-
-            if (onStatusChangeInitiated && nextMap[normalizedStatus]) {
-                setTimeout(() => {
-                    onStatusChangeInitiated(currentStatus || 'Not Contacted', nextMap[normalizedStatus]);
-                }, 1000);
-            }
 
         } catch (err: unknown) {
             // Error handling is mostly done in Context (Swal alert), but we catch here to prevent crash
@@ -178,9 +183,9 @@ export default function LeadProfileClickToCall({
                 title={effectiveCallState === 'idle' ? 'Start Call' : `Call Progress: ${effectiveCallState}`}
             >
                 <i className={`fas text-xl ${effectiveCallState === 'idle' ? 'fa-phone' :
-                        effectiveCallState === 'dialing' ? 'fa-spinner fa-spin' :
-                            effectiveCallState === 'ringing' ? 'fa-phone-volume' :
-                                effectiveCallState === 'failed' ? 'fa-times' : 'fa-headset'
+                    effectiveCallState === 'dialing' ? 'fa-spinner fa-spin' :
+                        effectiveCallState === 'ringing' ? 'fa-phone-volume' :
+                            effectiveCallState === 'failed' ? 'fa-times' : 'fa-headset'
                     }`}></i>
             </button>
 
