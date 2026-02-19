@@ -13,6 +13,7 @@ import { useFeatures } from '../../hooks/useFeatures'
 import { useFormContext } from '../../hooks/useFormContext'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../../types/user'
+import CallOverlay from '../CallOverlay'
 import Swal from 'sweetalert2'
 
 export default function AppLayout() {
@@ -590,6 +591,7 @@ export default function AppLayout() {
           <div className="flex-1 overflow-y-auto p-4 lg:p-6 bg-neutral-50 w-full">
             <Outlet />
           </div>
+          <CallOverlay />
         </main>
       </div>
     </div>
