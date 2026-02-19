@@ -391,22 +391,24 @@ export default function ClickToCall({
         const isAICall = platform === 'ai_agent';
         setSuccess(`Call initiated successfully! ${isAICall ? 'AI agent will handle the call.' : `Call ID: ${callId}`}`);
 
-        // Manually trigger the call completion event
-        setTimeout(() => {
-          const event = new CustomEvent('callCompleted', {
-            detail: {
-              leadId: leadId,
-              agentId: user.id,
-              callId: callId,
-              callStatus: 'completed',
-              hangupCause: 'Completed',
-              callDuration: 0,
-              recordingUrl: null,
-              timestamp: new Date().toISOString()
-            }
-          });
-          window.dispatchEvent(event);
-        }, 3000);
+        if (isAICall) {
+          // Manually trigger the call completion event for AI calls (simulation)
+          setTimeout(() => {
+            const event = new CustomEvent('callCompleted', {
+              detail: {
+                leadId: leadId,
+                agentId: user.id,
+                callId: callId,
+                callStatus: 'completed',
+                hangupCause: 'Completed',
+                callDuration: 0,
+                recordingUrl: null,
+                timestamp: new Date().toISOString()
+              }
+            });
+            window.dispatchEvent(event);
+          }, 3000);
+        }
 
         setTimeout(() => setSuccess(null), 15000);
 
