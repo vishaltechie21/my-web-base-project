@@ -251,6 +251,9 @@ const handleCallerDeskWebhook = async (req: express.Request, res: express.Respon
       };
     }
 
+    // NEW: Fire real-time status updates for transitions (ringing, answered, etc.)
+    await CallerDeskService.emitRealtimeCallStatus(payload, organizationId, io);
+
     // Process with CallerDeskService
     await CallerDeskService.processWebhook(payload, organizationId);
 
