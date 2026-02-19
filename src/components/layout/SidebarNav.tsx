@@ -1,5 +1,5 @@
 import { NavLink, useLocation } from 'react-router-dom'
-import { useEffect, useState, type MouseEvent } from 'react'
+import { useEffect, useState, useRef, type MouseEvent } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { useFeatures } from '../../hooks/useFeatures'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
@@ -44,15 +44,15 @@ function NavItem({
       onClick={handleClick}
       tabIndex={disabled ? -1 : undefined}
       className={({ isActive }) =>
-        `flex items-center ${collapsed ? 'h-12 justify-center px-0' : 'px-4'} ${collapsed ? 'gap-0' : 'gap-3'} rounded-xl border py-3 text-sm transition-all duration-200 ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${isActive
-          ? 'border-primary/30 bg-primary/10 text-primary shadow-sm'
+        `flex items-center ${collapsed ? 'h-14 w-14 justify-center px-0' : 'px-4'} ${collapsed ? 'gap-0' : 'gap-3'} ${collapsed ? 'rounded-2xl' : 'rounded-xl'} border ${collapsed ? 'py-0' : 'py-3'} text-sm transition-all duration-200 ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${isActive
+          ? (collapsed ? 'border-primary/30 bg-primary/10 text-primary' : 'border-primary/30 bg-primary/10 text-primary')
           : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 hover:border-primary/20 hover:text-primary'
         }`
       }
       title={label}
       aria-disabled={disabled}
     >
-      <span className={`text-lg transition-colors duration-200 ${collapsed ? 'text-primary' : 'text-neutral-500 group-hover:text-primary'}`} aria-hidden>{icon}</span>
+      <span className={`transition-colors duration-200 ${collapsed ? 'text-neutral-700 text-xl' : 'text-neutral-500 text-lg group-hover:text-primary'}`} aria-hidden>{icon}</span>
       {!collapsed && <span className="font-medium">{label}</span>}
     </NavLink>
   )
@@ -83,18 +83,26 @@ function SectionHeader({
     onClick()
   }
 
+  const handleKeyDown = (e: React.KeyboardEvent<HTMLButtonElement>) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault()
+      handleClick()
+    }
+  }
+
   return (
     <button
       type="button"
-      className={`flex w-full items-center ${collapsed ? 'justify-center h-12' : 'justify-between'} rounded-xl border border-neutral-200 bg-white ${collapsed ? 'px-0' : 'px-4'} py-3 text-left text-sm text-neutral-700 shadow-sm transition-all duration-200 ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-neutral-50 hover:border-primary/20'} focus:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
+      className={`flex w-full items-center ${collapsed ? 'justify-center h-14' : 'justify-between'} ${collapsed ? 'rounded-2xl px-0' : 'rounded-xl px-4'} border border-neutral-200 bg-white ${collapsed ? '' : ''} py-3 text-left text-sm text-neutral-700 transition-all duration-200 ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-neutral-50 hover:border-primary/20'} focus:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
       onClick={handleClick}
+      onKeyDown={handleKeyDown}
       aria-expanded={isOpen}
       aria-disabled={disabled}
       tabIndex={disabled ? -1 : undefined}
       title={title}
     >
       <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
-        <span className="text-neutral-500 text-lg" aria-hidden>{icon}</span>
+        <span className={`${collapsed ? 'text-neutral-700 text-xl' : 'text-neutral-500 text-lg'}`} aria-hidden>{icon}</span>
         {!collapsed && <span className="font-medium">{title}</span>}
       </span>
       {!collapsed && (
@@ -106,8 +114,19 @@ function SectionHeader({
   )
 }
 
+const CollapsedDropdown = ({ children }: { children: React.ReactNode }) => {
+  return (
+    <div className="absolute left-full top-0 ml-3 w-64 bg-white border border-neutral-200 rounded-lg shadow-lg z-[90]">
+      <div className="p-4 space-y-3">
+        {children}
+      </div>
+    </div>
+  );
+};
+
 export default function SidebarNav({ onNavigate, collapsed = false }: { onNavigate?: () => void; collapsed?: boolean }) {
   const location = useLocation()
+  const containerRef = useRef<HTMLDivElement | null>(null)
   // Section states for expanded navigation
   const [leadsOpen, setLeadsOpen] = useState(false)
   const [dealsOpen, setDealsOpen] = useState(false)
@@ -135,6 +154,31 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       setGoogleAdsOpen(true)
     }
   }, [location.pathname])
+
+  // Close any open collapsed flyout when user clicks outside the sidebar
+  useEffect(() => {
+    const handleOutside = (e: Event) => {
+      const target = e.target as Node
+      if (!containerRef.current) return
+      if (!containerRef.current.contains(target)) {
+        setLeadsOpen(false)
+        setDealsOpen(false)
+        setCallsOpen(false)
+        setTasksOpen(false)
+        setIntegrationsOpen(false)
+        setWhatsappOpen(false)
+        setGoogleAdsOpen(false)
+        setRulesOpen(false)
+        setTeamOpen(false)
+        setInventoryOpen(false)
+        setOrgOpen(false)
+        setIndependentOpen(false)
+      }
+    }
+
+    document.addEventListener('mousedown', handleOutside)
+    return () => document.removeEventListener('mousedown', handleOutside)
+  }, [])
 
   const defaultGuardMessage = 'Please save or cancel your changes before navigating away.'
   const [navigationGuard, setNavigationGuard] = useState<{ disabled: boolean; message: string }>({
@@ -219,22 +263,38 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     onNavigate?.()
   }
 
-  type SectionKey = 'leads' | 'deals' | 'calls' | 'tasks' | 'integrations' | 'whatsapp' | 'googleAds' | 'rules' | 'team' | 'inventory' | 'org' | 'independent'
+  // Define SectionKey type
+  type SectionKey = 'leads' | 'deals' | 'calls' | 'tasks' | 'integrations' | 'whatsapp' | 'googleAds' | 'rules' | 'team' | 'inventory' | 'org' | 'independent';
+
+  // Function to toggle dropdowns for collapsed sidebar (moved inside component)
+  const handleDropdownToggle = (section: SectionKey) => {
+    setLeadsOpen(section === 'leads' ? !leadsOpen : false);
+    setDealsOpen(section === 'deals' ? !dealsOpen : false);
+    setCallsOpen(section === 'calls' ? !callsOpen : false);
+    setTasksOpen(section === 'tasks' ? !tasksOpen : false);
+    setIntegrationsOpen(section === 'integrations' ? !integrationsOpen : false);
+    setWhatsappOpen(section === 'whatsapp' ? !whatsappOpen : false);
+    setGoogleAdsOpen(section === 'googleAds' ? !googleAdsOpen : false);
+    setRulesOpen(section === 'rules' ? !rulesOpen : false);
+    setTeamOpen(section === 'team' ? !teamOpen : false);
+    setInventoryOpen(section === 'inventory' ? !inventoryOpen : false);
+    setOrgOpen(section === 'org' ? !orgOpen : false);
+    setIndependentOpen(section === 'independent' ? !independentOpen : false);
+  };
 
   const toggleSection = (section: SectionKey) => {
-    setLeadsOpen((prev) => (section === 'leads' ? !prev : false))
-    setDealsOpen((prev) => (section === 'deals' ? !prev : false))
-    setCallsOpen((prev) => (section === 'calls' ? !prev : false))
-    setTasksOpen((prev) => (section === 'tasks' ? !prev : false))
-    // Keep integrations open when toggling WhatsApp or Google Ads (since they're nested under integrations)
-    setIntegrationsOpen((prev) => (section === 'integrations' ? !prev : (section === 'whatsapp' || section === 'googleAds' ? prev : false)))
-    setWhatsappOpen((prev) => (section === 'whatsapp' ? !prev : false))
-    setGoogleAdsOpen((prev) => (section === 'googleAds' ? !prev : false))
-    setRulesOpen((prev) => (section === 'rules' ? !prev : false))
-    setTeamOpen((prev) => (section === 'team' ? !prev : false))
-    setInventoryOpen((prev) => (section === 'inventory' ? !prev : false))
-    setOrgOpen((prev) => (section === 'org' ? !prev : false))
-    setIndependentOpen((prev) => (section === 'independent' ? !prev : false))
+    setLeadsOpen(section === 'leads' ? !leadsOpen : false)
+    setDealsOpen(section === 'deals' ? !dealsOpen : false)
+    setCallsOpen(section === 'calls' ? !callsOpen : false)
+    setTasksOpen(section === 'tasks' ? !tasksOpen : false)
+    setIntegrationsOpen(section === 'integrations' ? !integrationsOpen : false)
+    setWhatsappOpen(section === 'whatsapp' ? !whatsappOpen : false)
+    setGoogleAdsOpen(section === 'googleAds' ? !googleAdsOpen : false)
+    setRulesOpen(section === 'rules' ? !rulesOpen : false)
+    setTeamOpen(section === 'team' ? !teamOpen : false)
+    setInventoryOpen(section === 'inventory' ? !inventoryOpen : false)
+    setOrgOpen(section === 'org' ? !orgOpen : false)
+    setIndependentOpen(section === 'independent' ? !independentOpen : false)
   }
 
   const handleLeadsClick = () => {
@@ -251,8 +311,32 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     onNavigate?.();
   };
 
+  // Hover handlers for dropdowns
+  const handleMouseEnter = (section: SectionKey) => {
+    if (collapsed) {
+      toggleSection(section);
+    }
+  };
+
+  const handleMouseLeave = () => {
+    if (collapsed) {
+      setLeadsOpen(false);
+      setDealsOpen(false);
+      setCallsOpen(false);
+      setTasksOpen(false);
+      setIntegrationsOpen(false);
+      setWhatsappOpen(false);
+      setGoogleAdsOpen(false);
+      setRulesOpen(false);
+      setTeamOpen(false);
+      setInventoryOpen(false);
+      setOrgOpen(false);
+      setIndependentOpen(false);
+    }
+  };
+
   return (
-    <div className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-4 flex flex-col sidebar-scrollbar">
+    <div ref={containerRef} className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-4 flex flex-col sidebar-scrollbar">
       {/* Dashboard - Always visible */}
       <div>
         <div className={`space-y-2 ${collapsed ? 'items-center' : ''}`}>
@@ -262,16 +346,18 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
       {/* Lead Management Section */}
       {hasLeadsFeature && (
-        <div>
+        <div className="relative" onMouseEnter={() => handleMouseEnter('leads')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="Lead Management"
             icon={<i className="fas fa-users"></i>}
             isOpen={leadsOpen}
-            onClick={() => toggleSection('leads')}
+            onClick={() => handleDropdownToggle('leads')}
             collapsed={collapsed}
             disabled={navigationGuard.disabled}
             onDisabledAttempt={handleDisabledNavigationAttempt}
           />
+
+          {/* Expanded list (desktop) */}
           {!collapsed && leadsOpen && (
             <div className="mt-2 space-y-2 pl-6">
               <NavItem to={`${getRoleBasedRoute('/leads', profile?.role)}?status=all`} end icon={<i className="fas fa-list" aria-hidden></i>} label="View Leads" onClick={handleLeadsClick} collapsed={collapsed} {...guardProps} />
@@ -283,17 +369,61 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               )}
             </div>
           )}
+
+          {/* Collapsed flyout */}
+          {collapsed && leadsOpen && (
+            <CollapsedDropdown>
+              <NavItem
+                to={`${getRoleBasedRoute('/leads', profile?.role)}?status=all`}
+                end
+                icon={<i className="fas fa-list" aria-hidden></i>}
+                label="View Leads"
+                onClick={() => {
+                  setLeadsOpen(false);
+                  handleLeadsClick();
+                }}
+                collapsed={false}
+                {...guardProps}
+              />
+              {profile?.role !== 'administrator' && (
+                <NavItem
+                  to={getRoleBasedRoute('/leads/create-leads', profile?.role)}
+                  icon={<i className="fas fa-plus-circle" aria-hidden></i>}
+                  label="Create Lead"
+                  onClick={() => {
+                    setLeadsOpen(false);
+                    onNavigate?.();
+                  }}
+                  collapsed={false}
+                  {...guardProps}
+                />
+              )}
+              {profile?.role === 'organization' && (
+                <NavItem
+                  to={getRoleBasedRoute('/leads/import', profile?.role)}
+                  icon={<i className="fas fa-file-arrow-up" aria-hidden></i>}
+                  label="Import Leads"
+                  onClick={() => {
+                    setLeadsOpen(false);
+                    onNavigate?.();
+                  }}
+                  collapsed={false}
+                  {...guardProps}
+                />
+              )}
+            </CollapsedDropdown>
+          )}
         </div>
       )}
 
       {/* Deals Management Section */}
       {hasDealsFeature && (
-        <div>
+        <div className="relative" onMouseEnter={() => handleMouseEnter('deals')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="Deals Management"
             icon={<i className="fas fa-handshake"></i>}
             isOpen={dealsOpen}
-            onClick={() => toggleSection('deals')}
+            onClick={() => handleDropdownToggle('deals')}
             collapsed={collapsed}
             disabled={navigationGuard.disabled}
             onDisabledAttempt={handleDisabledNavigationAttempt}
@@ -316,17 +446,39 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               )}
             </div>
           )}
+
+          {/* Collapsed flyout */}
+          {collapsed && dealsOpen && (
+            <div className="absolute left-full top-0 ml-3 w-56 bg-white border border-neutral-200 rounded-lg shadow-lg z-[90]">
+              <div className="p-3 space-y-2">
+                <NavItem to={getRoleBasedRoute('/deals', profile?.role)} icon={<i className="fas fa-list" aria-hidden></i>} label="View Deals" onClick={() => { setDealsOpen(false); onNavigate?.(); }} collapsed={false} />
+                <NavItem to={getRoleBasedRoute('/deals/won', profile?.role)} icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Won Deals" onClick={() => { setDealsOpen(false); onNavigate?.(); }} collapsed={false} />
+                <NavItem to={getRoleBasedRoute('/deals/lost', profile?.role)} icon={<i className="fas fa-times-circle" aria-hidden></i>} label="Lost Deals" onClick={() => { setDealsOpen(false); onNavigate?.(); }} collapsed={false} />
+                <NavItem to={getRoleBasedRoute('/deals/reopen', profile?.role)} icon={<i className="fas fa-undo" aria-hidden></i>} label="Reopen Requests" onClick={() => { setDealsOpen(false); onNavigate?.(); }} collapsed={false} />
+                {profile?.role === 'agent' && (
+                  <NavItem
+                    to={getRoleBasedRoute('/deals/unit-release-requests', profile?.role)}
+                    icon={<i className="fas fa-unlock" aria-hidden></i>}
+                    label="Unit Release Requests"
+                    onClick={() => { setDealsOpen(false); onNavigate?.(); }}
+                    collapsed={false}
+                    {...guardProps}
+                  />
+                )}
+              </div>
+            </div>
+          )}
         </div>
       )}
 
       {/* Call Management Section */}
       {hasCallingFeature && (
-        <div>
+        <div className="relative" onMouseEnter={() => handleMouseEnter('calls')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="Call Management"
             icon={<i className="fas fa-phone"></i>}
             isOpen={callsOpen}
-            onClick={() => toggleSection('calls')}
+            onClick={() => handleDropdownToggle('calls')}
             collapsed={collapsed}
             disabled={navigationGuard.disabled}
             onDisabledAttempt={handleDisabledNavigationAttempt}
@@ -338,17 +490,27 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               <NavItem to={getRoleBasedRoute('/calls/missed', profile?.role)} icon={<i className="fas fa-phone-slash" aria-hidden></i>} label="Missed Calls" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
             </div>
           )}
+
+          {collapsed && callsOpen && (
+            <div className="absolute left-full top-0 ml-3 w-56 bg-white border border-neutral-200 rounded-lg shadow-lg z-[90]">
+              <div className="p-3 space-y-2">
+                <NavItem to={getRoleBasedRoute('/calls', profile?.role)} icon={<i className="fas fa-phone" aria-hidden></i>} label="Call History" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+                <NavItem to={getRoleBasedRoute('/calls/completed', profile?.role)} icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Completed Calls" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+                <NavItem to={getRoleBasedRoute('/calls/missed', profile?.role)} icon={<i className="fas fa-phone-slash" aria-hidden></i>} label="Missed Calls" onClick={() => { setCallsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+              </div>
+            </div>
+          )}
         </div>
       )}
 
       {/* Task Management Section */}
       {hasTasksFeature && (
-        <div>
+        <div className="relative" onMouseEnter={() => handleMouseEnter('tasks')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="Task Management"
-            icon={<i className="fas fa-tasks"></i>}
+            icon={<i className="fas fa-list-check"></i>}
             isOpen={tasksOpen}
-            onClick={() => toggleSection('tasks')}
+            onClick={() => handleDropdownToggle('tasks')}
             collapsed={collapsed}
             disabled={navigationGuard.disabled}
             onDisabledAttempt={handleDisabledNavigationAttempt}
@@ -357,6 +519,15 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             <div className="mt-2 space-y-2 pl-6">
               <NavItem to={getRoleBasedRoute('/activities', profile?.role)} icon={<i className="fas fa-list-check" aria-hidden></i>} label="Open Tasks" onClick={handleOpenActivities} collapsed={collapsed} {...guardProps} />
               <NavItem to={getRoleBasedRoute('/activities/closed', profile?.role)} icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Closed Tasks" onClick={handleOpenClosedActivities} collapsed={collapsed} {...guardProps} />
+            </div>
+          )}
+
+          {collapsed && tasksOpen && (
+            <div className="absolute left-full top-0 ml-3 w-44 bg-white border border-neutral-200 rounded-lg shadow-lg z-[90]">
+              <div className="p-3 space-y-2">
+                <NavItem to={getRoleBasedRoute('/activities', profile?.role)} icon={<i className="fas fa-list-check" aria-hidden></i>} label="Open Tasks" onClick={() => { setTasksOpen(false); handleOpenActivities(); }} collapsed={false} {...guardProps} />
+                <NavItem to={getRoleBasedRoute('/activities/closed', profile?.role)} icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Closed Tasks" onClick={() => { setTasksOpen(false); handleOpenClosedActivities(); }} collapsed={false} {...guardProps} />
+              </div>
             </div>
           )}
         </div>
@@ -383,16 +554,17 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
       {/* Platform Integrations Section */}
       {hasIntegrationsFeature && profile?.role === 'organization' && (
-        <div>
+        <div className="relative" onMouseEnter={() => handleMouseEnter('integrations')} onMouseLeave={handleMouseLeave}>
           <SectionHeader
             title="Platform Integrations"
             icon={<i className="fas fa-plug"></i>}
             isOpen={integrationsOpen}
-            onClick={() => toggleSection('integrations')}
+            onClick={() => handleDropdownToggle('integrations')}
             collapsed={collapsed}
             disabled={navigationGuard.disabled}
             onDisabledAttempt={handleDisabledNavigationAttempt}
           />
+
           {!collapsed && integrationsOpen && (
             <div className="mt-2 space-y-2 pl-6">
 
@@ -401,7 +573,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   title="WhatsApp"
                   icon={<i className="fab fa-whatsapp"></i>}
                   isOpen={whatsappOpen}
-                  onClick={() => toggleSection('whatsapp')}
+                  onClick={() => handleDropdownToggle('whatsapp')}
                   collapsed={collapsed}
                   disabled={navigationGuard.disabled}
                   onDisabledAttempt={handleDisabledNavigationAttempt}
@@ -420,7 +592,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                   title="Google Ads"
                   icon={<i className="fab fa-google"></i>}
                   isOpen={googleAdsOpen}
-                  onClick={() => toggleSection('googleAds')}
+                  onClick={() => handleDropdownToggle('googleAds')}
                   collapsed={collapsed}
                   disabled={navigationGuard.disabled}
                   onDisabledAttempt={handleDisabledNavigationAttempt}
@@ -438,18 +610,36 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               </div>
             </div>
           )}
+
+          {/* Collapsed flyout for integrations */}
+          {collapsed && integrationsOpen && (
+            <div className="absolute left-full top-0 ml-3 w-64 bg-white border border-neutral-200 rounded-lg shadow-lg z-[90]">
+              <div className="p-3 space-y-2">
+                <div className="text-xs font-semibold text-neutral-400 uppercase">WhatsApp</div>
+                <NavItem to={getRoleBasedRoute('/integrations/whatsapp/templates', profile?.role)} icon={<i className="fas fa-file-alt" aria-hidden></i>} label="Templates" onClick={() => { setIntegrationsOpen(false); setWhatsappOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+                <NavItem to={getRoleBasedRoute('/integrations/whatsapp/conversations', profile?.role)} icon={<i className="fas fa-comments" aria-hidden></i>} label="Conversations" onClick={() => { setIntegrationsOpen(false); setWhatsappOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+                <NavItem to={getRoleBasedRoute('/integrations/whatsapp/workflow', profile?.role)} icon={<i className="fas fa-project-diagram" aria-hidden></i>} label="Workflow" onClick={() => { setIntegrationsOpen(false); setWhatsappOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+                <div className="h-px bg-neutral-100 my-2" />
+                <div className="text-xs font-semibold text-neutral-400 uppercase">Google Ads</div>
+                <NavItem to="/google-ads/dashboard" icon={<i className="fas fa-chart-line" aria-hidden></i>} label="Dashboard" onClick={() => { setIntegrationsOpen(false); setGoogleAdsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+                <NavItem to="/google-ads/campaigns" icon={<i className="fas fa-bullhorn" aria-hidden></i>} label="Campaigns" onClick={() => { setIntegrationsOpen(false); setGoogleAdsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+                <NavItem to="/google-ads/ad-groups" icon={<i className="fas fa-layer-group" aria-hidden></i>} label="Ad Groups" onClick={() => { setIntegrationsOpen(false); setGoogleAdsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+                <NavItem to="/google-ads/keywords" icon={<i className="fas fa-key" aria-hidden></i>} label="Keywords" onClick={() => { setIntegrationsOpen(false); setGoogleAdsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+              </div>
+            </div>
+          )}
         </div>
       )}
 
       {/* Rules Management Section */}
       {
         hasAssignmentRulesFeature && profile?.role === 'organization' && (
-          <div>
+          <div className="relative" onMouseEnter={() => handleMouseEnter('rules')} onMouseLeave={handleMouseLeave}>
             <SectionHeader
               title="Rules Management"
               icon={<i className="fas fa-sitemap"></i>}
               isOpen={rulesOpen}
-              onClick={() => toggleSection('rules')}
+              onClick={() => handleDropdownToggle('rules')}
               collapsed={collapsed}
               disabled={navigationGuard.disabled}
               onDisabledAttempt={handleDisabledNavigationAttempt}
@@ -459,6 +649,14 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                 <NavItem to={getRoleBasedRoute('/lead-management', profile?.role)} icon={<i className="fas fa-route" aria-hidden></i>} label="Rules" onClick={onNavigate} collapsed={collapsed} end={true} {...guardProps} />
               </div>
             )}
+
+            {collapsed && rulesOpen && (
+              <div className="absolute left-full top-0 ml-3 w-44 bg-white border border-neutral-200 rounded-lg shadow-lg z-[90]">
+                <div className="p-3">
+                  <NavItem to={getRoleBasedRoute('/lead-management', profile?.role)} icon={<i className="fas fa-route" aria-hidden></i>} label="Rules" onClick={() => { setRulesOpen(false); onNavigate?.(); }} collapsed={false} end={true} {...guardProps} />
+                </div>
+              </div>
+            )}
           </div>
         )
       }
@@ -466,12 +664,12 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       {/* Team Management Section */}
       {
         hasTeamManagementFeature && (showTeamSection || showManagerOrgSection) && (
-          <div>
+          <div className="relative" onMouseEnter={() => handleMouseEnter('team')} onMouseLeave={handleMouseLeave}>
             <SectionHeader
               title="Team Management"
               icon={<i className="fas fa-users-cog"></i>}
               isOpen={teamOpen}
-              onClick={() => toggleSection('team')}
+              onClick={() => handleDropdownToggle('team')}
               collapsed={collapsed}
               disabled={navigationGuard.disabled}
               onDisabledAttempt={handleDisabledNavigationAttempt}
@@ -493,19 +691,39 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                 )}
               </div>
             )}
+
+            {collapsed && teamOpen && (
+              <div className="absolute left-full top-0 ml-3 w-48 bg-white border border-neutral-200 rounded-lg shadow-lg z-[90]">
+                <div className="p-3 space-y-2">
+                  {showTeamSection && (
+                    <NavItem to={getRoleBasedRoute('/my-organization', profile?.role)} icon={<i className="fas fa-users" aria-hidden></i>} label="Team Members" onClick={() => { setTeamOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+                  )}
+                  {showManagerOrgSection && (
+                    <NavItem
+                      to={getRoleBasedRoute('/manager/my-team', profile?.role)}
+                      icon={<i className="fas fa-users" aria-hidden></i>}
+                      label="My Team"
+                      onClick={() => { setTeamOpen(false); onNavigate?.(); }}
+                      collapsed={false}
+                      {...guardProps}
+                    />
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         )
       }
 
       {/* Inventory Management Section */}
       {
-        hasInventoryManagementFeature && ['administrator', 'organization', 'manager', 'agent'].includes(profile?.role || '') && (
-          <div>
+        hasInventoryManagementFeature && ['administrator', 'agent'].includes(profile?.role || '') && (
+          <div className="relative" onMouseEnter={() => handleMouseEnter('inventory')} onMouseLeave={handleMouseLeave}>
             <SectionHeader
               title={['administrator', 'agent'].includes(profile?.role || '') ? 'Units' : 'Inventory Management'}
               icon={<i className="fas fa-warehouse"></i>}
               isOpen={inventoryOpen}
-              onClick={() => toggleSection('inventory')}
+              onClick={() => handleDropdownToggle('inventory')}
               collapsed={collapsed}
               disabled={navigationGuard.disabled}
               onDisabledAttempt={handleDisabledNavigationAttempt}
@@ -542,6 +760,41 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                 )}
               </div>
             )}
+
+            {collapsed && inventoryOpen && (
+              <div className="absolute left-full top-0 ml-3 w-56 bg-white border border-neutral-200 rounded-lg shadow-lg z-[90]">
+                <div className="p-3 space-y-2">
+                  {profile?.role !== 'administrator' && profile?.role !== 'agent' && (
+                    <NavItem
+                      to={getRoleBasedRoute('/projects', profile?.role)}
+                      icon={<i className="fas fa-warehouse" aria-hidden></i>}
+                      label="Projects"
+                      onClick={() => { setInventoryOpen(false); onNavigate?.(); }}
+                      collapsed={false}
+                      {...guardProps}
+                    />
+                  )}
+                  <NavItem
+                    to={getRoleBasedRoute('/inventory/overdue-units', profile?.role)}
+                    icon={<i className="fas fa-clock" aria-hidden></i>}
+                    label="Overdue Units"
+                    onClick={() => { setInventoryOpen(false); onNavigate?.(); }}
+                    collapsed={false}
+                    {...guardProps}
+                  />
+                  {profile?.role === 'manager' && (
+                    <NavItem
+                      to={getRoleBasedRoute('/deals/unit-release-requests', profile?.role)}
+                      icon={<i className="fas fa-unlock" aria-hidden></i>}
+                      label="Unit Release Requests"
+                      onClick={() => { setInventoryOpen(false); onNavigate?.(); }}
+                      collapsed={false}
+                      {...guardProps}
+                    />
+                  )}
+                </div>
+              </div>
+            )}
           </div>
         )
       }
@@ -549,12 +802,12 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       {/* Organizations Section - Only shown to administrators */}
       {
         showOrgSection && (
-          <div>
+          <div className="relative" onMouseEnter={() => handleMouseEnter('org')} onMouseLeave={handleMouseLeave}>
             <SectionHeader
               title="Organizations"
               icon={<i className="fas fa-building"></i>}
               isOpen={orgOpen}
-              onClick={() => toggleSection('org')}
+              onClick={() => handleDropdownToggle('org')}
               collapsed={collapsed}
               disabled={navigationGuard.disabled}
               onDisabledAttempt={handleDisabledNavigationAttempt}
@@ -566,6 +819,14 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                 {/* Temporarily hide analytics for administrators until feature is ready */}
               </div>
             )}
+
+            {collapsed && orgOpen && (
+              <div className="absolute left-full top-0 ml-3 w-48 bg-white border border-neutral-200 rounded-lg shadow-lg z-[90]">
+                <div className="p-3 space-y-2">
+                  <NavItem to={getRoleBasedRoute('/organizations', profile?.role)} icon={<i className="fas fa-building" aria-hidden></i>} label="My Organizations" onClick={() => { setOrgOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+                </div>
+              </div>
+            )}
           </div>
         )
       }
@@ -573,12 +834,12 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       {/* Independent Team Section - For administrator and organization */}
       {
         (profile?.role === 'administrator' || profile?.role === 'organization') && (
-          <div>
+          <div className="relative" onMouseEnter={() => handleMouseEnter('independent')} onMouseLeave={handleMouseLeave}>
             <SectionHeader
               title="Independent Team"
               icon={<i className="fas fa-users"></i>}
               isOpen={independentOpen}
-              onClick={() => toggleSection('independent')}
+              onClick={() => handleDropdownToggle('independent')}
               collapsed={collapsed}
               disabled={navigationGuard.disabled}
               onDisabledAttempt={handleDisabledNavigationAttempt}
@@ -603,10 +864,35 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                 />
               </div>
             )}
+
+            {collapsed && independentOpen && (
+              <div className="absolute left-full top-0 ml-3 w-56 bg-white border border-neutral-200 rounded-lg shadow-lg z-[90]">
+                <div className="p-3 space-y-2">
+                  <NavItem
+                    to={getRoleBasedRoute('/channel-partners', profile?.role)}
+                    icon={<i className="fas fa-handshake" aria-hidden></i>}
+                    label="Manage Channel Partner"
+                    onClick={() => { setIndependentOpen(false); onNavigate?.(); }}
+                    collapsed={false}
+                    {...guardProps}
+                  />
+                  <NavItem
+                    to={getRoleBasedRoute('/independent-team', profile?.role)}
+                    icon={<i className="fas fa-user-friends" aria-hidden></i>}
+                    label="Manage Independent Team"
+                    onClick={() => { setIndependentOpen(false); onNavigate?.(); }}
+                    collapsed={false}
+                    {...guardProps}
+                  />
+                </div>
+              </div>
+            )}
           </div>
         )
       }
 
     </div >
-  )
+  );
 }
+
+
