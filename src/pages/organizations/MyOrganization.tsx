@@ -1961,19 +1961,21 @@ function EditManagerModal({
 }: {
   manager: CrmUserProfile
   onClose: () => void
-  onUpdate: (data: { name: string; email: string; status: string }) => void
+  onUpdate: (data: { name: string; email: string; status: string; phone?: string }) => void
 }) {
   const [formData, setFormData] = useState({
     name: manager.name,
     email: manager.email,
-    status: manager.status
+    status: manager.status,
+    phone: manager.phone || ''
   })
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const hasChanges =
     formData.name.trim() !== (manager.name || '').trim() ||
     formData.email.trim() !== (manager.email || '').trim() ||
-    formData.status !== manager.status
+    formData.status !== manager.status ||
+    (formData.phone?.trim() || '') !== (manager.phone?.trim() || '')
 
   const handleClose = async () => {
     if (loading) {
@@ -2025,6 +2027,11 @@ function EditManagerModal({
       if (emailFormatError) newErrors.email = emailFormatError
     }
 
+    // Phone validation (optional, but basic check)
+    if (formData.phone && !/^\+?\d{7,15}$/.test(formData.phone.trim())) {
+      newErrors.phone = 'Enter a valid phone number'
+    }
+
     setErrors(newErrors)
     return Object.keys(newErrors).length === 0
   }
@@ -2042,7 +2049,8 @@ function EditManagerModal({
       await onUpdate({
         name: formData.name,
         email: formData.email,
-        status: formData.status
+        status: formData.status,
+        phone: formData.phone
       })
     } finally {
       setLoading(false)
@@ -2073,6 +2081,11 @@ function EditManagerModal({
       } else {
         const formatError = validateEmailFormat(value)
         if (formatError) setErrors(prev => ({ ...prev, email: formatError }))
+      }
+    }
+    if (field === 'phone') {
+      if (value && !/^\+?\d{7,15}$/.test(value.trim())) {
+        setErrors(prev => ({ ...prev, phone: 'Enter a valid phone number' }))
       }
     }
   }
@@ -2153,6 +2166,24 @@ function EditManagerModal({
 
           <div>
             <label className="block text-sm font-medium text-neutral-600 mb-1">
+              Phone Number
+            </label>
+            <input
+              type="tel"
+              value={formData.phone}
+              disabled
+              readOnly
+              maxLength={15}
+              className={`w-full px-3 py-2 border rounded-md bg-neutral-100 text-neutral-500 cursor-not-allowed focus:outline-none ${errors.phone
+                ? 'border-error focus:ring-error'
+                : 'border-neutral-300 focus:ring-primary'
+                }`}
+              placeholder="Manager's phone number"
+            />
+          </div>
+
+          <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-1">
               Status
             </label>
             <select
@@ -2164,8 +2195,6 @@ function EditManagerModal({
               <option value="suspended">Suspended</option>
             </select>
           </div>
-
-
 
           <OrganizationPasswordReset organization={manager} />
 
