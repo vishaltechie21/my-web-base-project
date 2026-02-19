@@ -1961,7 +1961,7 @@ function EditManagerModal({
 }: {
   manager: CrmUserProfile
   onClose: () => void
-  onUpdate: (data: { name: string; email: string; status: string }) => void
+  onUpdate: (data: { name: string; email: string; status: string; phone?: string }) => void
 }) {
   const [formData, setFormData] = useState({
     name: manager.name,
@@ -2171,19 +2171,15 @@ function EditManagerModal({
             <input
               type="tel"
               value={formData.phone}
-              onChange={(e) => handleInputChange("phone", e.target.value)}
+              disabled
+              readOnly
               maxLength={15}
-              className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 ${errors.phone
+              className={`w-full px-3 py-2 border rounded-md bg-neutral-100 text-neutral-500 cursor-not-allowed focus:outline-none ${errors.phone
                 ? 'border-error focus:ring-error'
                 : 'border-neutral-300 focus:ring-primary'
                 }`}
-              placeholder="Enter manager's phone number"
+              placeholder="Manager's phone number"
             />
-            {errors.phone && (
-              <p className="mt-1 text-xs text-error" role="alert">
-                {errors.phone}
-              </p>
-            )}
           </div>
 
           <div>
