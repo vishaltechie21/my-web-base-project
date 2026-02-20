@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import type { ReactNode } from 'react';
 import { supabase } from '../../supabase/lib/supabase';
 import { useProfile } from '../hooks/useProfile';
@@ -9,32 +9,7 @@ import type { InitiateCallResponse as TataInitiateResponse } from '../lib/tata-t
 import type { AICallInitiateResponse } from '../lib/ai-calling-api';
 import type { InitiateCallResponse as CallerDeskInitiateResponse } from '../lib/callerdesk-api';
 import Swal from 'sweetalert2';
-
-type CallStatus = 'idle' | 'dialing' | 'ringing' | 'answered' | 'finalizing' | 'failed' | 'completed';
-
-export interface ActiveCall {
-    leadId: string;
-    leadName: string;
-    phoneNumber: string;
-    platform: 'tata_tele' | 'callerdesk' | 'ai_agent';
-    callId?: string;
-    startTime?: number; // timestamp
-}
-
-export interface CallContextType {
-    currentCall: ActiveCall | null;
-    callStatus: CallStatus;
-    initiateCall: (params: {
-        leadId: string;
-        phoneNumber: string;
-        leadName: string;
-        assignedAgentId: string;
-        platform: 'tata_tele' | 'callerdesk' | 'ai_agent';
-    }) => Promise<void>;
-    endCall: () => void; // Mostly for UI cleanup since actual hangup might happen elsewhere
-}
-
-export const CallContext = createContext<CallContextType | undefined>(undefined);
+import { CallContext, type CallStatus, type ActiveCall } from './CallContextDef';
 
 export function CallProvider({ children }: { children: ReactNode }) {
     const { data: user } = useProfile();
