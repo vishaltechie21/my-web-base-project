@@ -52,7 +52,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
                 else status = 'dialing';
 
                 // If completed/failed, don't restore state as it's done
-                if (status === 'completed' || status === 'failed' || status === 'idle') return;
+                if (status === 'completed' || status === 'failed') return;
 
                 const lead = Array.isArray(callData.leads) ? callData.leads[0] : callData.leads;
                 const leadName = lead ? (lead.full_name || `${lead.first_name || ''} ${lead.last_name || ''}`).trim() : 'Unknown Lead';
