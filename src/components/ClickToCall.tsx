@@ -276,7 +276,7 @@ export default function ClickToCall({
 
       setTimeout(() => setSuccess(null), 15000);
 
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error('Error initiating call:', err);
       const errorMessage = err instanceof Error ? err.message : (typeof err === 'string' ? err : 'Failed to initiate call');
       showErrorAlert(errorMessage);
