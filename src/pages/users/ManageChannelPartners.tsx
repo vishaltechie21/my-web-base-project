@@ -6,7 +6,7 @@ import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import Loader from '../../components/Loader'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData } from '../../components/filters/FilterSlidebar'
-import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
+import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt'
 
 interface ChannelPartnerUser {
   id: string
@@ -225,15 +225,9 @@ export default function ManageChannelPartners() {
     handleClearZohoFilters()
   }
 
-  useUnsavedChangesPrompt({
+  useFilterClearGuard({
     active: hasActiveFilters,
-    message: 'Please clear the filters before leaving this tab.',
-    confirmText: 'Clear Filters',
-    cancelText: 'Stay',
-    icon: 'warning',
-    onConfirm: () => {
-      handleClearAllFilters()
-    },
+    onClear: handleClearAllFilters,
     beforeUnload: false
   })
 

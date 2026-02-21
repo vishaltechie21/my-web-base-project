@@ -14,7 +14,7 @@ import type { ZohoFilterData, FieldFilter } from './filters/FilterSlidebar';
 import { buildPhoneVariants } from '../utils/phoneUtils';
 import Loader from './Loader';
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../utils/pagination';
-import { useUnsavedChangesPrompt } from '../hooks/useUnsavedChangesPrompt';
+import { useFilterClearGuard } from '../hooks/useUnsavedChangesPrompt';
 import {
   countActiveZohoFilters,
   getSafeSessionItem,
@@ -1115,15 +1115,9 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     return filterDetails;
   }, [filters.searchTerm, filters.callType, filters.callStatus, filters.agentId, filters.leadId, availableAgents, zohoFilters, allAgents]);
 
-  useUnsavedChangesPrompt({
+  useFilterClearGuard({
     active: hasActiveFilters,
-    message: 'Please clear the filters before leaving this tab.',
-    confirmText: 'Clear Filters',
-    cancelText: 'Stay',
-    icon: 'warning',
-    onConfirm: () => {
-      handleClearAllFilters();
-    },
+    onClear: handleClearAllFilters,
     beforeUnload: false
   });
 

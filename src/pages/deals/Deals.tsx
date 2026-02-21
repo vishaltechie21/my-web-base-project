@@ -4,7 +4,7 @@ import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import { useProfile } from '../../hooks/useProfile'
 import { useDebounce } from '../../hooks/useDebounce'
-import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
+import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt'
 import { QuotationExpiryService } from '../../services/quotationExpiryService.ts'
 import Swal from 'sweetalert2'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
@@ -1073,15 +1073,9 @@ export default function Deals() {
     }
   }
 
-  useUnsavedChangesPrompt({
+  useFilterClearGuard({
     active: hasActiveFilters,
-    message: 'Please clear the filters before leaving this tab.',
-    confirmText: 'Clear Filters',
-    cancelText: 'Stay',
-    icon: 'warning',
-    onConfirm: () => {
-      handleClearAllFilters()
-    },
+    onClear: handleClearAllFilters,
     beforeUnload: false
   })
 

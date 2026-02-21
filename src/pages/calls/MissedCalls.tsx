@@ -6,7 +6,7 @@ import { useAuth } from '../../components/layout/auth-context';
 import { formatCallTime } from '../../utils/timeFormat';
 import { buildPhoneVariants } from '../../utils/phoneUtils';
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../utils/pagination';
-import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt';
+import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
@@ -452,15 +452,9 @@ export default function MissedCalls() {
     Boolean(filters.leadId) ||
     activeZohoFiltersCount > 0;
 
-  useUnsavedChangesPrompt({
+  useFilterClearGuard({
     active: hasActiveFilters,
-    message: 'Please clear the filters before leaving this tab.',
-    confirmText: 'Clear Filters',
-    cancelText: 'Stay',
-    icon: 'warning',
-    onConfirm: () => {
-      handleClearAllFilters();
-    },
+    onClear: handleClearAllFilters,
     beforeUnload: false
   });
 

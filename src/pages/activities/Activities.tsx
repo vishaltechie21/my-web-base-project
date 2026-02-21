@@ -10,7 +10,7 @@ import { TaskService } from "../../services/taskService";
 import TaskDetailsModal from "../../components/TaskDetailsModal";
 import CreateTaskModal from "../../components/CreateTaskModal";
 import { useDebounce } from "../../hooks/useDebounce";
-import { useUnsavedChangesPrompt } from "../../hooks/useUnsavedChangesPrompt";
+import { useFilterClearGuard } from "../../hooks/useUnsavedChangesPrompt";
 import Swal from "sweetalert2";
 import ZohoStyleFilterPanel from "../../components/filters/FilterSlidebar";
 import type {
@@ -715,15 +715,9 @@ export default function Activities() {
     handleClearZohoFilters();
   };
 
-  useUnsavedChangesPrompt({
+  useFilterClearGuard({
     active: hasActiveFilters,
-    message: "Please clear the filters before leaving this tab.",
-    confirmText: "Clear Filters",
-    cancelText: "Stay",
-    icon: "warning",
-    onConfirm: () => {
-      handleClearAllFilters();
-    },
+    onClear: handleClearAllFilters,
     beforeUnload: false,
   });
 

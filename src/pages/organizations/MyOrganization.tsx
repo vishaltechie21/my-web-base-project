@@ -9,7 +9,7 @@ import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '.
 import { UserService } from '../../services/userService'
 import { hasPermission } from '../../utils/permissions'
 import { usePermissions } from '../../components/layout/permissions-context'
-import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
+import { useFilterClearGuard, useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import PasswordInput from '../../components/PasswordInput'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, validateEmailFormat, sanitizeEmailInput, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
 import OrganizationPasswordReset from '../../components/organizations/OrganizationPasswordReset'
@@ -199,19 +199,20 @@ export default function MyOrganization() {
     showReassignAgentLeadsModal ||
     showTransferAgentsModal
 
-  const filterGuardMessage = 'Please clear the filters before leaving this tab.'
-  const guardMessage = hasModalOpen ? organizationGuardMessage : filterGuardMessage
-  const guardIcon = hasModalOpen ? 'info' : 'warning'
-  const guardCancelText = hasModalOpen ? 'OK' : 'Stay'
-
   useUnsavedChangesPrompt({
-    active: hasModalOpen || hasActiveFilters,
-    message: guardMessage,
-    icon: guardIcon,
-    confirmText: hasModalOpen ? undefined : 'Clear Filters',
-    cancelText: guardCancelText,
-    onConfirm: hasModalOpen ? null : () => handleClearAllFilters(),
+    active: hasModalOpen,
+    message: organizationGuardMessage,
+    icon: 'info',
+    confirmText: undefined,
+    cancelText: 'OK',
+    onConfirm: null,
     beforeUnload: hasModalOpen
+  })
+
+  useFilterClearGuard({
+    active: !hasModalOpen && hasActiveFilters,
+    onClear: handleClearAllFilters,
+    beforeUnload: false
   })
 
   const fetchOrganizationDetails = useCallback(async () => {

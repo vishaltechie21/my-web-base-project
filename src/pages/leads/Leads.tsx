@@ -10,7 +10,7 @@ import LeadSourceStats from '../../components/LeadSourceStats'
 import { FilterUtils } from '../../utils/filterUtils'
 import type { FilterGroup } from '../../types/filter'
 import { useDebounce } from '../../hooks/useDebounce'
-import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
+import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import { API_BASE_URL } from '../../api'
@@ -1256,15 +1256,9 @@ export default function Leads() {
     return Boolean(f.value)
   }))
 
-  useUnsavedChangesPrompt({
+  useFilterClearGuard({
     active: Boolean(hasActiveFilters),
-    message: 'Please clear the filters before leaving this tab.',
-    confirmText: 'Clear Filters',
-    cancelText: 'Stay',
-    icon: 'warning',
-    onConfirm: () => {
-      handleClearAdvancedFilters()
-    },
+    onClear: handleClearAdvancedFilters,
     beforeUnload: false
   })
   const hasClientOnlyFiltersForCounts = Boolean(searchTerm) || (advancedFilters.conditions.length > 0) || (zohoFilters && zohoFilters.fieldFilters && zohoFilters.fieldFilters.some((f: FieldFilter) => {

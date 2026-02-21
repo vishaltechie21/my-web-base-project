@@ -5,7 +5,7 @@ import { useProfile } from '../../hooks/useProfile';
 import { useAuth } from '../../components/layout/auth-context';
 import { formatCallTime } from '../../utils/timeFormat';
 import { useDebounce } from '../../hooks/useDebounce';
-import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt';
+import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt';
 import { buildPhoneVariants } from '../../utils/phoneUtils';
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../utils/pagination';
 import Swal from 'sweetalert2';
@@ -520,15 +520,9 @@ export default function CompletedCalls() {
     Boolean(filters.leadId) ||
     activeZohoFiltersCount > 0;
 
-  useUnsavedChangesPrompt({
+  useFilterClearGuard({
     active: hasActiveFilters,
-    message: 'Please clear the filters before leaving this tab.',
-    confirmText: 'Clear Filters',
-    cancelText: 'Stay',
-    icon: 'warning',
-    onConfirm: () => {
-      handleClearAllFilters();
-    },
+    onClear: handleClearAllFilters,
     beforeUnload: false
   });
 
