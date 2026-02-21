@@ -8,6 +8,7 @@ import GoogleAdsEmptyState from '../../components/google-ads/GoogleAdsEmptyState
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import type { ZohoFilterData } from '../../components/filters/FilterSlidebar';
 import { countActiveZohoFilters, matchesZohoFilters } from '../../utils/zohoFilters';
+import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt';
 
 export default function GoogleAdsKeywords() {
   const navigate = useNavigate();
@@ -39,6 +40,23 @@ export default function GoogleAdsKeywords() {
     setZohoFilters({ fieldFilters: [] });
     setActiveZohoFiltersCount(0);
   };
+  const handleClearAllFilters = () => {
+    setSearchTerm('');
+    handleClearZohoFilters();
+  };
+  const hasActiveFilters = Boolean(searchTerm.trim()) || activeZohoFiltersCount > 0;
+
+  useUnsavedChangesPrompt({
+    active: hasActiveFilters,
+    message: 'Please clear the filters before leaving this tab.',
+    confirmText: 'Clear Filters',
+    cancelText: 'Stay',
+    icon: 'warning',
+    onConfirm: () => {
+      handleClearAllFilters();
+    },
+    beforeUnload: false
+  });
 
   const filteredKeywords = useMemo(() => {
     return keywords.filter((keyword) => {

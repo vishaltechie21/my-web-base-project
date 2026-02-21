@@ -4,6 +4,7 @@ import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import { useProfile } from '../../hooks/useProfile'
 import { useDebounce } from '../../hooks/useDebounce'
+import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import { QuotationExpiryService } from '../../services/quotationExpiryService.ts'
 import Swal from 'sweetalert2'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
@@ -838,6 +839,11 @@ export default function Deals() {
       return f.value
     }).length
     : 0
+  const hasActiveFilters =
+    Boolean(searchTerm && searchTerm.trim()) ||
+    stageFilter !== 'all' ||
+    dealSourceFilter !== 'all' ||
+    activeZohoFiltersCount > 0
 
   // Get detailed active filter information for display
   interface FilterDetail {
@@ -1066,6 +1072,18 @@ export default function Deals() {
       console.error('Failed to clear saved filters from localStorage:', error)
     }
   }
+
+  useUnsavedChangesPrompt({
+    active: hasActiveFilters,
+    message: 'Please clear the filters before leaving this tab.',
+    confirmText: 'Clear Filters',
+    cancelText: 'Stay',
+    icon: 'warning',
+    onConfirm: () => {
+      handleClearAllFilters()
+    },
+    beforeUnload: false
+  })
 
   const handleExportFilteredResults = async (format: 'csv' | 'excel' | 'json') => {
     try {

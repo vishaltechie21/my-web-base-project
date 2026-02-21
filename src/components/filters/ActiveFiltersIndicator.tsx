@@ -1,4 +1,5 @@
 import React from 'react'
+import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 
 interface ActiveFiltersIndicatorProps {
   filterCount: number
@@ -13,6 +14,18 @@ export default function ActiveFiltersIndicator({
   onToggleFilters,
   filtersVisible
 }: ActiveFiltersIndicatorProps) {
+  useUnsavedChangesPrompt({
+    active: filterCount > 0,
+    message: 'Please clear the filters before leaving this tab.',
+    confirmText: 'Clear Filters',
+    cancelText: 'Stay',
+    icon: 'warning',
+    onConfirm: () => {
+      onClear()
+    },
+    beforeUnload: false
+  })
+
   if (filterCount === 0) return null
 
   return (

@@ -5,6 +5,7 @@ import { useProfile } from '../../hooks/useProfile';
 import { useAuth } from '../../components/layout/auth-context';
 import { formatCallTime } from '../../utils/timeFormat';
 import { useDebounce } from '../../hooks/useDebounce';
+import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt';
 import { buildPhoneVariants } from '../../utils/phoneUtils';
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../utils/pagination';
 import Swal from 'sweetalert2';
@@ -512,6 +513,24 @@ export default function CompletedCalls() {
 
   // Count active Zoho filters
   const activeZohoFiltersCount = zohoFilters ? countActiveZohoFilters(zohoFilters) : 0;
+  const hasActiveFilters =
+    Boolean(filters.searchTerm && filters.searchTerm.trim()) ||
+    filters.callType !== 'all' ||
+    Boolean(filters.agentId) ||
+    Boolean(filters.leadId) ||
+    activeZohoFiltersCount > 0;
+
+  useUnsavedChangesPrompt({
+    active: hasActiveFilters,
+    message: 'Please clear the filters before leaving this tab.',
+    confirmText: 'Clear Filters',
+    cancelText: 'Stay',
+    icon: 'warning',
+    onConfirm: () => {
+      handleClearAllFilters();
+    },
+    beforeUnload: false
+  });
 
   // Get detailed active filter information for display
   type FilterKind = 'search' | 'call_type' | 'agent' | 'lead' | 'zoho'

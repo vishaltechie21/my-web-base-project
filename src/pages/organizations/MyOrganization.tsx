@@ -104,6 +104,7 @@ export default function MyOrganization() {
   const [showZohoFilters, setShowZohoFilters] = useState(false)
   const [activeZohoFiltersCount, setActiveZohoFiltersCount] = useState(0)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData>({ fieldFilters: [] })
+  const hasActiveFilters = Boolean(searchTerm.trim()) || activeZohoFiltersCount > 0
 
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     console.log('Applying filters:', filters)
@@ -118,6 +119,11 @@ export default function MyOrganization() {
   const handleClearZohoFilters = () => {
     setZohoFilters({ fieldFilters: [] })
     setActiveZohoFiltersCount(0)
+  }
+
+  const handleClearAllFilters = () => {
+    setSearchTerm('')
+    handleClearZohoFilters()
   }
 
   const checkFilterMatch = (item: CrmUserProfile, filters: ZohoFilterData) => {
@@ -193,12 +199,19 @@ export default function MyOrganization() {
     showReassignAgentLeadsModal ||
     showTransferAgentsModal
 
+  const filterGuardMessage = 'Please clear the filters before leaving this tab.'
+  const guardMessage = hasModalOpen ? organizationGuardMessage : filterGuardMessage
+  const guardIcon = hasModalOpen ? 'info' : 'warning'
+  const guardCancelText = hasModalOpen ? 'OK' : 'Stay'
+
   useUnsavedChangesPrompt({
-    active: hasModalOpen,
-    message: organizationGuardMessage,
-    icon: 'info',
-    cancelText: 'OK',
-    beforeUnload: true
+    active: hasModalOpen || hasActiveFilters,
+    message: guardMessage,
+    icon: guardIcon,
+    confirmText: hasModalOpen ? undefined : 'Clear Filters',
+    cancelText: guardCancelText,
+    onConfirm: hasModalOpen ? null : () => handleClearAllFilters(),
+    beforeUnload: hasModalOpen
   })
 
   const fetchOrganizationDetails = useCallback(async () => {

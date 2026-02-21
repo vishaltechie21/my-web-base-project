@@ -8,6 +8,7 @@ import UnitTimelineModal from '../../components/UnitTimelineModal'
 import ZohoStyleFilterPanel, { type ZohoFilterData, type ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import PlotDistributionIndicator from '../../components/PlotDistributionIndicator'
 import Swal from 'sweetalert2'
+import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import UnitStatusPieChart from '../../components/UnitStatusPieChart'
 import * as XLSX from 'xlsx'
 import { PLOT_STATUS_COLORS, STATUS_COLOR_TOKENS, STATUS_LABELS } from '../../constants/inventory'
@@ -401,6 +402,19 @@ export default function ProjectDetail() {
       }
     }
   }
+  const hasActiveFilters = activeInventoryFiltersCount > 0
+
+  useUnsavedChangesPrompt({
+    active: hasActiveFilters,
+    message: 'Please clear the filters before leaving this tab.',
+    confirmText: 'Clear Filters',
+    cancelText: 'Stay',
+    icon: 'warning',
+    onConfirm: () => {
+      handleClearInventoryFilters()
+    },
+    beforeUnload: false
+  })
 
   /**
    * Export filtered inventory data to Excel format

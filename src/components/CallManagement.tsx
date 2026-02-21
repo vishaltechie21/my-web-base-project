@@ -14,6 +14,7 @@ import type { ZohoFilterData, FieldFilter } from './filters/FilterSlidebar';
 import { buildPhoneVariants } from '../utils/phoneUtils';
 import Loader from './Loader';
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../utils/pagination';
+import { useUnsavedChangesPrompt } from '../hooks/useUnsavedChangesPrompt';
 import {
   countActiveZohoFilters,
   getSafeSessionItem,
@@ -961,6 +962,13 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
   // Count active Zoho filters
   const activeZohoFiltersCount = zohoFilters ? countActiveZohoFilters(zohoFilters) : 0;
+  const hasActiveFilters =
+    Boolean(filters.searchTerm && filters.searchTerm.trim()) ||
+    filters.callType !== 'all' ||
+    filters.callStatus !== 'all' ||
+    Boolean(filters.agentId) ||
+    Boolean(filters.leadId) ||
+    activeZohoFiltersCount > 0;
 
   // Get detailed active filter information for display
   type FilterKind = 'search' | 'call_type' | 'call_status' | 'agent' | 'lead' | 'zoho'
@@ -1106,6 +1114,18 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
     return filterDetails;
   }, [filters.searchTerm, filters.callType, filters.callStatus, filters.agentId, filters.leadId, availableAgents, zohoFilters, allAgents]);
+
+  useUnsavedChangesPrompt({
+    active: hasActiveFilters,
+    message: 'Please clear the filters before leaving this tab.',
+    confirmText: 'Clear Filters',
+    cancelText: 'Stay',
+    icon: 'warning',
+    onConfirm: () => {
+      handleClearAllFilters();
+    },
+    beforeUnload: false
+  });
 
   // Get active filter names for backward compatibility
   const activeFilterNames = useMemo(() => {

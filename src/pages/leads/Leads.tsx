@@ -10,6 +10,7 @@ import LeadSourceStats from '../../components/LeadSourceStats'
 import { FilterUtils } from '../../utils/filterUtils'
 import type { FilterGroup } from '../../types/filter'
 import { useDebounce } from '../../hooks/useDebounce'
+import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import { API_BASE_URL } from '../../api'
@@ -785,6 +786,7 @@ export default function Leads() {
     setLeadSourceFilter('all') // Clear lead source filter
     setSearchTerm('') // Clear search term
     setStatusFilter('') // Clear status filter (empty string = no selection)
+    setOrganizationFilter('all')
     setZohoFilters(null) // Clear Zoho filters
     try {
       localStorage.removeItem('filters-leads')
@@ -1253,6 +1255,18 @@ export default function Leads() {
     }
     return Boolean(f.value)
   }))
+
+  useUnsavedChangesPrompt({
+    active: Boolean(hasActiveFilters),
+    message: 'Please clear the filters before leaving this tab.',
+    confirmText: 'Clear Filters',
+    cancelText: 'Stay',
+    icon: 'warning',
+    onConfirm: () => {
+      handleClearAdvancedFilters()
+    },
+    beforeUnload: false
+  })
   const hasClientOnlyFiltersForCounts = Boolean(searchTerm) || (advancedFilters.conditions.length > 0) || (zohoFilters && zohoFilters.fieldFilters && zohoFilters.fieldFilters.some((f: FieldFilter) => {
     if (f.type === 'multiselect') return Array.isArray(f.value) && f.value.length > 0
     if (f.type === 'daterange' && f.value && typeof f.value === 'object' && 'from' in f.value && 'to' in f.value) return Boolean(f.value.from || f.value.to)
