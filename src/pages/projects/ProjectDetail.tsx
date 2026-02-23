@@ -1234,31 +1234,55 @@ export default function ProjectDetail() {
                         width: 'fit-content'
                       }}
                     >
-                      {Array.from({ length: totalSlotsForView }, (_, i) => {
-                        const gridRow = Math.floor(i / gridCols)
-                        const gridCol = i % gridCols
-                        const plot = plotByPosition.get(`${gridRow},${gridCol}`) ?? null
-                        const showPlot = plot !== null && filteredPlotIdSet.has(plot.id)
-                        const statusColors = showPlot && plot ? PLOT_STATUS_COLORS[plot.status] : null
-                        const isEditable = plot ? isPlotEditable(plot) : true
-                        const tooltipContent = showPlot && plot ? getPlotTooltip(plot) : 'Empty slot \u2022 Click to add unit'
+                      {activeInventoryFiltersCount > 0
+                        ? filteredPlots.map(plot => {
+                          const gridRow = plot.grid_row ?? 0
+                          const gridCol = plot.grid_col ?? 0
+                          const statusColors = PLOT_STATUS_COLORS[plot.status]
+                          const isEditable = isPlotEditable(plot)
+                          const tooltipContent = getPlotTooltip(plot)
 
-                        return (
-                          <div
-                            key={`${gridRow}-${gridCol}`}
-                            style={{ gridRow: gridRow + 1, gridColumn: gridCol + 1 }}
-                          >
-                            <PlotBox
-                              isEmpty={!showPlot}
-                              plot={showPlot && plot ? plot : null}
-                              statusColors={statusColors}
-                              isEditable={isEditable}
-                              onClick={() => handlePlotClick(gridRow, gridCol)}
-                              tooltipContent={tooltipContent}
-                            />
-                          </div>
-                        )
-                      })}
+                          return (
+                            <div
+                              key={plot.id}
+                              style={{ gridRow: gridRow + 1, gridColumn: gridCol + 1 }}
+                            >
+                              <PlotBox
+                                isEmpty={false}
+                                plot={plot}
+                                statusColors={statusColors}
+                                isEditable={isEditable}
+                                onClick={() => handlePlotClick(gridRow, gridCol)}
+                                tooltipContent={tooltipContent}
+                              />
+                            </div>
+                          )
+                        })
+                        : Array.from({ length: totalSlotsForView }, (_, i) => {
+                          const gridRow = Math.floor(i / gridCols)
+                          const gridCol = i % gridCols
+                          const plot = plotByPosition.get(`${gridRow},${gridCol}`) ?? null
+                          const showPlot = plot !== null && filteredPlotIdSet.has(plot.id)
+                          const statusColors = showPlot && plot ? PLOT_STATUS_COLORS[plot.status] : null
+                          const isEditable = plot ? isPlotEditable(plot) : true
+                          const tooltipContent = showPlot && plot ? getPlotTooltip(plot) : 'Empty slot \u2022 Click to add unit'
+
+                          return (
+                            <div
+                              key={`${gridRow}-${gridCol}`}
+                              style={{ gridRow: gridRow + 1, gridColumn: gridCol + 1 }}
+                            >
+                              <PlotBox
+                                isEmpty={!showPlot}
+                                plot={showPlot && plot ? plot : null}
+                                statusColors={statusColors}
+                                isEditable={isEditable}
+                                onClick={() => handlePlotClick(gridRow, gridCol)}
+                                tooltipContent={tooltipContent}
+                              />
+                            </div>
+                          )
+                        })}
                     </div>
                   </div>
                 </div>
