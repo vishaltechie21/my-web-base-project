@@ -10,7 +10,7 @@ export class MetaOAuthController {
     // These should be in environment variables
     private static readonly CLIENT_ID = process.env.VITE_META_ADS_CLIENT_ID || process.env.META_ADS_CLIENT_ID;
     private static readonly CLIENT_SECRET = process.env.VITE_META_ADS_CLIENT_SECRET || process.env.META_ADS_CLIENT_SECRET;
-    private static readonly REDIRECT_URI = process.env.META_ADS_REDIRECT_URI || `${process.env.BACKEND_URL || 'http://localhost:3000'}/api/facebook-lead-ads/oauth/callback`;
+    private static readonly REDIRECT_URI = process.env.META_ADS_REDIRECT_URI || `${process.env.BACKEND_URL || 'http://localhost:3002'}/api/facebook-leadads/oauth/callback`;
 
     /**
      * Step 1: Redirect user to Facebook OAuth Dialog
@@ -140,7 +140,7 @@ export class MetaOAuthController {
 
             // Redirect back to frontend with success
             const frontendUrl = process.env.FRONTEND_URL || 'http://localhost:5173';
-            res.redirect(`${frontendUrl}/facebook-integration?success=true&pages=${JSON.stringify(savedPages)}`);
+            res.redirect(`${frontendUrl}/integrations/meta-ads/callback?status=success&pages=${JSON.stringify(savedPages)}`);
 
         } catch (error) {
             console.error('❌ Error in Meta OAuth callback:', error);

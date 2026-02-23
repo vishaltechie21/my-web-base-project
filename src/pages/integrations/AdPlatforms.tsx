@@ -414,20 +414,28 @@ export default function AdPlatforms() {
 
   // Platform connection handlers
   const handleLinkMetaAds = () => {
-    setSelectedPlatform({
-      name: 'Meta Ads',
-      icon: 'meta-ads-logo',
-      handler: async (ruleId?: string) => {
-        // No OAuth flow or rule selection pre-flight to API needed for manual connection
-        // The rule selection logic is handled inside the meta connection page or ignored for now
-        // But user ASKED "give an option to config the rule then open that page"
-        // So we just set the state to "connecting" and navigate.
-        setIsLinking(true);
-        setLinkingPlatform('meta_ads');
-        navigate('/integrations/meta-ads/manual', { state: { initialRuleId: ruleId } });
-      }
-    });
-    setShowRuleModal(true);
+    const organizationId = user?.role === 'organization' ? user.id : user?.organization_id;
+
+    if (!organizationId) {
+      Swal.fire({
+        title: 'Error',
+        text: 'Organization ID not found. Please log in again.',
+        icon: 'error'
+      });
+      return;
+    }
+
+    // Prepare for OAuth redirect
+    setIsLinking(true);
+    setLinkingPlatform('meta_ads');
+
+    // Construct OAuth URL
+    const oauthUrl = `${API_BASE_URL}/api/facebook-leadads/oauth/initiate?organizationId=${organizationId}`;
+
+    console.log(`🔗 Redirecting to Meta OAuth: ${oauthUrl}`);
+
+    // Redirect the entire window to handle the OAuth landing on Meta's servers
+    window.location.href = oauthUrl;
   };
 
   const handleConfigureMetaAds = (account: AdAccount) => {
