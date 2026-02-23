@@ -4,9 +4,9 @@
 import { Request, Response } from 'express';
 import { supabase } from '../config/database.js';
 import { TataTeleService } from '../services/tataTeleService.js';
-import { 
-  TataTeleWebhookPayload, 
-  CallInitiationRequest, 
+import {
+  TataTeleWebhookPayload,
+  CallInitiationRequest,
   CallInitiationResponse,
   CallRoutingRequest,
   CallRoutingResponse
@@ -20,7 +20,7 @@ export class TataTeleController {
   static async handleWebhookByToken(req: Request, res: Response): Promise<void> {
     try {
       const { organizationToken } = req.params;
-      
+
       // Enhanced logging for debugging
       console.log('\n📞 ========== TATA TELE WEBHOOK RECEIVED ==========');
       console.log('📅 Timestamp:', new Date().toISOString());
@@ -51,7 +51,7 @@ export class TataTeleController {
 
       // Process the webhook payload
       const payload: TataTeleWebhookPayload = req.body;
-      
+
       // Validate required fields - accept uuid, call_id, or ref_id (Click-to-Call uses ref_id)
       const callIdentifier = payload.uuid || payload.call_id || payload.ref_id;
       if (!callIdentifier) {
@@ -60,7 +60,7 @@ export class TataTeleController {
         res.status(400).json({ error: 'Invalid webhook payload', details: { uuid: false, call_id: false, ref_id: false } });
         return;
       }
-      
+
       // Normalize: ensure uuid field is populated for downstream processing
       if (!payload.uuid && callIdentifier) {
         (payload as unknown as Record<string, unknown>).uuid = callIdentifier;
@@ -70,16 +70,16 @@ export class TataTeleController {
       // Auto-detect direction if missing (for inbound calls)
       if (!payload.direction) {
         console.log('⚠️ Direction field missing, attempting auto-detection...');
-        
+
         // Check if it's an inbound call by looking for clues:
         // 1. If there's no "Dialer" or "outbound" in any field
         // 2. If there's agent information but no campaign info
         // 3. If call_to_number matches organization's number (we'll handle this in service)
-        
+
         // For now, default to 'inbound' if direction is missing and it's not obviously outbound
-        const hasDialerIndication = JSON.stringify(payload).toLowerCase().includes('dialer') || 
-                                   JSON.stringify(payload).toLowerCase().includes('outbound');
-        
+        const hasDialerIndication = JSON.stringify(payload).toLowerCase().includes('dialer') ||
+          JSON.stringify(payload).toLowerCase().includes('outbound');
+
         if (!hasDialerIndication) {
           (payload as unknown as Record<string, unknown>).direction = 'inbound';
           console.log('✅ Auto-detected as inbound call (direction field was missing)');
@@ -99,6 +99,9 @@ export class TataTeleController {
       console.log('⏱️ Duration:', payload.duration);
       console.log('💰 Billsec:', payload.billsec);
       console.log('🎙️ Recording URL:', payload.recording_url);
+
+      // NEW: Fire real-time status updates (ringing, answered, etc.)
+      await TataTeleService.emitRealtimeCallStatus(payload as unknown as Record<string, unknown>, organization.id);
 
       // Process the webhook
       await TataTeleService.processWebhook(payload, organization.id);
@@ -144,7 +147,7 @@ export class TataTeleController {
           phoneNumber: !!phoneNumber,
           agentId: !!agentId
         });
-        res.status(400).json({ 
+        res.status(400).json({
           error: 'Missing required fields',
           message: 'organizationToken, phoneNumber, and agentId are required'
         });
@@ -181,7 +184,7 @@ export class TataTeleController {
 
     } catch (error) {
       console.error('💥 Initiate call error:', error);
-      res.status(500).json({ 
+      res.status(500).json({
         success: false,
         callId: '',
         message: 'Internal server error',
@@ -217,8 +220,8 @@ export class TataTeleController {
       const callLogs = await TataTeleService.getCallLogs(organization.id, Number(limit));
 
       console.log('✅ Retrieved call logs:', callLogs.length);
-      res.status(200).json({ 
-        success: true, 
+      res.status(200).json({
+        success: true,
         data: callLogs,
         count: callLogs.length
       });
@@ -241,7 +244,7 @@ export class TataTeleController {
 
       // Validate required fields
       if (!callId || !outcome) {
-        res.status(400).json({ 
+        res.status(400).json({
           error: 'Missing required fields',
           message: 'callId and outcome are required'
         });
@@ -251,7 +254,7 @@ export class TataTeleController {
       // Validate outcome values
       const validOutcomes = ['interested', 'not_interested', 'callback_requested', 'wrong_number', 'no_response', 'other'];
       if (!validOutcomes.includes(outcome)) {
-        res.status(400).json({ 
+        res.status(400).json({
           error: 'Invalid outcome',
           message: `Outcome must be one of: ${validOutcomes.join(', ')}`
         });
@@ -262,15 +265,15 @@ export class TataTeleController {
 
       if (success) {
         console.log('✅ Call outcome updated successfully');
-        res.status(200).json({ 
-          success: true, 
-          message: 'Call outcome updated successfully' 
+        res.status(200).json({
+          success: true,
+          message: 'Call outcome updated successfully'
         });
       } else {
         console.error('❌ Failed to update call outcome');
-        res.status(500).json({ 
+        res.status(500).json({
           success: false,
-          message: 'Failed to update call outcome' 
+          message: 'Failed to update call outcome'
         });
       }
 
@@ -305,12 +308,12 @@ export class TataTeleController {
       }
 
       console.log(`✅ [TataTeleController] Found organization: ${organization.name} (${organization.id})`);
-      
+
       const availableAgents = await TataTeleService.getAvailableAgents(organization.id);
 
       console.log('✅ Retrieved available agents:', availableAgents.length);
-      res.status(200).json({ 
-        success: true, 
+      res.status(200).json({
+        success: true,
         data: availableAgents,
         count: availableAgents.length
       });
@@ -333,7 +336,7 @@ export class TataTeleController {
 
       // Validate required fields
       if (!organizationToken || !agentId || typeof isAvailable !== 'boolean') {
-        res.status(400).json({ 
+        res.status(400).json({
           error: 'Missing required fields',
           message: 'organizationToken, agentId, and isAvailable are required'
         });
@@ -357,7 +360,7 @@ export class TataTeleController {
       // Update agent availability
       const { error: updateError } = await supabase
         .from('users')
-        .update({ 
+        .update({
           is_available_for_calls: isAvailable,
           last_seen: new Date().toISOString(),
           current_call_id: isAvailable ? null : undefined // Clear current call if making unavailable
@@ -368,17 +371,17 @@ export class TataTeleController {
 
       if (updateError) {
         console.error('❌ Error updating agent availability:', updateError);
-        res.status(500).json({ 
+        res.status(500).json({
           success: false,
-          message: 'Failed to update agent availability' 
+          message: 'Failed to update agent availability'
         });
         return;
       }
 
       console.log('✅ Agent availability updated successfully');
-      res.status(200).json({ 
-        success: true, 
-        message: 'Agent availability updated successfully' 
+      res.status(200).json({
+        success: true,
+        message: 'Agent availability updated successfully'
       });
 
     } catch (error) {
@@ -456,9 +459,9 @@ export class TataTeleController {
     try {
       console.log('🧪 Testing Tata Tele webhook endpoint');
       console.log('📊 Request body:', JSON.stringify(req.body, null, 2));
-      
-      res.status(200).json({ 
-        success: true, 
+
+      res.status(200).json({
+        success: true,
         message: 'Tata Tele webhook test successful',
         timestamp: new Date().toISOString(),
         received_data: req.body

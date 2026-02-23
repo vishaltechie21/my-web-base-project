@@ -10,13 +10,16 @@ import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from 
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
-import { formatDate } from '../../utils/dateFormat';
+
+
 import {
   countActiveZohoFilters,
   getSafeSessionItem,
   getSafeZohoFilters,
   removeSingleZohoFilterValue
 } from '../../utils/zohoFilters';
+import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal';
+import { CALL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils';
 
 interface CallLog {
   id: string;
@@ -51,6 +54,7 @@ interface CallFilters {
   leadId: string;
   searchTerm: string;
 }
+
 
 
 export default function CompletedCalls() {
@@ -146,7 +150,11 @@ export default function CompletedCalls() {
     }
   }, [zohoFilters]);
   const [isFilterCollapsed] = useState(false);
-  const [isFilterHovered, setIsFilterHovered] = useState(false);
+  const [isFilterHovered, setIsFilterHovered] = useState(false)
+  const [showExportModal, setShowExportModal] = useState(false)
+  const [exportFormat, setExportFormat] = useState<'csv' | 'excel' | 'json'>('csv')
+
+
 
   // Audio Playback State
   const [playingAudioId, setPlayingAudioId] = useState<string | null>(null);
@@ -466,49 +474,43 @@ export default function CompletedCalls() {
   };
 
   const handleExportFilteredResults = async (format: 'csv' | 'excel' | 'json') => {
-    try {
-      const data = callLogs.map(call => ({
-        'Call ID': call.smartflo_call_id || '',
-        'Call Type': call.call_type || '',
-        'Caller Number': call.caller_number || '',
-        'Called Number': call.called_number || '',
-        'Call Status': call.call_status || '',
-        'Duration': formatDuration(call.call_duration),
-        'Start Time': call.call_start_time ? new Date(call.call_start_time).toLocaleString() : '',
-        'End Time': call.call_end_time ? new Date(call.call_end_time).toLocaleString() : '',
-        'Outcome': call.call_outcome || '',
-        'Agent': call.tata_agent_name || '',
-        'Created': formatDate(call.created_at)
-      }));
+    setExportFormat(format)
+    setShowExportModal(true)
+  }
 
-      if (format === 'csv') {
-        const csvContent = [
-          Object.keys(data[0] || {}).join(','),
-          ...data.map(row => Object.values(row).map(val => `"${val}"`).join(','))
-        ].join('\n');
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = `completed-calls-${new Date().toISOString().split('T')[0]}.csv`;
-        link.click();
-      } else if (format === 'json') {
-        const jsonContent = JSON.stringify(data, null, 2);
-        const blob = new Blob([jsonContent], { type: 'application/json' });
-        const link = document.createElement('a');
-        link.href = URL.createObjectURL(blob);
-        link.download = `completed-calls-${new Date().toISOString().split('T')[0]}.json`;
-        link.click();
+  const handlePerformExport = async (selectedFields: string[]) => {
+    try {
+      if (callLogs.length === 0) {
+        await Swal.fire({
+          title: 'No Results',
+          text: 'There are no calls matching the current filters to export.',
+          icon: 'info',
+          confirmButtonText: 'OK'
+        })
+        return
       }
+
+      const filename = `completed_calls_${new Date().toISOString().split('T')[0]}`
+      await ExportUtils.exportData(callLogs, CALL_EXPORT_FIELDS, selectedFields, exportFormat, filename)
+
+      await Swal.fire({
+        title: 'Export Successful',
+        text: 'Your document has been exported successfully.',
+        icon: 'success',
+        timer: 1500,
+        showConfirmButton: false
+      })
     } catch (error) {
-      console.error('Export failed:', error);
+      console.error('Export failed:', error)
       await Swal.fire({
         title: 'Export Failed',
         text: 'Failed to export filtered results. Please try again.',
         icon: 'error',
         confirmButtonText: 'OK'
-      });
+      })
     }
-  };
+  }
+
 
   // Count active Zoho filters
   const activeZohoFiltersCount = zohoFilters ? countActiveZohoFilters(zohoFilters) : 0;
@@ -1194,6 +1196,13 @@ export default function CompletedCalls() {
               </div>
             </div>
           </div>
+          <FieldSelectionModal
+            isOpen={showExportModal}
+            onClose={() => setShowExportModal(false)}
+            onExport={handlePerformExport}
+            availableFields={CALL_EXPORT_FIELDS}
+            title="Export Completed Calls"
+          />
         </div>
       </div>
     </div>

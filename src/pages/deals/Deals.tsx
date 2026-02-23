@@ -13,6 +13,9 @@ import { formatDate } from '../../utils/dateFormat'
 import DealSourceStats from '../../components/DealSourceStats'
 import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
 import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
+import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal'
+import { DEAL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
+
 
 type ReopenRequestInfo = {
   eventId: string;
@@ -119,7 +122,10 @@ export default function Deals() {
   })
   const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
   const [isFilterHovered, setIsFilterHovered] = useState(false)
+  const [showExportModal, setShowExportModal] = useState(false)
+  const [exportFormat, setExportFormat] = useState<'csv' | 'excel' | 'json'>('csv')
   const zohoFilterPanelRef = useRef<ZohoStyleFilterPanelHandle | null>(null)
+
 
   // Performance optimization
   const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
@@ -1068,53 +1074,32 @@ export default function Deals() {
   }
 
   const handleExportFilteredResults = async (format: 'csv' | 'excel' | 'json') => {
+    setExportFormat(format)
+    setShowExportModal(true)
+  }
+
+  const handlePerformExport = async (selectedFields: string[]) => {
     try {
-      const data = filteredRows.map(row => {
-        if (viewType === 'reopen') {
-          return {
-            'Deal Name': row.full_name || `${row.first_name || ''} ${row.last_name || ''}`.trim(),
-            'Requested Stage': row.reopenRequest?.requestedStage || '',
-            'Requested By': row.reopenRequest?.requestedBy || '',
-            'Requester Role': row.reopenRequest?.requestedByRole || '',
-            'Reason': row.reopenRequest?.reason || '',
-            'Requested On': row.reopenRequest?.requestedAt ? formatDate(row.reopenRequest.requestedAt) : '',
-            'Current Stage': row.deal_stage || '',
-            'Assigned To': row.assigned_user?.name || ''
-          }
-        }
-
-        return {
-          'Deal Name': row.full_name || `${row.first_name || ''} ${row.last_name || ''}`.trim(),
-          'Email': row.email || '',
-          'Phone': row.phone || '',
-          'Source': row.lead_source || (row.ad_platform === 'website' ? 'Website' : ''),
-          'Subsource': row.subsource || '',
-          'Deal Stage': row.deal_stage || '',
-          'Deal Value': row.deal_value || '',
-          'Company': row.company || '',
-          'Status': row.status || '',
-          'Created': formatDate(row.created_at)
-        }
-      })
-
-      if (format === 'csv') {
-        const csvContent = [
-          Object.keys(data[0] || {}).join(','),
-          ...data.map(row => Object.values(row).map(val => `"${val}"`).join(','))
-        ].join('\n')
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-        const link = document.createElement('a')
-        link.href = URL.createObjectURL(blob)
-        link.download = `deals-${new Date().toISOString().split('T')[0]}.csv`
-        link.click()
-      } else if (format === 'json') {
-        const jsonContent = JSON.stringify(data, null, 2)
-        const blob = new Blob([jsonContent], { type: 'application/json' })
-        const link = document.createElement('a')
-        link.href = URL.createObjectURL(blob)
-        link.download = `deals-${new Date().toISOString().split('T')[0]}.json`
-        link.click()
+      if (filteredRows.length === 0) {
+        await Swal.fire({
+          title: 'No Results',
+          text: 'There are no deals matching the current filters to export.',
+          icon: 'info',
+          confirmButtonText: 'OK'
+        })
+        return
       }
+
+      const filename = `deals_${new Date().toISOString().split('T')[0]}`
+      await ExportUtils.exportData(filteredRows, DEAL_EXPORT_FIELDS, selectedFields, exportFormat, filename)
+
+      await Swal.fire({
+        title: 'Export Successful',
+        text: 'Your document has been exported successfully.',
+        icon: 'success',
+        timer: 1500,
+        showConfirmButton: false
+      })
     } catch (error) {
       console.error('Export failed:', error)
       await Swal.fire({
@@ -1125,6 +1110,7 @@ export default function Deals() {
       })
     }
   }
+
 
   // Pagination calculations
   const totalItems = filteredRows.length
@@ -1902,6 +1888,14 @@ export default function Deals() {
         </div>
       </div>
       {/* End Main Content */}
+      {/* Field Selection Modal */}
+      <FieldSelectionModal
+        isOpen={showExportModal}
+        onClose={() => setShowExportModal(false)}
+        onExport={handlePerformExport}
+        availableFields={DEAL_EXPORT_FIELDS}
+        title="Export Deals"
+      />
     </div>
   )
 }

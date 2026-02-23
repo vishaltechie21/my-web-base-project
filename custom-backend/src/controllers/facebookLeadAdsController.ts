@@ -78,7 +78,22 @@ export class FacebookLeadAdsController {
               continue;
             }
 
-            // Check for duplicates
+            // Check if lead already exists by Meta Lead ID (Exact Duplicate)
+            if (lead.leadId) {
+              const { data: existingLead } = await supabase
+                .from('leads')
+                .select('id')
+                .eq('ad_lead_id', lead.leadId)
+                .maybeSingle();
+
+              if (existingLead) {
+                console.log(`⚠️ Lead ${lead.leadId} already exists (by ad_lead_id), skipping duplicate`);
+                duplicateCount++;
+                continue;
+              }
+            }
+
+            // Check for duplicates (Phone/Email mapping)
             const duplicateCheck = await DuplicateLeadService.shouldCreateLead({
               email: lead.email,
               phone: lead.phone,

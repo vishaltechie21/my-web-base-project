@@ -32,12 +32,12 @@ export class DuplicateLeadService {
   static async checkForDuplicates(leadData: LeadData): Promise<DuplicateCheckResult> {
     try {
       const { phone, mobile, organization_id } = leadData;
-      
+
       // Clean and validate the contact information
       // NOTE: Email duplicate checking is disabled - only phone-based duplicates are checked
       const cleanPhone = phone ? LeadValidator.cleanPhone(phone) : null;
       const cleanMobile = mobile ? LeadValidator.cleanPhone(mobile) : null;
-      
+
       // If no valid phone information, can't check for duplicates
       if (!cleanPhone && !cleanMobile) {
         return {
@@ -46,10 +46,10 @@ export class DuplicateLeadService {
           message: 'No valid phone information provided for duplicate checking'
         };
       }
-      
+
       // Use Supabase client methods instead of RPC
       console.log('🔍 Checking for duplicates with Supabase client methods (phone only)');
-      
+
       // Calculate 90 days ago timestamp
       const ninetyDaysAgo = new Date();
       ninetyDaysAgo.setDate(ninetyDaysAgo.getDate() - 90);
@@ -57,7 +57,7 @@ export class DuplicateLeadService {
 
       // Check for duplicates using phone numbers only
       console.log(`🔍 Checking for phone duplicates:`, {
-        phone: cleanPhone || 'N/A', 
+        phone: cleanPhone || 'N/A',
         mobile: cleanMobile || 'N/A',
         organization: organization_id
       });
@@ -68,7 +68,7 @@ export class DuplicateLeadService {
       // Check for phone duplicates only (email checking removed)
       if (cleanPhone || cleanMobile) {
         console.log('📱 Checking phone duplicates with normalized comparison...');
-        
+
         // Fetch leads with phone/mobile numbers and normalize for comparison
         // This handles cases where numbers are stored in different formats (0, +91, 91 prefix)
         const phoneQuery = supabase
@@ -83,32 +83,64 @@ export class DuplicateLeadService {
           phoneQuery.eq('organization_id', organization_id);
         }
 
-        const { data: phoneLeads, error: phoneError } = await phoneQuery;
-        
-        if (phoneError) {
-          error = phoneError;
-        } else if (phoneLeads && phoneLeads.length > 0) {
-          // Normalize and compare phone numbers
-          const matchingLeads: Array<{ id: string; full_name?: string; email?: string; phone?: string; mobile?: string; created_at?: string; lead_source?: string }> = [];
-          for (const lead of phoneLeads) {
-            const leadPhoneNormalized = LeadValidator.cleanPhone(lead.phone);
-            const leadMobileNormalized = LeadValidator.cleanPhone(lead.mobile);
-            
-            // Compare normalized phone numbers
-            if ((cleanPhone && leadPhoneNormalized && leadPhoneNormalized === cleanPhone) ||
-                (cleanMobile && leadMobileNormalized && leadMobileNormalized === cleanMobile) ||
-                (cleanPhone && leadMobileNormalized && leadMobileNormalized === cleanPhone) ||
-                (cleanMobile && leadPhoneNormalized && leadPhoneNormalized === cleanMobile)) {
-              matchingLeads.push(lead);
+        // Construct a targeted query using the last 10 digits of the phone/mobile
+        // This avoids missing duplicates that are outside the last 100 leads limit
+        const filters = [];
+
+        if (cleanPhone) {
+          filters.push(`phone.ilike.%${cleanPhone}`);
+          filters.push(`mobile.ilike.%${cleanPhone}`);
+        }
+
+        if (cleanMobile && cleanMobile !== cleanPhone) {
+          filters.push(`phone.ilike.%${cleanMobile}`);
+          filters.push(`mobile.ilike.%${cleanMobile}`);
+        }
+
+        if (filters.length > 0) {
+          phoneQuery.or(filters.join(','));
+
+          // Debug the query being sent
+          console.log(`🔍 Executing targeted duplicate search with filters: ${filters.join(',')}`);
+
+          const { data: phoneLeads, error: phoneError } = await phoneQuery;
+
+          if (phoneError) {
+            error = phoneError;
+          } else if (phoneLeads && phoneLeads.length > 0) {
+            console.log(`✅ Found ${phoneLeads.length} potential duplicates in database by phone match`);
+
+            // Normalize and compare phone numbers again in JS to be absolutely sure
+            // (Database ILIKE might match '19315688508' for search '9315688508', which is good, but let's verify)
+            const matchingLeads: Array<{ id: string; full_name?: string; email?: string; phone?: string; mobile?: string; created_at?: string; lead_source?: string }> = [];
+            for (const lead of phoneLeads) {
+              const leadPhoneNormalized = LeadValidator.cleanPhone(lead.phone);
+              const leadMobileNormalized = LeadValidator.cleanPhone(lead.mobile);
+
+              // Helper to check match
+              const isMatch = (target: string | null, candidate: string | null) => target && candidate && target === candidate;
+
+              if (
+                (cleanPhone && (isMatch(cleanPhone, leadPhoneNormalized) || isMatch(cleanPhone, leadMobileNormalized))) ||
+                (cleanMobile && (isMatch(cleanMobile, leadPhoneNormalized) || isMatch(cleanMobile, leadMobileNormalized)))
+              ) {
+                matchingLeads.push(lead);
+              }
             }
+
+            if (matchingLeads.length > 0) {
+              existingLeads = [...existingLeads, ...matchingLeads];
+            } else {
+              console.log('⚠️ Database match found but normalized check failed - false positive from ILIKE?');
+            }
+          } else {
+            console.log('✅ No duplicates found in database for this phone number');
           }
-          
-          if (matchingLeads.length > 0) {
-            existingLeads = [...existingLeads, ...matchingLeads];
-          }
+        } else {
+          console.log('⚠️ No valid phone filters could be constructed');
         }
       }
-      
+
       if (error) {
         console.error('❌ Error checking for duplicates:', error);
         return {
@@ -117,13 +149,13 @@ export class DuplicateLeadService {
           message: 'Error occurred during duplicate checking'
         };
       }
-      
+
       if (existingLeads && existingLeads.length > 0) {
         const existingLead = existingLeads[0];
-        
+
         // Determine the type of duplicate (phone/mobile only, no email checking)
         const duplicateType: 'email' | 'mobile' | 'both' = 'mobile';
-        
+
         return {
           isDuplicate: true,
           duplicateType,
@@ -139,13 +171,13 @@ export class DuplicateLeadService {
           message: `Duplicate lead found: phone number already exists within the last 90 days`
         };
       }
-      
+
       return {
         isDuplicate: false,
         duplicateType: 'none',
         message: 'No duplicate leads found within the last 90 days'
       };
-      
+
     } catch (error) {
       console.error('❌ Error in duplicate lead checking:', error);
       return {
@@ -155,8 +187,8 @@ export class DuplicateLeadService {
       };
     }
   }
-  
-  
+
+
   /**
    * Check if a lead should be created based on duplicate rules
    * Includes 90-day cooldown period to prevent spam
@@ -168,7 +200,7 @@ export class DuplicateLeadService {
     duplicateResult?: DuplicateCheckResult;
   }> {
     const duplicateResult = await this.checkForDuplicates(leadData);
-    
+
     if (!duplicateResult.isDuplicate) {
       return {
         shouldCreate: true,
@@ -176,7 +208,7 @@ export class DuplicateLeadService {
         duplicateResult
       };
     }
-    
+
     switch (duplicatePolicy) {
       case 'reject':
         return {
@@ -184,14 +216,14 @@ export class DuplicateLeadService {
           reason: `Duplicate lead detected: ${duplicateResult.message}`,
           duplicateResult
         };
-      
+
       case 'allow':
         return {
           shouldCreate: true,
           reason: `Duplicate lead detected but policy allows creation: ${duplicateResult.message}`,
           duplicateResult
         };
-      
+
       case 'update':
         // For update policy, we would need additional logic to update the existing lead
         // This is a placeholder for future implementation
@@ -200,7 +232,7 @@ export class DuplicateLeadService {
           reason: `Duplicate lead detected: ${duplicateResult.message}. Update policy not yet implemented.`,
           duplicateResult
         };
-      
+
       default:
         return {
           shouldCreate: false,
@@ -209,7 +241,7 @@ export class DuplicateLeadService {
         };
     }
   }
-  
+
   /**
    * Get duplicate statistics for an organization
    */
@@ -254,14 +286,14 @@ export class DuplicateLeadService {
 
       // Analyze duplicates in recent leads
       let duplicateEmails = 0;
-      let duplicatePhones = 0; 
+      let duplicatePhones = 0;
       let duplicateBoth = 0;
       let recentDuplicates = 0;
 
       if (recentLeads && recentLeads.length > 0) {
         const emailMap = new Map<string, number>();
         const phoneMap = new Map<string, number>();
-        
+
         // Count email and phone occurrences
         recentLeads.forEach(lead => {
           if (lead.email && typeof lead.email === 'string') {
@@ -270,14 +302,14 @@ export class DuplicateLeadService {
               emailMap.set(cleanEmail, (emailMap.get(cleanEmail) || 0) + 1);
             }
           }
-          
+
           if (lead.phone && typeof lead.phone === 'string') {
             const cleanPhone = LeadValidator.cleanPhone(lead.phone);
             if (cleanPhone) {
               phoneMap.set(cleanPhone, (phoneMap.get(cleanPhone) || 0) + 1);
             }
           }
-          
+
           if (lead.mobile && typeof lead.mobile === 'string') {
             const cleanMobile = LeadValidator.cleanPhone(lead.mobile);
             if (cleanMobile) {
@@ -305,7 +337,7 @@ export class DuplicateLeadService {
             const cleanEmail = LeadValidator.sanitizeString(lead.email.toLowerCase());
             const phoneNumber = (lead.phone || lead.mobile) as string;
             const cleanPhone = LeadValidator.cleanPhone(phoneNumber);
-            
+
             if (cleanEmail && cleanPhone && emailMap.get(cleanEmail)! > 1 && phoneMap.get(cleanPhone)! > 1) {
               duplicateBoth++;
             }

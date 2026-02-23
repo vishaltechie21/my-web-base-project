@@ -176,6 +176,9 @@ export class CallerDeskController {
 
     console.log("🏢 [CallerDeskController] Organization found:", organization.name, "(matched logic)");
 
+    // NEW: Fire real-time status updates (ringing, answered, etc.)
+    await CallerDeskService.emitRealtimeCallStatus(payload as unknown as Record<string, unknown>, organization.id);
+
     // Process the webhook
     await CallerDeskService.processWebhook(payload, organization.id);
 
@@ -230,6 +233,9 @@ export class CallerDeskController {
         res.status(400).json({ error: 'Invalid webhook payload: missing or invalid direction' });
         return;
       }
+
+      // NEW: Fire real-time status updates (ringing, answered, etc.)
+      await CallerDeskService.emitRealtimeCallStatus(payload as unknown as Record<string, unknown>, organization.id);
 
       // Process the webhook
       await CallerDeskService.processWebhook(payload, organization.id);
