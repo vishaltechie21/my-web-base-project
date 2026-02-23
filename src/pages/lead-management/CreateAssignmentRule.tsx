@@ -186,9 +186,9 @@ export default function CreateAssignmentRule() {
       const typedManagers = managers.map(m => ({
         ...m,
         role: 'manager' as const,
-        agents: m.agents?.filter(a => a.role === 'agent').map(a => ({ 
+        agents: m.agents?.filter(a => a.role === 'agent' || a.role === 'independent_agent' || a.role === 'channel_partner').map(a => ({ 
           ...a, 
-          role: 'agent' as const,
+          role: a.role as 'agent' | 'independent_agent' | 'channel_partner',
           parent_id: a.parent_id ?? undefined
         })) || []
       }));
@@ -209,9 +209,9 @@ export default function CreateAssignmentRule() {
         selectedManagers
       );
       // Filter to ensure only agents
-      const agentOnlyList = individualAgents.filter(a => a.role === 'agent').map(a => ({ 
+      const agentOnlyList = individualAgents.filter(a => a.role === 'agent' || a.role === 'independent_agent' || a.role === 'channel_partner').map(a => ({ 
         ...a, 
-        role: 'agent' as const,
+        role: a.role as 'agent' | 'independent_agent' | 'channel_partner',
         parent_id: a.parent_id ?? undefined
       }));
       setAvailableIndividualAgents(agentOnlyList);
@@ -360,15 +360,15 @@ export default function CreateAssignmentRule() {
         })
       );
       const flatAgentsFromManagers = agentsFromManagersList.flat()
-        .filter(a => a.role === 'agent')
-        .map(a => ({ ...a, role: 'agent' as const, parent_id: a.parent_id ?? undefined }));
+        .filter(a => a.role === 'agent' || a.role === 'independent_agent' || a.role === 'channel_partner')
+        .map(a => ({ ...a, role: a.role as 'agent' | 'independent_agent' | 'channel_partner', parent_id: a.parent_id ?? undefined }));
       setAgentsFromManagers(flatAgentsFromManagers);
 
       // Get individual selected agents details
       const allAgents = await RuleManagementService.getAvailableAgents(profile.organization_id);
       const selectedIndividualAgentsList = allAgents
-        .filter(agent => selectedIndividualAgents.includes(agent.id) && agent.role === 'agent')
-        .map(a => ({ ...a, role: 'agent' as const, parent_id: a.parent_id ?? undefined }));
+        .filter(agent => selectedIndividualAgents.includes(agent.id) && (agent.role === 'agent' || agent.role === 'independent_agent' || agent.role === 'channel_partner'))
+        .map(a => ({ ...a, role: a.role as 'agent' | 'independent_agent' | 'channel_partner', parent_id: a.parent_id ?? undefined }));
 
       // Combine all selected agents (from managers + individual)
       const allSelected = [...flatAgentsFromManagers, ...selectedIndividualAgentsList];
@@ -683,6 +683,10 @@ export default function CreateAssignmentRule() {
     );
   }
 
+  const standardAgents = availableIndividualAgents.filter(agent => agent.role === 'agent');
+  const independentAgents = availableIndividualAgents.filter(agent => agent.role === 'independent_agent');
+  const channelPartnerAgents = availableIndividualAgents.filter(agent => agent.role === 'channel_partner');
+
   return (
     <div className="mx-auto w-full max-w-7xl">
       {/* Header Section */}
@@ -894,7 +898,6 @@ export default function CreateAssignmentRule() {
                 </p>
               </div>
 
-              {/* Individual Agent Selection */}
               <div>
                 <label className="block text-sm font-semibold text-neutral-900 mb-2">
                   Select Individual Agents
@@ -905,7 +908,7 @@ export default function CreateAssignmentRule() {
                   )}
                 </label>
                 <div className="border border-neutral-300 rounded-lg bg-neutral-50 p-4 max-h-48 overflow-y-auto">
-                  {availableIndividualAgents.length === 0 ? (
+                  {standardAgents.length === 0 ? (
                     <p className="text-center text-neutral-500 py-4 text-sm">
                       {selectedManagers.length > 0
                         ? 'All agents are already included via selected managers'
@@ -914,7 +917,7 @@ export default function CreateAssignmentRule() {
                     </p>
                   ) : (
                     <div className="space-y-3">
-                      {availableIndividualAgents.map((agent) => (
+                      {standardAgents.map((agent) => (
                         <label key={agent.id} className="flex items-center space-x-3 p-3 hover:bg-white rounded-lg cursor-pointer transition-colors">
                           <input
                             type="checkbox"
@@ -941,6 +944,88 @@ export default function CreateAssignmentRule() {
                 </div>
                 <p className="mt-2 text-xs text-neutral-500">
                   Select individual agents from different managers
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-neutral-900 mb-2">
+                  Select Independent Agents
+                </label>
+                <div className="border border-neutral-300 rounded-lg bg-neutral-50 p-4 max-h-48 overflow-y-auto">
+                  {independentAgents.length === 0 ? (
+                    <p className="text-center text-neutral-500 py-4 text-sm">
+                      No independent agents available
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      {independentAgents.map((agent) => (
+                        <label key={agent.id} className="flex items-center space-x-3 p-3 hover:bg-white rounded-lg cursor-pointer transition-colors">
+                          <input
+                            type="checkbox"
+                            checked={selectedIndividualAgents.includes(agent.id)}
+                            onChange={() => handleIndividualAgentToggle(agent.id)}
+                            className="h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded flex-shrink-0"
+                          />
+                          <div className="flex-1 min-w-0">
+                            <div className="text-sm font-medium text-neutral-900 truncate">
+                              <i className="fas fa-user mr-2 text-info"></i>
+                              {agent.name}
+                              {lockedAgentIds.has(agent.id) && (
+                                <span className="ml-2 text-xs text-primary" title="This agent was saved and is permanently locked">
+                                  <i className="fas fa-lock"></i>
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-xs text-neutral-500 truncate">{agent.email}</div>
+                          </div>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <p className="mt-2 text-xs text-neutral-500">
+                  Select independent agents for assignment
+                </p>
+              </div>
+
+              <div>
+                <label className="block text-sm font-semibold text-neutral-900 mb-2">
+                  Select Channel Partners
+                </label>
+                <div className="border border-neutral-300 rounded-lg bg-neutral-50 p-4 max-h-48 overflow-y-auto">
+                  {channelPartnerAgents.length === 0 ? (
+                    <p className="text-center text-neutral-500 py-4 text-sm">
+                      No channel partners available
+                    </p>
+                  ) : (
+                    <div className="space-y-3">
+                      {channelPartnerAgents.map((agent) => (
+                        <label key={agent.id} className="flex items-center space-x-3 p-3 hover:bg-white rounded-lg cursor-pointer transition-colors">
+                          <input
+                            type="checkbox"
+                            checked={selectedIndividualAgents.includes(agent.id)}
+                            onChange={() => handleIndividualAgentToggle(agent.id)}
+                            className="h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded flex-shrink-0"
+                          />
+                          <div className="flex-1 min-w-0">
+                            <div className="text-sm font-medium text-neutral-900 truncate">
+                              <i className="fas fa-user mr-2 text-info"></i>
+                              {agent.name}
+                              {lockedAgentIds.has(agent.id) && (
+                                <span className="ml-2 text-xs text-primary" title="This agent was saved and is permanently locked">
+                                  <i className="fas fa-lock"></i>
+                                </span>
+                              )}
+                            </div>
+                            <div className="text-xs text-neutral-500 truncate">{agent.email}</div>
+                          </div>
+                        </label>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <p className="mt-2 text-xs text-neutral-500">
+                  Select channel partners for assignment
                 </p>
               </div>
 

@@ -242,7 +242,7 @@ export class RuleManagementService {
         .from('users')
         .select('id, name, email, role, status, parent_id')
         .eq('organization_id', organizationId)
-        .eq('role', 'agent')
+        .in('role', ['agent', 'independent_agent', 'channel_partner'])
         .eq('status', 'active');
 
       if (error) {
@@ -329,6 +329,12 @@ export class RuleManagementService {
         label: 'Performance-Based',
         description: 'Assigns to agent with highest conversion rate and fastest response time',
         implemented: false
+      },
+      {
+        value: 'location_based',
+        label: 'Location-Based',
+        description: 'Matches lead location (City) with agent location',
+        implemented: true
       }
     ];
   }
