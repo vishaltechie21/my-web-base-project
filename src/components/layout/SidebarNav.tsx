@@ -717,7 +717,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
       {/* Inventory Management Section */}
       {
-        hasInventoryManagementFeature && ['administrator', 'agent'].includes(profile?.role || '') && (
+        hasInventoryManagementFeature && ['administrator', 'organization', 'manager', 'agent'].includes(profile?.role || '') && (
           <div className="relative" onMouseEnter={() => handleMouseEnter('inventory')} onMouseLeave={handleMouseLeave}>
             <SectionHeader
               title={['administrator', 'agent'].includes(profile?.role || '') ? 'Units' : 'Inventory Management'}
