@@ -752,11 +752,11 @@ export default function ProjectDetail() {
     return getPlotTooltipContent(plot, quotationHoldInfoMap)
   }, [profile, quotationHoldInfoMap])
 
-  const isPlotEditable = (plot: Plot | null): boolean => {
+  const isPlotEditable = useCallback((plot: Plot | null): boolean => {
     if (profile?.role === 'administrator') return true
     if (!plot) return true
     return plot.status !== 'sold' && plot.status !== 'registry'
-  }
+  }, [profile?.role])
 
   // Calculate total slots for current view context
   const totalSlotsForView = useMemo(() => {
@@ -894,6 +894,46 @@ export default function ProjectDetail() {
     [filteredPlots]
   )
 
+  const gridCells = useMemo(() => {
+    if (activeInventoryFiltersCount > 0) {
+      return filteredPlots.map(plot => ({
+        key: plot.id,
+        gridRow: plot.grid_row ?? 0,
+        gridCol: plot.grid_col ?? 0,
+        plot,
+        isEmpty: false,
+        statusColors: PLOT_STATUS_COLORS[plot.status],
+        isEditable: isPlotEditable(plot),
+        tooltipContent: getPlotTooltip(plot)
+      }))
+    }
+
+    return Array.from({ length: totalSlotsForView }, (_, i) => {
+      const gridRow = Math.floor(i / gridCols)
+      const gridCol = i % gridCols
+      const plot = plotByPosition.get(`${gridRow},${gridCol}`) ?? null
+      const showPlot = plot !== null && filteredPlotIdSet.has(plot.id)
+      return {
+        key: `${gridRow}-${gridCol}`,
+        gridRow,
+        gridCol,
+        plot: showPlot && plot ? plot : null,
+        isEmpty: !showPlot,
+        statusColors: showPlot && plot ? PLOT_STATUS_COLORS[plot.status] : null,
+        isEditable: plot ? isPlotEditable(plot) : true,
+        tooltipContent: showPlot && plot ? getPlotTooltip(plot) : 'Empty slot • Click to add unit'
+      }
+    })
+  }, [
+    activeInventoryFiltersCount,
+    filteredPlots,
+    totalSlotsForView,
+    gridCols,
+    plotByPosition,
+    filteredPlotIdSet,
+    isPlotEditable,
+    getPlotTooltip
+  ])
 
 
   const pieChartSegments = useMemo(() => {
@@ -1234,55 +1274,21 @@ export default function ProjectDetail() {
                         width: 'fit-content'
                       }}
                     >
-                      {activeInventoryFiltersCount > 0
-                        ? filteredPlots.map(plot => {
-                          const gridRow = plot.grid_row ?? 0
-                          const gridCol = plot.grid_col ?? 0
-                          const statusColors = PLOT_STATUS_COLORS[plot.status]
-                          const isEditable = isPlotEditable(plot)
-                          const tooltipContent = getPlotTooltip(plot)
-
-                          return (
-                            <div
-                              key={plot.id}
-                              style={{ gridRow: gridRow + 1, gridColumn: gridCol + 1 }}
-                            >
-                              <PlotBox
-                                isEmpty={false}
-                                plot={plot}
-                                statusColors={statusColors}
-                                isEditable={isEditable}
-                                onClick={() => handlePlotClick(gridRow, gridCol)}
-                                tooltipContent={tooltipContent}
-                              />
-                            </div>
-                          )
-                        })
-                        : Array.from({ length: totalSlotsForView }, (_, i) => {
-                          const gridRow = Math.floor(i / gridCols)
-                          const gridCol = i % gridCols
-                          const plot = plotByPosition.get(`${gridRow},${gridCol}`) ?? null
-                          const showPlot = plot !== null && filteredPlotIdSet.has(plot.id)
-                          const statusColors = showPlot && plot ? PLOT_STATUS_COLORS[plot.status] : null
-                          const isEditable = plot ? isPlotEditable(plot) : true
-                          const tooltipContent = showPlot && plot ? getPlotTooltip(plot) : 'Empty slot \u2022 Click to add unit'
-
-                          return (
-                            <div
-                              key={`${gridRow}-${gridCol}`}
-                              style={{ gridRow: gridRow + 1, gridColumn: gridCol + 1 }}
-                            >
-                              <PlotBox
-                                isEmpty={!showPlot}
-                                plot={showPlot && plot ? plot : null}
-                                statusColors={statusColors}
-                                isEditable={isEditable}
-                                onClick={() => handlePlotClick(gridRow, gridCol)}
-                                tooltipContent={tooltipContent}
-                              />
-                            </div>
-                          )
-                        })}
+                      {gridCells.map(cell => (
+                        <div
+                          key={cell.key}
+                          style={{ gridRow: cell.gridRow + 1, gridColumn: cell.gridCol + 1 }}
+                        >
+                          <PlotBox
+                            isEmpty={cell.isEmpty}
+                            plot={cell.plot}
+                            statusColors={cell.statusColors}
+                            isEditable={cell.isEditable}
+                            onClick={() => handlePlotClick(cell.gridRow, cell.gridCol)}
+                            tooltipContent={cell.tooltipContent}
+                          />
+                        </div>
+                      ))}
                     </div>
                   </div>
                 </div>
