@@ -45,16 +45,16 @@ BEGIN
       RAISE EXCEPTION 'manager organization_id must equal parent_id';
     END IF;
   ELSIF NEW.role = 'agent' THEN
-    -- Agent: parent must be manager; organization_id must equal grandparent_id
+    -- Agent: parent must be manager or channel partner; organization_id must equal parent organization
     IF NEW.parent_id IS NULL THEN
-      RAISE EXCEPTION 'agent requires parent_id (manager)';
+      RAISE EXCEPTION 'agent requires parent_id (manager or channel_partner)';
     END IF;
     SELECT role INTO parent_role FROM public.users WHERE id = NEW.parent_id;
-    IF parent_role IS NULL OR parent_role <> 'manager' THEN
-      RAISE EXCEPTION 'agent parent must be manager';
+    IF parent_role IS NULL OR parent_role NOT IN ('manager', 'channel_partner') THEN
+      RAISE EXCEPTION 'agent parent must be manager or channel_partner';
     END IF;
-    -- Get the organization_id from the manager's parent (organization)
-    SELECT organization_id INTO NEW.organization_id 
+    -- Get the organization_id from the parent (manager or channel partner)
+    SELECT organization_id INTO NEW.organization_id
     FROM public.users 
     WHERE id = NEW.parent_id;
     IF NEW.organization_id IS NULL THEN

@@ -356,6 +356,8 @@ export default function Leads() {
           query = query.in('role', ['agent', 'independent_agent', 'channel_partner']).eq('organization_id', profile.id)
         } else if (profile.role === 'manager') {
           query = query.eq('parent_id', profile.id).eq('role', 'agent')
+        } else if (profile.role === 'channel_partner') {
+          query = query.eq('parent_id', profile.id).eq('role', 'agent')
         } else if (profile.role === 'administrator') {
           query = query.in('role', ['agent', 'independent_agent', 'channel_partner'])
         } else {
@@ -1494,7 +1496,7 @@ export default function Leads() {
         userData = fetchedUserData
       }
 
-      if (profile?.role === 'manager') {
+      if (profile?.role === 'manager' || profile?.role === 'channel_partner') {
         const { data: managedAgent, error: managedAgentError } = await supabase
           .from('users')
           .select('id')

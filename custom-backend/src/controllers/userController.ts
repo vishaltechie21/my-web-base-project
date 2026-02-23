@@ -39,6 +39,7 @@ interface CreateAgentRequest {
   organizationId: string;
   profileImage?: string;
   callerdesk_member_id?: string;
+  can_call?: boolean;
 }
 
 const MAX_PROFILE_IMAGE_BYTES = 250 * 1024;
@@ -588,7 +589,8 @@ export class UserController {
         managerId,
         organizationId,
         profileImage,
-        callerdesk_member_id
+        callerdesk_member_id,
+        can_call
       }: CreateAgentRequest = req.body;
 
       // Validate required fields
@@ -630,7 +632,7 @@ export class UserController {
         .from('users')
         .select('id, name, role, organization_id')
         .eq('id', managerId)
-        .eq('role', 'manager')
+        .in('role', ['manager', 'channel_partner'])
         .single();
 
       if (managerError || !manager) {
@@ -650,10 +652,11 @@ export class UserController {
         return;
       }
 
-      // Verify creator has permission (manager, organization, or administrator)
+      // Verify creator has permission (manager, organization, administrator, or channel partner)
       if (creatorRole !== 'administrator' &&
         creatorRole !== 'organization' &&
-        creatorRole !== 'manager') {
+        creatorRole !== 'manager' &&
+        creatorRole !== 'channel_partner') {
         res.status(403).json({
           success: false,
           error: 'Unauthorized to create agents'
@@ -661,7 +664,7 @@ export class UserController {
         return;
       }
 
-      if (creatorRole === 'manager' && creatorId !== managerId) {
+      if ((creatorRole === 'manager' || creatorRole === 'channel_partner') && creatorId !== managerId) {
         res.status(403).json({
           success: false,
           error: 'Managers can only create agents under themselves'
@@ -730,6 +733,7 @@ export class UserController {
           status: 'active',
           profile_image: profileImage || null,
           callerdesk_member_id: callerdesk_member_id || null,
+          is_available_for_calls: can_call === true,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString()
         })
@@ -760,6 +764,47 @@ export class UserController {
 
     } catch (error) {
       console.error('Error in createAgent:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Internal server error'
+      });
+    }
+  }
+
+  static async listAgents(req: Request, res: Response): Promise<void> {
+    try {
+      const creatorId = (req as { userId?: string }).userId || null;
+      const creatorRole = (req as { userRole?: string }).userRole || null;
+
+      if (!creatorId || creatorRole !== 'channel_partner') {
+        res.status(403).json({
+          success: false,
+          error: 'Unauthorized to view agents'
+        });
+        return;
+      }
+
+      const { data: agents, error } = await supabase
+        .from('users')
+        .select('id, name, email, phone, status, profile_image, created_at')
+        .eq('parent_id', creatorId)
+        .eq('role', 'agent')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        res.status(500).json({
+          success: false,
+          error: error.message || 'Failed to fetch agents'
+        });
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        agents: agents || []
+      });
+    } catch (error) {
+      console.error('Error in listAgents:', error);
       res.status(500).json({
         success: false,
         error: error instanceof Error ? error.message : 'Internal server error'
