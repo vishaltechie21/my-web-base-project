@@ -555,7 +555,7 @@ export class FacebookLeadAdsWebhook {
     }
 
     try {
-      const response = await fetch(`https://graph.facebook.com/v18.0/${leadgenId}?fields=created_time,id,ad_id,form_id,field_data,platform&access_token=${config.page_token}`);
+      const response = await fetch(`https://graph.facebook.com/v19.0/${leadgenId}?fields=created_time,id,ad_id,form_id,field_data,platform&access_token=${config.page_token}`);
       const leadData = await response.json();
 
       console.log('📊 Facebook Graph API Response:', JSON.stringify(leadData, null, 2));

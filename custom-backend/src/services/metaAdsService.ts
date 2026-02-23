@@ -51,9 +51,9 @@ export class MetaAdsAPI {
     expires_in: number;
   }> {
     console.log('🔄 Attempting to refresh Meta Ads access token...');
-    
+
     try {
-      const response = await fetch('https://graph.facebook.com/v18.0/oauth/access_token', {
+      const response = await fetch('https://graph.facebook.com/v19.0/oauth/access_token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({
@@ -72,7 +72,7 @@ export class MetaAdsAPI {
       const data = await response.json();
       console.log('✅ Token refresh successful');
       console.log(`   New token expires in: ${data.expires_in} seconds`);
-      
+
       return data;
     } catch (error) {
       console.error('❌ Token refresh failed:', error);
@@ -86,7 +86,7 @@ export class MetaAdsAPI {
   async getCampaigns(accessToken: string, accountId: string): Promise<MetaAdsCampaign[]> {
     try {
       const response = await fetch(
-        `https://graph.facebook.com/v18.0/${accountId}/campaigns?fields=id,name,status,objective,created_time,updated_time&access_token=${accessToken}`
+        `https://graph.facebook.com/v19.0/${accountId}/campaigns?fields=id,name,status,objective,created_time,updated_time&access_token=${accessToken}`
       );
 
       if (!response.ok) {
@@ -137,11 +137,11 @@ export class MetaAdsAPI {
       // Fetch leads from each form
       for (const form of leadForms) {
         console.log(`\n2️⃣ Fetching leads from form: ${form.name} (${form.id})`);
-        
+
         try {
           // Fetch leads from this specific form
           const formLeadsResponse = await fetch(
-            `https://graph.facebook.com/v18.0/${form.id}/leads?fields=id,ad_id,form_id,created_time,field_data&access_token=${accessToken}`
+            `https://graph.facebook.com/v19.0/${form.id}/leads?fields=id,ad_id,form_id,created_time,field_data&access_token=${accessToken}`
           );
 
           if (!formLeadsResponse.ok) {
@@ -159,7 +159,7 @@ export class MetaAdsAPI {
           for (const lead of formLeads) {
             const fieldData = lead.field_data || [];
             const fields: Record<string, string> = {};
-            
+
             fieldData.forEach((field: FacebookLeadField) => {
               if (field.values && field.values.length > 0) {
                 if (field.name && field.values[0]) {
@@ -221,27 +221,27 @@ export class MetaAdsAPI {
     try {
       // Get campaign details
       const response = await fetch(
-        `https://graph.facebook.com/v18.0/${campaignId}?fields=id,name,status,objective,created_time&access_token=${accessToken}`
+        `https://graph.facebook.com/v19.0/${campaignId}?fields=id,name,status,objective,created_time&access_token=${accessToken}`
       );
-      
+
       if (!response.ok) {
         throw new Error(`Failed to fetch campaign details: ${response.statusText}`);
       }
-      
+
       const campaignData = await response.json();
-      
+
       // Get ad sets for this campaign to find leadgen forms
       const adSetsResponse = await fetch(
-        `https://graph.facebook.com/v18.0/${campaignId}/adsets?fields=id,name,leadgen_form_id&access_token=${accessToken}`
+        `https://graph.facebook.com/v19.0/${campaignId}/adsets?fields=id,name,leadgen_form_id&access_token=${accessToken}`
       );
-      
+
       let leadgenFormId = null;
       if (adSetsResponse.ok) {
         const adSetsData = await adSetsResponse.json();
         const adSetWithForm = adSetsData.data?.find((adset: { leadgen_form_id?: string }) => adset.leadgen_form_id);
         leadgenFormId = adSetWithForm?.leadgen_form_id || null;
       }
-      
+
       const campaign: MetaAdsCampaign = {
         campaignId: campaignData.id,
         name: campaignData.name,
@@ -250,12 +250,12 @@ export class MetaAdsAPI {
         createdTime: campaignData.created_time,
         updatedTime: campaignData.created_time
       };
-      
+
       return { campaign, leadgenFormId };
-      
+
     } catch (error) {
       console.error('❌ Error getting campaign with leadgen form:', error);
-      return { 
+      return {
         campaign: {
           campaignId: '',
           name: '',
@@ -263,8 +263,8 @@ export class MetaAdsAPI {
           objective: '',
           createdTime: '',
           updatedTime: ''
-        }, 
-        leadgenFormId: null 
+        },
+        leadgenFormId: null
       };
     }
   }
@@ -279,30 +279,30 @@ export class MetaAdsAPI {
   }>> {
     try {
       console.log(`🔍 Monitoring campaigns for account ${accountId}`);
-      
+
       // Get all campaigns with error handling
       const campaigns = await this.getCampaigns(accessToken, accountId);
-      
+
       if (!campaigns || campaigns.length === 0) {
         console.log(`⚠️ No campaigns found for account ${accountId} - this might be due to API access issues`);
         console.log(`🔄 System will continue operating despite this issue`);
         return [];
       }
-      
+
       // Filter for active campaigns
       const activeCampaigns = campaigns.filter(c => c.status === 'ACTIVE');
       console.log(`📊 Found ${activeCampaigns.length} active campaigns`);
-      
+
       const campaignsWithLeadgen: Array<{
         campaign: MetaAdsCampaign;
         leadgenFormId: string;
       }> = [];
-      
+
       // Check each active campaign for leadgen forms
       for (const campaign of activeCampaigns) {
         try {
           const { leadgenFormId } = await this.getCampaignWithLeadgenForm(accessToken, campaign.campaignId);
-          
+
           if (leadgenFormId) {
             console.log(`🎯 Campaign ${campaign.name} has leadgen form: ${leadgenFormId}`);
             campaignsWithLeadgen.push({
@@ -316,10 +316,10 @@ export class MetaAdsAPI {
           // Continue processing other campaigns instead of stopping
         }
       }
-      
+
       console.log(`✅ Found ${campaignsWithLeadgen.length} active campaigns with leadgen forms`);
       return campaignsWithLeadgen;
-      
+
     } catch (error) {
       console.error('❌ Error monitoring campaigns:', error);
       console.log('🔄 System will continue operating despite this error');
@@ -331,37 +331,37 @@ export class MetaAdsAPI {
    * Get lead forms for a specific account
    * Enhanced with resilient error handling to prevent system-wide failures
    */
-  async getLeadForms(accessToken: string, accountId: string): Promise<Array<{id: string; name: string; status: string}>> {
+  async getLeadForms(accessToken: string, accountId: string): Promise<Array<{ id: string; name: string; status: string }>> {
     try {
       console.log(`🔍 Attempting to fetch lead forms for account: ${accountId}`);
-      
+
       const response = await fetch(
-        `https://graph.facebook.com/v18.0/${accountId}/leadgen_forms?fields=id,name,status&access_token=${accessToken}`
+        `https://graph.facebook.com/v19.0/${accountId}/leadgen_forms?fields=id,name,status&access_token=${accessToken}`
       );
 
       if (!response.ok) {
         const errorData = await response.json();
         const errorMessage = errorData.error?.message || 'Unknown error';
-        
+
         // Log the error but don't throw - let the system continue
         console.error(`⚠️ Facebook API Error for account ${accountId}: ${errorMessage}`);
         console.log(`🔄 System will continue operating despite this API issue`);
-        
+
         // Return empty array instead of throwing to keep system running
         return [];
       }
 
       const data = await response.json();
       const forms = data.data || [];
-      
+
       console.log(`✅ Successfully fetched ${forms.length} lead forms for account ${accountId}`);
       return forms;
-      
+
     } catch (error) {
       // Catch any network or other errors
       console.error(`❌ Network/Connection error fetching lead forms for account ${accountId}:`, error);
       console.log(`🔄 System will continue operating despite this error`);
-      
+
       // Return empty array instead of throwing to keep system running
       return [];
     }
@@ -383,15 +383,15 @@ export class MetaAdsAPI {
   }>> {
     try {
       console.log(`🔍 Backend: Fetching active forms in campaigns for account: ${accountId}`);
-      
+
       // Step 1: Get all campaigns
       const campaigns = await this.getCampaigns(accessToken, accountId);
       console.log(`📊 Found ${campaigns.length} total campaigns`);
-      
+
       // Step 2: Filter for active campaigns
       const activeCampaigns = campaigns.filter(c => c.status === 'ACTIVE');
       console.log(`✅ Found ${activeCampaigns.length} active campaigns`);
-      
+
       const activeFormsInCampaigns: Array<{
         campaignId: string;
         campaignName: string;
@@ -402,37 +402,37 @@ export class MetaAdsAPI {
         adsetId: string;
         adsetName: string;
       }> = [];
-      
+
       // Step 3: For each active campaign, get its adsets and find leadgen forms
       for (const campaign of activeCampaigns) {
         try {
           console.log(`🔍 Checking campaign: ${campaign.name} (${campaign.campaignId})`);
-          
+
           // Get adsets for this campaign
           const adSetsResponse = await fetch(
-            `https://graph.facebook.com/v18.0/${campaign.campaignId}/adsets?fields=id,name,leadgen_form_id&access_token=${accessToken}`
+            `https://graph.facebook.com/v19.0/${campaign.campaignId}/adsets?fields=id,name,leadgen_form_id&access_token=${accessToken}`
           );
-          
+
           if (adSetsResponse.ok) {
             const adSetsData = await adSetsResponse.json();
             const adsets = adSetsData.data || [];
-            
+
             console.log(`📋 Found ${adsets.length} adsets in campaign ${campaign.name}`);
-            
+
             // Check each adset for leadgen forms
             for (const adset of adsets) {
               if (adset.leadgen_form_id) {
                 console.log(`🎯 Found leadgen form ${adset.leadgen_form_id} in adset ${adset.name}`);
-                
+
                 // Get form details
                 try {
                   const formResponse = await fetch(
-                    `https://graph.facebook.com/v18.0/${adset.leadgen_form_id}?fields=id,name,status&access_token=${accessToken}`
+                    `https://graph.facebook.com/v19.0/${adset.leadgen_form_id}?fields=id,name,status&access_token=${accessToken}`
                   );
-                  
+
                   if (formResponse.ok) {
                     const formData = await formResponse.json();
-                    
+
                     activeFormsInCampaigns.push({
                       campaignId: campaign.campaignId,
                       campaignName: campaign.name,
@@ -443,7 +443,7 @@ export class MetaAdsAPI {
                       adsetId: adset.id,
                       adsetName: adset.name
                     });
-                    
+
                     console.log(`✅ Added form: ${formData.name} (${adset.leadgen_form_id})`);
                   }
                 } catch (formError) {
@@ -456,10 +456,10 @@ export class MetaAdsAPI {
           console.error(`❌ Error processing campaign ${campaign.campaignId}:`, campaignError);
         }
       }
-      
+
       console.log(`🎉 Backend: Found ${activeFormsInCampaigns.length} active forms in campaigns`);
       return activeFormsInCampaigns;
-      
+
     } catch (error) {
       console.error('❌ Backend: Error fetching active forms in campaigns:', error);
       return [];
