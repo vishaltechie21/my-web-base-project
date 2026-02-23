@@ -152,8 +152,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const [filters, setFilters] = useState<CallFilters>(() => {
     const defaultFilters: CallFilters = {
       dateRange: {
-        start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        end: new Date().toISOString().split('T')[0]
+        start: '',
+        end: ''
       },
       callType: 'all',
       callStatus: 'all',
@@ -399,13 +399,13 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             const isYes = filter.value === 'Yes';
             const isInclude = filter.operator !== 'exclude';
 
-            // Has Recording = Yes (Include) OR No (Exclude) => Duration > 0
+            // Has Recording = Yes (Include) OR No (Exclude) => recording_url is not null
             if ((isYes && isInclude) || (!isYes && !isInclude)) {
-              query = query.gt('call_duration', 0);
+              query = query.not('recording_url', 'is', null);
             }
-            // Has Recording = No (Include) OR Yes (Exclude) => Duration <= 0 (or null) - currently just checking 0
+            // Has Recording = No (Include) OR Yes (Exclude) => recording_url is null
             else {
-              query = query.eq('call_duration', 0);
+              query = query.is('recording_url', null);
             }
           }
 
@@ -645,13 +645,13 @@ export default function CallManagement({ organizationToken }: CallManagementProp
               const isYes = filter.value === 'Yes';
               const isInclude = filter.operator !== 'exclude';
 
-              // Has Recording = Yes (Include) OR No (Exclude) => Duration > 0
+              // Has Recording = Yes (Include) OR No (Exclude) => recording_url is not null
               if ((isYes && isInclude) || (!isYes && !isInclude)) {
-                query = query.gt('call_duration', 0);
+                query = query.not('recording_url', 'is', null);
               }
-              // Has Recording = No (Include) OR Yes (Exclude) => Duration <= 0 (or null) - currently just checking 0
+              // Has Recording = No (Include) OR Yes (Exclude) => recording_url is null
               else {
-                query = query.eq('call_duration', 0);
+                query = query.is('recording_url', null);
               }
             }
 
@@ -859,8 +859,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const resetFilters = () => {
     setFilters({
       dateRange: {
-        start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        end: new Date().toISOString().split('T')[0]
+        start: '',
+        end: ''
       },
       callType: 'all',
       callStatus: 'all',
