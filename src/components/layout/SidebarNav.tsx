@@ -52,7 +52,7 @@ function NavItem({
       title={label}
       aria-disabled={disabled}
     >
-      <span className={`transition-colors duration-200 ${collapsed ? 'text-neutral-700 text-xl w-10 h-10 flex items-center justify-center border border-neutral-200 rounded-lg bg-white' : 'text-neutral-500 text-lg group-hover:text-primary'}`} aria-hidden>{icon}</span>
+      <span className={`transition-colors duration-200 ${collapsed ? 'text-current text-lg w-9 h-9 p-6 flex items-center shadow-md justify-center border border-neutral-200 rounded-lg bg-white' : 'text-current p-0 text-lg'}`} aria-hidden>{icon}</span>
       {!collapsed && <span className="font-medium">{label}</span>}
     </NavLink>
   )
@@ -102,7 +102,7 @@ function SectionHeader({
       title={title}
     >
       <span className={`flex items-center ${collapsed ? 'justify-center' : ''} ${collapsed ? 'gap-0' : 'gap-3'}`}>
-        <span className={`${collapsed ? 'text-neutral-700 text-xl w-10 h-10 flex items-center justify-center border border-neutral-200 rounded-lg bg-white' : 'text-neutral-500 text-lg'}`} aria-hidden>{icon}</span>
+        <span className={`${collapsed ? 'text-current text-lg p-6 w-9 h-9 flex items-center justify-center border shadow-md border-neutral-200 rounded-lg bg-white' : 'text-current p-0 text-lg'}`} aria-hidden>{icon}</span>
         {!collapsed && <span className="font-medium">{title}</span>}
       </span>
       {!collapsed && (
