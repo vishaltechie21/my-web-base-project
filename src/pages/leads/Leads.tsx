@@ -1615,15 +1615,34 @@ export default function Leads() {
   const handleOpenBulkAssignModal = () => {
     if (selectedLeads.size === 0) return
     const selectedRowsForAssign = rows.filter(r => selectedLeads.has(r.id))
-    if (selectedRowsForAssign.some(r => r.assigned_to)) {
+
+    // prevent junk/unqualified
+    if (selectedRowsForAssign.some(r => r.status === 'Junk Lead' || r.status === 'Unqualified')) {
       Swal.fire({
-        title: 'Bulk assign not allowed',
-        text: 'Bulk assign only works when all selected leads are currently unassigned. Please remove any assigned leads from your selection.',
+        title: 'Cannot Assign',
+        text: 'One or more selected leads are marked as Junk or Unqualified and cannot be assigned.',
         icon: 'warning',
         confirmButtonText: 'OK'
       })
       return
     }
+
+    if (selectedRowsForAssign.some(r => r.assigned_to)) {
+      Swal.fire({
+        title: 'Some leads already assigned',
+        text: 'One or more selected leads are already assigned. Proceeding will reassign them to the chosen user. Do you want to continue?',
+        icon: 'warning',
+        showCancelButton: true,
+        confirmButtonText: 'Yes, reassign',
+        cancelButtonText: 'Cancel'
+      }).then(result => {
+        if (result.isConfirmed) {
+          setShowBulkAssignModal(true)
+        }
+      })
+      return
+    }
+
     setShowBulkAssignModal(true)
   }
 
@@ -1642,18 +1661,7 @@ export default function Leads() {
         .in('id', leadIds)
 
       if (checkError) throw checkError
-      const nowAssigned = (checkData || []).some((l: LeadRow | { assigned_to?: string | null }) => Boolean(l.assigned_to))
-      if (nowAssigned) {
-        await Swal.fire({
-          title: 'Conflict',
-          text: 'One or more selected leads were assigned by someone else. Please refresh and try again.',
-          icon: 'warning',
-          confirmButtonText: 'OK'
-        })
-        setShowBulkAssignModal(false)
-        setBulkAssigning(false)
-        return
-      }
+      // allow reassignment; we'll create appropriate timeline events later
 
       // Update selected leads in one call
       const { error } = await supabase
@@ -1667,15 +1675,23 @@ export default function Leads() {
       setRows(prev => prev.map(r => selectedLeads.has(r.id) ? { ...r, assigned_to: userId, assigned_user: { name: userName, email: r.assigned_user?.email ?? '' } } : r))
 
       // Create timeline event + notifications for each lead (do not block UI)
-      const createTasks = (checkData || []).map(async (lead: LeadRow | { id: string; full_name?: string | null; organization_id?: string | null }) => {
+      const createTasks = (checkData || []).map(async (lead: LeadRow | { id: string; full_name?: string | null; organization_id?: string | null; assigned_to?: string | null }) => {
         try {
+          const wasAssigned = Boolean(lead.assigned_to)
+          const eventSubtype = wasAssigned ? 'lead_reassigned' : 'lead_assigned'
+          const previousAgentId = lead.assigned_to || ''
+
           await createAutoTimelineEvent({
             leadId: lead.id,
             eventType: 'assignment',
-            eventSubtype: 'lead_assigned',
-            title: 'Lead Assigned',
-            description: `Lead assigned to "${userName}" by ${profile?.name || 'System'}`,
+            eventSubtype,
+            title: wasAssigned ? 'Lead Reassigned' : 'Lead Assigned',
+            description: wasAssigned
+              ? `Lead reassigned from "${previousAgentId}" to "${userName}" by ${profile?.name || 'System'}`
+              : `Lead assigned to "${userName}" by ${profile?.name || 'System'}`,
             metadata: {
+              old_agent: '',
+              old_agent_id: previousAgentId || '',
               new_agent: userName,
               new_agent_id: userId,
               assigned_by: profile?.name || ''
@@ -2057,9 +2073,9 @@ export default function Leads() {
 
   // Selection-derived helpers (used for bulk-assign validation)
   const selectedLeadRows = rows.filter(r => selectedLeads.has(r.id))
-  const selectedHasAssignedLeads = selectedLeadRows.some(r => Boolean(r.assigned_to))
-  const canBulkAssign = selectedLeads.size > 0 && !selectedHasAssignedLeads
-  const bulkAssignDisabledReason = selectedLeads.size === 0 ? 'No leads selected' : selectedHasAssignedLeads ? 'Bulk assign requires all selected leads to be unassigned' : ''
+  // Allow bulk assign/reassign as long as there is at least one lead selected
+  const canBulkAssign = selectedLeads.size > 0
+  const bulkAssignDisabledReason = selectedLeads.size === 0 ? 'No leads selected' : ''
 
   const getLeadSourceFilterFromZoho = (fieldFilters: FieldFilter[]): string => {
     const leadSourceZohoFilter = fieldFilters.find(f => f.id === 'lead_source' && f.type === 'multiselect')

@@ -339,7 +339,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     <div ref={containerRef} className="h-[calc(100vh-4rem)] overflow-y-auto p-4 space-y-4 flex flex-col sidebar-scrollbar">
       {/* Dashboard - Always visible */}
       <div>
-        <div className={`space-y-2 ${collapsed ? 'items-center' : ''}`}>
+        <div className={`flex flex-col space-y-2 ${collapsed ? 'items-center' : ''}`}>
           <NavItem to={getRoleBasedRoute('/dashboard', profile?.role)} icon={<i className="fas fa-chart-pie" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
         </div>
       </div>
@@ -539,7 +539,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       {/* Live Messages Section */}
       {hasLiveMessagesFeature && (
         <div>
-          <div className={`space-y-2 ${collapsed ? 'items-center' : ''}`}>
+          <div className={`flex flex-col space-y-2 ${collapsed ? 'items-center' : ''}`}>
             <NavItem
               to={getRoleBasedRoute('/live-messages', profile?.role)}
               icon={<i className="fab fa-whatsapp" aria-hidden></i>}
