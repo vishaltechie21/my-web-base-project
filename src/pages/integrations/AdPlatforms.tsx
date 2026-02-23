@@ -430,7 +430,7 @@ export default function AdPlatforms() {
     setLinkingPlatform('meta_ads');
 
     // Construct OAuth URL
-    const oauthUrl = `${API_BASE_URL}/api/facebook-leadads/oauth/initiate?organizationId=${organizationId}`;
+    const oauthUrl = `${API_BASE_URL}/api/facebook-leads/oauth/initiate?organizationId=${organizationId}`;
 
     console.log(`🔗 Redirecting to Meta OAuth: ${oauthUrl}`);
 

@@ -8,9 +8,11 @@ export class MetaOAuthController {
     private static readonly FB_BASE_URL = 'https://graph.facebook.com';
 
     // These should be in environment variables
-    private static readonly CLIENT_ID = process.env.VITE_META_ADS_CLIENT_ID || process.env.META_ADS_CLIENT_ID;
-    private static readonly CLIENT_SECRET = process.env.VITE_META_ADS_CLIENT_SECRET || process.env.META_ADS_CLIENT_SECRET;
-    private static readonly REDIRECT_URI = process.env.META_ADS_REDIRECT_URI || `${process.env.BACKEND_URL || 'http://localhost:3002'}/api/facebook-leadads/oauth/callback`;
+    private static readonly CLIENT_ID = '794413763620659'; // Hardcoded as requested
+    private static readonly CLIENT_SECRET = 'f2a070816d8ff82680c2161434c50992'; // Hardcoded as requested
+    private static readonly REDIRECT_URI = process.env.BASE_URL
+        ? `${process.env.BASE_URL}/api/facebook-leads/oauth/callback`
+        : `https://eurychoric-amal-ochreous.ngrok-free.dev/api/facebook-leads/oauth/callback`;
 
     /**
      * Step 1: Redirect user to Facebook OAuth Dialog
@@ -29,7 +31,8 @@ export class MetaOAuthController {
                 'pages_read_engagement',
                 'pages_manage_ads',
                 'leads_retrieval',
-                'public_profile'
+                'public_profile',
+                'business_management' // Added to see pages owned by Business Manager
             ].join(',');
 
             // Store organizationId in state to retrieve it in callback
@@ -40,7 +43,8 @@ export class MetaOAuthController {
                 `&redirect_uri=${encodeURIComponent(MetaOAuthController.REDIRECT_URI)}` +
                 `&scope=${scopes}` +
                 `&state=${state}` +
-                `&response_type=code`;
+                `&response_type=code` +
+                `&auth_type=rerequest`; // Forces Facebook to show permissions dialog again
 
             console.log(`🔗 Redirecting to Facebook OAuth: ${oauthUrl}`);
             res.redirect(oauthUrl);
@@ -83,6 +87,21 @@ export class MetaOAuthController {
             const userAccessToken = tokenResponse.data.access_token;
             console.log('✅ User Access Token obtained');
 
+            // Check debug info for the token
+            try {
+                const debugResponse = await axios.get(`${MetaOAuthController.FB_BASE_URL}/debug_token`, {
+                    params: {
+                        input_token: userAccessToken,
+                        access_token: `${MetaOAuthController.CLIENT_ID}|${MetaOAuthController.CLIENT_SECRET}` // App Access Token
+                    }
+                });
+                console.log('Token Permissions Debug:', JSON.stringify(debugResponse.data.data.scopes));
+            } catch (_debugErr) {
+                console.log('Could not fetch debug info for token');
+            }
+
+            console.log('User Token Info:', JSON.stringify(tokenResponse.data));
+
             // Fetch user's pages and their access tokens
             const pagesResponse = await axios.get(`${MetaOAuthController.FB_BASE_URL}/${MetaOAuthController.FB_API_VERSION}/me/accounts`, {
                 params: {
@@ -91,8 +110,9 @@ export class MetaOAuthController {
                 }
             });
 
+            console.log('Raw Pages Response:', JSON.stringify(pagesResponse.data));
             const pages = pagesResponse.data.data;
-            console.log(`✅ Fetched ${pages.length} pages`);
+            console.log(`✅ Fetched ${pages?.length || 0} pages`);
 
             // In a real app, you'd show these pages to the user and let them pick.
             // For now, let's process all pages or the first one, or store them so the user can pick later.
@@ -101,41 +121,44 @@ export class MetaOAuthController {
             const savedPages = [];
 
             for (const page of pages) {
-                // Prepare config for saving
-                const config = {
-                    organization_id: organizationId as string,
-                    app_id: MetaOAuthController.CLIENT_ID as string,
-                    app_secret: MetaOAuthController.CLIENT_SECRET as string,
-                    page_id: page.id,
-                    page_token: page.access_token,
-                    platform: 'facebook' as const
-                };
-
-                // Check if config exists for this page and org
-                const { data: existing } = await supabase
-                    .from('meta_webhook_config')
-                    .select('id')
-                    .eq('organization_id', organizationId)
-                    .eq('page_id', page.id)
-                    .maybeSingle();
-
-                if (existing) {
-                    await MetaConfigService.updateConfig(existing.id, config);
-                    console.log(`Updated config for page: ${page.name}`);
-                } else {
-                    await MetaConfigService.createConfig(config);
-                    console.log(`Created new config for page: ${page.name}`);
-                }
-
-                // Subscribe page to webhooks
                 try {
-                    await MetaOAuthController.subscribePage(page.id, page.access_token);
-                    console.log(`✅ Subscribed page ${page.name} to webhooks`);
-                } catch (subError) {
-                    console.error(`❌ Failed to subscribe page ${page.name}:`, subError instanceof Error ? subError.message : subError);
-                }
+                    // Prepare config for saving
+                    const config = {
+                        organization_id: organizationId as string,
+                        app_id: MetaOAuthController.CLIENT_ID as string,
+                        app_secret: MetaOAuthController.CLIENT_SECRET as string,
+                        page_id: page.id,
+                        page_token: page.access_token
+                    };
 
-                savedPages.push({ id: page.id, name: page.name });
+                    // Check if config exists for this page and org
+                    const { data: existing } = await supabase
+                        .from('meta_webhook_config')
+                        .select('id')
+                        .eq('organization_id', organizationId)
+                        .eq('page_id', page.id)
+                        .maybeSingle();
+
+                    if (existing) {
+                        await MetaConfigService.updateConfig(existing.id, config);
+                        console.log(`✅ Updated config for page: ${page.name}`);
+                    } else {
+                        await MetaConfigService.createConfig(config);
+                        console.log(`✅ Created new config for page: ${page.name}`);
+                    }
+
+                    // Subscribe page to webhooks
+                    try {
+                        await MetaOAuthController.subscribePage(page.id, page.access_token);
+                        console.log(`✅ Subscribed page ${page.name} to webhooks`);
+                    } catch (subError) {
+                        console.error(`❌ Failed to subscribe page ${page.name}:`, subError instanceof Error ? subError.message : subError);
+                    }
+
+                    savedPages.push({ id: page.id, name: page.name });
+                } catch (pageError) {
+                    console.error(`❌ Error processing page ${page.name}:`, pageError);
+                }
             }
 
             // Redirect back to frontend with success

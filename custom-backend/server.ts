@@ -287,7 +287,7 @@ app.use('/api/website-management', websiteManagementRoutes);
 app.use('/api/tools', toolsRoutes);
 app.use('/api/whatsapp', whatsappRoutes);
 app.use('/api/fcm', fcmPushRoutes);
-app.use('/api/facebook-leadads', facebookLeadAdsRoutes);
+app.use('/api/facebook-leads', facebookLeadAdsRoutes);
 app.use('/api/meta-forms', metaFormsRoutes);
 app.use('/api/integrations/meta', metaOAuthRoutes); // Meta OAuth callback route
 app.use('/webhook/notification', notificationWebhookRoutes);
