@@ -16,6 +16,9 @@ import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '..
 import { API_BASE_URL } from '../../api'
 import { withItemsPerPageInSearchParams, parseItemsPerPageParam } from '../../utils/pagination'
 import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
+import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal'
+import { LEAD_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
+
 
 const LEADS_FILTER_STORAGE_KEY = 'leads-filter-state'
 const LEADS_ITEMS_PER_PAGE_STORAGE_KEY = 'leads-items-per-page'
@@ -84,7 +87,10 @@ export default function Leads() {
   const [showZohoFilters, setShowZohoFilters] = useState(false)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
   const [isRefreshingHousing, setIsRefreshingHousing] = useState(false)
+  const [showExportModal, setShowExportModal] = useState(false)
+  const [exportFormat, setExportFormat] = useState<'csv' | 'excel' | 'json'>('csv')
   const zohoFilterPanelRef = useRef<ZohoStyleFilterPanelHandle | null>(null)
+
 
   const normalizeLeadSourceLabel = (value: string) => {
     return value === 'Housing.com' ? 'Housing' : value
@@ -825,9 +831,6 @@ export default function Leads() {
     setCurrentPage(1)
   }
 
-  const handleCloseZohoFilters = () => {
-    setShowZohoFilters(false)
-  }
 
   useEffect(() => {
     if (hasAppliedUrlFilters.current) {
@@ -1213,6 +1216,11 @@ export default function Leads() {
   }, [rows, debouncedSearchTerm, statusFilter, organizationFilter, leadSourceFilter, advancedFilters, zohoFilters])
 
   const handleExportFilteredResults = async (format: 'csv' | 'excel' | 'json') => {
+    setExportFormat(format)
+    setShowExportModal(true)
+  }
+
+  const handlePerformExport = async (selectedFields: string[]) => {
     try {
       const dataset =
         advancedFilters.conditions.length > 0
@@ -1229,7 +1237,16 @@ export default function Leads() {
         return
       }
 
-      await FilterUtils.exportFilteredData(dataset, advancedFilters, format)
+      const filename = `leads_${new Date().toISOString().split('T')[0]}`
+      await ExportUtils.exportData(dataset, LEAD_EXPORT_FIELDS, selectedFields, exportFormat, filename)
+
+      await Swal.fire({
+        title: 'Export Successful',
+        text: 'Your document has been exported successfully.',
+        icon: 'success',
+        timer: 1500,
+        showConfirmButton: false
+      })
     } catch (error) {
       console.error('Export failed:', error)
       await Swal.fire({
@@ -1240,6 +1257,7 @@ export default function Leads() {
       })
     }
   }
+
 
   // Pagination calculations
   // Use real count from database when no filters are applied, otherwise use filtered count
@@ -2040,11 +2058,21 @@ export default function Leads() {
             onApplyFilters={handleApplyZohoFilters}
             onClearFilters={handleClearZohoFilters}
             activeFilterCount={activeZohoFiltersCount}
-            isCollapsed={false}
-            onClose={handleCloseZohoFilters}
+            onClose={() => setShowZohoFilters(false)}
           />
+
         </div>
       )}
+
+      {/* Field Selection Modal */}
+      <FieldSelectionModal
+        isOpen={showExportModal}
+        onClose={() => setShowExportModal(false)}
+        onExport={handlePerformExport}
+        availableFields={LEAD_EXPORT_FIELDS}
+        title="Export Leads"
+      />
+
 
       {/* Main Content */}
       <div className="flex-1 min-w-0">
