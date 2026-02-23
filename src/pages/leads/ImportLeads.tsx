@@ -729,7 +729,8 @@ export default function ImportLeads() {
         if (!user) return false
         const normalizedRole = (user.role || '').toLowerCase()
         const normalizedStatus = (user.status || 'active').toLowerCase()
-        return normalizedRole === 'agent' && VALID_AGENT_STATUSES.has(normalizedStatus)
+        const isValidRole = normalizedRole === 'agent' || normalizedRole === 'independent_agent' || normalizedRole === 'channel_partner'
+        return isValidRole && VALID_AGENT_STATUSES.has(normalizedStatus)
       }).map(item => ({
         agent_id: item.agent_id,
         assignment_order: item.assignment_order || 0,

@@ -1,8 +1,5 @@
 import { supabase } from '../config/database.js';
 
-
-
-
 interface Agent {
   agent_id: string;
   name: string;
@@ -314,9 +311,8 @@ export class AssignmentService {
         `)
         .eq('rule_id', ruleId)
         .eq('is_active', true)
-        .eq('users.role', 'agent')
-        .eq('users.status', 'active')
-        .eq('users.is_available_for_calls', true);
+        .in('users.role', ['agent', 'independent_agent', 'channel_partner'])
+        .eq('users.status', 'active');
 
       if (error) {
         console.error('❌ Error getting rule agents:', error);
@@ -354,9 +350,8 @@ export class AssignmentService {
         .from('users')
         .select('id, name, role, status')
         .eq('organization_id', organizationId)
-        .eq('role', 'agent')
-        .eq('status', 'active')
-        .eq('is_available_for_calls', true);
+        .in('role', ['agent', 'independent_agent', 'channel_partner'])
+        .eq('status', 'active');
 
       if (error) {
         console.error('❌ Error getting organization agents:', error);

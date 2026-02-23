@@ -110,7 +110,7 @@ export default function Leads() {
   };
 
   // Check if user has permission to view leads
-  const canViewLeads = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'agent'
+  const canViewLeads = profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'agent' || profile?.role === 'independent_agent' || profile?.role === 'channel_partner'
 
   // Track whether we've already applied URL-based filters to avoid re-running effects
   const hasAppliedUrlFilters = useRef(false)
@@ -180,6 +180,7 @@ export default function Leads() {
 
           if (profile.role === 'manager') {
             agentQuery.eq('parent_id', profile.id)
+            agentQuery.eq('role', 'agent')
           }
 
           const { data: agentData, error: agentError } = await agentQuery.single()
@@ -352,11 +353,11 @@ export default function Leads() {
           .order('name')
 
         if (profile.role === 'organization') {
-          query = query.eq('role', 'agent').eq('organization_id', profile.id)
+          query = query.in('role', ['agent', 'independent_agent', 'channel_partner']).eq('organization_id', profile.id)
         } else if (profile.role === 'manager') {
           query = query.eq('parent_id', profile.id).eq('role', 'agent')
         } else if (profile.role === 'administrator') {
-          query = query.eq('role', 'agent')
+          query = query.in('role', ['agent', 'independent_agent', 'channel_partner'])
         } else {
           setAssignableUsers([])
           setLoadingUsers(false)
@@ -413,8 +414,8 @@ export default function Leads() {
               const agentIds = managerAgents?.map(agent => agent.id) || []
               const allowedAssignees = [profile.id, ...agentIds]
               query = query.in('assigned_to', allowedAssignees)
-            } else if (profile.role === 'agent') {
-              // Agents can only see leads assigned to them
+            } else if (profile.role === 'agent' || profile.role === 'independent_agent' || profile.role === 'channel_partner') {
+              // Agents and partners can only see leads assigned to them
               query = query.eq('assigned_to', profile.id)
             }
             // Administrators can see all leads (no additional filter)
@@ -466,7 +467,7 @@ export default function Leads() {
                 query = query.eq('organization_id', profile.id)
               } else if (profile.role === 'manager') {
                 // Will be handled separately for manager role
-              } else if (profile.role === 'agent') {
+              } else if (profile.role === 'agent' || profile.role === 'independent_agent' || profile.role === 'channel_partner') {
                 query = query.eq('assigned_to', profile.id)
               }
             }
@@ -586,7 +587,7 @@ export default function Leads() {
               const agentIds = managerAgents?.map(agent => agent.id) || []
               const allowedAssignees = [profile.id, ...agentIds]
               query = query.in('assigned_to', allowedAssignees)
-            } else if (profile.role === 'agent') {
+            } else if (profile.role === 'agent' || profile.role === 'independent_agent' || profile.role === 'channel_partner') {
               query = query.eq('assigned_to', profile.id)
             }
           }
@@ -1491,6 +1492,28 @@ export default function Leads() {
         }
 
         userData = fetchedUserData
+      }
+
+      if (profile?.role === 'manager') {
+        const { data: managedAgent, error: managedAgentError } = await supabase
+          .from('users')
+          .select('id')
+          .eq('id', userId)
+          .eq('parent_id', profile.id)
+          .eq('role', 'agent')
+          .single()
+
+        if (managedAgentError || !managedAgent) {
+          await Swal.fire({
+            title: 'Permission Denied',
+            text: 'You can only assign leads to agents under your management.',
+            icon: 'error',
+            confirmButtonText: 'OK'
+          })
+          setShowAssignModal(false)
+          setAssigningLead(null)
+          return
+        }
       }
 
       console.log('User data fetched:', userData)
@@ -2934,6 +2957,7 @@ export default function Leads() {
               <AssignLeadModal
                 lead={assigningLead}
                 assignableUsers={assignableUsers}
+                currentUserRole={profile?.role || 'agent'}
                 loadingUsers={loadingUsers}
                 onClose={() => {
                   console.log('Modal close button clicked')
@@ -2957,12 +2981,14 @@ export default function Leads() {
 function AssignLeadModal({
   lead,
   assignableUsers,
+  currentUserRole,
   loadingUsers,
   onClose,
   onAssign
 }: {
   lead: LeadRow
   assignableUsers: { id: string, name: string, email: string, role: string, organization_id: string | null }[]
+  currentUserRole: string
   loadingUsers: boolean
   onClose: () => void
   onAssign: (userId: string, userName: string) => void
@@ -2977,8 +3003,12 @@ function AssignLeadModal({
 
     return byOrganization
       .filter(user => user.id !== lead.assigned_to)
-      .filter(user => user.role === 'agent')
-  }, [assignableUsers, lead.organization_id, lead.assigned_to])
+      .filter(user => (
+        user.role === 'agent' ||
+        (user.role === 'independent_agent' && (currentUserRole === 'administrator' || currentUserRole === 'organization')) ||
+        (user.role === 'channel_partner' && (currentUserRole === 'administrator' || currentUserRole === 'organization'))
+      ))
+  }, [assignableUsers, lead.organization_id, lead.assigned_to, currentUserRole])
 
   // Reset form when modal opens
   useEffect(() => {
@@ -2992,6 +3022,16 @@ function AssignLeadModal({
 
     const selectedUser = filteredAssignableUsers.find(user => user.id === selectedUserId)
     console.log('Selected user:', selectedUser)
+    if (selectedUser?.role === 'channel_partner' && !(currentUserRole === 'administrator' || currentUserRole === 'organization')) {
+      void Swal.fire({
+        title: 'Not Allowed',
+        text: 'Only Superadmin and Admin can assign leads to Channel Partners.',
+        icon: 'warning',
+        timer: 3000,
+        showConfirmButton: false
+      })
+      return
+    }
     if (selectedUser) {
       console.log('Calling onAssign with:', selectedUserId, selectedUser.name)
       onAssign(selectedUserId, selectedUser.name)
@@ -3064,7 +3104,7 @@ function AssignLeadModal({
                 <option value="">Select a profile...</option>
                 {filteredAssignableUsers.map((user) => (
                   <option key={user.id} value={user.id}>
-                    {user.name} ({user.email}) - Agent
+                    {user.name} ({user.email}) - {user.role === 'channel_partner' ? 'Channel Partner' : user.role === 'independent_agent' ? 'Independent Agent' : 'Agent'}
                   </option>
                 ))}
               </select>

@@ -61,7 +61,7 @@ export default function DealConversionModal({
         .from('users')
         .select('id, name, email, role')
         .eq('status', 'active')
-        .in('role', ['administrator', 'organization', 'manager', 'agent'])
+        .in('role', ['administrator', 'organization', 'manager', 'agent', 'independent_agent', 'channel_partner'])
         .order('name')
 
       if (error) throw error
