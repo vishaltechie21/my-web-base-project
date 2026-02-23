@@ -714,7 +714,7 @@ export default function ImportLeads() {
         .select(`
           agent_id,
           assignment_order,
-          users!assignment_rule_agents_agent_id_fkey(id, name, email, role, status)
+          users!assignment_rule_agents_agent_id_fkey(id, name, email, role, status, address, city, state)
         `)
         .eq('rule_id', ruleId)
         .eq('is_active', true)
@@ -745,6 +745,45 @@ export default function ImportLeads() {
       validAgents.sort((a, b) => a.assignment_order - b.assignment_order)
       console.log(`✅ Found ${validAgents.length} valid agents for assignment`)
 
+      const normalizeLocation = (value?: string | null) =>
+        (value || '').toLowerCase().replace(/[^a-z0-9]+/g, ' ').replace(/\s+/g, ' ').trim()
+
+      const escapeRegExp = (value: string) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
+      const wordBoundaryMatch = (value: string, text: string) =>
+        value && text ? new RegExp(`\\b${escapeRegExp(value)}\\b`, 'i').test(text) : false
+
+      const buildLeadParts = (lead: Record<string, unknown>) => ({
+        city: normalizeLocation(lead.city as string),
+        state: normalizeLocation(lead.state as string),
+        street: normalizeLocation(lead.street as string)
+      })
+
+      const buildAgentParts = (agent: { user: { address?: string | null; city?: string | null; state?: string | null } }) => ({
+        city: normalizeLocation(agent.user.city || ''),
+        state: normalizeLocation(agent.user.state || ''),
+        address: normalizeLocation(agent.user.address || '')
+      })
+
+      const locationMatches = (
+        leadParts: { city: string; state: string; street: string },
+        agentParts: { city: string; state: string; address: string }
+      ) => {
+        if (leadParts.city && agentParts.city) {
+          if (leadParts.city === agentParts.city) return true
+          return wordBoundaryMatch(leadParts.city, agentParts.city) || wordBoundaryMatch(agentParts.city, leadParts.city)
+        }
+        if (leadParts.city && !agentParts.city && agentParts.address) {
+          return wordBoundaryMatch(leadParts.city, agentParts.address)
+        }
+        if (!leadParts.city && leadParts.state && agentParts.state) {
+          return leadParts.state === agentParts.state
+        }
+        if (!leadParts.city && !leadParts.state && leadParts.street && agentParts.address) {
+          return wordBoundaryMatch(leadParts.street, agentParts.address)
+        }
+        return false
+      }
+
       // 3. Pre-calculate assignments
       let maxOrder = 0
       validAgents.forEach(agent => {
@@ -764,6 +803,8 @@ export default function ImportLeads() {
 
       const maxOrderAgentIndex = validAgents.findIndex(a => a.assignment_order === maxOrder)
       let nextAgentIndex = (maxOrderAgentIndex + 1) % validAgents.length
+      const isLocationBased = ruleData.assignment_method === 'location_based'
+      const locationRoundRobinMap = new Map<string, number>()
 
       const timelineEvents = []
       const notificationsMap = new Map<string, {
@@ -781,7 +822,7 @@ export default function ImportLeads() {
 
         const { data: leadsChunk } = await supabase
           .from('leads')
-          .select('id, first_name, last_name, full_name, company, lead_source, phone, email')
+          .select('id, first_name, last_name, full_name, company, lead_source, phone, email, city, state, street')
           .in('id', chunkIds)
 
         if (!leadsChunk || leadsChunk.length === 0) continue
@@ -789,7 +830,29 @@ export default function ImportLeads() {
         const updatesForChunk = []
 
         for (const lead of leadsChunk) {
-          const agent = validAgents[nextAgentIndex]
+          let agent = validAgents[nextAgentIndex]
+          if (isLocationBased) {
+            const leadParts = buildLeadParts(lead as Record<string, unknown>)
+            const locationKey = leadParts.city || leadParts.state || leadParts.street
+            if (!locationKey) {
+              continue
+            }
+            const matchingAgents = validAgents.filter(item => locationMatches(leadParts, buildAgentParts(item)))
+            if (matchingAgents.length === 0) {
+              continue
+            }
+            const sortedMatching = [...matchingAgents].sort((a, b) => {
+              if (a.assignment_order !== b.assignment_order) return a.assignment_order - b.assignment_order
+              return a.agent_id.localeCompare(b.agent_id)
+            })
+            const currentIndex = locationRoundRobinMap.get(locationKey) ?? 0
+            agent = sortedMatching[currentIndex % sortedMatching.length]
+            locationRoundRobinMap.set(locationKey, (currentIndex + 1) % sortedMatching.length)
+          } else {
+            nextAgentIndex = (nextAgentIndex + 1) % validAgents.length
+          }
+
+          if (!agent) continue
 
           updatesForChunk.push(
             supabase
@@ -826,7 +889,6 @@ export default function ImportLeads() {
           notificationsMap.set(agent.agent_id, notif)
 
           assignedLeadIds.add(lead.id)
-          nextAgentIndex = (nextAgentIndex + 1) % validAgents.length
         }
 
         await Promise.all(updatesForChunk)
