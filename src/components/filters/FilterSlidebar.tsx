@@ -64,6 +64,7 @@ interface ZohoStyleFilterPanelProps {
   onClose?: () => void
   inventoryScope?: 'grid' | 'list'
   onInventoryScopeChange?: (scope: 'grid' | 'list') => void
+  hiddenFilterIds?: string[]
 }
 
 const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFilterPanelProps>(({
@@ -79,6 +80,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   onClose,
   inventoryScope = 'grid',
   onInventoryScopeChange,
+  hiddenFilterIds,
 }, ref) => {
   const [searchTerm, setSearchTerm] = useState('')
   const [organizations, setOrganizations] = useState<Array<{ id: string, name: string }>>([])
@@ -134,6 +136,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           ? 'calls'
           : entityType
   const isTeamsEntity = normalizedEntityType === 'teams'
+  const hiddenFilterIdSet = hiddenFilterIds && hiddenFilterIds.length > 0 ? new Set(hiddenFilterIds) : null
   // Function to merge saved filters with new filter structure
   const mergeSavedFilters = useCallback((newFilters: FieldFilter[]): FieldFilter[] => {
     const savedFilters = localStorage.getItem(filterStorageKey)
@@ -1986,9 +1989,12 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   }, [agents, normalizedEntityType, getFieldFilters, mergeSavedFilters])
 
   // Filter search results
-  const filteredFieldFilters = fieldFilters.filter(filter =>
-    filter.label.toLowerCase().includes(searchTerm.toLowerCase())
-  )
+  const filteredFieldFilters = fieldFilters.filter(filter => {
+    if (hiddenFilterIdSet?.has(filter.id)) {
+      return false
+    }
+    return filter.label.toLowerCase().includes(searchTerm.toLowerCase())
+  })
 
   // Update field filter
   const updateFieldFilter = (filterId: string, updates: Partial<FieldFilter>) => {
@@ -2079,6 +2085,9 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
   // Apply filters
   const handleApplyFilters = () => {
     const activeFieldFilters = fieldFilters.filter(f => {
+      if (hiddenFilterIdSet?.has(f.id)) {
+        return false
+      }
       if (f.type === 'multiselect') {
         return f.active && Array.isArray(f.value) && f.value.length > 0
       }
@@ -2376,6 +2385,9 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
 
   // Count active filters
   const activeFiltersCount = fieldFilters.filter(f => {
+    if (hiddenFilterIdSet?.has(f.id)) {
+      return false
+    }
     if (f.type === 'multiselect') {
       return f.active && Array.isArray(f.value) && f.value.length > 0
     }
