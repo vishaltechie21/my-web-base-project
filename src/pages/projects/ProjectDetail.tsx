@@ -30,6 +30,9 @@ import BlockTabs from '../../components/projects/ProjectDetail/BlockTabs'
 import InventoryStatistics from '../../components/projects/ProjectDetail/InventoryStatistics'
 import InventoryListView from '../../components/projects/ProjectDetail/InventoryListView'
 
+const INVENTORY_STATUS_KEYS = ['empty', 'available', 'hold', 'strong_hold', 'sold', 'registry', 'resell'] as const
+type InventoryStatusKey = typeof INVENTORY_STATUS_KEYS[number]
+
 export default function ProjectDetail() {
   const navigate = useNavigate()
   const { id } = useParams<{ id: string }>()
@@ -181,22 +184,43 @@ export default function ProjectDetail() {
     return project.plots
   }, [project, hasBlocks, effectiveBlockId, inventoryViewMode])
 
-  const filteredPlots = useMemo(() => {
-    let plots = blockScopedPlots
+  const statusLabelKeyMap = useMemo(() => {
+    const map = new Map<string, InventoryStatusKey>()
+    INVENTORY_STATUS_KEYS.forEach(key => {
+      map.set(STATUS_LABELS[key].toLowerCase().replace(/\s+/g, '_'), key)
+    })
+    return map
+  }, [])
+
+  const applyInventoryFilters = useCallback((sourcePlots: Plot[], includeStatus: boolean) => {
+    let plots = sourcePlots
 
     if (hasBlocks && inventoryFilterState.excludeBlocks.length > 0) {
       plots = plots.filter(plot => !inventoryFilterState.excludeBlocks.includes(plot.block_id || ''))
     }
 
-    if (inventoryFilterState.statuses.length > 0) {
-      const normalizedStatuses = inventoryFilterState.statuses.map(status =>
-        status.toLowerCase().replace(/\s+/g, '_')
+    if (includeStatus && inventoryFilterState.statuses.length > 0) {
+      const normalizedStatuses = inventoryFilterState.statuses.map(status => {
+        const normalized = status.toLowerCase().replace(/\s+/g, '_')
+        if (INVENTORY_STATUS_KEYS.includes(normalized as InventoryStatusKey)) {
+          return normalized as InventoryStatusKey
+        }
+        return statusLabelKeyMap.get(normalized) ?? normalized
+      })
+      const includesEmpty = normalizedStatuses.includes('empty')
+      const actualStatuses = normalizedStatuses.filter(
+        (status): status is InventoryStatusKey =>
+          status !== 'empty' && INVENTORY_STATUS_KEYS.includes(status as InventoryStatusKey)
       )
 
-      plots = plots.filter(plot => {
-        const match = normalizedStatuses.includes(plot.status)
-        return inventoryFilterState.statusOperator === 'exclude' ? !match : match
-      })
+      if (actualStatuses.length > 0) {
+        plots = plots.filter(plot => {
+          const match = actualStatuses.includes(plot.status as InventoryStatusKey)
+          return inventoryFilterState.statusOperator === 'exclude' ? !match : match
+        })
+      } else if (includesEmpty) {
+        plots = []
+      }
     }
 
     if (inventoryFilterState.plotSizes.length > 0) {
@@ -252,7 +276,6 @@ export default function ProjectDetail() {
       })
     }
 
-    // Filter by description (case-insensitive partial match)
     if (inventoryFilterState.description) {
       const searchTerm = inventoryFilterState.description.toLowerCase()
       plots = plots.filter(plot => {
@@ -262,7 +285,15 @@ export default function ProjectDetail() {
     }
 
     return plots
-  }, [blockScopedPlots, hasBlocks, inventoryFilterState])
+  }, [hasBlocks, inventoryFilterState, statusLabelKeyMap])
+
+  const filteredPlots = useMemo(() => (
+    applyInventoryFilters(blockScopedPlots, true)
+  ), [applyInventoryFilters, blockScopedPlots])
+
+  const statusSummaryPlots = useMemo(() => (
+    applyInventoryFilters(blockScopedPlots, false)
+  ), [applyInventoryFilters, blockScopedPlots])
 
   const isBlockFilterLocked = inventoryFilterState.includeBlocks.length > 0
   const isBlockInteractionDisabled = isBlockFilterLocked || inventoryViewMode === 'list'
@@ -755,8 +786,7 @@ export default function ProjectDetail() {
       resell: 0
     }
 
-    // Count actual plots by status
-    filteredPlots.forEach(plot => {
+    statusSummaryPlots.forEach(plot => {
       if (plot.status === 'available') summary.available++
       else if (plot.status === 'hold') summary.hold++
       else if (plot.status === 'strong_hold') summary.strong_hold++
@@ -765,12 +795,69 @@ export default function ProjectDetail() {
       else if (plot.status === 'resell') summary.resell++
     })
 
-    // Calculate empty units = total slots - actual plots
-    const actualPlotsCount = filteredPlots.length
+    const actualPlotsCount = statusSummaryPlots.length
     summary.empty = Math.max(0, totalSlotsForView - actualPlotsCount)
 
     return summary
-  }, [filteredPlots, totalSlotsForView])
+  }, [statusSummaryPlots, totalSlotsForView])
+
+  const inventoryStatusOptions = INVENTORY_STATUS_KEYS.map(status => STATUS_LABELS[status])
+
+  const activeInventoryStatusFilter = useMemo<InventoryStatusKey | null>(() => {
+    if (inventoryFilterState.statusOperator !== 'include') {
+      return null
+    }
+    if (inventoryFilterState.statuses.length !== 1) {
+      return null
+    }
+    const normalized = inventoryFilterState.statuses[0].toLowerCase().replace(/\s+/g, '_')
+    if (INVENTORY_STATUS_KEYS.includes(normalized as InventoryStatusKey)) {
+      return normalized as InventoryStatusKey
+    }
+    return statusLabelKeyMap.get(normalized) ?? null
+  }, [inventoryFilterState.statusOperator, inventoryFilterState.statuses, statusLabelKeyMap])
+
+  const handleInventoryStatusCardClick = (status: InventoryStatusKey) => {
+    const nextStatus = activeInventoryStatusFilter === status ? null : status
+    const nextLabel = nextStatus ? STATUS_LABELS[nextStatus] : 'all'
+
+    setInventoryFilters(prev => {
+      const existingFilters = prev?.fieldFilters ?? []
+      const updatedFilters = existingFilters.map(filter => {
+        if (filter.field === 'status') {
+          const value = nextStatus ? [STATUS_LABELS[nextStatus]] : []
+          return {
+            ...filter,
+            value,
+            active: value.length > 0
+          }
+        }
+        return filter
+      })
+
+      const hasStatusFilter = updatedFilters.some(filter => filter.field === 'status')
+      if (!hasStatusFilter && nextStatus) {
+        updatedFilters.push({
+          id: 'plot_status',
+          field: 'status',
+          label: 'Unit Status',
+          type: 'multiselect',
+          operator: 'include',
+          value: [STATUS_LABELS[nextStatus]],
+          options: inventoryStatusOptions,
+          active: true
+        })
+      }
+
+      if (existingFilters.length === 0 && !nextStatus) {
+        return null
+      }
+
+      return { fieldFilters: updatedFilters }
+    })
+
+    filterPanelRef.current?.syncInventoryStatusFilter(nextLabel)
+  }
 
   const baseGridDimensions = useMemo(() => {
     if (activeBlock) {
@@ -1086,6 +1173,8 @@ export default function ProjectDetail() {
           {/* Statistics Cards */}
           <InventoryStatistics
             statusSummary={statusSummary}
+            onCardClick={handleInventoryStatusCardClick}
+            activeStatus={activeInventoryStatusFilter}
           />
 
           {inventoryViewMode === 'grid' ? (
