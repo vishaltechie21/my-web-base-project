@@ -17,6 +17,7 @@ import { withItemsPerPageInSearchParams, parseItemsPerPageParam } from '../../ut
 import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal'
 import { LEAD_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
+import { CustomSelect } from '../../components/ui/CustomSelect'
 
 
 const LEADS_FILTER_STORAGE_KEY = 'leads-filter-state'
@@ -58,6 +59,7 @@ export default function Leads() {
   // Bulk selection state
   const [selectedLeads, setSelectedLeads] = useState<Set<string>>(new Set())
   const [isSelectionMode, setIsSelectionMode] = useState(false)
+  const [showSelectionDropdown, setShowSelectionDropdown] = useState(false)
 
   // Agent-specific state
   const [viewMode, setViewMode] = useState<'all' | 'agent'>('all')
@@ -2707,54 +2709,89 @@ export default function Leads() {
                         <div className='flex flex-row items-center '>
 
                           {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
-                            <div className="relative flex items-center border border-gray-300 rounded-md">
-                              {/* Select Toggle Button */}
-                              <button
-                                onClick={() => setIsSelectionMode(!isSelectionMode)}
-                                className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-medium rounded-md transition-all duration-200 ${isSelectionMode
-                                  ? 'bg-primary/10 text-primary'
-                                  : 'bg-white text-neutral-700 hover:bg-neutral-50'
-                                  }
-    `}
-                                title="Select rows"
-                              >
-                                {/* Small checkbox to select all on page (clicking it won't toggle selection mode) */}
-                                <input
-                                  type="checkbox"
-                                  onClick={(e) => e.stopPropagation()}
-                                  onChange={(e) => {
-                                    e.stopPropagation()
-                                    handleSelectAllLeads()
+                            <div className="relative flex items-center mr-3">
+                              <div className="relative">
+                                <button
+                                  onClick={() => {
+                                    if (isSelectionMode) {
+                                      setIsSelectionMode(false);
+                                      setSelectedLeads(new Set());
+                                    } else {
+                                      setShowSelectionDropdown(!showSelectionDropdown);
+                                    }
                                   }}
-                                  checked={paginatedRows.length > 0 && paginatedRows.every(row => selectedLeads.has(row.id))}
-                                  className="w-4 h-4 rounded-sm border-neutral-300 text-primary focus:ring-primary"
-                                  title="Select all on page"
-                                />
+                                  className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-xl transition-all duration-300 ${isSelectionMode
+                                    ? 'bg-primary text-white shadow-lg shadow-primary/30 ring-2 ring-primary/20'
+                                    : 'bg-white text-neutral-700 border border-neutral-200 hover:border-primary/50 hover:bg-neutral-50'
+                                    }`}
+                                  title={isSelectionMode ? "Disable bulk selection" : "Enable bulk selection"}
+                                >
+                                  <i className={`fas ${isSelectionMode ? 'fa-check-double' : 'fa-list-check'} text-sm`}></i>
+                                  <span>{isSelectionMode ? 'Selection Mode' : 'Bulk Select'}</span>
 
-                                <span>Select</span>
+                                  {selectedLeads.size > 0 && (
+                                    <span className={`ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${isSelectionMode ? 'bg-white text-primary' : 'bg-primary text-white'}`}>
+                                      {selectedLeads.size}
+                                    </span>
+                                  )}
+                                  {!isSelectionMode && <i className={`fas fa-chevron-down ml-1 text-[10px] transition-transform duration-200 ${showSelectionDropdown ? 'rotate-180' : ''}`}></i>}
+                                </button>
 
-                                {/* Selected count */}
-                                {selectedLeads.size > 0 && (
-                                  <span className="ml-1 text-xs font-semibold text-primary">
-                                    ({selectedLeads.size})
-                                  </span>
+                                {showSelectionDropdown && !isSelectionMode && (
+                                  <>
+                                    <div
+                                      className="fixed inset-0 z-20"
+                                      onClick={() => setShowSelectionDropdown(false)}
+                                    ></div>
+                                    <div className="absolute top-full right-0 mt-2 w-56 bg-white border border-neutral-200 rounded-xl shadow-xl z-30 py-2 animate-in fade-in slide-in-from-top-2 duration-200">
+                                      <button
+                                        onClick={() => {
+                                          setIsSelectionMode(true);
+                                          handleSelectAllLeads(); // This will select all on current page
+                                          setShowSelectionDropdown(false);
+                                        }}
+                                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/5 hover:text-primary transition-colors text-left"
+                                      >
+                                        <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+                                          <i className="fas fa-check-double text-xs"></i>
+                                        </div>
+                                        <div>
+                                          <div className="font-bold">Select all on page</div>
+                                          <div className="text-[10px] text-neutral-500">Select current page leads</div>
+                                        </div>
+                                      </button>
+                                      <button
+                                        onClick={() => {
+                                          setIsSelectionMode(true);
+                                          setShowSelectionDropdown(false);
+                                        }}
+                                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/5 hover:text-primary transition-colors text-left"
+                                      >
+                                        <div className="w-8 h-8 rounded-full bg-neutral-100 flex items-center justify-center text-neutral-500">
+                                          <i className="fas fa-mouse-pointer text-xs"></i>
+                                        </div>
+                                        <div>
+                                          <div className="font-bold">Manual selection</div>
+                                          <div className="text-[10px] text-neutral-500">Select one by one</div>
+                                        </div>
+                                      </button>
+                                    </div>
+                                  </>
                                 )}
-                              </button>
-
-                              {/* Inline selection controls removed - keep UI minimal */}
+                              </div>
                             </div>
                           )}
 
 
-                          <div className="flex items-center space-x-3 bg-primary/5 px-4 py-2 rounded-lg">
-                            <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
-                              <i className="fas fa-list-ul text-primary"></i>
+                          <div className="flex items-center space-x-3 bg-primary/5 px-4 py-1.5 rounded-xl border border-primary/5">
+                            <label className="text-sm font-bold text-neutral-600 flex items-center gap-2">
+                              <i className="fas fa-layer-group text-primary/70"></i>
                               Show:
                             </label>
-                            <select
+                            <CustomSelect
                               value={itemsPerPage}
-                              onChange={(e) => {
-                                const nextValue = Number(e.target.value)
+                              onChange={(val) => {
+                                const nextValue = Number(val)
                                 setItemsPerPage(nextValue)
                                 try {
                                   if (typeof window !== 'undefined') {
@@ -2770,13 +2807,14 @@ export default function Leads() {
                                 handlePageChange(1)
                               }}
                               disabled={isPaginating}
-                              className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed"
-                            >
-                              <option value={10}>10 items</option>
-                              <option value={20}>20 items</option>
-                              <option value={50}>50 items</option>
-                              <option value={100}>100 items</option>
-                            </select>
+                              options={[
+                                { value: 10, label: '10 items' },
+                                { value: 20, label: '20 items' },
+                                { value: 50, label: '50 items' },
+                                { value: 100, label: '100 items' },
+                              ]}
+                              className="w-32"
+                            />
                           </div>
                         </div>
                       </div>
@@ -3227,19 +3265,19 @@ function AssignLeadModal({
                 <p className="text-neutral-600">No agents available for assignment from this organization</p>
               </div>
             ) : (
-              <select
+              <CustomSelect
                 value={selectedUserId}
-                onChange={(e) => setSelectedUserId(e.target.value)}
-                required
-                className="w-full px-3 py-2 border border-neutral-300 rounded-lg focus:ring-2 focus:ring-primary focus:border-primary"
-              >
-                <option value="">Select a profile...</option>
-                {filteredAssignableUsers.map((user) => (
-                  <option key={user.id} value={user.id}>
-                    {user.name} ({user.email}) - {user.role === 'channel_partner' ? 'Channel Partner' : user.role === 'independent_agent' ? 'Independent Agent' : 'Agent'}
-                  </option>
-                ))}
-              </select>
+                onChange={(val) => setSelectedUserId(String(val))}
+                options={[
+                  { value: '', label: 'Select a profile...' },
+                  ...filteredAssignableUsers.map((user) => ({
+                    value: user.id,
+                    label: `${user.name} (${user.email})`,
+                    icon: user.role === 'channel_partner' ? 'fas fa-handshake' : user.role === 'independent_agent' ? 'fas fa-user-tie' : 'fas fa-user'
+                  }))
+                ]}
+                className="w-full"
+              />
             )}
           </div>
 
@@ -3336,12 +3374,19 @@ function BulkAssignModal({
             ) : filteredAssignableUsers.length === 0 ? (
               <div className="p-3 border rounded-md text-center text-neutral-500">No agents available for the selected leads</div>
             ) : (
-              <select className="w-full px-3 py-2 border rounded-md" value={selectedUserId} onChange={e => setSelectedUserId(e.target.value)} required>
-                <option value="">Select an agent...</option>
-                {filteredAssignableUsers.map(u => (
-                  <option key={u.id} value={u.id}>{u.name} ({u.email}){u.organization_id ? ` — ${u.organization_id}` : ''}</option>
-                ))}
-              </select>
+              <CustomSelect
+                value={selectedUserId}
+                onChange={(val) => setSelectedUserId(String(val))}
+                options={[
+                  { value: '', label: 'Select an agent...' },
+                  ...filteredAssignableUsers.map(u => ({
+                    value: u.id,
+                    label: `${u.name} (${u.email})${u.organization_id ? ` — ${u.organization_id}` : ''}`,
+                    icon: 'fas fa-user-plus'
+                  }))
+                ]}
+                className="w-full"
+              />
             )}
           </div>
 

@@ -151,6 +151,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       setWhatsappOpen(true)
     }
     if (pathname.includes('/google-ads')) {
+      setIntegrationsOpen(true)
       setGoogleAdsOpen(true)
     }
   }, [location.pathname])
@@ -268,33 +269,65 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
 
   // Function to toggle dropdowns for collapsed sidebar (moved inside component)
   const handleDropdownToggle = (section: SectionKey) => {
+    if (section === 'whatsapp') {
+      setWhatsappOpen(!whatsappOpen);
+      setGoogleAdsOpen(false);
+      setIntegrationsOpen(true);
+      return;
+    }
+    if (section === 'googleAds') {
+      setGoogleAdsOpen(!googleAdsOpen);
+      setWhatsappOpen(false);
+      setIntegrationsOpen(true);
+      return;
+    }
+
     setLeadsOpen(section === 'leads' ? !leadsOpen : false);
     setDealsOpen(section === 'deals' ? !dealsOpen : false);
     setCallsOpen(section === 'calls' ? !callsOpen : false);
     setTasksOpen(section === 'tasks' ? !tasksOpen : false);
     setIntegrationsOpen(section === 'integrations' ? !integrationsOpen : false);
-    setWhatsappOpen(section === 'whatsapp' ? !whatsappOpen : false);
-    setGoogleAdsOpen(section === 'googleAds' ? !googleAdsOpen : false);
     setRulesOpen(section === 'rules' ? !rulesOpen : false);
     setTeamOpen(section === 'team' ? !teamOpen : false);
     setInventoryOpen(section === 'inventory' ? !inventoryOpen : false);
     setOrgOpen(section === 'org' ? !orgOpen : false);
     setIndependentOpen(section === 'independent' ? !independentOpen : false);
+
+    if (section !== 'integrations') {
+      setWhatsappOpen(false);
+      setGoogleAdsOpen(false);
+    }
   };
 
   const toggleSection = (section: SectionKey) => {
+    if (section === 'whatsapp') {
+      setWhatsappOpen(!whatsappOpen);
+      setGoogleAdsOpen(false);
+      setIntegrationsOpen(true);
+      return;
+    }
+    if (section === 'googleAds') {
+      setGoogleAdsOpen(!googleAdsOpen);
+      setWhatsappOpen(false);
+      setIntegrationsOpen(true);
+      return;
+    }
+
     setLeadsOpen(section === 'leads' ? !leadsOpen : false)
     setDealsOpen(section === 'deals' ? !dealsOpen : false)
     setCallsOpen(section === 'calls' ? !callsOpen : false)
     setTasksOpen(section === 'tasks' ? !tasksOpen : false)
     setIntegrationsOpen(section === 'integrations' ? !integrationsOpen : false)
-    setWhatsappOpen(section === 'whatsapp' ? !whatsappOpen : false)
-    setGoogleAdsOpen(section === 'googleAds' ? !googleAdsOpen : false)
     setRulesOpen(section === 'rules' ? !rulesOpen : false)
     setTeamOpen(section === 'team' ? !teamOpen : false)
     setInventoryOpen(section === 'inventory' ? !inventoryOpen : false)
     setOrgOpen(section === 'org' ? !orgOpen : false)
     setIndependentOpen(section === 'independent' ? !independentOpen : false)
+
+    if (section !== 'integrations') {
+      setWhatsappOpen(false);
+      setGoogleAdsOpen(false);
+    }
   }
 
   const handleLeadsClick = () => {
