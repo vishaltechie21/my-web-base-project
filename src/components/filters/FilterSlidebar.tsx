@@ -25,6 +25,7 @@ export interface ZohoFilterData {
 export interface ZohoStyleFilterPanelHandle {
   syncDealStageFilter: (stage: string) => void
   syncLeadSourceFilter: (source: string) => void
+  syncInventoryStatusFilter: (status: string) => void
   clearFilters: () => void
 }
 
@@ -1722,7 +1723,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
           type: 'multiselect',
           operator: 'include',
           value: [],
-          options: ['Available', 'Hold', 'Strong Hold', UI_TERMINOLOGY.SOLD, 'Registry', 'Resell'],
+          options: ['Empty', 'Available', 'Hold', 'Strong Hold', UI_TERMINOLOGY.SOLD, 'Registry', 'Resell'],
           active: false
         },
         {
@@ -2316,6 +2317,21 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
         prev.map(filter => {
           if (filter.id === 'lead_source') {
             const value = source === 'all' ? [] : [source]
+            return {
+              ...filter,
+              value,
+              active: value.length > 0
+            }
+          }
+          return filter
+        })
+      )
+    },
+    syncInventoryStatusFilter: (status: string) => {
+      setFieldFilters(prev =>
+        prev.map(filter => {
+          if (filter.id === 'plot_status') {
+            const value = status === 'all' ? [] : [status]
             return {
               ...filter,
               value,
