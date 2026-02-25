@@ -14,6 +14,7 @@ import type { ZohoFilterData, FieldFilter } from './filters/FilterSlidebar';
 import { buildPhoneVariants } from '../utils/phoneUtils';
 import Loader from './Loader';
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../utils/pagination';
+import { useFilterClearGuard } from '../hooks/useUnsavedChangesPrompt';
 import {
   countActiveZohoFilters,
   getSafeSessionItem,
@@ -151,8 +152,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const [filters, setFilters] = useState<CallFilters>(() => {
     const defaultFilters: CallFilters = {
       dateRange: {
-        start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        end: new Date().toISOString().split('T')[0]
+        start: '',
+        end: ''
       },
       callType: 'all',
       callStatus: 'all',
@@ -398,13 +399,13 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             const isYes = filter.value === 'Yes';
             const isInclude = filter.operator !== 'exclude';
 
-            // Has Recording = Yes (Include) OR No (Exclude) => Duration > 0
+            // Has Recording = Yes (Include) OR No (Exclude) => recording_url is not null
             if ((isYes && isInclude) || (!isYes && !isInclude)) {
-              query = query.gt('call_duration', 0);
+              query = query.not('recording_url', 'is', null);
             }
-            // Has Recording = No (Include) OR Yes (Exclude) => Duration <= 0 (or null) - currently just checking 0
+            // Has Recording = No (Include) OR Yes (Exclude) => recording_url is null
             else {
-              query = query.eq('call_duration', 0);
+              query = query.is('recording_url', null);
             }
           }
 
@@ -644,13 +645,13 @@ export default function CallManagement({ organizationToken }: CallManagementProp
               const isYes = filter.value === 'Yes';
               const isInclude = filter.operator !== 'exclude';
 
-              // Has Recording = Yes (Include) OR No (Exclude) => Duration > 0
+              // Has Recording = Yes (Include) OR No (Exclude) => recording_url is not null
               if ((isYes && isInclude) || (!isYes && !isInclude)) {
-                query = query.gt('call_duration', 0);
+                query = query.not('recording_url', 'is', null);
               }
-              // Has Recording = No (Include) OR Yes (Exclude) => Duration <= 0 (or null) - currently just checking 0
+              // Has Recording = No (Include) OR Yes (Exclude) => recording_url is null
               else {
-                query = query.eq('call_duration', 0);
+                query = query.is('recording_url', null);
               }
             }
 
@@ -858,8 +859,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const resetFilters = () => {
     setFilters({
       dateRange: {
-        start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        end: new Date().toISOString().split('T')[0]
+        start: '',
+        end: ''
       },
       callType: 'all',
       callStatus: 'all',
@@ -961,6 +962,13 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
   // Count active Zoho filters
   const activeZohoFiltersCount = zohoFilters ? countActiveZohoFilters(zohoFilters) : 0;
+  const hasActiveFilters =
+    Boolean(filters.searchTerm && filters.searchTerm.trim()) ||
+    filters.callType !== 'all' ||
+    filters.callStatus !== 'all' ||
+    Boolean(filters.agentId) ||
+    Boolean(filters.leadId) ||
+    activeZohoFiltersCount > 0;
 
   // Get detailed active filter information for display
   type FilterKind = 'search' | 'call_type' | 'call_status' | 'agent' | 'lead' | 'zoho'
@@ -1106,6 +1114,12 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
     return filterDetails;
   }, [filters.searchTerm, filters.callType, filters.callStatus, filters.agentId, filters.leadId, availableAgents, zohoFilters, allAgents]);
+
+  useFilterClearGuard({
+    active: hasActiveFilters,
+    onClear: handleClearAllFilters,
+    beforeUnload: false
+  });
 
   // Get active filter names for backward compatibility
   const activeFilterNames = useMemo(() => {

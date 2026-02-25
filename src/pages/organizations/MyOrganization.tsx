@@ -9,7 +9,7 @@ import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '.
 import { UserService } from '../../services/userService'
 import { hasPermission } from '../../utils/permissions'
 import { usePermissions } from '../../components/layout/permissions-context'
-import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
+import { useFilterClearGuard, useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import PasswordInput from '../../components/PasswordInput'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, validateEmailFormat, sanitizeEmailInput, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
 import OrganizationPasswordReset from '../../components/organizations/OrganizationPasswordReset'
@@ -104,6 +104,7 @@ export default function MyOrganization() {
   const [showZohoFilters, setShowZohoFilters] = useState(false)
   const [activeZohoFiltersCount, setActiveZohoFiltersCount] = useState(0)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData>({ fieldFilters: [] })
+  const hasActiveFilters = Boolean(searchTerm.trim()) || activeZohoFiltersCount > 0
 
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     console.log('Applying filters:', filters)
@@ -118,6 +119,11 @@ export default function MyOrganization() {
   const handleClearZohoFilters = () => {
     setZohoFilters({ fieldFilters: [] })
     setActiveZohoFiltersCount(0)
+  }
+
+  const handleClearAllFilters = () => {
+    setSearchTerm('')
+    handleClearZohoFilters()
   }
 
   const checkFilterMatch = (item: CrmUserProfile, filters: ZohoFilterData) => {
@@ -197,8 +203,16 @@ export default function MyOrganization() {
     active: hasModalOpen,
     message: organizationGuardMessage,
     icon: 'info',
+    confirmText: undefined,
     cancelText: 'OK',
-    beforeUnload: true
+    onConfirm: null,
+    beforeUnload: hasModalOpen
+  })
+
+  useFilterClearGuard({
+    active: !hasModalOpen && hasActiveFilters,
+    onClear: handleClearAllFilters,
+    beforeUnload: false
   })
 
   const fetchOrganizationDetails = useCallback(async () => {

@@ -10,6 +10,7 @@ import GoogleAdsEmptyState from '../../components/google-ads/GoogleAdsEmptyState
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import type { ZohoFilterData } from '../../components/filters/FilterSlidebar';
 import { countActiveZohoFilters, matchesZohoFilters } from '../../utils/zohoFilters';
+import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt';
 
 export default function GoogleAdsCampaigns() {
   const navigate = useNavigate();
@@ -43,6 +44,17 @@ export default function GoogleAdsCampaigns() {
     setZohoFilters({ fieldFilters: [] });
     setActiveZohoFiltersCount(0);
   };
+  const handleClearAllFilters = () => {
+    setSearchTerm('');
+    handleClearZohoFilters();
+  };
+  const hasActiveFilters = Boolean(searchTerm.trim()) || activeZohoFiltersCount > 0;
+
+  useFilterClearGuard({
+    active: hasActiveFilters,
+    onClear: handleClearAllFilters,
+    beforeUnload: false
+  });
 
   const getCampaignTypeLabel = (type: string) => {
     switch (type) {

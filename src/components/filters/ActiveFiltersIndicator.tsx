@@ -1,4 +1,5 @@
 import React from 'react'
+import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt'
 
 interface ActiveFiltersIndicatorProps {
   filterCount: number
@@ -13,6 +14,12 @@ export default function ActiveFiltersIndicator({
   onToggleFilters,
   filtersVisible
 }: ActiveFiltersIndicatorProps) {
+  useFilterClearGuard({
+    active: filterCount > 0,
+    onClear,
+    beforeUnload: false
+  })
+
   if (filterCount === 0) return null
 
   return (
