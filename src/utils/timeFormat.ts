@@ -1,5 +1,6 @@
 export const formatDateTime = (timestamp: string): string => {
-  return new Date(timestamp).toLocaleString('en-US', {
+  const cleanTimestamp = timestamp.replace(/(Z|\+00:?00(\.0+)?)$/, '');
+  return new Date(cleanTimestamp).toLocaleString('en-US', {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -15,7 +16,8 @@ export const formatDateTime = (timestamp: string): string => {
  * @returns Formatted time string (e.g., "4:33 PM")
  */
 export const formatTime = (timestamp: string): string => {
-  return new Date(timestamp).toLocaleTimeString('en-US', {
+  const cleanTimestamp = timestamp.replace(/(Z|\+00:?00(\.0+)?)$/, '');
+  return new Date(cleanTimestamp).toLocaleTimeString('en-US', {
     hour: 'numeric',
     minute: '2-digit',
     hour12: true
@@ -28,7 +30,8 @@ export const formatTime = (timestamp: string): string => {
  * @returns Formatted date string (e.g., "24/10/2025")
  */
 export const formatDate = (timestamp: string): string => {
-  const date = new Date(timestamp);
+  const cleanTimestamp = timestamp.replace(/(Z|\+00:?00(\.0+)?)$/, '');
+  const date = new Date(cleanTimestamp);
   const day = String(date.getDate()).padStart(2, '0');
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const year = date.getFullYear();
@@ -41,7 +44,8 @@ export const formatDate = (timestamp: string): string => {
  * @returns Object with formatted date, time, and relative time
  */
 export const formatCallTime = (timestamp: string) => {
-  const date = new Date(timestamp);
+  const cleanTimestamp = timestamp.replace(/(Z|\+00:?00(\.0+)?)$/, '');
+  const date = new Date(cleanTimestamp);
   return {
     date: formatDate(timestamp),
     time: formatTime(timestamp),

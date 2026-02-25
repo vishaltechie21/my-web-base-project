@@ -41,6 +41,10 @@ interface CallLog {
   created_at: string;
   users?: {
     name: string;
+    phone?: string;
+  } | null;
+  leads?: {
+    phone: string;
   } | null;
 }
 
@@ -244,7 +248,7 @@ export default function CompletedCalls() {
 
       let query = supabase
         .from('call_logs')
-        .select('*', { count: 'exact' })
+        .select('*, users!call_logs_agent_id_fkey(name, phone), leads!left(phone)', { count: 'exact' })
         .eq('organization_id', organizationId)
         .in('call_status', ['completed', 'answered']);
 
@@ -1053,10 +1057,14 @@ export default function CompletedCalls() {
                                   <i className="fas fa-phone text-primary-500 mr-4 text-base"></i>
                                   <div>
                                     <div className="text-sm font-bold text-neutral-900 leading-tight">
-                                      {call.caller_number}
+                                      {call.call_type === 'outbound'
+                                        ? (call.users?.phone || call.tata_agent_name || 'Agent')
+                                        : (call.leads?.phone || call.caller_number)}
                                     </div>
                                     <div className="text-xs text-neutral-400 mt-0.5 font-medium">
-                                      — {call.called_number}
+                                      — {call.call_type === 'outbound'
+                                        ? (call.leads?.phone || call.caller_number)
+                                        : (call.users?.phone || call.tata_agent_name || 'Agent')}
                                     </div>
                                   </div>
                                 </div>

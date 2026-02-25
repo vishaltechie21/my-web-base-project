@@ -203,7 +203,30 @@ export default function CallDetails() {
         return;
       }
 
-      setCallDetails(callData as CallDetails);
+      let mappedUser = callData.users;
+
+      // Attempt dynamic matching if agent_id isn't mapped but we have an agent name
+      if (!mappedUser && callData.tata_agent_name) {
+        const baseName = callData.tata_agent_name.replace(/-Extension/i, '').trim();
+        if (baseName) {
+          try {
+            const { data: matchedUsers } = await supabase
+              .from('users')
+              .select('id, name, phone')
+              .eq('organization_id', organizationId)
+              .ilike('name', `%${baseName}%`)
+              .limit(1);
+
+            if (matchedUsers && matchedUsers.length > 0) {
+              mappedUser = matchedUsers[0];
+            }
+          } catch (e) {
+            console.error('Could not match agent dynamically by name:', e);
+          }
+        }
+      }
+
+      setCallDetails({ ...callData, users: mappedUser } as CallDetails);
       setDescription(callData.description || '');
     } catch (err) {
       console.error('Error loading call details:', err);
@@ -537,7 +560,11 @@ export default function CallDetails() {
                 <i className="fas fa-phone text-primary mr-2"></i>
                 Caller Number
               </label>
-              <p className="text-lg font-mono text-neutral-800">{callDetails.caller_number}</p>
+              <p className="text-lg font-mono text-neutral-800">
+                {callDetails.call_type === 'outbound'
+                  ? (callDetails.users?.phone || callDetails.tata_agent_number || callDetails.agent_number || callDetails.webhook_metadata?.answered_agent_number?.replace(/"/g, '') || 'N/A')
+                  : (callDetails.leads?.phone || callDetails.caller_number)}
+              </p>
             </div>
 
             <div>
@@ -545,7 +572,11 @@ export default function CallDetails() {
                 <i className="fas fa-phone-alt text-primary mr-2"></i>
                 Called Number
               </label>
-              <p className="text-lg font-mono text-neutral-800">{callDetails.called_number || 'N/A'}</p>
+              <p className="text-lg font-mono text-neutral-800">
+                {callDetails.call_type === 'outbound'
+                  ? (callDetails.leads?.phone || callDetails.caller_number || 'N/A')
+                  : (callDetails.users?.phone || callDetails.tata_agent_number || callDetails.agent_number || callDetails.called_number || 'N/A')}
+              </p>
             </div>
 
             <div>

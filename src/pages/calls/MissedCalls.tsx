@@ -34,6 +34,13 @@ interface CallLog {
   notes: string | null;
   tata_agent_name: string | null;
   created_at: string;
+  users?: {
+    name: string;
+    phone?: string;
+  } | null;
+  leads?: {
+    phone: string;
+  } | null;
 }
 
 interface CallFilters {
@@ -141,7 +148,7 @@ export default function MissedCalls() {
 
       let query = supabase
         .from('call_logs')
-        .select('*', { count: 'exact' })
+        .select('*, users!call_logs_agent_id_fkey(name, phone), leads!left(phone)', { count: 'exact' })
         .eq('organization_id', organizationId)
         .eq('call_status', 'missed');
 
@@ -402,8 +409,8 @@ export default function MissedCalls() {
       const data = callLogs.map(call => ({
         'Call ID': call.smartflo_call_id || '',
         'Call Type': call.call_type || '',
-        'Caller Number': call.caller_number || '',
-        'Called Number': call.called_number || '',
+        'Caller Number': call.call_type === 'outbound' ? (call.users?.phone || call.tata_agent_name || 'Agent') : (call.leads?.phone || call.caller_number || ''),
+        'Called Number': call.call_type === 'outbound' ? (call.leads?.phone || call.caller_number || '') : (call.users?.phone || call.tata_agent_name || 'Agent'),
         'Call Status': call.call_status || '',
         'Duration': formatDuration(call.call_duration),
         'Start Time': call.call_start_time ? new Date(call.call_start_time).toLocaleString() : '',
@@ -969,7 +976,9 @@ export default function MissedCalls() {
                                 </div>
                                 <div>
                                   <div className="text-sm font-bold text-neutral-900 leading-tight">
-                                    {call.caller_number}
+                                    {call.call_type === 'outbound'
+                                      ? (call.leads?.phone || call.caller_number)
+                                      : (call.leads?.phone || call.caller_number)}
                                   </div>
                                   <div className="text-xs text-neutral-400 mt-1 font-medium">
                                     {call.call_type === 'inbound' ? 'Incoming' : 'Outgoing'}
@@ -996,7 +1005,7 @@ export default function MissedCalls() {
                               </span>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-neutral-900">
-                              {call.tata_agent_name || 'Unassigned'}
+                              {call.users?.name || call.tata_agent_name || 'Unassigned'}
                             </td>
                             <td className="px-6 py-4 text-sm font-medium">
                               <button
