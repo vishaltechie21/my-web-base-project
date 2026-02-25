@@ -1,4 +1,4 @@
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 
 
 import {
@@ -69,6 +69,8 @@ export default function Activities() {
 
   const [tasks, setTasks] = useState<TaskWithDetails[]>([]);
   const [loading, setLoading] = useState(true);
+  const [tableLoading, setTableLoading] = useState(false);
+  const initialLoadDone = useRef(false);
 
   // Initialize filter from sessionStorage
   const [filter, setFilter] = useState<string>(() => {
@@ -286,7 +288,12 @@ export default function Activities() {
     if (!user) return;
 
     try {
-      setLoading(true);
+      // Only show full-page loader on initial load, not on filter/tab changes
+      if (!initialLoadDone.current) {
+        setLoading(true);
+      } else {
+        setTableLoading(true);
+      }
 
       // Determine task type filter
       let taskType: TaskType | undefined;
@@ -310,6 +317,8 @@ export default function Activities() {
       console.error("Error loading tasks:", error);
     } finally {
       setLoading(false);
+      setTableLoading(false);
+      initialLoadDone.current = true;
     }
   }, [user, filter, leadId, taskStatus]);
 
@@ -1199,7 +1208,15 @@ export default function Activities() {
             </div>
 
             {/* Tasks List */}
-            <div className="p-6">
+            <div className="p-6 relative">
+              {tableLoading && (
+                <div className="absolute inset-0 bg-white/60 z-10 flex items-center justify-center rounded-lg">
+                  <div className="flex items-center gap-2 text-primary font-medium">
+                    <i className="fas fa-spinner fa-spin"></i>
+                    Loading tasks...
+                  </div>
+                </div>
+              )}
               {filteredTasks.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-12 text-center">
                   <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mb-4">

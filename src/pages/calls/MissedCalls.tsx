@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
@@ -54,6 +54,8 @@ export default function MissedCalls() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [callLogs, setCallLogs] = useState<CallLog[]>([]);
   const [loading, setLoading] = useState(true);
+  const [tableLoading, setTableLoading] = useState(false);
+  const initialLoadDone = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
 
@@ -133,7 +135,12 @@ export default function MissedCalls() {
 
   const loadMissedCalls = useCallback(async () => {
     try {
-      setLoading(true);
+      // Only show full-page loader on initial load, not on filter/tab changes
+      if (!initialLoadDone.current) {
+        setLoading(true);
+      } else {
+        setTableLoading(true);
+      }
       setError(null);
 
       // Build base query with filters
@@ -284,6 +291,8 @@ export default function MissedCalls() {
       setError('Failed to load missed calls');
     } finally {
       setLoading(false);
+      setTableLoading(false);
+      initialLoadDone.current = true;
     }
   }, [user, filters, callLimit, currentPage, zohoFilters, activePlatformTab]);
 
@@ -889,7 +898,15 @@ export default function MissedCalls() {
 
           <div className="grid grid-cols-1 gap-8">
             {/* Calls List */}
-            <div>
+            <div className="relative">
+              {tableLoading && (
+                <div className="absolute inset-0 bg-white/60 z-10 flex items-center justify-center rounded-lg">
+                  <div className="flex items-center gap-2 text-primary font-medium">
+                    <i className="fas fa-spinner fa-spin"></i>
+                    Loading calls...
+                  </div>
+                </div>
+              )}
               <div className="bg-background-secondary rounded-lg shadow-lg border">
                 <div className="px-6 py-4 border-b border-neutral-200">
                   <div className="flex justify-between items-center">

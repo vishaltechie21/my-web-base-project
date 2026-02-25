@@ -72,6 +72,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const [availableAgents, setAvailableAgents] = useState<TataTeleAgent[]>([]);
   const [allAgents, setAllAgents] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [tableLoading, setTableLoading] = useState(false);
+  const initialLoadDone = useRef(false);
 
   const [error, setError] = useState<string | null>(null);
   const [selectedCall, setSelectedCall] = useState<TataTeleCallLog | null>(null);
@@ -791,7 +793,12 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       console.log('📊 Call limit:', callLimit);
       console.log('📱 Platform Tab:', activePlatformTab);
 
-      setLoading(true);
+      // Only show full-page loader on initial load, not on filter changes
+      if (!initialLoadDone.current) {
+        setLoading(true);
+      } else {
+        setTableLoading(true);
+      }
       setError(null);
 
       // Load paginated call data and statistics separately
@@ -805,6 +812,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       setError('Failed to load call data');
     } finally {
       setLoading(false);
+      setTableLoading(false);
+      initialLoadDone.current = true;
     }
   }, [filters, callLimit, orgToken, loadCallDataFromDatabase, loadStatisticsData, activePlatformTab]);
 
@@ -1708,7 +1717,15 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           {!showAvailableAgents && (
             <div className="grid grid-cols-1 gap-8">
               {/* Recent Calls Table */}
-              <div>
+              <div className="relative">
+                {tableLoading && (
+                  <div className="absolute inset-0 bg-white/60 z-10 flex items-center justify-center rounded-lg">
+                    <div className="flex items-center gap-2 text-primary font-medium">
+                      <i className="fas fa-spinner fa-spin"></i>
+                      Loading calls...
+                    </div>
+                  </div>
+                )}
                 <div className="bg-background-secondary rounded-lg shadow-lg border">
                   <div className="px-6 py-4 border-b border-neutral-200">
                     <div className="flex justify-between items-center">
