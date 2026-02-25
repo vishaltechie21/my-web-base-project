@@ -1103,7 +1103,7 @@ export default function Activities() {
                               `: ${activeFilterNames.join(", ")}`}
                           </span>
                           <span className="text-primary font-medium text-sm">
-                            Showing {filteredTasks.length} of {tasks.length} tasks
+                            Showing {filteredTasks.length} of {tasks.length} tasks (30 Days)
                           </span>
                         </div>
                       </div>

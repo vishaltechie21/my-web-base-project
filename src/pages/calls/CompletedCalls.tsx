@@ -821,7 +821,7 @@ export default function CompletedCalls() {
                         Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
                       </span>
                       <span className="text-primary font-medium text-sm">
-                        Showing {totalCallsCount} completed calls
+                        Showing {totalCallsCount} completed calls (30 Days)
                       </span>
                     </div>
                   </div>
@@ -974,7 +974,7 @@ export default function CompletedCalls() {
                 <div className="px-6 py-4 border-b border-neutral-200">
                   <div className="flex justify-between items-center">
                     <div>
-                      <h2 className="text-lg font-semibold text-neutral-900">Completed Calls</h2>
+                      <h2 className="text-lg font-semibold text-neutral-900">Completed Calls (30 Days)</h2>
                       <p className="text-sm text-neutral-500 mt-1">
                         View {startIndex}-{endIndex} of total {totalCallsCount} calls
                       </p>

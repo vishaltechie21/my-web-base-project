@@ -757,7 +757,7 @@ export default function MissedCalls() {
                           Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
                         </span>
                         <span className="text-primary font-medium text-sm">
-                          Showing {totalCallsCount} missed calls
+                          Showing {totalCallsCount} missed calls (30 Days)
                         </span>
                       </div>
                     </div>
@@ -911,7 +911,7 @@ export default function MissedCalls() {
                 <div className="px-6 py-4 border-b border-neutral-200">
                   <div className="flex justify-between items-center">
                     <div>
-                      <h2 className="text-lg font-semibold text-neutral-900">Missed Calls</h2>
+                      <h2 className="text-lg font-semibold text-neutral-900">Missed Calls (30 Days)</h2>
                       <p className="text-sm text-neutral-500 mt-1">
                         View {startIndex}-{endIndex} of total {totalCallsCount} calls
                       </p>

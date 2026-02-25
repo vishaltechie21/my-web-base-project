@@ -2489,7 +2489,7 @@ export default function Leads() {
                           <span className="text-primary font-semibold text-sm">
                             {leadSourceSummary ? (
                               <>
-                                Showing {displayCountCapped} leads from <span className="font-bold">{leadSourceSummary}</span> source
+                                Showing {displayCountCapped} leads from <span className="font-bold">{leadSourceSummary}</span> source (30 Days)
                                 {displayCountCapped !== totalLeadsCount && (
                                   <> (filtered from {totalLeadsCount} total leads)</>
                                 )}

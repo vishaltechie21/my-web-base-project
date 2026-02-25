@@ -1039,7 +1039,7 @@ export default function ProjectDetail() {
                       Filters Active: {activeInventoryFiltersLabel}
                     </span>
                     <span className="text-primary font-semibold text-sm">
-                      Showing {filteredPlots.length} of {totalSlotsForView} units
+                      Showing {filteredPlots.length} of {totalSlotsForView} units (30 Days)
                     </span>
                   </div>
                 </div>

@@ -1730,7 +1730,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                   <div className="px-6 py-4 border-b border-neutral-200">
                     <div className="flex justify-between items-center">
                       <div>
-                        <h2 className="text-lg font-semibold text-neutral-900">Recent Calls</h2>
+                        <h2 className="text-lg font-semibold text-neutral-900">Recent Calls (30 Days)</h2>
                         <p className="text-sm text-neutral-500 mt-1">
                           View {startIndex}-{endIndex} of total {totalCallsCount} calls
                         </p>
