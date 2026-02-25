@@ -1,4 +1,6 @@
 import { useEffect, useState, useMemo, useCallback } from "react";
+
+
 import {
   useNavigate,
   useLocation,
@@ -22,8 +24,14 @@ import type {
   ZohoFilterData,
   FieldFilter,
 } from "../../components/filters/FilterSlidebar";
+
 import { formatDate } from "../../utils/dateFormat";
 import { removeSingleZohoFilterValue } from "../../utils/zohoFilters";
+import { FieldSelectionModal } from "../../components/modals/FieldSelectionModal";
+
+import { ACTIVITY_EXPORT_FIELDS, ExportUtils } from "../../utils/exportUtils";
+
+
 
 export default function Activities() {
   const { data: user } = useProfile();
@@ -115,6 +123,9 @@ export default function Activities() {
   });
   const [isFilterCollapsed, setIsFilterCollapsed] = useState(false);
   const [isFilterHovered, setIsFilterHovered] = useState(false);
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [exportFormat, setExportFormat] = useState<"csv" | "excel" | "json">("csv");
+
   const defaultNavigationGuardMessage =
     "Please save or cancel your changes before leaving.";
   const [navigationGuard, setNavigationGuard] = useState<{
@@ -124,6 +135,7 @@ export default function Activities() {
     disabled: false,
     message: defaultNavigationGuardMessage,
   });
+
 
   // Debounce search input
   const debouncedSearchTerm = useDebounce(searchInput, 300);
@@ -724,46 +736,32 @@ export default function Activities() {
   const handleExportFilteredResults = async (
     format: "csv" | "excel" | "json"
   ) => {
-    try {
-      const data = filteredTasks.map((task) => ({
-        "Task Subject": task.task_metadata.task_subject || "",
-        "Task Type": task.task_metadata.task_type || "",
-        Priority: task.task_metadata.task_priority || "",
-        Status: task.task_metadata.task_status || "",
-        "Lead Name": task.lead_name || "",
-        Creator: task.creator_name || "",
-        "Due Date": task.task_metadata.due_date
-          ? formatDate(task.task_metadata.due_date)
-          : "",
-        Created: formatDate(task.created_at),
-      }));
+    setExportFormat(format);
+    setShowExportModal(true);
+  };
 
-      if (format === "csv") {
-        const csvContent = [
-          Object.keys(data[0] || {}).join(","),
-          ...data.map((row) =>
-            Object.values(row)
-              .map((val) => `"${val}"`)
-              .join(",")
-          ),
-        ].join("\n");
-        const blob = new Blob([csvContent], {
-          type: "text/csv;charset=utf-8;",
+  const handlePerformExport = async (selectedFields: string[]) => {
+    try {
+      if (filteredTasks.length === 0) {
+        await Swal.fire({
+          title: "No Results",
+          text: "There are no activities matching the current filters to export.",
+          icon: "info",
+          confirmButtonText: "OK",
         });
-        const link = document.createElement("a");
-        link.href = URL.createObjectURL(blob);
-        link.download = `activities-${new Date().toISOString().split("T")[0]
-          }.csv`;
-        link.click();
-      } else if (format === "json") {
-        const jsonContent = JSON.stringify(data, null, 2);
-        const blob = new Blob([jsonContent], { type: "application/json" });
-        const link = document.createElement("a");
-        link.href = URL.createObjectURL(blob);
-        link.download = `activities-${new Date().toISOString().split("T")[0]
-          }.json`;
-        link.click();
+        return;
       }
+
+      const filename = `activities_${new Date().toISOString().split("T")[0]}`;
+      await ExportUtils.exportData(filteredTasks, ACTIVITY_EXPORT_FIELDS, selectedFields, exportFormat, filename);
+
+      await Swal.fire({
+        title: "Export Successful",
+        text: "Your document has been exported successfully.",
+        icon: "success",
+        timer: 1500,
+        showConfirmButton: false,
+      });
     } catch (error) {
       console.error("Export failed:", error);
       await Swal.fire({
@@ -774,6 +772,7 @@ export default function Activities() {
       });
     }
   };
+
 
   const getTaskTypeIcon = (taskType: string) => {
     switch (taskType) {
@@ -1342,6 +1341,14 @@ export default function Activities() {
           </div>
         </div>
       </div>
+      <FieldSelectionModal
+        isOpen={showExportModal}
+        onClose={() => setShowExportModal(false)}
+        onExport={handlePerformExport}
+        availableFields={ACTIVITY_EXPORT_FIELDS}
+        title="Export Activities"
+      />
     </div>
   );
 }
+

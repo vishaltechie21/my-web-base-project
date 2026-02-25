@@ -62,6 +62,7 @@ export class OrganizationLeadStatusService {
     { status: 'Dealer', category: 'qualification', icon: 'fa-handshake', color: 'bg-purple-100 text-purple-700 border-purple-200' },
     { status: 'Associate Disposition', category: 'qualification', icon: 'fa-user-tag', color: 'bg-primary-100 text-primary-dark border-primary-100' },
     { status: 'Pending Review', category: 'qualification', icon: 'fa-hourglass-half', color: 'bg-info-light text-info-dark border-info-light' },
+    { status: 'Location Issue', category: 'exclusion', icon: 'fa-map-marker-alt', color: 'bg-error-light text-error-dark border-error-light' },
 
     // Engagement statuses
     { status: 'Interested', category: 'engagement', icon: 'fa-thumbs-up', color: 'bg-success-light text-success-dark border-success-light' },
