@@ -319,6 +319,14 @@ export default function CallerDeskPage() {
                         query = query.ilike('caller_number', `%${filter.value}%`);
                     } else if (filter.id === 'called_number' && typeof filter.value === 'string' && filter.value) {
                         query = query.ilike('called_number', `%${filter.value}%`);
+                    } else if (filter.id === 'has_recording' && typeof filter.value === 'string' && filter.value) {
+                        const isYes = filter.value === 'Yes';
+                        const isInclude = filter.operator !== 'exclude';
+                        if ((isYes && isInclude) || (!isYes && !isInclude)) {
+                            query = query.not('recording_url', 'is', null);
+                        } else {
+                            query = query.is('recording_url', null);
+                        }
                     } else if (filter.id === 'date_range' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
                         if (typeof filter.value.from === 'string' && filter.value.from) {
                             query = query.gte('created_at', filter.value.from);
@@ -688,7 +696,7 @@ export default function CallerDeskPage() {
                     onMouseLeave={() => setIsFilterHovered(false)}
                 >
                     <ZohoStyleFilterPanel
-                        entityType={entityTypeForFilters as 'calls' | 'calls-all' | 'calls-missed' | 'calls-completed'}
+                        entityType={entityTypeForFilters as 'calls-caller-desk'}
                         userRole={user?.role || 'agent'}
                         userId={user?.id || ''}
                         organizationId={user?.organization_id || user?.id}
@@ -697,6 +705,7 @@ export default function CallerDeskPage() {
                         activeFilterCount={activeZohoFiltersCount}
                         isCollapsed={isFilterCollapsed && !isFilterHovered}
                         onClose={() => setShowZohoFilters(false)}
+                        hiddenFilterIds={['calling_platform']}
                     />
                 </div>
             )}
