@@ -78,6 +78,8 @@ import CallManagementPage from './pages/calls/CallManagement'
 import CallDetails from './pages/calls/CallDetails'
 import MissedCalls from './pages/calls/MissedCalls'
 import CompletedCalls from './pages/calls/CompletedCalls'
+import TataTelePage from './pages/calls/TataTele'
+import CallerDeskPage from './pages/calls/CallerDesk'
 import Activities from './pages/activities/Activities'
 import PrivacyPolicy from './pages/auth/PrivacyPolicy'
 import TermsOfService from './pages/auth/TermsOfService'
@@ -527,6 +529,20 @@ export default function App() {
                             <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
                               <FeatureGuard feature="calling">
                                 <CompletedCalls />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/organization/calls/tata-tele" element={
+                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
+                              <FeatureGuard feature="calling">
+                                <TataTelePage />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/organization/calls/caller-desk" element={
+                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
+                              <FeatureGuard feature="calling">
+                                <CallerDeskPage />
                               </FeatureGuard>
                             </RoleGuard>
                           } />

@@ -69,6 +69,8 @@ export default function CompletedCalls() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [callLogs, setCallLogs] = useState<CallLog[]>([]);
   const [loading, setLoading] = useState(true);
+  const [tableLoading, setTableLoading] = useState(false);
+  const initialLoadDone = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
 
@@ -241,7 +243,12 @@ export default function CompletedCalls() {
 
   const loadCompletedCalls = useCallback(async () => {
     try {
-      setLoading(true);
+      // Only show full-page loader on initial load, not on filter/tab changes
+      if (!initialLoadDone.current) {
+        setLoading(true);
+      } else {
+        setTableLoading(true);
+      }
       setError(null);
 
       // Build base query with filters - filter for completed/answered status
@@ -364,6 +371,8 @@ export default function CompletedCalls() {
       setError('Failed to load completed calls');
     } finally {
       setLoading(false);
+      setTableLoading(false);
+      initialLoadDone.current = true;
     }
   }, [user, filters, callLimit, currentPage, zohoFilters, activePlatformTab]);
 
@@ -829,7 +838,7 @@ export default function CompletedCalls() {
                         Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
                       </span>
                       <span className="text-primary font-medium text-sm">
-                        Showing {totalCallsCount} completed calls
+                        Showing {totalCallsCount} completed calls (30 Days)
                       </span>
                     </div>
                   </div>
@@ -969,12 +978,20 @@ export default function CompletedCalls() {
 
           <div className="grid grid-cols-1 gap-8">
             {/* Calls List */}
-            <div>
+            <div className="relative">
+              {tableLoading && (
+                <div className="absolute inset-0 bg-white/60 z-10 flex items-center justify-center rounded-lg">
+                  <div className="flex items-center gap-2 text-primary font-medium">
+                    <i className="fas fa-spinner fa-spin"></i>
+                    Loading calls...
+                  </div>
+                </div>
+              )}
               <div className="bg-background-secondary rounded-lg shadow-lg border">
                 <div className="px-6 py-4 border-b border-neutral-200">
                   <div className="flex justify-between items-center">
                     <div>
-                      <h2 className="text-lg font-semibold text-neutral-900">Completed Calls</h2>
+                      <h2 className="text-lg font-semibold text-neutral-900">Completed Calls (30 Days)</h2>
                       <p className="text-sm text-neutral-500 mt-1">
                         View {startIndex}-{endIndex} of total {totalCallsCount} calls
                       </p>
