@@ -1492,29 +1492,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             </div>
 
             <div
-              className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'completed-calls'
-                ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-                : 'hover:shadow-xl hover:border-primary-200'
-                }`}
-              onClick={() => {
-                setActiveCard('completed-calls');
-                setShowAvailableAgents(false);
-                // Filter list to show completed calls
-                handleFilterChange('callStatus', 'completed');
-              }}
-            >
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-check-circle text-xl text-success"></i>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">Completed Calls</p>
-                  <p className="text-2xl font-bold text-neutral-900">{stats.completedCalls}</p>
-                </div>
-              </div>
-            </div>
-
-            <div
               className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'other-calls'
                 ? 'border-primary ring-2 ring-primary-200 shadow-xl'
                 : 'hover:shadow-xl hover:border-primary-200'
@@ -1533,29 +1510,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                 <div>
                   <p className="text-sm font-medium text-neutral-600">Other Calls</p>
                   <p className="text-2xl font-bold text-neutral-900">{stats.otherCalls}</p>
-                </div>
-              </div>
-            </div>
-
-            <div
-              className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'missed-calls'
-                ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-                : 'hover:shadow-xl hover:border-primary-200'
-                }`}
-              onClick={() => {
-                setActiveCard('missed-calls');
-                setShowAvailableAgents(false);
-                // Filter list to show missed calls
-                handleFilterChange('callStatus', 'missed');
-              }}
-            >
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-error/10 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-phone-slash text-xl text-error"></i>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">Missed Calls</p>
-                  <p className="text-2xl font-bold text-neutral-900">{stats.missedCalls}</p>
                 </div>
               </div>
             </div>
