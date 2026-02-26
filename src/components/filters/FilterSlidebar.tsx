@@ -36,6 +36,8 @@ interface ZohoStyleFilterPanelProps {
   | 'calls-all'
   | 'calls-missed'
   | 'calls-completed'
+  | 'calls-tata-tele'
+  | 'calls-caller-desk'
   | 'activities'
   | 'activities-closed'
   | 'deals'
@@ -133,7 +135,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
       ? 'deals'
       : entityType === 'activities-closed'
         ? 'activities'
-        : entityType === 'calls-all' || entityType === 'calls-missed' || entityType === 'calls-completed'
+        : entityType === 'calls-all' || entityType === 'calls-missed' || entityType === 'calls-completed' || entityType === 'calls-tata-tele' || entityType === 'calls-caller-desk'
           ? 'calls'
           : entityType
   const isTeamsEntity = normalizedEntityType === 'teams'
