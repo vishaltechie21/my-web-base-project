@@ -202,7 +202,11 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCallsCount, setTotalCallsCount] = useState(0);
   const [showAvailableAgents, setShowAvailableAgents] = useState(false);
-  const [activePlatformTab, setActivePlatformTab] = useState<'all' | 'tata_tele' | 'callerdesk'>('all');
+  const [activePlatformTab, setActivePlatformTab] = useState<'all' | 'tata_tele' | 'callerdesk'>(() => {
+    const platformParam = searchParams.get('platform');
+    if (platformParam === 'tata_tele' || platformParam === 'callerdesk') return platformParam;
+    return 'all';
+  });
 
   // Zoho-style filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false);
@@ -237,7 +241,15 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     }
   }, [zohoFilters]);
 
-
+  // Sync activePlatformTab when URL platform param changes (e.g. sidebar navigation)
+  useEffect(() => {
+    const platformParam = searchParams.get('platform');
+    if (platformParam === 'tata_tele' || platformParam === 'callerdesk') {
+      setActivePlatformTab(platformParam);
+    } else if (!platformParam) {
+      setActivePlatformTab('all');
+    }
+  }, [searchParams]);
 
 
 
