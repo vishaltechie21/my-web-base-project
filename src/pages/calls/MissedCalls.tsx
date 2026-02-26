@@ -6,6 +6,7 @@ import { useAuth } from '../../components/layout/auth-context';
 import { formatCallTime } from '../../utils/timeFormat';
 import { buildPhoneVariants } from '../../utils/phoneUtils';
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../utils/pagination';
+import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
@@ -451,6 +452,18 @@ export default function MissedCalls() {
 
   // Count active Zoho filters
   const activeZohoFiltersCount = zohoFilters ? countActiveZohoFilters(zohoFilters) : 0;
+  const hasActiveFilters =
+    Boolean(filters.searchTerm && filters.searchTerm.trim()) ||
+    filters.callType !== 'all' ||
+    Boolean(filters.agentId) ||
+    Boolean(filters.leadId) ||
+    activeZohoFiltersCount > 0;
+
+  useFilterClearGuard({
+    active: hasActiveFilters,
+    onClear: handleClearAllFilters,
+    beforeUnload: false
+  });
 
   // Get detailed active filter information for display
   type FilterKind = 'search' | 'call_type' | 'agent' | 'lead' | 'zoho'

@@ -8,6 +8,7 @@ import GoogleAdsDateRangePicker from '../../components/google-ads/GoogleAdsDateR
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import type { ZohoFilterData } from '../../components/filters/FilterSlidebar';
 import { countActiveZohoFilters, matchesZohoFilters } from '../../utils/zohoFilters';
+import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt';
 
 type SortField = 'searchTerm' | 'campaignName' | 'adGroupName' | 'matchType' | 'impressions' | 'clicks' | 'costMicros' | 'conversions' | 'ctr';
 
@@ -57,6 +58,17 @@ export default function GoogleAdsSearchTerms() {
     setZohoFilters({ fieldFilters: [] });
     setActiveZohoFiltersCount(0);
   };
+  const handleClearAllFilters = () => {
+    setSearchTerm('');
+    handleClearZohoFilters();
+  };
+  const hasActiveFilters = Boolean(searchTerm.trim()) || activeZohoFiltersCount > 0;
+
+  useFilterClearGuard({
+    active: hasActiveFilters,
+    onClear: handleClearAllFilters,
+    beforeUnload: false
+  });
 
   const handleDateRangeChange = (range: { startDate: string; endDate: string }) => {
     setDateRange(range);

@@ -6,6 +6,7 @@ import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import Loader from '../../components/Loader'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData } from '../../components/filters/FilterSlidebar'
+import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt'
 
 interface ChannelPartnerUser {
   id: string
@@ -63,6 +64,7 @@ export default function ManageChannelPartners() {
   const [showZohoFilters, setShowZohoFilters] = useState(false)
   const [activeZohoFiltersCount, setActiveZohoFiltersCount] = useState(0)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData>({ fieldFilters: [] })
+  const hasActiveFilters = Boolean(searchTerm.trim()) || activeZohoFiltersCount > 0
 
   const fetchPartnerAgentCounts = useCallback(async (partnersList: ChannelPartnerUser[]) => {
     const partnerIds = partnersList.map((partner) => partner.id)
@@ -217,6 +219,17 @@ export default function ManageChannelPartners() {
     setZohoFilters({ fieldFilters: [] })
     setActiveZohoFiltersCount(0)
   }
+
+  const handleClearAllFilters = () => {
+    setSearchTerm('')
+    handleClearZohoFilters()
+  }
+
+  useFilterClearGuard({
+    active: hasActiveFilters,
+    onClear: handleClearAllFilters,
+    beforeUnload: false
+  })
 
   const checkFilterMatch = useCallback((partner: ChannelPartnerUser, filters: ZohoFilterData) => {
     if (!filters.fieldFilters || filters.fieldFilters.length === 0) return true

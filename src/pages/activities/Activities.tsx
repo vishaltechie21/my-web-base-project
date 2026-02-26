@@ -12,6 +12,7 @@ import { TaskService } from "../../services/taskService";
 import TaskDetailsModal from "../../components/TaskDetailsModal";
 import CreateTaskModal from "../../components/CreateTaskModal";
 import { useDebounce } from "../../hooks/useDebounce";
+import { useFilterClearGuard } from "../../hooks/useUnsavedChangesPrompt";
 import Swal from "sweetalert2";
 import ZohoStyleFilterPanel from "../../components/filters/FilterSlidebar";
 import type {
@@ -540,6 +541,10 @@ export default function Activities() {
         return f.value;
       }).length
       : 0;
+  const hasActiveFilters =
+    Boolean(debouncedSearchTerm && debouncedSearchTerm.trim()) ||
+    filter !== "all" ||
+    activeZohoFiltersCount > 0;
 
   // Get detailed active filter information for display
   type FilterKind = "search" | "task_type" | "zoho";
@@ -721,6 +726,12 @@ export default function Activities() {
   const handleClearAllFilters = () => {
     handleClearZohoFilters();
   };
+
+  useFilterClearGuard({
+    active: hasActiveFilters,
+    onClear: handleClearAllFilters,
+    beforeUnload: false,
+  });
 
   const handleExportFilteredResults = async (
     format: "csv" | "excel" | "json"
