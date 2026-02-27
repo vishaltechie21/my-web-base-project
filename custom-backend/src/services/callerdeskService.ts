@@ -1201,7 +1201,7 @@ export class CallerDeskService {
               .from('leads')
               .select('id, full_name, phone, mobile')
               .eq('organization_id', organizationId)
-              .or(`phone.ilike.%${cleanCustomerPhone},mobile.ilike.%${cleanCustomerPhone}`)
+              .or(`mobile.eq.${cleanCustomerPhone},phone.eq.${cleanCustomerPhone},phone.ilike.%${cleanCustomerPhone},mobile.ilike.%${cleanCustomerPhone}`)
               .limit(1);
 
             if (leads && leads.length > 0) {
@@ -1221,11 +1221,12 @@ export class CallerDeskService {
 
                 const subSource = callStatus ? (callStatus.charAt(0).toUpperCase() + callStatus.slice(1)) : 'CallerDesk';
 
-                const newLeadId = `cd_inbound_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
+                // Use a deterministic ID for inbound leads based on phone and org to prevent race-condition duplicates
+                const newLeadId = `cd_${organizationId}_${cleanCustomerPhone}`;
 
                 const { data: newLead, error: leadError } = await supabase
                   .from('leads')
-                  .insert({
+                  .upsert({
                     id: newLeadId,
                     organization_id: organizationId,
                     phone: customerPhone,
@@ -1238,7 +1239,7 @@ export class CallerDeskService {
                     status: 'Contacted', // They called us, so it's a contact
                     description: `Inbound ${callStatus} call via CallerDesk / ${subSource}`,
                     assigned_to: agentId || null
-                  })
+                  }, { onConflict: 'id' })
                   .select('id, full_name')
                   .single();
 
@@ -1273,15 +1274,26 @@ export class CallerDeskService {
       }
 
       // --- CRITICAL FIX: Ensure Inbound Lead Assignment ---
-      if (callType === 'inbound' && leadId) {
-        if (agentId) {
-          console.log(`✅ [CallerDeskService] Enforcing lead ${leadId} assignment to answering agent ${agentId}`);
+      if (callType === 'inbound' && leadId && agentId) {
+        // Fetch current assignment to avoid unnecessary updates/overwrites
+        const { data: currentLead } = await supabase
+          .from('leads')
+          .select('assigned_to')
+          .eq('id', leadId)
+          .single();
+
+        const isAnswered = ['answered', 'completed'].includes(callStatus);
+
+        if (!currentLead?.assigned_to || isAnswered) {
+          console.log(`✅ [CallerDeskService] Assigning lead ${leadId} to agent ${agentId} (Status: ${callStatus}, Previous: ${currentLead?.assigned_to || 'None'})`);
           await supabase.from('leads').update({ assigned_to: agentId }).eq('id', leadId);
         } else {
-          // Rule-based assignment if no agent was matched
-          console.log(`🔄 [CallerDeskService] Lead ${leadId} created but no agent matched. Triggering assignment rule.`);
-          await this.runInboundAssignmentRule(organizationId, leadId);
+          console.log(`ℹ️ [CallerDeskService] Lead ${leadId} already assigned to ${currentLead.assigned_to}, skipping update during ${callStatus}`);
         }
+      } else if (callType === 'inbound' && leadId && !agentId) {
+        // Rule-based assignment if no agent was matched
+        console.log(`🔄 [CallerDeskService] Lead ${leadId} created/found but no agent matched. Triggering assignment rule.`);
+        await this.runInboundAssignmentRule(organizationId, leadId);
       }
 
 
@@ -1375,14 +1387,22 @@ export class CallerDeskService {
           }
         }
       } else {
-        // Create new call log
+        // Create new call log with upsert based on smartflo_call_id if possible
         const { error: insertError } = await supabase
           .from('call_logs')
-          .insert(callLogData);
+          .upsert(callLogData, { onConflict: 'smartflo_call_id' });
 
         if (insertError) {
-          console.error('❌ [CallerDeskService] Error creating call log:', insertError);
-          throw insertError;
+          // If upsert fails (maybe smartflo_call_id isn't unique yet in DB schema), fallback to insert
+          console.warn('⚠️ [CallerDeskService] Call log upsert failed, falling back to insert:', insertError.message);
+          const { error: fallbackError } = await supabase
+            .from('call_logs')
+            .insert(callLogData);
+
+          if (fallbackError) {
+            console.error('❌ [CallerDeskService] Error creating call log:', fallbackError);
+            throw fallbackError;
+          }
         }
 
         // If this is an outbound call and we have an agent, mark them as busy
@@ -1499,6 +1519,14 @@ export class CallerDeskService {
       const availableAgents = await this.getAvailableAgents(organizationId);
       if (availableAgents && availableAgents.length > 0) {
         const agentId = availableAgents[0]!.agent_id;
+
+        // Double check lead is still unassigned to prevent race conditions
+        const { data: leadStore } = await supabase.from('leads').select('assigned_to').eq('id', leadId).single();
+        if (leadStore?.assigned_to) {
+          console.log(`ℹ️ [CallerDeskService] Lead ${leadId} already assigned to ${leadStore.assigned_to}, skipping rule assignment`);
+          return leadStore.assigned_to;
+        }
+
         const { error: updateError } = await supabase.from('leads').update({ assigned_to: agentId }).eq('id', leadId);
 
         if (updateError) {

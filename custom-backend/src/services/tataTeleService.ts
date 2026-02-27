@@ -1000,10 +1000,10 @@ export class TataTeleService {
                   console.log(`✅ [Inbound Call] Using existing lead: ${leadId}`);
                 }
               } else {
-                // Generate unique lead ID
-                const newLeadId = `tt_inbound_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
+                // Use a deterministic ID for inbound leads based on phone and org to prevent race-condition duplicates
+                const newLeadId = `tt_${organizationId}_${cleanedPhone}`;
 
-                // Create new lead with available data
+                // Create new lead with available data using upsert to prevent duplicates
                 const newLeadData = {
                   id: newLeadId,
                   full_name: 'Unknown Tata',
@@ -1026,7 +1026,7 @@ export class TataTeleService {
 
                 const { data: createdLead, error: createError } = await supabase
                   .from('leads')
-                  .insert(newLeadData)
+                  .upsert(newLeadData, { onConflict: 'id' })
                   .select()
                   .single();
 
@@ -1157,56 +1157,68 @@ export class TataTeleService {
           }
         }
       } else {
-        // Create new call log
+        // Create new call log with upsert based on smartflo_call_id if possible
         const { data: newCall, error: insertError } = await supabase
           .from('call_logs')
-          .insert(callLogData)
+          .upsert(callLogData, { onConflict: 'smartflo_call_id' })
           .select()
-          .single();
+          .maybeSingle();
 
         if (insertError) {
-          console.error('Error creating call log:', insertError);
-        } else {
-          console.log('✅ Created new call log:', newCall.id);
+          // If upsert fails (maybe smartflo_call_id isn't unique yet in DB schema), fallback to insert
+          console.warn('⚠️ [TataTeleService] Call log upsert failed, falling back to insert:', insertError.message);
+          const { data: fallbackCall, error: fallbackError } = await supabase
+            .from('call_logs')
+            .insert(callLogData)
+            .select()
+            .maybeSingle();
 
-          if (callType === 'inbound' && leadId) {
-            const directionLabel = 'Inbound';
-            const callDescriptionParts: string[] = [];
-            if (callStatus) {
-              callDescriptionParts.push(`Status: ${callStatus}`);
-            }
-            if (payload.caller_id_number) {
-              callDescriptionParts.push(`Caller: ${payload.caller_id_number}`);
-            }
-            if (payload.call_to_number) {
-              callDescriptionParts.push(`Destination: ${payload.call_to_number}`);
-            }
-
-            timelineEvents.push({
-              lead_id: leadId,
-              event_type: 'call',
-              event_subtype: 'inbound_call',
-              title: `${directionLabel} Call via Tata Tele`,
-              description: callDescriptionParts.join(' • ') || `${directionLabel} call logged via Tata Tele`,
-              metadata: {
-                created_via: 'tata_tele_call',
-                call_id: callIdentifier,
-                call_status: callStatus,
-                call_duration: callDuration,
-                recording_url: payload.recording_url || null,
-                caller_number: payload.caller_id_number || null,
-                called_number: payload.call_to_number || null,
-                agent_number: payload.answered_agent_number || null,
-                agent_name: payload.answered_agent_name || null
-              },
-              priority: 'normal',
-              is_private: false,
-              event_date: normalizeTataTimestampToIso(payload.start_stamp) || new Date().toISOString(),
-              agent_id: resolvedAgentId,
-              organization_id: organizationId,
-              duration: callDuration || null
-            });
+          if (fallbackError) {
+            console.error('❌ [TataTeleService] Error creating call log:', fallbackError);
+          } else if (fallbackCall) {
+            console.log('✅ Created new call log (fallback):', fallbackCall.id);
           }
+        } else if (newCall) {
+          console.log('✅ Created/Updated call log:', newCall.id);
+        }
+
+        if (callType === 'inbound' && leadId) {
+          const directionLabel = 'Inbound';
+          const callDescriptionParts: string[] = [];
+          if (callStatus) {
+            callDescriptionParts.push(`Status: ${callStatus}`);
+          }
+          if (payload.caller_id_number) {
+            callDescriptionParts.push(`Caller: ${payload.caller_id_number}`);
+          }
+          if (payload.call_to_number) {
+            callDescriptionParts.push(`Destination: ${payload.call_to_number}`);
+          }
+
+          timelineEvents.push({
+            lead_id: leadId,
+            event_type: 'call',
+            event_subtype: 'inbound_call',
+            title: `${directionLabel} Call via Tata Tele`,
+            description: callDescriptionParts.join(' • ') || `${directionLabel} call logged via Tata Tele`,
+            metadata: {
+              created_via: 'tata_tele_call',
+              call_id: callIdentifier,
+              call_status: callStatus,
+              call_duration: callDuration,
+              recording_url: payload.recording_url || null,
+              caller_number: payload.caller_id_number || null,
+              called_number: payload.call_to_number || null,
+              agent_number: payload.answered_agent_number || null,
+              agent_name: payload.answered_agent_name || null
+            },
+            priority: 'normal',
+            is_private: false,
+            event_date: normalizeTataTimestampToIso(payload.start_stamp) || new Date().toISOString(),
+            agent_id: resolvedAgentId,
+            organization_id: organizationId,
+            duration: callDuration || null
+          });
         }
       }
 
@@ -1685,6 +1697,14 @@ export class TataTeleService {
       const availableAgents = await this.getAvailableAgents(organizationId);
       if (availableAgents && availableAgents.length > 0) {
         const agentId = availableAgents[0]!.agent_id;
+
+        // Double check lead is still unassigned to prevent race conditions
+        const { data: leadStore } = await supabase.from('leads').select('assigned_to').eq('id', leadId).single();
+        if (leadStore?.assigned_to) {
+          console.log(`ℹ️ [TataTeleService] Lead ${leadId} already assigned to ${leadStore.assigned_to}, skipping rule assignment`);
+          return leadStore.assigned_to;
+        }
+
         const { error: updateError } = await supabase.from('leads').update({ assigned_to: agentId }).eq('id', leadId);
 
         if (updateError) {
