@@ -2012,9 +2012,118 @@ export class ProjectService {
   /**
    * Delete a plot
    */
-  static async deletePlot(_plotId: string, _user: CrmUserProfile): Promise<void> {
-    // Unit deletion is disabled
-    throw new Error('Unit deletion is disabled')
+  static async deletePlot(plotId: string, user: CrmUserProfile): Promise<void> {
+    try {
+      const isAdministrator = user.role === 'administrator'
+      const organizationId = !isAdministrator ? this.getOrganizationId(user) : null
+
+      if (!isAdministrator && !organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      const { data: plot } = await supabase
+        .from('plots')
+        .select('project_id, block_id, status')
+        .eq('id', plotId)
+        .single()
+
+      if (!plot) {
+        throw new Error('Plot not found')
+      }
+
+      let projectCheckQuery = supabase
+        .from('projects')
+        .select('id')
+        .eq('id', plot.project_id)
+
+      if (!isAdministrator) {
+        projectCheckQuery = projectCheckQuery.eq('organization_id', organizationId)
+      }
+
+      const { data: project } = await projectCheckQuery.single()
+
+      if (!project) {
+        throw new Error('Access denied')
+      }
+
+      const { error } = await supabase
+        .from('plots')
+        .delete()
+        .eq('id', plotId)
+
+      if (error) {
+        throw new Error(`Failed to delete plot: ${error.message}`)
+      }
+
+      await this.reorderGrids(plot.project_id, plot.block_id)
+    } catch (error) {
+      console.error('Error in deletePlot:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Re-order grid positions for plots after deletion
+   */
+  static async reorderGrids(projectId: string, blockId: string | null): Promise<void> {
+    // 1. Decrement project.number_of_plots
+    const { data: project } = await supabase.from('projects').select('number_of_plots').eq('id', projectId).single()
+    if (project) {
+      await supabase.from('projects').update({
+        number_of_plots: Math.max(0, project.number_of_plots - 1)
+      }).eq('id', projectId)
+    }
+
+    let cols = 10
+    if (blockId) {
+      // 2. Decrement block.number_of_plots
+      const { data: block } = await supabase.from('blocks').select('number_of_plots').eq('id', blockId).single()
+      if (block) {
+        const newCount = Math.max(0, block.number_of_plots - 1)
+        const rows = Math.ceil(Math.sqrt(newCount)) || 0
+        cols = rows > 0 ? Math.ceil(newCount / rows) : 1
+        await supabase.from('blocks').update({
+          number_of_plots: newCount,
+          grid_rows: rows,
+          grid_cols: cols
+        }).eq('id', blockId)
+      }
+    } else {
+      const newCount = Math.max(0, (project?.number_of_plots || 1) - 1)
+      const rows = Math.ceil(Math.sqrt(newCount)) || 0
+      cols = rows > 0 ? Math.ceil(newCount / rows) : 1
+    }
+
+    // 3. Reorder remaining plots
+    let query = supabase.from('plots').select('id, grid_row, grid_col').eq('project_id', projectId)
+    if (blockId) {
+      query = query.eq('block_id', blockId)
+    } else {
+      query = query.is('block_id', null)
+    }
+
+    const { data: plots } = await query
+    if (!plots || plots.length === 0) return
+
+    plots.sort((a, b) => {
+      if (a.grid_row === b.grid_row) {
+        return a.grid_col - b.grid_col
+      }
+      return a.grid_row - b.grid_row
+    })
+
+    for (let i = 0; i < plots.length; i++) {
+      const plot = plots[i]
+      const newRow = Math.floor(i / cols)
+      const newCol = i % cols
+
+      if (plot.grid_row !== newRow || plot.grid_col !== newCol) {
+        await supabase.from('plots').update({
+          grid_row: newRow,
+          grid_col: newCol
+        }).eq('id', plot.id)
+      }
+    }
   }
 
   /**
