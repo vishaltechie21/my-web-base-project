@@ -615,31 +615,6 @@ export class TataTeleService {
       // Schedule fallback auto-clear in 10 minutes in case no webhook arrives
       this.scheduleAutoClear(callId, request.agentId);
 
-      // Create call log entry
-      console.log('📝 [TataTeleService] Creating call log entry');
-      const { data: callLog, error: callLogError } = await supabase
-        .from('call_logs')
-        .insert({
-          organization_id: organization.id,
-          lead_id: request.leadId || null,
-          agent_id: request.agentId,
-          smartflo_call_id: callId,
-          call_type: 'outbound',
-          caller_number: config.smartflo_phone_number,
-          called_number: request.phoneNumber,
-          call_status: 'initiated',
-          call_start_time: new Date().toISOString(),
-          call_duration: 0
-        })
-        .select()
-        .single();
-
-      if (callLogError) {
-        console.error('❌ [TataTeleService] Failed to create call log:', callLogError);
-      } else {
-        console.log('✅ [TataTeleService] Created call log:', callLog);
-      }
-
       console.log('🎉 [TataTeleService] Call initiated successfully!');
       return {
         success: true,

@@ -1050,6 +1050,34 @@ export class CallerDeskService {
         throw findError;
       }
 
+      let matchedExistingCall = existingCall;
+      if (!matchedExistingCall && callType === 'outbound') {
+        const baseTime = startTimeVal ? new Date(String(startTimeVal)) : new Date();
+        const windowStart = new Date(baseTime.getTime() - 5 * 60 * 1000).toISOString();
+        const clean = (v: string | null) => (v ? v.replace(/\D/g, '').slice(-10) : '');
+        const agentNumClean = clean(dialWhomNum || agentPhoneToMatch);
+        const customerNumClean = clean(customerPhone);
+        const { data: recentCalls } = await supabase
+          .from('call_logs')
+          .select('id, smartflo_call_id, caller_number, called_number, call_start_time, call_status')
+          .eq('organization_id', organizationId)
+          .eq('calling_platform', 'callerdesk')
+          .eq('call_type', 'outbound')
+          .gte('call_start_time', windowStart)
+          .order('call_start_time', { ascending: false })
+          .limit(15);
+        if (recentCalls && recentCalls.length > 0) {
+          const found = recentCalls.find(rc => {
+            const rcCaller = clean(rc.caller_number as string | null);
+            const rcCalled = clean(rc.called_number as string | null);
+            return rc.call_status === 'initiated' && rcCaller && rcCalled && rcCaller === agentNumClean && rcCalled === customerNumClean;
+          });
+          if (found) {
+            matchedExistingCall = { id: found.id, smartflo_call_id: found.smartflo_call_id } as unknown as typeof existingCall;
+          }
+        }
+      }
+
       // Parse duration safely
       const callDuration = typeof durationVal === 'number' ? durationVal :
         (typeof durationVal === 'string' ? parseInt(durationVal, 10) : 0) || 0;
@@ -1303,9 +1331,9 @@ export class CallerDeskService {
         webhook_metadata: payload
       };
 
-      if (existingCall) {
+      if (matchedExistingCall) {
         // Update existing call log
-        console.log(`🔄 [CallerDeskService] Updating existing call log: ${existingCall.id}`);
+        console.log(`🔄 [CallerDeskService] Updating existing call log: ${matchedExistingCall.id}`);
 
         // The socket emission logic was moved up to ensure it triggers for both new and existing calls,
         // and to minimize delay for real-time popups.
@@ -1316,14 +1344,18 @@ export class CallerDeskService {
         // The `if (!this.io)` and `else if (!hadConversation)` checks are also removed
         // as they are part of the moved emission logic.
 
-        if (existingCall.agent_id && !agentId) {
+        if (matchedExistingCall.agent_id && !agentId) {
           delete (callLogData as Record<string, unknown>).agent_id; // Don't nullify existing agent_id
+        }
+
+        if (!matchedExistingCall.smartflo_call_id && callId) {
+          (callLogData as Record<string, unknown>).smartflo_call_id = callId;
         }
 
         const { error: updateError } = await supabase
           .from('call_logs')
           .update(callLogData)
-          .eq('id', existingCall.id);
+          .eq('id', matchedExistingCall.id);
 
         if (updateError) {
           console.error('❌ [CallerDeskService] Error updating call log:', updateError);
@@ -1334,7 +1366,7 @@ export class CallerDeskService {
         if (callStatus === 'completed' || callStatus === 'failed' || callStatus === 'busy' ||
           callStatus === 'no_answer' || callStatus === 'missed') {
 
-          const targetAgentId = agentId || existingCall.agent_id;
+          const targetAgentId = agentId || matchedExistingCall.agent_id;
           if (targetAgentId) {
             await supabase
               .from('users')
