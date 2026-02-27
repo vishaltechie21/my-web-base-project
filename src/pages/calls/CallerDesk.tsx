@@ -323,9 +323,11 @@ export default function CallerDeskPage() {
                         const isYes = filter.value === 'Yes';
                         const isInclude = filter.operator !== 'exclude';
                         if ((isYes && isInclude) || (!isYes && !isInclude)) {
-                            query = query.not('recording_url', 'is', null);
+                            query = query
+                                .not('recording_url', 'is', null)
+                                .neq('recording_url', '');
                         } else {
-                            query = query.is('recording_url', null);
+                            query = query.or('recording_url.is.null,recording_url.eq.""');
                         }
                     } else if (filter.id === 'date_range' && filter.value && typeof filter.value === 'object' && 'from' in filter.value && 'to' in filter.value) {
                         if (typeof filter.value.from === 'string' && filter.value.from) {

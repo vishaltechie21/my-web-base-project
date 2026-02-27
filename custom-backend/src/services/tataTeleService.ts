@@ -1290,62 +1290,57 @@ export class TataTeleService {
           console.log(`✅ [Inbound Assignment] Updated call log with agent_id: ${agentId}`);
         }
 
-        // Auto-assign lead to the agent who answered the inbound call
-        // CRITICAL: Only assign if agent is marked as available for calls
+        // Auto-assign lead to the resolved agent (answered/missed/fallback)
         if (leadId && agentId) {
-          if (!isResolvedAgentAvailable) {
-            console.log(`🚫 [Inbound Assignment] Skipping lead assignment for agent ${agentId} because is_available_for_calls is FALSE.`);
+          console.log(` [Inbound Assignment] Attempting to assign lead ${leadId} to agent ${agentId}...`);
+
+          // First check if lead is already assigned
+          const { data: currentLead, error: leadCheckError } = await supabase
+            .from('leads')
+            .select('assigned_to')
+            .eq('id', leadId)
+            .single();
+
+          if (leadCheckError) {
+            console.error('❌ [Inbound Assignment] Error checking lead:', leadCheckError);
           } else {
-            console.log(`🔍 [Inbound Assignment] Attempting to assign lead ${leadId} to agent ${agentId}...`);
+            console.log(`🔍 [Inbound Assignment] Current lead assigned_to: ${currentLead?.assigned_to}`);
 
-            // First check if lead is already assigned
-            const { data: currentLead, error: leadCheckError } = await supabase
-              .from('leads')
-              .select('assigned_to')
-              .eq('id', leadId)
-              .single();
+            if (!currentLead?.assigned_to) {
+              const { error: assignError, data: updatedLead } = await supabase
+                .from('leads')
+                .update({ assigned_to: agentId })
+                .eq('id', leadId)
+                .select('assigned_to')
+                .single();
 
-            if (leadCheckError) {
-              console.error('❌ [Inbound Assignment] Error checking lead:', leadCheckError);
-            } else {
-              console.log(`🔍 [Inbound Assignment] Current lead assigned_to: ${currentLead?.assigned_to}`);
-
-              if (!currentLead?.assigned_to) {
-                const { error: assignError, data: updatedLead } = await supabase
-                  .from('leads')
-                  .update({ assigned_to: agentId })
-                  .eq('id', leadId)
-                  .select('assigned_to')
-                  .single();
-
-                if (assignError) {
-                  console.error('❌ [Inbound Assignment] Error assigning lead to agent:', assignError);
-                } else {
-                  console.log(`✅ [Inbound Assignment] Lead ${leadId} assigned to agent ${agentId} (${payload.answered_agent_name || payload.answered_agent_number}). Updated assigned_to: ${updatedLead?.assigned_to}`);
-
-                  // Create timeline event for assignment
-                  timelineEvents.push({
-                    lead_id: leadId,
-                    event_type: 'assignment',
-                    event_subtype: 'lead_assigned',
-                    title: 'Lead Assigned via Inbound Call',
-                    description: `Lead was automatically assigned to ${payload.answered_agent_name || 'agent'} who answered the inbound call.`,
-                    metadata: {
-                      assigned_via: 'tata_tele_inbound_call',
-                      call_id: callIdentifier,
-                      agent_name: payload.answered_agent_name,
-                      agent_number: payload.answered_agent_number
-                    },
-                    priority: 'normal',
-                    is_private: false,
-                    event_date: new Date().toISOString(),
-                    agent_id: agentId,
-                    organization_id: organizationId
-                  });
-                }
+              if (assignError) {
+                console.error('❌ [Inbound Assignment] Error assigning lead to agent:', assignError);
               } else {
-                console.log(`ℹ️ [Inbound Assignment] Lead ${leadId} is already assigned to ${currentLead.assigned_to}, skipping assignment`);
+                console.log(`✅ [Inbound Assignment] Lead ${leadId} assigned to agent ${agentId} (${payload.answered_agent_name || payload.answered_agent_number}). Updated assigned_to: ${updatedLead?.assigned_to}`);
+
+                // Create timeline event for assignment
+                timelineEvents.push({
+                  lead_id: leadId,
+                  event_type: 'assignment',
+                  event_subtype: 'lead_assigned',
+                  title: 'Lead Assigned via Inbound Call',
+                  description: `Lead was automatically assigned to ${payload.answered_agent_name || 'agent'} who answered the inbound call.`,
+                  metadata: {
+                    assigned_via: 'tata_tele_inbound_call',
+                    call_id: callIdentifier,
+                    agent_name: payload.answered_agent_name,
+                    agent_number: payload.answered_agent_number
+                  },
+                  priority: 'normal',
+                  is_private: false,
+                  event_date: new Date().toISOString(),
+                  agent_id: agentId,
+                  organization_id: organizationId
+                });
               }
+            } else {
+              console.log(`ℹ️ [Inbound Assignment] Lead ${leadId} is already assigned to ${currentLead.assigned_to}, skipping assignment`);
             }
           }
         } else {
@@ -1556,7 +1551,7 @@ export class TataTeleService {
       // Fetch all agents in the organization
       const { data: agents, error } = await supabase
         .from('users')
-        .select('id, name, phone, extension, tata_extension, is_available_for_calls')
+        .select('id, name, phone, tata_extension, is_available_for_calls')
         .eq('organization_id', organizationId)
         .eq('role', 'agent');
 
@@ -1581,14 +1576,7 @@ export class TataTeleService {
           continue;
         }
 
-        // 2. Match by General Extension (Fallback)
-        if (agent.extension && agent.extension === rawInput) {
-          console.log(`✅ [findAgentIdByPhone] Matched via extension: ${agent.name}`);
-          matchingAgents.push(agent as unknown as CrmUserProfile);
-          continue;
-        }
-
-        // 3. Match by Phone Number (Last 10 digits)
+        // 2. Match by Phone Number (Last 10 digits)
         if (cleanedAgentNumber && cleanedAgentNumber.length >= 10) {
           const agentPhone = LeadValidator.cleanPhone(agent.phone as string);
           if (agentPhone && agentPhone === cleanedAgentNumber) {

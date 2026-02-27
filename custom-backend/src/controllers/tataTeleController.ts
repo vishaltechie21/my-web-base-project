@@ -36,9 +36,9 @@ export class TataTeleController {
       const { data: organization, error: orgError } = await supabase
         .from('users')
         .select('id, name, role')
-        .eq('organization_token', organizationToken)
+        .or(`organization_token.eq.${organizationToken},callerdesk_token.eq.${organizationToken}`)
         .eq('role', 'organization')
-        .single();
+        .maybeSingle();
 
       if (orgError || !organization) {
         console.error("❌ Organization not found for token:", organizationToken);

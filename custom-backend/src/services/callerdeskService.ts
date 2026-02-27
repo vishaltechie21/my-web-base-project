@@ -470,20 +470,11 @@ export class CallerDeskService {
       // Get agent details from users table
       console.log(`🔍 [CallerDeskService] Fetching agent details for agentId: ${request.agentId}`);
       let agentExtension: string | null = null;
-      let agentDataQuery = await supabase
+      const agentDataQuery = await supabase
         .from('users')
-        .select('id, name, phone, is_available_for_calls, current_call_id, extension')
+        .select('id, name, phone, is_available_for_calls, current_call_id, callerdesk_extension')
         .eq('id', request.agentId)
         .single();
-
-      if (agentDataQuery.error && agentDataQuery.error.code === '42703') {
-        console.warn('⚠️ [CallerDeskService] Extension column not found on users table, retrying without it');
-        agentDataQuery = await supabase
-          .from('users')
-          .select('id, name, phone, is_available_for_calls, current_call_id')
-          .eq('id', request.agentId)
-          .single();
-      }
 
       if (agentDataQuery.error || !agentDataQuery.data) {
         console.error('❌ [CallerDeskService] Agent not found:', agentDataQuery.error);
@@ -501,9 +492,9 @@ export class CallerDeskService {
         phone: string | null;
         is_available_for_calls: boolean;
         current_call_id: string | null;
-        extension?: string | null;
+        callerdesk_extension?: string | null;
       };
-      agentExtension = agentData.extension ?? null;
+      agentExtension = agentData.callerdesk_extension ?? null;
 
       console.log(`✅ [CallerDeskService] Agent found:`, {
         id: agentData.id,
@@ -617,7 +608,7 @@ export class CallerDeskService {
       }
 
       if (!extensionValue) {
-        extensionValue = agentData.extension ? String(agentData.extension).trim() : '';
+        extensionValue = agentData.callerdesk_extension ? String(agentData.callerdesk_extension).trim() : '';
       }
 
       const fromValue = extensionValue || normalizedFromDigits;
@@ -672,7 +663,7 @@ export class CallerDeskService {
         fromValue,
         normalizedFromDigits,
         originalPhone: agentData.phone,
-        extension: extensionValue || agentData.extension || null,
+        extension: extensionValue || agentData.callerdesk_extension || null,
         workingStatus: workingStatus
       });
 
@@ -680,8 +671,8 @@ export class CallerDeskService {
       let memberId = request.memberId;
 
       // Auto-detect memberId from extension if not provided
-      if (!memberId && agentData.extension) {
-        const potentialMemberId = String(agentData.extension).trim();
+      if (!memberId && agentData.callerdesk_extension) {
+        const potentialMemberId = String(agentData.callerdesk_extension).trim();
         // Assume member IDs are typically 4-6 digits, unlike phone numbers
         if (/^\d{4,7}$/.test(potentialMemberId)) {
           console.log(`ℹ️ [CallerDeskService] Using agent extension as member_id: ${potentialMemberId}`);
@@ -1095,12 +1086,14 @@ export class CallerDeskService {
       if (!agentId && agentPhoneToMatch) {
         console.log(`🔍 [CallerDeskService] Attempting to resolve matching agent for phone/extension/group: ${agentPhoneToMatch}`);
 
-        // Fetch users in org. 
-        // We select both general extension and callerdesk_extension
-        const { data: agents, error: usersError } = await supabase
+        // Fetch users in org
+        const agentDataQuery = await supabase
           .from('users')
-          .select('id, name, phone, extension, callerdesk_extension, is_available_for_calls')
+          .select('id, name, phone, callerdesk_extension, tata_extension, is_available_for_calls')
           .eq('organization_id', organizationId);
+
+        const agents = agentDataQuery.data;
+        const usersError = agentDataQuery.error;
 
         const agentsList = (agents || []) as unknown as CrmUserProfile[];
 
@@ -1117,10 +1110,7 @@ export class CallerDeskService {
             // 1. Match by CallerDesk Specific Extension (High Priority)
             if (a.callerdesk_extension && a.callerdesk_extension === agentPhoneToMatch) return true;
 
-            // 2. Match by General Extension (Medium Priority Fallback)
-            if (a.extension && a.extension === agentPhoneToMatch) return true;
-
-            // 3. Match by Phone Number (Low Priority)
+            // 2. Match by Phone Number (Low Priority)
             if (last10.length >= 10) {
               const p = (a.phone || '').replace(/\D/g, '').slice(-10);
               return p === last10;
