@@ -310,6 +310,11 @@ app.use('/', callerdeskRoutes);
 app.use('/', payrollRoutes);
 app.use('/', biometricRoutes);
 
+// WhatsApp Integration Webhook (Tokenized)
+// This matches the format: /api/integrations/whatsapp/webhook/:token
+app.get('/api/integrations/whatsapp/webhook/:token', WhatsAppWebhook.verifyWebhook);
+app.post('/api/integrations/whatsapp/webhook/:token', WhatsAppWebhook.handleWebhook);
+
 // Meta Configuration Routes
 app.post('/api/meta/set-organization', async (req, res) => {
   try {

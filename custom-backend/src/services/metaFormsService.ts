@@ -1,6 +1,5 @@
 import { supabase } from '../config/database.js';
 import type { MetaForm, MetaFormInsert, MetaFormUpdate, MetaFormWithConfig } from '../types/metaForms.js';
-import type { Lead } from '../types/database.js';
 import pino from 'pino';
 import { setTimeout } from 'timers/promises';
 import { AssignmentService } from './assignmentService.js';
@@ -964,6 +963,145 @@ export class MetaFormsService {
   }
 
   /**
+   * Sync leads for ALL forms of an organization (even those without assignment rules)
+   * This is useful for initial data capture after OAuth login.
+   */
+  static async syncAllOrganizationLeads(organizationId: string): Promise<{
+    formsProcessed: number;
+    totalNewLeads: number;
+    totalExistingLeads: number;
+    errors: string[];
+  }> {
+    try {
+      logger.info({ organizationId }, '🔄 Starting full sync for all organization forms');
+
+      // 1. Get all forms for this organization
+      const { data: forms, error: formsError } = await supabase
+        .from('meta_forms')
+        .select('*, meta_webhook_config(*)')
+        .eq('organization_id', organizationId);
+
+      if (formsError) {
+        logger.error({ organizationId, error: formsError }, 'Error fetching forms for sync');
+        throw formsError;
+      }
+
+      if (!forms || forms.length === 0) {
+        logger.info({ organizationId }, 'No forms found for sync');
+        return { formsProcessed: 0, totalNewLeads: 0, totalExistingLeads: 0, errors: [] };
+      }
+
+      logger.info({ organizationId, count: forms.length }, `Found ${forms.length} forms to sync`);
+
+      let totalNewLeads = 0;
+      let totalExistingLeads = 0;
+      const errors: string[] = [];
+
+      // Import Webhook logic dynamically to avoid circular dependencies
+      const { FacebookLeadAdsWebhook } = await import('../webhook/facebookLeadAdsWebhook.js');
+
+      // 2. Process each form
+      for (const form of forms) {
+        try {
+          const config = form.meta_webhook_config;
+          if (!config || !config.page_token) {
+            logger.warn({ formId: form.form_id }, 'Missing config or page token for form');
+            continue;
+          }
+
+          // Calculate UTC timestamp for 24 hours ago
+          const since = Math.floor((Date.now() - 24 * 60 * 60 * 1000) / 1000);
+
+          logger.info({ formId: form.form_id, since }, `Syncing leads for form: ${form.form_name}`);
+
+          const response = await fetch(
+            `https://graph.facebook.com/${API_VERSION}/${form.form_id}/leads?fields=created_time,id,ad_id,form_id,field_data,platform&since=${since}&access_token=${config.page_token}`
+          );
+
+          const data = await response.json() as MetaLeadsResponse & { error?: { message: string } };
+
+          if (data.error) {
+            const msg = `Meta API Error for form ${form.form_name}: ${data.error.message}`;
+            logger.error({ formId: form.form_id, error: data.error }, msg);
+            errors.push(msg);
+            continue;
+          }
+
+          const leads = data.data || [];
+          for (const lead of leads) {
+            try {
+              const transformedLead = await FacebookLeadAdsWebhook.transformFacebookLeadToCRMFormat(
+                lead as unknown as MetaLead,
+                organizationId,
+                config,
+                form.form_id
+              );
+
+              // Check for duplicate by ad_lead_id
+              const { data: existingLead } = await supabase
+                .from('leads')
+                .select('id')
+                .eq('ad_lead_id', lead.id)
+                .maybeSingle();
+
+              if (existingLead) {
+                totalExistingLeads++;
+                continue;
+              }
+
+              // Check email/phone duplicates
+              const duplicateCheck = await DuplicateLeadService.shouldCreateLead({
+                email: (transformedLead['email'] as string) || null,
+                phone: (transformedLead['phone'] as string) || null,
+                mobile: (transformedLead['mobile'] as string) || null,
+                organization_id: organizationId
+              }, 'reject');
+
+              if (!duplicateCheck.shouldCreate) {
+                totalExistingLeads++;
+                continue;
+              }
+
+              // Assign if rule exists
+              const ruleId = form.assignment_rule;
+              if (ruleId) {
+                const assignedAgentId = await AssignmentService.assignLeadToRule(transformedLead, organizationId, ruleId);
+                if (assignedAgentId) {
+                  transformedLead['assigned_to'] = assignedAgentId;
+                }
+              }
+
+              // Insert
+              const { data: insertedLead, error: insertError } = await supabase
+                .from('leads')
+                .insert(transformedLead)
+                .select()
+                .single();
+
+              if (insertError) {
+                errors.push(`Error saving lead ${lead.id}: ${insertError.message}`);
+                continue;
+              }
+
+              totalNewLeads++;
+              await this.createTimelineAndNotify(insertedLead, form, ruleId);
+            } catch (err) {
+              logger.error({ leadId: lead.id, error: err }, 'Error processing lead');
+            }
+          }
+        } catch (formError) {
+          errors.push(`Form ${form.form_name} sync error: ${formError instanceof Error ? formError.message : 'Unknown error'}`);
+        }
+      }
+
+      return { formsProcessed: forms.length, totalNewLeads, totalExistingLeads, errors };
+    } catch (error) {
+      logger.error({ organizationId, error }, 'Error in syncAllOrganizationLeads');
+      throw error;
+    }
+  }
+
+  /**
    * Sync leads for all forms that have an assignment rule configured
    * Fetches only leads from the last 24 hours
    */
@@ -1016,7 +1154,6 @@ export class MetaFormsService {
 
           logger.info({ formId: form.form_id, since }, `Fetching 24h leads for form: ${form.form_name}`);
 
-          // Fetch leads from Meta but with 'since' filter
           const response = await fetch(
             `https://graph.facebook.com/${API_VERSION}/${form.form_id}/leads?fields=created_time,id,ad_id,form_id,field_data,platform&since=${since}&access_token=${config.page_token}`
           );
@@ -1031,19 +1168,16 @@ export class MetaFormsService {
           }
 
           const leads = data.data || [];
-          logger.info({ formId: form.form_id, count: leads.length }, `Found ${leads.length} leads in last 24h`);
-
           for (const lead of leads) {
             try {
-              // 1. Transform Facebook lead data
               const transformedLead = await FacebookLeadAdsWebhook.transformFacebookLeadToCRMFormat(
-                lead as unknown as Parameters<typeof FacebookLeadAdsWebhook.transformFacebookLeadToCRMFormat>[0],
+                lead as unknown as MetaLead,
                 organizationId,
                 config,
                 form.form_id
               );
 
-              // 2. Check for duplicate lead by ad_lead_id
+              // Check for duplicate by ad_lead_id
               const { data: existingLeadByAdId } = await supabase
                 .from('leads')
                 .select('*')
@@ -1051,54 +1185,39 @@ export class MetaFormsService {
                 .maybeSingle();
 
               let leadToUpdateId: string | null = null;
-              let currentLeadData: Lead | null = null;
+              let currentLeadData = null;
 
               if (existingLeadByAdId) {
                 totalExistingLeads++;
                 leadToUpdateId = existingLeadByAdId.id;
                 currentLeadData = existingLeadByAdId;
-                logger.info({ leadId: lead.id, crmId: leadToUpdateId }, 'Lead already exists by ad_lead_id');
               } else {
-                // 3. Check for duplicates by email/phone using DuplicateLeadService
-                const duplicateCheckData = {
-                  email: (transformedLead['email'] as string | null) || null,
-                  phone: (transformedLead['phone'] as string | null) || null,
-                  mobile: (transformedLead['mobile'] as string | null) || null,
+                const duplicateCheck = await DuplicateLeadService.shouldCreateLead({
+                  email: (transformedLead['email'] as string) || null,
+                  phone: (transformedLead['phone'] as string) || null,
+                  mobile: (transformedLead['mobile'] as string) || null,
                   organization_id: organizationId
-                };
-
-                const duplicateCheck = await DuplicateLeadService.shouldCreateLead(duplicateCheckData, 'reject');
+                }, 'reject');
 
                 if (!duplicateCheck.shouldCreate && duplicateCheck.duplicateResult?.existingLead) {
                   totalExistingLeads++;
                   leadToUpdateId = duplicateCheck.duplicateResult.existingLead.id;
-                  // Fetch full data for the existing lead
                   const { data: fullLead } = await supabase
                     .from('leads')
                     .select('*')
                     .eq('id', leadToUpdateId)
                     .maybeSingle();
                   currentLeadData = fullLead;
-                  logger.info({ leadId: lead.id, crmId: leadToUpdateId, reason: duplicateCheck.reason }, '🚫 DUPLICATE LEAD REJECTED but existing record found');
                 }
               }
 
-              // 4. Handle Lead Processing (New or Existing)
               const ruleId = form.assignment_rule;
-              let assignedAgentId: string | null = null;
-
               if (!leadToUpdateId) {
-                // NEW LEAD case
                 if (ruleId) {
-                  console.log(`\n🔄 [ASSIGNMENT] New Lead: ${lead.id}, Rule: ${ruleId}`);
-                  assignedAgentId = await AssignmentService.assignLeadToRule(transformedLead, organizationId, ruleId);
-                  if (assignedAgentId) {
-                    transformedLead['assigned_to'] = assignedAgentId;
-                    console.log(`✅ [ASSIGNMENT] Success! New Lead assigned to ${assignedAgentId}`);
-                  }
+                  const assignedAgentId = await AssignmentService.assignLeadToRule(transformedLead, organizationId, ruleId);
+                  if (assignedAgentId) transformedLead['assigned_to'] = assignedAgentId;
                 }
 
-                // Insert lead
                 const { data: insertedLead, error: insertError } = await supabase
                   .from('leads')
                   .insert(transformedLead)
@@ -1106,74 +1225,36 @@ export class MetaFormsService {
                   .single();
 
                 if (insertError) {
-                  logger.error({ leadId: lead.id, error: insertError }, 'Error saving lead');
                   errors.push(`Error saving lead ${lead.id}: ${insertError.message}`);
                   continue;
                 }
 
                 totalNewLeads++;
-                logger.info({ leadId: insertedLead.id }, '✅ Lead saved successfully');
-
                 await this.createTimelineAndNotify(insertedLead, form, ruleId);
               } else {
-                // EXISTING LEAD case - Fix assignment and timeline if missing
                 let needsUpdate = false;
-                const updateData: Partial<Lead> = {};
-
+                const updateData: Record<string, unknown> = {};
                 if (currentLeadData && !currentLeadData.assigned_to && ruleId) {
-                  console.log(`\n🔄 [ASSIGNMENT] Fixing Existing Lead: ${leadToUpdateId}, Rule: ${ruleId}`);
-                  assignedAgentId = await AssignmentService.assignLeadToRule(
-                    currentLeadData as unknown as Record<string, unknown>,
-                    organizationId,
-                    ruleId
-                  );
+                  const assignedAgentId = await AssignmentService.assignLeadToRule(currentLeadData as unknown as Record<string, unknown>, organizationId, ruleId);
                   if (assignedAgentId) {
                     updateData.assigned_to = assignedAgentId;
                     needsUpdate = true;
-                    console.log(`✅ [ASSIGNMENT] Success! Existing Lead reclaimed to ${assignedAgentId}`);
                   }
                 }
-
                 if (needsUpdate) {
-                  const { error: updateError } = await supabase
-                    .from('leads')
-                    .update(updateData)
-                    .eq('id', leadToUpdateId);
-
-                  if (updateError) logger.error({ leadId: leadToUpdateId, error: updateError }, 'Failed to update existing lead assignment');
-                }
-
-                // Check for missing timeline event
-                const { data: existingTimeline } = await supabase
-                  .from('timeline_events')
-                  .select('id')
-                  .eq('lead_id', leadToUpdateId)
-                  .eq('title', 'Lead Created')
-                  .limit(1);
-
-                if (!existingTimeline || existingTimeline.length === 0) {
-                  console.log(`🕒 [TIMELINE] Backfilling timeline for existing lead: ${leadToUpdateId}`);
-                  const leadForTimeline = { ...currentLeadData, ...updateData } as Lead;
-                  await this.createTimelineAndNotify(leadForTimeline, form, ruleId, true);
+                  await supabase.from('leads').update(updateData).eq('id', leadToUpdateId);
                 }
               }
-            } catch (leadError) {
-              logger.error({ leadId: lead.id, error: leadError }, 'Error processing individual lead');
+            } catch (err) {
+              logger.error({ leadId: lead.id, error: err }, 'Error processing lead');
             }
           }
         } catch (formError) {
-          const errMsg = formError instanceof Error ? formError.message : 'Unknown error';
-          logger.error({ formId: form.form_id, error: errMsg }, 'Error processing form sync');
-          errors.push(`Form ${form.form_name}: ${errMsg}`);
+          errors.push(`Form ${form.form_name} sync error: ${formError instanceof Error ? formError.message : 'Unknown error'}`);
         }
       }
 
-      return {
-        formsProcessed: forms.length,
-        totalNewLeads,
-        totalExistingLeads,
-        errors
-      };
+      return { formsProcessed: forms.length, totalNewLeads, totalExistingLeads, errors };
     } catch (error) {
       logger.error({ organizationId, error }, 'Error in syncAllLeadsForConfiguredForms');
       throw error;
@@ -1184,10 +1265,7 @@ export class MetaFormsService {
    * Helper to create creation timeline events and notifications
    */
   private static async createTimelineAndNotify(lead: TimelineLead, form: MetaForm, ruleId: string | null, isBackfill = false) {
-    // Determine a valid organization UUID
     const orgUuid = lead.organization_id;
-
-    // Determine a valid agent UUID (must be a valid user ID)
     const agentUuid = lead.assigned_to || orgUuid;
 
     if (!orgUuid) {
@@ -1246,16 +1324,14 @@ export class MetaFormsService {
 
   /**
    * Validate and refresh Page Access Token using Long-lived User Token.
-   * Only updates if the token has actually changed.
    */
   static async validateAndRefreshPageTokens(organizationId: string): Promise<{ success: boolean; refreshed: number; message: string }> {
     try {
       logger.info({ organizationId }, '🔍 Validating Meta tokens for organization');
 
-      // Get all configs for this organization that have a user_token
       const { data: configs, error } = await supabase
         .from('meta_webhook_config')
-        .select('id, page_id, page_token, user_access_token') // Using user_access_token as per our SQL plan
+        .select('id, page_id, page_token, user_access_token')
         .eq('organization_id', organizationId);
 
       if (error) throw error;
@@ -1264,15 +1340,9 @@ export class MetaFormsService {
       }
 
       let refreshedCount = 0;
-
       for (const config of configs) {
-        if (!config.user_access_token) {
-          logger.warn({ configId: config.id }, '⚠️ No user_access_token found for config, skipping refresh');
-          continue;
-        }
-
+        if (!config.user_access_token) continue;
         try {
-          // Meta API call to get page access token using the long-lived user token
           const url = `https://graph.facebook.com/${API_VERSION}/${config.page_id}?fields=access_token&access_token=${config.user_access_token}`;
           const response = await fetch(url);
           const data = await response.json() as { access_token?: string; error?: Record<string, unknown> };
@@ -1283,23 +1353,15 @@ export class MetaFormsService {
           }
 
           const newToken = data.access_token;
-
-          // Check if token value is different from what we have in DB
           if (newToken && newToken !== config.page_token) {
-            logger.info({ configId: config.id }, '✅ Naya Page Token mila, DB update kar raha hoon');
-
-            const { error: updateError } = await supabase
+            await supabase
               .from('meta_webhook_config')
               .update({
                 page_token: newToken,
                 last_refreshed_at: new Date().toISOString()
               })
               .eq('id', config.id);
-
-            if (updateError) throw updateError;
             refreshedCount++;
-          } else {
-            logger.info({ configId: config.id }, 'ℹ️ Token same hai, update ki zaroorat nahi');
           }
         } catch (innerError) {
           logger.error({ configId: config.id, error: innerError }, 'Error processing individual config refresh');
