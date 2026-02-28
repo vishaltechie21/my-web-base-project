@@ -468,20 +468,31 @@ export class CallerDeskService {
       });
 
       // Get agent details from users table
-      console.log(`🔍 [CallerDeskService] Fetching agent details for agentId: ${request.agentId}`);
+      console.log(`🔍 [CallerDeskService] Fetching agent details for agentId: "${request.agentId}"`);
       let agentExtension: string | null = null;
-      const agentDataQuery = await supabase
+      let agentDataQuery = await supabase
         .from('users')
         .select('id, name, phone, is_available_for_calls, current_call_id, callerdesk_extension')
         .eq('id', request.agentId)
-        .single();
+        .maybeSingle();
+
+      // Fallback: If not found by ID, try searching by phone number if provided in request
+      if ((agentDataQuery.error || !agentDataQuery.data) && request.agentNumber) {
+        console.log(`ℹ️ [CallerDeskService] Agent not found by ID, trying search by phone: ${request.agentNumber}`);
+        const normalizedSearchPhone = request.agentNumber.replace(/[^\d]/g, '').slice(-10);
+        agentDataQuery = await supabase
+          .from('users')
+          .select('id, name, phone, is_available_for_calls, current_call_id, callerdesk_extension')
+          .ilike('phone', `%${normalizedSearchPhone}%`)
+          .maybeSingle();
+      }
 
       if (agentDataQuery.error || !agentDataQuery.data) {
-        console.error('❌ [CallerDeskService] Agent not found:', agentDataQuery.error);
+        console.error(`❌ [CallerDeskService] Agent not found for ID: "${request.agentId}" or phone: "${request.agentNumber}"`, agentDataQuery.error || 'No data');
         return {
           success: false,
           callId: '',
-          message: 'Agent not found',
+          message: `Agent not found. Please ensure your phone number is correctly set in your profile.`,
           error: 'AGENT_NOT_FOUND'
         };
       }
@@ -575,50 +586,59 @@ export class CallerDeskService {
       // Prepare agent details for CallerDesk API
       const memberName = agentData.name.replace(/\s+/g, '').toLowerCase();
 
-      // Normalize agent phone number or use provided agentNumber
-      const providedAgentNumber = request.agentNumber?.trim() || '';
-      let normalizedFrom = providedAgentNumber || agentData.phone?.trim() || '';
-      normalizedFrom = normalizedFrom.replace(/\s+/g, '');
+      // NEW LOGIC BASED ON USER INPUT:
+      // 1. phone field in DB is the agent mobile number used for calling.
+      // 2. extension field in DB is the deskphone number (virtual number).
+      // 3. Some agents have intercom (starts with *).
 
-      let extensionValue = '';
-      if (normalizedFrom.startsWith('*')) {
-        extensionValue = normalizedFrom;
-      }
+      let deskphoneValue = config.phone_number?.replace(/[^\d]/g, '') || '';
+      const rawStoredExt = agentData.callerdesk_extension ? String(agentData.callerdesk_extension).trim() : '';
 
-      if (!extensionValue) {
-        if (normalizedFrom.startsWith('+91')) normalizedFrom = normalizedFrom.replace('+91', '');
-        if (normalizedFrom.startsWith('0')) normalizedFrom = normalizedFrom.slice(1);
-      }
-
-      let normalizedFromDigits = '';
-      if (!extensionValue) {
-        normalizedFromDigits = normalizedFrom.replace(/[^\d]/g, '');
-        if (normalizedFromDigits.length > 10) {
-          normalizedFromDigits = normalizedFromDigits.slice(-10);
-        }
-        if (normalizedFromDigits.length !== 10) {
-          console.error(`❌ [CallerDeskService] Invalid agent number. Expected 10 digits or extension, got ${normalizedFromDigits.length}: ${normalizedFrom}`);
-          return {
-            success: false,
-            callId: '',
-            message: `Agent number must be a 10-digit mobile number (without +91/0) or an extension starting with *. Current value: ${normalizedFrom}`,
-            error: 'AGENT_NUMBER_INVALID'
-          };
+      // If the stored extension is a 10/11 digit number, it's actually the deskphone (as user said).
+      if (rawStoredExt.length >= 10 && !rawStoredExt.startsWith('*')) {
+        console.log(`ℹ️ [CallerDeskService] Stored extension ${rawStoredExt} is a deskphone number. Using it if config is missing.`);
+        if (!deskphoneValue) {
+          deskphoneValue = rawStoredExt.replace(/[^\d]/g, '');
         }
       }
 
-      if (!extensionValue) {
-        extensionValue = agentData.callerdesk_extension ? String(agentData.callerdesk_extension).trim() : '';
+      // Determine the 'from' identifier (Agent identifier)
+      let fromValue = '';
+
+      // Priority 1: Intercom (starts with *)
+      if (rawStoredExt.startsWith('*')) {
+        fromValue = rawStoredExt;
+        console.log(`ℹ️ [CallerDeskService] Using Intercom from extension field: ${fromValue}`);
       }
 
-      const fromValue = extensionValue || normalizedFromDigits;
+      // Priority 2: Mobile number from phone column
+      if (!fromValue) {
+        let mobile = request.agentNumber?.trim() || agentData.phone?.trim() || '';
+        mobile = mobile.replace(/\s+/g, '');
+        if (mobile.startsWith('+91')) mobile = mobile.replace('+91', '');
+        if (mobile.startsWith('0')) mobile = mobile.slice(1);
+        mobile = mobile.replace(/[^\d]/g, '');
+
+        if (mobile.length > 10) mobile = mobile.slice(-10);
+
+        if (mobile.length === 10) {
+          fromValue = mobile;
+          console.log(`ℹ️ [CallerDeskService] Using mobile number from phone column: ${fromValue}`);
+        }
+      }
+
+      // Priority 3: Member ID from extension field (if it's a short numeric ID but not an intercom)
+      if (!fromValue && rawStoredExt && !rawStoredExt.startsWith('*') && rawStoredExt.length < 10 && /^\d+$/.test(rawStoredExt)) {
+        fromValue = rawStoredExt;
+        console.log(`ℹ️ [CallerDeskService] Using Member ID from extension field: ${fromValue}`);
+      }
 
       if (!fromValue) {
         console.error('❌ [CallerDeskService] No valid agent number or extension available for CallerDesk');
         return {
           success: false,
           callId: '',
-          message: 'Agent number or extension is not configured correctly for CallerDesk.',
+          message: 'Agent number or extension is not configured correctly for CallerDesk. Please check your phone number or extension in your profile.',
           error: 'AGENT_NUMBER_MISSING'
         };
       }
@@ -661,9 +681,8 @@ export class CallerDeskService {
       console.log(`📞 [CallerDeskService] Agent details for CallerDesk:`, {
         memberName: memberName,
         fromValue,
-        normalizedFromDigits,
         originalPhone: agentData.phone,
-        extension: extensionValue || agentData.callerdesk_extension || null,
+        extension: rawStoredExt || null,
         workingStatus: workingStatus
       });
 
@@ -673,8 +692,8 @@ export class CallerDeskService {
       // Auto-detect memberId from extension if not provided
       if (!memberId && agentData.callerdesk_extension) {
         const potentialMemberId = String(agentData.callerdesk_extension).trim();
-        // Assume member IDs are typically 4-6 digits, unlike phone numbers
-        if (/^\d{4,7}$/.test(potentialMemberId)) {
+        // Assume member IDs are typically 4-7 digits, unlike phone numbers or deskphones
+        if (/^\d{4,7}$/.test(potentialMemberId) && potentialMemberId.length < 10) {
           console.log(`ℹ️ [CallerDeskService] Using agent extension as member_id: ${potentialMemberId}`);
           memberId = potentialMemberId;
         }
@@ -719,7 +738,15 @@ export class CallerDeskService {
         // Provide more helpful error messages
         let userFriendlyMessage = errorMessage;
         if (errorMessage.toLowerCase().includes('agent number') || errorMessage.toLowerCase().includes('not available in account')) {
-          userFriendlyMessage = `Agent number (${fromValue}) is not registered in CallerDesk. Please register this number or extension in your CallerDesk account, or update the agent's CallerDesk details in the system.`;
+          // Check if it's the virtual number being used as agent number
+          const deskphoneRaw = deskphoneValue;
+          const deskphoneNormalized = (deskphoneRaw.length > 10 && deskphoneRaw.startsWith('91')) ? deskphoneRaw.substring(2) : deskphoneRaw;
+          
+          if (fromValue === deskphoneNormalized || fromValue === deskphoneRaw) {
+            userFriendlyMessage = `Agent number mismatch: You are using the organization's virtual number (${fromValue}) as the agent's identifier. Please update the agent's phone number or extension in their CRM profile to their own mobile number or a registered CallerDesk extension.`;
+          } else {
+            userFriendlyMessage = `Agent number (${fromValue}) is not registered in CallerDesk. Please register this number or extension in your CallerDesk account. Also, ensure you haven't used your organization's virtual number (DID) as your agent identifier.`;
+          }
         }
 
         return {
@@ -737,7 +764,7 @@ export class CallerDeskService {
       const destinationNumber = normalizedTo;
       const agentNumber = fromValue;
 
-      let deskphone = config.phone_number?.replace(/[^\d]/g, '') || '';
+      let deskphone = deskphoneValue;
       // CallerDesk deskphone parameter handling
       // If starts with 91 and > 10, strip 91. But if starts with 0 and 11 digits, keep 0.
       if (deskphone.length > 10 && deskphone.startsWith('91')) {
@@ -815,7 +842,8 @@ export class CallerDeskService {
 
             if (callResponse.ok && callResponseData.type === 'success') {
               // Extract call ID from response
-              apiCallId = callResponseData.call_id || callResponseData.id || callResponseData.callId || callId;
+              // Prioritize call_id, then id, then CallId, then fallback to our generated callId
+              apiCallId = callResponseData.call_id || callResponseData.id || callResponseData.CallId || callId;
               callSuccess = true;
               console.log(`✅ [CallerDeskService] Call initiated successfully using method ${i + 1}, call ID: ${apiCallId}`);
               break;
@@ -945,6 +973,22 @@ export class CallerDeskService {
       console.log('📞 [CallerDeskService] processWebhook Triggered (Version 2.0)');
       console.log(`🔌 [CallerDeskService] Socket.IO status: ${this.io ? 'Connected ✅' : 'Not Initialized ❌'}`);
 
+      // Helper function for cleaning phone numbers
+      const clean = (v: string | null) => (v ? v.replace(/\D/g, '').slice(-10) : '');
+
+      // Get CallerDesk config for this organization
+      const { data: config, error: configError } = await supabase
+        .from('organization_tata_tele_config')
+        .select('*')
+        .eq('organization_id', organizationId)
+        .eq('calling_platform', 'callerdesk')
+        .eq('is_active', true)
+        .maybeSingle();
+
+      if (configError) {
+        console.error('❌ [CallerDeskService] Error fetching CallerDesk config:', configError);
+      }
+
       // Normalize Payload Fields (Handle both PascalCase and snake_case)
       const rawDirection = (payload.Direction || payload.direction || '').toUpperCase();
       const callId = payload.CallSid || payload.call_id;
@@ -986,9 +1030,19 @@ export class CallerDeskService {
 
       const isOutbound = callType === 'outbound';
 
-      // --- FILTER LOGIC: Ignore internal extensions as "Customer" ---
-      // If the resolved "customer" number is short (likely an extension), ignore this webhook.
-      // This prevents the "extra" logs created during click-to-call Leg A (Platform <-> Agent).
+      // --- FILTER LOGIC: Ignore Leg A (Deskphone -> Agent) logs ---
+      // We also check for short numbers (extensions) which are handled by Leg A filter below.
+      const deskphoneRaw = config?.phone_number?.replace(/[^\d]/g, '') || '';
+      const deskphoneNormalized = (deskphoneRaw.length > 10 && deskphoneRaw.startsWith('91')) ? deskphoneRaw.substring(2) : deskphoneRaw;
+      const cleanCustomer = clean(customerPhone);
+
+      // 1. If customer phone matches deskphone, it's Leg A (System -> Agent)
+      if (isOutbound && customerPhone && (cleanCustomer === deskphoneNormalized || cleanCustomer === deskphoneRaw)) {
+        console.log(`🚫 [CallerDeskService] Ignoring webhook for Leg A (System -> Agent). Number (${customerPhone}) matches deskphone.`);
+        return;
+      }
+
+      // 2. If the resolved "customer" number is short (likely an internal extension), ignore this webhook.
       if (customerPhone && customerPhone.replace(/\D/g, '').length < 10) {
         console.log(`🚫 [CallerDeskService] Ignoring webhook: Customer number ${customerPhone} appears to be an internal extension.`);
         return;
@@ -1051,12 +1105,15 @@ export class CallerDeskService {
       }
 
       let matchedExistingCall = existingCall;
+      // If no match by smartflo_call_id, try to find a matching 'initiated' call within a time window
       if (!matchedExistingCall && callType === 'outbound') {
         const baseTime = startTimeVal ? new Date(String(startTimeVal)) : new Date();
-        const windowStart = new Date(baseTime.getTime() - 5 * 60 * 1000).toISOString();
-        const clean = (v: string | null) => (v ? v.replace(/\D/g, '').slice(-10) : '');
+        const windowStart = new Date(baseTime.getTime() - 5 * 60 * 1000).toISOString(); // 5 minutes ago
         const agentNumClean = clean(dialWhomNum || agentPhoneToMatch);
         const customerNumClean = clean(customerPhone);
+
+        console.log(`🔍 [CallerDeskService] Attempting to find matching initiated call for webhook: agent=${agentNumClean}, customer=${customerNumClean}, window=${windowStart}`);
+
         const { data: recentCalls } = await supabase
           .from('call_logs')
           .select('id, smartflo_call_id, caller_number, called_number, call_start_time, call_status')
@@ -1065,15 +1122,18 @@ export class CallerDeskService {
           .eq('call_type', 'outbound')
           .gte('call_start_time', windowStart)
           .order('call_start_time', { ascending: false })
-          .limit(15);
+          .limit(15); // Limit search to recent calls
+
         if (recentCalls && recentCalls.length > 0) {
           const found = recentCalls.find(rc => {
             const rcCaller = clean(rc.caller_number as string | null);
             const rcCalled = clean(rc.called_number as string | null);
+            // Match based on caller and called numbers, AND the existing log is still 'initiated'
             return rc.call_status === 'initiated' && rcCaller && rcCalled && rcCaller === agentNumClean && rcCalled === customerNumClean;
           });
           if (found) {
             matchedExistingCall = { id: found.id, smartflo_call_id: found.smartflo_call_id } as unknown as typeof existingCall;
+            console.log(`✅ [CallerDeskService] Found matching initiated call by numbers and time: ${found.id}`);
           }
         }
       }
@@ -1330,8 +1390,8 @@ export class CallerDeskService {
         smartflo_call_id: callId,
         calling_platform: 'callerdesk',
         call_type: callType,
-        caller_number: sourceNum || null,
-        called_number: destNum || null,
+        caller_number: agentPhoneToMatch || sourceNum || null,
+        called_number: customerPhone || destNum || null,
         call_status: callStatus,
         call_duration: callDuration,
         call_start_time: parseTimestamp(startTimeVal),
@@ -1364,6 +1424,11 @@ export class CallerDeskService {
           (callLogData as Record<string, unknown>).smartflo_call_id = callId;
         }
 
+        // Ensure lead_id is updated if it was resolved during webhook processing
+        if (!matchedExistingCall.lead_id && leadId) {
+          (callLogData as Record<string, unknown>).lead_id = leadId;
+        }
+
         const { error: updateError } = await supabase
           .from('call_logs')
           .update(callLogData)
@@ -1378,12 +1443,44 @@ export class CallerDeskService {
         if (callStatus === 'completed' || callStatus === 'failed' || callStatus === 'busy' ||
           callStatus === 'no_answer' || callStatus === 'missed') {
 
-          const targetAgentId = agentId || matchedExistingCall.agent_id;
+          const targetAgentId = agentId || (matchedExistingCall as any)?.agent_id;
           if (targetAgentId) {
             await supabase
               .from('users')
               .update({ current_call_id: null })
               .eq('id', targetAgentId);
+          }
+
+          // CLEANUP: If this call is completed, remove any "initiated" 0s logs for the same agent/customer 
+          // created in the last 10 minutes that might have been left behind.
+          if (callStatus === 'completed' && agentPhoneToMatch && customerPhone) {
+            try {
+              const cleanAgent = clean(agentPhoneToMatch);
+              const cleanCustomer = clean(customerPhone);
+              const windowStart = new Date(Date.now() - 10 * 60 * 1000).toISOString();
+              
+              const { data: staleLogs } = await supabase
+                .from('call_logs')
+                .select('id, caller_number, called_number')
+                .eq('organization_id', organizationId)
+                .eq('call_status', 'initiated')
+                .eq('call_duration', 0)
+                .gte('call_start_time', windowStart);
+
+              if (staleLogs && staleLogs.length > 0) {
+                const logsToDelete = staleLogs.filter(sl => 
+                  clean(sl.caller_number as string) === cleanAgent && 
+                  clean(sl.called_number as string) === cleanCustomer
+                ).map(sl => sl.id);
+
+                if (logsToDelete.length > 0) {
+                  console.log(`🧹 [CallerDeskService] Cleaning up ${logsToDelete.length} stale initiated logs.`);
+                  await supabase.from('call_logs').delete().in('id', logsToDelete);
+                }
+              }
+            } catch (cleanupErr) {
+              console.error('⚠️ [CallerDeskService] Error in stale log cleanup:', cleanupErr);
+            }
           }
         }
       } else {
