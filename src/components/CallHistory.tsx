@@ -37,8 +37,11 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
   }, []);
 
   const loadCallHistory = useCallback(async () => {
-    // Use organization_token or inherited token for agents
-    const orgToken = user?.organization_token || (user as unknown as { organization_token_inherited?: string })?.organization_token_inherited;
+    // Use organization_token, callerdesk_token, or inherited token for agents
+    const orgToken =
+      user?.organization_token ||
+      (user as unknown as { callerdesk_token?: string })?.callerdesk_token ||
+      (user as unknown as { organization_token_inherited?: string })?.organization_token_inherited;
 
     if (!orgToken) {
       setLoading(false);
@@ -106,7 +109,10 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
       return;
     }
 
-    const orgToken = user?.organization_token || (user as unknown as { organization_token_inherited?: string })?.organization_token_inherited;
+    const orgToken =
+      user?.organization_token ||
+      (user as unknown as { callerdesk_token?: string })?.callerdesk_token ||
+      (user as unknown as { organization_token_inherited?: string })?.organization_token_inherited;
     if (orgToken) {
       loadCallHistory();
     } else {

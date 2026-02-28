@@ -26,6 +26,7 @@ interface CallDetails {
   description: string | null;
   created_at: string;
   updated_at: string;
+  calling_platform?: 'tata_tele' | 'callerdesk' | null;
   tata_agent_name?: string | null;
   tata_agent_id?: string | null;
   tata_agent_number?: string | null;
@@ -203,7 +204,30 @@ export default function CallDetails() {
         return;
       }
 
-      setCallDetails(callData as CallDetails);
+      let mappedUser = callData.users;
+
+      // Attempt dynamic matching if agent_id isn't mapped but we have an agent name
+      if (!mappedUser && callData.tata_agent_name) {
+        const baseName = callData.tata_agent_name.replace(/-Extension/i, '').trim();
+        if (baseName) {
+          try {
+            const { data: matchedUsers } = await supabase
+              .from('users')
+              .select('id, name, phone')
+              .eq('organization_id', organizationId)
+              .ilike('name', `%${baseName}%`)
+              .limit(1);
+
+            if (matchedUsers && matchedUsers.length > 0) {
+              mappedUser = matchedUsers[0];
+            }
+          } catch (e) {
+            console.error('Could not match agent dynamically by name:', e);
+          }
+        }
+      }
+
+      setCallDetails({ ...callData, users: mappedUser } as CallDetails);
       setDescription(callData.description || '');
     } catch (err) {
       console.error('Error loading call details:', err);
@@ -494,7 +518,7 @@ export default function CallDetails() {
             <div>
               <h1 className="text-4xl font-bold text-neutral-800 mb-2">Call Details</h1>
               <p className="text-neutral-600 text-lg">
-                Detailed information about call ID: {callDetails.smartflo_call_id}
+                Detailed information about {callDetails.calling_platform === 'tata_tele' ? 'Smartflo Call ID' : 'Caller Desk ID'}: {callDetails.smartflo_call_id}
               </p>
             </div>
           </div>
@@ -537,7 +561,11 @@ export default function CallDetails() {
                 <i className="fas fa-phone text-primary mr-2"></i>
                 Caller Number
               </label>
-              <p className="text-lg font-mono text-neutral-800">{callDetails.caller_number}</p>
+              <p className="text-lg font-mono text-neutral-800">
+                {callDetails.call_type === 'outbound'
+                  ? (callDetails.users?.phone || callDetails.tata_agent_number || callDetails.agent_number || callDetails.webhook_metadata?.answered_agent_number?.replace(/"/g, '') || 'N/A')
+                  : (callDetails.leads?.phone || callDetails.caller_number)}
+              </p>
             </div>
 
             <div>
@@ -545,7 +573,11 @@ export default function CallDetails() {
                 <i className="fas fa-phone-alt text-primary mr-2"></i>
                 Called Number
               </label>
-              <p className="text-lg font-mono text-neutral-800">{callDetails.called_number || 'N/A'}</p>
+              <p className="text-lg font-mono text-neutral-800">
+                {callDetails.call_type === 'outbound'
+                  ? (callDetails.leads?.phone || callDetails.caller_number || 'N/A')
+                  : (callDetails.users?.phone || callDetails.tata_agent_number || callDetails.agent_number || callDetails.called_number || 'N/A')}
+              </p>
             </div>
 
             <div>
@@ -665,9 +697,9 @@ export default function CallDetails() {
             <div>
               <label className="block text-sm font-semibold text-neutral-700 mb-1">
                 <i className="fas fa-id-badge text-primary mr-2"></i>
-                Smartflo Call ID
+                {callDetails?.calling_platform === 'tata_tele' ? 'Smartflo Call ID' : 'Caller Desk ID'}
               </label>
-              <p className="text-lg font-mono text-neutral-800">{callDetails.smartflo_call_id}</p>
+              <p className="text-lg font-mono text-neutral-800">{callDetails?.smartflo_call_id}</p>
             </div>
 
             <div>

@@ -78,6 +78,8 @@ import CallManagementPage from './pages/calls/CallManagement'
 import CallDetails from './pages/calls/CallDetails'
 import MissedCalls from './pages/calls/MissedCalls'
 import CompletedCalls from './pages/calls/CompletedCalls'
+import TataTelePage from './pages/calls/TataTele'
+import CallerDeskPage from './pages/calls/CallerDesk'
 import Activities from './pages/activities/Activities'
 import PrivacyPolicy from './pages/auth/PrivacyPolicy'
 import TermsOfService from './pages/auth/TermsOfService'
@@ -530,6 +532,22 @@ export default function App() {
                               </FeatureGuard>
                             </RoleGuard>
                           } />
+
+
+                          <Route path="/organization/calls/tata-tele" element={
+                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
+                              <FeatureGuard feature="calling">
+                                <TataTelePage />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/organization/calls/caller-desk" element={
+                            <RoleGuard allowedRoles={['organization', 'manager', 'agent', 'other']}>
+                              <FeatureGuard feature="calling">
+                                <CallerDeskPage />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
                           <Route path="/activities" element={
                             <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
                               <FeatureGuard feature="tasks">
@@ -949,20 +967,7 @@ export default function App() {
                               </FeatureGuard>
                             </RoleGuard>
                           } />
-                          <Route path="/agent/calls/completed" element={
-                            <RoleGuard allowedRoles={['agent']}>
-                              <FeatureGuard feature="calling">
-                                <CompletedCalls />
-                              </FeatureGuard>
-                            </RoleGuard>
-                          } />
-                          <Route path="/agent/calls/missed" element={
-                            <RoleGuard allowedRoles={['agent']}>
-                              <FeatureGuard feature="calling">
-                                <MissedCalls />
-                              </FeatureGuard>
-                            </RoleGuard>
-                          } />
+
                           <Route path="/agent/tasks/open" element={
                             <RoleGuard allowedRoles={['agent']}>
                               <FeatureGuard feature="tasks">
@@ -1054,20 +1059,7 @@ export default function App() {
                               </FeatureGuard>
                             </RoleGuard>
                           } />
-                          <Route path="/manager/calls/completed" element={
-                            <RoleGuard allowedRoles={['manager']}>
-                              <FeatureGuard feature="calling">
-                                <CompletedCalls />
-                              </FeatureGuard>
-                            </RoleGuard>
-                          } />
-                          <Route path="/manager/calls/missed" element={
-                            <RoleGuard allowedRoles={['manager']}>
-                              <FeatureGuard feature="calling">
-                                <MissedCalls />
-                              </FeatureGuard>
-                            </RoleGuard>
-                          } />
+
                           <Route path="/manager/tasks/open" element={
                             <RoleGuard allowedRoles={['manager']}>
                               <FeatureGuard feature="tasks">
@@ -1173,20 +1165,7 @@ export default function App() {
                               </FeatureGuard>
                             </RoleGuard>
                           } />
-                          <Route path="/organization/calls/completed" element={
-                            <RoleGuard allowedRoles={['organization']}>
-                              <FeatureGuard feature="calling">
-                                <CompletedCalls />
-                              </FeatureGuard>
-                            </RoleGuard>
-                          } />
-                          <Route path="/organization/calls/missed" element={
-                            <RoleGuard allowedRoles={['organization']}>
-                              <FeatureGuard feature="calling">
-                                <MissedCalls />
-                              </FeatureGuard>
-                            </RoleGuard>
-                          } />
+
                           <Route path="/organization/tasks/open" element={
                             <RoleGuard allowedRoles={['organization']}>
                               <FeatureGuard feature="tasks">
@@ -1385,8 +1364,7 @@ export default function App() {
                           <Route path="/deals/reopen" element={<RoleBasedRedirect />} />
                           <Route path="/deals/unit-release-requests" element={<RoleBasedRedirect />} />
                           <Route path="/calls" element={<RoleBasedRedirect />} />
-                          <Route path="/calls/completed" element={<RoleBasedRedirect />} />
-                          <Route path="/calls/missed" element={<RoleBasedRedirect />} />
+
                           <Route path="/activities" element={<RoleBasedRedirect />} />
                           <Route path="/activities/closed" element={<RoleBasedRedirect />} />
                           <Route path="/my-organization" element={<RoleBasedRedirect />} />

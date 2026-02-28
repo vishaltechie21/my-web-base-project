@@ -160,16 +160,6 @@ export function getRoleBasedRoute(
       manager: '/manager/calls/history',
       organization: '/organization/calls',
     },
-    '/calls/completed': {
-      agent: '/agent/calls/completed',
-      manager: '/manager/calls/completed',
-      organization: '/organization/calls/completed',
-    },
-    '/calls/missed': {
-      agent: '/agent/calls/missed',
-      manager: '/manager/calls/missed',
-      organization: '/organization/calls/missed',
-    },
     '/activities': {
       agent: '/agent/tasks/open',
       manager: '/manager/tasks/open',

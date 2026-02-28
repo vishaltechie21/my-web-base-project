@@ -1,4 +1,4 @@
-import { useState, useEffect, useMemo, useCallback } from 'react';
+import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
@@ -35,6 +35,13 @@ interface CallLog {
   notes: string | null;
   tata_agent_name: string | null;
   created_at: string;
+  users?: {
+    name: string;
+    phone?: string;
+  } | null;
+  leads?: {
+    phone: string;
+  } | null;
 }
 
 interface CallFilters {
@@ -55,6 +62,8 @@ export default function MissedCalls() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [callLogs, setCallLogs] = useState<CallLog[]>([]);
   const [loading, setLoading] = useState(true);
+  const [tableLoading, setTableLoading] = useState(false);
+  const initialLoadDone = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
 
@@ -134,7 +143,12 @@ export default function MissedCalls() {
 
   const loadMissedCalls = useCallback(async () => {
     try {
-      setLoading(true);
+      // Only show full-page loader on initial load, not on filter/tab changes
+      if (!initialLoadDone.current) {
+        setLoading(true);
+      } else {
+        setTableLoading(true);
+      }
       setError(null);
 
       // Build base query with filters
@@ -142,7 +156,7 @@ export default function MissedCalls() {
 
       let query = supabase
         .from('call_logs')
-        .select('*', { count: 'exact' })
+        .select('*, users!call_logs_agent_id_fkey(name, phone), leads!left(phone)', { count: 'exact' })
         .eq('organization_id', organizationId)
         .eq('call_status', 'missed');
 
@@ -285,6 +299,8 @@ export default function MissedCalls() {
       setError('Failed to load missed calls');
     } finally {
       setLoading(false);
+      setTableLoading(false);
+      initialLoadDone.current = true;
     }
   }, [user, filters, callLimit, currentPage, zohoFilters, activePlatformTab]);
 
@@ -403,8 +419,8 @@ export default function MissedCalls() {
       const data = callLogs.map(call => ({
         'Call ID': call.smartflo_call_id || '',
         'Call Type': call.call_type || '',
-        'Caller Number': call.caller_number || '',
-        'Called Number': call.called_number || '',
+        'Caller Number': call.call_type === 'outbound' ? (call.users?.phone || call.tata_agent_name || 'Agent') : (call.leads?.phone || call.caller_number || ''),
+        'Called Number': call.call_type === 'outbound' ? (call.leads?.phone || call.caller_number || '') : (call.users?.phone || call.tata_agent_name || 'Agent'),
         'Call Status': call.call_status || '',
         'Duration': formatDuration(call.call_duration),
         'Start Time': call.call_start_time ? new Date(call.call_start_time).toLocaleString() : '',
@@ -761,7 +777,7 @@ export default function MissedCalls() {
                           Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
                         </span>
                         <span className="text-primary font-medium text-sm">
-                          Showing {totalCallsCount} missed calls
+                          Showing {totalCallsCount} missed calls (30 Days)
                         </span>
                       </div>
                     </div>
@@ -902,12 +918,20 @@ export default function MissedCalls() {
 
           <div className="grid grid-cols-1 gap-8">
             {/* Calls List */}
-            <div>
+            <div className="relative">
+              {tableLoading && (
+                <div className="absolute inset-0 bg-white/60 z-10 flex items-center justify-center rounded-lg">
+                  <div className="flex items-center gap-2 text-primary font-medium">
+                    <i className="fas fa-spinner fa-spin"></i>
+                    Loading calls...
+                  </div>
+                </div>
+              )}
               <div className="bg-background-secondary rounded-lg shadow-lg border">
                 <div className="px-6 py-4 border-b border-neutral-200">
                   <div className="flex justify-between items-center">
                     <div>
-                      <h2 className="text-lg font-semibold text-neutral-900">Missed Calls</h2>
+                      <h2 className="text-lg font-semibold text-neutral-900">Missed Calls (30 Days)</h2>
                       <p className="text-sm text-neutral-500 mt-1">
                         View {startIndex}-{endIndex} of total {totalCallsCount} calls
                       </p>
@@ -982,7 +1006,9 @@ export default function MissedCalls() {
                                 </div>
                                 <div>
                                   <div className="text-sm font-bold text-neutral-900 leading-tight">
-                                    {call.caller_number}
+                                    {call.call_type === 'outbound'
+                                      ? (call.leads?.phone || call.caller_number)
+                                      : (call.leads?.phone || call.caller_number)}
                                   </div>
                                   <div className="text-xs text-neutral-400 mt-1 font-medium">
                                     {call.call_type === 'inbound' ? 'Incoming' : 'Outgoing'}
@@ -1009,7 +1035,7 @@ export default function MissedCalls() {
                               </span>
                             </td>
                             <td className="px-6 py-4 whitespace-nowrap text-sm font-bold text-neutral-900">
-                              {call.tata_agent_name || 'Unassigned'}
+                              {call.users?.name || call.tata_agent_name || 'Unassigned'}
                             </td>
                             <td className="px-6 py-4 text-sm font-medium">
                               <button
