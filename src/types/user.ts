@@ -58,6 +58,7 @@ export interface CrmUserProfile {
   designation?: string | null
   preferences?: Record<string, unknown> | null
   callerdesk_member_id?: string | null
+  callerdesk_extension?: string | null
   callerdesk_token?: string | null
   current_call_id?: string | null
   created_at: string

@@ -1116,7 +1116,7 @@ export class CallerDeskService {
 
         const { data: recentCalls } = await supabase
           .from('call_logs')
-          .select('id, smartflo_call_id, caller_number, called_number, call_start_time, call_status')
+          .select('id, smartflo_call_id, caller_number, called_number, call_start_time, call_status, agent_id')
           .eq('organization_id', organizationId)
           .eq('calling_platform', 'callerdesk')
           .eq('call_type', 'outbound')
@@ -1132,7 +1132,7 @@ export class CallerDeskService {
             return rc.call_status === 'initiated' && rcCaller && rcCalled && rcCaller === agentNumClean && rcCalled === customerNumClean;
           });
           if (found) {
-            matchedExistingCall = { id: found.id, smartflo_call_id: found.smartflo_call_id } as unknown as typeof existingCall;
+            matchedExistingCall = { ...found } as unknown as typeof existingCall;
             console.log(`✅ [CallerDeskService] Found matching initiated call by numbers and time: ${found.id}`);
           }
         }
@@ -1443,7 +1443,7 @@ export class CallerDeskService {
         if (callStatus === 'completed' || callStatus === 'failed' || callStatus === 'busy' ||
           callStatus === 'no_answer' || callStatus === 'missed') {
 
-          const targetAgentId = agentId || (matchedExistingCall as any)?.agent_id;
+          const targetAgentId = agentId || (matchedExistingCall as CallLog | null)?.agent_id;
           if (targetAgentId) {
             await supabase
               .from('users')
