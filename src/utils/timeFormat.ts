@@ -1,6 +1,7 @@
 export const formatDateTime = (timestamp: string): string => {
-  const cleanTimestamp = timestamp.replace(/(Z|\+00:?00(\.0+)?)$/, '');
-  return new Date(cleanTimestamp).toLocaleString('en-US', {
+  // Use the timestamp directly; new Date() handles ISO strings (with Z/UTC) correctly
+  // to convert them to the user's local timezone.
+  return new Date(timestamp).toLocaleString('en-US', {
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',
@@ -16,8 +17,7 @@ export const formatDateTime = (timestamp: string): string => {
  * @returns Formatted time string (e.g., "4:33 PM")
  */
 export const formatTime = (timestamp: string): string => {
-  const cleanTimestamp = timestamp.replace(/(Z|\+00:?00(\.0+)?)$/, '');
-  return new Date(cleanTimestamp).toLocaleTimeString('en-US', {
+  return new Date(timestamp).toLocaleTimeString('en-US', {
     hour: 'numeric',
     minute: '2-digit',
     hour12: true
@@ -30,8 +30,7 @@ export const formatTime = (timestamp: string): string => {
  * @returns Formatted date string (e.g., "24/10/2025")
  */
 export const formatDate = (timestamp: string): string => {
-  const cleanTimestamp = timestamp.replace(/(Z|\+00:?00(\.0+)?)$/, '');
-  const date = new Date(cleanTimestamp);
+  const date = new Date(timestamp);
   const day = String(date.getDate()).padStart(2, '0');
   const month = String(date.getMonth() + 1).padStart(2, '0');
   const year = date.getFullYear();
@@ -44,8 +43,7 @@ export const formatDate = (timestamp: string): string => {
  * @returns Object with formatted date, time, and relative time
  */
 export const formatCallTime = (timestamp: string) => {
-  const cleanTimestamp = timestamp.replace(/(Z|\+00:?00(\.0+)?)$/, '');
-  const date = new Date(cleanTimestamp);
+  const date = new Date(timestamp);
   return {
     date: formatDate(timestamp),
     time: formatTime(timestamp),
