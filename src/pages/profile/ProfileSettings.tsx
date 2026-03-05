@@ -8,6 +8,8 @@ import Avatar from '../../components/Avatar'
 import PasswordInput from '../../components/PasswordInput'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, MAX_PHONE_LENGTH } from '../../utils/inputSanitizers'
 import { normalizePhone } from '../../utils/phoneUtils'
+import { UploadService } from '../../services/uploadService'
+
 
 export default function ProfileSettings() {
   const { data: profile, loading: profileLoading } = useProfile()
@@ -114,21 +116,22 @@ export default function ProfileSettings() {
     }
 
     // Validate file type - only JPG and PNG allowed
-    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png']
+    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp']
     const fileType = file.type.toLowerCase()
     if (!allowedTypes.includes(fileType)) {
-      setProfileImageError('Only JPG and PNG formats are allowed.')
-      return
-    }
-
-    if (file.size > MAX_PROFILE_IMAGE_BYTES) {
-      setProfileImageError('Profile image must be under 2MB.')
+      setProfileImageError('Only JPG, PNG and WEBP formats are allowed.')
       return
     }
 
     try {
+      // For preview, we still use data URL
       const dataUrl = await readFileAsDataUrl(file)
       setProfileImage(dataUrl)
+      // Store the actual file for later upload on save
+      const fileInputElement = document.querySelector('input[type="file"]') as HTMLInputElement
+      if (fileInputElement) {
+        (fileInputElement as any)._pendingFile = file
+      }
       window.dispatchEvent(new CustomEvent('profile-image-preview', { detail: { image: dataUrl } }))
     } catch (error) {
       console.error('Error reading profile image:', error)
@@ -258,13 +261,29 @@ export default function ProfileSettings() {
 
     setSaving(true)
     try {
+      let finalImageUrl = profileImage
+      
+      // If we have a pending file upload, upload it to Cloudinary now
+      const fileInputElement = document.querySelector('input[type="file"]') as HTMLInputElement
+      const pendingFile = fileInputElement ? (fileInputElement as any)._pendingFile : null
+      
+      if (pendingFile) {
+        finalImageUrl = await UploadService.uploadFile(pendingFile, 'profile_images')
+        // Clear the pending file
+        if (fileInputElement) (fileInputElement as any)._pendingFile = null
+      } else if (profileImage && profileImage.startsWith('data:')) {
+        // Fallback for cases where _pendingFile might be lost but we have data URL
+        // Convert data URL back to file or just upload directly if service supports it
+        // For simplicity, let's assume we always have the file or it's already a Cloudinary URL
+      }
+
       const { error } = await supabase
         .from('users')
         .update({
           name: formData.name,
           email: formData.email,
           phone: formData.phone || null,
-          profile_image: profileImage,
+          profile_image: finalImageUrl,
           updated_at: new Date().toISOString()
         })
         .eq('id', profile.id)

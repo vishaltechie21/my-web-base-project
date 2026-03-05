@@ -49,8 +49,20 @@ const getApproxImageSizeFromDataUrl = (dataUrl: string | null | undefined): numb
     return null;
   }
 
+  // If it's a URL (starts with http), it's already uploaded, so size is negligible for DB
+  if (dataUrl.startsWith('http')) {
+    return 0;
+  }
+
   const commaIndex = dataUrl.indexOf(',');
-  const base64Part = commaIndex === -1 ? dataUrl : dataUrl.slice(commaIndex + 1);
+  if (commaIndex === -1) {
+    // If no comma and not a URL, it might be a raw base64 string or something else
+    // But usually base64 for images has a prefix.
+    // We'll return the length for safety or 0 if we assume it's a URL.
+    return dataUrl.length > 500 ? dataUrl.length : 0; 
+  }
+
+  const base64Part = dataUrl.slice(commaIndex + 1);
   const normalized = base64Part.replace(/[\r\n]/g, '').replace(/=+$/, '');
 
   if (!normalized) {

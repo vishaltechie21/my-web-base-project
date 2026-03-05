@@ -52,6 +52,8 @@ import { TataTeleService } from './src/services/tataTeleService.js';
 import housingRoutes from './src/routes/housing.js';
 import otpRoutes from './src/routes/otp.js';
 import feedbackRoutes from './src/routes/feedback.js';
+import uploadRoutes from './src/routes/upload.js';
+
 
 
 const app = express();
@@ -301,6 +303,8 @@ app.use('/api/offboarding', offboardingRoutes);
 app.use('/api/housing', housingRoutes);
 app.use('/api/otp', otpRoutes);
 app.use('/api/feedback', feedbackRoutes);
+app.use('/api/upload', uploadRoutes);
+
 // Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts
 app.use('/api/ai-calling', aiCallingRoutes);
 const aiCallingBaseUrl = process.env.BASE_URL || process.env.AI_CALLING_BASE_URL || process.env.VITE_APP_URL || '(not set)';
