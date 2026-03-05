@@ -53,6 +53,8 @@ import housingRoutes from './src/routes/housing.js';
 import otpRoutes from './src/routes/otp.js';
 import feedbackRoutes from './src/routes/feedback.js';
 import uploadRoutes from './src/routes/upload.js';
+import propertiesRoutes from './src/routes/properties.js';
+import adminAnalyticsRoutes from './src/routes/adminAnalytics.js';
 
 
 
@@ -300,10 +302,12 @@ app.use('/api/hrms/dashboard', hrmsDashboardRoutes);
 app.use('/api/performance', performanceRoutes);
 app.use('/api/onboarding', onboardingRoutes);
 app.use('/api/offboarding', offboardingRoutes);
+app.use('/api/admin/analytics', adminAnalyticsRoutes);
 app.use('/api/housing', housingRoutes);
 app.use('/api/otp', otpRoutes);
 app.use('/api/feedback', feedbackRoutes);
 app.use('/api/upload', uploadRoutes);
+app.use('/api/properties', propertiesRoutes);
 
 // Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts
 app.use('/api/ai-calling', aiCallingRoutes);

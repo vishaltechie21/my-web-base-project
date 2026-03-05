@@ -1,0 +1,66 @@
+import { API_BASE_URL } from '../api';
+
+export interface AdminAnalyticsOverview {
+  totalUsers: number;
+  totalSellers: number;
+  totalProperties: number;
+  totalActiveListings: number;
+  totalViews: number;
+  totalSaves: number;
+  totalContactRequests: number;
+}
+
+export interface CityActivity {
+  city: string;
+  count: number;
+}
+
+export interface TopProperty {
+  id: string;
+  title: string;
+  views: number;
+  location: string;
+  price: number;
+}
+
+export interface PopularAmenity {
+  amenity: string;
+  count: number;
+}
+
+export class AdminAnalyticsService {
+  private static async fetchFromBackend<T>(endpoint: string): Promise<T> {
+    const response = await fetch(`${API_BASE_URL}${endpoint}`, {
+      method: 'GET',
+      headers: {
+        'Content-Type': 'application/json',
+        // Auth headers should be handled by an interceptor or passed here if needed
+        // Assuming the backend handles auth via session/tokens if applicable
+      },
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.error || `Failed to fetch from ${endpoint}`);
+    }
+
+    const result = await response.json();
+    return result.data;
+  }
+
+  static async getOverview(): Promise<AdminAnalyticsOverview> {
+    return this.fetchFromBackend<AdminAnalyticsOverview>('/api/admin/analytics/overview');
+  }
+
+  static async getCitiesActivity(): Promise<CityActivity[]> {
+    return this.fetchFromBackend<CityActivity[]>('/api/admin/analytics/cities');
+  }
+
+  static async getTopProperties(): Promise<TopProperty[]> {
+    return this.fetchFromBackend<TopProperty[]>('/api/admin/analytics/top-properties');
+  }
+
+  static async getPopularAmenities(): Promise<PopularAmenity[]> {
+    return this.fetchFromBackend<PopularAmenity[]>('/api/admin/analytics/amenities');
+  }
+}

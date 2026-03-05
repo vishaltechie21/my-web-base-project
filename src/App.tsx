@@ -111,6 +111,7 @@ import PayrollIntegration from './pages/hrms/PayrollIntegration'
 import BiometricIntegration from './pages/hrms/BiometricIntegration'
 import MyPerformance from './pages/hrms/performance/MyPerformance'
 import OrganizationAnalytics from './pages/hrms/performance/OrganizationAnalytics'
+import OrganizationAnalyticsCRM from './pages/organizations/Analytics'
 import OrganizationHrList from './pages/organizations/hr/HrList'
 import CreateHr from './pages/organizations/hr/CreateHr'
 import AssignHr from './pages/organizations/hr/AssignHr'
@@ -1264,6 +1265,13 @@ export default function App() {
                               </FeatureGuard>
                             </RoleGuard>
                           } />
+                          <Route path="/organization/analytics" element={
+                            <RoleGuard allowedRoles={['organization']}>
+                              <FeatureGuard feature="analytics">
+                                <OrganizationAnalyticsCRM />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
 
                           {/* Role-based routes - Superadmin */}
                           <Route path="/superadmin/dashboard" element={
@@ -1350,6 +1358,13 @@ export default function App() {
                             <RoleGuard allowedRoles={['administrator']}>
                               <FeatureGuard feature="inventory_management">
                                 <OverdueUnits />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/superadmin/analytics" element={
+                            <RoleGuard allowedRoles={['administrator']}>
+                              <FeatureGuard feature="analytics">
+                                <OrganizationAnalyticsCRM />
                               </FeatureGuard>
                             </RoleGuard>
                           } />
