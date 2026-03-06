@@ -78,6 +78,12 @@ const io = new SocketIOServer(server, {
 
 app.use(cors());
 
+// Global logger to track incoming requests
+app.use((req, res, next) => {
+    console.log(`[Server] Incoming ${req.method} request to: ${req.url}`);
+    next();
+});
+
 // JSON body parser - MUST be before routes
 app.use(express.json({
   limit: '10mb',
@@ -910,4 +916,5 @@ process.on('unhandledRejection', (reason) => {
   console.error('Unhandled Rejection:', reason);
 
 });
+
 

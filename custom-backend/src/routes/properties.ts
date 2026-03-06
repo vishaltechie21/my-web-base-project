@@ -11,7 +11,8 @@ const router = express.Router();
 router.post('/', async (req: Request, res: Response) => {
     try {
         const propertyData = req.body;
-        console.log('📝 Creating property through backend:', propertyData.title);
+        console.log('📝 [Backend] Creating property:', propertyData.title);
+        console.log('📦 [Backend] Property Data payload:', JSON.stringify(propertyData, null, 2));
         
         const { data, error } = await supabase
             .from('properties')
@@ -19,11 +20,16 @@ router.post('/', async (req: Request, res: Response) => {
             .select()
             .single();
 
-        if (error) throw error;
+        if (error) {
+            console.error('❌ [Backend] Supabase insert error:', error.message, error.details, error.hint);
+            throw error;
+        }
+        
+        console.log('✅ [Backend] Property created successfully:', data.id);
         res.status(201).json({ success: true, data });
     } catch (error: any) {
-        console.error('Error creating property:', error);
-        res.status(500).json({ success: false, error: error.message });
+        console.error('❌ [Backend] Error in /api/properties POST:', error);
+        res.status(500).json({ success: false, error: error.message, details: error.details });
     }
 });
 
