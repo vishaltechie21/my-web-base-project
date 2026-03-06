@@ -4,6 +4,50 @@ import { supabase } from '../config/database.js';
 const router = express.Router();
 
 /**
+ * @route   POST /api/properties
+ * @desc    Create a new property
+ * @access  Public (should be private)
+ */
+router.post('/', async (req: Request, res: Response) => {
+    try {
+        const propertyData = req.body;
+        console.log('📝 Creating property through backend:', propertyData.title);
+        
+        const { data, error } = await supabase
+            .from('properties')
+            .insert(propertyData)
+            .select()
+            .single();
+
+        if (error) throw error;
+        res.status(201).json({ success: true, data });
+    } catch (error: any) {
+        console.error('Error creating property:', error);
+        res.status(500).json({ success: false, error: error.message });
+    }
+});
+
+/**
+ * @route   GET /api/properties
+ * @desc    Get all properties (newest first)
+ * @access  Public
+ */
+router.get('/', async (req: Request, res: Response) => {
+    try {
+        const { data, error } = await supabase
+            .from('properties')
+            .select('*')
+            .order('created_at', { ascending: false });
+
+        if (error) throw error;
+        res.json({ success: true, data: data || [] });
+    } catch (error: any) {
+        console.error('Error fetching all properties:', error);
+        res.status(500).json({ success: false, error: error.message });
+    }
+});
+
+/**
  * @route   GET /api/properties/featured
  * @desc    Get featured properties ranked by score
  * @access  Public

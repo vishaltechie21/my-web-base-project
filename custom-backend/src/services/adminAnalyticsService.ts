@@ -53,11 +53,12 @@ export class AdminAnalyticsService {
 
       if (propsError) throw propsError;
 
-      const totalProperties = properties.length;
-      const totalActiveListings = properties.filter((p: any) => p.status === 'available').length;
-      const totalViews = properties.reduce((sum: number, p: any) => sum + (p.views || 0), 0);
-      const totalSaves = properties.reduce((sum: number, p: any) => sum + (p.saves || 0), 0);
-      const totalContactRequests = properties.reduce((sum: number, p: any) => sum + (p.contact_requests || 0), 0);
+      const props = properties || [];
+      const totalProperties = props.length;
+      const totalActiveListings = props.filter((p: any) => p.status === 'available').length;
+      const totalViews = props.reduce((sum: number, p: any) => sum + (p.views || 0), 0);
+      const totalSaves = props.reduce((sum: number, p: any) => sum + (p.saves || 0), 0);
+      const totalContactRequests = props.reduce((sum: number, p: any) => sum + (p.contact_requests || 0), 0);
 
       return {
         totalUsers: totalUsers || 0,
@@ -69,7 +70,7 @@ export class AdminAnalyticsService {
         totalContactRequests
       };
     } catch (error) {
-      console.error('Error in getOverview:', error);
+      console.error('Error in AdminAnalyticsService.getOverview:', error);
       throw error;
     }
   }
@@ -83,7 +84,8 @@ export class AdminAnalyticsService {
       if (error) throw error;
 
       const cityMap: Record<string, number> = {};
-      data.forEach((p: any) => {
+      const props = data || [];
+      props.forEach((p: any) => {
         const city = p.location || 'Unknown';
         cityMap[city] = (cityMap[city] || 0) + 1;
       });
@@ -93,7 +95,7 @@ export class AdminAnalyticsService {
         .sort((a, b) => b.count - a.count)
         .slice(0, 10);
     } catch (error) {
-      console.error('Error in getCitiesActivity:', error);
+      console.error('Error in AdminAnalyticsService.getCitiesActivity:', error);
       throw error;
     }
   }
@@ -102,21 +104,32 @@ export class AdminAnalyticsService {
     try {
       const { data, error } = await supabase
         .from('properties')
-        .select('id, title, views, location, price')
+        .select('*')
+        .order('popularity_score', { ascending: false })
         .order('views', { ascending: false })
         .limit(10);
 
       if (error) throw error;
 
-      return (data || []).map((p: any) => ({
+      return (data || []).map((p) => ({
         id: p.id,
         title: p.title,
         views: p.views || 0,
         location: p.location,
-        price: p.price
+        price: p.price,
+        property_category: p.property_category,
+        listing_type: p.listing_type,
+        bedrooms: p.bedrooms,
+        bathrooms: p.bathrooms,
+        size_sqft: p.size_sqft,
+        description: p.description,
+        amenities: p.amenities,
+        images: p.images,
+        popularity_score: p.popularity_score,
+        admin_boost: p.admin_boost
       }));
     } catch (error) {
-      console.error('Error in getTopProperties:', error);
+      console.error('Error in AdminAnalyticsService.getTopProperties:', error);
       throw error;
     }
   }
@@ -130,7 +143,8 @@ export class AdminAnalyticsService {
       if (error) throw error;
 
       const amenityMap: Record<string, number> = {};
-      data.forEach((p: any) => {
+      const props = data || [];
+      props.forEach((p: any) => {
         if (p.amenities && Array.isArray(p.amenities)) {
           p.amenities.forEach((amenity: string) => {
             amenityMap[amenity] = (amenityMap[amenity] || 0) + 1;
@@ -143,7 +157,7 @@ export class AdminAnalyticsService {
         .sort((a, b) => b.count - a.count)
         .slice(0, 10);
     } catch (error) {
-      console.error('Error in getPopularAmenities:', error);
+      console.error('Error in AdminAnalyticsService.getPopularAmenities:', error);
       throw error;
     }
   }

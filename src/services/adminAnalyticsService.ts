@@ -21,6 +21,16 @@ export interface TopProperty {
   views: number;
   location: string;
   price: number;
+  property_category?: string;
+  listing_type?: string;
+  bedrooms?: number;
+  bathrooms?: number;
+  size_sqft?: number;
+  description?: string;
+  amenities?: string[];
+  images?: string[];
+  popularity_score?: number;
+  admin_boost?: number;
 }
 
 export interface PopularAmenity {
