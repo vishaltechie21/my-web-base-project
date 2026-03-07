@@ -1,6 +1,6 @@
-import React, { useEffect, useState, useRef, useCallback } from 'react'
+import React, { useEffect, useState, useRef, useCallback, useMemo } from 'react'
 import { createPortal } from 'react-dom'
-import { useParams, useNavigate } from 'react-router-dom'
+import { useParams, useNavigate, useLocation } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
@@ -206,6 +206,7 @@ const collectLeadValidationErrors = (data: Partial<LeadRow>): string[] => {
 export default function LeadProfile() {
     const { id } = useParams<{ id: string }>()
     const navigate = useNavigate()
+    const location = useLocation()
     const { data: profile } = useProfile()
     const { hasFeature } = useFeatures()
     const { setIsFormActive, setFormType, setHasUserInteracted } = useFormContext()
@@ -284,7 +285,7 @@ export default function LeadProfile() {
         }
     }, [id, setIsFormActive, setFormType, setHasUserInteracted])
 
-    const showEditingInProgressWarning = () => {
+    const showEditingInProgressWarning = useCallback(() => {
         const message = isTimelineNoteEditing
             ? timelineGuardMessage
             : isInlineFieldEditing
@@ -297,15 +298,15 @@ export default function LeadProfile() {
             icon: 'info',
             confirmButtonText: 'OK'
         })
-    }
+    }, [isTimelineNoteEditing, isInlineFieldEditing, timelineGuardMessage])
 
-    const shouldBlockTopAction = () => {
+    const shouldBlockTopAction = useCallback(() => {
         if (areTopActionsTemporarilyDisabled) {
             showEditingInProgressWarning()
             return true
         }
         return false
-    }
+    }, [areTopActionsTemporarilyDisabled, showEditingInProgressWarning])
 
     const {
         loadTaskCounts,
@@ -313,7 +314,7 @@ export default function LeadProfile() {
         handleOpenTasks,
         handleClosedTasks,
         handleTaskClick
-    } = createTaskHandlers({
+    } = useMemo(() => createTaskHandlers({
         lead,
         navigate,
         shouldBlockTopAction,
@@ -321,7 +322,7 @@ export default function LeadProfile() {
         setShowTaskListModal,
         setTaskCounts,
         getActiveTab: () => activeTab
-    })
+    }), [lead, navigate, shouldBlockTopAction, setTaskListStatus, setShowTaskListModal, setTaskCounts, activeTab])
 
     useEffect(() => {
         const handler = (event: Event) => {
@@ -361,7 +362,7 @@ export default function LeadProfile() {
         }
     }, [])
 
-    const canEditLeadStatus = profile?.role === 'agent' || profile?.role === 'manager' || profile?.role === 'organization' || profile?.role === 'administrator'
+    const canEditLeadStatus = profile?.role === 'agent'
     const hasSiteVisitData = Boolean(
         lead?.date ||
         lead?.time ||
@@ -646,6 +647,7 @@ export default function LeadProfile() {
         }
     }, [id])
 
+    const plotIdsKey = JSON.stringify(lead?.plot_ids || [])
     const loadUnitHoldData = useCallback(async () => {
         if (!lead?.id || !hasInventoryFeature) {
             setLeadUnits([])
@@ -654,13 +656,12 @@ export default function LeadProfile() {
         }
 
         const trackedUnitIds = new Set<string>()
-        if (Array.isArray(lead.plot_ids)) {
-            lead.plot_ids.forEach(unitId => {
-                if (unitId) {
-                    trackedUnitIds.add(unitId)
-                }
-            })
-        }
+        const currentPlotIds = JSON.parse(plotIdsKey) as string[]
+        currentPlotIds.forEach(unitId => {
+            if (unitId) {
+                trackedUnitIds.add(unitId)
+            }
+        })
 
         if (lead.plot_id) {
             trackedUnitIds.add(lead.plot_id)
@@ -742,7 +743,7 @@ export default function LeadProfile() {
         } finally {
             setUnitHoldLoading(false)
         }
-    }, [hasInventoryFeature, lead?.id, lead?.plot_id, lead?.plot_ids, lead?.primary_plot_id, refreshLead])
+    }, [hasInventoryFeature, lead?.id, lead?.plot_id, plotIdsKey, lead?.primary_plot_id, refreshLead])
 
     useEffect(() => {
         void refreshLead()
@@ -1873,7 +1874,7 @@ export default function LeadProfile() {
                 if (profile.role === 'organization') {
                     // Organization can see all agents in their org (managers are excluded)
                     query = query
-                        .eq('role', 'agent')
+                        .in('role', ['agent', 'independent_agent', 'channel_partner'])
                         .eq('organization_id', profile.id)
                 } else if (profile.role === 'manager') {
                     // Manager can only see their own agents
@@ -1882,7 +1883,7 @@ export default function LeadProfile() {
                         .eq('parent_id', profile.id)
                 } else if (profile.role === 'administrator') {
                     query = query
-                        .eq('role', 'agent')
+                        .in('role', ['agent', 'independent_agent', 'channel_partner'])
 
                     if (lead?.organization_id) {
                         query = query.eq('organization_id', lead.organization_id)
@@ -1919,6 +1920,28 @@ export default function LeadProfile() {
             })
             setShowReassignModal(false)
             return
+        }
+
+        if (profile?.role === 'manager') {
+            const { data: managedAgent, error: managedAgentError } = await supabase
+                .from('users')
+                .select('id')
+                .eq('id', newAgentId)
+                .eq('parent_id', profile.id)
+                .eq('role', 'agent')
+                .single()
+
+            if (managedAgentError || !managedAgent) {
+                await Swal.fire({
+                    title: 'Permission Denied',
+                    text: 'You can only reassign to agents under your management.',
+                    icon: 'error',
+                    confirmButtonText: 'OK'
+                })
+                setShowReassignModal(false)
+                setSelectedNewAgent(null)
+                return
+            }
         }
 
         try {
@@ -2889,7 +2912,14 @@ export default function LeadProfile() {
                 onToggleReopenDealModal={setShowReopenDealModal}
                 onToggleConvertModal={setShowConvertModal}
                 onToggleReassignModal={setShowReassignModal}
-                onBack={() => navigate(-1)}
+                onBack={() => {
+                    const state = location.state as { backTo?: string } | null
+                    if (state?.backTo && typeof state.backTo === 'string') {
+                        navigate(state.backTo)
+                        return
+                    }
+                    navigate(-1)
+                }}
                 onNavigateToWhatsapp={(phoneNumber: string) => navigate(`/lead_whatsapp/${encodeURIComponent(phoneNumber)}`)}
                 onInitiateStatusChange={(change: { oldStatus: string; newStatus: string }) => setPendingStatusChange(change)}
                 onToggleStatusChangeModal={setShowStatusChangeModal}

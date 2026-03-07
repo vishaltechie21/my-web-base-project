@@ -30,7 +30,16 @@ export class FeedbackController {
         return;
       }
 
-      const orgId = user.organization_id;
+      let orgId = user.organization_id;
+
+      // If administrator, allow overriding organization_id from headers
+      const role = (req as AuthRequest).userRole as string;
+      if (role === 'administrator') {
+        const headerOrgId = req.headers['x-organization-id'] as string;
+        if (headerOrgId && headerOrgId !== 'null' && headerOrgId !== 'undefined') {
+          orgId = headerOrgId;
+        }
+      }
 
       const feedback = await FeedbackService.createFeedback(userId, orgId, req.body);
       res.status(201).json({ data: feedback, message: 'Feedback submitted successfully' });
@@ -62,7 +71,15 @@ export class FeedbackController {
         return;
       }
 
-      const orgId = user.organization_id;
+      let orgId = user.organization_id;
+
+      // If administrator, allow overriding organization_id from headers (from useHRMSOrganization)
+      if (role === 'administrator') {
+        const headerOrgId = req.headers['x-organization-id'] as string;
+        if (headerOrgId && headerOrgId !== 'null' && headerOrgId !== 'undefined') {
+          orgId = headerOrgId;
+        }
+      }
 
       const filters = {
         status: req.query.status as string,

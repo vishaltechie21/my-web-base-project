@@ -17,14 +17,6 @@ export class NotificationService {
         throw new Error('title and body are required for notification');
       }
 
-      console.log('📧 NotificationService: Creating notification:', {
-        user_id: request.user_id,
-        title: request.title,
-        type: request.type,
-        organization_id: request.organization_id,
-        lead_id: request.lead_id
-      });
-
       const { data, error } = await supabase
         .from('notification')
         .insert({
@@ -56,8 +48,6 @@ export class NotificationService {
       if (!data) {
         throw new Error('Notification was not created - no data returned');
       }
-
-      console.log('✅ NotificationService: Notification created in database:', data.id);
 
       // Automatically trigger push notification
       try {
@@ -95,8 +85,6 @@ export class NotificationService {
 
           if (!response.ok) {
             console.warn(`Failed to trigger webhook ${url}:`, await response.text());
-          } else {
-            console.log(`✅ Webhook ${url} triggered successfully`);
           }
         } catch (error) {
           console.error(`Error triggering webhook ${url}:`, error);
@@ -122,16 +110,6 @@ export class NotificationService {
 
     if (error) {
       throw new Error(`Failed to fetch notifications: ${error.message}`);
-    }
-
-    // Debug: Log the raw timestamps from database
-    if (data && data.length > 0) {
-      console.log('🔍 DEBUG Raw notification timestamps from DB:', data.map(n => ({
-        id: n.id,
-        title: n.title,
-        created_at: n.created_at,
-        created_at_type: typeof n.created_at
-      })));
     }
 
     return data as Notification[];

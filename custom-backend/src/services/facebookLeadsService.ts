@@ -63,19 +63,6 @@ export class FacebookLeadsService {
     }
 
     console.log(`✅ Meta service initialized with ${this.forms.length} active forms`);
-    if (this.forms.length > 0) {
-      console.log('📊 Active Forms List:');
-      this.forms.forEach((form, index) => {
-        console.log(`   ${index + 1}. ${form.name} - ID: ${form.id}`);
-      });
-
-      // Webhooks are always used for real-time lead delivery (polling removed)
-      console.log(`⚡ REAL-TIME MODE: Using webhooks for instant lead delivery`);
-      console.log(`📍 Webhook endpoint: POST /webhook/facebook-leadgen`);
-      console.log(`🎯 Leads will be delivered instantly (0.1-2 seconds)`);
-      console.log(`💡 Configure webhook URL in Meta Developer Console`);
-    }
-    console.log('');
   }
 
   // Load Meta configuration from database

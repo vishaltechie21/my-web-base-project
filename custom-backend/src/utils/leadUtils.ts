@@ -261,6 +261,9 @@ export class LeadTransformer {
       postal_code: lead.postalCode ? LeadValidator.sanitizeString(lead.postalCode) : null,
       country: lead.country ? LeadValidator.sanitizeString(lead.country) : null,
       lead_source: 'Meta Ads Manual Sync',
+      ad_platform: 'meta_ads',
+      ad_lead_id: lead.leadId,
+      ad_campaign_id: lead.campaignId,
       subsource: lead.adNetwork || 'facebook',
       status: 'Not Contacted',
       priority: 'Normal',
@@ -269,6 +272,9 @@ export class LeadTransformer {
       private: false,
       organization_id: null,
       assigned_to: null,
+      form_data: lead as unknown as Record<string, unknown>,
+      form_name: lead.formId || 'Unknown Form',
+      description: null
     };
 
     return this.cleanLeadData(leadData);

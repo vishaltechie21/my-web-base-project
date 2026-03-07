@@ -1,9 +1,10 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
-import { useNavigate, useLocation } from 'react-router-dom'
+import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { Database } from '../../../supabase/types/database.types'
 import { useProfile } from '../../hooks/useProfile'
 import { useDebounce } from '../../hooks/useDebounce'
+import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt'
 import { QuotationExpiryService } from '../../services/quotationExpiryService.ts'
 import Swal from 'sweetalert2'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
@@ -11,6 +12,11 @@ import Tooltip from '../../components/Tooltip'
 import type { ZohoFilterData, FieldFilter, ZohoStyleFilterPanelHandle } from '../../components/filters/FilterSlidebar'
 import { formatDate } from '../../utils/dateFormat'
 import DealSourceStats from '../../components/DealSourceStats'
+import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
+import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
+import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal'
+import { DEAL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
+
 
 type ReopenRequestInfo = {
   eventId: string;
@@ -52,33 +58,8 @@ const truncateReasonText = (text: string, maxLength = MAX_REASON_PREVIEW_LENGTH)
 export default function Deals() {
   const navigate = useNavigate()
   const location = useLocation()
+  const [searchParams, setSearchParams] = useSearchParams()
   const { data: profile } = useProfile()
-  const [rows, setRows] = useState<DealRow[]>([])
-  const [loading, setLoading] = useState(true)
-  const [error, setError] = useState<string | null>(null)
-  const [searchTerm, setSearchTerm] = useState('')
-  const [stageFilter, setStageFilter] = useState('all')
-  const [dealSourceFilter, setDealSourceFilter] = useState('all')
-  const [itemsPerPage, setItemsPerPage] = useState(10)
-  const [currentPage, setCurrentPage] = useState(1)
-
-  // Deal counts by stage
-  const [totalDealsCount, setTotalDealsCount] = useState<number>(0)
-  const [qualifiedCount, setQualifiedCount] = useState<number>(0)
-  const [siteVisitCount, setSiteVisitCount] = useState<number>(0)
-  const [quotationCount, setQuotationCount] = useState<number>(0)
-  const [negotiationCount, setNegotiationCount] = useState<number>(0)
-  const [otherDealsCount, setOtherDealsCount] = useState<number>(0)
-
-  // Filter state
-  const [showZohoFilters, setShowZohoFilters] = useState(false)
-  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null)
-  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
-  const [isFilterHovered, setIsFilterHovered] = useState(false)
-  const zohoFilterPanelRef = useRef<ZohoStyleFilterPanelHandle | null>(null)
-
-  // Performance optimization
-  const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
 
   // Determine view type based on route (supports role-based prefixes like /agent, /manager, /organization, /superadmin)
   const viewType = useMemo(() => {
@@ -99,15 +80,98 @@ export default function Deals() {
     return 'deals'
   }, [viewType])
 
+  const [rows, setRows] = useState<DealRow[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  // Initialize state from sessionStorage
+  const [searchTerm, setSearchTerm] = useState(() => {
+    try {
+      return sessionStorage.getItem(`${entityTypeForFilters}-searchTerm`) || ''
+    } catch { return '' }
+  })
+
+  const [stageFilter, setStageFilter] = useState(() => {
+    try {
+      return sessionStorage.getItem(`${entityTypeForFilters}-stageFilter`) || 'all'
+    } catch { return 'all' }
+  })
+
+  const [dealSourceFilter, setDealSourceFilter] = useState(() => {
+    try {
+      return sessionStorage.getItem(`${entityTypeForFilters}-dealSourceFilter`) || 'all'
+    } catch { return 'all' }
+  })
+  const [itemsPerPage, setItemsPerPage] = useState(() => getItemsPerPageFromSearchParams(searchParams))
+  const [currentPage, setCurrentPage] = useState(1)
+
+  // Deal counts by stage
+  const [totalDealsCount, setTotalDealsCount] = useState<number>(0)
+  const [qualifiedCount, setQualifiedCount] = useState<number>(0)
+  const [siteVisitCount, setSiteVisitCount] = useState<number>(0)
+  const [quotationCount, setQuotationCount] = useState<number>(0)
+  const [negotiationCount, setNegotiationCount] = useState<number>(0)
+  const [otherDealsCount, setOtherDealsCount] = useState<number>(0)
+
+  // Filter state
+  const [showZohoFilters, setShowZohoFilters] = useState(false)
+  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(() => {
+    try {
+      const saved = sessionStorage.getItem(`${entityTypeForFilters}-zohoFilters`)
+      return saved ? JSON.parse(saved) : null
+    } catch { return null }
+  })
+  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false)
+  const [isFilterHovered, setIsFilterHovered] = useState(false)
+  const [showExportModal, setShowExportModal] = useState(false)
+  const [exportFormat, setExportFormat] = useState<'csv' | 'excel' | 'json'>('csv')
+  const zohoFilterPanelRef = useRef<ZohoStyleFilterPanelHandle | null>(null)
+
+
+  // Performance optimization
+  const debouncedSearchTerm = useDebounce(searchTerm, 300) // 300ms debounce
+
+
+
   // Reset filters and filter visibility when view type changes
+  // Persist filters to sessionStorage
   useEffect(() => {
-    setZohoFilters(null)
-    setSearchTerm('')
-    setDealSourceFilter('all')
+    sessionStorage.setItem(`${entityTypeForFilters}-searchTerm`, searchTerm)
+  }, [searchTerm, entityTypeForFilters])
+
+  useEffect(() => {
+    sessionStorage.setItem(`${entityTypeForFilters}-stageFilter`, stageFilter)
+  }, [stageFilter, entityTypeForFilters])
+
+  useEffect(() => {
+    sessionStorage.setItem(`${entityTypeForFilters}-dealSourceFilter`, dealSourceFilter)
+  }, [dealSourceFilter, entityTypeForFilters])
+
+  useEffect(() => {
+    if (zohoFilters) {
+      sessionStorage.setItem(`${entityTypeForFilters}-zohoFilters`, JSON.stringify(zohoFilters))
+    } else {
+      sessionStorage.removeItem(`${entityTypeForFilters}-zohoFilters`)
+    }
+  }, [zohoFilters, entityTypeForFilters])
+
+  // Load saved filters when view type changes
+  useEffect(() => {
     setCurrentPage(1)
-    setShowZohoFilters(false) // Reset filter visibility when switching views
-    setIsFilterCollapsed(false) // Reset collapse state
-  }, [viewType])
+    setShowZohoFilters(false)
+    setIsFilterCollapsed(false)
+
+    // Load persisted filters for the new view type
+    const savedSearch = sessionStorage.getItem(`${entityTypeForFilters}-searchTerm`) || ''
+    const savedStage = sessionStorage.getItem(`${entityTypeForFilters}-stageFilter`) || 'all'
+    const savedSource = sessionStorage.getItem(`${entityTypeForFilters}-dealSourceFilter`) || 'all'
+    const savedZoho = sessionStorage.getItem(`${entityTypeForFilters}-zohoFilters`)
+
+    setSearchTerm(savedSearch)
+    setStageFilter(savedStage)
+    setDealSourceFilter(savedSource)
+    setZohoFilters(savedZoho ? JSON.parse(savedZoho) : null)
+  }, [viewType, entityTypeForFilters])
 
   // Get stage filter based on view type
   const stageFilterValue = useMemo(() => {
@@ -781,6 +845,11 @@ export default function Deals() {
       return f.value
     }).length
     : 0
+  const hasActiveFilters =
+    Boolean(searchTerm && searchTerm.trim()) ||
+    stageFilter !== 'all' ||
+    dealSourceFilter !== 'all' ||
+    activeZohoFiltersCount > 0
 
   // Get detailed active filter information for display
   interface FilterDetail {
@@ -811,7 +880,7 @@ export default function Deals() {
         name: 'Stage',
         subFilters: [stageFilter]
       })
-    } else if (stageFilterValue) {
+    } else if (stageFilterValue && viewType !== 'won' && viewType !== 'lost') {
       filterDetails.push({
         key: 'stage',
         kind: 'stage',
@@ -892,7 +961,7 @@ export default function Deals() {
       })
     }
     return filterDetails
-  }, [searchTerm, stageFilter, stageFilterValue, dealSourceFilter, zohoFilters])
+  }, [searchTerm, stageFilter, stageFilterValue, dealSourceFilter, zohoFilters, viewType])
 
   // Get active filter names for backward compatibility
   const activeFilterNames = useMemo(() => {
@@ -915,35 +984,14 @@ export default function Deals() {
     }
     if (filter.kind !== 'zoho' || !filter.zohoFilterId || !filter.zohoFilterType) return
     setZohoFilters(prev => {
-      if (!prev) return prev
-      const nextFieldFilters = prev.fieldFilters.map(f => {
-        if (f.id !== filter.zohoFilterId) return f
-        if (filter.operator && f.operator !== filter.operator) return f
-        if (f.type !== filter.zohoFilterType) return f
-        if (f.type === 'multiselect') {
-          const current = Array.isArray(f.value) ? (f.value as string[]).map(v => String(v)) : []
-          const nextValues = rawValue ? current.filter(v => v !== rawValue) : []
-          return { ...f, value: nextValues, active: nextValues.length > 0 }
-        }
-        if (f.type === 'daterange') {
-          const current = (f.value && typeof f.value === 'object') ? (f.value as { from?: string; to?: string }) : { from: '', to: '' }
-          if (rawValue === 'from') {
-            const nextValue = { ...current, from: '' }
-            return { ...f, value: nextValue, active: Boolean(nextValue.to) }
-          }
-          if (rawValue === 'to') {
-            const nextValue = { ...current, to: '' }
-            return { ...f, value: nextValue, active: Boolean(nextValue.from) }
-          }
-          return { ...f, value: { from: '', to: '' }, active: false }
-        }
-        if (f.type === 'number') {
-          return { ...f, value: 0, active: false }
-        }
-        return { ...f, value: '', active: false }
+      const next = removeSingleZohoFilterValue(prev, {
+        zohoFilterId: filter.zohoFilterId!,
+        zohoFilterType: filter.zohoFilterType!,
+        operator: filter.operator,
+        rawValue
       })
       if (filter.zohoFilterId === 'lead_source') {
-        const values = nextFieldFilters.find(ff => ff.id === 'lead_source' && ff.type === 'multiselect')
+        const values = next?.fieldFilters.find(ff => ff.id === 'lead_source' && ff.type === 'multiselect')
         if (values && Array.isArray(values.value)) {
           const v = (values.value as string[]).map(x => String(x))
           if (v.length === 1) {
@@ -962,7 +1010,7 @@ export default function Deals() {
           setDealSourceFilter('all')
         }
       }
-      return { ...prev, fieldFilters: nextFieldFilters }
+      return next
     })
   }
 
@@ -1031,54 +1079,39 @@ export default function Deals() {
     }
   }
 
+  useFilterClearGuard({
+    active: hasActiveFilters,
+    onClear: handleClearAllFilters,
+    beforeUnload: false
+  })
+
   const handleExportFilteredResults = async (format: 'csv' | 'excel' | 'json') => {
+    setExportFormat(format)
+    setShowExportModal(true)
+  }
+
+  const handlePerformExport = async (selectedFields: string[]) => {
     try {
-      const data = filteredRows.map(row => {
-        if (viewType === 'reopen') {
-          return {
-            'Deal Name': row.full_name || `${row.first_name || ''} ${row.last_name || ''}`.trim(),
-            'Requested Stage': row.reopenRequest?.requestedStage || '',
-            'Requested By': row.reopenRequest?.requestedBy || '',
-            'Requester Role': row.reopenRequest?.requestedByRole || '',
-            'Reason': row.reopenRequest?.reason || '',
-            'Requested On': row.reopenRequest?.requestedAt ? formatDate(row.reopenRequest.requestedAt) : '',
-            'Current Stage': row.deal_stage || '',
-            'Assigned To': row.assigned_user?.name || ''
-          }
-        }
-
-        return {
-          'Deal Name': row.full_name || `${row.first_name || ''} ${row.last_name || ''}`.trim(),
-          'Email': row.email || '',
-          'Phone': row.phone || '',
-          'Source': row.lead_source || (row.ad_platform === 'website' ? 'Website' : ''),
-          'Subsource': row.subsource || '',
-          'Deal Stage': row.deal_stage || '',
-          'Deal Value': row.deal_value || '',
-          'Company': row.company || '',
-          'Status': row.status || '',
-          'Created': formatDate(row.created_at)
-        }
-      })
-
-      if (format === 'csv') {
-        const csvContent = [
-          Object.keys(data[0] || {}).join(','),
-          ...data.map(row => Object.values(row).map(val => `"${val}"`).join(','))
-        ].join('\n')
-        const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' })
-        const link = document.createElement('a')
-        link.href = URL.createObjectURL(blob)
-        link.download = `deals-${new Date().toISOString().split('T')[0]}.csv`
-        link.click()
-      } else if (format === 'json') {
-        const jsonContent = JSON.stringify(data, null, 2)
-        const blob = new Blob([jsonContent], { type: 'application/json' })
-        const link = document.createElement('a')
-        link.href = URL.createObjectURL(blob)
-        link.download = `deals-${new Date().toISOString().split('T')[0]}.json`
-        link.click()
+      if (filteredRows.length === 0) {
+        await Swal.fire({
+          title: 'No Results',
+          text: 'There are no deals matching the current filters to export.',
+          icon: 'info',
+          confirmButtonText: 'OK'
+        })
+        return
       }
+
+      const filename = `deals_${new Date().toISOString().split('T')[0]}`
+      await ExportUtils.exportData(filteredRows, DEAL_EXPORT_FIELDS, selectedFields, exportFormat, filename)
+
+      await Swal.fire({
+        title: 'Export Successful',
+        text: 'Your document has been exported successfully.',
+        icon: 'success',
+        timer: 1500,
+        showConfirmButton: false
+      })
     } catch (error) {
       console.error('Export failed:', error)
       await Swal.fire({
@@ -1089,6 +1122,7 @@ export default function Deals() {
       })
     }
   }
+
 
   // Pagination calculations
   const totalItems = filteredRows.length
@@ -1243,26 +1277,39 @@ export default function Deals() {
                 </div>
 
                 {/* Filter Toggle Button */}
-                <button
-                  data-filter-toggle="true"
-                  onClick={(e) => {
-                    e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
-                    if (activeZohoFiltersCount > 0) {
-                      setShowZohoFilters(true);
-                    } else {
+                <div className="relative group">
+                  <button
+                    data-filter-toggle="true"
+                    disabled={activeZohoFiltersCount > 0}
+                    onClick={(e) => {
+                      e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
                       setShowZohoFilters(!showZohoFilters);
-                    }
-                  }}
-                  className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
-                >
-                  <i className="fas fa-filter mr-2 text-primary"></i>
-                  {activeZohoFiltersCount > 0 ? 'Show Filters' : (showZohoFilters ? 'Hide Filters' : 'Show Filters')}
-                  {activeZohoFiltersCount > 0 && (
-                    <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
-                      {activeZohoFiltersCount}
+                    }}
+                    className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${activeZohoFiltersCount > 0
+                      ? 'bg-neutral-100 text-neutral-400 border-2 border-neutral-200 cursor-not-allowed opacity-70'
+                      : showZohoFilters
+                        ? 'bg-white text-primary border-2 border-primary shadow-md'
+                        : 'bg-primary text-white border-2 border-primary hover:bg-primary-700'
+                      } relative`}
+                  >
+                    <i className={`fas fa-filter mr-2 ${activeZohoFiltersCount > 0 ? 'text-neutral-400' : showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
+                    <span data-filter-toggle="true">
+                      {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
                     </span>
+                    {activeZohoFiltersCount > 0 && (
+                      <span
+                        data-filter-toggle="true"
+                        className="ml-2 text-xs px-2 py-1 rounded-full font-bold bg-neutral-300 text-neutral-600">
+                        {activeZohoFiltersCount}
+                      </span>
+                    )}
+                  </button>
+                  {activeZohoFiltersCount > 0 && (
+                    <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 px-2 py-1 bg-gray-800 text-white text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-50 pointer-events-none">
+                      Remove the filter
+                    </div>
                   )}
-                </button>
+                </div>
               </div>
             </div>
           </div>
@@ -1411,7 +1458,7 @@ export default function Deals() {
           )}
 
           {/* Results Summary */}
-          {(searchTerm || stageFilter !== 'all' || dealSourceFilter !== 'all' || activeZohoFiltersCount > 0 || Boolean(stageFilterValue) || (filteredRows.length !== rows.length)) && (
+          {(searchTerm || stageFilter !== 'all' || dealSourceFilter !== 'all' || activeZohoFiltersCount > 0 || (Boolean(stageFilterValue) && viewType !== 'won' && viewType !== 'lost') || (filteredRows.length !== rows.length)) && (
             <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div className="flex-1">
@@ -1424,7 +1471,7 @@ export default function Deals() {
                         Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
                       </span>
                       <span className="text-primary font-medium text-sm">
-                        Showing {filteredRows.length} of {rows.length} {viewType === 'reopen' ? 'requests' : 'deals'}
+                        Showing {filteredRows.length} of {rows.length} {viewType === 'reopen' ? 'requests' : 'deals'} (30 Days)
                       </span>
                     </div>
                   </div>
@@ -1574,7 +1621,12 @@ export default function Deals() {
                       <select
                         value={itemsPerPage}
                         onChange={(e) => {
-                          setItemsPerPage(Number(e.target.value))
+                          const nextValue = Number(e.target.value)
+                          setItemsPerPage(nextValue)
+                          const nextSearchParams = withItemsPerPageInSearchParams(searchParams, nextValue)
+                          if (nextSearchParams.toString() !== searchParams.toString()) {
+                            setSearchParams(nextSearchParams, { replace: true })
+                          }
                           setCurrentPage(1)
                         }}
                         className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
@@ -1848,6 +1900,14 @@ export default function Deals() {
         </div>
       </div>
       {/* End Main Content */}
+      {/* Field Selection Modal */}
+      <FieldSelectionModal
+        isOpen={showExportModal}
+        onClose={() => setShowExportModal(false)}
+        onExport={handlePerformExport}
+        availableFields={DEAL_EXPORT_FIELDS}
+        title="Export Deals"
+      />
     </div>
   )
 }

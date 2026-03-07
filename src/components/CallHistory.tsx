@@ -37,8 +37,11 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
   }, []);
 
   const loadCallHistory = useCallback(async () => {
-    // Use organization_token or inherited token for agents
-    const orgToken = user?.organization_token || (user as unknown as { organization_token_inherited?: string })?.organization_token_inherited;
+    // Use organization_token, callerdesk_token, or inherited token for agents
+    const orgToken =
+      user?.organization_token ||
+      (user as unknown as { callerdesk_token?: string })?.callerdesk_token ||
+      (user as unknown as { organization_token_inherited?: string })?.organization_token_inherited;
 
     if (!orgToken) {
       setLoading(false);
@@ -51,13 +54,11 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
 
       const logs = await tataTeleAPI.getCallLogs(orgToken, 500);
 
-      console.log(`📞 [CallHistory] Loaded ${logs.length} total calls for lead ${leadId}`);
 
       // Normalize lead phone numbers
       const normalizedLeadPhone = normalizePhoneNumber(leadPhone);
       const normalizedLeadMobile = normalizePhoneNumber(leadMobile);
 
-      console.log(`📞 [CallHistory] Normalized lead phone: ${normalizedLeadPhone}, mobile: ${normalizedLeadMobile}`);
 
       // Filter calls that match this lead
       const leadCalls = logs.filter(call => {
@@ -92,7 +93,6 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
         return false;
       });
 
-      console.log(`📞 [CallHistory] Found ${leadCalls.length} matching calls for lead`);
 
       setCallLogs(leadCalls);
     } catch (err) {
@@ -109,7 +109,10 @@ export default function CallHistory({ leadId, leadPhone, leadMobile, className =
       return;
     }
 
-    const orgToken = user?.organization_token || (user as unknown as { organization_token_inherited?: string })?.organization_token_inherited;
+    const orgToken =
+      user?.organization_token ||
+      (user as unknown as { callerdesk_token?: string })?.callerdesk_token ||
+      (user as unknown as { organization_token_inherited?: string })?.organization_token_inherited;
     if (orgToken) {
       loadCallHistory();
     } else {

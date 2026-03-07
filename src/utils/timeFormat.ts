@@ -1,4 +1,6 @@
 export const formatDateTime = (timestamp: string): string => {
+  // Use the timestamp directly; new Date() handles ISO strings (with Z/UTC) correctly
+  // to convert them to the user's local timezone.
   return new Date(timestamp).toLocaleString('en-US', {
     year: 'numeric',
     month: '2-digit',

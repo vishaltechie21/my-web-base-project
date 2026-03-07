@@ -98,6 +98,8 @@ export default function PlotDetailsModal({
     hold_valid_till: string
     price: string
     registry_date: string
+    sold_date: string
+    registry_name: string
     expected_registry_date: string
   }>({
     plot_number: '',
@@ -108,6 +110,8 @@ export default function PlotDetailsModal({
     hold_valid_till: '',
     price: '',
     registry_date: '',
+    sold_date: '',
+    registry_name: '',
     expected_registry_date: ''
   })
   const [plotSizeValue, setPlotSizeValue] = useState('')
@@ -168,6 +172,8 @@ export default function PlotDetailsModal({
         length !== (plot.length ? String(plot.length) : '') ||
         dimensionUnit !== (plot.dimension_unit || 'ft') ||
         formData.registry_date !== (plot.registry_date ? new Date(plot.registry_date).toISOString().slice(0, 10) : '') ||
+        formData.sold_date !== (plot.sold_date ? new Date(plot.sold_date).toISOString().slice(0, 10) : '') ||
+        formData.registry_name !== (plot.registry_name || '') ||
         formData.expected_registry_date !== (plot.expected_registry_date ? new Date(plot.expected_registry_date).toISOString().slice(0, 10) : '')
       )
     }
@@ -188,6 +194,8 @@ export default function PlotDetailsModal({
       length.trim() !== '' ||
       formData.price.trim() !== '' ||
       formData.registry_date.trim() !== '' ||
+      formData.sold_date.trim() !== '' ||
+      formData.registry_name.trim() !== '' ||
       formData.expected_registry_date.trim() !== ''
     )
   }, [plot, formData, plotSizeValue, plotSizeUnit, unitLocation, unitDescription, width, length, dimensionUnit, defaultUserName])
@@ -339,6 +347,8 @@ export default function PlotDetailsModal({
           : '',
         price: plot.price ? String(plot.price) : '',
         registry_date: plot.registry_date ? new Date(plot.registry_date).toISOString().slice(0, 10) : '',
+        sold_date: plot.sold_date ? new Date(plot.sold_date).toISOString().slice(0, 10) : '',
+        registry_name: plot.registry_name || '',
         expected_registry_date: plot.expected_registry_date ? new Date(plot.expected_registry_date).toISOString().slice(0, 10) : ''
       })
       if (plot.plot_size) {
@@ -373,6 +383,8 @@ export default function PlotDetailsModal({
         hold_valid_till: '',
         price: '',
         registry_date: '',
+        sold_date: '',
+        registry_name: '',
         expected_registry_date: ''
       })
       setPlotSizeValue('')
@@ -724,6 +736,15 @@ export default function PlotDetailsModal({
           })()
           : (formData.status === 'sold' ? null : (plot?.registry_date || null))
 
+      const soldDateIso =
+        (formData.status === 'sold' || formData.status === 'registry') && formData.sold_date
+          ? (() => {
+            const sDate = new Date(formData.sold_date)
+            sDate.setHours(12, 0, 0, 0)
+            return sDate.toISOString()
+          })()
+          : (formData.status === 'available' || formData.status === 'resell' ? null : (plot?.sold_date || null))
+
       const expectedRegistryDateIso =
         formData.status === 'sold' && formData.expected_registry_date
           ? (() => {
@@ -789,6 +810,8 @@ export default function PlotDetailsModal({
           dimension_unit: dimensionUnitValue,
           price: priceValue || undefined,
           registry_date: registryDateIso,
+          sold_date: soldDateIso,
+          registry_name: formData.status === 'registry' ? formData.registry_name.trim() : (formData.status === 'available' || formData.status === 'resell' ? null : (plot?.registry_name || null)),
           expected_registry_date: expectedRegistryDateIso
         }
 
@@ -894,6 +917,34 @@ export default function PlotDetailsModal({
     }
   }
 
+  const handleDelete = useCallback(async () => {
+    if (!plot || !profile) return
+
+    const result = await Swal.fire({
+      title: 'Delete Unit',
+      text: 'Are you sure you want to delete this unit? This will also re-order the grid to remove empty spaces. This action cannot be undone.',
+      icon: 'warning',
+      showCancelButton: true,
+      confirmButtonText: 'Yes, delete',
+      cancelButtonText: 'Cancel',
+      confirmButtonColor: '#ef4444'
+    })
+
+    if (result.isConfirmed) {
+      setSubmitting(true)
+      try {
+        await ProjectService.deletePlot(plot.id, profile)
+        void Swal.fire('Deleted!', 'Unit deleted and grid re-ordered.', 'success')
+        onSave()
+        onClose()
+      } catch (error) {
+        void Swal.fire('Error', error instanceof Error ? error.message : 'Failed to delete unit', 'error')
+      } finally {
+        setSubmitting(false)
+      }
+    }
+  }, [plot, profile, onSave, onClose])
+
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault()
 
@@ -934,7 +985,11 @@ export default function PlotDetailsModal({
         })
         const result = await response.json()
         if (result.success) {
-          setShowOtpModal(true)
+          if (result.otpRequired === false) {
+            await executeSave(true)
+          } else {
+            setShowOtpModal(true)
+          }
         } else {
           throw new Error(result.message || 'Failed to generate OTP')
         }
@@ -997,7 +1052,7 @@ export default function PlotDetailsModal({
           className="px-6 py-4 text-white rounded-t-lg"
           style={{
             background: formData.status === 'resell'
-              ? 'linear-gradient(to right, #0d9488, #0f766e)' // Teal gradient for Resell
+              ? 'linear-gradient(to right, #166534, #d4af37, #000000)' // Green-Gold-Black gradient for Resell
               : formData.status === 'sold' || formData.status === 'registry'
                 ? 'linear-gradient(to right, var(--color-error), #b91c1c)' // Red gradient for Sold
                 : formData.status === 'hold' || formData.status === 'strong_hold'
@@ -1339,6 +1394,39 @@ export default function PlotDetailsModal({
                   helperText="Select the agent responsible for closing this unit."
                 />
               )
+            )}
+
+            {/* Booking Date - Conditional */}
+            {isSoldOrRegistry && (
+              <div>
+                <label className="block text-sm font-medium text-neutral-600 mb-1">
+                  {UI_TERMINOLOGY.SOLD_DATE}
+                </label>
+                <input
+                  type="date"
+                  value={formData.sold_date}
+                  onChange={(e) => updateField('sold_date', e.target.value)}
+                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 border-neutral-300 focus:ring-success ${isSaleReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
+                  disabled={submitting || isSaleReadOnly}
+                />
+              </div>
+            )}
+
+            {/* Registry Name - Conditional */}
+            {formData.status === 'registry' && (
+              <div>
+                <label className="block text-sm font-medium text-neutral-600 mb-1">
+                  Registry Name
+                </label>
+                <input
+                  type="text"
+                  value={formData.registry_name}
+                  onChange={(e) => updateField('registry_name', e.target.value)}
+                  className={`w-full px-3 py-2 border rounded-md focus:outline-none focus:ring-2 border-neutral-300 focus:ring-success ${isSaleReadOnly ? 'bg-neutral-100 cursor-not-allowed text-neutral-500' : 'bg-white'}`}
+                  placeholder="Registry holder name"
+                  disabled={submitting || isSaleReadOnly}
+                />
+              </div>
             )}
 
             {/* Expected Registry Date - Conditional */}
@@ -1809,7 +1897,17 @@ export default function PlotDetailsModal({
                   Timeline
                 </button>
               )}
-              {/* Delete option removed */}
+              {plot && isAdministrator && UI_TERMINOLOGY.ENABLE_UNIT_DELETION && (
+                <button
+                  type="button"
+                  onClick={handleDelete}
+                  disabled={submitting}
+                  className="px-4 py-2 bg-error text-white text-sm font-medium rounded-md hover:bg-error-dark transition-colors cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed flex items-center"
+                >
+                  <i className="fas fa-trash-alt mr-2"></i>
+                  Delete
+                </button>
+              )}
             </div>
             <div className="flex items-center space-x-3">
               <button

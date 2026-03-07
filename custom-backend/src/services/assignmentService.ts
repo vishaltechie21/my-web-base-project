@@ -1,17 +1,19 @@
 import { supabase } from '../config/database.js';
 
-
-
-
 interface Agent {
   agent_id: string;
   name: string;
   assignment_order?: number;
   leadCount?: number;
+  address?: string | null;
+  city?: string | null;
+  state?: string | null;
 }
 
+const ASSIGNEE_ROLES = ['agent', 'independent_agent', 'channel_partner'];
+
 // Assignment algorithm type
-type AssignmentMethod = 'round_robin' | 'load_based' | 'performance_based';
+type AssignmentMethod = 'round_robin' | 'load_based' | 'performance_based' | 'location_based';
 
 export class AssignmentService {
 
@@ -85,6 +87,9 @@ export class AssignmentService {
           break;
         case 'performance_based':
           assignedAgentId = await this.assignPerformanceBased(agents, ruleId);
+          break;
+        case 'location_based':
+          assignedAgentId = await this.assignLocationBased(agents, lead, ruleId);
           break;
         default:
           console.warn(`⚠️ Unknown assignment algorithm: ${assignmentMethod}, falling back to round_robin`);
@@ -257,6 +262,160 @@ export class AssignmentService {
     }
   }
 
+  private static normalizeLocation(value?: string | null): string {
+    return (value || '')
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  private static escapeRegExp(value: string): string {
+    return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  }
+
+  private static wordBoundaryMatch(value: string, text: string): boolean {
+    if (!value || !text) return false;
+    const regex = new RegExp(`\\b${this.escapeRegExp(value)}\\b`, 'i');
+    return regex.test(text);
+  }
+
+  private static buildAgentLocationParts(agent: Agent): { city: string; state: string; address: string } {
+    return {
+      city: this.normalizeLocation(agent.city || ''),
+      state: this.normalizeLocation(agent.state || ''),
+      address: this.normalizeLocation(agent.address || '')
+    };
+  }
+
+  private static buildLeadLocationParts(lead: Record<string, unknown>): { city: string; state: string; street: string } {
+    const address = lead.address;
+    const addressText = typeof address === 'string' ? address : '';
+    const addressCity = typeof address === 'object' && address ? (address as Record<string, string>)?.city : '';
+    const street = this.normalizeLocation((lead.street as string) || '') || this.normalizeLocation(addressText);
+    return {
+      city: this.normalizeLocation((lead.city as string) || addressCity || ''),
+      state: this.normalizeLocation((lead.state as string) || ''),
+      street
+    };
+  }
+
+  private static async resolveLeadLocationParts(lead: Record<string, unknown>): Promise<{ city: string; state: string; street: string }> {
+    const initialParts = this.buildLeadLocationParts(lead);
+    if (initialParts.city || initialParts.state || initialParts.street) {
+      return initialParts;
+    }
+
+    const leadId = (lead.id as string | undefined) || (lead.ad_lead_id as string | undefined);
+    if (!leadId) {
+      return initialParts;
+    }
+
+    const { data, error } = await supabase
+      .from('leads')
+      .select('street, city, state')
+      .or(`id.eq.${leadId},ad_lead_id.eq.${leadId}`)
+      .maybeSingle();
+
+    if (error || !data) {
+      return initialParts;
+    }
+
+    return this.buildLeadLocationParts(data as Record<string, unknown>);
+  }
+
+  private static locationMatches(
+    leadParts: { city: string; state: string; street: string },
+    agentParts: { city: string; state: string; address: string }
+  ): boolean {
+    if (leadParts.city && agentParts.city) {
+      if (leadParts.city === agentParts.city) {
+        return true;
+      }
+      return this.wordBoundaryMatch(leadParts.city, agentParts.city) || this.wordBoundaryMatch(agentParts.city, leadParts.city);
+    }
+    if (leadParts.city && !agentParts.city && agentParts.address) {
+      return this.wordBoundaryMatch(leadParts.city, agentParts.address);
+    }
+    if (!leadParts.city && leadParts.state && agentParts.state) {
+      return leadParts.state === agentParts.state;
+    }
+    if (!leadParts.city && !leadParts.state && leadParts.street && agentParts.address) {
+      return this.wordBoundaryMatch(leadParts.street, agentParts.address);
+    }
+    return false;
+  }
+
+  private static async assignLocationBased(agents: Agent[], lead: Record<string, unknown>, ruleId?: string | null): Promise<string | null> {
+    try {
+      if (!ruleId) {
+        console.warn('⚠️ Location-based assignment is only supported for assignment rules. Fallback to Round Robin.');
+        return await this.assignRoundRobin(agents, ruleId);
+      }
+
+      console.log('📍 Location-Based Assignment: Checking lead location...');
+
+      const leadParts = await this.resolveLeadLocationParts(lead);
+      const leadLocationLabel = [leadParts.street, leadParts.city, leadParts.state].filter(Boolean).join(' ');
+
+      console.log('📍 Lead Location:', leadLocationLabel || 'Unknown');
+
+      if (!leadParts.city && !leadParts.street && !leadParts.state) {
+        console.warn('⚠️ Lead has no location/city. Fallback to Round Robin.');
+        return await this.assignRoundRobin(agents, ruleId);
+      }
+
+      const matchingAgents = agents.filter(agent => {
+        const agentParts = this.buildAgentLocationParts(agent);
+        return this.locationMatches(leadParts, agentParts);
+      });
+
+      console.log(`📍 Found ${matchingAgents.length} agents matching location "${leadLocationLabel}"`);
+
+      if (matchingAgents.length === 0) {
+        console.warn(`⚠️ No agents found for location "${leadLocationLabel}". Skipping assignment.`);
+        return null;
+      }
+
+      const sortedAgents = [...matchingAgents].sort((a, b) => {
+        const aOrder = a.assignment_order || 0;
+        const bOrder = b.assignment_order || 0;
+        if (aOrder !== bOrder) return aOrder - bOrder;
+        return a.agent_id.localeCompare(b.agent_id);
+      });
+
+      const lastAssignedIndex = sortedAgents.length - 1;
+      const nextAgentIndex = (lastAssignedIndex + 1) % sortedAgents.length;
+      const selectedAgent = sortedAgents[nextAgentIndex];
+
+      if (!selectedAgent) {
+        console.error('No agent found at calculated index');
+        return null;
+      }
+
+      const maxOrder = sortedAgents[sortedAgents.length - 1]?.assignment_order || 0;
+      const newOrder = maxOrder >= 2147483640 ? 1 : maxOrder + 1;
+
+      const { error: updateError } = await supabase
+        .from('assignment_rule_agents')
+        .update({ assignment_order: newOrder })
+        .eq('rule_id', ruleId)
+        .eq('agent_id', selectedAgent.agent_id);
+
+      if (updateError) {
+        console.error('Error updating assignment order:', updateError);
+        return null;
+      }
+
+      console.log(`🔄 Location-Based: Assigned to ${selectedAgent.name} (Order: ${newOrder})`);
+      return selectedAgent.agent_id;
+
+    } catch (error) {
+      console.error('Error in assignLocationBased:', error);
+      return await this.assignRoundRobin(agents, ruleId);
+    }
+  }
+
   // Performance-Based Assignment (PLACEHOLDER - TO BE IMPLEMENTED)
   private static async assignPerformanceBased(agents: Agent[], ruleId?: string | null): Promise<string | null> {
     try {
@@ -293,6 +452,12 @@ export class AssignmentService {
         implemented: true
       },
       {
+        value: 'location_based',
+        label: 'Location-Based',
+        description: 'Matches lead location (City) with agent location',
+        implemented: true
+      },
+      {
         value: 'performance_based',
         label: 'Performance-Based',
         description: 'Assigns to agent with highest conversion rate and fastest response time',
@@ -310,11 +475,11 @@ export class AssignmentService {
         .select(`
           agent_id,
           assignment_order,
-          users!assignment_rule_agents_agent_id_fkey(id, name, role, status)
+          users!assignment_rule_agents_agent_id_fkey(id, name, role, status, address, city, state)
         `)
         .eq('rule_id', ruleId)
         .eq('is_active', true)
-        .eq('users.role', 'agent')
+        .in('users.role', ASSIGNEE_ROLES)
         .eq('users.status', 'active');
 
       if (error) {
@@ -325,7 +490,10 @@ export class AssignmentService {
       const agents = data?.map(item => ({
         agent_id: item.agent_id,
         name: (item as unknown as { users: { name: string } }).users.name,
-        assignment_order: item.assignment_order
+        assignment_order: item.assignment_order,
+        address: (item as unknown as { users: { address?: string | null } }).users.address ?? null,
+        city: (item as unknown as { users: { city?: string | null } }).users.city ?? null,
+        state: (item as unknown as { users: { state?: string | null } }).users.state ?? null
       })) || [];
 
       console.log('✅ getRuleAgents result:', {
@@ -351,9 +519,9 @@ export class AssignmentService {
     try {
       const { data, error } = await supabase
         .from('users')
-        .select('id, name, role, status')
+        .select('id, name, role, status, address, city, state')
         .eq('organization_id', organizationId)
-        .eq('role', 'agent')
+        .in('role', ASSIGNEE_ROLES)
         .eq('status', 'active');
 
       if (error) {
@@ -363,7 +531,10 @@ export class AssignmentService {
 
       const agents = data?.map(agent => ({
         agent_id: agent.id,
-        name: agent.name
+        name: agent.name,
+        address: (agent.address as string | null) ?? null,
+        city: (agent.city as string | null) ?? null,
+        state: (agent.state as string | null) ?? null
       })) || [];
 
       console.log('✅ getOrganizationAgents result:', {

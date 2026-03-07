@@ -21,6 +21,7 @@ import { unitTimelineService } from './unitTimelineService'
 import { timelineService } from './timelineService'
 import { unitReleaseRequestService } from './unitReleaseRequestService'
 import { NotificationService } from './notificationService'
+import { UI_TERMINOLOGY } from '../constants/terminology'
 
 type TimelineChangeType = 'status' | 'hold_released' | 'hold_assigned' | 'hold_reassigned' | 'price' | 'sold' | 'registry' | 'other'
 type TimelineChangeData = Record<string, Json | undefined>
@@ -1159,6 +1160,9 @@ export class ProjectService {
           dimension_unit: data.dimension_unit || null,
           price: data.price || null,
           registry_date: data.registry_date || null,
+          sold_date: data.sold_date || (['sold', 'registry'].includes(data.status) ? new Date().toISOString().split('T')[0] : null),
+          registry_name: data.registry_name || null,
+          expected_registry_date: data.expected_registry_date || null,
           updated_at: new Date().toISOString()
         })
         .select()
@@ -1471,9 +1475,7 @@ export class ProjectService {
       }
 
       // Destructure exclude_lead_id and ensure it's not sent to Supabase
-      // HOTFIX: Temporarily excluding expected_registry_date as the column is missing in the production DB
-      // The migration 095_add_expected_registry_date_to_plots.sql needs to be applied
-      const { exclude_lead_id, expected_registry_date: _ignored, ...supabasePayload } = { ...data } as UpdatePlotData & { exclude_lead_id?: string }
+      const { exclude_lead_id, ...supabasePayload } = { ...data } as UpdatePlotData & { exclude_lead_id?: string }
       const updatePayload = { ...supabasePayload }
 
       if (updatePayload.unit_location !== undefined) {
@@ -1492,10 +1494,22 @@ export class ProjectService {
       }
 
       // Clear expected registry date if status is not sold
-      // HOTFIX: Commented out to prevent crash
-      // if (updatePayload.status && updatePayload.status !== 'sold' && updatePayload.expected_registry_date === undefined) {
-      //   updatePayload.expected_registry_date = null
-      // }
+      if (updatePayload.status && updatePayload.status !== 'sold' && updatePayload.expected_registry_date === undefined) {
+        updatePayload.expected_registry_date = null
+      }
+
+      // Clear sold date and registry name if status is available or resell
+      if (updatePayload.status && (updatePayload.status === 'available' || updatePayload.status === 'resell') && updatePayload.sold_date === undefined) {
+        updatePayload.sold_date = null
+        updatePayload.registry_name = null
+      }
+
+      // Auto-set sold_date if status is changed to sold or registry and sold_date is not provided
+      if (updatePayload.status && (updatePayload.status === 'sold' || updatePayload.status === 'registry') &&
+        previousStatus !== 'sold' && previousStatus !== 'registry' &&
+        updatePayload.sold_date === undefined) {
+        updatePayload.sold_date = new Date().toISOString().split('T')[0]
+      }
 
       if (updatePayload.status === 'strong_hold') {
         // For strong hold, ensure only the verified winner remains in hold_by
@@ -1620,8 +1634,8 @@ export class ProjectService {
 
               try {
                 // Determine reason for loss
-                const lossReason = isStrongHoldStatus ? 'another customer put unit on Strong Hold' : 'unit was sold to another customer'
-                const lossTitle = isStrongHoldStatus ? 'Unit Put on Strong Hold by Another' : 'Unit Sold to Someone Else'
+                const lossReason = isStrongHoldStatus ? 'another customer put unit on Strong Hold' : `unit was ${UI_TERMINOLOGY.SOLD.toLowerCase()} to another customer`
+                const lossTitle = isStrongHoldStatus ? 'Unit Put on Strong Hold by Another' : `Unit ${UI_TERMINOLOGY.SOLD} to Someone Else`
 
                 // LOGGER: Audit logs for status changes
                 await timelineService.createTimelineEvent({
@@ -1652,8 +1666,8 @@ export class ProjectService {
                 if (targetAgentId) {
                   await NotificationService.createNotification({
                     user_id: targetAgentId,
-                    title: `Unit ${plotData.plot_number} ${isStrongHoldStatus ? 'on Strong Hold' : 'Sold'}`,
-                    body: `You have lost the hold on unit ${plotData.plot_number} for your lead as it was ${isStrongHoldStatus ? 'placed on Strong Hold' : 'sold'} to another customer. Deal stage updated to Side Visit.`,
+                    title: `Unit ${plotData.plot_number} ${isStrongHoldStatus ? 'on Strong Hold' : UI_TERMINOLOGY.SOLD}`,
+                    body: `You have lost the hold on unit ${plotData.plot_number} for your lead as it was ${isStrongHoldStatus ? 'placed on Strong Hold' : UI_TERMINOLOGY.SOLD.toLowerCase()} to another customer. Deal stage updated to Side Visit.`,
                     type: 'system',
                     priority: 'high',
                     lead_id: leadId,
@@ -1775,6 +1789,7 @@ export class ProjectService {
             data: {
               sold_to: data.sold_to || null,
               sold_by: data.sold_by || null,
+              sold_date: data.sold_date || null,
               price: data.price || previousPrice || null,
               expected_registry_date: data.expected_registry_date || null
             }
@@ -1789,6 +1804,8 @@ export class ProjectService {
             data: {
               sold_to: data.sold_to || null,
               sold_by: data.sold_by || null,
+              sold_date: data.sold_date || null,
+              registry_name: data.registry_name || null,
               registry_date: data.registry_date || null
             }
           })
@@ -1822,7 +1839,9 @@ export class ProjectService {
 
           changes.forEach(change => {
             if (change.type === 'status') {
-              changeDescriptions.push(`Status changed from ${change.data.previous_status} to ${change.data.new_status}`)
+              const prev = this.formatStatusForTimeline(change.data.previous_status)
+              const next = this.formatStatusForTimeline(change.data.new_status)
+              changeDescriptions.push(`Status changed from ${prev} to ${next}`)
               combinedMetadata.previous_status = change.data.previous_status
               combinedMetadata.new_status = change.data.new_status
               combinedMetadata.previous_sold_to = change.data.previous_sold_to
@@ -1833,7 +1852,8 @@ export class ProjectService {
               combinedMetadata.previous_hold_by = change.data.previous_hold_by
             } else if (change.type === 'hold_assigned') {
               const holderNames = this.formatHoldByForTimeline(change.data.hold_by)
-              changeDescriptions.push(`Unit put on ${data.status === 'strong_hold' ? 'strong hold' : 'hold'} by ${holderNames}`)
+              const statusName = this.formatStatusForTimeline(data.status)
+              changeDescriptions.push(`Unit put on ${statusName.toLowerCase()} by ${holderNames}`)
               combinedMetadata.hold_by = change.data.hold_by
               combinedMetadata.hold_valid_till = change.data.hold_valid_till
               combinedMetadata.previous_hold_by = change.data.previous_hold_by
@@ -1852,15 +1872,18 @@ export class ProjectService {
               combinedMetadata.new_price = change.data.new_price
               combinedMetadata.price_change = change.data.price_change
             } else if (change.type === 'sold') {
-              changeDescriptions.push(`Unit sold${change.data.sold_to ? ` to ${change.data.sold_to}` : ''}${change.data.sold_by ? ` by ${change.data.sold_by}` : ''}`)
+              changeDescriptions.push(`Unit ${UI_TERMINOLOGY.SOLD.toLowerCase()}${change.data.sold_to ? ` to ${change.data.sold_to}` : ''}${change.data.sold_by ? ` by ${change.data.sold_by}` : ''}`)
               combinedMetadata.sold_to = change.data.sold_to
               combinedMetadata.sold_by = change.data.sold_by
               combinedMetadata.price = change.data.price
+              combinedMetadata.sold_date = change.data.sold_date
               combinedMetadata.expected_registry_date = change.data.expected_registry_date
             } else if (change.type === 'registry') {
               changeDescriptions.push(`Unit registered${change.data.sold_to ? ` to ${change.data.sold_to}` : ''}${change.data.sold_by ? ` by ${change.data.sold_by}` : ''}`)
               combinedMetadata.sold_to = change.data.sold_to
               combinedMetadata.sold_by = change.data.sold_by
+              combinedMetadata.sold_date = change.data.sold_date
+              combinedMetadata.registry_name = change.data.registry_name
               combinedMetadata.registry_date = change.data.registry_date
             }
           })
@@ -1882,8 +1905,8 @@ export class ProjectService {
               unitTimelineService.createUnitTimelineEvent({
                 plot_id: plotId,
                 event_type: 'status_change',
-                title: `Status Changed: ${change.data.previous_status} → ${change.data.new_status}`,
-                description: `Unit status changed from ${change.data.previous_status} to ${change.data.new_status}`,
+                title: `Status Changed: ${this.formatStatusForTimeline(change.data.previous_status)} → ${this.formatStatusForTimeline(change.data.new_status)}`,
+                description: `Unit status changed from ${this.formatStatusForTimeline(change.data.previous_status)} to ${this.formatStatusForTimeline(change.data.new_status)}`,
                 metadata: {
                   ...change.data,
                   previous_sold_to: change.data.previous_sold_to || null,
@@ -1908,7 +1931,7 @@ export class ProjectService {
                 plot_id: plotId,
                 event_type: 'hold_assigned',
                 title: 'Unit Put on Hold',
-                description: `Unit was put on ${data.status === 'strong_hold' ? 'strong hold' : 'hold'} by ${holderNames}${change.data.hold_valid_till ? ` until ${new Date(String(change.data.hold_valid_till)).toLocaleDateString()}` : ''}`,
+                description: `Unit was put on ${this.formatStatusForTimeline(data.status).toLowerCase()} by ${holderNames}${change.data.hold_valid_till ? ` until ${new Date(String(change.data.hold_valid_till)).toLocaleDateString()}` : ''}`,
                 metadata: change.data
               })
             )
@@ -1941,8 +1964,8 @@ export class ProjectService {
               unitTimelineService.createUnitTimelineEvent({
                 plot_id: plotId,
                 event_type: 'sold',
-                title: 'Unit Sold',
-                description: `Unit was sold${change.data.sold_to ? ` to ${change.data.sold_to}` : ''}${change.data.sold_by ? ` by ${change.data.sold_by}` : ''}`,
+                title: `Unit ${UI_TERMINOLOGY.SOLD}`,
+                description: `Unit was ${UI_TERMINOLOGY.SOLD.toLowerCase()}${change.data.sold_to ? ` to ${change.data.sold_to}` : ''}${change.data.sold_by ? ` by ${change.data.sold_by}` : ''}`,
                 metadata: change.data
               })
             )
@@ -1989,9 +2012,118 @@ export class ProjectService {
   /**
    * Delete a plot
    */
-  static async deletePlot(_plotId: string, _user: CrmUserProfile): Promise<void> {
-    // Unit deletion is disabled
-    throw new Error('Unit deletion is disabled')
+  static async deletePlot(plotId: string, user: CrmUserProfile): Promise<void> {
+    try {
+      const isAdministrator = user.role === 'administrator'
+      const organizationId = !isAdministrator ? this.getOrganizationId(user) : null
+
+      if (!isAdministrator && !organizationId) {
+        throw new Error('Organization ID not found')
+      }
+
+      const { data: plot } = await supabase
+        .from('plots')
+        .select('project_id, block_id, status')
+        .eq('id', plotId)
+        .single()
+
+      if (!plot) {
+        throw new Error('Plot not found')
+      }
+
+      let projectCheckQuery = supabase
+        .from('projects')
+        .select('id')
+        .eq('id', plot.project_id)
+
+      if (!isAdministrator) {
+        projectCheckQuery = projectCheckQuery.eq('organization_id', organizationId)
+      }
+
+      const { data: project } = await projectCheckQuery.single()
+
+      if (!project) {
+        throw new Error('Access denied')
+      }
+
+      const { error } = await supabase
+        .from('plots')
+        .delete()
+        .eq('id', plotId)
+
+      if (error) {
+        throw new Error(`Failed to delete plot: ${error.message}`)
+      }
+
+      await this.reorderGrids(plot.project_id, plot.block_id)
+    } catch (error) {
+      console.error('Error in deletePlot:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Re-order grid positions for plots after deletion
+   */
+  static async reorderGrids(projectId: string, blockId: string | null): Promise<void> {
+    // 1. Decrement project.number_of_plots
+    const { data: project } = await supabase.from('projects').select('number_of_plots').eq('id', projectId).single()
+    if (project) {
+      await supabase.from('projects').update({
+        number_of_plots: Math.max(0, project.number_of_plots - 1)
+      }).eq('id', projectId)
+    }
+
+    let cols = 10
+    if (blockId) {
+      // 2. Decrement block.number_of_plots
+      const { data: block } = await supabase.from('blocks').select('number_of_plots').eq('id', blockId).single()
+      if (block) {
+        const newCount = Math.max(0, block.number_of_plots - 1)
+        const rows = Math.ceil(Math.sqrt(newCount)) || 0
+        cols = rows > 0 ? Math.ceil(newCount / rows) : 1
+        await supabase.from('blocks').update({
+          number_of_plots: newCount,
+          grid_rows: rows,
+          grid_cols: cols
+        }).eq('id', blockId)
+      }
+    } else {
+      const newCount = Math.max(0, (project?.number_of_plots || 1) - 1)
+      const rows = Math.ceil(Math.sqrt(newCount)) || 0
+      cols = rows > 0 ? Math.ceil(newCount / rows) : 1
+    }
+
+    // 3. Reorder remaining plots
+    let query = supabase.from('plots').select('id, grid_row, grid_col').eq('project_id', projectId)
+    if (blockId) {
+      query = query.eq('block_id', blockId)
+    } else {
+      query = query.is('block_id', null)
+    }
+
+    const { data: plots } = await query
+    if (!plots || plots.length === 0) return
+
+    plots.sort((a, b) => {
+      if (a.grid_row === b.grid_row) {
+        return a.grid_col - b.grid_col
+      }
+      return a.grid_row - b.grid_row
+    })
+
+    for (let i = 0; i < plots.length; i++) {
+      const plot = plots[i]
+      const newRow = Math.floor(i / cols)
+      const newCol = i % cols
+
+      if (plot.grid_row !== newRow || plot.grid_col !== newCol) {
+        await supabase.from('plots').update({
+          grid_row: newRow,
+          grid_col: newCol
+        }).eq('id', plot.id)
+      }
+    }
   }
 
   /**
@@ -2573,5 +2705,21 @@ export class ProjectService {
     }
 
     return trimmed
+  }
+
+  /**
+   * Safe formatter for status for timeline descriptions
+   */
+  private static formatStatusForTimeline(status: unknown): string {
+    const s = String(status)
+    const map: Record<string, string> = {
+      available: 'Available',
+      sold: UI_TERMINOLOGY.SOLD,
+      hold: 'Hold',
+      strong_hold: 'Strong Hold',
+      registry: 'Registry',
+      resell: 'Resell'
+    }
+    return map[s] || s
   }
 }

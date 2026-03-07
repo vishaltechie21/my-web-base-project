@@ -42,8 +42,14 @@ const getStatusColor = (status: string | null) => {
       return 'bg-error-light text-error-dark border-error-light'
     case 'Low Budget':
       return 'bg-neutral-100 text-neutral-600 border-neutral-200'
+    case 'Dealer':
+      return 'bg-purple-100 text-purple-700 border-purple-200'
+    case 'Associate Disposition':
+      return 'bg-primary-100 text-primary-dark border-primary-100'
     case 'Follow Up':
       return 'bg-info-light text-info-dark border-info-light'
+    case 'Location Issue':
+      return 'bg-error-light text-error-dark border-error-light'
     default:
       return 'bg-neutral-50 text-neutral-700 border-neutral-200'
   }
@@ -65,8 +71,14 @@ const getStatusIcon = (status: string | null) => {
       return 'fa-ban'
     case 'Low Budget':
       return 'fa-wallet'
+    case 'Dealer':
+      return 'fa-handshake'
+    case 'Associate Disposition':
+      return 'fa-user-tag'
     case 'Follow Up':
       return 'fa-history'
+    case 'Location Issue':
+      return 'fa-map-marker-alt'
     default:
       return 'fa-exclamation-triangle'
   }

@@ -8,7 +8,7 @@ import { getStatusColor, getStatusIcon } from './leadProfileFormatting'
 import type { Database } from '../../../supabase/types/database.types'
 import type { CrmUserProfile } from '../../types/user'
 import type { ReopenRequest } from '../../components/ReopenDealModal'
-import ClickToCall from '../../components/ClickToCall'
+import LeadProfileClickToCall from '../../components/LeadProfileClickToCall'
 import AIModeToggle from '../../components/AIModeToggle'
 
 /**
@@ -298,13 +298,13 @@ export default function LeadProfileHeader({
                     {profile?.role === 'agent' && (
                         <>
                             <AIModeToggle />
-                            <ClickToCall
+                            <LeadProfileClickToCall
                                 leadId={lead.id}
                                 phoneNumber={lead.phone || lead.mobile || ''}
                                 leadName={displayName}
                                 assignedAgentId={assignedUser?.id}
                                 currentStatus={lead.status}
-                                onStatusChangeInitiated={(oldS, newS) => {
+                                onStatusChangeInitiated={(oldS: string, newS: string) => {
                                     onInitiateStatusChange({ oldStatus: oldS, newStatus: newS })
                                     onToggleStatusChangeModal(true)
                                 }}

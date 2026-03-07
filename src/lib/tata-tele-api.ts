@@ -19,6 +19,7 @@ export interface TataTeleCallLog {
   rating?: number | null;
   description?: string | null;
   created_at: string;
+  calling_platform?: 'tata_tele' | 'callerdesk' | null;
   // Tata Tele agent fields
   tata_agent_id: string | null;
   tata_agent_name: string | null;
@@ -137,7 +138,8 @@ class TataTeleAPI {
    * Fetches call logs for a given organization
    */
   async getCallLogs(organizationToken: string, limit: number = 50): Promise<TataTeleCallLog[]> {
-    const response = await this.fetchWithAuth(`/api/tata-tele/call-logs/${organizationToken}?limit=${limit}`);
+    const encodedToken = encodeURIComponent(organizationToken);
+    const response = await this.fetchWithAuth(`/api/tata-tele/call-logs/${encodedToken}?limit=${limit}`);
     const data = await response.json();
     return data.data || [];
   }
@@ -159,7 +161,8 @@ class TataTeleAPI {
   async getAvailableAgents(organizationToken: string): Promise<TataTeleAgent[]> {
     try {
       console.log(`🔍 [TataTeleAPI] Fetching available agents for token: ${organizationToken}`);
-      const response = await this.fetchWithAuth(`/api/tata-tele/available-agents/${organizationToken}`);
+      const encodedToken = encodeURIComponent(organizationToken);
+      const response = await this.fetchWithAuth(`/api/tata-tele/available-agents/${encodedToken}`);
       const data = await response.json();
       console.log(`📥 [TataTeleAPI] Available agents response:`, data);
       return data.data || [];
@@ -173,7 +176,8 @@ class TataTeleAPI {
    * Updates an agent's availability status
    */
   async updateAgentAvailability(organizationToken: string, update: AgentAvailabilityUpdate): Promise<boolean> {
-    const response = await this.fetchWithAuth(`/api/tata-tele/agent-availability/${organizationToken}`, {
+    const encodedToken = encodeURIComponent(organizationToken);
+    const response = await this.fetchWithAuth(`/api/tata-tele/agent-availability/${encodedToken}`, {
       method: 'PUT',
       body: JSON.stringify(update),
     });

@@ -1,4 +1,6 @@
-import { useEffect, useState, useMemo, useCallback } from "react";
+import { useEffect, useState, useMemo, useCallback, useRef } from "react";
+
+
 import {
   useNavigate,
   useLocation,
@@ -10,6 +12,7 @@ import { TaskService } from "../../services/taskService";
 import TaskDetailsModal from "../../components/TaskDetailsModal";
 import CreateTaskModal from "../../components/CreateTaskModal";
 import { useDebounce } from "../../hooks/useDebounce";
+import { useFilterClearGuard } from "../../hooks/useUnsavedChangesPrompt";
 import Swal from "sweetalert2";
 import ZohoStyleFilterPanel from "../../components/filters/FilterSlidebar";
 import type {
@@ -21,7 +24,14 @@ import type {
   ZohoFilterData,
   FieldFilter,
 } from "../../components/filters/FilterSlidebar";
+
 import { formatDate } from "../../utils/dateFormat";
+import { removeSingleZohoFilterValue } from "../../utils/zohoFilters";
+import { FieldSelectionModal } from "../../components/modals/FieldSelectionModal";
+
+import { ACTIVITY_EXPORT_FIELDS, ExportUtils } from "../../utils/exportUtils";
+
+
 
 export default function Activities() {
   const { data: user } = useProfile();
@@ -32,31 +42,6 @@ export default function Activities() {
     taskType?: string;
   }>();
   const [searchParams] = useSearchParams();
-  const [tasks, setTasks] = useState<TaskWithDetails[]>([]);
-  const [loading, setLoading] = useState(true);
-  const [filter, setFilter] = useState<string>("all");
-  const [selectedTask, setSelectedTask] = useState<TaskWithDetails | null>(
-    null
-  );
-  const [taskLoading, setTaskLoading] = useState(false);
-  const [showZohoFilters, setShowZohoFilters] = useState(false);
-  const [searchInput, setSearchInput] = useState("");
-  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(null);
-  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false);
-  const [isFilterHovered, setIsFilterHovered] = useState(false);
-  const defaultNavigationGuardMessage =
-    "Please save or cancel your changes before leaving.";
-  const [navigationGuard, setNavigationGuard] = useState<{
-    disabled: boolean;
-    message: string;
-  }>({
-    disabled: false,
-    message: defaultNavigationGuardMessage,
-  });
-
-  // Debounce search input
-  const debouncedSearchTerm = useDebounce(searchInput, 300);
-
   // Determine task status based on route (supports role-based prefixes like /agent, /manager, /organization, /superadmin)
   const isClosedTasksPage = useMemo(() => {
     const path = location.pathname;
@@ -83,15 +68,81 @@ export default function Activities() {
     return "activities";
   }, [isClosedTasksPage]);
 
-  // Reset filters and filter visibility when switching between open and closed tasks
-  useEffect(() => {
-    if (!isTaskDetailPage && !isCreateTaskPage) {
-      setZohoFilters(null);
-      setSearchInput("");
-      setShowZohoFilters(false); // Reset filter visibility when switching views
-      setIsFilterCollapsed(false); // Reset collapse state
-    }
-  }, [isClosedTasksPage, isTaskDetailPage, isCreateTaskPage]);
+  const [tasks, setTasks] = useState<TaskWithDetails[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [tableLoading, setTableLoading] = useState(false);
+  const initialLoadDone = useRef(false);
+
+  // Initialize filter from sessionStorage
+  const [filter, setFilter] = useState<string>(() => {
+    try {
+      return sessionStorage.getItem(`${entityTypeForFilters}-taskType`) || "all";
+    } catch { return "all"; }
+  });
+
+  const [selectedTask, setSelectedTask] = useState<TaskWithDetails | null>(
+    null
+  );
+  const [taskLoading, setTaskLoading] = useState(false);
+  const [showZohoFilters, setShowZohoFilters] = useState(false);
+
+  // Initialize searchInput from sessionStorage
+  const [searchInput, setSearchInput] = useState(() => {
+    try {
+      return sessionStorage.getItem(`${entityTypeForFilters}-searchInput`) || "";
+    } catch { return ""; }
+  });
+
+  // Initialize zohoFilters from sessionStorage
+  const [zohoFilters, setZohoFilters] = useState<ZohoFilterData | null>(() => {
+    try {
+      const saved = sessionStorage.getItem(`${entityTypeForFilters}-zohoFilters`)
+      if (!saved) return null
+
+      const parsed = JSON.parse(saved) as ZohoFilterData
+
+      // Validate filters to prevent "showing IDs" issue from legacy data
+      if (parsed.fieldFilters) {
+        // Check for invalid manager filters (IDs without display names)
+        const hasInvalidManagerFilter = parsed.fieldFilters.some(f =>
+          f.id === 'manager_id' &&
+          f.type === 'multiselect' &&
+          Array.isArray(f.value) &&
+          f.value.length > 0 &&
+          (!f.displayValues || f.displayValues.length === 0) &&
+          // Check if values are UUIDs (legacy data stored IDs but no displayValues)
+          f.value.some(v => /^[0-9a-f]{8}-[0-9a-f]{4}/.test(String(v)))
+        )
+
+        if (hasInvalidManagerFilter) {
+          // Clear filters if we detect the broken state
+          return null
+        }
+      }
+
+      return parsed
+    } catch { return null }
+  });
+  const [isFilterCollapsed, setIsFilterCollapsed] = useState(false);
+  const [isFilterHovered, setIsFilterHovered] = useState(false);
+  const [showExportModal, setShowExportModal] = useState(false);
+  const [exportFormat, setExportFormat] = useState<"csv" | "excel" | "json">("csv");
+
+  const defaultNavigationGuardMessage =
+    "Please save or cancel your changes before leaving.";
+  const [navigationGuard, setNavigationGuard] = useState<{
+    disabled: boolean;
+    message: string;
+  }>({
+    disabled: false,
+    message: defaultNavigationGuardMessage,
+  });
+
+
+  // Debounce search input
+  const debouncedSearchTerm = useDebounce(searchInput, 300);
+
+
   const searchLeadId = searchParams.get("leadId") || "";
   const storedLeadId = useMemo(() => {
     if (searchLeadId) return "";
@@ -131,6 +182,39 @@ export default function Activities() {
       }
     }
   }, [searchLeadId]);
+
+  // Persist filters to sessionStorage
+  useEffect(() => {
+    sessionStorage.setItem(`${entityTypeForFilters}-taskType`, filter);
+  }, [filter, entityTypeForFilters]);
+
+  useEffect(() => {
+    sessionStorage.setItem(`${entityTypeForFilters}-searchInput`, searchInput);
+  }, [searchInput, entityTypeForFilters]);
+
+  useEffect(() => {
+    if (zohoFilters) {
+      sessionStorage.setItem(`${entityTypeForFilters}-zohoFilters`, JSON.stringify(zohoFilters));
+    } else {
+      sessionStorage.removeItem(`${entityTypeForFilters}-zohoFilters`);
+    }
+  }, [zohoFilters, entityTypeForFilters]);
+
+  // Load saved filters when switching stored views (open/closed)
+  useEffect(() => {
+    if (!isTaskDetailPage && !isCreateTaskPage) {
+      setShowZohoFilters(false);
+      setIsFilterCollapsed(false);
+
+      const savedTaskType = sessionStorage.getItem(`${entityTypeForFilters}-taskType`) || "all";
+      const savedSearch = sessionStorage.getItem(`${entityTypeForFilters}-searchInput`) || "";
+      const savedZoho = sessionStorage.getItem(`${entityTypeForFilters}-zohoFilters`);
+
+      setFilter(savedTaskType);
+      setSearchInput(savedSearch);
+      setZohoFilters(savedZoho ? JSON.parse(savedZoho) : null);
+    }
+  }, [isClosedTasksPage, isTaskDetailPage, isCreateTaskPage, entityTypeForFilters]);
 
   useEffect(() => {
     const handler = (event: Event) => {
@@ -205,7 +289,12 @@ export default function Activities() {
     if (!user) return;
 
     try {
-      setLoading(true);
+      // Only show full-page loader on initial load, not on filter/tab changes
+      if (!initialLoadDone.current) {
+        setLoading(true);
+      } else {
+        setTableLoading(true);
+      }
 
       // Determine task type filter
       let taskType: TaskType | undefined;
@@ -229,6 +318,8 @@ export default function Activities() {
       console.error("Error loading tasks:", error);
     } finally {
       setLoading(false);
+      setTableLoading(false);
+      initialLoadDone.current = true;
     }
   }, [user, filter, leadId, taskStatus]);
 
@@ -459,12 +550,22 @@ export default function Activities() {
         return f.value;
       }).length
       : 0;
+  const hasActiveFilters =
+    Boolean(debouncedSearchTerm && debouncedSearchTerm.trim()) ||
+    filter !== "all" ||
+    activeZohoFiltersCount > 0;
 
   // Get detailed active filter information for display
+  type FilterKind = "search" | "task_type" | "zoho";
   interface FilterDetail {
+    key: string;
+    kind: FilterKind;
     name: string;
     subFilters?: string[];
+    rawSubFilters?: string[];
     operator?: "include" | "exclude";
+    zohoFilterId?: string;
+    zohoFilterType?: FieldFilter["type"];
   }
 
   const activeFilterDetails = useMemo(() => {
@@ -473,8 +574,11 @@ export default function Activities() {
     // Add search term if active
     if (debouncedSearchTerm && debouncedSearchTerm.trim()) {
       filterDetails.push({
+        key: "search",
+        kind: "search",
         name: "Search",
         subFilters: [debouncedSearchTerm.trim()],
+        rawSubFilters: [debouncedSearchTerm.trim()],
       });
     }
 
@@ -486,8 +590,11 @@ export default function Activities() {
         meetings: "Meetings",
       };
       filterDetails.push({
+        key: "task_type",
+        kind: "task_type",
         name: "Task Type",
         subFilters: [taskTypeLabels[filter] || filter],
+        rawSubFilters: [filter],
       });
     }
 
@@ -496,11 +603,18 @@ export default function Activities() {
       zohoFilters.fieldFilters.forEach((f: FieldFilter) => {
         let isActive = false;
         let subFilters: string[] = [];
+        let rawSubFilters: string[] = [];
 
         if (f.type === "multiselect") {
           isActive = Array.isArray(f.value) && f.value.length > 0;
           if (isActive) {
-            subFilters = f.value as string[];
+            // Use displayValues if available (for mapped IDs like managers/agents)
+            if (f.displayValues && f.displayValues.length > 0) {
+              rawSubFilters = f.displayValues;
+            } else {
+              rawSubFilters = (f.value as string[]).map((v) => String(v));
+            }
+            subFilters = rawSubFilters;
           }
         } else if (
           f.type === "daterange" &&
@@ -514,9 +628,11 @@ export default function Activities() {
             const dateParts: string[] = [];
             if (f.value.from) {
               dateParts.push(`From: ${f.value.from}`);
+              rawSubFilters.push("from");
             }
             if (f.value.to) {
               dateParts.push(`To: ${f.value.to}`);
+              rawSubFilters.push("to");
             }
             subFilters = dateParts;
           }
@@ -524,24 +640,33 @@ export default function Activities() {
           isActive = typeof f.value === "number" && f.value > 0;
           if (isActive && f.value !== null) {
             subFilters = [f.value.toString()];
+            rawSubFilters = [f.value.toString()];
           }
         } else if (f.type === "date") {
           isActive = Boolean(f.value);
           if (isActive && typeof f.value === "string") {
             subFilters = [f.value];
+            rawSubFilters = [f.value];
           }
         } else {
           isActive = Boolean(f.value);
           if (isActive && typeof f.value === "string") {
             subFilters = [f.value];
+            rawSubFilters = [f.value];
           }
         }
 
         if (isActive) {
           filterDetails.push({
+            key: `zoho:${f.id}:${f.operator}:${f.type}`,
+            kind: "zoho",
             name: f.label,
             subFilters: subFilters.length > 0 ? subFilters : undefined,
+            rawSubFilters:
+              rawSubFilters.length > 0 ? rawSubFilters : undefined,
             operator: f.operator,
+            zohoFilterId: f.id,
+            zohoFilterType: f.type,
           });
         }
       });
@@ -555,6 +680,44 @@ export default function Activities() {
     return activeFilterDetails.map((f) => f.name);
   }, [activeFilterDetails]);
 
+  const handleRemoveSingleFilter = (filterDetail: FilterDetail, rawValue?: string) => {
+    if (filterDetail.kind === "search") {
+      setSearchInput("");
+      return;
+    }
+
+    if (filterDetail.kind === "task_type") {
+      setFilter("all");
+      return;
+    }
+
+    if (
+      filterDetail.kind !== "zoho" ||
+      !filterDetail.zohoFilterId ||
+      !filterDetail.zohoFilterType
+    ) {
+      return;
+    }
+
+    setZohoFilters((prev) => {
+      const next = removeSingleZohoFilterValue(prev, {
+        zohoFilterId: filterDetail.zohoFilterId!,
+        zohoFilterType: filterDetail.zohoFilterType!,
+        operator: filterDetail.operator,
+        rawValue,
+      });
+
+      try {
+        // Updated to use sessionStorage for zohoFilters persistence handled by useEffect
+        // No explicit storage save needed here anymore as state change triggers useEffect
+      } catch (error) {
+        console.error("Failed to update saved filters:", error);
+      }
+
+      return next;
+    });
+  };
+
   // Zoho filter handlers
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     setZohoFilters(filters);
@@ -565,63 +728,49 @@ export default function Activities() {
     setZohoFilters(null);
     setSearchInput("");
     // Clear Zoho filters from localStorage
-    try {
-      const entityTypeKey = isClosedTasksPage
-        ? "activities-closed"
-        : "activities";
-      localStorage.removeItem(`filters-${entityTypeKey}`);
-    } catch (error) {
-      console.error("Failed to clear saved filters from localStorage:", error);
-    }
+    localStorage.removeItem(`filters-${entityTypeForFilters}`);
+    // Zoho filters are cleared from sessionStorage via the useEffect when state becomes null
   };
 
   const handleClearAllFilters = () => {
     handleClearZohoFilters();
   };
 
+  useFilterClearGuard({
+    active: hasActiveFilters,
+    onClear: handleClearAllFilters,
+    beforeUnload: false,
+  });
+
   const handleExportFilteredResults = async (
     format: "csv" | "excel" | "json"
   ) => {
-    try {
-      const data = filteredTasks.map((task) => ({
-        "Task Subject": task.task_metadata.task_subject || "",
-        "Task Type": task.task_metadata.task_type || "",
-        Priority: task.task_metadata.task_priority || "",
-        Status: task.task_metadata.task_status || "",
-        "Lead Name": task.lead_name || "",
-        Creator: task.creator_name || "",
-        "Due Date": task.task_metadata.due_date
-          ? formatDate(task.task_metadata.due_date)
-          : "",
-        Created: formatDate(task.created_at),
-      }));
+    setExportFormat(format);
+    setShowExportModal(true);
+  };
 
-      if (format === "csv") {
-        const csvContent = [
-          Object.keys(data[0] || {}).join(","),
-          ...data.map((row) =>
-            Object.values(row)
-              .map((val) => `"${val}"`)
-              .join(",")
-          ),
-        ].join("\n");
-        const blob = new Blob([csvContent], {
-          type: "text/csv;charset=utf-8;",
+  const handlePerformExport = async (selectedFields: string[]) => {
+    try {
+      if (filteredTasks.length === 0) {
+        await Swal.fire({
+          title: "No Results",
+          text: "There are no activities matching the current filters to export.",
+          icon: "info",
+          confirmButtonText: "OK",
         });
-        const link = document.createElement("a");
-        link.href = URL.createObjectURL(blob);
-        link.download = `activities-${new Date().toISOString().split("T")[0]
-          }.csv`;
-        link.click();
-      } else if (format === "json") {
-        const jsonContent = JSON.stringify(data, null, 2);
-        const blob = new Blob([jsonContent], { type: "application/json" });
-        const link = document.createElement("a");
-        link.href = URL.createObjectURL(blob);
-        link.download = `activities-${new Date().toISOString().split("T")[0]
-          }.json`;
-        link.click();
+        return;
       }
+
+      const filename = `activities_${new Date().toISOString().split("T")[0]}`;
+      await ExportUtils.exportData(filteredTasks, ACTIVITY_EXPORT_FIELDS, selectedFields, exportFormat, filename);
+
+      await Swal.fire({
+        title: "Export Successful",
+        text: "Your document has been exported successfully.",
+        icon: "success",
+        timer: 1500,
+        showConfirmButton: false,
+      });
     } catch (error) {
       console.error("Export failed:", error);
       await Swal.fire({
@@ -632,6 +781,7 @@ export default function Activities() {
       });
     }
   };
+
 
   const getTaskTypeIcon = (taskType: string) => {
     switch (taskType) {
@@ -909,30 +1059,39 @@ export default function Activities() {
                     )}
                   </div>
 
-                  <button
-                    data-filter-toggle="true"
-                    onClick={(e) => {
-                      e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
-                      if (activeZohoFiltersCount > 0) {
-                        setShowZohoFilters(true);
-                      } else {
+                  <div className="relative group">
+                    <button
+                      data-filter-toggle="true"
+                      disabled={activeZohoFiltersCount > 0}
+                      onClick={(e) => {
+                        e.stopPropagation();
                         setShowZohoFilters(!showZohoFilters);
-                      }
-                    }}
-                    className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
-                  >
-                    <i className="fas fa-filter mr-2 text-primary"></i>
-                    {activeZohoFiltersCount > 0
-                      ? "Show Filters"
-                      : showZohoFilters
-                        ? "Hide Filters"
-                        : "Show Filters"}
-                    {activeZohoFiltersCount > 0 && (
-                      <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
-                        {activeZohoFiltersCount}
+                      }}
+                      className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${activeZohoFiltersCount > 0
+                        ? 'bg-neutral-100 text-neutral-400 border-2 border-neutral-200 cursor-not-allowed opacity-70'
+                        : showZohoFilters
+                          ? 'bg-white text-primary border-2 border-primary shadow-md'
+                          : 'bg-primary text-white border-2 border-primary hover:bg-primary-50'
+                        } relative`}
+                    >
+                      <i className={`fas fa-filter mr-2 ${activeZohoFiltersCount > 0 ? 'text-neutral-400' : showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
+                      <span data-filter-toggle="true">
+                        {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
                       </span>
+                      {activeZohoFiltersCount > 0 && (
+                        <span
+                          data-filter-toggle="true"
+                          className="ml-2 text-xs px-2 py-1 rounded-full font-bold bg-neutral-300 text-neutral-600">
+                          {activeZohoFiltersCount}
+                        </span>
+                      )}
+                    </button>
+                    {activeZohoFiltersCount > 0 && (
+                      <div className="absolute top-full left-1/2 transform -translate-x-1/2 mt-2 px-2 py-1 bg-gray-800 text-white text-xs rounded shadow-lg opacity-0 group-hover:opacity-100 transition-opacity duration-200 whitespace-nowrap z-50 pointer-events-none">
+                        Remove the filter
+                      </div>
                     )}
-                  </button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -955,7 +1114,7 @@ export default function Activities() {
                               `: ${activeFilterNames.join(", ")}`}
                           </span>
                           <span className="text-primary font-medium text-sm">
-                            Showing {filteredTasks.length} of {tasks.length} tasks
+                            Showing {filteredTasks.length} of {tasks.length} tasks (30 Days)
                           </span>
                         </div>
                       </div>
@@ -985,6 +1144,22 @@ export default function Activities() {
                                         className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
                                       >
                                         {subFilter}
+                                        <button
+                                          type="button"
+                                          onClick={(e) => {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            const raw =
+                                              filter.rawSubFilters?.[subIndex];
+                                            handleRemoveSingleFilter(
+                                              filter,
+                                              raw
+                                            );
+                                          }}
+                                          className="ml-1.5 text-primary/70 hover:text-primary transition-colors duration-200"
+                                        >
+                                          <i className="fas fa-times text-[10px]"></i>
+                                        </button>
                                       </span>
                                     ))}
                                   </div>
@@ -1044,7 +1219,15 @@ export default function Activities() {
             </div>
 
             {/* Tasks List */}
-            <div className="p-6">
+            <div className="p-6 relative">
+              {tableLoading && (
+                <div className="absolute inset-0 bg-white/60 z-10 flex items-center justify-center rounded-lg">
+                  <div className="flex items-center gap-2 text-primary font-medium">
+                    <i className="fas fa-spinner fa-spin"></i>
+                    Loading tasks...
+                  </div>
+                </div>
+              )}
               {filteredTasks.length === 0 ? (
                 <div className="flex flex-col items-center justify-center py-12 text-center">
                   <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mb-4">
@@ -1175,6 +1358,14 @@ export default function Activities() {
           </div>
         </div>
       </div>
+      <FieldSelectionModal
+        isOpen={showExportModal}
+        onClose={() => setShowExportModal(false)}
+        onExport={handlePerformExport}
+        availableFields={ACTIVITY_EXPORT_FIELDS}
+        title="Export Activities"
+      />
     </div>
   );
 }
+

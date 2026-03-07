@@ -13,6 +13,7 @@ interface MissedCallNotification {
   lead_name?: string;
   agent_name?: string;
   tata_agent_name?: string;
+  calling_platform?: string;
 }
 
 export default function MissedCallNotifications() {
@@ -20,6 +21,7 @@ export default function MissedCallNotifications() {
   const navigate = useNavigate();
   const [missedCalls, setMissedCalls] = useState<MissedCallNotification[]>([]);
   const [loading, setLoading] = useState(true);
+  const [activeTab, setActiveTab] = useState<'all' | 'tata_tele' | 'callerdesk'>('all');
 
   const loadMissedCalls = useCallback(async () => {
     try {
@@ -49,12 +51,17 @@ export default function MissedCallNotifications() {
           call_start_time,
           smartflo_call_id,
           tata_agent_name,
+          calling_platform,
           leads!left(full_name),
           agent:users!call_logs_agent_id_fkey(name)
         `)
         .eq('organization_id', orgId)
         .in('call_status', ['missed', 'no_answer'])
         .order('call_start_time', { ascending: false });
+
+      if (activeTab !== 'all') {
+        query = query.eq('calling_platform', activeTab);
+      }
 
       // Role-based visibility:
       // - Organization: last 5 org-wide missed calls
@@ -75,7 +82,7 @@ export default function MissedCallNotifications() {
             query = query.eq('agent_id', user.id);
           }
         } else {
-        query = query.eq('agent_id', user.id);
+          query = query.eq('agent_id', user.id);
         }
       } else if (user?.role === 'manager') {
         const { data: teamAgents } = await supabase
@@ -124,7 +131,8 @@ export default function MissedCallNotifications() {
           call_id: call.smartflo_call_id,
           lead_name: leads?.full_name,
           agent_name: agent?.name,
-          tata_agent_name: call.tata_agent_name
+          tata_agent_name: call.tata_agent_name,
+          calling_platform: call.calling_platform
         };
       }) || []);
     } catch (err) {
@@ -132,28 +140,13 @@ export default function MissedCallNotifications() {
     } finally {
       setLoading(false);
     }
-  }, [user]);
+  }, [user, activeTab]);
 
   useEffect(() => {
     if (user?.id) {
       loadMissedCalls();
     }
   }, [user?.id, loadMissedCalls]);
-
-  if (loading) {
-    return (
-      <div className="bg-white rounded-lg shadow-lg border p-4">
-        <div className="animate-pulse">
-          <div className="h-4 bg-neutral-200 rounded w-1/3 mb-3"></div>
-          <div className="space-y-2">
-            {[1, 2, 3].map((i) => (
-              <div key={i} className="h-12 bg-neutral-200 rounded"></div>
-            ))}
-          </div>
-        </div>
-      </div>
-    );
-  }
 
   const handleShowMore = () => {
     navigate('/calls/missed');
@@ -167,12 +160,57 @@ export default function MissedCallNotifications() {
             <i className="fas fa-phone-slash text-error mr-2"></i>
             Missed Calls
           </h3>
-          <span className="text-sm text-neutral-500">{missedCalls.length} missed</span>
+          {loading ? (
+            <div className="h-4 bg-neutral-200 rounded w-16 animate-pulse"></div>
+          ) : (
+            <span className="text-sm text-neutral-500">{missedCalls.length} missed</span>
+          )}
         </div>
+
+        <div className="border-b border-neutral-200 mt-2 mb-4">
+          <nav className="-mb-px flex space-x-6" aria-label="Tabs">
+            <button
+              onClick={() => setActiveTab('all')}
+              className={`${activeTab === 'all'
+                ? 'border-error text-error'
+                : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
+                } whitespace-nowrap py-2 px-1 border-b-2 font-medium text-sm transition-all duration-200`}
+            >
+              All
+            </button>
+            <button
+              onClick={() => setActiveTab('tata_tele')}
+              className={`${activeTab === 'tata_tele'
+                ? 'border-error text-error'
+                : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
+                } whitespace-nowrap py-2 px-1 border-b-2 font-medium text-sm transition-all duration-200`}
+            >
+              Tata Tele
+            </button>
+            <button
+              onClick={() => setActiveTab('callerdesk')}
+              className={`${activeTab === 'callerdesk'
+                ? 'border-error text-error'
+                : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
+                } whitespace-nowrap py-2 px-1 border-b-2 font-medium text-sm transition-all duration-200`}
+            >
+              CallerDesk
+            </button>
+          </nav>
+        </div>
+
         <p className="text-sm text-neutral-600">Latest 5 missed calls</p>
       </div>
 
-      {missedCalls.length === 0 ? (
+      {loading ? (
+        <div className="animate-pulse">
+          <div className="space-y-4">
+            {[1, 2, 3].map((i) => (
+              <div key={i} className="h-14 bg-neutral-200 rounded-lg"></div>
+            ))}
+          </div>
+        </div>
+      ) : missedCalls.length === 0 ? (
         <div className="text-center py-8 text-neutral-500">
           <i className="fas fa-check-circle text-3xl mb-2 text-success"></i>
           <p>No missed calls</p>
@@ -197,7 +235,19 @@ export default function MissedCallNotifications() {
                   {(call.agent_name || call.tata_agent_name) && (
                     <div className="text-sm text-error-dark flex items-center font-medium mr-3">
                       <i className="fas fa-user mr-1"></i>
-                      Agent: {call.agent_name || call.tata_agent_name}
+                      <span className="truncate max-w-[120px]" title={call.agent_name || call.tata_agent_name}>
+                        Agent: {call.agent_name || call.tata_agent_name}
+                      </span>
+                      {call.calling_platform && (
+                        <span className={`ml-2 text-xs px-2 py-0.5 rounded-full font-semibold ${call.calling_platform === 'tata_tele'
+                            ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                            : call.calling_platform === 'callerdesk'
+                              ? 'bg-purple-100 text-purple-800 border border-purple-200'
+                              : 'bg-neutral-100 text-neutral-800 border border-neutral-200'
+                          }`}>
+                          {call.calling_platform === 'tata_tele' ? 'Tata Tele' : call.calling_platform === 'callerdesk' ? 'CallerDesk' : call.calling_platform}
+                        </span>
+                      )}
                     </div>
                   )}
                 </div>

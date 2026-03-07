@@ -13,11 +13,14 @@ import { useFeatures } from '../../hooks/useFeatures'
 import { useFormContext } from '../../hooks/useFormContext'
 import { supabase } from '../../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../../types/user'
+import CallOverlay from '../CallOverlay'
 import Swal from 'sweetalert2'
 
 export default function AppLayout() {
   const [sidebarOpen, setSidebarOpen] = useState(false)
   const [isSidebarExpanded, setIsSidebarExpanded] = useState(false)
+  
+  const [autoSidebarMode, setAutoSidebarMode] = useState(true)
   const [userData, setUserData] = useState<{
     name: string
     role: Database['public']['Enums']['crm_role']
@@ -58,13 +61,16 @@ export default function AppLayout() {
   }, [])
 
   // Handle sidebar mouse enter/leave for hover functionality
+  // Only expand/collapse on hover if autoSidebarMode is enabled
   const handleSidebarMouseEnter = () => {
-    setIsSidebarExpanded(true)
+    if (autoSidebarMode) setIsSidebarExpanded(true)
   }
-
   const handleSidebarMouseLeave = () => {
-    setIsSidebarExpanded(false)
+    if (autoSidebarMode) setIsSidebarExpanded(false)
   }
+  // Manual open/close for sidebar in manual mode
+  const handleManualSidebarOpen = () => setIsSidebarExpanded(true)
+  const handleManualSidebarClose = () => setIsSidebarExpanded(false)
 
   // Handle escape key to close mobile sidebar
   useEffect(() => {
@@ -394,18 +400,59 @@ export default function AppLayout() {
         {/* Desktop Sidebar */}
         {activeModule === 'crm' && (
           <aside
-            className={`hidden ${isSidebarExpanded ? 'w-72' : 'w-20'} shrink-0 border-r bg-white/95 backdrop-blur-lg shadow-lg lg:block transition-all duration-300 relative overflow-visible ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
+            className={`hidden ${isSidebarExpanded ? 'w-72' : 'w-20'} shrink-0 border-r bg-white/95 backdrop-blur-lg shadow-lg lg:block z-40 transition-all duration-300 relative overflow-visible ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
             onMouseEnter={handleSidebarMouseEnter}
             onMouseLeave={handleSidebarMouseLeave}
           >
-            <div className="h-16 border-b border-neutral-200 px-3 lg:px-6 font-semibold text-primary flex items-center justify-center relative bg-gradient-to-r from-primary/5 to-primary/10">
+            <div className="h-16 border-b border-neutral-200 px-3 lg:px-6 font-semibold text-primary flex items-center justify-between relative bg-gradient-to-r from-primary/5 to-primary/10 group">
               <div
-                className="flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200"
+                className={`flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200 ${isSidebarExpanded ? '' : 'justify-center w-full'}`}
                 onClick={() => { void handleSidebarLogoClick() }}
                 title="Go to Dashboard"
               >
-                <img src="/logo.png" alt="Maxpine CRM" className="w-12 h-12 object-contain" />
+                <img src="/logo.png" alt="Maxpine CRM" className="w-10 h-10 object-contain" />
                 {isSidebarExpanded && <span className="text-primary font-bold">{sidebarBrand}</span>}
+              </div>
+              {/* Sidebar controls — polished layout (prevents overlap with logo) */}
+              <div className={`absolute top-1/2 -translate-y-1/2 ${isSidebarExpanded ? 'right-3' : '-right-4'} z-[60] transition-opacity duration-200 ${isSidebarExpanded ? 'opacity-100' : (!autoSidebarMode ? 'opacity-100' : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto')}`}>
+                {isSidebarExpanded ? (
+                  <div className="flex items-center gap-2 bg-white/95 border border-neutral-200 rounded-md p-1">
+                    {/* Auto/manual toggle (visible when expanded) */}
+                    <button
+                      onClick={() => setAutoSidebarMode((m) => !m)}
+                      title={autoSidebarMode ? 'Auto sidebar: on' : 'Auto sidebar: off'}
+                      className="p-1 rounded-md hover:bg-neutral-100 transition text-neutral-600"
+                    >
+                      {autoSidebarMode ? (
+                        <i className="fas fa-toggle-on text-primary text-lg" />
+                      ) : (
+                        <i className="fas fa-toggle-off text-neutral-500 text-lg" />
+                      )}
+                    </button>
+
+                    {/* Manual collapse (expanded + manual mode) */}
+                    {!autoSidebarMode && (
+                      <button
+                        onClick={handleManualSidebarClose}
+                        title="Collapse sidebar"
+                        className="p-1 rounded-md hover:bg-neutral-100 transition text-neutral-600"
+                      >
+                        <i className="fas fa-chevron-left" />
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  // Collapsed (manual mode): single circular open button placed at the sidebar edge (won't overlap logo)
+                  !autoSidebarMode && (
+                    <button
+                      onClick={handleManualSidebarOpen}
+                      title="Open sidebar"
+                      className="inline-flex items-center justify-center h-10 w-10 rounded-full bg-white border border-neutral-200 shadow-none text-neutral-600 hover:bg-neutral-50 transition overflow-visible"
+                    >
+                      <i className="fas fa-chevron-right text-lg" />
+                    </button>
+                  )
+                )}
               </div>
             </div>
             <SidebarNav collapsed={!isSidebarExpanded} />
@@ -419,7 +466,7 @@ export default function AppLayout() {
             onMouseEnter={handleSidebarMouseEnter}
             onMouseLeave={handleSidebarMouseLeave}
           >
-            <div className="h-16 border-b border-neutral-200 px-3 lg:px-6 font-semibold text-primary flex items-center justify-center relative bg-gradient-to-r from-primary/5 to-primary/10">
+            <div className="h-16 border-b border-neutral-200 px-3 lg:px-6 font-semibold text-primary flex items-center justify-between relative bg-gradient-to-r from-primary/5 to-primary/10">
               <div
                 className="flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200"
                 onClick={() => { void handleSidebarLogoClick() }}
@@ -427,6 +474,43 @@ export default function AppLayout() {
               >
                 <img src="/logo.png" alt="Maxpine CRM" className="w-12 h-12 object-contain" />
                 {isSidebarExpanded && <span className="text-primary font-bold">{sidebarBrand}</span>}
+              </div>
+              {/* Sidebar controls — polished layout for HRMS header */}
+              <div className={`absolute top-1/2 -translate-y-1/2 ${isSidebarExpanded ? 'right-3' : '-right-4'} z-[60] transition-opacity duration-200 ${isSidebarExpanded ? 'opacity-100' : (!autoSidebarMode ? 'opacity-100' : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto')}`}>
+                {isSidebarExpanded ? (
+                  <div className="flex items-center gap-2 bg-white/95 border border-neutral-200 rounded-md p-1">
+                    <button
+                      onClick={() => setAutoSidebarMode((m) => !m)}
+                      title={autoSidebarMode ? 'Auto sidebar: on' : 'Auto sidebar: off'}
+                      className="p-1 rounded-md hover:bg-neutral-100 transition text-neutral-600"
+                    >
+                      {autoSidebarMode ? (
+                        <i className="fas fa-toggle-on text-primary text-lg" />
+                      ) : (
+                        <i className="fas fa-toggle-off text-neutral-500 text-lg" />
+                      )}
+                    </button>
+                    {!autoSidebarMode && (
+                      <button
+                        onClick={handleManualSidebarClose}
+                        title="Collapse sidebar"
+                        className="p-1 rounded-md hover:bg-neutral-100 transition text-neutral-600"
+                      >
+                        <i className="fas fa-chevron-left" />
+                      </button>
+                    )}
+                  </div>
+                ) : (
+                  !autoSidebarMode && (
+                    <button
+                      onClick={handleManualSidebarOpen}
+                      title="Open sidebar"
+                      className="inline-flex items-center justify-center h-10 w-10 rounded-full bg-white border border-neutral-200 shadow-none text-neutral-600 hover:bg-neutral-50 transition overflow-visible"
+                    >
+                      <i className="fas fa-chevron-right text-lg" />
+                    </button>
+                  )
+                )}
               </div>
             </div>
             <HRMSSidebarNav collapsed={!isSidebarExpanded} />
@@ -590,6 +674,7 @@ export default function AppLayout() {
           <div className="flex-1 overflow-y-auto p-4 lg:p-6 bg-neutral-50 w-full">
             <Outlet />
           </div>
+          <CallOverlay />
         </main>
       </div>
     </div>

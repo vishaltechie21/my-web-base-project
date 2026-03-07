@@ -1,4 +1,5 @@
 import React, { useCallback, useEffect, useState } from 'react';
+import { UI_TERMINOLOGY } from '../../constants/terminology';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
 import { RuleManagementService } from '../../services/ruleManagementService';
@@ -27,6 +28,12 @@ const ASSIGNMENT_METHOD_META: Record<
     badgeClass: 'bg-warning-light text-warning',
     icon: 'fa-chart-line',
     implemented: false
+  },
+  location_based: {
+    label: 'Location-Based',
+    badgeClass: 'bg-primary-light text-primary',
+    icon: 'fa-map-marker-alt',
+    implemented: true
   },
   custom: {
     label: 'Custom Algorithm',
@@ -137,7 +144,8 @@ export default function LeadManagement() {
     const algorithmNames: { [key: string]: string } = {
       'round_robin': 'Round Robin',
       'load_based': 'Load-Based',
-      'performance_based': 'Performance-Based'
+      'performance_based': 'Performance-Based',
+      'location_based': 'Location-Based'
     };
     const algorithmName = algorithmNames[rule.assignment_method] || rule.assignment_method;
     if (algorithmName.toLowerCase().includes(searchLower)) return true;
@@ -208,13 +216,15 @@ export default function LeadManagement() {
                 className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
               />
             </div>
-            <button
-              onClick={handleCreateRule}
-              className="inline-flex items-center px-4 py-2 bg-gradient-primary text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg cursor-pointer"
-            >
-              <i className="fas fa-plus mr-2"></i>
-              Create Rule
-            </button>
+            {UI_TERMINOLOGY.SHOW_CREATE_RULE_BUTTON && (
+              <button
+                onClick={handleCreateRule}
+                className="inline-flex items-center px-4 py-2 bg-gradient-primary text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg cursor-pointer"
+              >
+                <i className="fas fa-plus mr-2"></i>
+                Create Rule
+              </button>
+            )}
           </div>
         </div>
       </div>
@@ -500,14 +510,16 @@ function RuleCard({
 
         {/* Actions */}
         <div className="flex space-x-2">
-          <button
-            onClick={onEdit}
-            className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
-          >
-            <i className="fas fa-edit mr-1"></i>
-            Edit
-          </button>
-          {!rule.is_default && (
+          {UI_TERMINOLOGY.SHOW_EDIT_BUTTON && (
+            <button
+              onClick={onEdit}
+              className="flex-1 px-3 py-2 text-xs font-medium text-primary bg-primary-100 rounded-md hover:bg-primary-200 transition-colors cursor-pointer"
+            >
+              <i className="fas fa-edit mr-1"></i>
+              Edit
+            </button>
+          )}
+          {UI_TERMINOLOGY.SHOW_DELETE_BUTTON && !rule.is_default && (
             <button
               onClick={onDelete}
               className="flex-1 px-3 py-2 text-xs font-medium text-error bg-error-light rounded-md hover:bg-error-light transition-colors cursor-pointer"
