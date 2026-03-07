@@ -32,6 +32,7 @@ export interface InventoryDashboardData {
         availableUnits: InventoryMetric
         bookedUnits: InventoryMetric
         holdUnits: InventoryMetric
+        strongHoldUnits: InventoryMetric
         soldUnits: InventoryMetric
     }
     actionTrends: InventoryActionData[]
@@ -94,29 +95,35 @@ class InventoryDashboardService {
             return this.getEmptyDashboardData()
         }
 
-        // Fetch global total units across all projects
-        const { count: globalTotalUnits, error: countError } = await supabase
-            .from('plots')
-            .select('*', { count: 'exact', head: true })
-            .in('project_id', allProjectIds)
-
-        if (countError) throw countError
-
-        // 2. Determine target project IDs for the rest of the metrics
+        // 2. Determine target project IDs for the rest of the metrics (scope for all cards)
         const targetProjectIds = projectId ? [projectId] : allProjectIds
 
-        // 3. Fetch current status distribution from plots using targetProjectIds
-        const { data: plots, error: plotsError } = await supabase
-            .from('plots')
-            .select('status, id')
-            .in('project_id', targetProjectIds)
+        // 3. Get real counts using count-only queries (no 1000-row limit; exact totals)
+        const basePlotsQuery = () => supabase.from('plots').select('*', { count: 'exact', head: true }).in('project_id', targetProjectIds)
 
-        if (plotsError) throw plotsError
+        const { count: totalUnitsInScope, error: totalError } = await basePlotsQuery()
 
-        const statusCounts = plots.reduce((acc: Record<string, number>, plot) => {
-            acc[plot.status] = (acc[plot.status] || 0) + 1
-            return acc
-        }, {})
+        if (totalError) throw totalError
+
+        // Query only statuses that exist in DB. On Hold and Strong Hold are separate cards.
+        const statusCounts: Record<string, number> = { available: 0, hold: 0, strong_hold: 0, sold: 0, registry: 0 }
+
+        const baseCount = () =>
+            supabase.from('plots').select('*', { count: 'exact', head: true }).in('project_id', targetProjectIds)
+
+        const [availableRes, holdRes, strongHoldRes, soldRes, registryRes] = await Promise.all([
+            baseCount().eq('status', 'available'),
+            baseCount().eq('status', 'hold'),
+            baseCount().eq('status', 'strong_hold'),
+            baseCount().eq('status', 'sold'),
+            baseCount().eq('status', 'registry')
+        ])
+
+        if (!availableRes.error) statusCounts['available'] = availableRes.count ?? 0
+        if (!holdRes.error) statusCounts['hold'] = holdRes.count ?? 0
+        if (!strongHoldRes.error) statusCounts['strong_hold'] = strongHoldRes.count ?? 0
+        if (!soldRes.error) statusCounts['sold'] = soldRes.count ?? 0
+        if (!registryRes.error) statusCounts['registry'] = registryRes.count ?? 0
 
         // 3. Fetch timeline events for trends
         let eventsQuery = supabase
@@ -151,7 +158,7 @@ class InventoryDashboardService {
             })
         }
 
-        events.forEach(event => {
+        ;(events || []).forEach(event => {
             const dateStr = format(parseISO(event.event_date), 'yyyy-MM-dd')
             const dayData = trendsMap.get(dateStr)
             if (dayData) {
@@ -175,19 +182,21 @@ class InventoryDashboardService {
 
         const actionTrends = Array.from(trendsMap.values()).reverse()
 
-        // 4. Status Distribution for Pie Chart
+        // 4. Status Distribution for Pie Chart (Hold and Strong Hold separate)
         const statusDistribution = [
-            { name: 'Available', value: statusCounts['available'] || 0, color: '#10b981' },
-            { name: 'Hold', value: (statusCounts['hold'] || 0) + (statusCounts['strong_hold'] || 0), color: '#f59e0b' },
-            { name: 'Booked', value: statusCounts['booked'] || 0, color: '#3b82f6' },
-            { name: 'Sold', value: (statusCounts['sold'] || 0) + (statusCounts['registry'] || 0), color: '#ef4444' }
+            { name: 'Available', value: statusCounts['available'], color: '#10b981' },
+            { name: 'Hold', value: statusCounts['hold'], color: '#f59e0b' },
+            { name: 'Strong Hold', value: statusCounts['strong_hold'], color: '#a855f7' },
+            { name: 'Booked', value: statusCounts['sold'], color: '#3b82f6' },
+            { name: 'Registered', value: statusCounts['registry'], color: '#ef4444' }
         ]
 
-        // 5. Calculate Metrics
-        const availableUnits = statusCounts['available'] || 0
-        const holdUnits = (statusCounts['hold'] || 0) + (statusCounts['strong_hold'] || 0)
-        const bookedUnits = statusCounts['booked'] || 0
-        const soldUnits = (statusCounts['sold'] || 0) + (statusCounts['registry'] || 0)
+        // 5. Calculate Metrics: On Hold (hold only), Strong Hold (strong_hold only)
+        const availableUnits = statusCounts['available']
+        const holdUnits = statusCounts['hold']
+        const strongHoldUnits = statusCounts['strong_hold']
+        const bookedUnits = statusCounts['sold']
+        const registeredUnits = statusCounts['registry']
 
         // Recent actions
         let recentQuery = supabase
@@ -208,15 +217,16 @@ class InventoryDashboardService {
         return {
             metrics: {
                 totalUnits: {
-                    label: projectId ? 'Total Units (Global)' : 'Total Units',
-                    value: globalTotalUnits || 0,
+                    label: 'Total Unit',
+                    value: totalUnitsInScope ?? 0,
                     trend: 0,
                     trendDirection: 'neutral'
                 },
-                availableUnits: { label: 'Available', value: availableUnits, trend: 0, trendDirection: 'neutral' },
-                bookedUnits: { label: 'Booked', value: bookedUnits, trend: 0, trendDirection: 'neutral' },
-                holdUnits: { label: 'On Hold', value: holdUnits, trend: 0, trendDirection: 'neutral' },
-                soldUnits: { label: 'Sold', value: soldUnits, trend: 0, trendDirection: 'neutral' }
+                availableUnits: { label: 'Total Available Unit', value: availableUnits, trend: 0, trendDirection: 'neutral' },
+                bookedUnits: { label: 'Total Booked Unit', value: bookedUnits, trend: 0, trendDirection: 'neutral' },
+                holdUnits: { label: 'Total On Hold Unit', value: holdUnits, trend: 0, trendDirection: 'neutral' },
+                strongHoldUnits: { label: 'Total Strong Hold Unit', value: strongHoldUnits, trend: 0, trendDirection: 'neutral' },
+                soldUnits: { label: 'Total Registered Unit', value: registeredUnits, trend: 0, trendDirection: 'neutral' }
             },
             actionTrends,
             statusDistribution,
@@ -227,18 +237,20 @@ class InventoryDashboardService {
     private getEmptyDashboardData(): InventoryDashboardData {
         return {
             metrics: {
-                totalUnits: { label: 'Total Units', value: 0, trend: 0, trendDirection: 'neutral' },
-                availableUnits: { label: 'Available', value: 0, trend: 0, trendDirection: 'neutral' },
-                bookedUnits: { label: 'Booked', value: 0, trend: 0, trendDirection: 'neutral' },
-                holdUnits: { label: 'On Hold', value: 0, trend: 0, trendDirection: 'neutral' },
-                soldUnits: { label: 'Sold', value: 0, trend: 0, trendDirection: 'neutral' }
+                totalUnits: { label: 'Total Unit', value: 0, trend: 0, trendDirection: 'neutral' },
+                availableUnits: { label: 'Total Available Unit', value: 0, trend: 0, trendDirection: 'neutral' },
+                bookedUnits: { label: 'Total Booked Unit', value: 0, trend: 0, trendDirection: 'neutral' },
+                holdUnits: { label: 'Total On Hold Unit', value: 0, trend: 0, trendDirection: 'neutral' },
+                strongHoldUnits: { label: 'Total Strong Hold Unit', value: 0, trend: 0, trendDirection: 'neutral' },
+                soldUnits: { label: 'Total Registered Unit', value: 0, trend: 0, trendDirection: 'neutral' }
             },
             actionTrends: [],
             statusDistribution: [
                 { name: 'Available', value: 0, color: '#10b981' },
                 { name: 'Hold', value: 0, color: '#f59e0b' },
+                { name: 'Strong Hold', value: 0, color: '#a855f7' },
                 { name: 'Booked', value: 0, color: '#3b82f6' },
-                { name: 'Sold', value: 0, color: '#ef4444' }
+                { name: 'Registered', value: 0, color: '#ef4444' }
             ],
             recentActions: []
         }
