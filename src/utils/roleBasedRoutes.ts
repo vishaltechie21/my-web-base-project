@@ -189,6 +189,12 @@ export function getRoleBasedRoute(
       organization: '/organization/inventory/overdue-units',
       administrator: '/superadmin/inventory/overdue-units',
     },
+    '/inventory/dashboard': {
+      agent: '/agent/inventory/dashboard',
+      manager: '/manager/inventory/dashboard',
+      organization: '/organization/inventory/dashboard',
+      administrator: '/superadmin/inventory/dashboard',
+    },
     '/integrations/ad-platforms': {
       organization: '/organization/integrations/ad-platforms',
     },

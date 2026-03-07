@@ -763,6 +763,14 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             />
             {!collapsed && inventoryOpen && (
               <div className="mt-2 space-y-2 pl-6">
+                <NavItem
+                  to={getRoleBasedRoute('/inventory/dashboard', profile?.role)}
+                  icon={<i className="fas fa-chart-line" aria-hidden></i>}
+                  label="Dashboard"
+                  onClick={onNavigate}
+                  collapsed={collapsed}
+                  {...guardProps}
+                />
                 {profile?.role !== 'administrator' && profile?.role !== 'agent' && (
                   <NavItem
                     to={getRoleBasedRoute('/projects', profile?.role)}
