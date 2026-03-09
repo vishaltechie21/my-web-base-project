@@ -58,16 +58,31 @@ class InventoryDashboardService {
         this.user = user
     }
 
+    private getOrganizationId(): string | null {
+        if (!this.user) return null
+        if (this.user.role === 'administrator') return null
+        if (this.user.role === 'organization') return this.user.id
+        return this.user.organization_id
+    }
+
     async getProjects(): Promise<{ id: string, name: string }[]> {
         if (!this.user) throw new Error('User not authenticated')
-        const organization_id = this.user.organization_id
-        if (!organization_id) throw new Error('Organization ID not found')
 
-        const { data, error } = await supabase
+        const isAdministrator = this.user.role === 'administrator'
+        const organization_id = this.getOrganizationId()
+
+        if (!isAdministrator && !organization_id) throw new Error('Organization ID not found')
+
+        let query = supabase
             .from('projects')
             .select('id, name')
-            .eq('organization_id', organization_id)
             .order('name', { ascending: true })
+
+        if (!isAdministrator) {
+            query = query.eq('organization_id', organization_id)
+        }
+
+        const { data, error } = await query
 
         if (error) throw error
         return data || []
@@ -76,17 +91,24 @@ class InventoryDashboardService {
     async getInventoryDashboardData(days: number = 30, projectId?: string): Promise<InventoryDashboardData> {
         if (!this.user) throw new Error('User not authenticated')
 
-        const organization_id = this.user.organization_id
-        if (!organization_id) throw new Error('Organization ID not found')
+        const isAdministrator = this.user.role === 'administrator'
+        const organization_id = this.getOrganizationId()
+
+        if (!isAdministrator && !organization_id) throw new Error('Organization ID not found')
 
         const startDate = subDays(startOfDay(new Date()), days)
         const endDate = endOfDay(new Date())
 
         // 1. Fetch ALL project IDs for the organization (to calculate global total)
-        const { data: allProjectData, error: allProjectsError } = await supabase
+        let projectsQuery = supabase
             .from('projects')
             .select('id')
-            .eq('organization_id', organization_id)
+
+        if (!isAdministrator) {
+            projectsQuery = projectsQuery.eq('organization_id', organization_id)
+        }
+
+        const { data: allProjectData, error: allProjectsError } = await projectsQuery
 
         if (allProjectsError) throw allProjectsError
         const allProjectIds = allProjectData?.map(p => p.id) || []
@@ -129,10 +151,13 @@ class InventoryDashboardService {
         let eventsQuery = supabase
             .from('unit_timeline_events')
             .select('*, plot:plots!inner(project_id)')
-            .eq('organization_id', organization_id)
             .gte('event_date', startDate.toISOString())
             .lte('event_date', endDate.toISOString())
             .order('event_date', { ascending: true })
+
+        if (!isAdministrator) {
+            eventsQuery = eventsQuery.eq('organization_id', organization_id)
+        }
 
         if (projectId) {
             eventsQuery = eventsQuery.eq('plots.project_id', projectId)
@@ -158,7 +183,7 @@ class InventoryDashboardService {
             })
         }
 
-        ;(events || []).forEach(event => {
+        ; (events || []).forEach(event => {
             const dateStr = format(parseISO(event.event_date), 'yyyy-MM-dd')
             const dayData = trendsMap.get(dateStr)
             if (dayData) {
@@ -202,9 +227,12 @@ class InventoryDashboardService {
         let recentQuery = supabase
             .from('unit_timeline_events')
             .select('*, creator:users!unit_timeline_events_created_by_fkey(name), plot:plots!inner(project_id)')
-            .eq('organization_id', organization_id)
             .order('event_date', { ascending: false })
             .limit(10)
+
+        if (!isAdministrator) {
+            recentQuery = recentQuery.eq('organization_id', organization_id)
+        }
 
         if (projectId) {
             recentQuery = recentQuery.eq('plots.project_id', projectId)
