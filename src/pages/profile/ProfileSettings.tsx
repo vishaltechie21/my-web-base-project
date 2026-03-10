@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { supabase } from '../../../supabase/lib/supabase'
 import { hashPassword, verifyPassword } from '../../utils/hash'
@@ -29,6 +29,7 @@ export default function ProfileSettings() {
     profileImage: string | null
   } | null>(null)
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
+  const pendingFileRef = useRef<File | null>(null)
   // Profile form state
   const [formData, setFormData] = useState({
     name: '',
@@ -123,15 +124,18 @@ export default function ProfileSettings() {
       return
     }
 
+    // Validate file size
+    if (file.size > MAX_PROFILE_IMAGE_BYTES) {
+      setProfileImageError(`Image is too large. Max size is ${MAX_PROFILE_IMAGE_BYTES / 1024}KB.`)
+      return
+    }
+
     try {
       // For preview, we still use data URL
       const dataUrl = await readFileAsDataUrl(file)
       setProfileImage(dataUrl)
       // Store the actual file for later upload on save
-      const fileInputElement = document.querySelector('input[type="file"]') as HTMLInputElement
-      if (fileInputElement) {
-        (fileInputElement as any)._pendingFile = file
-      }
+      pendingFileRef.current = file
       window.dispatchEvent(new CustomEvent('profile-image-preview', { detail: { image: dataUrl } }))
     } catch (error) {
       console.error('Error reading profile image:', error)
@@ -264,13 +268,10 @@ export default function ProfileSettings() {
       let finalImageUrl = profileImage
       
       // If we have a pending file upload, upload it to Cloudinary now
-      const fileInputElement = document.querySelector('input[type="file"]') as HTMLInputElement
-      const pendingFile = fileInputElement ? (fileInputElement as any)._pendingFile : null
-      
-      if (pendingFile) {
-        finalImageUrl = await UploadService.uploadFile(pendingFile, 'profile_images')
+      if (pendingFileRef.current) {
+        finalImageUrl = await UploadService.uploadFile(pendingFileRef.current, 'profile_images')
         // Clear the pending file
-        if (fileInputElement) (fileInputElement as any)._pendingFile = null
+        pendingFileRef.current = null
       } else if (profileImage && profileImage.startsWith('data:')) {
         // Fallback for cases where _pendingFile might be lost but we have data URL
         // Convert data URL back to file or just upload directly if service supports it

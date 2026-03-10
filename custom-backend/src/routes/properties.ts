@@ -27,9 +27,10 @@ router.post('/', async (req: Request, res: Response) => {
         
         console.log('✅ [Backend] Property created successfully:', data.id);
         res.status(201).json({ success: true, data });
-    } catch (error: any) {
-        console.error('❌ [Backend] Error in /api/properties POST:', error);
-        res.status(500).json({ success: false, error: error.message, details: error.details });
+    } catch (error: unknown) {
+        const err = error as Error;
+        console.error('❌ [Backend] Error in /api/properties POST:', err);
+        res.status(500).json({ success: false, error: err.message });
     }
 });
 
@@ -47,9 +48,10 @@ router.get('/', async (req: Request, res: Response) => {
 
         if (error) throw error;
         res.json({ success: true, data: data || [] });
-    } catch (error: any) {
-        console.error('Error fetching all properties:', error);
-        res.status(500).json({ success: false, error: error.message });
+    } catch (error: unknown) {
+        const err = error as Error;
+        console.error('Error fetching all properties:', err);
+        res.status(500).json({ success: false, error: err.message });
     }
 });
 
@@ -69,9 +71,10 @@ router.get('/featured', async (req: Request, res: Response) => {
 
         if (error) throw error;
         res.json({ success: true, data: data || [] });
-    } catch (error: any) {
-        console.error('Error fetching featured properties:', error);
-        res.status(500).json({ success: false, error: error.message });
+    } catch (error: unknown) {
+        const err = error as Error;
+        console.error('Error fetching featured properties:', err);
+        res.status(500).json({ success: false, error: err.message });
     }
 });
 
@@ -91,9 +94,10 @@ router.get('/recommended', async (req: Request, res: Response) => {
 
         if (error) throw error;
         res.json({ success: true, data: data || [] });
-    } catch (error: any) {
-        console.error('Error fetching recommended properties:', error);
-        res.status(500).json({ success: false, error: error.message });
+    } catch (error: unknown) {
+        const err = error as Error;
+        console.error('Error fetching recommended properties:', err);
+        res.status(500).json({ success: false, error: err.message });
     }
 });
 
@@ -116,9 +120,10 @@ router.patch('/:id', async (req: Request, res: Response) => {
 
         if (error) throw error;
         res.json({ success: true, data });
-    } catch (error: any) {
-        console.error('Error updating property:', error);
-        res.status(500).json({ success: false, error: error.message });
+    } catch (error: unknown) {
+        const err = error as Error;
+        console.error('Error updating property:', err);
+        res.status(500).json({ success: false, error: err.message });
     }
 });
 
@@ -141,9 +146,10 @@ router.patch('/:id/priority', async (req: Request, res: Response) => {
 
         if (error) throw error;
         res.json({ success: true, data });
-    } catch (error: any) {
-        console.error('Error updating property priority:', error);
-        res.status(500).json({ success: false, error: error.message });
+    } catch (error: unknown) {
+        const err = error as Error;
+        console.error('Error updating property priority:', err);
+        res.status(500).json({ success: false, error: err.message });
     }
 });
 
@@ -166,9 +172,10 @@ router.patch('/:id/boost', async (req: Request, res: Response) => {
 
         if (error) throw error;
         res.json({ success: true, data });
-    } catch (error: any) {
-        console.error('Error updating property boost:', error);
-        res.status(500).json({ success: false, error: error.message });
+    } catch (error: unknown) {
+        const err = error as Error;
+        console.error('Error updating property boost:', err);
+        res.status(500).json({ success: false, error: err.message });
     }
 });
 

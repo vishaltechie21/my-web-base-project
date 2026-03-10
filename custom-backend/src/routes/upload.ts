@@ -5,12 +5,13 @@ const router = express.Router();
 
 // POST /api/upload
 router.post('/', (req, res) => {
-    upload.single('file')(req, res, (err: any) => {
+    upload.single('file')(req, res, (err: unknown) => {
         if (err) {
-            console.error('❌ [Multer] File processing error:', err.message);
+            const error = err as Error;
+            console.error('❌ [Multer] File processing error:', error.message);
             return res.status(500).json({ 
                 error: 'Multer error', 
-                message: err.message 
+                message: error.message 
             });
         }
         
@@ -23,18 +24,19 @@ router.post('/', (req, res) => {
 
             return res.json({
                 message: 'File uploaded successfully',
-                url: req.file.path || (req.file as any).secure_url,
+                url: req.file.path || (req.file as Express.Multer.File & { secure_url?: string }).secure_url,
                 details: {
                     filename: req.file.filename,
                     size: req.file.size,
                     mimetype: req.file.mimetype
                 }
             });
-        } catch (error: any) {
-            console.error('❌ [Upload] Route logic error:', error);
+        } catch (error: unknown) {
+            const err = error as Error;
+            console.error('❌ [Upload] Route logic error:', err);
             return res.status(500).json({ 
                 error: 'Upload failed',
-                message: error.message 
+                message: err.message 
             });
         }
     });

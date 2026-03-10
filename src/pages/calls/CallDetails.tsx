@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
-import { formatCallTime } from '../../utils/timeFormat';
+import { formatDateTime } from '../../utils/timeFormat';
 import { buildPhoneVariants } from '../../utils/phoneUtils';
 import Swal from 'sweetalert2';
 
@@ -309,10 +309,21 @@ export default function CallDetails() {
     }
   }, [callId, user, loadCallDetails]);
 
-  const formatDuration = (seconds: number): string => {
-    if (seconds === 0) return '0s';
-    const minutes = Math.floor(seconds / 60);
-    const remainingSeconds = seconds % 60;
+  const formatDuration = (seconds: number, call?: CallDetails | null): string => {
+    let effectiveSeconds = seconds;
+    
+    // If duration is 0 but we have start and end times, calculate it
+    if (effectiveSeconds === 0 && call?.call_start_time && call?.call_end_time) {
+      const start = new Date(call.call_start_time).getTime();
+      const end = new Date(call.call_end_time).getTime();
+      if (end > start) {
+        effectiveSeconds = Math.floor((end - start) / 1000);
+      }
+    }
+
+    if (effectiveSeconds === 0) return '0s';
+    const minutes = Math.floor(effectiveSeconds / 60);
+    const remainingSeconds = effectiveSeconds % 60;
 
     if (minutes > 0) {
       return `${minutes}m ${remainingSeconds}s`;
@@ -418,6 +429,19 @@ export default function CallDetails() {
     if (isPlaceholder(value)) {
       return 'N/A';
     }
+
+    // If value is a string that looks like an ISO timestamp, format it
+    if (typeof value === 'string' && (
+      /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}/.test(value) ||
+      /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}/.test(value)
+    )) {
+      try {
+        return formatDateTime(value);
+      } catch {
+        return value;
+      }
+    }
+
     if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
       return String(value);
     }
@@ -427,10 +451,6 @@ export default function CallDetails() {
     return String(value);
   };
 
-  const formatDateTime = (timestamp: string): string => {
-    const { date, time } = formatCallTime(timestamp);
-    return `${date} ${time}`;
-  };
 
   const getStatusColor = (status: string): string => {
     switch (status.toLowerCase()) {
@@ -586,7 +606,7 @@ export default function CallDetails() {
                 Call Duration
               </label>
               <p className="text-lg text-neutral-800">
-                {formatDuration(callDetails.call_duration)}
+                {formatDuration(callDetails.call_duration, callDetails)}
                 {callDetails.call_duration === 0 && callDetails.call_end_time && (
                   <span className="text-xs text-neutral-500 ml-2">
                     (no duration data from Tata Tele)

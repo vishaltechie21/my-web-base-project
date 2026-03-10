@@ -28,6 +28,16 @@ export interface PopularAmenity {
   count: number;
 }
 
+interface DbProperty {
+  id?: string;
+  status?: string;
+  views?: number;
+  saves?: number;
+  contact_requests?: number;
+  location?: string;
+  amenities?: string[] | null;
+}
+
 export class AdminAnalyticsService {
   static async getOverview(): Promise<AnalyticsOverview> {
     try {
@@ -53,12 +63,12 @@ export class AdminAnalyticsService {
 
       if (propsError) throw propsError;
 
-      const props = properties || [];
+      const props = (properties || []) as DbProperty[];
       const totalProperties = props.length;
-      const totalActiveListings = props.filter((p: any) => p.status === 'available').length;
-      const totalViews = props.reduce((sum: number, p: any) => sum + (p.views || 0), 0);
-      const totalSaves = props.reduce((sum: number, p: any) => sum + (p.saves || 0), 0);
-      const totalContactRequests = props.reduce((sum: number, p: any) => sum + (p.contact_requests || 0), 0);
+      const totalActiveListings = props.filter((p) => p.status === 'available').length;
+      const totalViews = props.reduce((sum: number, p) => sum + (p.views || 0), 0);
+      const totalSaves = props.reduce((sum: number, p) => sum + (p.saves || 0), 0);
+      const totalContactRequests = props.reduce((sum: number, p) => sum + (p.contact_requests || 0), 0);
 
       return {
         totalUsers: totalUsers || 0,
@@ -84,8 +94,8 @@ export class AdminAnalyticsService {
       if (error) throw error;
 
       const cityMap: Record<string, number> = {};
-      const props = data || [];
-      props.forEach((p: any) => {
+      const props = (data || []) as DbProperty[];
+      props.forEach((p) => {
         const city = p.location || 'Unknown';
         cityMap[city] = (cityMap[city] || 0) + 1;
       });
@@ -143,8 +153,8 @@ export class AdminAnalyticsService {
       if (error) throw error;
 
       const amenityMap: Record<string, number> = {};
-      const props = data || [];
-      props.forEach((p: any) => {
+      const props = (data || []) as DbProperty[];
+      props.forEach((p) => {
         if (p.amenities && Array.isArray(p.amenities)) {
           p.amenities.forEach((amenity: string) => {
             amenityMap[amenity] = (amenityMap[amenity] || 0) + 1;

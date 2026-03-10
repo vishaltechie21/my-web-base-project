@@ -1,10 +1,11 @@
+import { Request } from 'express';
 import multer from 'multer';
 import { CloudinaryStorage } from 'multer-storage-cloudinary';
 import { cloudinary } from '../config/cloudinary.js';
 
 const storage = new CloudinaryStorage({
     cloudinary: cloudinary,
-    params: async (req: any, file: any) => {
+    params: async (req: Request, file: Express.Multer.File) => {
         const folder = req.body.folder || 'crm_uploads';
         
         // Determine resource type
