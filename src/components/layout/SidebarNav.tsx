@@ -927,7 +927,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       }
 
       {/* ERP Analytics - Always at the bottom */}
-      {hasFeature('analytics') && (profile?.role === 'administrator' || profile?.role === 'organization') && (
+      {/* {hasFeature('analytics') && (profile?.role === 'administrator' || profile?.role === 'organization') && (
         <div className={`mt-auto pt-4 border-t border-neutral-200 ${collapsed ? 'flex flex-col items-center' : ''}`}>
           <NavItem 
             to={getRoleBasedRoute('/organization-analytics', profile?.role)} 
@@ -938,7 +938,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             {...guardProps} 
           />
         </div>
-      )}
+      )} */}
     </div >
   );
 }
