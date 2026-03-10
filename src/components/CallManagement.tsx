@@ -1810,7 +1810,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                           </tr>
                         ) : (
                           callLogs.map((call) => {
-                            const callTime = formatCallTime(call.created_at);
+                            const callTime = formatCallTime(call.call_start_time || call.created_at);
                             return (
                               <tr
                                 key={call.id}

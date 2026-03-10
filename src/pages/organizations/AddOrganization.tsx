@@ -6,6 +6,7 @@ import { getAvailableFeatures, FEATURE_DESCRIPTIONS, FEATURE_ICONS } from '../..
 import { sendOrganizationWelcomeNotification } from '../../utils/notifications'
 import { DefaultRulesService } from '../../services/defaultRulesService'
 import { UserService } from '../../services/userService'
+import { UploadService } from '../../services/uploadService'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
 import { NumberInput } from '../../components/NumberInput'
 import { FaUserShield } from 'react-icons/fa'
@@ -24,8 +25,6 @@ const AVAILABLE_STATUS_OPTIONS = OrganizationLeadStatusService.getAvailableStatu
 const EMPLOYEE_PERMISSIONS: OrganizationPermission[] = ['create_employees', 'view_employees', 'edit_employees', 'delete_employees']
 
 const emailRegex = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-const MAX_PROFILE_IMAGE_BYTES = 250 * 1024
-const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 250KB or smaller.'
 
 const readFileAsDataUrl = (file: File): Promise<string> => {
   return new Promise((resolve, reject) => {
@@ -47,6 +46,7 @@ type OrganizationForm = {
   email: string
   password: string
   profileImage: string | null
+  _pendingFile?: File | null
   permissions: OrganizationPermission[]
   features: CRMFeature[]
   leadStatuses: string[]
@@ -59,6 +59,7 @@ type ManagerPlan = {
   password: string
   phone: string
   profileImage: string | null
+  _pendingFile?: File | null
   usersCount: number | undefined
 }
 
@@ -70,6 +71,7 @@ type PlannedUser = {
   password?: string
   phone: string
   profileImage?: string | null
+  _pendingFile?: File | null
 }
 
 export default function AddOrganization() {
@@ -199,7 +201,7 @@ export default function AddOrganization() {
   }
 
   const clearImageError = () => {
-    if (responseMsg?.type === 'error' && (responseMsg.text === PROFILE_IMAGE_LIMIT_ERROR || responseMsg.text.includes('profile image'))) {
+    if (responseMsg?.type === 'error' && responseMsg.text.includes('profile image')) {
       setResponseMsg(null)
     }
   }
@@ -208,22 +210,18 @@ export default function AddOrganization() {
     if (!file) {
       setOrganization(prev => ({ ...prev, profileImage: null }))
       // Clear image error when removing image
-      if (responseMsg?.type === 'error' && (responseMsg.text === PROFILE_IMAGE_LIMIT_ERROR || responseMsg.text.includes('profile image'))) {
+      if (responseMsg?.type === 'error' && responseMsg.text.includes('profile image')) {
         setResponseMsg(null)
       }
       return
     }
 
-    if (file.size > MAX_PROFILE_IMAGE_BYTES) {
-      reportImageError(PROFILE_IMAGE_LIMIT_ERROR)
-      return
-    }
-
     try {
       const dataUrl = await readFileAsDataUrl(file)
-      setOrganization(prev => ({ ...prev, profileImage: dataUrl }))
+      setOrganization(prev => ({ ...prev, profileImage: dataUrl, _pendingFile: file }))
+      
       // Clear image error when valid image is successfully uploaded
-      if (responseMsg?.type === 'error' && (responseMsg.text === PROFILE_IMAGE_LIMIT_ERROR || responseMsg.text.includes('profile image'))) {
+      if (responseMsg?.type === 'error' && responseMsg.text.includes('profile image')) {
         setResponseMsg(null)
       }
     } catch (error) {
@@ -236,22 +234,18 @@ export default function AddOrganization() {
     if (!file) {
       updateManager(managerId, { profileImage: null })
       // Clear image error when removing image
-      if (responseMsg?.type === 'error' && (responseMsg.text === PROFILE_IMAGE_LIMIT_ERROR || responseMsg.text.includes('profile image'))) {
+      if (responseMsg?.type === 'error' && responseMsg.text.includes('profile image')) {
         setResponseMsg(null)
       }
       return
     }
 
-    if (file.size > MAX_PROFILE_IMAGE_BYTES) {
-      reportImageError(PROFILE_IMAGE_LIMIT_ERROR)
-      return
-    }
-
     try {
       const dataUrl = await readFileAsDataUrl(file)
-      updateManager(managerId, { profileImage: dataUrl })
+      updateManager(managerId, { profileImage: dataUrl, _pendingFile: file })
+
       // Clear image error when valid image is successfully uploaded
-      if (responseMsg?.type === 'error' && (responseMsg.text === PROFILE_IMAGE_LIMIT_ERROR || responseMsg.text.includes('profile image'))) {
+      if (responseMsg?.type === 'error' && responseMsg.text.includes('profile image')) {
         setResponseMsg(null)
       }
     } catch (error) {
@@ -565,14 +559,20 @@ useEffect(() => {
           console.error('Error parsing session:', e)
         }
       }
-      // Create organization using backend API (secure password hashing on backend)
+      // 0) Upload Organization image if needed
+      let orgImageUrl = organization.profileImage
+      if (organization._pendingFile) {
+        orgImageUrl = await UploadService.uploadFile(organization._pendingFile, 'profile_images')
+      }
+
+      // 1) Create organization using backend API (secure password hashing on backend)
       const orgResult = await UserService.createOrganization({
         name: organization.name.trim(),
         email: organization.email.trim().toLowerCase(),
         password: organization.password,
         permissions: organization.permissions,
         features: organization.features,
-        profileImage: organization.profileImage ?? undefined
+        profileImage: orgImageUrl ?? undefined
       })
 
       if (!orgResult.success || !orgResult.organization) {
@@ -641,12 +641,18 @@ useEffect(() => {
           throw new Error(`Add at least one agent for ${managerLabel}.`)
         }
 
-        const sanitizedAgents = filledAgents.map((u) => ({
-          name: u.name.trim(),
-          email: u.email.trim().toLowerCase(),
-          password: u.password ? u.password.trim() : '',
-          phone: u.phone?.trim() || '',
-          profileImage: u.profileImage ?? undefined
+        const sanitizedAgents = await Promise.all(filledAgents.map(async (u) => {
+          let agentImageUrl = u.profileImage
+          if (u._pendingFile) {
+            agentImageUrl = await UploadService.uploadFile(u._pendingFile, 'profile_images')
+          }
+          return {
+            name: u.name.trim(),
+            email: u.email.trim().toLowerCase(),
+            password: u.password ? u.password.trim() : '',
+            phone: u.phone?.trim() || '',
+            profileImage: agentImageUrl ?? undefined
+          }
         }))
 
         const allAgentsValid = sanitizedAgents.every(
@@ -667,13 +673,18 @@ useEffect(() => {
           )
         }
 
+        let managerImageUrl = s.profileImage
+        if (s._pendingFile) {
+          managerImageUrl = await UploadService.uploadFile(s._pendingFile, 'profile_images')
+        }
+
         const managerResult = await UserService.createManager({
           name: s.name.trim(),
           email: s.email.trim().toLowerCase(),
           password: s.password,
           phone: s.phone.trim(),
           organizationId,
-          profileImage: s.profileImage ?? undefined,
+          profileImage: managerImageUrl ?? undefined,
           initialAgents: sanitizedAgents
         })
 
@@ -1988,14 +1999,9 @@ function PlannedUsersEditor({
       return
     }
 
-    if (file.size > MAX_PROFILE_IMAGE_BYTES) {
-      onImageError?.(PROFILE_IMAGE_LIMIT_ERROR)
-      return
-    }
-
     try {
       const dataUrl = await readFileAsDataUrl(file)
-      updateRow(id, { profileImage: dataUrl })
+      updateRow(id, { profileImage: dataUrl, _pendingFile: file })
       // Clear image error when valid image is successfully uploaded
       onImageSuccess?.()
     } catch (error) {

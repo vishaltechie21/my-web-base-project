@@ -9,6 +9,7 @@ import { sendUserCreationNotification } from '../../utils/notifications'
 
 import { UserService } from '../../services/userService'
 import { OrganizationLeadStatusService } from '../../services/organizationLeadStatusService'
+import { UploadService } from '../../services/uploadService'
 import { hasPermission } from '../../utils/permissions'
 import Swal from 'sweetalert2'
 import PasswordInput from '../../components/PasswordInput'
@@ -16,8 +17,6 @@ import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, valida
 import OrganizationPasswordReset from '../../components/organizations/OrganizationPasswordReset'
 import LeadStatusManagement from '../../components/organizations/LeadStatusManagement'
 
-const MAX_PROFILE_IMAGE_BYTES = 250 * 1024
-const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 250KB or smaller.'
 
 const readFileAsDataUrl = (file: File): Promise<string> => {
   return new Promise((resolve, reject) => {
@@ -945,6 +944,7 @@ type AgentFormState = {
   password: string
   phone?: string
   profileImage: string | null
+  _pendingFile?: File | null
 }
 
 // Create Manager Modal Component
@@ -967,14 +967,21 @@ function CreateManagerModal({
     organizationId: string
   ) => void
 }) {
-  const [formData, setFormData] = useState<{ name: string; email: string; password: string; profileImage: string | null }>({
+  const [formData, setFormData] = useState<{
+    name: string
+    email: string
+    password: string
+    profileImage: string | null
+    _pendingFile?: File | null
+  }>({
     name: '',
     email: '',
     password: '',
-    profileImage: null
+    profileImage: null,
+    _pendingFile: null
   })
   const [agents, setAgents] = useState<AgentFormState[]>([
-    { name: '', email: '', password: '', phone: '', profileImage: null }
+    { name: '', email: '', password: '', phone: '', profileImage: null, _pendingFile: null }
   ])
   const [loading, setLoading] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
@@ -1014,13 +1021,54 @@ function CreateManagerModal({
     setLoading(true)
 
     try {
+      // 1. Upload Manager Profile Image if pending
+      let managerImageUrl = formData.profileImage
+      if (formData._pendingFile) {
+        try {
+          managerImageUrl = await UploadService.uploadFile(formData._pendingFile, 'profile-photos')
+        } catch (error) {
+          console.error('Error uploading manager profile image:', error)
+          setFormError('Failed to upload manager profile image. Please try again.')
+          setLoading(false)
+          return
+        }
+      }
+
+      // 2. Upload Agent Profile Images if pending
+      const agentsWithUrls = await Promise.all(
+        agents.map(async (agent) => {
+          let agentImageUrl = agent.profileImage
+          if (agent._pendingFile) {
+            try {
+              agentImageUrl = await UploadService.uploadFile(agent._pendingFile, 'profile-photos')
+            } catch (error) {
+              console.error(`Error uploading agent image for ${agent.name}:`, error)
+              // We'll continue without the image for this agent if it fails, or we could fail the whole thing
+              // For now, let's keep the existing URL if any
+            }
+          }
+          
+          const { _pendingFile, ...restAgent } = agent
+          return {
+            ...restAgent,
+            name: restAgent.name.trim(),
+            email: restAgent.email.trim(),
+            password: restAgent.password.trim(),
+            phone: restAgent.phone || '',
+            profileImage: agentImageUrl ?? undefined
+          }
+        })
+      )
+
+      const finalAgents = agentsWithUrls.filter(agent => agent.name && agent.email)
+
       await onCreate(
         {
           name: formData.name.trim(),
           email: formData.email.trim(),
           password: formData.password,
-          profileImage: formData.profileImage ?? undefined,
-          agents: sanitizedAgents
+          profileImage: managerImageUrl ?? undefined,
+          agents: finalAgents
         },
         organization.id
       )
@@ -1047,19 +1095,14 @@ function CreateManagerModal({
 
   const handleProfileImageChange = async (file?: File) => {
     if (!file) {
-      setFormData(prev => ({ ...prev, profileImage: null }))
+      setFormData(prev => ({ ...prev, profileImage: null, _pendingFile: null }))
       setImageError(null)
-      return
-    }
-
-    if (file.size > MAX_PROFILE_IMAGE_BYTES) {
-      setImageError(PROFILE_IMAGE_LIMIT_ERROR)
       return
     }
 
     try {
       const dataUrl = await readFileAsDataUrl(file)
-      setFormData(prev => ({ ...prev, profileImage: dataUrl }))
+      setFormData(prev => ({ ...prev, profileImage: dataUrl, _pendingFile: file }))
       setImageError(null)
     } catch (error) {
       console.error('Error reading manager profile image:', error)
@@ -1094,14 +1137,9 @@ function CreateManagerModal({
     if (!file) {
       setAgents(prevAgents =>
         prevAgents.map((agent, agentIndex) =>
-          agentIndex === index ? { ...agent, profileImage: null } : agent
+          agentIndex === index ? { ...agent, profileImage: null, _pendingFile: null } : agent
         )
       )
-      return
-    }
-
-    if (file.size > MAX_PROFILE_IMAGE_BYTES) {
-      setFormError(PROFILE_IMAGE_LIMIT_ERROR)
       return
     }
 
@@ -1109,7 +1147,7 @@ function CreateManagerModal({
       const dataUrl = await readFileAsDataUrl(file)
       setAgents(prevAgents =>
         prevAgents.map((agent, agentIndex) =>
-          agentIndex === index ? { ...agent, profileImage: dataUrl } : agent
+          agentIndex === index ? { ...agent, profileImage: dataUrl, _pendingFile: file } : agent
         )
       )
       setFormError(null)
@@ -1120,7 +1158,7 @@ function CreateManagerModal({
   }
 
   const handleAddAgent = () => {
-    setAgents(prevAgents => [...prevAgents, { name: '', email: '', password: '', profileImage: null }])
+    setAgents(prevAgents => [...prevAgents, { name: '', email: '', password: '', profileImage: null, _pendingFile: null }])
   }
 
   const handleRemoveAgent = (index: number) => {
@@ -1547,11 +1585,18 @@ function CreateAgentModal({
   onClose: () => void
   onCreate: (data: { name: string; email: string; password: string; phone?: string; profileImage?: string | null }, managerId: string, organizationId: string) => void
 }) {
-  const [formData, setFormData] = useState<{ name: string; email: string; password: string; profileImage: string | null }>({
+  const [formData, setFormData] = useState<{
+    name: string;
+    email: string;
+    password: string;
+    profileImage: string | null;
+    _pendingFile?: File | null;
+  }>({
     name: '',
     email: '',
     password: '',
-    profileImage: null
+    profileImage: null,
+    _pendingFile: null
   })
   const [loading, setLoading] = useState(false)
   const [imageError, setImageError] = useState<string | null>(null)
@@ -1564,12 +1609,23 @@ function CreateAgentModal({
     setLoading(true)
 
     try {
+      // Upload Profil Image if pending
+      let profileImageUrl = formData.profileImage
+      if (formData._pendingFile) {
+        try {
+          profileImageUrl = await UploadService.uploadFile(formData._pendingFile, 'profile-photos')
+        } catch (error) {
+          console.error('Error uploading agent profile image:', error)
+          // Continue with original image or null
+        }
+      }
+
       await onCreate(
         {
           name: formData.name.trim(),
           email: formData.email.trim(),
           password: formData.password,
-          profileImage: formData.profileImage ?? undefined
+          profileImage: profileImageUrl ?? undefined
         },
         manager.id,
         organizationId
@@ -1597,19 +1653,14 @@ function CreateAgentModal({
 
   const handleProfileImageChange = async (file?: File) => {
     if (!file) {
-      setFormData(prev => ({ ...prev, profileImage: null }))
+      setFormData(prev => ({ ...prev, profileImage: null, _pendingFile: null }))
       setImageError(null)
-      return
-    }
-
-    if (file.size > MAX_PROFILE_IMAGE_BYTES) {
-      setImageError(PROFILE_IMAGE_LIMIT_ERROR)
       return
     }
 
     try {
       const dataUrl = await readFileAsDataUrl(file)
-      setFormData(prev => ({ ...prev, profileImage: dataUrl }))
+      setFormData(prev => ({ ...prev, profileImage: dataUrl, _pendingFile: file }))
       setImageError(null)
     } catch (error) {
       console.error('Error reading agent profile image:', error)

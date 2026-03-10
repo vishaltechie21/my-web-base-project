@@ -231,6 +231,10 @@ export function getRoleBasedRoute(
     '/users': {
       administrator: '/superadmin/users',
     },
+    '/organization-analytics': {
+      organization: '/organization/analytics',
+      administrator: '/superadmin/analytics',
+    },
   }
 
   const mapping = pathMappings[pathWithoutQuery]

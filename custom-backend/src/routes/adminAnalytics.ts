@@ -1,0 +1,34 @@
+import express from 'express';
+import { AdminAnalyticsController } from '../controllers/adminAnalyticsController.js';
+
+const router = express.Router();
+
+/**
+ * @route   GET /api/admin/analytics/overview
+ * @desc    Get top-level platform metrics
+ * @access  Private (Admin/Organization only in frontend)
+ */
+router.get('/overview', AdminAnalyticsController.getOverview);
+
+/**
+ * @route   GET /api/admin/analytics/cities
+ * @desc    Get property counts by city
+ * @access  Private
+ */
+router.get('/cities', AdminAnalyticsController.getCitiesActivity);
+
+/**
+ * @route   GET /api/admin/analytics/top-properties
+ * @desc    Get most viewed properties
+ * @access  Private
+ */
+router.get('/top-properties', AdminAnalyticsController.getTopProperties);
+
+/**
+ * @route   GET /api/admin/analytics/amenities
+ * @desc    Get count of most popular amenities
+ * @access  Private
+ */
+router.get('/amenities', AdminAnalyticsController.getPopularAmenities);
+
+export default router;
