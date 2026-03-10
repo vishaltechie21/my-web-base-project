@@ -89,6 +89,7 @@ import CreateProject from './pages/projects/CreateProject'
 import EditProject from './pages/projects/EditProject'
 import ProjectDetail from './pages/projects/ProjectDetail'
 import OverdueUnits from './pages/inventory/OverdueUnits'
+import InventoryDashboard from './pages/inventory/InventoryDashboard'
 import HRMSDashboard from './pages/hrms/Dashboard'
 import Employees from './pages/hrms/Employees'
 import EmployeeProfile from './pages/hrms/EmployeeProfile'
@@ -968,7 +969,20 @@ export default function App() {
                               </FeatureGuard>
                             </RoleGuard>
                           } />
-
+                          <Route path="/agent/calls/completed" element={
+                            <RoleGuard allowedRoles={['agent']}>
+                              <FeatureGuard feature="calling">
+                                <CompletedCalls />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/agent/calls/missed" element={
+                            <RoleGuard allowedRoles={['agent']}>
+                              <FeatureGuard feature="calling">
+                                <MissedCalls />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
                           <Route path="/agent/tasks/open" element={
                             <RoleGuard allowedRoles={['agent']}>
                               <FeatureGuard feature="tasks">
@@ -1060,7 +1074,20 @@ export default function App() {
                               </FeatureGuard>
                             </RoleGuard>
                           } />
-
+                          <Route path="/manager/calls/completed" element={
+                            <RoleGuard allowedRoles={['manager']}>
+                              <FeatureGuard feature="calling">
+                                <CompletedCalls />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/manager/calls/missed" element={
+                            <RoleGuard allowedRoles={['manager']}>
+                              <FeatureGuard feature="calling">
+                                <MissedCalls />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
                           <Route path="/manager/tasks/open" element={
                             <RoleGuard allowedRoles={['manager']}>
                               <FeatureGuard feature="tasks">
@@ -1166,7 +1193,20 @@ export default function App() {
                               </FeatureGuard>
                             </RoleGuard>
                           } />
-
+                          <Route path="/organization/calls/completed" element={
+                            <RoleGuard allowedRoles={['organization']}>
+                              <FeatureGuard feature="calling">
+                                <CompletedCalls />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/organization/calls/missed" element={
+                            <RoleGuard allowedRoles={['organization']}>
+                              <FeatureGuard feature="calling">
+                                <MissedCalls />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
                           <Route path="/organization/tasks/open" element={
                             <RoleGuard allowedRoles={['organization']}>
                               <FeatureGuard feature="tasks">
@@ -1361,10 +1401,19 @@ export default function App() {
                               </FeatureGuard>
                             </RoleGuard>
                           } />
+                          
                           <Route path="/superadmin/analytics" element={
                             <RoleGuard allowedRoles={['administrator']}>
                               <FeatureGuard feature="analytics">
                                 <OrganizationAnalyticsCRM />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+
+                          <Route path="/superadmin/inventory/dashboard" element={
+                            <RoleGuard allowedRoles={['administrator']}>
+                              <FeatureGuard feature="inventory_management">
+                                <InventoryDashboard />
                               </FeatureGuard>
                             </RoleGuard>
                           } />
