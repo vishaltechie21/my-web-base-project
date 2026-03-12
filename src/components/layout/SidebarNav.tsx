@@ -140,6 +140,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const [inventoryOpen, setInventoryOpen] = useState(false)
   const [orgOpen, setOrgOpen] = useState(false)
   const [independentOpen, setIndependentOpen] = useState(false)
+  const [subscriptionsOpen, setSubscriptionsOpen] = useState(false)
   // Auto-expand sections based on current route
   useEffect(() => {
     const pathname = location.pathname
@@ -174,6 +175,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         setInventoryOpen(false)
         setOrgOpen(false)
         setIndependentOpen(false)
+        setSubscriptionsOpen(false)
       }
     }
 
@@ -265,7 +267,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   }
 
   // Define SectionKey type
-  type SectionKey = 'leads' | 'deals' | 'calls' | 'tasks' | 'integrations' | 'whatsapp' | 'googleAds' | 'rules' | 'team' | 'inventory' | 'org' | 'independent';
+  type SectionKey = 'leads' | 'deals' | 'calls' | 'tasks' | 'integrations' | 'whatsapp' | 'googleAds' | 'rules' | 'team' | 'inventory' | 'org' | 'independent' | 'subscriptions';
 
   // Function to toggle dropdowns for collapsed sidebar (moved inside component)
   const handleDropdownToggle = (section: SectionKey) => {
@@ -292,6 +294,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     setInventoryOpen(section === 'inventory' ? !inventoryOpen : false);
     setOrgOpen(section === 'org' ? !orgOpen : false);
     setIndependentOpen(section === 'independent' ? !independentOpen : false);
+    setSubscriptionsOpen(section === 'subscriptions' ? !subscriptionsOpen : false);
 
     if (section !== 'integrations') {
       setWhatsappOpen(false);
@@ -323,6 +326,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     setInventoryOpen(section === 'inventory' ? !inventoryOpen : false)
     setOrgOpen(section === 'org' ? !orgOpen : false)
     setIndependentOpen(section === 'independent' ? !independentOpen : false)
+    setSubscriptionsOpen(section === 'subscriptions' ? !subscriptionsOpen : false)
 
     if (section !== 'integrations') {
       setWhatsappOpen(false);
@@ -365,6 +369,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       setInventoryOpen(false);
       setOrgOpen(false);
       setIndependentOpen(false);
+      setSubscriptionsOpen(false);
     }
   };
 
@@ -945,6 +950,36 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
           </div>
         )
       }
+
+      {/* Subscription Management Section */}
+      {profile?.role === 'organization' && (
+        <div className="relative" onMouseEnter={() => handleMouseEnter('subscriptions')} onMouseLeave={handleMouseLeave}>
+          <SectionHeader
+            title="Subscriptions"
+            icon={<i className="fas fa-credit-card"></i>}
+            isOpen={subscriptionsOpen}
+            onClick={() => handleDropdownToggle('subscriptions')}
+            collapsed={collapsed}
+            disabled={navigationGuard.disabled}
+            onDisabledAttempt={handleDisabledNavigationAttempt}
+          />
+          {!collapsed && subscriptionsOpen && (
+            <div className="mt-2 space-y-2 pl-6">
+              <NavItem to="/subscriptions/plans" icon={<i className="fas fa-list-ul" aria-hidden></i>} label="Plan Management" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+              <NavItem to="/subscriptions/active" icon={<i className="fas fa-users-viewfinder" aria-hidden></i>} label="Sellers & Subs" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+            </div>
+          )}
+
+          {collapsed && subscriptionsOpen && (
+            <div className="absolute left-full top-0 ml-3 w-56 bg-white border border-neutral-200 rounded-lg shadow-lg z-[90]">
+              <div className="p-3 space-y-2">
+                <NavItem to="/subscriptions/plans" icon={<i className="fas fa-list-ul" aria-hidden></i>} label="Plan Management" onClick={() => { setSubscriptionsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+                <NavItem to="/subscriptions/active" icon={<i className="fas fa-users-viewfinder" aria-hidden></i>} label="Sellers & Subs" onClick={() => { setSubscriptionsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+              </div>
+            </div>
+          )}
+        </div>
+      )}
 
       {/* ERP Analytics - Always at the bottom */}
       {/* {hasFeature('analytics') && (profile?.role === 'administrator' || profile?.role === 'organization') && (

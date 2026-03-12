@@ -127,6 +127,8 @@ import LeaveBalance from './pages/hrms/leaves/LeaveBalance'
 import FeedbackList from './pages/feedback/FeedbackList'
 import CreateFeedback from './pages/feedback/CreateFeedback'
 import FeedbackDetail from './pages/feedback/FeedbackDetail'
+import PlanManagement from './pages/subscriptions/PlanManagement'
+import ClientSubscriptions from './pages/subscriptions/ClientSubscriptions'
 import { useProfile } from './hooks/useProfile'
 import { RoleBasedRedirect } from './components/layout/RoleBasedRedirect'
 
@@ -627,6 +629,18 @@ export default function App() {
                               </FeatureGuard>
                             </RoleGuard>
                           } />
+                          {/* Subscription Management */}
+                          <Route path="/subscriptions/plans" element={
+                            <RoleGuard allowedRoles={['organization']}>
+                              <PlanManagement />
+                            </RoleGuard>
+                          } />
+                          <Route path="/subscriptions/active" element={
+                            <RoleGuard allowedRoles={['organization']}>
+                              <ClientSubscriptions />
+                            </RoleGuard>
+                          } />
+
                           <Route path="/profile" element={<ProfileSettings />} />
                           <Route path="/hrms" element={
                             <FeatureGuard feature="hrms">

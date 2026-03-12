@@ -179,4 +179,52 @@ router.patch('/:id/boost', async (req: Request, res: Response) => {
     }
 });
 
+/**
+ * @route   PATCH /api/properties/:id
+ * @desc    Update a property
+ * @access  Private
+ */
+router.patch('/:id', async (req: Request, res: Response) => {
+    const { id } = req.params;
+    const updates = req.body;
+
+    try {
+        const { data, error } = await supabase
+            .from('properties')
+            .update(updates)
+            .eq('id', id)
+            .select()
+            .single();
+
+        if (error) throw error;
+        res.json({ success: true, data });
+    } catch (error: any) {
+        console.error('Error updating property:', error);
+        res.status(500).json({ success: false, error: error.message });
+    }
+});
+
+/**
+ * @route   DELETE /api/properties/:id
+ * @desc    Delete a property
+ * @access  Private
+ */
+router.delete('/:id', async (req: Request, res: Response) => {
+    const { id: propertyId } = req.params;
+
+    try {
+        const { error } = await supabase
+            .from('properties')
+            .delete()
+            .eq('id', propertyId);
+
+        if (error) throw error;
+        res.json({ success: true, message: 'Property deleted successfully' });
+    } catch (error: unknown) {
+        const err = error as Error;
+        console.error('Error deleting property:', err);
+        res.status(500).json({ success: false, error: err.message });
+    }
+});
+
 export default router;

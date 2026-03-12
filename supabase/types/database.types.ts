@@ -1047,11 +1047,14 @@ export type Database = {
           id: string
           is_anonymous: boolean | null
           messages: Json | null
+          metadata: Json | null
           organization_id: string
           priority: Database["public"]["Enums"]["feedback_priority"]
+          rating: number | null
           recipient_id: string | null
           recipient_type: Database["public"]["Enums"]["feedback_recipient_type"]
           sender_id: string
+          sender_type: string | null
           status: Database["public"]["Enums"]["feedback_status"]
           title: string
           type: Database["public"]["Enums"]["feedback_type"]
@@ -1064,11 +1067,14 @@ export type Database = {
           id?: string
           is_anonymous?: boolean | null
           messages?: Json | null
+          metadata?: Json | null
           organization_id: string
           priority?: Database["public"]["Enums"]["feedback_priority"]
+          rating?: number | null
           recipient_id?: string | null
           recipient_type: Database["public"]["Enums"]["feedback_recipient_type"]
           sender_id: string
+          sender_type?: string | null
           status?: Database["public"]["Enums"]["feedback_status"]
           title: string
           type: Database["public"]["Enums"]["feedback_type"]
@@ -1081,32 +1087,20 @@ export type Database = {
           id?: string
           is_anonymous?: boolean | null
           messages?: Json | null
+          metadata?: Json | null
           organization_id?: string
           priority?: Database["public"]["Enums"]["feedback_priority"]
+          rating?: number | null
           recipient_id?: string | null
           recipient_type?: Database["public"]["Enums"]["feedback_recipient_type"]
           sender_id?: string
+          sender_type?: string | null
           status?: Database["public"]["Enums"]["feedback_status"]
           title?: string
           type?: Database["public"]["Enums"]["feedback_type"]
           updated_at?: string | null
         }
-        Relationships: [
-          {
-            foreignKeyName: "feedback_recipient_id_fkey"
-            columns: ["recipient_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-          {
-            foreignKeyName: "feedback_sender_id_fkey"
-            columns: ["sender_id"]
-            isOneToOne: false
-            referencedRelation: "users"
-            referencedColumns: ["id"]
-          },
-        ]
+        Relationships: []
       }
       google_ads_ad_groups: {
         Row: {
@@ -2921,87 +2915,186 @@ export type Database = {
       properties: {
         Row: {
           admin_boost: number | null
+          agreement_duration: string | null
           amenities: string[] | null
           bathrooms: number | null
           bedrooms: number | null
           contact_requests: number | null
           created_at: string | null
           description: string | null
+          facing: string | null
           featured_expiry: string | null
           featured_priority: number | null
+          floor_number: string | null
+          furnishing_status: string | null
           id: string
           images: string[] | null
+          incremental_terms_percent: number | null
           is_featured: boolean | null
+          is_negotiable: boolean | null
+          land_length: string | null
+          land_width: string | null
+          landmark: string | null
           latitude: number | null
+          lease_amount: number | null
+          lease_duration_years: number | null
+          lease_payment_period: string | null
           listing_type: string
           location: string
+          lock_in_period_months: number | null
           longitude: number | null
+          maintenance_charges: number | null
+          maintenance_period: string | null
+          maintenance_responsibility: string | null
+          notice_period: string | null
+          parking: string | null
+          pincode: string | null
           popularity_score: number | null
+          possession_date: string | null
+          possession_status: string | null
+          preferred_tenants: string[] | null
           price: number
           property_category: string
+          property_type: string | null
+          sale_notes: string | null
           saves: number | null
+          security_deposit: number | null
           size_sqft: number | null
+          sold_date: string | null
+          sold_price: number | null
+          sold_to_name: string | null
+          sold_to_phone: string | null
+          state: string | null
           status: string | null
+          suitable_for: string | null
           title: string
+          total_floors: string | null
           updated_at: string | null
           user_id: string | null
           views: number | null
+          zoning_type: string | null
         }
         Insert: {
           admin_boost?: number | null
+          agreement_duration?: string | null
           amenities?: string[] | null
           bathrooms?: number | null
           bedrooms?: number | null
           contact_requests?: number | null
           created_at?: string | null
           description?: string | null
+          facing?: string | null
           featured_expiry?: string | null
           featured_priority?: number | null
+          floor_number?: string | null
+          furnishing_status?: string | null
           id?: string
           images?: string[] | null
+          incremental_terms_percent?: number | null
           is_featured?: boolean | null
+          is_negotiable?: boolean | null
+          land_length?: string | null
+          land_width?: string | null
+          landmark?: string | null
           latitude?: number | null
+          lease_amount?: number | null
+          lease_duration_years?: number | null
+          lease_payment_period?: string | null
           listing_type: string
           location: string
+          lock_in_period_months?: number | null
           longitude?: number | null
+          maintenance_charges?: number | null
+          maintenance_period?: string | null
+          maintenance_responsibility?: string | null
+          notice_period?: string | null
+          parking?: string | null
+          pincode?: string | null
           popularity_score?: number | null
+          possession_date?: string | null
+          possession_status?: string | null
+          preferred_tenants?: string[] | null
           price: number
           property_category: string
+          property_type?: string | null
+          sale_notes?: string | null
           saves?: number | null
+          security_deposit?: number | null
           size_sqft?: number | null
+          sold_date?: string | null
+          sold_price?: number | null
+          sold_to_name?: string | null
+          sold_to_phone?: string | null
+          state?: string | null
           status?: string | null
+          suitable_for?: string | null
           title: string
+          total_floors?: string | null
           updated_at?: string | null
           user_id?: string | null
           views?: number | null
+          zoning_type?: string | null
         }
         Update: {
           admin_boost?: number | null
+          agreement_duration?: string | null
           amenities?: string[] | null
           bathrooms?: number | null
           bedrooms?: number | null
           contact_requests?: number | null
           created_at?: string | null
           description?: string | null
+          facing?: string | null
           featured_expiry?: string | null
           featured_priority?: number | null
+          floor_number?: string | null
+          furnishing_status?: string | null
           id?: string
           images?: string[] | null
+          incremental_terms_percent?: number | null
           is_featured?: boolean | null
+          is_negotiable?: boolean | null
+          land_length?: string | null
+          land_width?: string | null
+          landmark?: string | null
           latitude?: number | null
+          lease_amount?: number | null
+          lease_duration_years?: number | null
+          lease_payment_period?: string | null
           listing_type?: string
           location?: string
+          lock_in_period_months?: number | null
           longitude?: number | null
+          maintenance_charges?: number | null
+          maintenance_period?: string | null
+          maintenance_responsibility?: string | null
+          notice_period?: string | null
+          parking?: string | null
+          pincode?: string | null
           popularity_score?: number | null
+          possession_date?: string | null
+          possession_status?: string | null
+          preferred_tenants?: string[] | null
           price?: number
           property_category?: string
+          property_type?: string | null
+          sale_notes?: string | null
           saves?: number | null
+          security_deposit?: number | null
           size_sqft?: number | null
+          sold_date?: string | null
+          sold_price?: number | null
+          sold_to_name?: string | null
+          sold_to_phone?: string | null
+          state?: string | null
           status?: string | null
+          suitable_for?: string | null
           title?: string
+          total_floors?: string | null
           updated_at?: string | null
           user_id?: string | null
           views?: number | null
+          zoning_type?: string | null
         }
         Relationships: []
       }
