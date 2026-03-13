@@ -34,6 +34,8 @@ import emailRoutes from './src/routes/email.js';
 import tataTeleRoutes from './src/routes/tataTele.js';
 import aiCallingRoutes from './src/routes/aiCalling.js';
 import callerdeskRoutes from './src/routes/callerdesk.js';
+import { sipService } from './src/services/sipService.js';
+import { aiCallingService } from './src/services/aiCallingService.js';
 import { CallerDeskService } from './src/services/callerdeskService.js';
 import { supabase } from './src/config/database.js';
 import { FacebookLeadsService } from './src/services/facebookLeadsService.js';
@@ -303,8 +305,7 @@ app.use('/api/otp', otpRoutes);
 app.use('/api/feedback', feedbackRoutes);
 // Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts
 app.use('/api/ai-calling', aiCallingRoutes);
-const aiCallingBaseUrl = process.env.BASE_URL || process.env.AI_CALLING_BASE_URL || process.env.VITE_APP_URL || '(not set)';
-console.log('📞 AI calling: webhooks use', aiCallingBaseUrl, '- Twilio must reach this same server; for local dev use a tunnel (e.g. ngrok) and set AI_CALLING_BASE_URL to it.');
+console.log('[AI Calling] Routes registered at /api/ai-calling (CallerDesk SIP + OpenAI Realtime)');
 app.use('/', tataTeleRoutes);
 app.use('/', callerdeskRoutes);
 app.use('/', payrollRoutes);
@@ -683,6 +684,27 @@ server.listen(SERVER_CONFIG.PORT, () => {
   TataTeleService.setSocketIO(io);
   CallerDeskService.setSocketIO(io);
 
+  // Initialize SIP service for AI calling
+  if (sipService.isConfigured()) {
+    sipService.register().then(() => {
+      console.log('[SIP] SIP service registered for AI calling via CallerDesk Asterisk');
+      sipService.onIncomingCall((session) => {
+        aiCallingService.handleSipCall(session).catch((err) => {
+          console.error('[SIP] Error handling incoming SIP call:', err);
+        });
+      });
+      sipService.onCallEnd((callId) => {
+        aiCallingService.handleSipCallEnd(callId).catch((err) => {
+          console.error('[SIP] Error handling SIP call end:', err);
+        });
+      });
+    }).catch((err) => {
+      console.error('[SIP] Failed to register SIP service:', err);
+    });
+  } else {
+    console.warn('[SIP] SIP not configured. Set SIP_SERVER_HOST, SIP_USERNAME, SIP_PASSWORD to enable AI calling.');
+  }
+
   // Initialize WhatsAppWebhook with Socket.IO
   WhatsAppWebhook.setSocketIO(io);
 
@@ -867,19 +889,21 @@ io.on('connection_error', (err: Error) => {
 
 // Graceful shutdown handling
 process.on('SIGTERM', () => {
-  console.log('🛑 SIGTERM received, shutting down gracefully...');
+  console.log('SIGTERM received, shutting down gracefully...');
+  sipService.unregister();
   KeepAliveService.stop();
   server.close(() => {
-    console.log('✅ Server closed');
+    console.log('Server closed');
     process.exit(0);
   });
 });
 
 process.on('SIGINT', () => {
-  console.log('🛑 SIGINT received, shutting down gracefully...');
+  console.log('SIGINT received, shutting down gracefully...');
+  sipService.unregister();
   KeepAliveService.stop();
   server.close(() => {
-    console.log('✅ Server closed');
+    console.log('Server closed');
     process.exit(0);
   });
 });

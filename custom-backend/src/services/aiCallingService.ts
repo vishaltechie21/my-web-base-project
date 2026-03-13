@@ -1,29 +1,60 @@
-import twilio from 'twilio';
-import { openAIService } from './openAIService.js';
+/**
+ * AI Calling Service -- CallerDesk SIP + OpenAI Realtime
+ *
+ * Orchestrates AI-powered outbound calls:
+ * 1. Initiates call via CallerDesk click_to_call API (our SIP ext as agent)
+ * 2. When CallerDesk calls our SIP extension, auto-answers via sipService
+ * 3. Bridges RTP audio ↔ OpenAI Realtime API for speech-to-speech AI
+ * 4. On call end, finalizes conversation and updates lead in CRM
+ */
+
+import axios from 'axios';
+import { openAIRealtimeService, openAIService } from './openAIService.js';
 import { crmDataService } from './crmDataService.js';
-import { AI_PROMPTS } from '../config/ai/prompts.js';
+import {
+  sipService,
+  mulawBufferToLinear,
+  linearBufferToMulaw,
+  resamplePcm16,
+} from './sipService.js';
+import type { SipCallSession } from './sipService.js';
+import { CallerDeskService } from './callerdeskService.js';
+import { supabase } from '../config/database.js';
 
-const VoiceResponse = twilio.twiml.VoiceResponse;
+// ---------------------------------------------------------------------------
+// Config
+// ---------------------------------------------------------------------------
 
-// Initialize Twilio client
-const accountSid = process.env.TWILIO_ACCOUNT_SID;
-const authToken = process.env.TWILIO_AUTH_TOKEN;
-const twilioPhoneNumber = process.env.TWILIO_PHONE_NUMBER;
+const SIP_USERNAME = process.env.SIP_USERNAME || '';
 
-if (!accountSid || !authToken || !twilioPhoneNumber) {
-  console.warn('⚠️ Twilio credentials not found. AI calling will not work.');
-}
+const EXOTEL_RATE = 8000;  // G.711 μ-law from Asterisk
+const OPENAI_RATE = 24000; // OpenAI Realtime PCM16
 
-const client = accountSid && authToken ? twilio(accountSid, authToken) : null;
+// ---------------------------------------------------------------------------
+// In-memory call context
+// ---------------------------------------------------------------------------
 
-// In-memory call context. Twilio webhooks MUST hit this same server (see BASE_URL / AI_CALLING_BASE_URL).
-const callContexts = new Map<string, {
-  leadId?: string;
+interface AiCallContext {
+  leadId: string | undefined;
   agentId: string;
   organizationToken: string;
-  leadData?: unknown;
+  leadData: unknown;
   startTime: Date;
-}>();
+  sipCallId: string | undefined;
+  openaiSession: {
+    sendAudio: (base64Pcm16: string) => void;
+    close: () => void;
+  } | undefined;
+}
+
+const callContexts = new Map<string, AiCallContext>();
+
+/** Map SIP Call-ID back to our internal call reference */
+const sipCallIdToRef = new Map<string, string>();
+
+// ---------------------------------------------------------------------------
+// Params
+// ---------------------------------------------------------------------------
 
 interface InitiateCallParams {
   organizationToken: string;
@@ -34,9 +65,14 @@ interface InitiateCallParams {
   leadData?: unknown;
 }
 
+// ---------------------------------------------------------------------------
+// Service
+// ---------------------------------------------------------------------------
+
 export const aiCallingService = {
   /**
-   * Initiate an AI-powered outbound call
+   * Initiate an AI-powered outbound call via CallerDesk.
+   * Uses CallerDesk click_to_call with the SIP extension as the "agent".
    */
   initiateCall: async (params: InitiateCallParams): Promise<{
     success: boolean;
@@ -44,224 +80,248 @@ export const aiCallingService = {
     message: string;
     error?: string;
   }> => {
-    if (!client) {
-      return {
-        success: false,
-        callSid: '',
-        message: 'Twilio not configured'
-      };
-    }
-
     try {
-      // Format phone number
-      let targetNumber = params.phoneNumber;
-      if (!targetNumber.startsWith('+')) {
-        targetNumber = `+91${targetNumber}`; // Assuming Indian number
+      let targetNumber = params.phoneNumber.replace(/[^\d]/g, '');
+      if (targetNumber.length === 10) {
+        // 10-digit Indian number
+      } else if (targetNumber.startsWith('91') && targetNumber.length === 12) {
+        targetNumber = targetNumber.substring(2);
+      } else if (targetNumber.startsWith('+91')) {
+        targetNumber = targetNumber.substring(3);
       }
 
-      // Get base URL for webhooks - Twilio will POST outbound/gather/status to this host
-      let baseUrl = process.env.BASE_URL || process.env.AI_CALLING_BASE_URL || process.env.VITE_APP_URL;
-      if (!baseUrl) {
-        throw new Error('BASE_URL, AI_CALLING_BASE_URL, or VITE_APP_URL must be set in environment variables');
+      // Look up organization
+      const { data: organization, error: orgError } = await supabase
+        .from('users')
+        .select('id, name, role, organization_token')
+        .or(`organization_token.eq.${params.organizationToken},callerdesk_token.eq.${params.organizationToken}`)
+        .eq('role', 'organization')
+        .single();
+
+      if (orgError || !organization) {
+        return { success: false, callSid: '', message: 'Organization not found', error: 'ORG_NOT_FOUND' };
       }
 
-      baseUrl = baseUrl.replace(/\/$/, '');
-
-      if (!twilioPhoneNumber) {
-        throw new Error('Twilio phone number not configured');
+      // Get CallerDesk config for this org
+      const config = await CallerDeskService.getOrganizationConfig(organization.id);
+      if (!config || !config.api_key) {
+        return { success: false, callSid: '', message: 'CallerDesk not configured for this organization', error: 'CONFIG_NOT_FOUND' };
       }
 
-      // Create call
-      const call = await client.calls.create({
-        to: targetNumber,
-        from: twilioPhoneNumber,
-        url: `${baseUrl}/api/ai-calling/webhook/outbound`,
-        method: 'POST',
-        statusCallback: `${baseUrl}/api/ai-calling/webhook/status`,
-        statusCallbackMethod: 'POST',
-      });
+      const deskphone = config.phone_number || '';
+      if (!deskphone) {
+        return { success: false, callSid: '', message: 'CallerDesk virtual number (deskphone) not configured', error: 'NO_DESKPHONE' };
+      }
 
-      callContexts.set(call.sid, {
-        ...(params.leadId ? { leadId: params.leadId } : {}),
+      const sipExt = SIP_USERNAME;
+      if (!sipExt) {
+        return { success: false, callSid: '', message: 'SIP extension not configured (SIP_USERNAME)', error: 'NO_SIP_EXT' };
+      }
+
+      // Store call context with a temporary ref before we get the actual SIP Call-ID
+      const callRef = `ai-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
+      const context: AiCallContext = {
+        leadId: params.leadId ?? undefined,
         agentId: params.agentId,
         organizationToken: params.organizationToken,
-        ...(params.leadData != null ? { leadData: params.leadData } : {}),
-        startTime: new Date()
-      });
-      console.log('📞 [AI Call] Initiate: context stored for CallSid=', call.sid.substring(0, 12) + '...', '| webhooks will be sent to', baseUrl);
+        leadData: params.leadData ?? undefined,
+        startTime: new Date(),
+        sipCallId: undefined,
+        openaiSession: undefined,
+      };
+      callContexts.set(callRef, context);
+
+      // Call CallerDesk click_to_call_v2 with SIP extension as agent
+      const baseUrl = CallerDeskService.getBaseUrl();
+      const normalizedDeskphone = deskphone.length > 10 && deskphone.startsWith('91')
+        ? deskphone.substring(2)
+        : deskphone;
+
+      const callUrl = `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(config.api_key)}&calling_party_a=${encodeURIComponent(sipExt)}&calling_party_b=${encodeURIComponent(targetNumber)}&deskphone=${encodeURIComponent(normalizedDeskphone)}&call_from_did=1`;
+
+      console.log(`[AI Call] Initiating CallerDesk call: SIP ext=${sipExt}, target=${targetNumber}, deskphone=${normalizedDeskphone}`);
+
+      const response = await axios.get(callUrl);
+      const data = response.data;
+
+      if (data?.type !== 'success') {
+        callContexts.delete(callRef);
+        const errMsg = data?.message || data?.error || 'CallerDesk API returned non-success';
+        console.error('[AI Call] CallerDesk API error:', errMsg);
+        return { success: false, callSid: '', message: errMsg, error: 'CALLERDESK_ERROR' };
+      }
+
+      const apiCallId = data.call_id || data.id || data.CallId || callRef;
+      console.log(`[AI Call] CallerDesk call initiated, call_id=${apiCallId}, ref=${callRef}`);
 
       return {
         success: true,
-        callSid: call.sid,
-        message: 'AI call initiated successfully'
+        callSid: callRef,
+        message: 'AI call initiated via CallerDesk. Waiting for SIP connection...',
       };
     } catch (error: unknown) {
-      console.error('Error initiating AI call:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Failed to initiate call';
+      const axiosErr = error as { response?: { status?: number; data?: unknown }; message?: string };
+      if (axiosErr.response) {
+        console.error('[AI Call] CallerDesk API error:', axiosErr.response.status, JSON.stringify(axiosErr.response.data).substring(0, 500));
+      } else {
+        console.error('[AI Call] Error initiating call:', error);
+      }
       return {
         success: false,
         callSid: '',
-        message: errorMessage
+        message: error instanceof Error ? error.message : 'Failed to initiate AI call',
       };
     }
   },
 
   /**
-   * Handle when outbound call is answered
+   * Handle incoming SIP call from CallerDesk Asterisk.
+   * Called by sipService when it receives an INVITE and auto-answers.
+   * Bridges the RTP audio with OpenAI Realtime API.
    */
-  handleOutboundCall: async (body: { CallSid?: string; [key: string]: unknown }): Promise<string> => {
-    const twiml = new VoiceResponse();
-    const callSid = (body.CallSid as string) || '';
+  handleSipCall: async (sipSession: SipCallSession): Promise<void> => {
+    const sipCallId = sipSession.callId;
+    console.log(`[AI Call] SIP call connected: ${sipCallId.substring(0, 20)}...`);
 
-    const context = callSid ? callContexts.get(callSid) : undefined;
-    console.log('📞 [AI Call] Outbound answered: CallSid=', callSid.substring(0, 12) + '...', '| hasContext=', !!context, '| contextMapSize=', callContexts.size);
-
-    if (context) {
-      if (context.leadId) {
-        try {
-          const crmData = await crmDataService.getLeadData(context.leadId);
-          context.leadData = typeof context.leadData === 'object' && context.leadData !== null
-            ? { ...context.leadData as object, ...crmData as object }
-            : crmData;
-        } catch (error) {
-          console.error('Error loading CRM data:', error);
-        }
+    // Try to find a pending call context.
+    // The SIP INVITE comes from CallerDesk after click_to_call. We match by
+    // recency -- pick the most recent un-matched call context.
+    let matchedRef: string | undefined;
+    let matchedCtx: AiCallContext | undefined;
+    for (const [ref, ctx] of callContexts) {
+      if (!ctx.sipCallId) {
+        matchedRef = ref;
+        matchedCtx = ctx;
+        break;
       }
     }
 
-    twiml.say({ voice: 'alice', language: 'en-IN' }, AI_PROMPTS.greeting);
-
-    const gather = twiml.gather({
-      input: ['speech'],
-      action: '/api/ai-calling/webhook/gather',
-      method: 'POST',
-      speechTimeout: 'auto',
-      language: 'hi-IN',
-      hints: 'hello, namaste, property, apartment, villa, budget, location, requirement'
-    });
-
-    gather.say({ voice: 'alice', language: 'en-IN' }, 'Please tell me about your property requirements.');
-
-    twiml.redirect('/api/ai-calling/webhook/gather');
-
-    return twiml.toString();
-  },
-
-  /**
-   * Handle speech gathering and AI response
-   */
-  handleGather: async (body: { SpeechResult?: string; UnstableSpeechResult?: string; CallSid?: string; [key: string]: unknown }): Promise<string> => {
-    const twiml = new VoiceResponse();
-    // Twilio sends SpeechResult when final; sometimes UnstableSpeechResult has interim/result
-    let speechResult = String(body.SpeechResult ?? '').trim();
-    if (!speechResult && body.UnstableSpeechResult != null) {
-      speechResult = String(body.UnstableSpeechResult).trim();
-    }
-    const callSid = String(body.CallSid ?? '');
-
-    const context = callSid ? callContexts.get(callSid) : undefined;
-
-    // Debug: exact cause of "I didn't catch that"
-    const bodyKeys = body ? Object.keys(body).sort().join(', ') : 'none';
-    const reason = !context ? 'no_context' : !speechResult ? 'no_speech' : 'ok';
-    const speechLen = speechResult.length;
-    const usedUnstable = !body.SpeechResult && !!body.UnstableSpeechResult;
-    console.log('📞 [AI Gather] CAUSE:', reason, '| speechResultLength=', speechLen, '| usedUnstableSpeechResult=', usedUnstable, '| hasContext=', !!context, '| bodyKeys=', bodyKeys);
-    if (reason === 'no_context') {
-      console.log('📞 [AI Gather] FIX: Set AI_CALLING_BASE_URL (or BASE_URL) so Twilio webhooks hit THIS same server. For local dev use ngrok and set that URL.');
-    }
-    if (reason === 'no_speech') {
-      console.log('📞 [AI Gather] FIX: Twilio sent no speech text. Check: (1) Caller spoke after beep (2) speechTimeout/language (3) body keys above – ensure SpeechResult or UnstableSpeechResult present.');
+    if (!matchedRef || !matchedCtx) {
+      console.warn('[AI Call] No pending call context found for SIP call. Creating a default context.');
+      matchedRef = `sip-${Date.now()}`;
+      matchedCtx = {
+        leadId: undefined,
+        agentId: 'Shalini-ai-agent',
+        organizationToken: '',
+        leadData: undefined,
+        startTime: new Date(),
+        sipCallId: undefined,
+        openaiSession: undefined,
+      };
+      callContexts.set(matchedRef, matchedCtx);
     }
 
-    if (speechResult && context) {
+    matchedCtx.sipCallId = sipCallId;
+    sipCallIdToRef.set(sipCallId, matchedRef);
+
+    // Load CRM data if we have a leadId
+    let leadData = matchedCtx.leadData;
+    let projectsData: unknown[] = [];
+    if (matchedCtx.leadId) {
       try {
-        const crmData = context.leadId
-          ? await crmDataService.getLeadData(context.leadId)
-          : null;
-        const projectsData = await crmDataService.getProjectsData(context.organizationToken || '');
-
-        const aiResponse = await openAIService.generateResponse(
-          speechResult,
-          callSid,
-          {
-            leadId: context.leadId,
-            leadData: context.leadData || crmData,
-            projectsData,
-            organizationToken: context.organizationToken || ''
-          }
-        );
-
-        twiml.say({ voice: 'alice', language: 'en-IN' }, aiResponse.text);
-
-        const gather = twiml.gather({
-          input: ['speech'],
-          action: '/api/ai-calling/webhook/gather',
-          method: 'POST',
-          speechTimeout: 'auto',
-          language: 'hi-IN'
-        });
-
-        gather.say({ voice: 'alice', language: 'en-IN' }, AI_PROMPTS.followUp);
-
-        twiml.say({ voice: 'alice', language: 'en-IN' }, AI_PROMPTS.goodbye);
-        twiml.hangup();
-      } catch (error) {
-        console.error('Error generating AI response:', error);
-        twiml.say({ voice: 'alice', language: 'en-IN' }, AI_PROMPTS.error);
-        twiml.redirect('/api/ai-calling/webhook/gather');
+        const crmData = await crmDataService.getLeadData(matchedCtx.leadId);
+        leadData = typeof leadData === 'object' && leadData !== null
+          ? { ...leadData as object, ...crmData as object }
+          : crmData;
+      } catch (err) {
+        console.error('[AI Call] Error loading CRM data:', err);
       }
-    } else {
-      twiml.say({ voice: 'alice', language: 'en-IN' }, AI_PROMPTS.noSpeech);
-      twiml.gather({
-        input: ['speech'],
-        action: '/api/ai-calling/webhook/gather',
-        method: 'POST',
-        speechTimeout: 'auto',
-        language: 'hi-IN'
-      });
+    }
+    if (matchedCtx.organizationToken) {
+      try {
+        projectsData = await crmDataService.getProjectsData(matchedCtx.organizationToken);
+      } catch (err) {
+        console.error('[AI Call] Error loading projects data:', err);
+      }
     }
 
-    return twiml.toString();
+    // Open OpenAI Realtime session
+    const openaiSession = openAIRealtimeService.createSession(
+      sipCallId,
+      {
+        leadId: matchedCtx.leadId,
+        leadData,
+        projectsData,
+        organizationToken: matchedCtx.organizationToken,
+      },
+      // onAudioDelta: OpenAI sends base64 PCM16 24kHz audio
+      (base64Audio: string) => {
+        try {
+          const pcm24 = Buffer.from(base64Audio, 'base64');
+          const pcm8 = resamplePcm16(pcm24, OPENAI_RATE, EXOTEL_RATE);
+          const mulaw = linearBufferToMulaw(pcm8);
+          sipService.sendAudio(sipCallId, mulaw);
+        } catch (err) {
+          console.error('[AI Call] Error sending audio to SIP:', err);
+        }
+      },
+      // onSessionReady: send greeting once OpenAI session is configured
+      () => {
+        console.log(`[AI Call] OpenAI session ready for ${sipCallId.substring(0, 16)}`);
+      }
+    );
+
+    matchedCtx.openaiSession = openaiSession;
+
+    // Register audio handler: SIP RTP → OpenAI
+    sipService.onAudioData((callId: string, mulawPayload: Buffer) => {
+      if (callId !== sipCallId) return;
+      try {
+        const pcm8 = mulawBufferToLinear(mulawPayload);
+        const pcm24 = resamplePcm16(pcm8, EXOTEL_RATE, OPENAI_RATE);
+        const base64 = pcm24.toString('base64');
+        openaiSession.sendAudio(base64);
+      } catch (err) {
+        console.error('[AI Call] Error forwarding audio to OpenAI:', err);
+      }
+    });
   },
 
   /**
-   * Handle call status updates
+   * Handle SIP call end (BYE or CANCEL).
    */
-  handleCallStatus: async (body: Record<string, unknown>): Promise<void> => {
-    const callStatus = String(body.CallStatus || '');
-    const callSid = String(body.CallSid || '');
+  handleSipCallEnd: async (sipCallId: string): Promise<void> => {
+    console.log(`[AI Call] SIP call ended: ${sipCallId.substring(0, 20)}...`);
 
-    if (callStatus === 'completed' || callStatus === 'failed' || callStatus === 'busy' || callStatus === 'no-answer') {
-      const context = callContexts.get(callSid);
+    const ref = sipCallIdToRef.get(sipCallId);
+    const ctx = ref ? callContexts.get(ref) : undefined;
 
-      if (context) {
-        try {
-          await openAIService.finalizeConversation(callSid, context);
-        } catch (error) {
-          console.error('Error finalizing conversation:', error);
-        }
+    if (ctx?.openaiSession) {
+      ctx.openaiSession.close();
+    }
 
-        callContexts.delete(callSid);
-        openAIService.clearConversationContext(callSid);
+    // Finalize conversation
+    if (ctx) {
+      try {
+        await openAIService.finalizeConversation(sipCallId, {
+          leadId: ctx.leadId,
+          agentId: ctx.agentId,
+          organizationToken: ctx.organizationToken,
+        });
+      } catch (err) {
+        console.error('[AI Call] Error finalizing conversation:', err);
       }
     }
+
+    // Cleanup
+    if (ref) {
+      callContexts.delete(ref);
+      sipCallIdToRef.delete(sipCallId);
+    }
+    openAIService.clearConversationContext(sipCallId);
   },
 
-  getCallStatus: async (callSid: string): Promise<Record<string, unknown> | null> => {
-    const context = callContexts.get(callSid);
+  /**
+   * Get status of a call by reference ID
+   */
+  getCallStatus: async (callRef: string): Promise<Record<string, unknown> | null> => {
+    const context = callContexts.get(callRef);
     if (!context) return null;
     return {
-      callSid,
-      status: 'active',
-      context
+      callSid: callRef,
+      status: context.sipCallId ? 'active' : 'pending',
+      sipCallId: context.sipCallId || null,
+      startTime: context.startTime.toISOString(),
     };
   },
-
-  getErrorTwiml: (): string => {
-    const twiml = new VoiceResponse();
-    twiml.say({ voice: 'alice', language: 'en-IN' }, AI_PROMPTS.error);
-    twiml.hangup();
-    return twiml.toString();
-  }
 };

@@ -1,23 +1,56 @@
-import OpenAI from 'openai';
+/**
+ * OpenAI Realtime API Service
+ *
+ * Provides speech-to-speech AI conversation via the OpenAI Realtime
+ * WebSocket API.  Supports CRM function calling (update_lead_description,
+ * get_project_information) and conversation transcript tracking for
+ * post-call summary.
+ */
+
+import WebSocket from 'ws';
 import dotenv from 'dotenv';
 import { AI_PROMPTS } from '../config/ai/prompts.js';
 import { crmDataService } from './crmDataService.js';
 
 dotenv.config();
 
-const apiKey = process.env.OPEN_AI_API_KEY;
-if (!apiKey) {
-  console.warn('⚠️ OPEN_AI_API_KEY not found. AI calling will not work.');
+const OPENAI_API_KEY = process.env.OPEN_AI_API_KEY || '';
+const OPENAI_REALTIME_URL = 'wss://api.openai.com/v1/realtime?model=gpt-4o-realtime-preview';
+
+if (!OPENAI_API_KEY) {
+  console.warn('[OpenAI] OPEN_AI_API_KEY not found. AI calling will not work.');
 }
 
-const openai = apiKey ? new OpenAI({ apiKey }) : null;
+// ---------------------------------------------------------------------------
+// Types
+// ---------------------------------------------------------------------------
 
-// Store conversation context per call
-const conversationContexts = new Map<string, Array<{ role: 'user' | 'assistant' | 'system' | 'tool'; content: string | null; tool_calls?: unknown[]; tool_call_id?: string; name?: string }>>();
+interface RealtimeSession {
+  ws: WebSocket;
+  callId: string;
+  leadId: string | undefined;
+  organizationToken: string;
+  transcript: Array<{ role: 'user' | 'assistant'; text: string }>;
+  ready: boolean;
+}
 
-// Define OpenAI functions for CRM updates
-const functions: OpenAI.Chat.Completions.ChatCompletionCreateParams['functions'] = [
+interface SessionContext {
+  leadId: string | undefined;
+  leadData: unknown;
+  projectsData: unknown[] | undefined;
+  organizationToken: string;
+}
+
+type AudioDeltaCallback = (base64Audio: string) => void;
+type SessionReadyCallback = () => void;
+
+// ---------------------------------------------------------------------------
+// CRM Tool definitions for Realtime API
+// ---------------------------------------------------------------------------
+
+const CRM_TOOLS = [
   {
+    type: 'function' as const,
     name: 'update_lead_description',
     description: 'Update the lead description with summarized conversation details and requirements',
     parameters: {
@@ -25,28 +58,29 @@ const functions: OpenAI.Chat.Completions.ChatCompletionCreateParams['functions']
       properties: {
         leadId: {
           type: 'string',
-          description: 'The ID of the lead to update'
+          description: 'The ID of the lead to update',
         },
         summary: {
           type: 'string',
-          description: 'A concise summary of the conversation, including requirements, budget, preferences, and any important details'
+          description: 'A concise summary of the conversation, including requirements, budget, preferences, and any important details',
         },
         requirements: {
           type: 'object',
           description: 'Structured requirements extracted from the conversation',
           properties: {
-            propertyType: { type: 'string', description: 'Type of property interested in (apartment, villa, commercial, etc.)' },
+            propertyType: { type: 'string', description: 'Type of property interested in' },
             budget: { type: 'string', description: 'Budget range mentioned' },
             location: { type: 'string', description: 'Preferred location' },
             bedrooms: { type: 'string', description: 'Number of bedrooms' },
-            otherRequirements: { type: 'string', description: 'Any other requirements mentioned' }
-          }
-        }
+            otherRequirements: { type: 'string', description: 'Any other requirements mentioned' },
+          },
+        },
       },
-      required: ['leadId', 'summary']
-    }
+      required: ['leadId', 'summary'],
+    },
   },
   {
+    type: 'function' as const,
     name: 'get_project_information',
     description: 'Get information about a specific project or property',
     parameters: {
@@ -54,217 +88,349 @@ const functions: OpenAI.Chat.Completions.ChatCompletionCreateParams['functions']
       properties: {
         projectName: {
           type: 'string',
-          description: 'Name of the project to get information about'
-        }
+          description: 'Name of the project to get information about',
+        },
       },
-      required: ['projectName']
-    }
-  }
+      required: ['projectName'],
+    },
+  },
 ];
 
-interface GenerateResponseParams {
-  leadId?: string | undefined;
-  leadData?: unknown;
-  projectsData?: unknown[];
-  organizationToken: string;
-}
+// ---------------------------------------------------------------------------
+// Active sessions
+// ---------------------------------------------------------------------------
 
-export const openAIService = {
+const activeSessions = new Map<string, RealtimeSession>();
+
+// ---------------------------------------------------------------------------
+// Service
+// ---------------------------------------------------------------------------
+
+export const openAIRealtimeService = {
   /**
-   * Generate AI response with function calling support
+   * Open a Realtime WebSocket session for a call.
+   * Returns callbacks to feed audio in and receive audio out.
    */
-  generateResponse: async (
-    userMessage: string,
-    callSid: string,
-    params: GenerateResponseParams
-  ): Promise<{ text: string; functionCalls?: Record<string, unknown>[] }> => {
-    if (!openai) {
-      throw new Error('OpenAI not configured');
+  createSession(
+    callId: string,
+    context: SessionContext,
+    onAudioDelta: AudioDeltaCallback,
+    onSessionReady: SessionReadyCallback
+  ): {
+    sendAudio: (base64Pcm16: string) => void;
+    close: () => void;
+  } {
+    if (!OPENAI_API_KEY) {
+      throw new Error('OpenAI API key not configured');
     }
 
-    try {
-      // Get or create conversation context
-      const contextKey = callSid;
-      let conversation: Array<{ role: 'user' | 'assistant' | 'system' | 'tool'; content: string | null; tool_calls?: unknown[]; tool_call_id?: string; name?: string }> = conversationContexts.get(contextKey) || [];
+    const ws = new WebSocket(OPENAI_REALTIME_URL, {
+      headers: {
+        Authorization: `Bearer ${OPENAI_API_KEY}`,
+        'OpenAI-Beta': 'realtime=v1',
+      },
+    });
 
-      // Add system message with CRM context
-      if (conversation.length === 0) {
-        let systemPrompt = AI_PROMPTS.system;
+    const session: RealtimeSession = {
+      ws,
+      callId,
+      leadId: context.leadId,
+      organizationToken: context.organizationToken,
+      transcript: [],
+      ready: false,
+    };
 
-        // Add CRM data context
-        if (params.leadData && typeof params.leadData === 'object') {
-          const lead = params.leadData as Record<string, unknown>;
-          systemPrompt += `\n\nLead Information:\n- Name: ${lead.full_name || lead.name || 'Not provided'}\n- Phone: ${lead.phone || 'Not provided'}\n- Email: ${lead.email || 'Not provided'}\n- Current Status: ${lead.status || 'Not provided'}\n- Previous Description: ${lead.description || 'None'}`;
-        }
+    activeSessions.set(callId, session);
 
-        if (params.projectsData && params.projectsData.length > 0) {
-          systemPrompt += `\n\nAvailable Projects:\n${params.projectsData.map((p: unknown) => {
-            const project = p as Record<string, unknown>;
-            return `- ${project.name || project.project_name || 'Unknown'}: ${project.description || 'No description'}`;
-          }).join('\n')}`;
-        }
+    ws.on('open', () => {
+      console.log(`[OpenAI] Realtime WebSocket connected for call ${callId.substring(0, 16)}...`);
 
-        conversation.push({
-          role: 'system',
-          content: systemPrompt
-        });
+      let systemInstructions = AI_PROMPTS.system;
+      if (context.leadData && typeof context.leadData === 'object') {
+        const lead = context.leadData as Record<string, unknown>;
+        systemInstructions += `\n\nLead Information:\n- Name: ${lead.full_name || lead.name || 'Not provided'}\n- Phone: ${lead.phone || 'Not provided'}\n- Email: ${lead.email || 'Not provided'}\n- Current Status: ${lead.status || 'Not provided'}\n- Previous Description: ${lead.description || 'None'}`;
+      }
+      if (context.projectsData && context.projectsData.length > 0) {
+        systemInstructions += `\n\nAvailable Projects:\n${context.projectsData.map((p: unknown) => {
+          const project = p as Record<string, unknown>;
+          return `- ${project.name || project.project_name || 'Unknown'}: ${project.description || 'No description'}`;
+        }).join('\n')}`;
       }
 
-      // Add user message
-      conversation.push({ role: 'user', content: userMessage });
+      const sessionConfig = {
+        type: 'session.update',
+        session: {
+          modalities: ['text', 'audio'],
+          voice: 'alloy',
+          instructions: systemInstructions,
+          input_audio_format: 'pcm16',
+          output_audio_format: 'pcm16',
+          input_audio_transcription: { model: 'whisper-1' },
+          turn_detection: {
+            type: 'server_vad',
+            threshold: 0.5,
+            prefix_padding_ms: 300,
+            silence_duration_ms: 500,
+          },
+          tools: CRM_TOOLS,
+          tool_choice: 'auto',
+        },
+      };
 
-      // Keep only last 15 messages
-      if (conversation.length > 15) {
-        conversation = conversation.slice(-15);
+      ws.send(JSON.stringify(sessionConfig));
+    });
+
+    ws.on('message', async (data: WebSocket.Data) => {
+      try {
+        const event = JSON.parse(data.toString());
+        await handleRealtimeEvent(event, session, context, onAudioDelta, onSessionReady);
+      } catch (err) {
+        console.error('[OpenAI] Error handling Realtime event:', err);
       }
+    });
 
-      // Call OpenAI with function calling
-      const completion = await openai.chat.completions.create({
-        model: 'gpt-4o-mini', // Using gpt-4o-mini for better function calling
-        messages: conversation as OpenAI.Chat.Completions.ChatCompletionCreateParams['messages'],
-        functions: functions,
-        function_call: 'auto',
-        max_tokens: 200,
-        temperature: 0.8,
-        stream: false,
-      } as OpenAI.Chat.Completions.ChatCompletionCreateParamsNonStreaming);
+    ws.on('error', (err) => {
+      console.error(`[OpenAI] Realtime WebSocket error for call ${callId.substring(0, 16)}:`, err.message);
+    });
 
-      const message = completion.choices[0]?.message;
-      let responseText = message?.content || 'I apologize, but I could not generate a response.';
-      const functionCalls: Record<string, unknown>[] = [];
+    ws.on('close', (code, reason) => {
+      console.log(`[OpenAI] Realtime WebSocket closed for call ${callId.substring(0, 16)}: code=${code} reason=${reason.toString()}`);
+      activeSessions.delete(callId);
+    });
 
-      // Handle function calls (tool_calls in newer API)
-      if (message?.tool_calls && message.tool_calls.length > 0) {
-        for (const toolCall of message.tool_calls) {
-          const functionName = toolCall.function.name;
-          const functionArgs = JSON.parse(toolCall.function.arguments);
-
-          if (functionName === 'update_lead_description' && params.leadId) {
-            try {
-              await crmDataService.updateLeadDescription(
-                params.leadId,
-                functionArgs.summary,
-                functionArgs.requirements
-              );
-              functionCalls.push({ name: functionName, args: functionArgs });
-
-              // Add function result to conversation
-              conversation.push({
-                role: 'assistant',
-                content: null,
-                tool_calls: [toolCall]
-              });
-
-              conversation.push({
-                role: 'tool',
-                tool_call_id: toolCall.id,
-                name: functionName,
-                content: JSON.stringify({ success: true, message: 'Lead description updated successfully' })
-              });
-            } catch (error) {
-              console.error('Error updating lead description:', error);
-            }
-          } else if (functionName === 'get_project_information') {
-            try {
-              const projectInfo = await crmDataService.getProjectInfo(
-                functionArgs.projectName,
-                params.organizationToken
-              );
-
-              functionCalls.push({ name: functionName, args: functionArgs });
-
-              // Add function result to conversation
-              conversation.push({
-                role: 'assistant',
-                content: null,
-                tool_calls: [toolCall]
-              });
-
-              conversation.push({
-                role: 'tool',
-                tool_call_id: toolCall.id,
-                name: functionName,
-                content: JSON.stringify(projectInfo || { error: 'Project not found' })
-              });
-
-              // Generate a new response with the project information
-              const followUpCompletion = await openai.chat.completions.create({
-                model: 'gpt-4o-mini',
-                messages: conversation as Parameters<typeof openai.chat.completions.create>[0]['messages'],
-                max_tokens: 200,
-                temperature: 0.8,
-              });
-
-              responseText = followUpCompletion.choices[0]?.message?.content || responseText;
-            } catch (error) {
-              console.error('Error getting project information:', error);
-            }
-          }
+    return {
+      sendAudio: (base64Pcm16: string) => {
+        if (ws.readyState === WebSocket.OPEN && session.ready) {
+          ws.send(JSON.stringify({
+            type: 'input_audio_buffer.append',
+            audio: base64Pcm16,
+          }));
         }
-      }
-
-      // Add AI response to context
-      conversation.push({ role: 'assistant', content: responseText });
-      conversationContexts.set(contextKey, conversation);
-
-      return { text: responseText, functionCalls };
-    } catch (error) {
-      console.error('OpenAI API Error:', error);
-      throw new Error('Failed to generate AI response');
-    }
+      },
+      close: () => {
+        if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
+          ws.close();
+        }
+        activeSessions.delete(callId);
+      },
+    };
   },
 
   /**
-   * Finalize conversation and create summary
+   * Finalize conversation -- generate summary and update lead.
+   * Called after the call ends.
    */
-  finalizeConversation: async (callSid: string, context: Record<string, unknown>): Promise<void> => {
-    const conversation = conversationContexts.get(callSid);
-    if (!conversation || !context.leadId) {
+  async finalizeConversation(callId: string, context: Record<string, unknown>): Promise<void> {
+    const session = activeSessions.get(callId);
+    const transcript = session?.transcript;
+
+    if (!transcript || transcript.length === 0 || !context.leadId) {
+      activeSessions.delete(callId);
       return;
     }
 
     try {
-      // Create final summary
-      const conversationText = conversation
-        .filter(msg => msg.role !== 'system')
-        .map(msg => `${msg.role === 'user' ? 'Lead' : 'Shalini'}: ${msg.content}`)
+      const conversationText = transcript
+        .map((msg) => `${msg.role === 'user' ? 'Lead' : 'Shalini'}: ${msg.text}`)
         .join('\n');
 
-      if (openai) {
-        const summaryCompletion = await openai.chat.completions.create({
-          model: 'gpt-4o-mini',
-          messages: [
-            {
-              role: 'system',
-              content: 'Summarize this phone conversation between Shalini (AI agent) and a lead. Include key requirements, budget, preferences, and any important details. Keep it concise.'
-            },
-            {
-              role: 'user',
-              content: conversationText
-            }
-          ],
-          max_tokens: 300,
-          temperature: 0.7,
-        });
+      if (!OPENAI_API_KEY) return;
 
-        const summary = summaryCompletion.choices[0]?.message?.content || '';
+      const OpenAI = (await import('openai')).default;
+      const openai = new OpenAI({ apiKey: OPENAI_API_KEY });
 
-        // Update lead description with final summary
-        await crmDataService.updateLeadDescription(
-          context.leadId as string,
-          summary,
-          undefined
-        );
+      const summaryCompletion = await openai.chat.completions.create({
+        model: 'gpt-4o-mini',
+        messages: [
+          {
+            role: 'system',
+            content: 'Summarize this phone conversation between Shalini (AI agent) and a lead. Include key requirements, budget, preferences, and any important details. Keep it concise.',
+          },
+          { role: 'user', content: conversationText },
+        ],
+        max_tokens: 300,
+        temperature: 0.7,
+      });
+
+      const summary = summaryCompletion.choices[0]?.message?.content || '';
+      if (summary) {
+        await crmDataService.updateLeadDescription(context.leadId as string, summary, undefined);
+        console.log(`[OpenAI] Conversation finalized for call ${callId.substring(0, 16)}`);
       }
     } catch (error) {
-      console.error('Error finalizing conversation:', error);
+      console.error('[OpenAI] Error finalizing conversation:', error);
+    } finally {
+      activeSessions.delete(callId);
     }
   },
 
   /**
-   * Clear conversation context
+   * Clear session for a call
    */
-  clearConversationContext: (callSid: string): void => {
-    conversationContexts.delete(callSid);
+  clearSession(callId: string): void {
+    const session = activeSessions.get(callId);
+    if (session) {
+      if (session.ws.readyState === WebSocket.OPEN) {
+        session.ws.close();
+      }
+      activeSessions.delete(callId);
+    }
+  },
+
+  /**
+   * Get transcript for a call
+   */
+  getTranscript(callId: string): Array<{ role: 'user' | 'assistant'; text: string }> {
+    return activeSessions.get(callId)?.transcript || [];
+  },
+};
+
+// ---------------------------------------------------------------------------
+// Realtime event handler
+// ---------------------------------------------------------------------------
+
+async function handleRealtimeEvent(
+  event: Record<string, unknown>,
+  session: RealtimeSession,
+  context: SessionContext,
+  onAudioDelta: AudioDeltaCallback,
+  onSessionReady: SessionReadyCallback
+): Promise<void> {
+  const eventType = event.type as string;
+
+  switch (eventType) {
+    case 'session.created':
+      console.log(`[OpenAI] Session created for call ${session.callId.substring(0, 16)}`);
+      break;
+
+    case 'session.updated':
+      session.ready = true;
+      console.log(`[OpenAI] Session configured for call ${session.callId.substring(0, 16)}`);
+      onSessionReady();
+      break;
+
+    case 'response.audio.delta': {
+      const audioDelta = event.delta as string | undefined;
+      if (audioDelta) {
+        onAudioDelta(audioDelta);
+      }
+      break;
+    }
+
+    case 'response.audio_transcript.done': {
+      const assistantText = event.transcript as string | undefined;
+      if (assistantText) {
+        session.transcript.push({ role: 'assistant', text: assistantText });
+      }
+      break;
+    }
+
+    case 'conversation.item.input_audio_transcription.completed': {
+      const userText = event.transcript as string | undefined;
+      if (userText) {
+        session.transcript.push({ role: 'user', text: userText });
+        console.log(`[OpenAI] User said: "${userText.substring(0, 80)}..."`);
+      }
+      break;
+    }
+
+    case 'response.function_call_arguments.done': {
+      await handleFunctionCall(event, session, context);
+      break;
+    }
+
+    case 'error': {
+      const errorData = event.error as Record<string, unknown> | undefined;
+      console.error('[OpenAI] Realtime API error:', errorData?.message || event);
+      break;
+    }
+
+    case 'input_audio_buffer.speech_started':
+    case 'input_audio_buffer.speech_stopped':
+    case 'input_audio_buffer.committed':
+    case 'response.created':
+    case 'response.done':
+    case 'response.output_item.added':
+    case 'response.output_item.done':
+    case 'response.content_part.added':
+    case 'response.content_part.done':
+    case 'response.audio.done':
+    case 'conversation.item.created':
+      break;
+
+    default:
+      break;
   }
+}
+
+// ---------------------------------------------------------------------------
+// Function call handler
+// ---------------------------------------------------------------------------
+
+async function handleFunctionCall(
+  event: Record<string, unknown>,
+  session: RealtimeSession,
+  context: SessionContext
+): Promise<void> {
+  const fnName = event.name as string;
+  const argsStr = event.arguments as string;
+  const callItemId = event.call_id as string;
+
+  let args: Record<string, unknown>;
+  try {
+    args = JSON.parse(argsStr);
+  } catch {
+    console.error('[OpenAI] Failed to parse function call arguments:', argsStr);
+    return;
+  }
+
+  console.log(`[OpenAI] Function call: ${fnName}(${JSON.stringify(args).substring(0, 100)}...)`);
+
+  let resultContent: string;
+
+  if (fnName === 'update_lead_description' && context.leadId) {
+    try {
+      await crmDataService.updateLeadDescription(
+        context.leadId,
+        args.summary as string,
+        args.requirements as Record<string, unknown> | undefined
+      );
+      resultContent = JSON.stringify({ success: true, message: 'Lead description updated successfully' });
+    } catch (error) {
+      console.error('[OpenAI] Error updating lead description:', error);
+      resultContent = JSON.stringify({ success: false, message: 'Failed to update lead description' });
+    }
+  } else if (fnName === 'get_project_information') {
+    try {
+      const projectInfo = await crmDataService.getProjectInfo(
+        args.projectName as string,
+        context.organizationToken
+      );
+      resultContent = JSON.stringify(projectInfo || { error: 'Project not found' });
+    } catch (error) {
+      console.error('[OpenAI] Error getting project information:', error);
+      resultContent = JSON.stringify({ error: 'Failed to get project information' });
+    }
+  } else {
+    resultContent = JSON.stringify({ error: `Unknown function: ${fnName}` });
+  }
+
+  if (session.ws.readyState === WebSocket.OPEN) {
+    session.ws.send(JSON.stringify({
+      type: 'conversation.item.create',
+      item: {
+        type: 'function_call_output',
+        call_id: callItemId,
+        output: resultContent,
+      },
+    }));
+
+    session.ws.send(JSON.stringify({ type: 'response.create' }));
+  }
+}
+
+// Keep backward-compatible export name
+export const openAIService = {
+  finalizeConversation: openAIRealtimeService.finalizeConversation.bind(openAIRealtimeService),
+  clearConversationContext: openAIRealtimeService.clearSession.bind(openAIRealtimeService),
 };
