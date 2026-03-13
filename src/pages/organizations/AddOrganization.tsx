@@ -102,8 +102,12 @@ export default function AddOrganization() {
   const [managerEmailErrors, setManagerEmailErrors] = useState<Record<string, string | null>>({})
   const [managerPasswordErrors, setManagerPasswordErrors] = useState<Record<string, string | null>>({})
   const [managerPhoneErrors, setManagerPhoneErrors] = useState<Record<string, string | null>>({})
+  const [managerEmailAvailability, setManagerEmailAvailability] = useState<Record<string, { available: boolean; checking: boolean }>>({})
+  const [agentEmailAvailability, setAgentEmailAvailability] = useState<Record<string, { available: boolean; checking: boolean }>>({})
   const [organizationEmailValidationError, setOrganizationEmailValidationError] = useState<string | null>(null)
   const [organizationPasswordError, setOrganizationPasswordError] = useState<string | null>(null)
+  const [isCheckingOrgEmail, setIsCheckingOrgEmail] = useState(false)
+  const [orgEmailAvailable, setOrgEmailAvailable] = useState<boolean | null>(null)
 
   // Initialize form context for create form
   useEffect(() => {
@@ -400,6 +404,119 @@ useEffect(() => {
       }
     })()
   }, [])
+
+  // Debounced email check for organization
+  useEffect(() => {
+    const email = organization.email.trim().toLowerCase()
+    if (!email || !emailRegex.test(email)) {
+      setOrgEmailAvailable(null)
+      setOrganizationEmailValidationError(null)
+      return
+    }
+
+    const timer = setTimeout(async () => {
+      setIsCheckingOrgEmail(true)
+      try {
+        const result = await UserService.checkEmailAvailability(email)
+        setOrgEmailAvailable(result.available)
+        if (!result.available) {
+          setOrganizationEmailValidationError(result.reason || 'Email is already in use.')
+        } else {
+          setOrganizationEmailValidationError(null)
+        }
+      } catch (error) {
+        console.error('Error checking email:', error)
+      } finally {
+        setIsCheckingOrgEmail(false)
+      }
+    }, 500)
+
+    return () => clearTimeout(timer)
+  }, [organization.email])
+
+  // Debounced email check for managers
+  useEffect(() => {
+    const managersWithEmails = managers.filter(m => m.email && emailRegex.test(m.email))
+    
+    const timers: NodeJS.Timeout[] = []
+    
+    managersWithEmails.forEach(manager => {
+      const email = manager.email.trim().toLowerCase()
+      
+      // If already checking or already checked and hasn't changed, skip
+      if (managerEmailAvailability[manager.id]?.checking) return
+
+      const timer = setTimeout(async () => {
+        setManagerEmailAvailability(prev => ({ 
+          ...prev, 
+          [manager.id]: { available: false, checking: true } 
+        }))
+        
+        try {
+          const result = await UserService.checkEmailAvailability(email)
+          setManagerEmailAvailability(prev => ({ 
+            ...prev, 
+            [manager.id]: { available: result.available, checking: false } 
+          }))
+          
+          if (!result.available) {
+            setManagerEmailErrors(prev => ({ ...prev, [manager.id]: result.reason || 'Email already exists' }))
+          } else {
+            setManagerEmailErrors(prev => ({ ...prev, [manager.id]: null }))
+          }
+        } catch (error) {
+          console.error('Error checking manager email:', error)
+          setManagerEmailAvailability(prev => ({ 
+            ...prev, 
+            [manager.id]: { available: false, checking: false } 
+          }))
+        }
+      }, 500)
+      
+      timers.push(timer)
+    })
+
+    return () => timers.forEach(t => clearTimeout(t))
+  }, [managers.map(m => m.email).join(',')])
+
+  // Debounced email check for agents
+  useEffect(() => {
+    const agentsWithEmails = plannedUsers.filter(a => a.email && emailRegex.test(a.email))
+    
+    const timers: NodeJS.Timeout[] = []
+    
+    agentsWithEmails.forEach(agent => {
+      const email = agent.email.trim().toLowerCase()
+      
+      // If already checking or already checked and hasn't changed, skip
+      if (agentEmailAvailability[agent.id]?.checking) return
+
+      const timer = setTimeout(async () => {
+        setAgentEmailAvailability(prev => ({ 
+          ...prev, 
+          [agent.id]: { available: false, checking: true } 
+        }))
+        
+        try {
+          const result = await UserService.checkEmailAvailability(email)
+          setAgentEmailAvailability(prev => ({ 
+            ...prev, 
+            [agent.id]: { available: result.available, checking: false } 
+          }))
+        } catch (error) {
+          console.error('Error checking agent email:', error)
+          setAgentEmailAvailability(prev => ({ 
+            ...prev, 
+            [agent.id]: { available: false, checking: false } 
+          }))
+        }
+      }, 500)
+      
+      timers.push(timer)
+    })
+
+    return () => timers.forEach(t => clearTimeout(t))
+  }, [plannedUsers.map(a => a.email).join(',')])
   const totalUsers = managers.reduce((acc, manager) => {
     const validAgents = plannedUsers.filter((user) => {
       const passwordValid = !!user.password && !validatePasswordLength(user.password)
@@ -861,25 +978,54 @@ useEffect(() => {
               </div>
               <div className="space-y-2">
                 <label className="block text-sm font-semibold text-neutral-600">Email Address</label>
-                <input
-                  type="email"
-                  placeholder="Enter your email"
-                  value={organization.email}
-                  onChange={(e) => {
-                    const value = e.target.value.toLowerCase()
-                    setOrganization((p) => ({ ...p, email: value }))
-                    const emailValidationError = validateInputLength(value, 'email')
-                    setOrganizationEmailValidationError(emailValidationError)
-                  }}
-                  maxLength={MAX_EMAIL_LENGTH}
-                  autoComplete='new-password'
-                  aria-invalid={organizationEmailError ? 'true' : 'false'}
-                  className={`w-full rounded-xl border px-4 py-3 focus:ring-2 transition-colors duration-200 ${
-                    organizationEmailError ? 'border-error focus:ring-error focus:border-error' : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
-                  }`}
-                />
+                <div className="relative">
+                  <input
+                    type="email"
+                    placeholder="Enter your email"
+                    value={organization.email}
+                    onChange={(e) => {
+                      const value = e.target.value.toLowerCase()
+                      setOrganization((p) => ({ ...p, email: value }))
+                      setOrgEmailAvailable(null)
+                      const emailValidationError = validateInputLength(value, 'email')
+                      setOrganizationEmailValidationError(emailValidationError)
+                    }}
+                    maxLength={MAX_EMAIL_LENGTH}
+                    autoComplete='new-password'
+                    aria-invalid={organizationEmailError ? 'true' : 'false'}
+                    className={`w-full rounded-xl border px-4 py-3 pr-12 focus:ring-2 transition-colors duration-200 ${
+                      organizationEmailError 
+                        ? 'border-error focus:ring-error focus:border-error' 
+                        : orgEmailAvailable === true
+                          ? 'border-success focus:ring-success/20 focus:border-success'
+                          : 'border-neutral-300 focus:outline-none focus:ring-primary/20 focus:border-primary'
+                    }`}
+                  />
+                  {/* Status Indicators */}
+                  <div className="absolute right-4 top-1/2 transform -translate-y-1/2 flex items-center space-x-2">
+                    {isCheckingOrgEmail && (
+                      <div className="animate-spin rounded-full h-5 w-5 border-2 border-primary border-t-transparent" />
+                    )}
+                    {!isCheckingOrgEmail && orgEmailAvailable === true && (
+                      <div className="flex h-6 w-6 items-center justify-center rounded-full bg-success/10" title="Email available">
+                        <i className="fas fa-check text-success text-xs"></i>
+                      </div>
+                    )}
+                    {!isCheckingOrgEmail && orgEmailAvailable === false && (
+                      <div className="flex h-6 w-6 items-center justify-center rounded-full bg-error/10" title="Email already in use">
+                        <i className="fas fa-times text-error text-xs"></i>
+                      </div>
+                    )}
+                  </div>
+                </div>
                 {organizationEmailError && (
                   <p className="text-xs text-error">{organizationEmailError}</p>
+                )}
+                {!organizationEmailError && orgEmailAvailable === true && (
+                  <p className="text-xs text-success font-medium flex items-center mt-1">
+                    <i className="fas fa-check-circle mr-1"></i>
+                    Email available
+                  </p>
                 )}
               </div>
               <div className="space-y-2">
@@ -1540,27 +1686,56 @@ useEffect(() => {
                     </div>
                     <div className="space-y-2">
                       <label className="block text-sm font-semibold text-neutral-600">Email</label>
-                      <input
-                        type="email"
-                        placeholder="Enter your email"
-                        value={s.email}
-                        onChange={(e) => {
-                          const value = e.target.value.toLowerCase()
-                          updateManager(s.id, { email: value })
-                          const error = validateInputLength(value, 'email')
-                          setManagerEmailErrors(prev => ({ ...prev, [s.id]: error }))
-                        }}
-                        maxLength={MAX_EMAIL_LENGTH}
-                        autoComplete='off'
-                        className={`w-full rounded-lg border px-3 py-2 focus:ring-2 transition-colors duration-200 ${
-                          managerEmailErrors[s.id]
-                            ? 'border-error focus:ring-error focus:border-error'
-                            : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
-                        }`}
-                      />
+                      <div className="relative">
+                        <input
+                          type="email"
+                          placeholder="Enter your email"
+                          value={s.email}
+                          onChange={(e) => {
+                            const value = e.target.value.toLowerCase()
+                            updateManager(s.id, { email: value })
+                            setManagerEmailAvailability(prev => ({ 
+                              ...prev, 
+                              [s.id]: { available: false, checking: false } 
+                            }))
+                            const error = validateInputLength(value, 'email')
+                            setManagerEmailErrors(prev => ({ ...prev, [s.id]: error }))
+                          }}
+                          maxLength={MAX_EMAIL_LENGTH}
+                          autoComplete='off'
+                          className={`w-full rounded-lg border px-3 py-2 focus:ring-2 transition-colors duration-200 ${
+                            managerEmailErrors[s.id]
+                              ? 'border-error focus:ring-error focus:border-error'
+                              : managerEmailAvailability[s.id]?.available === true
+                                ? 'border-success focus:ring-success/20 focus:border-success'
+                                : 'border-neutral-300 focus:outline-none focus:ring-primary/20 focus:border-primary'
+                          }`}
+                        />
+                        <div className="absolute right-2 top-1/2 transform -translate-y-1/2 flex items-center space-x-1">
+                          {managerEmailAvailability[s.id]?.checking && (
+                            <div className="animate-spin rounded-full h-4 w-4 border-2 border-primary border-t-transparent" />
+                          )}
+                          {!managerEmailAvailability[s.id]?.checking && managerEmailAvailability[s.id]?.available === true && (
+                            <div className="flex h-5 w-5 items-center justify-center rounded-full bg-success/10">
+                              <i className="fas fa-check text-success text-[10px]"></i>
+                            </div>
+                          )}
+                          {!managerEmailAvailability[s.id]?.checking && managerEmailAvailability[s.id]?.available === false && s.email && emailRegex.test(s.email) && (
+                            <div className="flex h-5 w-5 items-center justify-center rounded-full bg-error/10">
+                              <i className="fas fa-times text-error text-[10px]"></i>
+                            </div>
+                          )}
+                        </div>
+                      </div>
                       {managerEmailErrors[s.id] && (
                         <p className="mt-1 text-xs text-error" role="alert">
                           {managerEmailErrors[s.id]}
+                        </p>
+                      )}
+                      {!managerEmailErrors[s.id] && managerEmailAvailability[s.id]?.available === true && (
+                        <p className="mt-1 text-xs text-success font-medium flex items-center">
+                          <i className="fas fa-check-circle mr-1 text-[10px]"></i>
+                          Available
                         </p>
                       )}
                     </div>
@@ -1697,6 +1872,8 @@ useEffect(() => {
                       return [...others, ...list]
                     })}
                     existing={plannedUsers.filter(u => u.managerId === s.id)}
+                    agentEmailAvailability={agentEmailAvailability}
+                    setAgentEmailAvailability={setAgentEmailAvailability}
                     onImageError={reportImageError}
                     onImageSuccess={clearImageError}
                   />
@@ -1918,6 +2095,8 @@ function PlannedUsersEditor({
   existing,
   onChange,
   desiredCount = 0,
+  agentEmailAvailability,
+  setAgentEmailAvailability,
   onImageError,
   onImageSuccess
 }: {
@@ -1925,6 +2104,8 @@ function PlannedUsersEditor({
   existing: PlannedUser[]
   onChange: (list: PlannedUser[]) => void
   desiredCount?: number
+  agentEmailAvailability: Record<string, { available: boolean; checking: boolean }>
+  setAgentEmailAvailability: React.Dispatch<React.SetStateAction<Record<string, { available: boolean; checking: boolean }>>>
   onImageError?: (message: string) => void
   onImageSuccess?: () => void
 }) {
@@ -2115,25 +2296,54 @@ function PlannedUsersEditor({
                   </div>
                   <div className="space-y-1">
                     <label className="block text-xs font-semibold text-neutral-600">Email</label>
-                    <input
-                      type="email"
-                      placeholder="Enter your email"
-                      value={u.email}
-                      autoComplete='off'
-                      onChange={(e) => {
-                        const value = e.target.value.toLowerCase()
-                        updateRow(u.id, { email: value })
-                      }}
-                      maxLength={MAX_EMAIL_LENGTH}
-                      className={`w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 transition-colors duration-200 ${
-                        emailError
-                          ? 'border-error focus:ring-error focus:border-error'
-                          : 'border-neutral-300 focus:outline-none  focus:ring-2 transition-colors border-natural-300 focus:ring-primary/20 focus:border-primary'
-                      }`}
-                    />
+                    <div className="relative">
+                      <input
+                        type="email"
+                        placeholder="Enter your email"
+                        value={u.email}
+                        autoComplete='off'
+                        onChange={(e) => {
+                          const value = e.target.value.toLowerCase()
+                          updateRow(u.id, { email: value })
+                          setAgentEmailAvailability(prev => ({ 
+                            ...prev, 
+                            [u.id]: { available: false, checking: false } 
+                          }))
+                        }}
+                        maxLength={MAX_EMAIL_LENGTH}
+                        className={`w-full rounded-lg border px-3 py-2 text-sm focus:ring-2 transition-colors duration-200 ${
+                          emailError
+                            ? 'border-error focus:ring-error focus:border-error'
+                            : agentEmailAvailability[u.id]?.available === true
+                              ? 'border-success focus:ring-success/20 focus:border-success'
+                              : 'border-neutral-300 focus:outline-none focus:ring-primary/20 focus:border-primary'
+                        }`}
+                      />
+                      <div className="absolute right-2 top-1/2 transform -translate-y-1/2 flex items-center space-x-1">
+                        {agentEmailAvailability[u.id]?.checking && (
+                          <div className="animate-spin rounded-full h-4 w-4 border-2 border-primary border-t-transparent" />
+                        )}
+                        {!agentEmailAvailability[u.id]?.checking && agentEmailAvailability[u.id]?.available === true && (
+                          <div className="flex h-5 w-5 items-center justify-center rounded-full bg-success/10">
+                            <i className="fas fa-check text-success text-[10px]"></i>
+                          </div>
+                        )}
+                        {!agentEmailAvailability[u.id]?.checking && agentEmailAvailability[u.id]?.available === false && u.email && emailRegex.test(u.email) && (
+                          <div className="flex h-5 w-5 items-center justify-center rounded-full bg-error/10">
+                            <i className="fas fa-times text-error text-[10px]"></i>
+                          </div>
+                        )}
+                      </div>
+                    </div>
                     {emailError && (
                       <p className="mt-0.5 text-[11px] text-error" role="alert">
                         {emailError}
+                      </p>
+                    )}
+                    {!emailError && agentEmailAvailability[u.id]?.available === true && (
+                      <p className="mt-1 text-[11px] text-success font-medium flex items-center">
+                        <i className="fas fa-check-circle mr-1 text-[10px]"></i>
+                        Available
                       </p>
                     )}
                   </div>

@@ -55,6 +55,8 @@ import feedbackRoutes from './src/routes/feedback.js';
 import uploadRoutes from './src/routes/upload.js';
 import propertiesRoutes from './src/routes/properties.js';
 import adminAnalyticsRoutes from './src/routes/adminAnalytics.js';
+import paymentRoutes from './src/routes/payments.js';
+import { initializeSubscriptionJobs } from './src/jobs/subscriptionJobs.js';
 
 
 
@@ -314,6 +316,7 @@ app.use('/api/otp', otpRoutes);
 app.use('/api/feedback', feedbackRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/properties', propertiesRoutes);
+app.use('/api/payments', paymentRoutes);
 
 // Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts
 app.use('/api/ai-calling', aiCallingRoutes);
@@ -723,6 +726,9 @@ server.listen(SERVER_CONFIG.PORT, () => {
   import('./src/services/soapBiometricService.js').then(({ SoapBiometricService }) => {
     SoapBiometricService.startScheduler();
   }).catch(err => console.error('Failed to start Biometric Service:', err));
+
+  // Initialize Subscription SaaS Jobs
+  initializeSubscriptionJobs();
 });
 
 // Initialize Facebook Services
