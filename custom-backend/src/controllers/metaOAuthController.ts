@@ -5,11 +5,12 @@ import { MetaConfigService } from '../services/metaConfigService.js';
 import { MetaFormsService } from '../services/metaFormsService.js';
 
 export class MetaOAuthController {
-    private static readonly FB_API_VERSION = process.env.VITE_META_API_VERSION || 'v19.0';
+    private static readonly FB_API_VERSION = process.env.VITE_META_API_VERSION || 'v20.0';
     private static readonly FB_BASE_URL = 'https://graph.facebook.com';
     private static readonly REQUIRED_SCOPES = [
         'pages_show_list',
         'leads_retrieval',
+        'pages_read_engagement',
         'public_profile'
     ];
 
