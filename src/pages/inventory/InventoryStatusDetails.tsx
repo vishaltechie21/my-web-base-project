@@ -85,10 +85,9 @@ export default function InventoryStatusDetails() {
                                 {units.map((unit) => (
                                     <tr 
                                         key={unit.id} 
-                                        className="hover:bg-primary-50/30 transition-colors cursor-pointer group"
-                                        onClick={() => navigate(`/projects/${unit.project_id}`)}
+                                        className="hover:bg-neutral-50 transition-colors"
                                     >
-                                        <td className="px-6 py-4 font-bold text-neutral-800 group-hover:text-primary transition-colors">{unit.plot_number}</td>
+                                        <td className="px-6 py-4 font-bold text-neutral-800">{unit.plot_number}</td>
                                         <td className="px-6 py-4 text-neutral-600">{unit.project_name}</td>
                                         <td className="px-6 py-4">
                                             {unit.block_name ? (
