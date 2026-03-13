@@ -25,6 +25,7 @@ export interface Project {
   address: string
   number_of_plots: number
   is_hidden?: boolean
+  logo_url?: string | null
   created_at: string
   updated_at: string
 }
@@ -93,6 +94,7 @@ export interface CreateProjectData {
   address: string
   number_of_plots: number
   is_hidden?: boolean
+  logo_url?: string | null
   blocks?: CreateBlockData[]
 }
 
@@ -102,6 +104,7 @@ export interface UpdateProjectData {
   address?: string
   number_of_plots?: number
   is_hidden?: boolean
+  logo_url?: string | null
 }
 
 export interface CreatePlotData {

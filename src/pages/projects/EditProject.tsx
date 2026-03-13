@@ -57,6 +57,8 @@ export default function EditProject() {
   const [errors, setErrors] = useState<Partial<Record<keyof UpdateProjectData, string>>>({})
   const [loading, setLoading] = useState(true)
   const [submitting, setSubmitting] = useState(false)
+  const [logoPreview, setLogoPreview] = useState<string | null>(null)
+  const [logoFile, setLogoFile] = useState<File | null>(null)
   const [formSubmitted, setFormSubmitted] = useState(false)
   const [hasFormChanges, setHasFormChanges] = useState(false)
   const [guardFormOpen, setGuardFormOpen] = useState(false)
@@ -114,8 +116,10 @@ export default function EditProject() {
         description: projectData.description || '',
         address: projectData.address,
         number_of_plots: projectData.number_of_plots,
-        is_hidden: projectData.is_hidden || false
+        is_hidden: projectData.is_hidden || false,
+        logo_url: projectData.logo_url || null
       })
+      setLogoPreview(projectData.logo_url || null)
       setBlocks(projectData.blocks || [])
       setBlockEdits({})
       setBlockErrors({})
@@ -501,7 +505,9 @@ export default function EditProject() {
       (formData.name !== undefined && formData.name.trim() !== project.name) ||
       (formData.description !== undefined && formData.description.trim() !== (project.description || '')) ||
       (formData.address !== undefined && formData.address.trim() !== project.address) ||
-      (formData.number_of_plots !== undefined && formData.number_of_plots !== project.number_of_plots)
+      (formData.number_of_plots !== undefined && formData.number_of_plots !== project.number_of_plots) ||
+      (formData.logo_url !== (project.logo_url || null)) ||
+      (logoFile !== null)
 
     // Check block edits
     const hasBlockEdits = Object.keys(blockEdits).length > 0 && blocks.some(block => {
@@ -524,7 +530,7 @@ export default function EditProject() {
       !initialAssignedAgentIds.every(id => assignedAgentIds.includes(id))
 
     return projectChanged || hasBlockEdits || hasNewBlocks || agentsChanged
-  }, [project, formData, blockEdits, blocks, newBlocks, assignedAgentIds, initialAssignedAgentIds])
+  }, [project, formData, blockEdits, blocks, newBlocks, assignedAgentIds, initialAssignedAgentIds, logoFile])
 
   /**
    * Handle removing a new block from the newBlocks array
@@ -558,8 +564,8 @@ export default function EditProject() {
   }
 
 
-  const updateField = (field: keyof UpdateProjectData, value: string | number) => {
-    let sanitizedValue: string | number = value
+  const updateField = (field: keyof UpdateProjectData, value: string | number | null) => {
+    let sanitizedValue: string | number | null = value
 
     // Apply sanitization based on field type
     if (typeof value === 'string') {
@@ -619,6 +625,30 @@ export default function EditProject() {
     if (formSubmitted) {
       setFormSubmitted(false)
     }
+  }
+
+  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      if (file.size > 2 * 1024 * 1024) { // 2MB limit
+        void Swal.fire('Error', 'Logo size must be less than 2MB', 'error')
+        return
+      }
+      setLogoFile(file)
+      const reader = new FileReader()
+      reader.onloadend = () => {
+        setLogoPreview(reader.result as string)
+      }
+      reader.readAsDataURL(file)
+      if (!hasFormChanges) setHasFormChanges(true)
+    }
+  }
+
+  const handleRemoveLogo = () => {
+    setLogoFile(null)
+    setLogoPreview(null)
+    updateField('logo_url', null)
+    if (!hasFormChanges) setHasFormChanges(true)
   }
 
   const validateForm = (): boolean => {
@@ -787,10 +817,16 @@ export default function EditProject() {
           name: formData.name?.trim(),
           description: formData.description?.trim() || undefined,
           address: formData.address?.trim(),
-          number_of_plots: formData.number_of_plots
+          number_of_plots: formData.number_of_plots,
+          logo_url: formData.logo_url
         },
         profile
       )
+
+      // Upload logo if there's a new file
+      if (logoFile && profile) {
+        await ProjectService.uploadProjectLogo(id, logoFile, profile)
+      }
 
       // Update blocks if there are any edits
       const hasBlockEdits = Object.keys(blockEdits).length > 0
@@ -1191,8 +1227,12 @@ export default function EditProject() {
               >
                 <i className="fas fa-arrow-left text-xl"></i>
               </button>
-              <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                <i className="fas fa-warehouse text-white text-xl"></i>
+              <div className={`w-12 h-12 ${formData.logo_url ? 'bg-white shadow-sm' : 'bg-primary'} rounded-xl flex items-center justify-center mr-4 shadow-lg overflow-hidden border border-neutral-100`}>
+                {formData.logo_url ? (
+                  <img src={formData.logo_url} alt={formData.name || 'Project Logo'} className="w-full h-full object-contain" />
+                ) : (
+                  <i className="fas fa-warehouse text-white text-xl"></i>
+                )}
               </div>
               <div>
                 <h1 className="text-4xl font-bold text-neutral-800 mb-2">Edit Project</h1>
@@ -1224,7 +1264,13 @@ export default function EditProject() {
           >
             <div className="px-8 py-5 border-b border-neutral-200 bg-neutral-50">
               <h2 id="form-title" className="text-lg font-bold text-neutral-900 flex items-center">
-                <i className="fas fa-warehouse text-primary mr-3"></i>
+                <div className={`w-8 h-8 ${formData.logo_url ? 'bg-white shadow-sm' : 'bg-primary/10'} rounded-lg flex items-center justify-center overflow-hidden border border-neutral-100 mr-2.5`}>
+                  {formData.logo_url ? (
+                    <img src={formData.logo_url} alt="" className="w-full h-full object-contain" />
+                  ) : (
+                    <i className="fas fa-warehouse text-primary text-sm"></i>
+                  )}
+                </div>
                 Project Information
               </h2>
               <p className="text-sm text-neutral-600 mt-1 ml-8">Basic details about the project</p>
@@ -1232,6 +1278,54 @@ export default function EditProject() {
 
             <div className="px-8 py-6">
               <div className="space-y-6">
+                {/* Logo Upload Section */}
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-3">
+                    Project Logo
+                  </label>
+                  <div className="flex items-center gap-6">
+                    <div className="relative group">
+                      <div className={`w-24 h-24 rounded-2xl border-2 border-dashed flex items-center justify-center overflow-hidden transition-all duration-200 ${logoPreview ? 'border-primary/50 bg-primary/5' : 'border-neutral-300 bg-neutral-50 hover:border-primary/50'}`}>
+                        {logoPreview ? (
+                          <img src={logoPreview} alt="Project Logo" className="w-full h-full object-contain" />
+                        ) : (
+                          <i className="fas fa-image text-3xl text-neutral-400 group-hover:text-primary/50"></i>
+                        )}
+                      </div>
+                      {logoPreview && (
+                        <button
+                          type="button"
+                          onClick={handleRemoveLogo}
+                          className="absolute -top-2 -right-2 w-7 h-7 bg-error text-white rounded-full flex items-center justify-center shadow-lg hover:bg-error-dark transition-colors cursor-pointer"
+                          title="Remove Logo"
+                        >
+                          <i className="fas fa-times text-xs"></i>
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex flex-col gap-2">
+                      <label 
+                        htmlFor="logo-upload"
+                        className="inline-flex items-center px-4 py-2 bg-white border border-neutral-300 rounded-lg text-sm font-semibold text-neutral-700 hover:bg-neutral-50 hover:border-primary transition-all cursor-pointer shadow-sm"
+                      >
+                        <i className={`fas ${false ? 'fa-spinner fa-spin' : 'fa-upload'} mr-2 text-primary`}></i>
+                        {logoPreview ? 'Change Logo' : 'Upload Logo'}
+                        <input
+                          id="logo-upload"
+                          type="file"
+                          className="hidden"
+                          accept="image/*"
+                          onChange={handleLogoChange}
+                          disabled={false}
+                        />
+                      </label>
+                      <p className="text-xs text-neutral-500">
+                        PNG, JPG up to 2MB. Recommendation: 200x200px
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
                 {/* Project Name */}
                 <div>
                   <label htmlFor="name" className="block text-sm font-medium text-neutral-700 mb-1">

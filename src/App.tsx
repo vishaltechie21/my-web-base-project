@@ -90,6 +90,7 @@ import EditProject from './pages/projects/EditProject'
 import ProjectDetail from './pages/projects/ProjectDetail'
 import OverdueUnits from './pages/inventory/OverdueUnits'
 import InventoryDashboard from './pages/inventory/InventoryDashboard'
+import InventoryStatusDetails from './pages/inventory/InventoryStatusDetails'
 import HRMSDashboard from './pages/hrms/Dashboard'
 import Employees from './pages/hrms/Employees'
 import EmployeeProfile from './pages/hrms/EmployeeProfile'
@@ -596,6 +597,20 @@ export default function App() {
                             <RoleGuard allowedRoles={['manager']}>
                               <FeatureGuard feature="inventory_management">
                                 <UnitReleaseRequests />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/inventory/dashboard" element={
+                            <RoleGuard allowedRoles={['administrator', 'organization']}>
+                              <FeatureGuard feature="inventory_management">
+                                <InventoryDashboard />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/inventory/details" element={
+                            <RoleGuard allowedRoles={['administrator', 'organization']}>
+                              <FeatureGuard feature="inventory_management">
+                                <InventoryStatusDetails />
                               </FeatureGuard>
                             </RoleGuard>
                           } />
