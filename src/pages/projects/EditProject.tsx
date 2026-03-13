@@ -1308,7 +1308,7 @@ export default function EditProject() {
                         htmlFor="logo-upload"
                         className="inline-flex items-center px-4 py-2 bg-white border border-neutral-300 rounded-lg text-sm font-semibold text-neutral-700 hover:bg-neutral-50 hover:border-primary transition-all cursor-pointer shadow-sm"
                       >
-                        <i className={`fas ${false ? 'fa-spinner fa-spin' : 'fa-upload'} mr-2 text-primary`}></i>
+                        <i className="fas fa-upload mr-2 text-primary"></i>
                         {logoPreview ? 'Change Logo' : 'Upload Logo'}
                         <input
                           id="logo-upload"

@@ -315,7 +315,8 @@ class InventoryDashboardService {
 
         if (error) throw error
 
-        return (data as Record<string, any>[] || []).map(plot => ({
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        return (data as any[] || []).map(plot => ({
             id: plot.id,
             plot_number: plot.plot_number,
             status: plot.status,
