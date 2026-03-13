@@ -145,6 +145,82 @@ export type Database = {
           },
         ]
       }
+      ai_call_logs: {
+        Row: {
+          agent_id: string
+          call_duration: number | null
+          call_end_time: string | null
+          call_start_time: string
+          call_status: string
+          conversation_transcript: Json | null
+          created_at: string | null
+          id: string
+          lead_id: string | null
+          organization_id: string
+          phone_number: string
+          session_id: string
+          smartflo_call_id: string | null
+          tokens_used: number | null
+          updated_at: string | null
+        }
+        Insert: {
+          agent_id: string
+          call_duration?: number | null
+          call_end_time?: string | null
+          call_start_time: string
+          call_status?: string
+          conversation_transcript?: Json | null
+          created_at?: string | null
+          id?: string
+          lead_id?: string | null
+          organization_id: string
+          phone_number: string
+          session_id: string
+          smartflo_call_id?: string | null
+          tokens_used?: number | null
+          updated_at?: string | null
+        }
+        Update: {
+          agent_id?: string
+          call_duration?: number | null
+          call_end_time?: string | null
+          call_start_time?: string
+          call_status?: string
+          conversation_transcript?: Json | null
+          created_at?: string | null
+          id?: string
+          lead_id?: string | null
+          organization_id?: string
+          phone_number?: string
+          session_id?: string
+          smartflo_call_id?: string | null
+          tokens_used?: number | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "ai_call_logs_agent_id_fkey"
+            columns: ["agent_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_call_logs_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "ai_call_logs_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       appraisal_feedbacks: {
         Row: {
           added_by: string
@@ -651,113 +727,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      chats: {
-        Row: {
-          buyer_id: string | null
-          created_at: string | null
-          id: string
-          property_id: string | null
-          seller_id: string | null
-          updated_at: string | null
-        }
-        Insert: {
-          buyer_id?: string | null
-          created_at?: string | null
-          id?: string
-          property_id?: string | null
-          seller_id?: string | null
-          updated_at?: string | null
-        }
-        Update: {
-          buyer_id?: string | null
-          created_at?: string | null
-          id?: string
-          property_id?: string | null
-          seller_id?: string | null
-          updated_at?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "chats_property_id_fkey"
-            columns: ["property_id"]
-            isOneToOne: false
-            referencedRelation: "properties"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
-      clients: {
-        Row: {
-          bank_account_number: string | null
-          bank_ifsc: string | null
-          budget: number | null
-          budget_range: string | null
-          business_documents: string | null
-          city: string | null
-          company_name: string | null
-          created_at: string | null
-          email: string
-          full_name: string
-          gst_number: string | null
-          id: string
-          is_approved: boolean | null
-          pan_number: string | null
-          password_hash: string
-          phone: string
-          preferred_city: string | null
-          profile_image: string | null
-          role: string
-          status: string | null
-          updated_at: string | null
-        }
-        Insert: {
-          bank_account_number?: string | null
-          bank_ifsc?: string | null
-          budget?: number | null
-          budget_range?: string | null
-          business_documents?: string | null
-          city?: string | null
-          company_name?: string | null
-          created_at?: string | null
-          email: string
-          full_name: string
-          gst_number?: string | null
-          id: string
-          is_approved?: boolean | null
-          pan_number?: string | null
-          password_hash: string
-          phone: string
-          preferred_city?: string | null
-          profile_image?: string | null
-          role: string
-          status?: string | null
-          updated_at?: string | null
-        }
-        Update: {
-          bank_account_number?: string | null
-          bank_ifsc?: string | null
-          budget?: number | null
-          budget_range?: string | null
-          business_documents?: string | null
-          city?: string | null
-          company_name?: string | null
-          created_at?: string | null
-          email?: string
-          full_name?: string
-          gst_number?: string | null
-          id?: string
-          is_approved?: boolean | null
-          pan_number?: string | null
-          password_hash?: string
-          phone?: string
-          preferred_city?: string | null
-          profile_image?: string | null
-          role?: string
-          status?: string | null
-          updated_at?: string | null
-        }
-        Relationships: []
       }
       employee_kpis: {
         Row: {
@@ -1868,6 +1837,7 @@ export type Database = {
           phone: string | null
           plot_id: string | null
           plot_ids: string[]
+          plot_size: string | null
           postal_code: string | null
           primary_plot_id: string | null
           priority: Database["public"]["Enums"]["crm_lead_priority"] | null
@@ -1937,6 +1907,7 @@ export type Database = {
           phone?: string | null
           plot_id?: string | null
           plot_ids?: string[]
+          plot_size?: string | null
           postal_code?: string | null
           primary_plot_id?: string | null
           priority?: Database["public"]["Enums"]["crm_lead_priority"] | null
@@ -2006,6 +1977,7 @@ export type Database = {
           phone?: string | null
           plot_id?: string | null
           plot_ids?: string[]
+          plot_size?: string | null
           postal_code?: string | null
           primary_plot_id?: string | null
           priority?: Database["public"]["Enums"]["crm_lead_priority"] | null
@@ -2222,41 +2194,6 @@ export type Database = {
           },
         ]
       }
-      messages: {
-        Row: {
-          chat_id: string | null
-          content: string
-          created_at: string | null
-          id: string
-          is_read: boolean | null
-          sender_id: string | null
-        }
-        Insert: {
-          chat_id?: string | null
-          content: string
-          created_at?: string | null
-          id?: string
-          is_read?: boolean | null
-          sender_id?: string | null
-        }
-        Update: {
-          chat_id?: string | null
-          content?: string
-          created_at?: string | null
-          id?: string
-          is_read?: boolean | null
-          sender_id?: string | null
-        }
-        Relationships: [
-          {
-            foreignKeyName: "messages_chat_id_fkey"
-            columns: ["chat_id"]
-            isOneToOne: false
-            referencedRelation: "chats"
-            referencedColumns: ["id"]
-          },
-        ]
-      }
       meta_forms: {
         Row: {
           assignment_rule: string | null
@@ -2328,6 +2265,7 @@ export type Database = {
           updated_at: string | null
           user_access_token: string | null
           whatsapp_access_token: string | null
+          whatsapp_config: Json | null
           whatsapp_phone_id: string | null
           whatsapp_waba_id: string | null
         }
@@ -2343,6 +2281,7 @@ export type Database = {
           updated_at?: string | null
           user_access_token?: string | null
           whatsapp_access_token?: string | null
+          whatsapp_config?: Json | null
           whatsapp_phone_id?: string | null
           whatsapp_waba_id?: string | null
         }
@@ -2358,6 +2297,7 @@ export type Database = {
           updated_at?: string | null
           user_access_token?: string | null
           whatsapp_access_token?: string | null
+          whatsapp_config?: Json | null
           whatsapp_phone_id?: string | null
           whatsapp_waba_id?: string | null
         }
@@ -2365,7 +2305,7 @@ export type Database = {
           {
             foreignKeyName: "meta_webhook_config_organization_id_fkey"
             columns: ["organization_id"]
-            isOneToOne: true
+            isOneToOne: false
             referencedRelation: "users"
             referencedColumns: ["id"]
           },
@@ -2636,6 +2576,21 @@ export type Database = {
           },
         ]
       }
+      otp_confirmation: {
+        Row: {
+          id: string
+          is_enabled: boolean | null
+        }
+        Insert: {
+          id?: string
+          is_enabled?: boolean | null
+        }
+        Update: {
+          id?: string
+          is_enabled?: boolean | null
+        }
+        Relationships: []
+      }
       payroll_config: {
         Row: {
           api_endpoint: string
@@ -2881,6 +2836,7 @@ export type Database = {
           description: string | null
           id: string
           is_hidden: boolean | null
+          logo_url: string | null
           name: string
           number_of_plots: number
           organization_id: string
@@ -2892,6 +2848,7 @@ export type Database = {
           description?: string | null
           id?: string
           is_hidden?: boolean | null
+          logo_url?: string | null
           name: string
           number_of_plots: number
           organization_id: string
@@ -2903,6 +2860,7 @@ export type Database = {
           description?: string | null
           id?: string
           is_hidden?: boolean | null
+          logo_url?: string | null
           name?: string
           number_of_plots?: number
           organization_id?: string
@@ -2917,93 +2875,6 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
-      }
-      properties: {
-        Row: {
-          admin_boost: number | null
-          amenities: string[] | null
-          bathrooms: number | null
-          bedrooms: number | null
-          contact_requests: number | null
-          created_at: string | null
-          description: string | null
-          featured_expiry: string | null
-          featured_priority: number | null
-          id: string
-          images: string[] | null
-          is_featured: boolean | null
-          latitude: number | null
-          listing_type: string
-          location: string
-          longitude: number | null
-          popularity_score: number | null
-          price: number
-          property_category: string
-          saves: number | null
-          size_sqft: number | null
-          status: string | null
-          title: string
-          updated_at: string | null
-          user_id: string | null
-          views: number | null
-        }
-        Insert: {
-          admin_boost?: number | null
-          amenities?: string[] | null
-          bathrooms?: number | null
-          bedrooms?: number | null
-          contact_requests?: number | null
-          created_at?: string | null
-          description?: string | null
-          featured_expiry?: string | null
-          featured_priority?: number | null
-          id?: string
-          images?: string[] | null
-          is_featured?: boolean | null
-          latitude?: number | null
-          listing_type: string
-          location: string
-          longitude?: number | null
-          popularity_score?: number | null
-          price: number
-          property_category: string
-          saves?: number | null
-          size_sqft?: number | null
-          status?: string | null
-          title: string
-          updated_at?: string | null
-          user_id?: string | null
-          views?: number | null
-        }
-        Update: {
-          admin_boost?: number | null
-          amenities?: string[] | null
-          bathrooms?: number | null
-          bedrooms?: number | null
-          contact_requests?: number | null
-          created_at?: string | null
-          description?: string | null
-          featured_expiry?: string | null
-          featured_priority?: number | null
-          id?: string
-          images?: string[] | null
-          is_featured?: boolean | null
-          latitude?: number | null
-          listing_type?: string
-          location?: string
-          longitude?: number | null
-          popularity_score?: number | null
-          price?: number
-          property_category?: string
-          saves?: number | null
-          size_sqft?: number | null
-          status?: string | null
-          title?: string
-          updated_at?: string | null
-          user_id?: string | null
-          views?: number | null
-        }
-        Relationships: []
       }
       quotation_items: {
         Row: {
@@ -3817,6 +3688,120 @@ export type Database = {
           },
         ]
       }
+      whatsapp_broadcast_queue: {
+        Row: {
+          created_at: string | null
+          created_by: string | null
+          error_log: string | null
+          failed_leads: number | null
+          group_id: string
+          id: string
+          organization_id: string
+          processed_leads: number | null
+          scheduled_at: string | null
+          status: Database["public"]["Enums"]["broadcast_status"] | null
+          template_name: string
+          template_params: Json | null
+          total_leads: number | null
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          created_by?: string | null
+          error_log?: string | null
+          failed_leads?: number | null
+          group_id: string
+          id?: string
+          organization_id: string
+          processed_leads?: number | null
+          scheduled_at?: string | null
+          status?: Database["public"]["Enums"]["broadcast_status"] | null
+          template_name: string
+          template_params?: Json | null
+          total_leads?: number | null
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          created_by?: string | null
+          error_log?: string | null
+          failed_leads?: number | null
+          group_id?: string
+          id?: string
+          organization_id?: string
+          processed_leads?: number | null
+          scheduled_at?: string | null
+          status?: Database["public"]["Enums"]["broadcast_status"] | null
+          template_name?: string
+          template_params?: Json | null
+          total_leads?: number | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_broadcast_queue_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_broadcast_queue_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_lead_groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_broadcast_queue_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_chats: {
+        Row: {
+          created_at: string | null
+          customer_phone: string
+          full_name: string | null
+          id: string
+          last_message_at: string | null
+          organization_id: string | null
+          unread_count: number | null
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          customer_phone: string
+          full_name?: string | null
+          id?: string
+          last_message_at?: string | null
+          organization_id?: string | null
+          unread_count?: number | null
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          customer_phone?: string
+          full_name?: string | null
+          id?: string
+          last_message_at?: string | null
+          organization_id?: string | null
+          unread_count?: number | null
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_chats_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       whatsapp_data: {
         Row: {
           approved_template_name: string | null
@@ -3857,6 +3842,170 @@ export type Database = {
         Relationships: [
           {
             foreignKeyName: "whatsapp_data_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_group_leads: {
+        Row: {
+          created_at: string | null
+          external_name: string | null
+          external_phone: string | null
+          group_id: string
+          lead_id: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          external_name?: string | null
+          external_phone?: string | null
+          group_id: string
+          lead_id?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          external_name?: string | null
+          external_phone?: string | null
+          group_id?: string
+          lead_id?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_group_leads_group_id_fkey"
+            columns: ["group_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_lead_groups"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_group_leads_lead_id_fkey"
+            columns: ["lead_id"]
+            isOneToOne: false
+            referencedRelation: "leads"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_lead_groups: {
+        Row: {
+          created_at: string | null
+          created_by: string
+          description: string | null
+          id: string
+          name: string
+          organization_id: string
+          updated_at: string | null
+        }
+        Insert: {
+          created_at?: string | null
+          created_by: string
+          description?: string | null
+          id?: string
+          name: string
+          organization_id: string
+          updated_at?: string | null
+        }
+        Update: {
+          created_at?: string | null
+          created_by?: string
+          description?: string | null
+          id?: string
+          name?: string
+          organization_id?: string
+          updated_at?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_lead_groups_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_lead_groups_organization_id_fkey"
+            columns: ["organization_id"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_messages: {
+        Row: {
+          body: string | null
+          chat_id: string | null
+          created_at: string | null
+          direction: string
+          id: string
+          message_type: string
+          meta_message_id: string | null
+          timestamp: string | null
+        }
+        Insert: {
+          body?: string | null
+          chat_id?: string | null
+          created_at?: string | null
+          direction: string
+          id?: string
+          message_type?: string
+          meta_message_id?: string | null
+          timestamp?: string | null
+        }
+        Update: {
+          body?: string | null
+          chat_id?: string | null
+          created_at?: string | null
+          direction?: string
+          id?: string
+          message_type?: string
+          meta_message_id?: string | null
+          timestamp?: string | null
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_messages_chat_id_fkey"
+            columns: ["chat_id"]
+            isOneToOne: false
+            referencedRelation: "whatsapp_chats"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      whatsapp_template_registry: {
+        Row: {
+          created_at: string | null
+          created_by: string | null
+          id: string
+          organization_id: string | null
+          template_name: string
+        }
+        Insert: {
+          created_at?: string | null
+          created_by?: string | null
+          id?: string
+          organization_id?: string | null
+          template_name: string
+        }
+        Update: {
+          created_at?: string | null
+          created_by?: string | null
+          id?: string
+          organization_id?: string | null
+          template_name?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "whatsapp_template_registry_created_by_fkey"
+            columns: ["created_by"]
+            isOneToOne: false
+            referencedRelation: "users"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "whatsapp_template_registry_organization_id_fkey"
             columns: ["organization_id"]
             isOneToOne: false
             referencedRelation: "users"
@@ -3966,6 +4115,12 @@ export type Database = {
       attendance_status: "present" | "absent" | "half_day" | "on_leave"
       biometric_sync_status: "success" | "failed" | "partial"
       biometric_sync_type: "attendance" | "users" | "full"
+      broadcast_status:
+        | "pending"
+        | "processing"
+        | "completed"
+        | "failed"
+        | "cancelled"
       crm_lead_priority: "Normal" | "High" | "Urgent"
       crm_notification_delivery_status:
         | "pending"
@@ -4177,6 +4332,13 @@ export const Constants = {
       attendance_status: ["present", "absent", "half_day", "on_leave"],
       biometric_sync_status: ["success", "failed", "partial"],
       biometric_sync_type: ["attendance", "users", "full"],
+      broadcast_status: [
+        "pending",
+        "processing",
+        "completed",
+        "failed",
+        "cancelled",
+      ],
       crm_lead_priority: ["Normal", "High", "Urgent"],
       crm_notification_delivery_status: [
         "pending",

@@ -40,6 +40,16 @@ export interface InventoryDashboardData {
     recentActions: RecentAction[]
 }
 
+export interface UnitDetail {
+    id: string
+    plot_number: string
+    status: string
+    project_id: string
+    project_name: string
+    block_name: string | null
+    last_action_date?: string
+}
+
 interface RecentAction {
     id: string
     title: string
@@ -260,6 +270,61 @@ class InventoryDashboardService {
             statusDistribution,
             recentActions: recentActions || []
         }
+    }
+
+    async getStatusUnits(statusLabel: string): Promise<UnitDetail[]> {
+        if (!this.user) throw new Error('User not authenticated')
+
+        const isAdministrator = this.user.role === 'administrator'
+        const organization_id = this.getOrganizationId()
+
+        // Mapping from metric keys to DB statuses
+        const statusMap: Record<string, string> = {
+            'availableUnits': 'available',
+            'holdUnits': 'hold',
+            'strongHoldUnits': 'strong_hold',
+            'bookedUnits': 'sold', // As per statusDistribution logic in this file
+            'soldUnits': 'registry', // As per statusDistribution logic in this file
+            'totalUnits': '' // Fetch all for total
+        }
+
+        const dbStatus = statusMap[statusLabel]
+
+        let query = supabase
+            .from('plots')
+            .select(`
+                id,
+                plot_number,
+                project_id,
+                status,
+                updated_at,
+                projects!inner (id, name, organization_id),
+                blocks (name)
+            `)
+            .order('plot_number', { ascending: true })
+
+        if (dbStatus) {
+            query = query.eq('status', dbStatus)
+        }
+
+        if (!isAdministrator) {
+            query = query.eq('projects.organization_id', organization_id)
+        }
+
+        const { data, error } = await query
+
+        if (error) throw error
+
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        return (data as any[] || []).map(plot => ({
+            id: plot.id,
+            plot_number: plot.plot_number,
+            status: plot.status,
+            project_id: plot.projects?.[0]?.id || plot.projects?.id,
+            project_name: plot.projects?.[0]?.name || plot.projects?.name,
+            block_name: plot.blocks?.[0]?.name || plot.blocks?.name,
+            last_action_date: plot.updated_at
+        }))
     }
 
     private getEmptyDashboardData(): InventoryDashboardData {

@@ -1031,8 +1031,12 @@ export default function ProjectDetail() {
                 >
                   <i className="fas fa-arrow-left text-xl"></i>
                 </button>
-                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-                  <i className="fas fa-warehouse text-white text-xl"></i>
+                <div className={`w-12 h-12 ${project.logo_url ? 'bg-white shadow-sm' : 'bg-primary'} rounded-xl flex items-center justify-center mr-4 shadow-lg overflow-hidden border border-neutral-100`}>
+                  {project.logo_url ? (
+                    <img src={project.logo_url} alt={project.name} className="w-full h-full object-contain" />
+                  ) : (
+                    <i className="fas fa-warehouse text-white text-xl"></i>
+                  )}
                 </div>
                 <div>
                   <h1 className="text-4xl font-bold text-neutral-800 mb-2 break-words line-clamp-1">{project.name}</h1>

@@ -20,7 +20,8 @@ export default function CreateProject() {
     name: '',
     description: '',
     address: '',
-    number_of_plots: 0
+    number_of_plots: 0,
+    logo_url: null
   })
   const [errors, setErrors] = useState<Partial<Record<keyof CreateProjectData, string>>>({})
   const [blocks, setBlocks] = useState<CreateBlockData[]>([])
@@ -37,6 +38,8 @@ export default function CreateProject() {
   const [submitting, setSubmitting] = useState(false)
   const [formSubmitted, setFormSubmitted] = useState(false)
   const [hasFormChanges, setHasFormChanges] = useState(false)
+  const [logoPreview, setLogoPreview] = useState<string | null>(null)
+  const [logoFile, setLogoFile] = useState<File | null>(null)
   const pendingNavigationRef = useRef<{ to: string; options?: unknown } | null>(null)
 
   // State for agent assignments
@@ -321,10 +324,32 @@ export default function CreateProject() {
     // For safety, if it's NOT one of the fields we just handled with specific logic, currently only 'number_of_plots' remains which is handled in JSX.
     // So we are safe. 
 
-    // Reset formSubmitted flag when user makes changes
     if (formSubmitted) {
       setFormSubmitted(false)
     }
+  }
+
+  const handleLogoChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0]
+    if (file) {
+      if (file.size > 2 * 1024 * 1024) { // 2MB limit
+        void Swal.fire('Error', 'Logo size must be less than 2MB', 'error')
+        return
+      }
+      setLogoFile(file)
+      const reader = new FileReader()
+      reader.onloadend = () => {
+        setLogoPreview(reader.result as string)
+      }
+      reader.readAsDataURL(file)
+      if (!hasFormChanges) setHasFormChanges(true)
+    }
+  }
+
+  const handleRemoveLogo = () => {
+    setLogoFile(null)
+    setLogoPreview(null)
+    if (!hasFormChanges) setHasFormChanges(true)
   }
 
   const validateForm = (): boolean => {
@@ -424,6 +449,11 @@ export default function CreateProject() {
         },
         profile
       )
+
+      // Upload logo if there's a file
+      if (logoFile && profile) {
+        await ProjectService.uploadProjectLogo(project.id, logoFile, profile)
+      }
 
       // Save agent assignments
       if (assignedAgentIds.length > 0) {
@@ -789,6 +819,51 @@ export default function CreateProject() {
 
             <div className="px-8 py-6">
               <div className="space-y-6">
+                {/* Logo Upload Section */}
+                <div>
+                  <label className="block text-sm font-medium text-neutral-700 mb-3">
+                    Project Logo
+                  </label>
+                  <div className="flex items-center gap-6">
+                    <div className="relative group">
+                      <div className={`w-24 h-24 rounded-2xl border-2 border-dashed flex items-center justify-center overflow-hidden transition-all duration-200 ${logoPreview ? 'border-primary/50 bg-primary/5' : 'border-neutral-300 bg-neutral-50 hover:border-primary/50'}`}>
+                        {logoPreview ? (
+                          <img src={logoPreview} alt="Project Logo" className="w-full h-full object-contain" />
+                        ) : (
+                          <i className="fas fa-image text-3xl text-neutral-400 group-hover:text-primary/50"></i>
+                        )}
+                      </div>
+                      {logoPreview && (
+                        <button
+                          type="button"
+                          onClick={handleRemoveLogo}
+                          className="absolute -top-2 -right-2 w-7 h-7 bg-error text-white rounded-full flex items-center justify-center shadow-lg hover:bg-error-dark transition-colors cursor-pointer"
+                          title="Remove Logo"
+                        >
+                          <i className="fas fa-times text-xs"></i>
+                        </button>
+                      )}
+                    </div>
+                    <div className="flex flex-col gap-2">
+                      <label 
+                        className="inline-flex items-center px-4 py-2 bg-white border border-neutral-300 rounded-lg text-sm font-semibold text-neutral-700 hover:bg-neutral-50 hover:border-primary transition-all cursor-pointer shadow-sm"
+                      >
+                        <i className="fas fa-upload mr-2 text-primary"></i>
+                        {logoPreview ? 'Change Logo' : 'Upload Logo'}
+                        <input
+                          type="file"
+                          className="hidden"
+                          accept="image/*"
+                          onChange={handleLogoChange}
+                        />
+                      </label>
+                      <p className="text-xs text-neutral-500">
+                        PNG, JPG up to 2MB. Recommendation: 200x200px
+                      </p>
+                    </div>
+                  </div>
+                </div>
+
                 {/* Project Name */}
                 <div>
                   <label htmlFor="name" className="block text-sm font-medium text-neutral-700 mb-1">
