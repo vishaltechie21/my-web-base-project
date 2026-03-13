@@ -26,6 +26,8 @@ import { supabase } from '../config/database.js';
 // ---------------------------------------------------------------------------
 
 const SIP_USERNAME = process.env.SIP_USERNAME || '';
+const CALLERDESK_AI_API_KEY = process.env.CALLERDESK_AI_API_KEY || '';
+const CALLERDESK_AI_DESKPHONE = process.env.CALLERDESK_AI_DESKPHONE || '';
 
 const EXOTEL_RATE = 8000;  // G.711 μ-law from Asterisk
 const OPENAI_RATE = 24000; // OpenAI Realtime PCM16
@@ -103,14 +105,32 @@ export const aiCallingService = {
       }
 
       // Get CallerDesk config for this org
-      const config = await CallerDeskService.getOrganizationConfig(organization.id);
-      if (!config || !config.api_key) {
-        return { success: false, callSid: '', message: 'CallerDesk not configured for this organization', error: 'CONFIG_NOT_FOUND' };
+      // For AI calling we prefer env-based config, but fall back to DB config.
+      let apiKey = CALLERDESK_AI_API_KEY;
+      let deskphone = CALLERDESK_AI_DESKPHONE;
+
+      if (!apiKey || !deskphone) {
+        const config = await CallerDeskService.getOrganizationConfig(organization.id);
+        if (!config || !config.api_key) {
+          return {
+            success: false,
+            callSid: '',
+            message: 'CallerDesk not configured for this organization',
+            error: 'CONFIG_NOT_FOUND',
+          };
+        }
+
+        apiKey = config.api_key;
+        deskphone = config.phone_number || '';
       }
 
-      const deskphone = config.phone_number || '';
       if (!deskphone) {
-        return { success: false, callSid: '', message: 'CallerDesk virtual number (deskphone) not configured', error: 'NO_DESKPHONE' };
+        return {
+          success: false,
+          callSid: '',
+          message: 'CallerDesk virtual number (deskphone) not configured',
+          error: 'NO_DESKPHONE',
+        };
       }
 
       const sipExt = SIP_USERNAME;
@@ -137,9 +157,13 @@ export const aiCallingService = {
         ? deskphone.substring(2)
         : deskphone;
 
-      const callUrl = `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(config.api_key)}&calling_party_a=${encodeURIComponent(sipExt)}&calling_party_b=${encodeURIComponent(targetNumber)}&deskphone=${encodeURIComponent(normalizedDeskphone)}&call_from_did=1`;
+      const callUrl = `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(apiKey)}&calling_party_a=${encodeURIComponent(sipExt)}&calling_party_b=${encodeURIComponent(targetNumber)}&deskphone=${encodeURIComponent(normalizedDeskphone)}&call_from_did=1`;
 
-      console.log(`[AI Call] Initiating CallerDesk call: SIP ext=${sipExt}, target=${targetNumber}, deskphone=${normalizedDeskphone}`);
+      console.log(
+        `[AI Call] Initiating CallerDesk call: SIP ext=${sipExt}, target=${targetNumber}, deskphone=${normalizedDeskphone}, source=${
+          CALLERDESK_AI_API_KEY && CALLERDESK_AI_DESKPHONE ? 'env' : 'supabase'
+        }`,
+      );
 
       const response = await axios.get(callUrl);
       const data = response.data;
