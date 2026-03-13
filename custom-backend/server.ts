@@ -665,7 +665,7 @@ server.listen(SERVER_CONFIG.PORT, () => {
   const PRODUCTION_URL = process.env.PRODUCTION_URL || 'https://crm.maxpinetechnology.com';
   const INTEGRATION_KEY = process.env.CALLERDESK_INTEGRATION_KEY || '249785e1feb2e24ce12d58d46cb63a608dda';
 
-  console.log(`🚀 RushClick CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
+  console.log(`🚀 Maxpine CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
   console.log(`� Server Version: ${new Date().toISOString()} (CallerDesk Content-Type Fix Applied)`);
   console.log(`�📊 Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
   console.log(`🔌 Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
