@@ -3,14 +3,13 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { useAuth } from '../../components/layout/auth-context';
-import { formatCallTime } from '../../utils/timeFormat';
 import { buildPhoneVariants } from '../../utils/phoneUtils';
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../utils/pagination';
 import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt';
 import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
-import { formatDate } from '../../utils/dateFormat';
+import { formatDate, formatCallTime } from '../../utils/timeFormat';
 import {
   countActiveZohoFilters,
   getSafeSessionItem,

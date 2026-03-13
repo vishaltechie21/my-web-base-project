@@ -15,6 +15,8 @@ import {
 } from '../types/callerdesk.js';
 import { CrmUserProfile } from '../types/user.js';
 
+const CALLERDESK_IST_OFFSET = '+05:30';
+
 export class CallerDeskService {
   /** Socket.IO instance for real-time events */
   private static io: { emit: (event: string, ...args: unknown[]) => void } | null = null;
@@ -1107,7 +1109,8 @@ export class CallerDeskService {
       let matchedExistingCall = existingCall;
       // If no match by smartflo_call_id, try to find a matching 'initiated' call within a time window
       if (!matchedExistingCall && callType === 'outbound') {
-        const baseTime = startTimeVal ? new Date(String(startTimeVal)) : new Date();
+        const normalizedStartTime = this.normalizeTimestamp(startTimeVal);
+        const baseTime = normalizedStartTime ? new Date(normalizedStartTime) : new Date();
         const windowStart = new Date(baseTime.getTime() - 5 * 60 * 1000).toISOString(); // 5 minutes ago
         const agentNumClean = clean(dialWhomNum || agentPhoneToMatch);
         const customerNumClean = clean(customerPhone);
@@ -1144,14 +1147,7 @@ export class CallerDeskService {
 
       // Parse timestamps safely
       const parseTimestamp = (timestamp: string | null | undefined): string | null => {
-        if (!timestamp) return null;
-        try {
-          const date = new Date(timestamp);
-          if (isNaN(date.getTime())) return null;
-          return date.toISOString();
-        } catch {
-          return null;
-        }
+        return this.normalizeTimestamp(timestamp);
       };
 
       // Try to find agent by phone number if agent_id is not provided
@@ -1639,6 +1635,67 @@ export class CallerDeskService {
       return null;
     } catch (error) {
       console.error('💥 [CallerDeskService] Error in runInboundAssignmentRule:', error);
+      return null;
+    }
+  }
+
+  /**
+   * Normalize CallerDesk timestamp to ISO string with IST offset
+   */
+  public static normalizeTimestamp(timestamp: string | null | undefined): string | null {
+    if (!timestamp) return null;
+
+    const trimmed = String(timestamp).trim();
+    if (!trimmed) return null;
+
+    // Standardize format: Space -> T
+    const base = trimmed.replace(/[ n]/, 'T');
+    
+    // Check for explicit timezone
+    const hasZ = /[zZ]$/.test(trimmed);
+    const hasOffset = /[+-]\d{2}(:?\d{2})?$/.test(trimmed);
+    const hasTimezone = hasZ || hasOffset;
+    const isZeroOffset = hasZ || /[+-]00(:?00)?$/.test(trimmed);
+
+    // If it has a non-zero offset, trust it completely
+    if (hasTimezone && !isZeroOffset) {
+      try {
+        const d = new Date(base);
+        return isNaN(d.getTime()) ? null : d.toISOString();
+      } catch { return null; }
+    }
+
+    // Heuristic: If we treat the numbers as UTC, does it make sense?
+    // CallerDesk often sends local time without offset.
+    // However, if the "UTC" version is in the future, it's definitely mislabeled local.
+    try {
+      // Clean base (remove trailing Z/00 if any for fresh calculation)
+      const cleanBase = base.replace(/[zZ]$/, '').replace(/([+-]00(:?00)?)$/, '');
+      
+      const asUtc = new Date(cleanBase + 'Z');
+      const now = new Date();
+      
+      // If treated as UTC it's more than 1 minute in the future, 
+      // it is ALMOST CERTAINLY local IST mislabeled as UTC.
+      const diffMinutes = (asUtc.getTime() - now.getTime()) / 60000;
+      
+      if (diffMinutes > 1) {
+        // Force IST
+        const d = new Date(`${cleanBase}${CALLERDESK_IST_OFFSET}`);
+        return isNaN(d.getTime()) ? null : d.toISOString();
+      }
+
+      // If it's in the past as UTC, we have a dilemma. 
+      // But usually, if it has Z or +00, and it's in the past, we should TRUST it as UTC.
+      // If it has NO timezone and it's in the past, it's still usually IST.
+      if (!hasTimezone) {
+        const d = new Date(`${cleanBase}${CALLERDESK_IST_OFFSET}`);
+        return isNaN(d.getTime()) ? null : d.toISOString();
+      }
+
+      // It had a zero offset and it's in the past. Trust it as UTC.
+      return asUtc.toISOString();
+    } catch {
       return null;
     }
   }

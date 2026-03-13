@@ -3,7 +3,6 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { useAuth } from '../../components/layout/auth-context';
-import { formatCallTime } from '../../utils/timeFormat';
 import { useDebounce } from '../../hooks/useDebounce';
 import { buildPhoneVariants } from '../../utils/phoneUtils';
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../utils/pagination';
@@ -11,6 +10,7 @@ import Swal from 'sweetalert2';
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar';
 import type { ZohoFilterData, FieldFilter } from '../../components/filters/FilterSlidebar';
 
+import { formatCallTime } from '../../utils/timeFormat';
 import {
     countActiveZohoFilters,
     getSafeSessionItem,
@@ -1027,7 +1027,7 @@ export default function CallerDeskPage() {
                                             </thead>
                                             <tbody className="bg-white divide-y divide-neutral-200">
                                                 {callLogs.map((call) => {
-                                                    const callTime = formatCallTime(call.created_at || '');
+                                                    const callTime = formatCallTime(call.call_start_time || call.created_at || '');
                                                     return (
                                                         <tr
                                                             key={call.id}

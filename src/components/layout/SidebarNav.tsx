@@ -658,6 +658,8 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
                 <NavItem to="/google-ads/campaigns" icon={<i className="fas fa-bullhorn" aria-hidden></i>} label="Campaigns" onClick={() => { setIntegrationsOpen(false); setGoogleAdsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
                 <NavItem to="/google-ads/ad-groups" icon={<i className="fas fa-layer-group" aria-hidden></i>} label="Ad Groups" onClick={() => { setIntegrationsOpen(false); setGoogleAdsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
                 <NavItem to="/google-ads/keywords" icon={<i className="fas fa-key" aria-hidden></i>} label="Keywords" onClick={() => { setIntegrationsOpen(false); setGoogleAdsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+                <NavItem to="/google-ads/ads" icon={<i className="fas fa-ad" aria-hidden></i>} label="Ads" onClick={() => { setIntegrationsOpen(false); setGoogleAdsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+                <NavItem to="/google-ads/conversions" icon={<i className="fas fa-trophy" aria-hidden></i>} label="Conversions" onClick={() => { setIntegrationsOpen(false); setGoogleAdsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
               </div>
             </div>
           )}
@@ -944,6 +946,19 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         )
       }
 
+      {/* ERP Analytics - Always at the bottom */}
+      {/* {hasFeature('analytics') && (profile?.role === 'administrator' || profile?.role === 'organization') && (
+        <div className={`mt-auto pt-4 border-t border-neutral-200 ${collapsed ? 'flex flex-col items-center' : ''}`}>
+          <NavItem 
+            to={getRoleBasedRoute('/organization-analytics', profile?.role)} 
+            icon={<i className="fas fa-chart-line" aria-hidden></i>} 
+            label="ERP Analytics" 
+            onClick={onNavigate} 
+            collapsed={collapsed} 
+            {...guardProps} 
+          />
+        </div>
+      )} */}
     </div >
   );
 }
