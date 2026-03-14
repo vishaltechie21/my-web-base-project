@@ -130,4 +130,22 @@ export class AdminAnalyticsController {
       });
     }
   }
+
+  static async getMetricDetails(req: Request, res: Response): Promise<void> {
+    const { type } = req.params;
+    if (!type) {
+      res.status(400).json({ success: false, error: 'Metric type is required' });
+      return;
+    }
+    try {
+      const data = await AdminAnalyticsService.getMetricDetails(type);
+      res.json({ success: true, data });
+    } catch (error) {
+      console.error('❌ Error in AdminAnalyticsController.getMetricDetails:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to fetch metric details'
+      });
+    }
+  }
 }

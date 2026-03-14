@@ -130,6 +130,7 @@ import FeedbackDetail from './pages/feedback/FeedbackDetail'
 import PlanManagement from './pages/subscriptions/PlanManagement'
 import ClientSubscriptions from './pages/subscriptions/ClientSubscriptions'
 import PropertyAnalyticsDetail from './pages/organizations/PropertyAnalyticsDetail'
+import AnalyticsMetricDetail from './pages/organizations/AnalyticsMetricDetail'
 import { useProfile } from './hooks/useProfile'
 import { RoleBasedRedirect } from './components/layout/RoleBasedRedirect'
 
@@ -1331,6 +1332,13 @@ export default function App() {
                             <RoleGuard allowedRoles={['organization']}>
                               <FeatureGuard feature="analytics">
                                 <PropertyAnalyticsDetail />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/organization/analytics/metric/:type" element={
+                            <RoleGuard allowedRoles={['organization']}>
+                              <FeatureGuard feature="analytics">
+                                <AnalyticsMetricDetail />
                               </FeatureGuard>
                             </RoleGuard>
                           } />

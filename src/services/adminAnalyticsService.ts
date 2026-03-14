@@ -102,4 +102,8 @@ export class AdminAnalyticsService {
       throw new Error(error.error || 'Failed to delete property');
     }
   }
+
+  static async getMetricDetails(type: string): Promise<any[]> {
+    return this.fetchFromBackend<any[]>(`/api/admin/analytics/metrics/${type}`);
+  }
 }

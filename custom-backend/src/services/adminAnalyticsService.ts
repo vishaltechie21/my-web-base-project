@@ -61,11 +61,11 @@ export class AdminAnalyticsService {
       if (usersError) throw usersError;
 
       // 2. Total Sellers (clients table with roles that can post properties)
-      // Including brokers, independent agents, channel partners
+      // For ERP, 'owner' is the seller role.
       const { count: totalSellers, error: sellersError } = await supabase
         .from('clients')
         .select('*', { count: 'exact', head: true })
-        .in('role', ['agent', 'independent_agent', 'channel_partner']);
+        .in('role', ['owner', 'agent', 'independent_agent', 'channel_partner']);
 
       if (sellersError) throw sellersError;
 
@@ -299,6 +299,73 @@ export class AdminAnalyticsService {
       return true;
     } catch (error) {
       console.error('Error in AdminAnalyticsService.deleteProperty:', error);
+      throw error;
+    }
+  }
+
+  static async getMetricDetails(metricType: string): Promise<any[]> {
+    try {
+      console.log(`📊 Fetching details for metric: ${metricType}`);
+      switch (metricType) {
+        case 'users':
+          const { data: users } = await supabase
+            .from('clients')
+            .select('*')
+            .order('created_at', { ascending: false });
+          return users || [];
+
+        case 'sellers':
+          const { data: sellers } = await supabase
+            .from('clients')
+            .select('*')
+            .in('role', ['owner', 'agent', 'independent_agent', 'channel_partner'])
+            .order('created_at', { ascending: false });
+          return sellers || [];
+
+        case 'properties':
+          const { data: props } = await supabase
+            .from('properties')
+            .select('*')
+            .order('created_at', { ascending: false });
+          return props || [];
+
+        case 'active':
+          const { data: activeProps } = await supabase
+            .from('properties')
+            .select('*')
+            .or('status.is.null,status.eq.available,status.eq.active')
+            .order('created_at', { ascending: false });
+          return activeProps || [];
+
+        case 'views':
+          const { data: viewedProps } = await supabase
+            .from('properties')
+            .select('*')
+            .gt('views', 0)
+            .order('views', { ascending: false });
+          return viewedProps || [];
+
+        case 'saves':
+          const { data: savedProps } = await supabase
+            .from('properties')
+            .select('*')
+            .gt('saves', 0)
+            .order('saves', { ascending: false });
+          return savedProps || [];
+
+        case 'contacts':
+          const { data: contactProps } = await supabase
+            .from('properties')
+            .select('*')
+            .gt('contact_requests', 0)
+            .order('contact_requests', { ascending: false });
+          return contactProps || [];
+
+        default:
+          return [];
+      }
+    } catch (error) {
+      console.error('Error in AdminAnalyticsService.getMetricDetails:', error);
       throw error;
     }
   }

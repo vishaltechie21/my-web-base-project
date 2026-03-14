@@ -100,42 +100,49 @@ export default function OrganizationAnalytics() {
           value={overview?.totalUsers || 0} 
           icon="fas fa-users" 
           color="bg-primary"
+          metricType="users"
         />
         <MetricCard 
           title="Total Sellers" 
           value={overview?.totalSellers || 0} 
           icon="fas fa-user-tie" 
           color="bg-success"
+          metricType="sellers"
         />
         <MetricCard 
           title="Total Properties" 
           value={overview?.totalProperties || 0} 
           icon="fas fa-building" 
           color="bg-warning"
+          metricType="properties"
         />
         <MetricCard 
           title="Active Listings" 
           value={overview?.totalActiveListings || 0} 
           icon="fas fa-check-circle" 
           color="bg-info"
+          metricType="active"
         />
         <MetricCard 
           title="Total Views" 
           value={overview?.totalViews || 0} 
           icon="fas fa-eye" 
           color="bg-primary"
+          metricType="views"
         />
         <MetricCard 
           title="Total Saves" 
           value={overview?.totalSaves || 0} 
           icon="fas fa-heart" 
           color="bg-error"
+          metricType="saves"
         />
         <MetricCard 
           title="Contact Requests" 
           value={overview?.totalContactRequests || 0} 
           icon="fas fa-envelope-open-text" 
           color="bg-success"
+          metricType="contacts"
         />
       </div>
 
@@ -258,9 +265,26 @@ export default function OrganizationAnalytics() {
   )
 }
 
-function MetricCard({ title, value, icon, color }: { title: string, value: number, icon: string, color: string }) {
+function MetricCard({ 
+  title, 
+  value, 
+  icon, 
+  color,
+  metricType 
+}: { 
+  title: string, 
+  value: number, 
+  icon: string, 
+  color: string,
+  metricType: string
+}) {
+  const navigate = useNavigate()
+  
   return (
-    <div className="bg-background-secondary p-6 rounded-lg shadow-lg border flex items-center hover:scale-[1.02] transition-transform duration-200 cursor-default group">
+    <div 
+      onClick={() => navigate(`/organization/analytics/metric/${metricType}`)}
+      className="bg-background-secondary p-6 rounded-lg shadow-lg border flex items-center hover:scale-[1.02] transition-transform duration-200 cursor-pointer group"
+    >
       <div className={`w-14 h-14 ${color} rounded-xl flex items-center justify-center mr-4 shadow-lg group-hover:rotate-6 transition-transform`}>
         <i className={`${icon} text-white text-xl`} />
       </div>

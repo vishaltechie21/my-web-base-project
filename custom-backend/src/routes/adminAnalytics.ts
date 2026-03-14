@@ -33,5 +33,6 @@ router.get('/properties/:id', AdminAnalyticsController.getPropertyById);
 router.get('/amenities', AdminAnalyticsController.getPopularAmenities);
 router.patch('/properties/:id/deactivate', AdminAnalyticsController.deactivateProperty);
 router.delete('/properties/:id', AdminAnalyticsController.deleteProperty);
+router.get('/metrics/:type', AdminAnalyticsController.getMetricDetails);
 
 export default router;
