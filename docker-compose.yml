@@ -1,6 +1,4 @@
-# Docker Compose for Deployment (dev and production servers)
-# Usage: docker-compose up -d --build
-# Env: put backend/env vars in .env (same filename on both; content differs per server)
+version: "3.9"
 
 services:
   web:
@@ -8,7 +6,6 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
-        # Pass Vite envs at build time (from .env when you run docker compose)
         VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
         VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY}
         VITE_APP_URL: ${VITE_APP_URL}
@@ -29,9 +26,9 @@ services:
         VITE_FIREBASE_MESSAGING_SENDER_ID: ${VITE_FIREBASE_MESSAGING_SENDER_ID}
         VITE_FIREBASE_APP_ID: ${VITE_FIREBASE_APP_ID}
     image: maxpine-crm:latest
-    container_name: maxpine-crm-web
+    container_name: maxpine-crm-web-dev
     ports:
-      - "8080:80"
+      - "8081:80"
     restart: unless-stopped
     depends_on:
       - webhook
@@ -44,19 +41,15 @@ services:
       dockerfile: Dockerfile
       target: builder
     image: maxpine-crm-backend:latest
-    container_name: maxpine-crm-backend
-    # Backend runs internally on port 3001, exposed only to web container via Docker network
+    container_name: maxpine-crm-backend-dev
     expose:
       - "3001"
     restart: unless-stopped
     env_file:
       - .env
     environment:
-      # Docker-specific overrides (not in .env)
-      NODE_ENV: production
+      NODE_ENV: development
       PORT: 3001
-      # Map VITE_ prefixed env vars to backend expected names (if not already set)
-      # Backend checks both VITE_ and non-VITE_ versions, so mapping ensures compatibility
       CORS_ORIGIN: ${CORS_ORIGIN:-${VITE_APP_URL}}
       SMTP_HOST: ${SMTP_HOST:-${VITE_SMTP_HOST}}
       SMTP_PORT: ${SMTP_PORT:-${VITE_SMTP_PORT}}
@@ -70,10 +63,9 @@ services:
       FIREBASE_PROJECT_ID: ${FIREBASE_PROJECT_ID:-${VITE_FIREBASE_PROJECT_ID}}
       FIREBASE_PRIVATE_KEY: ${FIREBASE_PRIVATE_KEY:-${VITE_FIREBASE_PRIVATE_KEY}}
       FIREBASE_CLIENT_EMAIL: ${FIREBASE_CLIENT_EMAIL:-${VITE_FIREBASE_CLIENT_EMAIL}}
+    command: ["node", "custom-backend/dist/server.js"]
     networks:
       - maxpine-network
-    command: ["node", "custom-backend/dist/server.js"]
-
 networks:
   maxpine-network:
     driver: bridge
