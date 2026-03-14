@@ -143,11 +143,14 @@ export const aiCallingService = {
         };
       }
 
-      const sipExt = SIP_USERNAME;
-      if (!sipExt) {
+      const sipExtRaw = SIP_USERNAME;
+      if (!sipExtRaw) {
         console.error('[AI Call] NO_SIP_EXT: SIP_USERNAME not set');
         return { success: false, callSid: '', message: 'SIP extension not configured (SIP_USERNAME)', error: 'NO_SIP_EXT' };
       }
+      // SIP username has a leading 0 (e.g. 08368682258), but CallerDesk REST API
+      // expects the 10-digit mobile number without the 0 prefix.
+      const sipExt = sipExtRaw.replace(/^0+/, '');
 
       // Store call context with a temporary ref before we get the actual SIP Call-ID
       const callRef = `ai-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
@@ -162,18 +165,97 @@ export const aiCallingService = {
       };
       callContexts.set(callRef, context);
 
-      // Call CallerDesk click_to_call_v2 with SIP extension as agent
       const baseUrl = CallerDeskService.getBaseUrl();
       const normalizedDeskphone = deskphone.length > 10 && deskphone.startsWith('91')
         ? deskphone.substring(2)
         : deskphone;
 
-      const callUrl = `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(apiKey)}&calling_party_a=${encodeURIComponent(sipExt)}&calling_party_b=${encodeURIComponent(targetNumber)}&deskphone=${encodeURIComponent(normalizedDeskphone)}&call_from_did=1`;
+      // Step 1: Discover CallerDesk members via group list API
+      let agentNum = sipExt;
+      let memberId = '';
+
+      try {
+        const groupsUrl = `${baseUrl}/getgrouplist_v2?authcode=${encodeURIComponent(apiKey)}`;
+        const groupsResp = await axios.get(groupsUrl);
+        const groupsData = groupsResp.data;
+        const groups: Array<{ group_id?: string; group_name?: string }> =
+          (groupsData?.type === 'success' && Array.isArray(groupsData.data)) ? groupsData.data : [];
+        console.log(`[AI Call] CallerDesk groups (${groups.length}):`, JSON.stringify(groups.map(g => ({ id: g.group_id, name: g.group_name }))));
+
+        // Iterate groups to find all members
+        type MemberInfo = { member_id: string; member_name: string; agent_phone: string };
+        const allMembers: MemberInfo[] = [];
+
+        for (const group of groups) {
+          if (!group.group_id) continue;
+          try {
+            const detailUrl = `${baseUrl}/getgroupbyid_v2?authcode=${encodeURIComponent(apiKey)}&group_id=${encodeURIComponent(group.group_id)}`;
+            const detailResp = await axios.get(detailUrl);
+            const detailData = detailResp.data;
+            const members: Array<{ member_id?: string; member_name?: string; agent_phone?: string }> =
+              (detailData?.type === 'success' && Array.isArray(detailData.data?.members)) ? detailData.data.members : [];
+            for (const m of members) {
+              allMembers.push({
+                member_id: m.member_id ?? '',
+                member_name: m.member_name ?? '',
+                agent_phone: m.agent_phone ?? '',
+              });
+            }
+          } catch { /* skip group */ }
+        }
+
+        console.log(`[AI Call] All CallerDesk members (${allMembers.length}):`, JSON.stringify(allMembers));
+
+        // Try to match by phone number
+        const normalizedSip = sipExt.replace(/^0+/, '');
+        const match = allMembers.find(m => {
+          const mp = (m.agent_phone ?? '').replace(/\D/g, '').replace(/^91/, '').replace(/^0+/, '');
+          return mp === normalizedSip;
+        });
+
+        if (match) {
+          agentNum = match.agent_phone.replace(/\D/g, '');
+          memberId = match.member_id;
+          console.log(`[AI Call] Matched member: id=${memberId}, phone=${agentNum}, name=${match.member_name}`);
+        } else if (allMembers.length > 0) {
+          const fb = allMembers[0]!;
+          agentNum = fb.agent_phone.replace(/\D/g, '');
+          memberId = fb.member_id;
+          console.warn(`[AI Call] SIP ext not found in members. Using first member: id=${memberId}, phone=${agentNum}, name=${fb.member_name}`);
+        } else {
+          console.warn('[AI Call] No members found in any CallerDesk group. Proceeding with SIP ext as-is.');
+        }
+      } catch (err: unknown) {
+        const msg = err instanceof Error ? err.message : String(err);
+        console.warn('[AI Call] Failed to fetch CallerDesk groups/members:', msg);
+      }
+
+      // Step 2: Set agent to "Login" status before click_to_call
+      const statusUrl = `${baseUrl}/update-working-status-v2?authcode=${encodeURIComponent(apiKey)}&member_name=AI-Bot&member_num=${encodeURIComponent(agentNum)}&direction=IVR&working_status=${encodeURIComponent('Login')}`;
+      console.log(`[AI Call] Step 2 - Setting agent status to Login for ${agentNum}`);
+
+      try {
+        const statusResp = await axios.get(statusUrl);
+        const statusData = statusResp.data;
+        console.log('[AI Call] Agent status response:', JSON.stringify(statusData));
+        if (statusData?.type !== 'success') {
+          console.warn('[AI Call] Agent status update not success, continuing anyway:', statusData?.message);
+        }
+      } catch (statusErr: unknown) {
+        const msg = statusErr instanceof Error ? statusErr.message : String(statusErr);
+        console.warn('[AI Call] Agent status update failed, continuing anyway:', msg);
+      }
+
+      // Step 3: Call CallerDesk click_to_call (prefer v4 with member_id, fallback to v2)
+      let callUrl: string;
+      if (memberId) {
+        callUrl = `${baseUrl}/click_to_call_v4?authcode=${encodeURIComponent(apiKey)}&calling_party_b=${encodeURIComponent(targetNumber)}&deskphone=${encodeURIComponent(normalizedDeskphone)}&call_from_did=1&member_id=${encodeURIComponent(memberId)}`;
+      } else {
+        callUrl = `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(apiKey)}&calling_party_a=${encodeURIComponent(agentNum)}&calling_party_b=${encodeURIComponent(targetNumber)}&deskphone=${encodeURIComponent(normalizedDeskphone)}&call_from_did=1`;
+      }
 
       console.log(
-        `[AI Call] Initiating CallerDesk call: SIP ext=${sipExt}, target=${targetNumber}, deskphone=${normalizedDeskphone}, source=${
-          CALLERDESK_AI_API_KEY && CALLERDESK_AI_DESKPHONE ? 'env' : 'supabase'
-        }`,
+        `[AI Call] Step 3 - Initiating call: agent=${agentNum}, memberId=${memberId || 'N/A'}, target=${targetNumber}, deskphone=${normalizedDeskphone}, api=${memberId ? 'v4' : 'v2'}`,
       );
 
       const response = await axios.get(callUrl);
