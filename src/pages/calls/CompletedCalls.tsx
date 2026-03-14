@@ -5,6 +5,7 @@ import { useProfile } from '../../hooks/useProfile';
 import { useAuth } from '../../components/layout/auth-context';
 import { formatCallTime } from '../../utils/timeFormat';
 import { useDebounce } from '../../hooks/useDebounce';
+import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt';
 import { buildPhoneVariants } from '../../utils/phoneUtils';
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../../utils/pagination';
 import Swal from 'sweetalert2';
@@ -41,6 +42,10 @@ interface CallLog {
   created_at: string;
   users?: {
     name: string;
+    phone?: string;
+  } | null;
+  leads?: {
+    phone: string;
   } | null;
 }
 
@@ -64,6 +69,8 @@ export default function CompletedCalls() {
   const [searchParams, setSearchParams] = useSearchParams();
   const [callLogs, setCallLogs] = useState<CallLog[]>([]);
   const [loading, setLoading] = useState(true);
+  const [tableLoading, setTableLoading] = useState(false);
+  const initialLoadDone = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
 
@@ -236,7 +243,12 @@ export default function CompletedCalls() {
 
   const loadCompletedCalls = useCallback(async () => {
     try {
-      setLoading(true);
+      // Only show full-page loader on initial load, not on filter/tab changes
+      if (!initialLoadDone.current) {
+        setLoading(true);
+      } else {
+        setTableLoading(true);
+      }
       setError(null);
 
       // Build base query with filters - filter for completed/answered status
@@ -244,7 +256,7 @@ export default function CompletedCalls() {
 
       let query = supabase
         .from('call_logs')
-        .select('*', { count: 'exact' })
+        .select('*, users!call_logs_agent_id_fkey(name, phone), leads!left(phone)', { count: 'exact' })
         .eq('organization_id', organizationId)
         .in('call_status', ['completed', 'answered']);
 
@@ -359,6 +371,8 @@ export default function CompletedCalls() {
       setError('Failed to load completed calls');
     } finally {
       setLoading(false);
+      setTableLoading(false);
+      initialLoadDone.current = true;
     }
   }, [user, filters, callLimit, currentPage, zohoFilters, activePlatformTab]);
 
@@ -514,6 +528,18 @@ export default function CompletedCalls() {
 
   // Count active Zoho filters
   const activeZohoFiltersCount = zohoFilters ? countActiveZohoFilters(zohoFilters) : 0;
+  const hasActiveFilters =
+    Boolean(filters.searchTerm && filters.searchTerm.trim()) ||
+    filters.callType !== 'all' ||
+    Boolean(filters.agentId) ||
+    Boolean(filters.leadId) ||
+    activeZohoFiltersCount > 0;
+
+  useFilterClearGuard({
+    active: hasActiveFilters,
+    onClear: handleClearAllFilters,
+    beforeUnload: false
+  });
 
   // Get detailed active filter information for display
   type FilterKind = 'search' | 'call_type' | 'agent' | 'lead' | 'zoho'
@@ -812,7 +838,7 @@ export default function CompletedCalls() {
                         Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
                       </span>
                       <span className="text-primary font-medium text-sm">
-                        Showing {totalCallsCount} completed calls
+                        Showing {totalCallsCount} completed calls (30 Days)
                       </span>
                     </div>
                   </div>
@@ -901,7 +927,7 @@ export default function CompletedCalls() {
                     {platformStats.all}
                   </span>
                 </button>
-                <button
+                {/* <button
                   onClick={() => setActivePlatformTab('tata_tele')}
                   className={`${activePlatformTab === 'tata_tele'
                     ? 'border-primary text-primary'
@@ -913,7 +939,7 @@ export default function CompletedCalls() {
                   <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'tata_tele' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
                     {platformStats.tata_tele}
                   </span>
-                </button>
+                </button> */}
                 <button
                   onClick={() => setActivePlatformTab('callerdesk')}
                   className={`${activePlatformTab === 'callerdesk'
@@ -940,7 +966,8 @@ export default function CompletedCalls() {
                 </div>
                 <div>
                   <p className="text-sm font-medium text-neutral-600">
-                    {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'tata_tele' ? 'Tata Tele' : 'CallerDesk'} Completed Calls (All Time)
+                    {/* {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'tata_tele' ? 'Tata Tele' : 'CallerDesk'} Completed Calls (All Time) */}
+                    {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'callerdesk' ? 'CallerDesk' : 'Platform'} Completed Calls (All Time)
                   </p>
                   <p className="text-2xl font-bold text-neutral-900">
                     {activePlatformTab === 'all' ? platformStats.all : activePlatformTab === 'tata_tele' ? platformStats.tata_tele : platformStats.callerdesk}
@@ -952,12 +979,20 @@ export default function CompletedCalls() {
 
           <div className="grid grid-cols-1 gap-8">
             {/* Calls List */}
-            <div>
+            <div className="relative">
+              {tableLoading && (
+                <div className="absolute inset-0 bg-white/60 z-10 flex items-center justify-center rounded-lg">
+                  <div className="flex items-center gap-2 text-primary font-medium">
+                    <i className="fas fa-spinner fa-spin"></i>
+                    Loading calls...
+                  </div>
+                </div>
+              )}
               <div className="bg-background-secondary rounded-lg shadow-lg border">
                 <div className="px-6 py-4 border-b border-neutral-200">
                   <div className="flex justify-between items-center">
                     <div>
-                      <h2 className="text-lg font-semibold text-neutral-900">Completed Calls</h2>
+                      <h2 className="text-lg font-semibold text-neutral-900">Completed Calls (30 Days)</h2>
                       <p className="text-sm text-neutral-500 mt-1">
                         View {startIndex}-{endIndex} of total {totalCallsCount} calls
                       </p>
@@ -1033,7 +1068,7 @@ export default function CompletedCalls() {
                       </thead>
                       <tbody className="bg-white divide-y divide-neutral-200">
                         {callLogs.map((call) => {
-                          const callTime = formatCallTime(call.created_at || '');
+                          const callTime = formatCallTime(call.call_start_time || call.created_at || '');
                           return (
                             <tr
                               key={call.id}
@@ -1053,10 +1088,14 @@ export default function CompletedCalls() {
                                   <i className="fas fa-phone text-primary-500 mr-4 text-base"></i>
                                   <div>
                                     <div className="text-sm font-bold text-neutral-900 leading-tight">
-                                      {call.caller_number}
+                                      {call.call_type === 'outbound'
+                                        ? (call.users?.phone || call.tata_agent_name || 'Agent')
+                                        : (call.leads?.phone || call.caller_number)}
                                     </div>
                                     <div className="text-xs text-neutral-400 mt-0.5 font-medium">
-                                      — {call.called_number}
+                                      — {call.call_type === 'outbound'
+                                        ? (call.leads?.phone || call.caller_number)
+                                        : (call.users?.phone || call.tata_agent_name || 'Agent')}
                                     </div>
                                   </div>
                                 </div>

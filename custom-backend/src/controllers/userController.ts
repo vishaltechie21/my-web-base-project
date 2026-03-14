@@ -39,6 +39,7 @@ interface CreateAgentRequest {
   organizationId: string;
   profileImage?: string;
   callerdesk_member_id?: string;
+  can_call?: boolean;
 }
 
 const MAX_PROFILE_IMAGE_BYTES = 250 * 1024;
@@ -48,8 +49,20 @@ const getApproxImageSizeFromDataUrl = (dataUrl: string | null | undefined): numb
     return null;
   }
 
+  // If it's a URL (starts with http), it's already uploaded, so size is negligible for DB
+  if (dataUrl.startsWith('http')) {
+    return 0;
+  }
+
   const commaIndex = dataUrl.indexOf(',');
-  const base64Part = commaIndex === -1 ? dataUrl : dataUrl.slice(commaIndex + 1);
+  if (commaIndex === -1) {
+    // If no comma and not a URL, it might be a raw base64 string or something else
+    // But usually base64 for images has a prefix.
+    // We'll return the length for safety or 0 if we assume it's a URL.
+    return dataUrl.length > 500 ? dataUrl.length : 0; 
+  }
+
+  const base64Part = dataUrl.slice(commaIndex + 1);
   const normalized = base64Part.replace(/[\r\n]/g, '').replace(/=+$/, '');
 
   if (!normalized) {
@@ -588,7 +601,8 @@ export class UserController {
         managerId,
         organizationId,
         profileImage,
-        callerdesk_member_id
+        callerdesk_member_id,
+        can_call
       }: CreateAgentRequest = req.body;
 
       // Validate required fields
@@ -630,7 +644,7 @@ export class UserController {
         .from('users')
         .select('id, name, role, organization_id')
         .eq('id', managerId)
-        .eq('role', 'manager')
+        .in('role', ['manager', 'channel_partner'])
         .single();
 
       if (managerError || !manager) {
@@ -650,10 +664,11 @@ export class UserController {
         return;
       }
 
-      // Verify creator has permission (manager, organization, or administrator)
+      // Verify creator has permission (manager, organization, administrator, or channel partner)
       if (creatorRole !== 'administrator' &&
         creatorRole !== 'organization' &&
-        creatorRole !== 'manager') {
+        creatorRole !== 'manager' &&
+        creatorRole !== 'channel_partner') {
         res.status(403).json({
           success: false,
           error: 'Unauthorized to create agents'
@@ -661,7 +676,7 @@ export class UserController {
         return;
       }
 
-      if (creatorRole === 'manager' && creatorId !== managerId) {
+      if ((creatorRole === 'manager' || creatorRole === 'channel_partner') && creatorId !== managerId) {
         res.status(403).json({
           success: false,
           error: 'Managers can only create agents under themselves'
@@ -730,6 +745,7 @@ export class UserController {
           status: 'active',
           profile_image: profileImage || null,
           callerdesk_member_id: callerdesk_member_id || null,
+          is_available_for_calls: can_call === true,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString()
         })
@@ -760,6 +776,47 @@ export class UserController {
 
     } catch (error) {
       console.error('Error in createAgent:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Internal server error'
+      });
+    }
+  }
+
+  static async listAgents(req: Request, res: Response): Promise<void> {
+    try {
+      const creatorId = (req as { userId?: string }).userId || null;
+      const creatorRole = (req as { userRole?: string }).userRole || null;
+
+      if (!creatorId || creatorRole !== 'channel_partner') {
+        res.status(403).json({
+          success: false,
+          error: 'Unauthorized to view agents'
+        });
+        return;
+      }
+
+      const { data: agents, error } = await supabase
+        .from('users')
+        .select('id, name, email, phone, status, profile_image, created_at')
+        .eq('parent_id', creatorId)
+        .eq('role', 'agent')
+        .order('created_at', { ascending: false });
+
+      if (error) {
+        res.status(500).json({
+          success: false,
+          error: error.message || 'Failed to fetch agents'
+        });
+        return;
+      }
+
+      res.status(200).json({
+        success: true,
+        agents: agents || []
+      });
+    } catch (error) {
+      console.error('Error in listAgents:', error);
       res.status(500).json({
         success: false,
         error: error instanceof Error ? error.message : 'Internal server error'

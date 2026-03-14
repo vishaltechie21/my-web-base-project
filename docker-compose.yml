@@ -30,15 +30,10 @@ services:
     image: maxpine-crm:latest
     container_name: maxpine-crm-web
     ports:
-      - "80:80"
-      - "443:443"
+      - "8080:80"
     restart: unless-stopped
     depends_on:
       - webhook
-    volumes:
-      # Mount SSL certificates directory
-      - /root/ssl-certs/fullchain.pem:/etc/nginx/ssl/fullchain.pem:ro
-      - /root/ssl-certs/privkey.pem:/etc/nginx/ssl/privkey.pem:ro
     networks:
       - maxpine-network
 
@@ -82,4 +77,3 @@ services:
 networks:
   maxpine-network:
     driver: bridge
-

@@ -29,6 +29,12 @@ const ASSIGNMENT_METHOD_META: Record<
     icon: 'fa-chart-line',
     implemented: false
   },
+  location_based: {
+    label: 'Location-Based',
+    badgeClass: 'bg-primary-light text-primary',
+    icon: 'fa-map-marker-alt',
+    implemented: true
+  },
   custom: {
     label: 'Custom Algorithm',
     badgeClass: 'bg-neutral-100 text-neutral-700',
@@ -138,7 +144,8 @@ export default function LeadManagement() {
     const algorithmNames: { [key: string]: string } = {
       'round_robin': 'Round Robin',
       'load_based': 'Load-Based',
-      'performance_based': 'Performance-Based'
+      'performance_based': 'Performance-Based',
+      'location_based': 'Location-Based'
     };
     const algorithmName = algorithmNames[rule.assignment_method] || rule.assignment_method;
     if (algorithmName.toLowerCase().includes(searchLower)) return true;

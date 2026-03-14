@@ -110,11 +110,31 @@ export interface AgentAvailability {
   current_call_id: string | null;
 }
 
+export interface CallerDeskGroup {
+  group_id: string;
+  group_name: string;
+  desk_phone: string;
+  is_active: string;
+  strategy: string;
+}
+
+export interface CallerDeskMember {
+  member_id: string;
+  member_name: string;
+  member_num: string;
+  working_status: string;
+}
+
+export interface CallerDeskGroupDetails extends CallerDeskGroup {
+  members: CallerDeskMember[];
+}
+
 export interface CallRoutingRequest {
   organizationToken: string;
   incomingNumber: string;
   callerNumber: string;
 }
+
 
 export interface CallRoutingResponse {
   success: boolean;

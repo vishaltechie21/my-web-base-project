@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { supabase } from '../../../supabase/lib/supabase'
 import { hashPassword, verifyPassword } from '../../utils/hash'
@@ -7,6 +7,7 @@ import Avatar from '../../components/Avatar'
 import PasswordInput from '../../components/PasswordInput'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
 import Loader from '../../components/Loader'
+import { UploadService } from '../../services/uploadService'
 
 export default function HrmsProfileSettings() {
   const { data: profile, loading: profileLoading } = useProfile()
@@ -24,6 +25,7 @@ export default function HrmsProfileSettings() {
     profileImage: string | null
   } | null>(null)
   const [hasUnsavedChanges, setHasUnsavedChanges] = useState(false)
+  const pendingFileRef = useRef<File | null>(null)
   
   // Profile form state
   const [formData, setFormData] = useState({
@@ -87,21 +89,24 @@ export default function HrmsProfileSettings() {
     }
 
     // Validate file type - only JPG and PNG allowed
-    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png']
+    const allowedTypes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp']
     const fileType = file.type.toLowerCase()
     if (!allowedTypes.includes(fileType)) {
-      setProfileImageError('Only JPG and PNG formats are allowed.')
+      setProfileImageError('Only JPG, PNG and WEBP formats are allowed.')
       return
     }
 
+    // Validate file size
     if (file.size > MAX_PROFILE_IMAGE_BYTES) {
-      setProfileImageError('Profile image must be under 250KB.')
+      setProfileImageError(`Image is too large. Max size is ${MAX_PROFILE_IMAGE_BYTES / 1024}KB.`)
       return
     }
 
     try {
       const dataUrl = await readFileAsDataUrl(file)
       setProfileImage(dataUrl)
+      // Store the actual file for later upload on save
+      pendingFileRef.current = file
       window.dispatchEvent(new CustomEvent('profile-image-preview', { detail: { image: dataUrl } }))
     } catch (error) {
       console.error('Error reading profile image:', error)
@@ -166,12 +171,19 @@ export default function HrmsProfileSettings() {
 
     setSaving(true)
     try {
+      // 1. Upload to Cloudinary if image is new
+      let finalImageUrl = profileImage
+      if (pendingFileRef.current) {
+        finalImageUrl = await UploadService.uploadFile(pendingFileRef.current, 'profile_images')
+        pendingFileRef.current = null
+      }
+
       const { error } = await supabase
         .from('users')
         .update({
           name: formData.name,
           email: formData.email,
-          profile_image: profileImage,
+          profile_image: finalImageUrl,
           updated_at: new Date().toISOString()
         })
         .eq('id', profile.id)
@@ -186,17 +198,17 @@ export default function HrmsProfileSettings() {
         const parsed = JSON.parse(savedSession)
         parsed.name = formData.name
         parsed.email = formData.email
-        parsed.profile_image = profileImage
+        parsed.profile_image = finalImageUrl
         localStorage.setItem('user_session', JSON.stringify(parsed))
       }
 
-      window.dispatchEvent(new CustomEvent('profile-image-preview', { detail: { image: profileImage } }))
+      window.dispatchEvent(new CustomEvent('profile-image-preview', { detail: { image: finalImageUrl } }))
       window.dispatchEvent(new Event('sessionUpdated'))
 
       setInitialProfileData({
         name: formData.name,
         email: formData.email,
-        profileImage
+        profileImage: finalImageUrl
       })
       setHasUnsavedChanges(false)
 

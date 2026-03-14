@@ -14,6 +14,7 @@ import type { ZohoFilterData, FieldFilter } from './filters/FilterSlidebar';
 import { buildPhoneVariants } from '../utils/phoneUtils';
 import Loader from './Loader';
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../utils/pagination';
+import { useFilterClearGuard } from '../hooks/useUnsavedChangesPrompt';
 import {
   countActiveZohoFilters,
   getSafeSessionItem,
@@ -72,6 +73,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const [availableAgents, setAvailableAgents] = useState<TataTeleAgent[]>([]);
   const [allAgents, setAllAgents] = useState<{ id: string; name: string }[]>([]);
   const [loading, setLoading] = useState(true);
+  const [tableLoading, setTableLoading] = useState(false);
+  const initialLoadDone = useRef(false);
 
   const [error, setError] = useState<string | null>(null);
   const [selectedCall, setSelectedCall] = useState<TataTeleCallLog | null>(null);
@@ -151,8 +154,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const [filters, setFilters] = useState<CallFilters>(() => {
     const defaultFilters: CallFilters = {
       dateRange: {
-        start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        end: new Date().toISOString().split('T')[0]
+        start: '',
+        end: ''
       },
       callType: 'all',
       callStatus: 'all',
@@ -200,7 +203,11 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const [currentPage, setCurrentPage] = useState(1);
   const [totalCallsCount, setTotalCallsCount] = useState(0);
   const [showAvailableAgents, setShowAvailableAgents] = useState(false);
-  const [activePlatformTab, setActivePlatformTab] = useState<'all' | 'tata_tele' | 'callerdesk'>('all');
+  const [activePlatformTab, setActivePlatformTab] = useState<'all' | 'tata_tele' | 'callerdesk'>(() => {
+    const platformParam = searchParams.get('platform');
+    if (platformParam === 'tata_tele' || platformParam === 'callerdesk') return platformParam;
+    return 'all';
+  });
 
   // Zoho-style filter state
   const [showZohoFilters, setShowZohoFilters] = useState(false);
@@ -235,7 +242,15 @@ export default function CallManagement({ organizationToken }: CallManagementProp
     }
   }, [zohoFilters]);
 
-
+  // Sync activePlatformTab when URL platform param changes (e.g. sidebar navigation)
+  useEffect(() => {
+    const platformParam = searchParams.get('platform');
+    if (platformParam === 'tata_tele' || platformParam === 'callerdesk') {
+      setActivePlatformTab(platformParam);
+    } else if (!platformParam) {
+      setActivePlatformTab('all');
+    }
+  }, [searchParams]);
 
 
 
@@ -398,13 +413,15 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             const isYes = filter.value === 'Yes';
             const isInclude = filter.operator !== 'exclude';
 
-            // Has Recording = Yes (Include) OR No (Exclude) => Duration > 0
+            // Has Recording = Yes (Include) OR No (Exclude) => recording_url is not null
             if ((isYes && isInclude) || (!isYes && !isInclude)) {
-              query = query.gt('call_duration', 0);
+              query = query
+                .not('recording_url', 'is', null)
+                .neq('recording_url', '');
             }
-            // Has Recording = No (Include) OR Yes (Exclude) => Duration <= 0 (or null) - currently just checking 0
+            // Has Recording = No (Include) OR Yes (Exclude) => recording_url is null
             else {
-              query = query.eq('call_duration', 0);
+              query = query.or('recording_url.is.null,recording_url.eq.""');
             }
           }
 
@@ -644,13 +661,15 @@ export default function CallManagement({ organizationToken }: CallManagementProp
               const isYes = filter.value === 'Yes';
               const isInclude = filter.operator !== 'exclude';
 
-              // Has Recording = Yes (Include) OR No (Exclude) => Duration > 0
+              // Has Recording = Yes (Include) OR No (Exclude) => recording_url is not null
               if ((isYes && isInclude) || (!isYes && !isInclude)) {
-                query = query.gt('call_duration', 0);
+                query = query
+                  .not('recording_url', 'is', null)
+                  .neq('recording_url', '');
               }
-              // Has Recording = No (Include) OR Yes (Exclude) => Duration <= 0 (or null) - currently just checking 0
+              // Has Recording = No (Include) OR Yes (Exclude) => recording_url is null
               else {
-                query = query.eq('call_duration', 0);
+                query = query.or('recording_url.is.null,recording_url.eq.""');
               }
             }
 
@@ -791,7 +810,12 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       console.log('📊 Call limit:', callLimit);
       console.log('📱 Platform Tab:', activePlatformTab);
 
-      setLoading(true);
+      // Only show full-page loader on initial load, not on filter changes
+      if (!initialLoadDone.current) {
+        setLoading(true);
+      } else {
+        setTableLoading(true);
+      }
       setError(null);
 
       // Load paginated call data and statistics separately
@@ -805,6 +829,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
       setError('Failed to load call data');
     } finally {
       setLoading(false);
+      setTableLoading(false);
+      initialLoadDone.current = true;
     }
   }, [filters, callLimit, orgToken, loadCallDataFromDatabase, loadStatisticsData, activePlatformTab]);
 
@@ -858,8 +884,8 @@ export default function CallManagement({ organizationToken }: CallManagementProp
   const resetFilters = () => {
     setFilters({
       dateRange: {
-        start: new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0],
-        end: new Date().toISOString().split('T')[0]
+        start: '',
+        end: ''
       },
       callType: 'all',
       callStatus: 'all',
@@ -961,6 +987,13 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
   // Count active Zoho filters
   const activeZohoFiltersCount = zohoFilters ? countActiveZohoFilters(zohoFilters) : 0;
+  const hasActiveFilters =
+    Boolean(filters.searchTerm && filters.searchTerm.trim()) ||
+    filters.callType !== 'all' ||
+    filters.callStatus !== 'all' ||
+    Boolean(filters.agentId) ||
+    Boolean(filters.leadId) ||
+    activeZohoFiltersCount > 0;
 
   // Get detailed active filter information for display
   type FilterKind = 'search' | 'call_type' | 'call_status' | 'agent' | 'lead' | 'zoho'
@@ -1106,6 +1139,12 @@ export default function CallManagement({ organizationToken }: CallManagementProp
 
     return filterDetails;
   }, [filters.searchTerm, filters.callType, filters.callStatus, filters.agentId, filters.leadId, availableAgents, zohoFilters, allAgents]);
+
+  useFilterClearGuard({
+    active: hasActiveFilters,
+    onClear: handleClearAllFilters,
+    beforeUnload: false
+  });
 
   // Get active filter names for backward compatibility
   const activeFilterNames = useMemo(() => {
@@ -1395,7 +1434,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                     {stats.allTimeTotalCalls}
                   </span>
                 </button>
-                <button
+                {/* <button
                   onClick={() => setActivePlatformTab('tata_tele')}
                   className={`${activePlatformTab === 'tata_tele'
                     ? 'border-primary text-primary'
@@ -1407,7 +1446,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                   <span className={`ml-2 py-0.5 px-1.5 rounded text-xs font-semibold ${activePlatformTab === 'tata_tele' ? 'text-primary' : 'text-neutral-400'}`}>
                     {stats.tataTeleCalls}
                   </span>
-                </button>
+                </button> */}
                 <button
                   onClick={() => setActivePlatformTab('callerdesk')}
                   className={`${activePlatformTab === 'callerdesk'
@@ -1457,29 +1496,6 @@ export default function CallManagement({ organizationToken }: CallManagementProp
             </div>
 
             <div
-              className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'completed-calls'
-                ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-                : 'hover:shadow-xl hover:border-primary-200'
-                }`}
-              onClick={() => {
-                setActiveCard('completed-calls');
-                setShowAvailableAgents(false);
-                // Filter list to show completed calls
-                handleFilterChange('callStatus', 'completed');
-              }}
-            >
-              <div className="flex items-center">
-                <div className="w-12 h-12 bg-success/10 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-check-circle text-xl text-success"></i>
-                </div>
-                <div>
-                  <p className="text-sm font-medium text-neutral-600">Completed Calls</p>
-                  <p className="text-2xl font-bold text-neutral-900">{stats.completedCalls}</p>
-                </div>
-              </div>
-            </div>
-
-            <div
               className={`flex-shrink-0 w-[calc(25%-18px)] bg-background-secondary p-6 rounded-lg shadow-lg border cursor-pointer transition-all duration-200 snap-start ${activeCard === 'other-calls'
                 ? 'border-primary ring-2 ring-primary-200 shadow-xl'
                 : 'hover:shadow-xl hover:border-primary-200'
@@ -1510,13 +1526,12 @@ export default function CallManagement({ organizationToken }: CallManagementProp
               onClick={() => {
                 setActiveCard('missed-calls');
                 setShowAvailableAgents(false);
-                // Filter list to show missed calls
                 handleFilterChange('callStatus', 'missed');
               }}
             >
               <div className="flex items-center">
                 <div className="w-12 h-12 bg-error/10 rounded-xl flex items-center justify-center mr-4">
-                  <i className="fas fa-phone-slash text-xl text-error"></i>
+                  <i className="fas fa-times-circle text-xl text-error"></i>
                 </div>
                 <div>
                   <p className="text-sm font-medium text-neutral-600">Missed Calls</p>
@@ -1708,12 +1723,20 @@ export default function CallManagement({ organizationToken }: CallManagementProp
           {!showAvailableAgents && (
             <div className="grid grid-cols-1 gap-8">
               {/* Recent Calls Table */}
-              <div>
+              <div className="relative">
+                {tableLoading && (
+                  <div className="absolute inset-0 bg-white/60 z-10 flex items-center justify-center rounded-lg">
+                    <div className="flex items-center gap-2 text-primary font-medium">
+                      <i className="fas fa-spinner fa-spin"></i>
+                      Loading calls...
+                    </div>
+                  </div>
+                )}
                 <div className="bg-background-secondary rounded-lg shadow-lg border">
                   <div className="px-6 py-4 border-b border-neutral-200">
                     <div className="flex justify-between items-center">
                       <div>
-                        <h2 className="text-lg font-semibold text-neutral-900">Recent Calls</h2>
+                        <h2 className="text-lg font-semibold text-neutral-900">Recent Calls (30 Days)</h2>
                         <p className="text-sm text-neutral-500 mt-1">
                           View {startIndex}-{endIndex} of total {totalCallsCount} calls
                         </p>
@@ -1787,7 +1810,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                           </tr>
                         ) : (
                           callLogs.map((call) => {
-                            const callTime = formatCallTime(call.created_at);
+                            const callTime = formatCallTime(call.call_start_time || call.created_at);
                             return (
                               <tr
                                 key={call.id}

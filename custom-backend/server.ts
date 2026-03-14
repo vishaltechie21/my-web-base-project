@@ -52,6 +52,10 @@ import { TataTeleService } from './src/services/tataTeleService.js';
 import housingRoutes from './src/routes/housing.js';
 import otpRoutes from './src/routes/otp.js';
 import feedbackRoutes from './src/routes/feedback.js';
+import uploadRoutes from './src/routes/upload.js';
+import propertiesRoutes from './src/routes/properties.js';
+import adminAnalyticsRoutes from './src/routes/adminAnalytics.js';
+
 
 
 const app = express();
@@ -73,6 +77,12 @@ const io = new SocketIOServer(server, {
 // Middleware
 
 app.use(cors());
+
+// Global logger to track incoming requests
+app.use((req, res, next) => {
+    console.log(`[Server] Incoming ${req.method} request to: ${req.url}`);
+    next();
+});
 
 // JSON body parser - MUST be before routes
 app.use(express.json({
@@ -298,9 +308,13 @@ app.use('/api/hrms/dashboard', hrmsDashboardRoutes);
 app.use('/api/performance', performanceRoutes);
 app.use('/api/onboarding', onboardingRoutes);
 app.use('/api/offboarding', offboardingRoutes);
+app.use('/api/admin/analytics', adminAnalyticsRoutes);
 app.use('/api/housing', housingRoutes);
 app.use('/api/otp', otpRoutes);
 app.use('/api/feedback', feedbackRoutes);
+app.use('/api/upload', uploadRoutes);
+app.use('/api/properties', propertiesRoutes);
+
 // Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts
 app.use('/api/ai-calling', aiCallingRoutes);
 const aiCallingBaseUrl = process.env.BASE_URL || process.env.AI_CALLING_BASE_URL || process.env.VITE_APP_URL || '(not set)';
@@ -907,4 +921,5 @@ process.on('unhandledRejection', (reason) => {
   console.error('Unhandled Rejection:', reason);
 
 });
+
 

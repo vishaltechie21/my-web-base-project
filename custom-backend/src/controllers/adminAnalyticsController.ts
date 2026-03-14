@@ -1,0 +1,68 @@
+import type { Request, Response } from 'express';
+import { AdminAnalyticsService } from '../services/adminAnalyticsService.js';
+
+export class AdminAnalyticsController {
+  static async getOverview(req: Request, res: Response): Promise<void> {
+    console.log('📊 Fetching analytics overview...');
+    try {
+      const data = await AdminAnalyticsService.getOverview();
+      console.log('✅ Overview data fetched successfully');
+      res.json({ success: true, data });
+    } catch (error) {
+      console.error('❌ Error in AdminAnalyticsController.getOverview:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to fetch analytics overview',
+        details: error
+      });
+    }
+  }
+
+  static async getCitiesActivity(req: Request, res: Response): Promise<void> {
+    console.log('📊 Fetching cities activity...');
+    try {
+      const data = await AdminAnalyticsService.getCitiesActivity();
+      console.log('✅ Cities activity fetched successfully');
+      res.json({ success: true, data });
+    } catch (error) {
+      console.error('❌ Error in AdminAnalyticsController.getCitiesActivity:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to fetch cities activity',
+        details: error
+      });
+    }
+  }
+
+  static async getTopProperties(req: Request, res: Response): Promise<void> {
+    console.log('📊 Fetching top properties...');
+    try {
+      const data = await AdminAnalyticsService.getTopProperties();
+      console.log('✅ Top properties fetched successfully');
+      res.json({ success: true, data });
+    } catch (error) {
+      console.error('❌ Error in AdminAnalyticsController.getTopProperties:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to fetch top properties',
+        details: error
+      });
+    }
+  }
+
+  static async getPopularAmenities(req: Request, res: Response): Promise<void> {
+    console.log('📊 Fetching popular amenities...');
+    try {
+      const data = await AdminAnalyticsService.getPopularAmenities();
+      console.log('✅ Popular amenities fetched successfully');
+      res.json({ success: true, data });
+    } catch (error) {
+      console.error('❌ Error in AdminAnalyticsController.getPopularAmenities:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to fetch popular amenities',
+        details: error
+      });
+    }
+  }
+}

@@ -1345,7 +1345,7 @@ function getMetricsCards({
           <StatCard
             title="Total Agents"
             value={(managerTeamMembers?.length || agentCount || 0).toLocaleString()}
-            icon="/total-agents.svg"
+            icon="fas fa-users"
             onClick={() => {
               setActiveCard?.('agents')
               navigate('/organization/team')

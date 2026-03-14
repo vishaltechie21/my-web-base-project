@@ -444,7 +444,7 @@ export default function OrganizationDetails() {
 
   // Create Agent - Using Backend API (secure password hashing on backend)
   // Create Agent - Using Backend API (secure password hashing on backend)
-  const handleCreateAgent = async (agentData: { name: string; email: string; password: string; phone?: string; callerdesk_member_id?: string | null }) => {
+  const handleCreateAgent = async (agentData: { name: string; email: string; password: string; phone?: string; callerdesk_member_id?: string | null; callerdesk_extension?: string | null }) => {
     if (!selectedManagerForAgent || !organization) return
 
     try {
@@ -470,7 +470,8 @@ export default function OrganizationDetails() {
         phone: agentData.phone || '',
         managerId: selectedManagerForAgent.id,
         organizationId: organization?.id,
-        callerdesk_member_id: agentData.callerdesk_member_id
+        callerdesk_member_id: agentData.callerdesk_member_id,
+        callerdesk_extension: agentData.callerdesk_extension
       })
 
 
@@ -1013,7 +1014,7 @@ export default function OrganizationDetails() {
     setShowEditAgentModal(true)
   }
 
-  const handleUpdateAgent = async (agentData: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean, preferences?: Record<string, unknown>, callerdesk_member_id?: string | null }) => {
+  const handleUpdateAgent = async (agentData: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean, preferences?: Record<string, unknown>, callerdesk_member_id?: string | null, callerdesk_extension?: string | null }) => {
     if (!selectedAgentForEdit) return
 
     try {
@@ -1025,11 +1026,13 @@ export default function OrganizationDetails() {
         is_available_for_calls?: boolean
         preferences?: Record<string, unknown>
         callerdesk_member_id?: string | null
+        callerdesk_extension?: string | null
       }> = {
         name: agentData.name,
         email: agentData.email,
         status: agentData.status,
-        callerdesk_member_id: agentData.callerdesk_member_id
+        callerdesk_member_id: agentData.callerdesk_member_id,
+        callerdesk_extension: agentData.callerdesk_extension
       };
 
       // Add phone number if provided
@@ -1690,7 +1693,7 @@ function EditAgentModal({
 }: {
   agent: CrmUserProfile
   onClose: () => void
-  onUpdate: (data: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean; preferences?: Record<string, unknown>; callerdesk_member_id?: string | null }) => void
+  onUpdate: (data: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean; preferences?: Record<string, unknown>; callerdesk_member_id?: string | null; callerdesk_extension?: string | null }) => void
 }) {
   const [formData, setFormData] = useState({
     name: agent.name,
@@ -1699,7 +1702,8 @@ function EditAgentModal({
     phone: agent.phone || '',
     is_available_for_calls: agent.is_available_for_calls || false,
     is_available_for_callerdesk: Boolean((agent.preferences as Record<string, unknown> | null)?.is_available_for_callerdesk) || false,
-    callerdesk_member_id: agent.callerdesk_member_id || ''
+    callerdesk_member_id: agent.callerdesk_member_id || '',
+    callerdesk_extension: (agent as CrmUserProfile).callerdesk_extension || ''
   })
   const [loading, setLoading] = useState(false)
   const [agentNameError, setAgentNameError] = useState<string | null>(null)
@@ -1844,17 +1848,31 @@ function EditAgentModal({
             </p>
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-neutral-600 mb-1">
-              Member ID (CallerDesk)
-            </label>
-            <input
-              type="text"
-              value={formData.callerdesk_member_id}
-              onChange={(e) => handleInputChange("callerdesk_member_id", e.target.value)}
-              placeholder="Enter CallerDesk Member ID"
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
-            />
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">
+                Member ID (CallerDesk)
+              </label>
+              <input
+                type="text"
+                value={formData.callerdesk_member_id}
+                onChange={(e) => handleInputChange("callerdesk_member_id", e.target.value)}
+                placeholder="e.g. 12345"
+                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">
+                Extension (CallerDesk)
+              </label>
+              <input
+                type="text"
+                value={formData.callerdesk_extension}
+                onChange={(e) => handleInputChange("callerdesk_extension", e.target.value)}
+                placeholder="e.g. *101"
+                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+              />
+            </div>
           </div>
 
           <div>

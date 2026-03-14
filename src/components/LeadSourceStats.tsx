@@ -80,7 +80,8 @@ export default function LeadSourceStats({
         console.log('📊 Raw stats before categorization:', response.stats)
         console.log('📊 Categorized stats:', categorizedStats)
 
-        setStats(categorizedStats)
+        const filteredCategorizedStats = categorizedStats.filter(s => s.source.toLowerCase() !== 'tata tele')
+        setStats(filteredCategorizedStats)
       } catch (err) {
         setError('Failed to fetch lead source statistics')
         console.error('Error fetching lead source stats:', err)

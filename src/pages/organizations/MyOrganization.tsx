@@ -9,7 +9,7 @@ import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '.
 import { UserService } from '../../services/userService'
 import { hasPermission } from '../../utils/permissions'
 import { usePermissions } from '../../components/layout/permissions-context'
-import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
+import { useFilterClearGuard, useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import PasswordInput from '../../components/PasswordInput'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, validateEmailFormat, sanitizeEmailInput, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'
 import OrganizationPasswordReset from '../../components/organizations/OrganizationPasswordReset'
@@ -104,6 +104,7 @@ export default function MyOrganization() {
   const [showZohoFilters, setShowZohoFilters] = useState(false)
   const [activeZohoFiltersCount, setActiveZohoFiltersCount] = useState(0)
   const [zohoFilters, setZohoFilters] = useState<ZohoFilterData>({ fieldFilters: [] })
+  const hasActiveFilters = Boolean(searchTerm.trim()) || activeZohoFiltersCount > 0
 
   const handleApplyZohoFilters = (filters: ZohoFilterData) => {
     console.log('Applying filters:', filters)
@@ -118,6 +119,11 @@ export default function MyOrganization() {
   const handleClearZohoFilters = () => {
     setZohoFilters({ fieldFilters: [] })
     setActiveZohoFiltersCount(0)
+  }
+
+  const handleClearAllFilters = () => {
+    setSearchTerm('')
+    handleClearZohoFilters()
   }
 
   const checkFilterMatch = (item: CrmUserProfile, filters: ZohoFilterData) => {
@@ -197,8 +203,16 @@ export default function MyOrganization() {
     active: hasModalOpen,
     message: organizationGuardMessage,
     icon: 'info',
+    confirmText: undefined,
     cancelText: 'OK',
-    beforeUnload: true
+    onConfirm: null,
+    beforeUnload: hasModalOpen
+  })
+
+  useFilterClearGuard({
+    active: !hasModalOpen && hasActiveFilters,
+    onClear: handleClearAllFilters,
+    beforeUnload: false
   })
 
   const fetchOrganizationDetails = useCallback(async () => {
@@ -672,7 +686,7 @@ export default function MyOrganization() {
   }
 
   // Create Agent - Using Backend API (secure password hashing on backend)
-  const handleCreateAgent = async (agentData: { name: string; email: string; password: string; phone: string; profileImage?: string | null; can_call?: boolean; callerdesk_member_id?: string | null }) => {
+  const handleCreateAgent = async (agentData: { name: string; email: string; password: string; phone: string; profileImage?: string | null; can_call?: boolean; callerdesk_member_id?: string | null; callerdesk_extension?: string | null }) => {
     if (!selectedManagerForAgent || !organization) return
 
     try {
@@ -689,7 +703,8 @@ export default function MyOrganization() {
         organizationId: organization.id,
         profileImage: agentData.profileImage ?? undefined,
         can_call: agentData.can_call,
-        callerdesk_member_id: agentData.callerdesk_member_id || null
+        callerdesk_member_id: agentData.callerdesk_member_id || null,
+        callerdesk_extension: agentData.callerdesk_extension || null
       })
       // Check if user has permission to add agents
       if (profile && profile.role !== 'administrator') {
@@ -1278,7 +1293,7 @@ export default function MyOrganization() {
     setShowEditAgentModal(true)
   }
 
-  const handleUpdateAgent = async (agentData: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean; preferences?: Record<string, unknown>; callerdesk_member_id?: string | null }) => {
+  const handleUpdateAgent = async (agentData: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean; preferences?: Record<string, unknown>; callerdesk_member_id?: string | null; callerdesk_extension?: string | null }) => {
     if (!selectedAgentForEdit) return
 
     try {
@@ -1290,11 +1305,13 @@ export default function MyOrganization() {
         is_available_for_calls?: boolean
         preferences?: Record<string, unknown>
         callerdesk_member_id?: string | null
+        callerdesk_extension?: string | null
       }> = {
         name: agentData.name,
         email: agentData.email,
         status: agentData.status,
-        callerdesk_member_id: agentData.callerdesk_member_id || null
+        callerdesk_member_id: agentData.callerdesk_member_id || null,
+        callerdesk_extension: agentData.callerdesk_extension || null
       };
 
       // Add phone number if provided
@@ -2229,7 +2246,7 @@ function EditAgentModal({
 }: {
   agent: CrmUserProfile
   onClose: () => void
-  onUpdate: (data: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean; preferences?: Record<string, unknown>; callerdesk_member_id?: string | null }) => void
+  onUpdate: (data: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean; preferences?: Record<string, unknown>; callerdesk_member_id?: string | null; callerdesk_extension?: string | null }) => void
 }) {
   const [formData, setFormData] = useState({
     name: agent.name,
@@ -2238,7 +2255,8 @@ function EditAgentModal({
     phone: agent.phone || '',
     is_available_for_calls: agent.is_available_for_calls || false,
     is_available_for_callerdesk: Boolean((agent.preferences as Record<string, unknown> | null)?.is_available_for_callerdesk) || false,
-    callerdesk_member_id: agent.callerdesk_member_id || ''
+    callerdesk_member_id: agent.callerdesk_member_id || '',
+    callerdesk_extension: (agent as CrmUserProfile).callerdesk_extension || ''
   })
   const [loading, setLoading] = useState(false)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -2362,7 +2380,8 @@ function EditAgentModal({
           ...agent.preferences,
           is_available_for_callerdesk: formData.is_available_for_callerdesk
         },
-        callerdesk_member_id: formData.callerdesk_member_id
+        callerdesk_member_id: formData.callerdesk_member_id,
+        callerdesk_extension: formData.callerdesk_extension
       };
       await onUpdate(updatePayload)
     } finally {
@@ -2515,6 +2534,35 @@ function EditAgentModal({
             )}
           </div>
 
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">
+                CallerDesk Member ID
+              </label>
+              <input
+                type="text"
+                value={formData.callerdesk_member_id}
+                onChange={(e) => handleInputChange("callerdesk_member_id", e.target.value)}
+                placeholder="e.g. 12345"
+                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+              <p className="text-[10px] text-neutral-500 mt-0.5">Numeric ID from CallerDesk</p>
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">
+                CallerDesk Extension
+              </label>
+              <input
+                type="text"
+                value={formData.callerdesk_extension}
+                onChange={(e) => handleInputChange("callerdesk_extension", e.target.value)}
+                placeholder="e.g. *101"
+                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+              <p className="text-[10px] text-neutral-500 mt-0.5">Short extension (optional)</p>
+            </div>
+          </div>
+
           <div className="flex items-center space-x-2">
             <input
               type="checkbox"
@@ -2601,7 +2649,7 @@ function AddAgentModal({
 }: {
   manager: CrmUserProfile
   onClose: () => void
-  onCreateAgent: (data: { name: string; email: string; password: string; phone: string; profileImage?: string | null; can_call?: boolean; callerdesk_member_id?: string | null }) => void
+  onCreateAgent: (data: { name: string; email: string; password: string; phone: string; profileImage?: string | null; can_call?: boolean; callerdesk_member_id?: string | null; callerdesk_extension?: string | null }) => void
 }) {
   const [formData, setFormData] = useState({
     name: '',
@@ -2610,7 +2658,8 @@ function AddAgentModal({
     phone: '',
     profileImage: null as string | null,
     can_call: false,
-    callerdesk_member_id: ''
+    callerdesk_member_id: '',
+    callerdesk_extension: ''
   })
   const [loading, setLoading] = useState(false)
   const [imageError, setImageError] = useState<string | null>(null)
@@ -2915,17 +2964,31 @@ function AddAgentModal({
             )}
           </div>
 
-          <div>
-            <label className="block text-sm font-medium text-neutral-600 mb-1">
-              Member ID (CallerDesk)
-            </label>
-            <input
-              type="text"
-              value={formData.callerdesk_member_id}
-              onChange={(e) => setFormData(prev => ({ ...prev, callerdesk_member_id: e.target.value }))}
-              placeholder="Enter CallerDesk Member ID"
-              className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
-            />
+          <div className="grid grid-cols-2 gap-4">
+            <div>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">
+                Member ID (CallerDesk)
+              </label>
+              <input
+                type="text"
+                value={formData.callerdesk_member_id}
+                onChange={(e) => setFormData(prev => ({ ...prev, callerdesk_member_id: e.target.value }))}
+                placeholder="e.g. 12345"
+                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
+            <div>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">
+                Extension (CallerDesk)
+              </label>
+              <input
+                type="text"
+                value={formData.callerdesk_extension}
+                onChange={(e) => setFormData(prev => ({ ...prev, callerdesk_extension: e.target.value }))}
+                placeholder="e.g. *101"
+                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
+              />
+            </div>
           </div>
 
 

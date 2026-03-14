@@ -5,15 +5,14 @@ import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
 import { usePermissions } from '../../components/layout/permissions-context'
 import { UserService } from '../../services/userService'
+import { UploadService } from '../../services/uploadService'
 import { supabase } from '../../../supabase/lib/supabase'
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, validatePasswordLength, MAX_NAME_LENGTH, MAX_EMAIL_LENGTH, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH, MAX_PHONE_LENGTH } from '../../utils/inputSanitizers'
 import PasswordInput from '../../components/PasswordInput'
 import { useUnsavedChangesPrompt } from '../../hooks/useUnsavedChangesPrompt'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
-
 const MAX_PROFILE_IMAGE_BYTES = 250 * 1024
 const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 250KB or smaller.'
-const PROFILE_IMAGE_COMPRESSED_LIMIT_BYTES = 450 * 1024 // ~0.45 MB payload to keep API request small
 const PROFILE_IMAGE_MAX_DIMENSION = 600
 const PROFILE_IMAGE_COMPRESSION_QUALITY = 0.75
 
@@ -25,6 +24,7 @@ type AgentFormState = {
   phone?: string
   profileImage: string | null
   status: 'active' | 'inactive' | 'suspended'
+  _pendingFile?: Blob | File
 }
 
 type ManagerFormState = {
@@ -34,6 +34,7 @@ type ManagerFormState = {
   phone?: string
   profileImage: string | null
   status: 'active' | 'inactive' | 'suspended'
+  _pendingFile?: Blob | File
 }
 
 type ManagerSnapshot = {
@@ -69,7 +70,7 @@ const blobToDataUrl = (blob: Blob): Promise<string> =>
     reader.readAsDataURL(blob)
   })
 
-const compressProfileImage = async (file: File): Promise<{ dataUrl: string; size: number }> => {
+const compressProfileImage = async (file: File): Promise<{ dataUrl: string; blob: Blob }> => {
   const image = await loadImageFromFile(file)
   const maxSide = Math.max(image.width, image.height)
   const scale = maxSide > PROFILE_IMAGE_MAX_DIMENSION ? PROFILE_IMAGE_MAX_DIMENSION / maxSide : 1
@@ -96,16 +97,8 @@ const compressProfileImage = async (file: File): Promise<{ dataUrl: string; size
     )
   })
 
-  if (blob.size > PROFILE_IMAGE_COMPRESSED_LIMIT_BYTES) {
-    throw new Error(
-      `Compressed profile image is still too large (${Math.round(
-        blob.size / 1024
-      )}KB). Please choose a smaller image.`
-    )
-  }
-
   const dataUrl = await blobToDataUrl(blob)
-  return { dataUrl, size: blob.size }
+  return { dataUrl, blob }
 }
 
 export default function CreateManager() {
@@ -485,18 +478,14 @@ export default function CreateManager() {
 
   const handleManagerProfileImageChange = async (file?: File) => {
     if (!file) {
-      handleManagerInputChange('profileImage', null)
-      return
-    }
-
-    if (file.size > MAX_PROFILE_IMAGE_BYTES) {
-      setManagerImageError(PROFILE_IMAGE_LIMIT_ERROR)
+      setFormData(prev => ({ ...prev, profileImage: null, _pendingFile: undefined }))
+      setManagerImageError(null)
       return
     }
 
     try {
-      const { dataUrl } = await compressProfileImage(file)
-      handleManagerInputChange('profileImage', dataUrl)
+      const { dataUrl, blob } = await compressProfileImage(file)
+      setFormData(prev => ({ ...prev, profileImage: dataUrl, _pendingFile: blob }))
       setManagerImageError(null)
     } catch (error) {
       console.error('Error reading manager profile image:', error)
@@ -526,10 +515,10 @@ export default function CreateManager() {
     }
 
     try {
-      const { dataUrl } = await compressProfileImage(file)
+      const { dataUrl, blob } = await compressProfileImage(file)
       setAgents(prev =>
         prev.map((item, agentIndex) =>
-          agentIndex === index ? { ...item, profileImage: dataUrl } : item
+          agentIndex === index ? { ...item, profileImage: dataUrl, _pendingFile: blob } : item
         )
       )
       setAgentImageErrors(prev => ({ ...prev, [key]: null }))
@@ -582,11 +571,16 @@ export default function CreateManager() {
       try {
         const updates: Array<() => Promise<void>> = []
 
+        let managerImageUrl = formData.profileImage
+        if (formData._pendingFile) {
+          managerImageUrl = await UploadService.uploadFile(formData._pendingFile, 'profile_images')
+        }
+
         const managerChanged =
           formData.name.trim() !== initialSnapshot.manager.name.trim() ||
           formData.email.trim() !== initialSnapshot.manager.email.trim() ||
           formData.status !== initialSnapshot.manager.status ||
-          formData.profileImage !== initialSnapshot.manager.profileImage
+          managerImageUrl !== initialSnapshot.manager.profileImage
 
         if (managerChanged) {
           updates.push(async () => {
@@ -597,7 +591,7 @@ export default function CreateManager() {
                 email: formData.email.trim(),
                 phone: formData.phone?.trim() || null,
                 status: formData.status,
-                profile_image: formData.profileImage,
+                profile_image: managerImageUrl,
                 updated_at: new Date().toISOString()
               })
               .eq('id', managerId)
@@ -626,6 +620,11 @@ export default function CreateManager() {
           }
 
           updates.push(async () => {
+            let agentImageUrl = agent.profileImage
+            if (agent._pendingFile) {
+              agentImageUrl = await UploadService.uploadFile(agent._pendingFile, 'profile_images')
+            }
+
             const { error } = await supabase
               .from('users')
               .update({
@@ -633,7 +632,7 @@ export default function CreateManager() {
                 email: agent.email.trim(),
                 phone: agent.phone?.trim() || null,
                 status: agent.status,
-                profile_image: agent.profileImage,
+                profile_image: agentImageUrl,
                 updated_at: new Date().toISOString()
               })
               .eq('id', agent.id)
@@ -708,20 +707,31 @@ export default function CreateManager() {
 
     setSubmitting(true)
     try {
+      let managerImageUrl = formData.profileImage
+      if (formData._pendingFile) {
+        managerImageUrl = await UploadService.uploadFile(formData._pendingFile, 'profile_images')
+      }
+
+      const processedAgents = await Promise.all(sanitizedAgents.map(async (agent, index) => {
+        let agentImageUrl = agent.profileImage
+        const originalAgent = agents[index]
+        if (originalAgent && originalAgent._pendingFile) {
+          agentImageUrl = await UploadService.uploadFile(originalAgent._pendingFile, 'profile_images')
+        }
+        return {
+          ...agent,
+          profileImage: agentImageUrl ?? undefined
+        }
+      }))
+
       const result = await UserService.createManager({
         name: formData.name.trim(),
         email: formData.email.trim(),
         password: formData.password.trim(),
         phone: formData.phone?.trim() || '',
         organizationId: profile.id,
-        profileImage: formData.profileImage ?? undefined,
-        initialAgents: sanitizedAgents.map(agent => ({
-          name: agent.name,
-          email: agent.email,
-          password: agent.password,
-          phone: agent.phone,
-          profileImage: agent.profileImage
-        }))
+        profileImage: managerImageUrl ?? undefined,
+        initialAgents: processedAgents
       })
 
       if (!result.success || !result.manager) {
