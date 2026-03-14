@@ -8,6 +8,13 @@ console.log("Callerdesk Integration Key:", process.env.CALLERDESK_INTEGRATION_KE
 console.log("Callerdesk Login ID:", process.env.CALLERDESK_LOGIN_ID ? "Loaded ✅" : "Missing ❌");
 console.log("Google Ads Developer Token:", (process.env.GOOGLE_ADS_DEVELOPER_TOKEN || process.env.VITE_GOOGLE_ADS_DEVELOPER_TOKEN) ? "Loaded ✅" : "Missing ❌");
 console.log("Env mode:", process.env.NODE_ENV || "development");
+// AI Calling (CallerDesk SIP + OpenAI) – set in .env on server (dev or prod)
+console.log("🔍 AI Calling env (server must have these):");
+console.log("  CALLERDESK_AI_API_KEY:", process.env.CALLERDESK_AI_API_KEY ? "Set ✅" : "Missing ❌");
+console.log("  CALLERDESK_AI_DESKPHONE:", process.env.CALLERDESK_AI_DESKPHONE ? "Set ✅" : "Missing ❌");
+console.log("  CALLERDESK_AI_AGENT_NUMBER:", process.env.CALLERDESK_AI_AGENT_NUMBER ? "Set ✅" : "Missing ❌");
+console.log("  SIP_USERNAME:", process.env.SIP_USERNAME ? "Set ✅" : "Missing ❌");
+console.log("  SIP_SERVER_HOST:", process.env.SIP_SERVER_HOST ? "Set ✅" : "Missing ❌");
 
 import express from 'express';
 import cors from 'cors';

@@ -1,5 +1,6 @@
-# Docker Compose for Production Deployment on Digital Ocean VPS
-# Usage: docker-compose --env-file .env.production up -d --build
+# Docker Compose for Deployment (dev and production servers)
+# Usage: docker-compose up -d --build
+# Env: put backend/env vars in .env (same filename on both; content differs per server)
 
 services:
   web:
@@ -7,7 +8,7 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
-        # Pass Vite envs at build time (loaded from .env.production)
+        # Pass Vite envs at build time (from .env when you run docker compose)
         VITE_SUPABASE_URL: ${VITE_SUPABASE_URL}
         VITE_SUPABASE_ANON_KEY: ${VITE_SUPABASE_ANON_KEY}
         VITE_APP_URL: ${VITE_APP_URL}
@@ -30,15 +31,10 @@ services:
     image: maxpine-crm:latest
     container_name: maxpine-crm-web
     ports:
-      - "80:80"
-      - "443:443"
+      - "8080:80"
     restart: unless-stopped
     depends_on:
       - webhook
-    volumes:
-      # Mount SSL certificates directory
-      - /root/ssl-certs/fullchain.pem:/etc/nginx/ssl/fullchain.pem:ro
-      - /root/ssl-certs/privkey.pem:/etc/nginx/ssl/privkey.pem:ro
     networks:
       - maxpine-network
 
@@ -53,11 +49,10 @@ services:
     expose:
       - "3001"
     restart: unless-stopped
-    # Load all environment variables from .env.production file
     env_file:
-      - .env.production
+      - .env
     environment:
-      # Docker-specific overrides (not in .env.production)
+      # Docker-specific overrides (not in .env)
       NODE_ENV: production
       PORT: 3001
       # Map VITE_ prefixed env vars to backend expected names (if not already set)
@@ -82,4 +77,3 @@ services:
 networks:
   maxpine-network:
     driver: bridge
-
