@@ -97,6 +97,7 @@ export default function EditProject() {
     lockedAgentIds,
     lockAgents
   } = useProjectAgents(id, profile)
+  const [agentSearch, setAgentSearch] = useState('')
 
   // Helper function to get back navigation URL with organization parameter preserved
   const backNavigationUrl = useMemo(() => {
@@ -2147,62 +2148,125 @@ export default function EditProject() {
                     <span className="ml-3 text-sm text-neutral-600">Loading agents...</span>
                   </div>
                 ) : (
-                  <div className="border border-neutral-300 rounded-lg bg-neutral-50 p-4 max-h-64 overflow-y-auto">
-                    {availableAgents.length === 0 ? (
-                      <p className="text-center text-neutral-500 py-4 text-sm">
-                        No agents available in your organization
-                      </p>
-                    ) : (
-                      <div className="space-y-3">
-                        {availableAgents.map((agent) => (
-                          <label
-                            key={agent.id}
-                            className="flex items-center space-x-3 p-3 hover:bg-white rounded-lg cursor-pointer transition-colors"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={assignedAgentIds.includes(agent.id)}
-                              disabled={lockedAgentIds.has(agent.id) && assignedAgentIds.includes(agent.id)}
-                              onChange={async (e) => {
-                                if (e.target.checked) {
-                                  setAssignedAgentIds(prev => [...prev, agent.id])
-                                  setHasFormChanges(true)
-                                } else {
-                                  // Prevent deselection if agent is locked (was saved with this project)
-                                  if (lockedAgentIds.has(agent.id)) {
-                                    await Swal.fire({
-                                      title: 'Cannot Remove Agent',
-                                      text: 'This agent was saved with this project and cannot be removed. Agents are permanently locked after saving.',
-                                      icon: 'warning',
-                                      confirmButtonText: 'OK'
-                                    })
-                                    return
-                                  }
-
-                                  // Allow free deselection before saving (no protection check here)
-                                  setAssignedAgentIds(prev => prev.filter(id => id !== agent.id))
-                                  setHasFormChanges(true)
-                                }
-                              }}
-                              className="h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
-                            />
-                            <div className="flex-1 min-w-0">
-                              <div className="text-sm font-medium text-neutral-900 truncate">
-                                <i className="fas fa-user mr-2 text-info"></i>
-                                {agent.name}
-                                {lockedAgentIds.has(agent.id) && (
-                                  <span className="ml-2 text-xs text-primary" title="This agent was saved with this project and is permanently locked">
-                                    <i className="fas fa-lock"></i>
-                                  </span>
-                                )}
-                              </div>
-                              <div className="text-xs text-neutral-500 truncate">{agent.email}</div>
+                  <>
+                    {/* Selected Agents Area */}
+                    {assignedAgentIds.length > 0 && (
+                      <div className="mb-4 flex flex-wrap gap-2">
+                        {availableAgents
+                          .filter(agent => assignedAgentIds.includes(agent.id))
+                          .map(agent => (
+                            <div 
+                              key={`chip-${agent.id}`}
+                              className="inline-flex items-center bg-primary/10 text-primary border border-primary/20 rounded-full px-3 py-1 text-sm font-medium"
+                            >
+                              <i className="fas fa-user-check mr-2 text-xs"></i>
+                              {agent.name}
+                              {!lockedAgentIds.has(agent.id) ? (
+                                <button
+                                  type="button"
+                                  onClick={() => {
+                                    setAssignedAgentIds(prev => prev.filter(id => id !== agent.id))
+                                    setHasFormChanges(true)
+                                  }}
+                                  className="ml-2 hover:text-primary-dark cursor-pointer transition-colors"
+                                  title="Remove selection"
+                                >
+                                  <i className="fas fa-times text-xs"></i>
+                                </button>
+                              ) : (
+                                <i className="fas fa-lock ml-2 text-[10px] opacity-60" title="Permanently locked"></i>
+                              )}
                             </div>
-                          </label>
-                        ))}
+                          ))}
                       </div>
                     )}
-                  </div>
+
+                    {/* Agent Search */}
+                    <div className="relative mb-3">
+                      <i className="fas fa-search absolute left-3 top-1/2 -translate-y-1/2 text-neutral-400 text-xs"></i>
+                      <input
+                        type="text"
+                        value={agentSearch}
+                        onChange={(e) => setAgentSearch(e.target.value)}
+                        placeholder="Search agents by name or email..."
+                        className="w-full pl-8 pr-4 py-2 text-sm rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
+                      />
+                      {agentSearch && (
+                        <button
+                          type="button"
+                          onClick={() => setAgentSearch('')}
+                          className="absolute right-3 top-1/2 -translate-y-1/2 text-neutral-400 hover:text-neutral-600"
+                        >
+                          <i className="fas fa-times text-xs"></i>
+                        </button>
+                      )}
+                    </div>
+                    <div className="border border-neutral-300 rounded-lg bg-neutral-50 p-4 max-h-64 overflow-y-auto">
+                      {availableAgents.filter(agent =>
+                        agent.name.toLowerCase().includes(agentSearch.toLowerCase()) ||
+                        agent.email.toLowerCase().includes(agentSearch.toLowerCase())
+                      ).length === 0 ? (
+                        <p className="text-center text-neutral-500 py-4 text-sm">
+                          {agentSearch ? `No agents found for "${agentSearch}"` : 'No agents available in your organization'}
+                        </p>
+                      ) : (
+                        <div className="space-y-3">
+                          {availableAgents
+                            .filter(agent =>
+                              agent.name.toLowerCase().includes(agentSearch.toLowerCase()) ||
+                              agent.email.toLowerCase().includes(agentSearch.toLowerCase())
+                            )
+                            .map((agent) => (
+                              <label
+                                key={agent.id}
+                                className="flex items-center space-x-3 p-3 hover:bg-white rounded-lg cursor-pointer transition-colors"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={assignedAgentIds.includes(agent.id)}
+                                  disabled={lockedAgentIds.has(agent.id) && assignedAgentIds.includes(agent.id)}
+                                  onChange={async (e) => {
+                                    if (e.target.checked) {
+                                      setAssignedAgentIds(prev => [...prev, agent.id])
+                                      setHasFormChanges(true)
+                                    } else {
+                                      // Prevent deselection if agent is locked (was saved with this project)
+                                      if (lockedAgentIds.has(agent.id)) {
+                                        await Swal.fire({
+                                          title: 'Cannot Remove Agent',
+                                          text: 'This agent was saved with this project and cannot be removed. Agents are permanently locked after saving.',
+                                          icon: 'warning',
+                                          confirmButtonText: 'OK'
+                                        })
+                                        return
+                                      }
+
+                                      // Allow free deselection before saving (no protection check here)
+                                      setAssignedAgentIds(prev => prev.filter(id => id !== agent.id))
+                                      setHasFormChanges(true)
+                                    }
+                                  }}
+                                  className="h-4 w-4 text-primary focus:ring-primary border-neutral-300 rounded flex-shrink-0 disabled:opacity-50 disabled:cursor-not-allowed"
+                                />
+                                <div className="flex-1 min-w-0">
+                                  <div className="text-sm font-medium text-neutral-900 truncate">
+                                    <i className="fas fa-user mr-2 text-info"></i>
+                                    {agent.name}
+                                    {lockedAgentIds.has(agent.id) && (
+                                      <span className="ml-2 text-xs text-primary" title="This agent was saved with this project and is permanently locked">
+                                        <i className="fas fa-lock"></i>
+                                      </span>
+                                    )}
+                                  </div>
+                                  <div className="text-xs text-neutral-500 truncate">{agent.email}</div>
+                                </div>
+                              </label>
+                            ))
+                          }
+                        </div>
+                      )}
+                    </div>
+                  </>
                 )}
 
                 {assignedAgentIds.length > 0 && (
