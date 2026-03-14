@@ -72,6 +72,10 @@ export class AdminAnalyticsService {
     return this.fetchFromBackend<TopProperty[]>('/api/admin/analytics/top-properties');
   }
 
+  static async getPropertyById(id: string): Promise<TopProperty> {
+    return this.fetchFromBackend<TopProperty>(`/api/admin/analytics/properties/${id}`);
+  }
+
   static async getPopularAmenities(): Promise<PopularAmenity[]> {
     return this.fetchFromBackend<PopularAmenity[]>('/api/admin/analytics/amenities');
   }

@@ -50,6 +50,31 @@ export class AdminAnalyticsController {
     }
   }
 
+  static async getPropertyById(req: Request, res: Response): Promise<void> {
+    const { id } = req.params;
+    if (!id) {
+      res.status(400).json({ success: false, error: 'Property ID is required' });
+      return;
+    }
+    console.log(`📊 Fetching property ${id}...`);
+    try {
+      const data = await AdminAnalyticsService.getPropertyById(id);
+      if (!data) {
+        res.status(404).json({ success: false, error: 'Property not found' });
+        return;
+      }
+      console.log('✅ Property fetched successfully');
+      res.json({ success: true, data });
+    } catch (error) {
+      console.error('❌ Error in AdminAnalyticsController.getPropertyById:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to fetch property details',
+        details: error
+      });
+    }
+  }
+
   static async getPopularAmenities(req: Request, res: Response): Promise<void> {
     console.log('📊 Fetching popular amenities...');
     try {

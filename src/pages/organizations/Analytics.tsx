@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { AdminAnalyticsService, type AdminAnalyticsOverview, type CityActivity, type TopProperty, type PopularAmenity } from '../../services/adminAnalyticsService'
 import { BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, Cell, PieChart, Pie } from 'recharts'
 
@@ -11,7 +12,7 @@ export default function OrganizationAnalytics() {
   const [amenities, setAmenities] = useState<PopularAmenity[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
-  const [selectedProperty, setSelectedProperty] = useState<TopProperty | null>(null)
+  const navigate = useNavigate()
 
   useEffect(() => {
     let isMounted = true
@@ -46,31 +47,6 @@ export default function OrganizationAnalytics() {
     return () => { isMounted = false }
   }, [])
 
-  const handleDeactivate = async (id: string) => {
-    if (!window.confirm('Are you sure you want to deactivate this property? It will no longer be visible to general users.')) return
-    try {
-      await AdminAnalyticsService.deactivateProperty(id)
-      setTopProperties(prev => prev.map(p => p.id === id ? { ...p, status: 'inactive' } : p))
-      if (selectedProperty?.id === id) {
-        setSelectedProperty(prev => prev ? { ...prev, status: 'inactive' } : null)
-      }
-      alert('Property deactivated successfully')
-    } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to deactivate property')
-    }
-  }
-
-  const handleDelete = async (id: string) => {
-    if (!window.confirm('Are you sure you want to permanently delete this property? This action cannot be undone.')) return
-    try {
-      await AdminAnalyticsService.deleteProperty(id)
-      setTopProperties(prev => prev.filter(p => p.id !== id))
-      setSelectedProperty(null)
-      alert('Property deleted successfully')
-    } catch (err) {
-      alert(err instanceof Error ? err.message : 'Failed to delete property')
-    }
-  }
 
   if (loading) {
     return (
@@ -260,7 +236,7 @@ export default function OrganizationAnalytics() {
                   <tr 
                     key={prop.id} 
                     className="border-b border-neutral-200 hover:bg-neutral-50 transition-colors cursor-pointer"
-                    onClick={() => setSelectedProperty(prop)}
+                    onClick={() => navigate(`/organization/analytics/property/${prop.id}`)}
                   >
                     <td className="py-3 px-4 font-medium text-neutral-900">{prop.title}</td>
                     <td className="py-3 px-4 text-neutral-600">{prop.location}</td>
@@ -278,201 +254,13 @@ export default function OrganizationAnalytics() {
         </div>
       </div>
 
-      {/* Property Details Modal */}
-      {selectedProperty && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-neutral-900/70 backdrop-blur-sm animate-in fade-in duration-300">
-          <div className="bg-background-secondary w-full max-w-2xl rounded-2xl shadow-2xl border border-neutral-200 overflow-hidden animate-in fade-in zoom-in duration-300">
-            {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-neutral-100 flex items-center justify-between bg-neutral-50">
-              <h3 className="text-xl font-bold text-neutral-900">Property Details</h3>
-              <button 
-                onClick={() => setSelectedProperty(null)}
-                className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-neutral-200 transition-colors"
-                title="Close"
-              >
-                <i className="fas fa-times text-neutral-500" />
-              </button>
-            </div>
-
-            {/* Modal Content */}
-            <div className="p-6 max-h-[70vh] overflow-y-auto custom-scrollbar">
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                <div className="col-span-full">
-                  <h4 className="text-2xl font-bold text-primary mb-1">{selectedProperty.title}</h4>
-                  <p className="text-neutral-500 flex items-center">
-                    <i className="fas fa-map-marker-alt mr-2" />
-                    {selectedProperty.location}
-                  </p>
-                </div>
-
-                {selectedProperty.images && selectedProperty.images.length > 0 && (
-                  <div className="col-span-full mb-2">
-                    <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-3">Property Images</p>
-                    <div className="flex overflow-x-auto gap-4 pb-2 custom-scrollbar">
-                      {selectedProperty.images.map((image, idx) => (
-                        <div key={idx} className="flex-none rounded-lg overflow-hidden border border-neutral-200 shadow-sm w-48 h-32 relative group">
-                          <img 
-                            src={image} 
-                            alt={`${selectedProperty.title} - Image ${idx + 1}`} 
-                            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-300"
-                            onError={(e) => {
-                              (e.target as HTMLImageElement).src = 'https://via.placeholder.com/400x300?text=No+Image';
-                            }}
-                          />
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
-
-                <div className="space-y-4">
-                  <div>
-                    <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-1">Price</p>
-                    <p className="text-2xl font-bold text-neutral-900">₹{selectedProperty.price.toLocaleString()}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-1">Category</p>
-                    <p className="text-neutral-800 font-medium capitalize">{selectedProperty.property_category || 'N/A'}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-1">Listing Type</p>
-                    <p className="text-neutral-800 font-medium capitalize">{selectedProperty.listing_type || 'N/A'}</p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-1">Seller</p>
-                    <p className="text-primary font-semibold">
-                      <i className="fas fa-user-circle mr-2 text-primary/40" />
-                      {selectedProperty.seller_name || 'Anonymous Seller'}
-                    </p>
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-1">Status</p>
-                    <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase ${
-                      selectedProperty.status === 'inactive' ? 'bg-error/10 text-error' : 
-                      selectedProperty.status === 'sold' ? 'bg-neutral-200 text-neutral-700' : 'bg-success/10 text-success'
-                    }`}>
-                      {selectedProperty.status || 'Active'}
-                    </span>
-                  </div>
-                </div>
-
-                <div className="space-y-4">
-                  <div className="flex gap-4">
-                    <div>
-                      <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-1">Bedrooms</p>
-                      <p className="text-neutral-800 font-medium">
-                        <i className="fas fa-bed mr-2 text-neutral-400" />
-                        {selectedProperty.bedrooms || 0}
-                      </p>
-                    </div>
-                    <div>
-                      <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-1">Bathrooms</p>
-                      <p className="text-neutral-800 font-medium">
-                        <i className="fas fa-bath mr-2 text-neutral-400" />
-                        {selectedProperty.bathrooms || 0}
-                      </p>
-                    </div>
-                  </div>
-                  <div>
-                    <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-1">Size (Sq.Ft)</p>
-                    <p className="text-neutral-800 font-medium">
-                      <i className="fas fa-ruler-combined mr-2 text-neutral-400" />
-                      {selectedProperty.size_sqft?.toLocaleString() || 'N/A'}
-                    </p>
-                  </div>
-                  <div className="flex gap-4">
-                    <div>
-                      <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-1">Views</p>
-                      <p className="text-primary font-bold">
-                        <i className="fas fa-eye mr-2 text-primary/40" />
-                        {selectedProperty.views.toLocaleString()}
-                      </p>
-                    </div>
-                    <div className="group relative">
-                      <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-1 flex items-center">
-                        System Score
-                        <i className="fas fa-info-circle ml-1 text-neutral-300 cursor-help" />
-                      </p>
-                      <p className="text-warning-dark font-bold">
-                        <i className="fas fa-star mr-2 text-warning" />
-                        {selectedProperty.popularity_score || 0}
-                      </p>
-                      <div className="absolute bottom-full left-0 mb-2 w-48 p-2 bg-neutral-800 text-white text-[10px] rounded shadow-xl opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
-                        <p className="font-bold mb-1 underline">Score Calculation:</p>
-                        <ul className="space-y-1">
-                          <li>• View: +1 point</li>
-                          <li>• Save: +5 points</li>
-                          <li>• Inquiry: +10 points</li>
-                          <li>• Admin Boost: +Variable</li>
-                        </ul>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="col-span-full pt-4 border-t border-neutral-100">
-                  <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-2">Description</p>
-                  {selectedProperty.description ? (
-                    <p className="text-neutral-600 leading-relaxed text-sm">
-                      {selectedProperty.description}
-                    </p>
-                  ) : (
-                    <p className="text-neutral-400 italic text-sm">No description available for this property.</p>
-                  )}
-                </div>
-
-                {selectedProperty.amenities && selectedProperty.amenities.length > 0 && (
-                  <div className="col-span-full pt-4">
-                    <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-3">Amenities</p>
-                    <div className="flex flex-wrap gap-2">
-                      {selectedProperty.amenities.map((amenity, idx) => (
-                        <span key={idx} className="px-3 py-1 bg-neutral-100 text-neutral-700 text-xs font-medium rounded-full border border-neutral-200">
-                          {amenity}
-                        </span>
-                      ))}
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-
-            {/* Modal Footer */}
-            <div className="px-6 py-4 bg-neutral-50 border-t border-neutral-100 flex items-center justify-between">
-              <div className="flex gap-3">
-                {selectedProperty.status !== 'inactive' && (
-                  <button 
-                    onClick={() => handleDeactivate(selectedProperty.id)}
-                    className="px-4 py-2 bg-warning/10 text-warning-dark font-bold rounded-lg hover:bg-warning/20 transition-all border border-warning/20"
-                  >
-                    <i className="fas fa-pause mr-2" />
-                    Deactivate
-                  </button>
-                )}
-                <button 
-                  onClick={() => handleDelete(selectedProperty.id)}
-                  className="px-4 py-2 bg-error/10 text-error font-bold rounded-lg hover:bg-error/20 transition-all border border-error/20"
-                >
-                  <i className="fas fa-trash-alt mr-2" />
-                  Delete Property
-                </button>
-              </div>
-              <button 
-                onClick={() => setSelectedProperty(null)}
-                className="px-6 py-2 bg-primary text-white font-bold rounded-lg hover:bg-primary-dark transition-all shadow-lg hover:shadow-primary/30"
-              >
-                Close
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </div>
   )
 }
 
 function MetricCard({ title, value, icon, color }: { title: string, value: number, icon: string, color: string }) {
   return (
-    <div className="bg-background-secondary p-6 rounded-lg shadow-lg border flex items-center hover:scale-[1.02] transition-transform duration-200 cursor-default">
+    <div className="bg-background-secondary p-6 rounded-lg shadow-lg border flex items-center hover:scale-[1.02] transition-transform duration-200 cursor-default group">
       <div className={`w-14 h-14 ${color} rounded-xl flex items-center justify-center mr-4 shadow-lg group-hover:rotate-6 transition-transform`}>
         <i className={`${icon} text-white text-xl`} />
       </div>

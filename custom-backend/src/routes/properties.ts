@@ -44,7 +44,7 @@ router.get('/', async (req: Request, res: Response) => {
         const { data, error } = await supabase
             .from('properties')
             .select('*')
-            .in('status', ['available', 'active'])
+            .or('status.is.null,status.eq.available,status.eq.active')
             .order('created_at', { ascending: false });
 
         if (error) throw error;
@@ -66,7 +66,7 @@ router.get('/featured', async (req: Request, res: Response) => {
         const { data, error } = await supabase
             .from('properties')
             .select('*')
-            .in('status', ['available', 'active'])
+            .or('status.is.null,status.eq.available,status.eq.active')
             .or('featured_expiry.is.null,featured_expiry.gt.now()')
             .order('is_featured', { ascending: false })
             .order('featured_priority', { ascending: false });
@@ -90,7 +90,7 @@ router.get('/recommended', async (req: Request, res: Response) => {
         const { data, error } = await supabase
             .from('properties')
             .select('*')
-            .in('status', ['available', 'active'])
+            .or('status.is.null,status.eq.available,status.eq.active')
             .order('created_at', { ascending: false })
             .limit(10);
 

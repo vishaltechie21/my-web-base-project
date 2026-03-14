@@ -21,6 +21,16 @@ export interface TopProperty {
   views: number;
   location: string;
   price: number;
+  property_category?: string;
+  listing_type?: string;
+  bedrooms?: number;
+  bathrooms?: number;
+  size_sqft?: number;
+  description?: string;
+  amenities?: string[];
+  images?: string[];
+  popularity_score?: number;
+  admin_boost?: number;
   seller_name?: string;
   status?: string;
 }
@@ -50,11 +60,12 @@ export class AdminAnalyticsService {
 
       if (usersError) throw usersError;
 
-      // 2. Total Sellers (clients table with role 'owner')
+      // 2. Total Sellers (clients table with roles that can post properties)
+      // Including brokers, independent agents, channel partners
       const { count: totalSellers, error: sellersError } = await supabase
         .from('clients')
         .select('*', { count: 'exact', head: true })
-        .eq('role', 'owner');
+        .in('role', ['agent', 'independent_agent', 'channel_partner']);
 
       if (sellersError) throw sellersError;
 
@@ -67,7 +78,10 @@ export class AdminAnalyticsService {
 
       const props = (properties || []) as DbProperty[];
       const totalProperties = props.length;
-      const totalActiveListings = props.filter((p) => p.status === 'available').length;
+      // Active means available, active, or not set
+      const totalActiveListings = props.filter((p) => 
+        !p.status || p.status === 'available' || p.status === 'active'
+      ).length;
       const totalViews = props.reduce((sum: number, p) => sum + (p.views || 0), 0);
       const totalSaves = props.reduce((sum: number, p) => sum + (p.saves || 0), 0);
       const totalContactRequests = props.reduce((sum: number, p) => sum + (p.contact_requests || 0), 0);
@@ -173,6 +187,61 @@ export class AdminAnalyticsService {
       });
     } catch (error) {
       console.error('Error in AdminAnalyticsService.getTopProperties:', error);
+      throw error;
+    }
+  }
+
+  static async getPropertyById(id: string): Promise<TopProperty | null> {
+    try {
+      const { data: p, error: propError } = await supabase
+        .from('properties')
+        .select('*')
+        .eq('id', id)
+        .single();
+
+      if (propError) throw propError;
+      if (!p) return null;
+
+      // Fetch seller name
+      let sellerName = 'Anonymous Seller';
+      if (p.user_id) {
+        const { data: seller } = await supabase
+          .from('clients')
+          .select('full_name')
+          .eq('id', p.user_id)
+          .single();
+        if (seller) {
+          sellerName = seller.full_name;
+        }
+      }
+
+      const views = p.views || 0;
+      const saves = p.saves || 0;
+      const contacts = p.contact_requests || 0;
+      const boost = p.admin_boost || 0;
+      const calculatedScore = (views * 1) + (saves * 5) + (contacts * 10) + boost;
+
+      return {
+        id: p.id,
+        title: p.title,
+        views: views,
+        location: p.location,
+        price: p.price,
+        property_category: p.property_category,
+        listing_type: p.listing_type,
+        bedrooms: p.bedrooms,
+        bathrooms: p.bathrooms,
+        size_sqft: p.size_sqft,
+        description: p.description,
+        amenities: p.amenities,
+        images: p.images,
+        popularity_score: p.popularity_score || calculatedScore,
+        admin_boost: boost,
+        seller_name: sellerName,
+        status: p.status || 'available'
+      };
+    } catch (error) {
+      console.error('Error in AdminAnalyticsService.getPropertyById:', error);
       throw error;
     }
   }

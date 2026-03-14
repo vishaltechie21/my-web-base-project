@@ -23,6 +23,7 @@ router.get('/cities', AdminAnalyticsController.getCitiesActivity);
  * @access  Private
  */
 router.get('/top-properties', AdminAnalyticsController.getTopProperties);
+router.get('/properties/:id', AdminAnalyticsController.getPropertyById);
 
 /**
  * @route   GET /api/admin/analytics/amenities
