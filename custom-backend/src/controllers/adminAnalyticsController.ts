@@ -65,4 +65,44 @@ export class AdminAnalyticsController {
       });
     }
   }
+
+  static async deactivateProperty(req: Request, res: Response): Promise<void> {
+    const { id } = req.params;
+    if (!id) {
+      res.status(400).json({ success: false, error: 'Property ID is required' });
+      return;
+    }
+    console.log(`📊 Deactivating property ${id}...`);
+    try {
+      await AdminAnalyticsService.deactivateProperty(id);
+      console.log('✅ Property deactivated successfully');
+      res.json({ success: true, message: 'Property deactivated successfully' });
+    } catch (error) {
+      console.error('❌ Error in AdminAnalyticsController.deactivateProperty:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to deactivate property'
+      });
+    }
+  }
+
+  static async deleteProperty(req: Request, res: Response): Promise<void> {
+    const { id } = req.params;
+    if (!id) {
+      res.status(400).json({ success: false, error: 'Property ID is required' });
+      return;
+    }
+    console.log(`📊 Deleting property ${id}...`);
+    try {
+      await AdminAnalyticsService.deleteProperty(id);
+      console.log('✅ Property deleted successfully');
+      res.json({ success: true, message: 'Property deleted successfully' });
+    } catch (error) {
+      console.error('❌ Error in AdminAnalyticsController.deleteProperty:', error);
+      res.status(500).json({
+        success: false,
+        error: error instanceof Error ? error.message : 'Failed to delete property'
+      });
+    }
+  }
 }

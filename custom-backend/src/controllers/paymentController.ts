@@ -7,7 +7,7 @@ export class PaymentController {
    * Create an order/subscription session for Cashfree
    */
   static async createOrder(req: Request, res: Response) {
-    const { planId, userId } = req.body;
+    const { planId, userId } = req.body as { planId: string; userId: string };
 
     if (!planId || !userId) {
       return res.status(400).json({ success: false, message: 'Plan ID and User ID are required' });
@@ -22,15 +22,19 @@ export class PaymentController {
         .single();
 
       if (planError || !plan) {
+        console.error('Plan Error:', planError);
         return res.status(404).json({ success: false, message: 'Plan not found' });
       }
 
-      // Fetch user details for Cashfree customer object
       const { data: user, error: userError } = await supabase
         .from('profiles') // Assuming profiles table stores user info
         .select('email, phone, full_name')
         .eq('id', userId)
         .single();
+
+      if (userError) {
+        console.warn('User lookup error (using fallback):', userError.message);
+      }
 
       // If user details missing, provide fallback to avoid blocking payment
       const customerEmail = user?.email || 'customer@maxpine.com';
@@ -50,9 +54,10 @@ export class PaymentController {
         orderId: orderData.order_id,
         paymentSessionId: orderData.payment_session_id
       });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Create Order Controller Error:', error);
-      return res.status(500).json({ success: false, message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      return res.status(500).json({ success: false, message: errorMessage });
     }
   }
 
@@ -60,7 +65,7 @@ export class PaymentController {
    * Verify payment status and activate subscription
    */
   static async verifyPayment(req: Request, res: Response) {
-    const { orderId } = req.body;
+    const { orderId } = req.body as { orderId: string };
 
     if (!orderId) {
       return res.status(400).json({ success: false, message: 'Order ID is required' });
@@ -79,14 +84,15 @@ export class PaymentController {
         return res.json({ 
           success: true, 
           message: 'Payment verified and subscription activated',
-          invoiceId: invoice.id 
+          invoiceId: (invoice as { id: string }).id 
         });
       }
 
       return res.status(400).json({ success: false, message: `Payment status: ${result.status}` });
-    } catch (error: any) {
+    } catch (error: unknown) {
       console.error('Verify Payment Controller Error:', error);
-      return res.status(500).json({ success: false, message: error.message });
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      return res.status(500).json({ success: false, message: errorMessage });
     }
   }
 
@@ -98,8 +104,9 @@ export class PaymentController {
     try {
       const sub = await SubscriptionService.getUserActiveSubscription(userId);
       return res.json({ success: true, data: sub });
-    } catch (error: any) {
-      return res.status(500).json({ success: false, message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      return res.status(500).json({ success: false, message: errorMessage });
     }
   }
 
@@ -107,12 +114,13 @@ export class PaymentController {
    * Plan Upgrade/Downgrade
    */
   static async changePlan(req: Request, res: Response) {
-    const { userId, newPlanId } = req.body;
+    const { userId, newPlanId } = req.body as { userId: string; newPlanId: string };
     try {
       const result = await SubscriptionService.upgradeDowngradePlan(userId, newPlanId);
       return res.json({ success: true, data: result });
-    } catch (error: any) {
-      return res.status(500).json({ success: false, message: error.message });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+      return res.status(500).json({ success: false, message: errorMessage });
     }
   }
 }

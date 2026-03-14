@@ -44,6 +44,7 @@ router.get('/', async (req: Request, res: Response) => {
         const { data, error } = await supabase
             .from('properties')
             .select('*')
+            .in('status', ['available', 'active'])
             .order('created_at', { ascending: false });
 
         if (error) throw error;
@@ -65,6 +66,7 @@ router.get('/featured', async (req: Request, res: Response) => {
         const { data, error } = await supabase
             .from('properties')
             .select('*')
+            .in('status', ['available', 'active'])
             .or('featured_expiry.is.null,featured_expiry.gt.now()')
             .order('is_featured', { ascending: false })
             .order('featured_priority', { ascending: false });
@@ -88,7 +90,7 @@ router.get('/recommended', async (req: Request, res: Response) => {
         const { data, error } = await supabase
             .from('properties')
             .select('*')
-            .eq('status', 'available')
+            .in('status', ['available', 'active'])
             .order('created_at', { ascending: false })
             .limit(10);
 
@@ -179,30 +181,7 @@ router.patch('/:id/boost', async (req: Request, res: Response) => {
     }
 });
 
-/**
- * @route   PATCH /api/properties/:id
- * @desc    Update a property
- * @access  Private
- */
-router.patch('/:id', async (req: Request, res: Response) => {
-    const { id } = req.params;
-    const updates = req.body;
 
-    try {
-        const { data, error } = await supabase
-            .from('properties')
-            .update(updates)
-            .eq('id', id)
-            .select()
-            .single();
-
-        if (error) throw error;
-        res.json({ success: true, data });
-    } catch (error: any) {
-        console.error('Error updating property:', error);
-        res.status(500).json({ success: false, error: error.message });
-    }
-});
 
 /**
  * @route   DELETE /api/properties/:id

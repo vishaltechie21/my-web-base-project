@@ -21,6 +21,8 @@ export interface TopProperty {
   views: number;
   location: string;
   price: number;
+  seller_name?: string;
+  status?: string;
 }
 
 export interface PopularAmenity {
@@ -112,32 +114,63 @@ export class AdminAnalyticsService {
 
   static async getTopProperties(): Promise<TopProperty[]> {
     try {
-      const { data, error } = await supabase
+      const { data: properties, error: propsError } = await supabase
         .from('properties')
         .select('*')
         .order('popularity_score', { ascending: false })
         .order('views', { ascending: false })
         .limit(10);
 
-      if (error) throw error;
+      if (propsError) throw propsError;
 
-      return (data || []).map((p) => ({
-        id: p.id,
-        title: p.title,
-        views: p.views || 0,
-        location: p.location,
-        price: p.price,
-        property_category: p.property_category,
-        listing_type: p.listing_type,
-        bedrooms: p.bedrooms,
-        bathrooms: p.bathrooms,
-        size_sqft: p.size_sqft,
-        description: p.description,
-        amenities: p.amenities,
-        images: p.images,
-        popularity_score: p.popularity_score,
-        admin_boost: p.admin_boost
-      }));
+      const props = (properties || []) as any[];
+      
+      // Get unique seller IDs
+      const sellerIds = [...new Set(props.map(p => p.user_id).filter(Boolean))];
+      
+      // Fetch seller names
+      let sellerMap: Record<string, string> = {};
+      if (sellerIds.length > 0) {
+        const { data: sellers, error: sellersError } = await supabase
+          .from('clients')
+          .select('id, full_name')
+          .in('id', sellerIds);
+        
+        if (!sellersError && sellers) {
+          sellers.forEach(s => {
+            sellerMap[s.id] = s.full_name;
+          });
+        }
+      }
+
+      return props.map((p) => {
+        // Calculate score if it's 0 or null
+        const views = p.views || 0;
+        const saves = p.saves || 0;
+        const contacts = p.contact_requests || 0;
+        const boost = p.admin_boost || 0;
+        const calculatedScore = (views * 1) + (saves * 5) + (contacts * 10) + boost;
+
+        return {
+          id: p.id,
+          title: p.title,
+          views: views,
+          location: p.location,
+          price: p.price,
+          property_category: p.property_category,
+          listing_type: p.listing_type,
+          bedrooms: p.bedrooms,
+          bathrooms: p.bathrooms,
+          size_sqft: p.size_sqft,
+          description: p.description,
+          amenities: p.amenities,
+          images: p.images,
+          popularity_score: p.popularity_score || calculatedScore,
+          admin_boost: boost,
+          seller_name: p.user_id ? (sellerMap[p.user_id] || 'Anonymous Seller') : 'Anonymous Seller',
+          status: p.status || 'available'
+        };
+      });
     } catch (error) {
       console.error('Error in AdminAnalyticsService.getTopProperties:', error);
       throw error;
@@ -168,6 +201,35 @@ export class AdminAnalyticsService {
         .slice(0, 10);
     } catch (error) {
       console.error('Error in AdminAnalyticsService.getPopularAmenities:', error);
+      throw error;
+    }
+  }
+  static async deactivateProperty(id: string): Promise<boolean> {
+    try {
+      const { error } = await supabase
+        .from('properties')
+        .update({ status: 'inactive' })
+        .eq('id', id);
+
+      if (error) throw error;
+      return true;
+    } catch (error) {
+      console.error('Error in AdminAnalyticsService.deactivateProperty:', error);
+      throw error;
+    }
+  }
+
+  static async deleteProperty(id: string): Promise<boolean> {
+    try {
+      const { error } = await supabase
+        .from('properties')
+        .delete()
+        .eq('id', id);
+
+      if (error) throw error;
+      return true;
+    } catch (error) {
+      console.error('Error in AdminAnalyticsService.deleteProperty:', error);
       throw error;
     }
   }

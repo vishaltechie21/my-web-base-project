@@ -41,7 +41,7 @@ export default function ClientSubscriptions() {
       console.error('Error fetching subscriptions:', error)
     } else {
       // Filter out subs where client data couldn't be fetched (if any)
-      setSubscriptions((subs as any) || [])
+      setSubscriptions((subs as unknown as SubscriptionInfo[]) || [])
     }
     setLoading(false)
   }

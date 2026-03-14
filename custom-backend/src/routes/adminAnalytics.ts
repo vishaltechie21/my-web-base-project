@@ -30,5 +30,7 @@ router.get('/top-properties', AdminAnalyticsController.getTopProperties);
  * @access  Private
  */
 router.get('/amenities', AdminAnalyticsController.getPopularAmenities);
+router.patch('/properties/:id/deactivate', AdminAnalyticsController.deactivateProperty);
+router.delete('/properties/:id', AdminAnalyticsController.deleteProperty);
 
 export default router;

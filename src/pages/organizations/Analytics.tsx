@@ -46,6 +46,32 @@ export default function OrganizationAnalytics() {
     return () => { isMounted = false }
   }, [])
 
+  const handleDeactivate = async (id: string) => {
+    if (!window.confirm('Are you sure you want to deactivate this property? It will no longer be visible to general users.')) return
+    try {
+      await AdminAnalyticsService.deactivateProperty(id)
+      setTopProperties(prev => prev.map(p => p.id === id ? { ...p, status: 'inactive' } : p))
+      if (selectedProperty?.id === id) {
+        setSelectedProperty(prev => prev ? { ...prev, status: 'inactive' } : null)
+      }
+      alert('Property deactivated successfully')
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Failed to deactivate property')
+    }
+  }
+
+  const handleDelete = async (id: string) => {
+    if (!window.confirm('Are you sure you want to permanently delete this property? This action cannot be undone.')) return
+    try {
+      await AdminAnalyticsService.deleteProperty(id)
+      setTopProperties(prev => prev.filter(p => p.id !== id))
+      setSelectedProperty(null)
+      alert('Property deleted successfully')
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Failed to delete property')
+    }
+  }
+
   if (loading) {
     return (
       <div className="mx-auto w-full max-w-7xl p-6">
@@ -254,10 +280,10 @@ export default function OrganizationAnalytics() {
 
       {/* Property Details Modal */}
       {selectedProperty && (
-        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-neutral-900/50 backdrop-blur-sm">
-          <div className="bg-background-secondary w-full max-w-2xl rounded-2xl shadow-2xl border border-neutral-200 overflow-hidden animate-in fade-in zoom-in duration-200">
+        <div className="fixed inset-0 z-[100] flex items-center justify-center p-4 bg-neutral-900/70 backdrop-blur-sm animate-in fade-in duration-300">
+          <div className="bg-background-secondary w-full max-w-2xl rounded-2xl shadow-2xl border border-neutral-200 overflow-hidden animate-in fade-in zoom-in duration-300">
             {/* Modal Header */}
-            <div className="px-6 py-4 border-b border-neutral-100 flex items-center justify-between bg-neutral-50/50">
+            <div className="px-6 py-4 border-b border-neutral-100 flex items-center justify-between bg-neutral-50">
               <h3 className="text-xl font-bold text-neutral-900">Property Details</h3>
               <button 
                 onClick={() => setSelectedProperty(null)}
@@ -312,6 +338,22 @@ export default function OrganizationAnalytics() {
                     <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-1">Listing Type</p>
                     <p className="text-neutral-800 font-medium capitalize">{selectedProperty.listing_type || 'N/A'}</p>
                   </div>
+                  <div>
+                    <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-1">Seller</p>
+                    <p className="text-primary font-semibold">
+                      <i className="fas fa-user-circle mr-2 text-primary/40" />
+                      {selectedProperty.seller_name || 'Anonymous Seller'}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-1">Status</p>
+                    <span className={`px-2 py-0.5 rounded text-xs font-bold uppercase ${
+                      selectedProperty.status === 'inactive' ? 'bg-error/10 text-error' : 
+                      selectedProperty.status === 'sold' ? 'bg-neutral-200 text-neutral-700' : 'bg-success/10 text-success'
+                    }`}>
+                      {selectedProperty.status || 'Active'}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="space-y-4">
@@ -346,12 +388,24 @@ export default function OrganizationAnalytics() {
                         {selectedProperty.views.toLocaleString()}
                       </p>
                     </div>
-                    <div>
-                      <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-1">System Score</p>
+                    <div className="group relative">
+                      <p className="text-xs font-bold text-neutral-400 uppercase tracking-wider mb-1 flex items-center">
+                        System Score
+                        <i className="fas fa-info-circle ml-1 text-neutral-300 cursor-help" />
+                      </p>
                       <p className="text-warning-dark font-bold">
                         <i className="fas fa-star mr-2 text-warning" />
                         {selectedProperty.popularity_score || 0}
                       </p>
+                      <div className="absolute bottom-full left-0 mb-2 w-48 p-2 bg-neutral-800 text-white text-[10px] rounded shadow-xl opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none z-50">
+                        <p className="font-bold mb-1 underline">Score Calculation:</p>
+                        <ul className="space-y-1">
+                          <li>• View: +1 point</li>
+                          <li>• Save: +5 points</li>
+                          <li>• Inquiry: +10 points</li>
+                          <li>• Admin Boost: +Variable</li>
+                        </ul>
+                      </div>
                     </div>
                   </div>
                 </div>
@@ -383,7 +437,25 @@ export default function OrganizationAnalytics() {
             </div>
 
             {/* Modal Footer */}
-            <div className="px-6 py-4 bg-neutral-50 border-t border-neutral-100 flex justify-end">
+            <div className="px-6 py-4 bg-neutral-50 border-t border-neutral-100 flex items-center justify-between">
+              <div className="flex gap-3">
+                {selectedProperty.status !== 'inactive' && (
+                  <button 
+                    onClick={() => handleDeactivate(selectedProperty.id)}
+                    className="px-4 py-2 bg-warning/10 text-warning-dark font-bold rounded-lg hover:bg-warning/20 transition-all border border-warning/20"
+                  >
+                    <i className="fas fa-pause mr-2" />
+                    Deactivate
+                  </button>
+                )}
+                <button 
+                  onClick={() => handleDelete(selectedProperty.id)}
+                  className="px-4 py-2 bg-error/10 text-error font-bold rounded-lg hover:bg-error/20 transition-all border border-error/20"
+                >
+                  <i className="fas fa-trash-alt mr-2" />
+                  Delete Property
+                </button>
+              </div>
               <button 
                 onClick={() => setSelectedProperty(null)}
                 className="px-6 py-2 bg-primary text-white font-bold rounded-lg hover:bg-primary-dark transition-all shadow-lg hover:shadow-primary/30"

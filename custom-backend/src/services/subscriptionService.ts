@@ -10,6 +10,17 @@ const CF_BASE_URL = CASHFREE_ENV === 'PROD'
   ? 'https://api.cashfree.com/pg' 
   : 'https://sandbox.cashfree.com/pg';
 
+export interface CashfreeOrderResponse {
+  order_id: string;
+  payment_session_id: string;
+  order_status: string;
+}
+
+export interface CashfreeVerifyResponse {
+  status: string;
+  data: unknown;
+}
+
 export class SubscriptionService {
   /**
    * 1. Cashfree Integration: Create Order
@@ -21,7 +32,7 @@ export class SubscriptionService {
     customerPhone: string;
     customerName: string;
     planId: string;
-  }) {
+  }): Promise<CashfreeOrderResponse> {
     const orderId = `SUB_${Date.now()}_${data.customerId.split('-')[0]}`;
     
     try {
@@ -62,16 +73,19 @@ export class SubscriptionService {
       });
 
       return response.data;
-    } catch (error: any) {
-      console.error('Cashfree Create Order Error:', error.response?.data || error.message);
-      throw new Error(`Cashfree Error: ${error.response?.data?.message || 'Failed to create order'}`);
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error)) {
+        console.error('Cashfree Create Order Error:', error.response?.data || error.message);
+        throw new Error(`Cashfree Error: ${error.response?.data?.message || 'Failed to create order'}`);
+      }
+      throw error;
     }
   }
 
   /**
    * 2. Cashfree Integration: Verify Payment
    */
-  static async verifyCashfreePayment(orderId: string) {
+  static async verifyCashfreePayment(orderId: string): Promise<CashfreeVerifyResponse> {
     try {
       const response = await axios.get(
         `${CF_BASE_URL}/orders/${orderId}`,
@@ -87,8 +101,10 @@ export class SubscriptionService {
         status: response.data.order_status, // PAID, ACTIVE, EXPIRED, etc.
         data: response.data
       };
-    } catch (error: any) {
-      console.error('Cashfree Verify Order Error:', error.response?.data || error.message);
+    } catch (error: unknown) {
+      if (axios.isAxiosError(error)) {
+        console.error('Cashfree Verify Order Error:', error.response?.data || error.message);
+      }
       throw new Error('Failed to verify payment with Cashfree');
     }
   }
@@ -209,6 +225,7 @@ export class SubscriptionService {
     if (!sub) throw new Error('Subscription not found for invoice');
 
     return {
+      id: uuidv4(),
       invoice_number: `INV-${Date.now()}`,
       order_id: orderId,
       user_id: sub.user_id,

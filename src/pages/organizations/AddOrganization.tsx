@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, useMemo } from 'react'
 import { useNavigate } from 'react-router-dom'
 import type { CrmRole, OrganizationPermission, CRMFeature } from '../../types/user'
 import { CORE_PERMISSIONS, HRMS_PERMISSIONS, PERMISSION_DESCRIPTIONS } from '../../utils/permissions'
@@ -435,15 +435,19 @@ useEffect(() => {
   }, [organization.email])
 
   // Debounced email check for managers
+  // Memoize managers with valid emails to satisfy linter and optimize performance
+  const managersWithEmails = useMemo(() => 
+    managers.filter(m => m.email && emailRegex.test(m.email)),
+    [managers.map(m => m.email).join(',')] // eslint-disable-line react-hooks/exhaustive-deps
+  )
+
   useEffect(() => {
-    const managersWithEmails = managers.filter(m => m.email && emailRegex.test(m.email))
-    
     const timers: NodeJS.Timeout[] = []
     
     managersWithEmails.forEach(manager => {
       const email = manager.email.trim().toLowerCase()
       
-      // If already checking or already checked and hasn't changed, skip
+      // If already checking/checked, skip
       if (managerEmailAvailability[manager.id]?.checking) return
 
       const timer = setTimeout(async () => {
@@ -477,18 +481,23 @@ useEffect(() => {
     })
 
     return () => timers.forEach(t => clearTimeout(t))
-  }, [managers.map(m => m.email).join(',')])
+    // Only re-run when the email list actually changes, or when the checking state is reset
+  }, [managersWithEmails]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Debounced email check for agents
+  const plannedUserEmails = plannedUsers.map(a => a.email).join(',')
+  const agentsWithEmails = useMemo(() => 
+    plannedUsers.filter(a => a.email && emailRegex.test(a.email)),
+    [plannedUserEmails] // eslint-disable-line react-hooks/exhaustive-deps
+  )
+
   useEffect(() => {
-    const agentsWithEmails = plannedUsers.filter(a => a.email && emailRegex.test(a.email))
-    
     const timers: NodeJS.Timeout[] = []
     
     agentsWithEmails.forEach(agent => {
       const email = agent.email.trim().toLowerCase()
       
-      // If already checking or already checked and hasn't changed, skip
+      // If already checking, skip
       if (agentEmailAvailability[agent.id]?.checking) return
 
       const timer = setTimeout(async () => {
@@ -516,7 +525,10 @@ useEffect(() => {
     })
 
     return () => timers.forEach(t => clearTimeout(t))
-  }, [plannedUsers.map(a => a.email).join(',')])
+    // We intentionally omit agentEmailAvailability here to prevent the restart loop.
+    // The checking guard handles concurrency, and useMemo handles dependency on data.
+  }, [agentsWithEmails]) // eslint-disable-line react-hooks/exhaustive-deps
+
   const totalUsers = managers.reduce((acc, manager) => {
     const validAgents = plannedUsers.filter((user) => {
       const passwordValid = !!user.password && !validatePasswordLength(user.password)

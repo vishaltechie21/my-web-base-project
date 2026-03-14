@@ -52,7 +52,10 @@ export default function PlanManagement() {
       
       if (!subsError && subs) {
         const totalSubscribers = subs.length
-        const monthlyRevenue = subs.reduce((acc, sub: any) => acc + (sub.plan?.price || 0), 0)
+        const monthlyRevenue = (subs as Array<{ plan: { price: number } | null }>).reduce(
+          (acc, sub) => acc + (sub.plan?.price || 0), 
+          0
+        )
         setStats({ totalSubscribers, monthlyRevenue })
       }
     }
@@ -85,8 +88,9 @@ export default function PlanManagement() {
       setEditingPlan(null)
       setFormData({ plan_name: '', price: 0, max_active_listings: 1, duration_days: 30, status: 'active' })
       fetchPlans()
-    } catch (error: any) {
-      Swal.fire('Error', error.message, 'error')
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Something went wrong'
+      Swal.fire('Error', errorMessage, 'error')
     } finally {
       setLoading(false)
     }
