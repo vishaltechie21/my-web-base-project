@@ -233,9 +233,30 @@ export class MetaOAuthController {
             console.log(`🚀 Redirecting user back to frontend: ${frontendUrl}`);
             res.redirect(`${frontendUrl}/integrations/meta-ads/callback?status=success&pages=${encodeURIComponent(JSON.stringify(savedPages))}`);
 
-        } catch (error) {
+        } catch (error: unknown) {
             console.error('❌ Error in Meta OAuth callback:', error);
-            res.status(500).json({ error: 'Failed to complete Meta OAuth flow' });
+            
+            let errorMessage = 'Failed to complete Meta OAuth flow';
+            let errorCode = 'UNKNOWN_ERROR';
+            
+            if (axios.isAxiosError(error)) {
+                errorMessage = error.response?.data?.error?.message || error.message;
+                errorCode = error.response?.data?.error?.code || error.code || 'AXIOS_ERROR';
+                
+                if (error.response?.data) {
+                    console.error('❌ Meta API response:', JSON.stringify(error.response.data));
+                }
+            } else if (error instanceof Error) {
+                errorMessage = error.message;
+            }
+            
+            console.error(`❌ Meta OAuth detailed error: [${errorCode}] ${errorMessage}`);
+
+            res.status(500).json({ 
+                error: 'Failed to complete Meta OAuth flow',
+                details: errorMessage,
+                code: errorCode
+            });
         }
     }
 
