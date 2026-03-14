@@ -83,6 +83,12 @@ export const aiCallingService = {
     error?: string;
   }> => {
     try {
+      console.log('[AI Call] initiateCall requested', {
+        orgToken: params.organizationToken ? '***' : 'missing',
+        phone: params.phoneNumber ? '***' : 'missing',
+        leadId: params.leadId ?? 'none',
+      });
+
       let targetNumber = params.phoneNumber.replace(/[^\d]/g, '');
       if (targetNumber.length === 10) {
         // 10-digit Indian number
@@ -101,6 +107,7 @@ export const aiCallingService = {
         .single();
 
       if (orgError || !organization) {
+        console.error('[AI Call] Organization not found', { orgError: orgError?.message, token: params.organizationToken ? '***' : 'missing' });
         return { success: false, callSid: '', message: 'Organization not found', error: 'ORG_NOT_FOUND' };
       }
 
@@ -110,8 +117,10 @@ export const aiCallingService = {
       let deskphone = CALLERDESK_AI_DESKPHONE;
 
       if (!apiKey || !deskphone) {
+        console.log('[AI Call] No env credentials, falling back to Supabase config for org', organization.id);
         const config = await CallerDeskService.getOrganizationConfig(organization.id);
         if (!config || !config.api_key) {
+          console.error('[AI Call] CONFIG_NOT_FOUND: No CallerDesk config in DB and CALLERDESK_AI_API_KEY/CALLERDESK_AI_DESKPHONE not set in env');
           return {
             success: false,
             callSid: '',
@@ -125,6 +134,7 @@ export const aiCallingService = {
       }
 
       if (!deskphone) {
+        console.error('[AI Call] NO_DESKPHONE: deskphone missing');
         return {
           success: false,
           callSid: '',
@@ -135,6 +145,7 @@ export const aiCallingService = {
 
       const sipExt = SIP_USERNAME;
       if (!sipExt) {
+        console.error('[AI Call] NO_SIP_EXT: SIP_USERNAME not set');
         return { success: false, callSid: '', message: 'SIP extension not configured (SIP_USERNAME)', error: 'NO_SIP_EXT' };
       }
 
