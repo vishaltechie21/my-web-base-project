@@ -1434,7 +1434,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                     {stats.allTimeTotalCalls}
                   </span>
                 </button>
-                <button
+                {/* <button
                   onClick={() => setActivePlatformTab('tata_tele')}
                   className={`${activePlatformTab === 'tata_tele'
                     ? 'border-primary text-primary'
@@ -1446,7 +1446,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                   <span className={`ml-2 py-0.5 px-1.5 rounded text-xs font-semibold ${activePlatformTab === 'tata_tele' ? 'text-primary' : 'text-neutral-400'}`}>
                     {stats.tataTeleCalls}
                   </span>
-                </button>
+                </button> */}
                 <button
                   onClick={() => setActivePlatformTab('callerdesk')}
                   className={`${activePlatformTab === 'callerdesk'

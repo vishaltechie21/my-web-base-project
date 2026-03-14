@@ -178,7 +178,7 @@ export default function MissedCallNotifications() {
             >
               All
             </button>
-            <button
+            {/* <button
               onClick={() => setActiveTab('tata_tele')}
               className={`${activeTab === 'tata_tele'
                 ? 'border-error text-error'
@@ -186,7 +186,7 @@ export default function MissedCallNotifications() {
                 } whitespace-nowrap py-2 px-1 border-b-2 font-medium text-sm transition-all duration-200`}
             >
               Tata Tele
-            </button>
+            </button> */}
             <button
               onClick={() => setActiveTab('callerdesk')}
               className={`${activeTab === 'callerdesk'
@@ -238,7 +238,7 @@ export default function MissedCallNotifications() {
                       <span className="truncate max-w-[120px]" title={call.agent_name || call.tata_agent_name}>
                         Agent: {call.agent_name || call.tata_agent_name}
                       </span>
-                      {call.calling_platform && (
+                      {/* {call.calling_platform && (
                         <span className={`ml-2 text-xs px-2 py-0.5 rounded-full font-semibold ${call.calling_platform === 'tata_tele'
                             ? 'bg-blue-100 text-blue-800 border border-blue-200'
                             : call.calling_platform === 'callerdesk'
@@ -247,7 +247,7 @@ export default function MissedCallNotifications() {
                           }`}>
                           {call.calling_platform === 'tata_tele' ? 'Tata Tele' : call.calling_platform === 'callerdesk' ? 'CallerDesk' : call.calling_platform}
                         </span>
-                      )}
+                      )} */}
                     </div>
                   )}
                 </div>

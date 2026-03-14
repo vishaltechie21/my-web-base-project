@@ -927,7 +927,7 @@ export default function CompletedCalls() {
                     {platformStats.all}
                   </span>
                 </button>
-                <button
+                {/* <button
                   onClick={() => setActivePlatformTab('tata_tele')}
                   className={`${activePlatformTab === 'tata_tele'
                     ? 'border-primary text-primary'
@@ -939,7 +939,7 @@ export default function CompletedCalls() {
                   <span className={`ml-2 py-0.5 px-2.5 rounded-full text-xs font-medium ${activePlatformTab === 'tata_tele' ? 'bg-primary/10 text-primary' : 'bg-neutral-100 text-neutral-600'}`}>
                     {platformStats.tata_tele}
                   </span>
-                </button>
+                </button> */}
                 <button
                   onClick={() => setActivePlatformTab('callerdesk')}
                   className={`${activePlatformTab === 'callerdesk'
@@ -966,7 +966,8 @@ export default function CompletedCalls() {
                 </div>
                 <div>
                   <p className="text-sm font-medium text-neutral-600">
-                    {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'tata_tele' ? 'Tata Tele' : 'CallerDesk'} Completed Calls (All Time)
+                    {/* {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'tata_tele' ? 'Tata Tele' : 'CallerDesk'} Completed Calls (All Time) */}
+                    {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'callerdesk' ? 'CallerDesk' : 'Platform'} Completed Calls (All Time)
                   </p>
                   <p className="text-2xl font-bold text-neutral-900">
                     {activePlatformTab === 'all' ? platformStats.all : activePlatformTab === 'tata_tele' ? platformStats.tata_tele : platformStats.callerdesk}
