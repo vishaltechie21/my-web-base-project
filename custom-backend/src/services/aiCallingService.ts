@@ -28,6 +28,8 @@ import { supabase } from '../config/database.js';
 const SIP_USERNAME = process.env.SIP_USERNAME || '';
 const CALLERDESK_AI_API_KEY = process.env.CALLERDESK_AI_API_KEY || '';
 const CALLERDESK_AI_DESKPHONE = process.env.CALLERDESK_AI_DESKPHONE || '';
+/** If set, use this as the CallerDesk agent number (must be a user in CallerDesk User Management). Use SIP extension 8368682258 after adding it as a user, or an existing agent e.g. 7060610521 for testing. */
+const CALLERDESK_AI_AGENT_NUMBER = process.env.CALLERDESK_AI_AGENT_NUMBER || '';
 
 const EXOTEL_RATE = 8000;  // G.711 μ-law from Asterisk
 const OPENAI_RATE = 24000; // OpenAI Realtime PCM16
@@ -152,6 +154,9 @@ export const aiCallingService = {
       // expects the 10-digit mobile number without the 0 prefix.
       const sipExt = sipExtRaw.replace(/^0+/, '');
 
+      // Optional override: use a CallerDesk-registered agent number (e.g. vishal 7060610521, or 8368682258 after adding AI Bot in User Management)
+      const envAgent = (CALLERDESK_AI_AGENT_NUMBER || '').replace(/\D/g, '').replace(/^91/, '').replace(/^0+/, '').slice(-10);
+
       // Store call context with a temporary ref before we get the actual SIP Call-ID
       const callRef = `ai-${Date.now()}-${Math.random().toString(36).substring(2, 8)}`;
       const context: AiCallContext = {
@@ -166,9 +171,9 @@ export const aiCallingService = {
       callContexts.set(callRef, context);
 
       const baseUrl = CallerDeskService.getBaseUrl();
-      const normalizedDeskphone = deskphone.length > 10 && deskphone.startsWith('91')
-        ? deskphone.substring(2)
-        : deskphone;
+      // Normalize deskphone to 10 digits (strip 91, leading 0)
+      let normalizedDeskphone = deskphone.replace(/\D/g, '').replace(/^91/, '').replace(/^0+/, '');
+      if (normalizedDeskphone.length > 10) normalizedDeskphone = normalizedDeskphone.slice(-10);
 
       // Step 1: Discover CallerDesk members via group list API
       let agentNum = sipExt;
@@ -230,21 +235,32 @@ export const aiCallingService = {
         console.warn('[AI Call] Failed to fetch CallerDesk groups/members:', msg);
       }
 
-      // Step 2: Set agent to "Login" status before click_to_call
-      const statusUrl = `${baseUrl}/update-working-status-v2?authcode=${encodeURIComponent(apiKey)}&member_name=AI-Bot&member_num=${encodeURIComponent(agentNum)}&direction=IVR&working_status=${encodeURIComponent('Login')}`;
-      console.log(`[AI Call] Step 2 - Setting agent status to Login for ${agentNum}`);
-
-      try {
-        const statusResp = await axios.get(statusUrl);
-        const statusData = statusResp.data;
-        console.log('[AI Call] Agent status response:', JSON.stringify(statusData));
-        if (statusData?.type !== 'success') {
-          console.warn('[AI Call] Agent status update not success, continuing anyway:', statusData?.message);
-        }
-      } catch (statusErr: unknown) {
-        const msg = statusErr instanceof Error ? statusErr.message : String(statusErr);
-        console.warn('[AI Call] Agent status update failed, continuing anyway:', msg);
+      // Override with env if set (use a number that exists in CallerDesk User Management)
+      if (envAgent) {
+        agentNum = envAgent;
+        memberId = ''; // v4 needs member_id from group; with env override we use v2
+        console.log('[AI Call] Using CALLERDESK_AI_AGENT_NUMBER from env:', agentNum);
       }
+
+      // Step 2: Set agent to "Login" status (try 10-digit then 11-digit with leading 0, or vice versa)
+      const otherVariant = agentNum.length === 10 ? `0${agentNum}` : agentNum.replace(/^0+/, '');
+      const toTry = otherVariant !== agentNum ? [agentNum, otherVariant] : [agentNum];
+      let statusOk = false;
+      for (const variant of toTry) {
+        const statusUrl = `${baseUrl}/update-working-status-v2?authcode=${encodeURIComponent(apiKey)}&member_name=AI-Bot&member_num=${encodeURIComponent(variant)}&direction=IVR&working_status=${encodeURIComponent('Login')}`;
+        console.log(`[AI Call] Step 2 - Setting agent status to Login for ${variant}`);
+        try {
+          const statusResp = await axios.get(statusUrl);
+          const statusData = statusResp.data;
+          console.log('[AI Call] Agent status response:', JSON.stringify(statusData));
+          if (statusData?.type === 'success') {
+            statusOk = true;
+            agentNum = variant;
+            break;
+          }
+        } catch { /* try next */ }
+      }
+      if (!statusOk) console.warn('[AI Call] Agent status update did not succeed. Continuing with click_to_call.');
 
       // Step 3: Call CallerDesk click_to_call (prefer v4 with member_id, fallback to v2)
       let callUrl: string;
