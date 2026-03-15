@@ -171,9 +171,10 @@ export const aiCallingService = {
       callContexts.set(callRef, context);
 
       const baseUrl = CallerDeskService.getBaseUrl();
-      // Normalize deskphone to 10 digits (strip 91, leading 0)
-      let normalizedDeskphone = deskphone.replace(/\D/g, '').replace(/^91/, '').replace(/^0+/, '');
-      if (normalizedDeskphone.length > 10) normalizedDeskphone = normalizedDeskphone.slice(-10);
+      // Normalize to 10 digits for logic; CallerDesk API expects 11-digit with leading 0 (e.g. 08069069457)
+      let deskphone10 = deskphone.replace(/\D/g, '').replace(/^91/, '').replace(/^0+/, '');
+      if (deskphone10.length > 10) deskphone10 = deskphone10.slice(-10);
+      const deskphoneForApi = deskphone10.length === 10 ? `0${deskphone10}` : deskphone10;
 
       // Step 1: Discover CallerDesk members via group list API
       let agentNum = sipExt;
@@ -262,16 +263,16 @@ export const aiCallingService = {
       }
       if (!statusOk) console.warn('[AI Call] Agent status update did not succeed. Continuing with click_to_call.');
 
-      // Step 3: Call CallerDesk click_to_call (prefer v4 with member_id, fallback to v2)
+      // Step 3: Call CallerDesk click_to_call (prefer v4 with member_id, fallback to v2). deskphone must be 11-digit with leading 0 (e.g. 08069069457).
       let callUrl: string;
       if (memberId) {
-        callUrl = `${baseUrl}/click_to_call_v4?authcode=${encodeURIComponent(apiKey)}&calling_party_b=${encodeURIComponent(targetNumber)}&deskphone=${encodeURIComponent(normalizedDeskphone)}&call_from_did=1&member_id=${encodeURIComponent(memberId)}`;
+        callUrl = `${baseUrl}/click_to_call_v4?authcode=${encodeURIComponent(apiKey)}&calling_party_b=${encodeURIComponent(targetNumber)}&deskphone=${encodeURIComponent(deskphoneForApi)}&call_from_did=1&member_id=${encodeURIComponent(memberId)}`;
       } else {
-        callUrl = `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(apiKey)}&calling_party_a=${encodeURIComponent(agentNum)}&calling_party_b=${encodeURIComponent(targetNumber)}&deskphone=${encodeURIComponent(normalizedDeskphone)}&call_from_did=1`;
+        callUrl = `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(apiKey)}&calling_party_a=${encodeURIComponent(agentNum)}&calling_party_b=${encodeURIComponent(targetNumber)}&deskphone=${encodeURIComponent(deskphoneForApi)}&call_from_did=1`;
       }
 
       console.log(
-        `[AI Call] Step 3 - Initiating call: agent=${agentNum}, memberId=${memberId || 'N/A'}, target=${targetNumber}, deskphone=${normalizedDeskphone}, api=${memberId ? 'v4' : 'v2'}`,
+        `[AI Call] Step 3 - Initiating call: agent=${agentNum}, memberId=${memberId || 'N/A'}, target=${targetNumber}, deskphone=${deskphoneForApi}, api=${memberId ? 'v4' : 'v2'}`,
       );
 
       const response = await axios.get(callUrl);
