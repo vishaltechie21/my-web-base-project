@@ -278,6 +278,10 @@ class SipService extends EventEmitter {
   private registerFailCount = 0;
 
   private activeCalls = new Map<string, SipCallSession>();
+  private sipListenPort: number;
+  private rtpPortMin: number;
+  private rtpPortMax: number;
+  private rtpPortsInUse = new Set<number>();
 
   private onIncomingCallHandler: IncomingCallHandler | null = null;
   private onAudioDataHandler: AudioDataHandler | null = null;
@@ -288,9 +292,27 @@ class SipService extends EventEmitter {
     this.localIp = process.env.SIP_LOCAL_IP || '0.0.0.0';
     this.sipServerHost = process.env.SIP_SERVER_HOST || '';
     this.sipServerPort = parseInt(process.env.SIP_SERVER_PORT || '5060', 10);
+    this.sipListenPort = parseInt(process.env.SIP_LISTEN_PORT || '5062', 10);
+    this.rtpPortMin = parseInt(process.env.SIP_RTP_PORT_MIN || '10000', 10);
+    this.rtpPortMax = parseInt(process.env.SIP_RTP_PORT_MAX || '10100', 10);
     this.sipUsername = process.env.SIP_USERNAME || '';
     this.sipPassword = process.env.SIP_PASSWORD || '';
     this.sipDomain = process.env.SIP_DOMAIN || this.sipServerHost;
+  }
+
+  /** Get next free RTP port in configured range (so Docker can expose the range). */
+  private getNextRtpPort(): number {
+    for (let p = this.rtpPortMin; p <= this.rtpPortMax; p += 2) {
+      if (!this.rtpPortsInUse.has(p)) {
+        this.rtpPortsInUse.add(p);
+        return p;
+      }
+    }
+    return 0;
+  }
+
+  private releaseRtpPort(port: number): void {
+    this.rtpPortsInUse.delete(port);
   }
 
   // -------------------------------------------------------------------------
@@ -340,10 +362,11 @@ class SipService extends EventEmitter {
     const session = this.activeCalls.get(callId);
     if (!session || !this.sipSocket) return;
 
+    const ourPort = this.sipSocket.address().port;
     const byeMsg = buildSipMessage(
       `BYE sip:${this.sipDomain} SIP/2.0`,
       [
-        ['Via', `SIP/2.0/UDP ${this.localIp}:${this.sipServerPort};branch=${generateBranch()}`],
+        ['Via', `SIP/2.0/UDP ${this.localIp}:${ourPort};branch=${generateBranch()}`],
         ['From', session.toHeader + (session.toHeader.includes(';tag=') ? '' : `;tag=${generateTag()}`)],
         ['To', session.fromHeader],
         ['Call-ID', session.callId],
@@ -376,12 +399,12 @@ class SipService extends EventEmitter {
         this.handleSipMessage(msg.toString(), rinfo);
       });
 
-      this.sipSocket.bind(0, () => {
+      this.sipSocket.bind(this.sipListenPort, () => {
         const addr = this.sipSocket!.address();
         if (this.localIp === '0.0.0.0') {
           this.localIp = this.getLocalIp();
         }
-        console.log(`[SIP] SIP socket bound to ${addr.address}:${addr.port}`);
+        console.log(`[SIP] SIP socket bound to ${addr.address}:${addr.port} (Asterisk must reach this for INVITE)`);
 
         this.sendRegister();
 
@@ -606,11 +629,15 @@ class SipService extends EventEmitter {
     // Send 100 Trying
     this.send100Trying(msg, rinfo);
 
-    // Open local RTP socket
+    const localRtpPort = this.getNextRtpPort();
+    if (!localRtpPort) {
+      console.error('[SIP] No free RTP port in range. Rejecting INVITE.');
+      this.send4xx(msg, rinfo, 503, 'Service Unavailable');
+      return;
+    }
+
     const rtpSocket = dgram.createSocket('udp4');
-    rtpSocket.bind(0, () => {
-      const rtpAddr = rtpSocket.address();
-      const localRtpPort = rtpAddr.port;
+    rtpSocket.bind(localRtpPort, () => {
       const ssrc = crypto.randomBytes(4).readUInt32BE(0);
 
       const session: SipCallSession = {
@@ -803,6 +830,7 @@ class SipService extends EventEmitter {
   private cleanupCall(callId: string): void {
     const session = this.activeCalls.get(callId);
     if (session) {
+      this.releaseRtpPort(session.localRtpPort);
       try {
         session.rtpSocket.close();
       } catch {

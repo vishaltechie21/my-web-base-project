@@ -44,6 +44,9 @@ services:
     container_name: maxpine-crm-backend-dev
     expose:
       - "3001"
+    ports:
+      - "5062:5062/udp"
+      - "10000-10100:10000-10100/udp"
     restart: unless-stopped
     env_file:
       - .env
