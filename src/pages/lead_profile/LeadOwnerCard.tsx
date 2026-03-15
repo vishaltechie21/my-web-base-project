@@ -21,23 +21,23 @@ export default function LeadOwnerCard({
     }
 
     return (
-        <div className="relative overflow-hidden rounded-2xl border border-neutral-200 shadow-lg mb-6 hover:shadow-xl transition-all duration-300">
+        <div className="relative overflow-hidden rounded-[28px] border border-[#d8ead9] bg-white shadow-[0_18px_45px_rgba(15,23,42,0.08)] mb-6 hover:shadow-[0_24px_55px_rgba(15,23,42,0.12)] transition-all duration-300">
             <button
                 onClick={onToggleExpanded}
                 className="w-full px-6 py-5 text-left cursor-pointer hover:opacity-95 transition-opacity duration-200"
                 style={{
-                    background: 'linear-gradient(135deg, var(--color-primary-700) 0%, var(--color-primary-600) 50%, var(--color-primary) 100%)'
+                    background: 'linear-gradient(135deg, #166534 0%, #16a34a 55%, #22c55e 100%)'
                 }}
             >
                 <div className="flex items-center justify-between">
                     <div className="flex items-center space-x-4 flex-1 min-w-0">
                         <div className="relative">
-                            <div className="w-14 h-14 bg-primary-100 rounded-full flex items-center justify-center border-2 border-primary-300 shadow-lg">
-                                <span className="text-primary font-bold text-lg">
+                            <div className="w-14 h-14 bg-white/90 rounded-full flex items-center justify-center border-2 border-white/40 shadow-lg">
+                                <span className="text-success font-bold text-lg">
                                     {assignedUser.name.split(' ').map((n: string) => n[0]).join('').toUpperCase()}
                                 </span>
                             </div>
-                            <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-success rounded-full border-2 border-primary-300 flex items-center justify-center shadow-md">
+                            <div className="absolute -bottom-1 -right-1 w-5 h-5 bg-[#86efac] rounded-full border-2 border-white/50 flex items-center justify-center shadow-md">
                                 <i className="fas fa-check text-white text-xs"></i>
                             </div>
                         </div>
@@ -57,19 +57,19 @@ export default function LeadOwnerCard({
             </button>
 
             {isExpanded && (
-                <div className="px-6 py-4 bg-white border-t border-neutral-200 transition-all duration-300 ease-in-out">
+                <div className="px-6 py-4 bg-[linear-gradient(180deg,_#f7fcf8,_#ffffff)] border-t border-[#dbe7dc] transition-all duration-300 ease-in-out">
                     <div className="flex flex-wrap items-center gap-3">
                         {assignedUser.email && (
                             <a
                                 href={`mailto:${assignedUser.email}`}
-                                className="group inline-flex items-center space-x-2 px-4 py-2.5 bg-info-light/50 hover:bg-info-light border border-info/20 rounded-xl text-sm font-semibold text-info-dark transition-all duration-200 hover:shadow-md hover:scale-105"
+                                className="group inline-flex items-center space-x-2 px-4 py-2.5 bg-[#edf9ef] hover:bg-success/10 border border-success/20 rounded-xl text-sm font-semibold text-success-dark transition-all duration-200 hover:shadow-md hover:scale-105"
                                 title={assignedUser.email}
                             >
-                                <div className="w-8 h-8 bg-info/10 rounded-lg flex items-center justify-center group-hover:bg-info/20 transition-colors">
-                                    <i className="fas fa-envelope text-info text-xs"></i>
+                                <div className="w-8 h-8 bg-success/10 rounded-lg flex items-center justify-center group-hover:bg-success/20 transition-colors">
+                                    <i className="fas fa-envelope text-success text-xs"></i>
                                 </div>
                                 <span className="truncate max-w-[200px]">{assignedUser.email}</span>
-                                <i className="fas fa-external-link-alt text-info/60 text-xs opacity-0 group-hover:opacity-100 transition-opacity"></i>
+                                <i className="fas fa-external-link-alt text-success/60 text-xs opacity-0 group-hover:opacity-100 transition-opacity"></i>
                             </a>
                         )}
 
@@ -93,7 +93,7 @@ export default function LeadOwnerCard({
                                 }}
                                 disabled={areTopActionsTemporarilyDisabled}
                                 aria-disabled={areTopActionsTemporarilyDisabled}
-                                className={`ml-auto px-4 py-2.5 text-sm font-medium text-primary bg-primary/10 border border-primary/20 rounded-xl transition-colors duration-200 flex items-center gap-2 ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-primary/20 cursor-pointer'}`}
+                                className={`ml-auto px-4 py-2.5 text-sm font-medium text-success bg-success/10 border border-success/20 rounded-xl transition-colors duration-200 flex items-center gap-2 ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-success/20 cursor-pointer'}`}
                                 title={`Reassign ${lead.is_deal ? 'deal' : 'lead'}`}
                             >
                                 <i className="fas fa-user-edit"></i>

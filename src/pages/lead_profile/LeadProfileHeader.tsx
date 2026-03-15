@@ -227,23 +227,27 @@ export default function LeadProfileHeader({
     const shouldShowNameTooltip = displayName.length > 15
 
     return (
-        <div className="mb-8">
-            <div className="flex items-start justify-between">
+        <div className="mb-8 rounded-[30px] border border-[#dbead9] bg-[radial-gradient(circle_at_top_left,_rgba(22,163,74,0.16),_transparent_36%),linear-gradient(135deg,_#f6fff7,_#ffffff_62%,_#f3f4f6)] p-6 shadow-[0_24px_70px_rgba(15,23,42,0.08)] sm:p-8">
+            <div className="flex flex-col gap-6 xl:flex-row xl:items-start xl:justify-between">
                 <div className="flex items-start">
                     <button
                         onClick={handleBackClick}
-                        className={`mr-4 mt-1 p-2 rounded-lg transition-colors duration-200 ${areTopActionsTemporarilyDisabled ? 'text-neutral-400 cursor-not-allowed' : 'text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 cursor-pointer'}`}
+                        className={`mr-4 mt-1 rounded-2xl border border-[#d8ead9] bg-white/85 p-3 shadow-sm transition-colors duration-200 ${areTopActionsTemporarilyDisabled ? 'text-neutral-400 cursor-not-allowed' : 'text-neutral-600 hover:text-success hover:bg-white cursor-pointer'}`}
                         aria-disabled={areTopActionsTemporarilyDisabled}
                     >
                         <i className="fas fa-arrow-left text-xl"></i>
                     </button>
 
                     <div className="flex items-start">
-                        <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg flex-shrink-0">
+                        <div className="w-14 h-14 bg-success rounded-2xl flex items-center justify-center mr-4 shadow-[0_16px_32px_rgba(22,163,74,0.24)] flex-shrink-0">
                             <i className={`fas ${lead.is_deal ? 'fa-handshake' : 'fa-user-circle'} text-white text-xl`}></i>
                         </div>
                         <div>
-                            <h1 className="text-4xl font-bold text-neutral-800 mb-2">
+                            <span className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#bbf7d0] bg-white/80 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.28em] text-success shadow-sm">
+                                <i className="fas fa-leaf text-[10px]"></i>
+                                {lead.is_deal ? 'Deal Workspace' : 'Lead Workspace'}
+                            </span>
+                            <h1 className="text-4xl font-black tracking-tight text-neutral-900 mb-1">
                                 {shouldShowNameTooltip ? (
                                     <Tooltip content={displayName} maxLength={15}>
                                         <span className="cursor-help">{truncatedName}</span>
@@ -252,7 +256,7 @@ export default function LeadProfileHeader({
                                     <span>{displayName}</span>
                                 )}
                             </h1>
-                            <p className="text-neutral-600 text-lg">
+                            <p className="text-sm leading-6 text-neutral-600">
                                 {lead.is_deal ? 'Deal Details & Information' : 'Lead Details & Information'}
                             </p>
                         </div>
@@ -318,7 +322,7 @@ export default function LeadProfileHeader({
                         onClick={handleWhatsappClick}
                         disabled={areTopActionsTemporarilyDisabled}
                         aria-disabled={areTopActionsTemporarilyDisabled}
-                        className={`w-10 h-10 rounded-full font-medium text-sm flex items-center justify-center transition-all duration-200 shadow-lg ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed bg-neutral-300 text-neutral-500 shadow-none' : 'bg-success text-white hover:bg-success-dark cursor-pointer hover:shadow-xl hover:scale-105'}`}
+                        className={`w-11 h-11 rounded-2xl font-medium text-sm flex items-center justify-center transition-all duration-200 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed bg-neutral-300 text-neutral-500 shadow-none' : 'bg-success text-white hover:bg-success-dark cursor-pointer'}`}
                         title="WhatsApp"
                     >
                         <i className="fab fa-whatsapp text-lg"></i>
@@ -329,7 +333,7 @@ export default function LeadProfileHeader({
                         onClick={handleEmailClick}
                         disabled={areTopActionsTemporarilyDisabled}
                         aria-disabled={areTopActionsTemporarilyDisabled}
-                        className={`w-10 h-10 rounded-full font-medium text-sm flex items-center justify-center transition-all duration-200 shadow-lg ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed bg-neutral-300 text-neutral-500 shadow-none' : 'bg-info text-white hover:bg-info-dark cursor-pointer hover:shadow-xl hover:scale-105'}`}
+                        className={`w-11 h-11 rounded-2xl font-medium text-sm flex items-center justify-center transition-all duration-200 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed bg-neutral-300 text-neutral-500 shadow-none' : 'bg-[#edf9ef] text-success hover:bg-success hover:text-white cursor-pointer'}`}
                         title="Send Email"
                     >
                         <i className="fas fa-envelope text-lg"></i>
@@ -341,7 +345,7 @@ export default function LeadProfileHeader({
                             onClick={handleConvertClick}
                             disabled={areTopActionsTemporarilyDisabled}
                             aria-disabled={areTopActionsTemporarilyDisabled}
-                            className={`whitespace-nowrap px-4 py-2 bg-success text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-success-dark cursor-pointer'}`}
+                            className={`whitespace-nowrap px-5 py-2.5 bg-success text-white rounded-full transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-success-dark cursor-pointer'}`}
                         >
                             <i className="fas fa-exchange-alt"></i>
                             Convert to Deal
@@ -352,7 +356,7 @@ export default function LeadProfileHeader({
                         <button
                             data-top-action-button="assign"
                             onClick={handleAssignClick}
-                            className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : ''}`}
+                            className={`whitespace-nowrap px-5 py-2.5 bg-[#edf9ef] text-success border border-success/20 rounded-full hover:bg-success hover:text-white transition-colors duration-200 flex items-center gap-2 shadow-sm cursor-pointer ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : ''}`}
                             aria-disabled={areTopActionsTemporarilyDisabled}
                         >
                             <i className="fas fa-user-plus"></i>
@@ -365,7 +369,7 @@ export default function LeadProfileHeader({
                             <select
                                 value={lead.status || 'Not Contacted'}
                                 onChange={handleStatusChange}
-                                className={`appearance-none pl-10 pr-10 py-2 rounded-lg text-sm font-semibold border-2 focus:outline-none focus:ring-2 focus:ring-primary hover:shadow-md transition-all duration-200 ${getStatusColor(lead.status)} ${(areTopActionsTemporarilyDisabled || !canEditLeadStatus) ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
+                                className={`appearance-none pl-10 pr-10 py-2.5 rounded-full text-sm font-semibold border-2 focus:outline-none focus:ring-2 focus:ring-success/20 hover:shadow-md transition-all duration-200 ${getStatusColor(lead.status)} ${(areTopActionsTemporarilyDisabled || !canEditLeadStatus) ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
                                 style={{
                                     backgroundImage: `url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='m6 8 4 4 4-4'/%3e%3c/svg%3e")`,
                                     backgroundPosition: 'right 0.5rem center',
@@ -390,7 +394,7 @@ export default function LeadProfileHeader({
                             onClick={handleDeleteClick}
                             disabled={areTopActionsTemporarilyDisabled}
                             aria-disabled={areTopActionsTemporarilyDisabled}
-                            className={`whitespace-nowrap px-4 py-2 bg-error text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-error-dark cursor-pointer'}`}
+                            className={`whitespace-nowrap px-5 py-2.5 bg-[#edf9ef] text-success border border-success/20 rounded-full transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-success hover:text-white cursor-pointer'}`}
                             title="Delete Lead"
                         >
                             <i className="fas fa-trash-alt"></i>

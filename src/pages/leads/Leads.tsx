@@ -19,6 +19,8 @@ import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal'
 import { LEAD_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
 import { CustomSelect } from '../../components/ui/CustomSelect'
+import { MetricCard } from '../../components/ui/MetricCard'
+import { SectionCard } from '../../components/ui/SectionCard'
 
 
 const LEADS_FILTER_STORAGE_KEY = 'leads-filter-state'
@@ -2257,30 +2259,34 @@ export default function Leads() {
         ) : (
           <div className="mx-auto w-full max-w-7xl">
             {/* Header */}
-            <div className="mb-8">
-              <div className="flex items-center justify-between mb-4">
+            <div className="mb-8 rounded-[30px] border border-[#dbead9] bg-[radial-gradient(circle_at_top_left,_rgba(22,163,74,0.16),_transparent_38%),linear-gradient(135deg,_#f6fff7,_#ffffff_60%,_#f3f4f6)] p-6 shadow-[0_24px_70px_rgba(15,23,42,0.08)] sm:p-8">
+              <div className="mb-6 flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
                 <div className="flex items-center">
                   {viewMode === 'agent' && (
                     <button
                       onClick={() => navigate(-1)}
-                      className="mr-4 p-2 text-neutral-600 hover:text-neutral-800 hover:bg-neutral-100 rounded-lg transition-colors duration-200 cursor-pointer"
+                      className="mr-4 rounded-2xl border border-[#d8ead9] bg-white/85 p-3 text-neutral-600 shadow-sm transition-colors duration-200 hover:bg-white hover:text-success cursor-pointer"
                     >
                       <i className="fas fa-arrow-left text-xl"></i>
                     </button>
                   )}
-                  <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                  <div className="mr-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-success text-white shadow-[0_16px_32px_rgba(22,163,74,0.24)] flex-shrink-0">
                     <i className="fas fa-users text-white text-xl"></i>
                   </div>
                   <div>
-                    <h1 className="text-4xl font-bold text-neutral-800 mb-2">
+                    <span className="mb-3 inline-flex items-center gap-2 rounded-full border border-[#bbf7d0] bg-white/80 px-4 py-2 text-[11px] font-semibold uppercase tracking-[0.28em] text-success shadow-sm">
+                      <i className="fas fa-leaf text-[10px]"></i>
+                      Lead Workspace
+                    </span>
+                    <h1 className="text-4xl font-black tracking-tight text-neutral-900 mb-1">
                       {viewMode === 'agent' ? `${selectedAgent?.name}'s Leads` :
                         profile?.role === 'organization' ? 'Leads Management' :
                           profile?.role === 'manager' ? 'Agent Leads Overview' :
                             profile?.role === 'agent' ? 'My Assigned Leads' :
                               'Leads Management'}
                     </h1>
-                    <p className="text-neutral-600 text-lg">
-                      {viewMode === 'agent' ? `Viewing all leads assigned to  ${selectedAgent?.name}` :
+                    <p className="max-w-2xl text-sm leading-6 text-neutral-600">
+                      {viewMode === 'agent' ? `Viewing all leads assigned to ${selectedAgent?.name}` :
                         profile?.role === 'organization' ? "View and manage all your organization's leads" :
                           profile?.role === 'manager' ? 'Monitor leads assigned to your agents' :
                             profile?.role === 'agent' ? 'View and work on your assigned leads' :
@@ -2290,13 +2296,13 @@ export default function Leads() {
                 </div>
 
                 {/* Action buttons */}
-                <div className="flex items-center gap-3">
+                <div className="flex flex-wrap items-center gap-3 xl:justify-end">
                   {/* Refresh Housing.com Leads Button */}
                   {(profile?.role === 'organization' || profile?.role === 'administrator') && (
                     <button
                       onClick={handleRefreshHousingLeads}
                       disabled={isRefreshingHousing}
-                      className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-success text-white hover:bg-success-dark disabled:opacity-50 disabled:cursor-not-allowed"
+                      className="inline-flex items-center rounded-full bg-success px-5 py-2.5 text-sm font-semibold text-white shadow-[0_14px_30px_rgba(22,163,74,0.22)] transition-all duration-200 hover:bg-success-dark disabled:opacity-50 disabled:cursor-not-allowed"
                       title="Refresh Housing.com Leads"
                     >
                       {isRefreshingHousing ? (
@@ -2313,19 +2319,22 @@ export default function Leads() {
                     </button>
                   )}
 
-                  {/* Search Bar */}
-                  <div className="relative">
-                    <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-                    <input
-                      type="text"
-                      placeholder="Search leads by name, email, phone, or description..."
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
-                    />
-                  </div>
+                </div>
+              </div>
 
-                  <div className="relative group">
+              <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center">
+                <div className="relative">
+                  <i className="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-success/70"></i>
+                  <input
+                    type="text"
+                    placeholder="Search leads by name, email, phone, or description..."
+                    value={searchTerm}
+                    onChange={(e) => setSearchTerm(e.target.value)}
+                    className="w-full rounded-2xl border border-[#d8ead9] bg-white/90 py-3 pl-12 pr-4 text-sm text-neutral-700 shadow-sm outline-none transition-all duration-200 focus:border-success focus:ring-2 focus:ring-success/20"
+                  />
+                </div>
+
+                <div className="relative group justify-self-start xl:justify-self-end">
                     <button
                       type="button"
                       data-filter-toggle="true"
@@ -2340,14 +2349,14 @@ export default function Leads() {
                         e.stopPropagation(); // Prevent event bubbling to avoid conflict with click-outside handler
                         setShowZohoFilters(!showZohoFilters);
                       }}
-                      className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${activeZohoFiltersCount > 0
+                      className={`inline-flex items-center rounded-full px-5 py-2.5 text-sm font-semibold transition-all duration-200 ${activeZohoFiltersCount > 0
                         ? 'bg-neutral-100 text-neutral-400 border-2 border-neutral-200 cursor-not-allowed opacity-70'
                         : showZohoFilters
-                          ? 'bg-white text-primary border-2 border-primary shadow-md'
-                          : 'bg-primary text-white border-2 border-primary hover:bg-primary-700'
+                          ? 'bg-white text-success border-2 border-success shadow-md'
+                          : 'bg-[#ecf9ef] text-success border-2 border-[#cfe8d1] hover:bg-white'
                         } relative`}
                     >
-                      <i className={`fas fa-filter mr-2 ${activeZohoFiltersCount > 0 ? 'text-neutral-400' : showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
+                      <i className={`fas fa-filter mr-2 ${activeZohoFiltersCount > 0 ? 'text-neutral-400' : 'text-success'}`} data-filter-toggle="true"></i>
                       <span data-filter-toggle="true">
                         {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
                       </span>
@@ -2364,93 +2373,46 @@ export default function Leads() {
                         Remove the filter
                       </div>
                     )}
-                  </div>
                 </div>
               </div>
 
               {/* Stats Cards - Show for all roles including administrators */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
                 {/* Total Leads */}
-                <div
+                <MetricCard
+                  title={profile?.role === 'organization' || profile?.role === 'administrator' ? 'Total Leads' : profile?.role === 'manager' ? 'Agent Leads' : 'Total Leads'}
+                  value={totalLeadsCount}
+                  icon="fas fa-chart-bar"
+                  isActive={statusFilter === 'all'}
                   onClick={() => setStatusFilter('all')}
-                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${statusFilter === 'all'
-                    ? 'border-2 border-primary bg-primary-50'
-                    : 'border hover:border-primary'
-                    }`}
-                >
-                  <div className="flex items-center">
-                    <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
-                      <i className="fas fa-chart-bar text-primary text-lg"></i>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium text-neutral-600 truncate">
-                        {profile?.role === 'organization' || profile?.role === 'administrator' ? 'Total Leads' :
-                          profile?.role === 'manager' ? 'Agent Leads' :
-                            'Total Leads'}
-                      </p>
-                      <p className="text-xl font-bold text-neutral-900">{totalLeadsCount}</p>
-                    </div>
-                  </div>
-                </div>
+                />
 
                 {/* Contacted Leads */}
-                <div
+                <MetricCard
+                  title="Contacted Leads"
+                  value={contactedCount}
+                  icon="fas fa-phone"
+                  isActive={statusFilter === 'Contacted'}
                   onClick={() => setStatusFilter('Contacted')}
-                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${statusFilter === 'Contacted'
-                    ? 'border-2 border-primary bg-primary-50'
-                    : 'border hover:border-primary'
-                    }`}
-                >
-                  <div className="flex items-center">
-                    <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
-                      <i className="fas fa-phone text-primary text-lg"></i>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium text-neutral-600 truncate">Contacted Leads</p>
-                      <p className="text-xl font-bold text-neutral-900">{contactedCount}</p>
-                    </div>
-                  </div>
-                </div>
+                />
 
                 {/* Non Contacted Leads */}
-                <div
+                <MetricCard
+                  title="Non Contacted Leads"
+                  value={notContactedCount}
+                  icon="fas fa-user-clock"
+                  isActive={statusFilter === 'Not Contacted'}
                   onClick={() => setStatusFilter('Not Contacted')}
-                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${statusFilter === 'Not Contacted'
-                    ? 'border-2 border-primary bg-primary-50'
-                    : 'border hover:border-primary'
-                    }`}
-                >
-                  <div className="flex items-center">
-                    <div className="w-10 h-10 bg-neutral-50 rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
-                      <i className="fas fa-user-clock text-neutral-600 text-lg"></i>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium text-neutral-600 truncate">Non Contacted Leads</p>
-                      <p className="text-xl font-bold text-neutral-900">{notContactedCount}</p>
-                    </div>
-                  </div>
-                </div>
+                />
 
                 {/* Other Lead */}
-                <div
+                <MetricCard
+                  title="Other Lead"
+                  value={otherLeadCount}
+                  icon="fas fa-ellipsis-h"
+                  isActive={statusFilter === 'Other'}
                   onClick={() => setStatusFilter('Other')}
-                  className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${statusFilter === 'Other'
-                    ? 'border-2 border-primary bg-primary-50'
-                    : 'border hover:border-primary'
-                    }`}
-                >
-                  <div className="flex items-center">
-                    <div className="w-10 h-10 bg-error-light rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
-                      <i className="fas fa-ellipsis-h text-error text-lg"></i>
-                    </div>
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-medium text-neutral-600 truncate">Other Lead</p>
-                      <p className="text-xl font-bold text-neutral-900">
-                        {otherLeadCount}
-                      </p>
-                    </div>
-                  </div>
-                </div>
+                />
               </div>
 
               {/* Top bulk action bar removed - actions are shown near the table */}
@@ -2471,7 +2433,7 @@ export default function Leads() {
         )} */}
 
               {/* Lead Source Statistics */}
-              <div className="mb-8">
+              <SectionCard className="mb-8" contentClassName="p-6">
                 <LeadSourceStats
                   organizationId={profile?.organization_id || undefined}
                   agentId={viewMode === 'agent' ? selectedAgent?.id : undefined}
@@ -2479,7 +2441,7 @@ export default function Leads() {
                   onCardClick={handleCardClick}
                   activeFilter={leadSourceFilter === 'all' ? undefined : leadSourceFilter}
                 />
-              </div>
+              </SectionCard>
 
               {/* Results Summary */}
               {shouldShowFilterBar && (

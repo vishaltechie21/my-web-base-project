@@ -45,8 +45,8 @@ function NavItem({
       tabIndex={disabled ? -1 : undefined}
       className={({ isActive }) =>
         `flex items-center ${collapsed ? 'h-14 w-14 justify-center px-0' : 'px-4'} ${collapsed ? 'gap-0' : 'gap-3'} ${collapsed ? 'rounded-2xl' : 'rounded-xl'} ${collapsed ? '' : 'border'} ${collapsed ? 'py-0' : 'py-3'} text-sm transition-all duration-200 ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${isActive
-          ? (collapsed ? 'bg-primary/10 text-primary' : 'border-primary/30 bg-primary/10 text-primary')
-          : (collapsed ? 'bg-transparent text-neutral-700' : 'border-neutral-200 bg-white text-neutral-700 hover:bg-neutral-50 hover:border-primary/20 hover:text-primary')
+          ? (collapsed ? 'bg-success/10 text-success' : 'border-success/30 bg-success/10 text-success')
+          : (collapsed ? 'bg-transparent text-success' : 'border-neutral-200 bg-white text-success hover:bg-success/5 hover:border-success/20 hover:text-success-dark')
         }`
       }
       title={label}
@@ -93,7 +93,7 @@ function SectionHeader({
   return (
     <button
       type="button"
-      className={`flex w-full items-center ${collapsed ? 'justify-center h-14' : 'justify-between'} ${collapsed ? 'rounded-2xl px-0' : 'rounded-xl px-4'} ${collapsed ? '' : 'border border-neutral-200'} bg-white py-3 text-left text-sm text-neutral-700 transition-all duration-200 ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-neutral-50 hover:border-primary/20'} focus:outline-none focus-visible:ring-2 focus-visible:ring-primary`}
+      className={`flex w-full items-center ${collapsed ? 'justify-center h-14' : 'justify-between'} ${collapsed ? 'rounded-2xl px-0' : 'rounded-xl px-4'} ${collapsed ? '' : 'border border-neutral-200'} bg-white py-3 text-left text-sm text-success transition-all duration-200 ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer hover:bg-success/5 hover:border-success/20 hover:text-success-dark'} focus:outline-none focus-visible:ring-2 focus-visible:ring-success`}
       onClick={handleClick}
       onKeyDown={handleKeyDown}
       aria-expanded={isOpen}
@@ -374,6 +374,9 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       <div>
         <div className={`flex flex-col space-y-2 ${collapsed ? 'items-center' : ''}`}>
           <NavItem to={getRoleBasedRoute('/dashboard', profile?.role)} icon={<i className="fas fa-chart-pie" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+          {(profile?.role === 'administrator' || profile?.role === 'organization') && (
+            <NavItem to="/analytics/cube" icon={<i className="fas fa-microchip" aria-hidden></i>} label="Cube Analytics" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+          )}
         </div>
       </div>
 

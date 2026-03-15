@@ -29,7 +29,7 @@ export default function LeadProfileToolbar({
 
     return (
         <div className="mb-6">
-            <div className="bg-white rounded-lg shadow-sm border border-neutral-200 px-4 py-3">
+            <div className="rounded-[24px] border border-[#d8ead9] bg-[linear-gradient(180deg,_#f7fcf8,_#ffffff)] px-4 py-3 shadow-sm">
                 <div className="flex items-center gap-2 overflow-x-auto justify-between">
                     {hasTaskButtons && (
                         <div className="flex items-center gap-2">
@@ -38,7 +38,7 @@ export default function LeadProfileToolbar({
                                     onClick={onCreateTask}
                                     disabled={areTopActionsTemporarilyDisabled}
                                     aria-disabled={areTopActionsTemporarilyDisabled}
-                                    className={`whitespace-nowrap px-4 py-2 bg-primary text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-primary-dark cursor-pointer'}`}
+                                    className={`whitespace-nowrap px-4 py-2.5 bg-success text-white rounded-full transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-success-dark cursor-pointer'}`}
                                 >
                                     <i className="fas fa-plus"></i>
                                     Create Task
@@ -48,12 +48,12 @@ export default function LeadProfileToolbar({
                                 onClick={onShowOpenTasks}
                                 disabled={areTopActionsTemporarilyDisabled}
                                 aria-disabled={areTopActionsTemporarilyDisabled}
-                                className={`whitespace-nowrap px-4 py-2 bg-warning text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-warning-dark cursor-pointer'}`}
+                                className={`whitespace-nowrap px-4 py-2.5 bg-[#edf9ef] text-success border border-success/20 rounded-full transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-success hover:text-white cursor-pointer'}`}
                             >
                                 <i className="fas fa-folder-open"></i>
                                 Open Tasks
                                 {taskCounts.open > 0 && (
-                                    <span className="ml-1 bg-error text-white text-xs rounded-full px-2 py-0.5 min-w-[1.25rem] h-5 flex items-center justify-center">
+                                    <span className="ml-1 bg-success text-white text-xs rounded-full px-2 py-0.5 min-w-[1.25rem] h-5 flex items-center justify-center">
                                         {taskCounts.open}
                                     </span>
                                 )}
@@ -62,12 +62,12 @@ export default function LeadProfileToolbar({
                                 onClick={onShowClosedTasks}
                                 disabled={areTopActionsTemporarilyDisabled}
                                 aria-disabled={areTopActionsTemporarilyDisabled}
-                                className={`whitespace-nowrap px-4 py-2 bg-error text-white rounded-lg transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-error-dark cursor-pointer'}`}
+                                className={`whitespace-nowrap px-4 py-2.5 bg-[#166534] text-white rounded-full transition-colors duration-200 flex items-center gap-2 shadow-sm ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-[#14532d] cursor-pointer'}`}
                             >
                                 <i className="fas fa-check-circle"></i>
                                 Closed Tasks
                                 {taskCounts.closed > 0 && (
-                                    <span className="ml-1 bg-success text-white text-xs rounded-full px-2 py-0.5 min-w-[1.25rem] h-5 flex items-center justify-center">
+                                    <span className="ml-1 bg-[#86efac] text-success-dark text-xs rounded-full px-2 py-0.5 min-w-[1.25rem] h-5 flex items-center justify-center">
                                         {taskCounts.closed}
                                     </span>
                                 )}
@@ -85,7 +85,7 @@ export default function LeadProfileToolbar({
                                 }}
                                 disabled={areTopActionsTemporarilyDisabled}
                                 aria-disabled={areTopActionsTemporarilyDisabled}
-                                className={`whitespace-nowrap px-4 py-2 bg-neutral-100 text-neutral-700 rounded-lg transition-colors duration-200 flex items-center gap-2 ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-neutral-200 cursor-pointer'}`}
+                                className={`whitespace-nowrap px-4 py-2.5 bg-white text-success border border-success/20 rounded-full transition-colors duration-200 flex items-center gap-2 ${areTopActionsTemporarilyDisabled ? 'opacity-60 cursor-not-allowed' : 'hover:bg-success hover:text-white cursor-pointer'}`}
                             >
                                 <i className="fas fa-edit"></i>
                                 Edit

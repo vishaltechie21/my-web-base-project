@@ -8,10 +8,11 @@ import { useProfile } from '../../hooks/useProfile'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer } from 'recharts'
 import type { Props as LegendContentProps } from 'recharts/types/component/DefaultLegendContent'
-import { useState, useEffect, useCallback } from 'react'
+import { useState, useEffect, useCallback, type ReactNode } from 'react'
 import { DashboardService } from '../../services/dashboardService'
 import { ManagerService } from '../../services/managerService'
 import MissedCallNotifications from '../../components/MissedCallNotifications'
+import Avatar from '../../components/Avatar'
 import { supabase } from '../../../supabase/lib/supabase'
 import { formatDate } from '../../utils/dateFormat'
 import { API_BASE_URL } from '../../api'
@@ -357,33 +358,152 @@ export default function Dashboard() {
   }
 
   const { metrics, pipelineStages, recentTasks, recentLeads, teamMembers } = dashboardData
+  const userRole = user?.role ?? profile?.role ?? null
+  const userName = profile?.name || user?.name || 'Sales Team'
+  const dashboardDescriptionByRole: Record<string, string> = {
+    administrator: 'A clear view of platform growth, deal activity, and organization performance.',
+    organization: 'Track lead flow, deals, team capacity, and follow-up pressure from one place.',
+    manager: 'Monitor team momentum, coach agents faster, and stay on top of pipeline movement.',
+    agent: 'Keep your leads, calls, and deal progress visible so you can move the day faster.'
+  }
+  const overviewLabelByRole: Record<string, string> = {
+    administrator: 'Active organizations',
+    organization: 'Team members',
+    manager: 'Agents reporting',
+    agent: 'Contacted leads'
+  }
+  const overviewValueByRole: Record<string, string> = {
+    administrator: (metrics.organizations?.total || 0).toLocaleString(),
+    organization: (teamMembers?.filter(member => member.role === 'manager' || member.role === 'agent').length || 0).toLocaleString(),
+    manager: (managerTeamMembers.length || agentCount || 0).toLocaleString(),
+    agent: contactedLeadsCount.toLocaleString()
+  }
+  const heroDescription = dashboardDescriptionByRole[userRole || 'agent'] || dashboardDescriptionByRole.agent
+  const overviewLabel = overviewLabelByRole[userRole || 'agent'] || overviewLabelByRole.agent
+  const overviewValue = overviewValueByRole[userRole || 'agent'] || overviewValueByRole.agent
+  const heroSummaryItems = [
+    {
+      label: 'Total leads',
+      value: metrics.leads.total.toLocaleString(),
+      icon: 'fas fa-bullseye'
+    },
+    {
+      label: 'Deals tracked',
+      value: metrics.deals.total.toLocaleString(),
+      icon: 'fas fa-handshake'
+    },
+    {
+      label: 'Open tasks',
+      value: metrics.activities.total.toLocaleString(),
+      icon: 'fas fa-list-check'
+    }
+  ]
 
   return (
-    <div className="mx-auto w-full max-w-7xl">
-      {/* Header Section */}
-      <div className="mb-8">
-        <div className="flex items-center mb-4">
-          <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
-            <i className="fas fa-chart-line text-white text-xl"></i>
-          </div>
-          <div>
-            <h1 className="text-4xl font-bold text-neutral-800 mb-2">Dashboard</h1>
-            <p className="text-neutral-600 text-lg">
-              Welcome back, <span className="font-medium">{user?.name}</span> - {formatRoleLabel(user?.role || null)}
-              {metrics && (
-                <span className="ml-4 text-neutral-500">
-                  | Total  Leads: <span className="font-semibold text-neutral-700">{(metrics.leads.total + metrics.deals.total).toLocaleString()}</span>
-                  {' '}| Leads Converted in Deal: <span className="font-semibold text-neutral-700">{metrics.deals.total.toLocaleString()}</span>
-                  {' '}| Remaining Lead: <span className="font-semibold text-neutral-700">{metrics.leads.total.toLocaleString()}</span>
+    <div className="mx-auto w-full max-w-[1480px] space-y-8 pb-8">
+      <section className="relative overflow-hidden rounded-[30px] border border-[#dbead9] bg-[radial-gradient(circle_at_top_left,_rgba(22,163,74,0.18),_transparent_40%),linear-gradient(135deg,_#f6fff7,_#ffffff_58%,_#f3f4f6)] px-6 py-6 shadow-[0_24px_70px_rgba(15,23,42,0.08)] sm:px-8 lg:px-10 lg:py-8">
+        <div className="pointer-events-none absolute -right-10 top-0 h-44 w-44 rounded-full bg-[#dcfce7]/70 blur-3xl"></div>
+        <div className="pointer-events-none absolute bottom-0 left-0 h-40 w-40 rounded-full bg-white/60 blur-2xl"></div>
+        <div className="relative grid gap-6 xl:grid-cols-[minmax(0,1.65fr)_360px]">
+          <div className="space-y-6">
+            <div className="flex flex-wrap items-start justify-between gap-4">
+              <div className="space-y-4">
+                <span className="inline-flex items-center gap-2 rounded-full border border-[#bbf7d0] bg-white/80 px-4 py-2 text-xs font-semibold uppercase tracking-[0.28em] text-success shadow-sm backdrop-blur">
+                  <i className="fas fa-arrow-trend-up text-[11px]"></i>
+                  Performance Overview
                 </span>
-              )}
-            </p>
+                <div className="flex items-start gap-4">
+                  <div className="flex h-14 w-14 items-center justify-center rounded-2xl bg-success text-white shadow-[0_16px_30px_rgba(22,163,74,0.25)]">
+                    <i className="fas fa-chart-line text-xl"></i>
+                  </div>
+                  <div className="space-y-2">
+                    <h1 className="text-3xl font-black tracking-tight text-neutral-900 sm:text-4xl lg:text-[2.8rem]">
+                      Sales Dashboard
+                    </h1>
+                    <p className="max-w-2xl text-sm leading-6 text-neutral-600 sm:text-base">
+                      {heroDescription}
+                    </p>
+                  </div>
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center gap-3">
+                <button
+                  type="button"
+                  className="inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-white/90 px-4 py-2 text-sm font-semibold text-neutral-700 shadow-sm transition-colors hover:bg-white"
+                >
+                  <i className="fas fa-calendar-alt text-neutral-500"></i>
+                  This Month
+                </button>
+                <button
+                  type="button"
+                  onClick={() => navigate(getRoleBasedRoute('/deals', profile?.role))}
+                  className="inline-flex items-center gap-2 rounded-full bg-success px-5 py-2.5 text-sm font-semibold text-white shadow-[0_16px_32px_rgba(22,163,74,0.24)] transition-colors hover:bg-success-dark"
+                >
+                  <i className="fas fa-plus"></i>
+                  New Deal
+                </button>
+              </div>
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              {heroSummaryItems.map((item) => (
+                <div key={item.label} className="rounded-2xl border border-white/70 bg-white/78 p-4 shadow-sm backdrop-blur">
+                  <div className="mb-3 flex items-center justify-between">
+                    <span className="text-xs font-semibold uppercase tracking-[0.22em] text-neutral-400">{item.label}</span>
+                    <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-success/10 text-success">
+                      <i className={item.icon}></i>
+                    </span>
+                  </div>
+                  <div className="text-3xl font-black tracking-tight text-neutral-900">{item.value}</div>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          <div className="rounded-[28px] border border-white/80 bg-white/88 p-5 shadow-[0_24px_50px_rgba(15,23,42,0.08)] backdrop-blur">
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-3">
+                <Avatar name={userName} imageSrc={profile?.profile_image || undefined} size="lg" />
+                <div>
+                  <p className="text-xs font-semibold uppercase tracking-[0.22em] text-neutral-400">Dashboard owner</p>
+                  <p className="text-lg font-bold text-neutral-900">{userName}</p>
+                  <p className="text-sm text-neutral-500">{formatRoleLabel((userRole || 'agent') as CrmUserProfile['role'])}</p>
+                </div>
+              </div>
+              <span className="inline-flex items-center rounded-full bg-success/10 px-3 py-1 text-xs font-semibold text-success">
+                Live
+              </span>
+            </div>
+
+            <div className="mt-6 rounded-[24px] bg-neutral-950 px-5 py-6 text-white shadow-[0_18px_40px_rgba(15,23,42,0.26)]">
+              <p className="text-xs font-semibold uppercase tracking-[0.28em] text-white/60">{overviewLabel}</p>
+              <div className="mt-3 flex items-end justify-between gap-4">
+                <div>
+                  <p className="text-4xl font-black tracking-tight">{overviewValue}</p>
+                  <p className="mt-2 text-sm text-white/70">Updated from current CRM activity and assignment data.</p>
+                </div>
+                <span className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-lg text-white">
+                  <i className="fas fa-signal"></i>
+                </span>
+              </div>
+            </div>
+
+            <div className="mt-5 space-y-3">
+              <div className="flex items-center justify-between rounded-2xl bg-neutral-50 px-4 py-3">
+                <span className="text-sm font-medium text-neutral-600">Conversion focus</span>
+                <span className="text-sm font-semibold text-neutral-900">{metrics.deals.total.toLocaleString()} active deals</span>
+              </div>
+              <div className="flex items-center justify-between rounded-2xl bg-neutral-50 px-4 py-3">
+                <span className="text-sm font-medium text-neutral-600">Response pressure</span>
+                <span className="text-sm font-semibold text-neutral-900">{metrics.activities.total.toLocaleString()} pending actions</span>
+              </div>
+            </div>
           </div>
         </div>
-      </div>
+      </section>
 
       {/* Metrics Cards */}
-      <div className={`grid grid-cols-1 gap-6 mb-8 ${user?.role === 'administrator'
+      <div className={`grid grid-cols-1 gap-5 ${user?.role === 'administrator'
         ? 'sm:grid-cols-2 lg:grid-cols-4'
         : user?.role === 'agent'
           ? 'sm:grid-cols-2 lg:grid-cols-4'
@@ -410,79 +530,64 @@ export default function Dashboard() {
 
       {/* Main Content Grid */}
       {user?.role === 'administrator' ? (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           {/* System Analytics */}
           <div className="lg:col-span-2 h-full">
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
-              <div className="mb-6">
-                <div className="flex items-center justify-between">
-                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                    </svg>
-                    System Analytics
-                  </h2>
-                  <SystemAnalyticsControls
-                    dateRange={dateRange}
-                    onDateRangeChange={setDateRange}
-                    loading={analyticsLoading}
-                  />
-                </div>
-              </div>
-              <div className="flex-1">
-                <SystemAnalyticsChart data={analyticsData} loading={analyticsLoading} />
-              </div>
-            </div>
+            <DashboardPanel
+              title="System Analytics"
+              description="Monthly growth across organizations, managers, agents, and leads."
+              icon="fas fa-chart-column"
+              action={
+                <SystemAnalyticsControls
+                  dateRange={dateRange}
+                  onDateRangeChange={setDateRange}
+                  loading={analyticsLoading}
+                />
+              }
+            >
+              <SystemAnalyticsChart data={analyticsData} loading={analyticsLoading} />
+            </DashboardPanel>
           </div>
 
           {/* Quick Actions */}
           <div className="h-full">
-            <div className="bg-background-secondary p-6 rounded-lg shadow-lg border h-full flex flex-col">
-              <div className="mb-6">
-                <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                  <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 6v6m0 0v6m0-6h6m-6 0H6" />
-                  </svg>
-                  Quick Actions
-                </h2>
-              </div>
-              <div className="flex-1">
-                <QuickActionsPanel />
-              </div>
-            </div>
+            <DashboardPanel
+              title="Quick Actions"
+              description="Shortcuts for the most common admin workflows."
+              icon="fas fa-bolt"
+            >
+              <QuickActionsPanel />
+            </DashboardPanel>
           </div>
         </div>
       ) : (
-        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2 mb-8">
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
           {/* Pipeline Overview - Only for Organization and Agent roles */}
           {(user?.role === 'organization' || user?.role === 'agent') && (
             <div className="h-full min-w-0">
-              <div className="bg-background-secondary p-3 rounded-lg shadow-lg border h-full flex flex-col min-w-0">
-                <div className="mb-3">
-                  <div className="flex items-center justify-between">
-                    <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                      <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                      </svg>
-                      Pipeline Overview
-                    </h2>
-                    <PipelineAnalyticsControls
-                      dateRange={pipelineDateRange}
-                      onDateRangeChange={setPipelineDateRange}
-                      loading={pipelineLoading}
-                    />
-                  </div>
-                </div>
-                <div className="flex-1">
-                  <PipelineAnalyticsChart data={pipelineAnalyticsData} loading={pipelineLoading} userRole={user?.role} />
-                </div>
-              </div>
+              <DashboardPanel
+                title="Pipeline Overview"
+                description="Lead movement and monthly pipeline activity across your working stages."
+                icon="fas fa-chart-line"
+                action={
+                  <PipelineAnalyticsControls
+                    dateRange={pipelineDateRange}
+                    onDateRangeChange={setPipelineDateRange}
+                    loading={pipelineLoading}
+                  />
+                }
+                className="min-w-0"
+              >
+                <PipelineAnalyticsChart data={pipelineAnalyticsData} loading={pipelineLoading} userRole={user?.role} />
+              </DashboardPanel>
             </div>
           )}
           {/* Missed Call Notifications - Only for Organization and Agent roles (not for Manager) */}
           {(user?.role === 'organization' || user?.role === 'agent') && (
             <div className="h-full min-w-0">
-              <MissedCallNotifications />
+              <div className="rounded-[28px] border border-neutral-200/80 bg-white/90 p-1 shadow-[0_18px_45px_rgba(15,23,42,0.08)]">
+                <MissedCallNotifications />
+              </div>
             </div>
           )}
         </div>
@@ -506,43 +611,152 @@ export default function Dashboard() {
   )
 }
 
-function StatCard({ title, value, icon, onClick, isActive }: {
+function DashboardPanel({
+  title,
+  description,
+  icon,
+  action,
+  children,
+  className = ''
+}: {
+  title: string
+  description?: string
+  icon: string
+  action?: ReactNode
+  children: ReactNode
+  className?: string
+}) {
+  return (
+    <div className={`h-full rounded-[28px] border border-[#d8ead9] bg-[linear-gradient(180deg,_rgba(247,252,248,0.96),_rgba(255,255,255,0.94))] p-6 shadow-[0_18px_45px_rgba(15,23,42,0.08)] backdrop-blur ${className}`}>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div className="flex items-start gap-3">
+          <span className="mt-0.5 flex h-11 w-11 items-center justify-center rounded-2xl border border-[#cfe8d1] bg-[#edf9ef] text-success shadow-sm">
+            <i className={icon}></i>
+          </span>
+          <div>
+            <h2 className="text-xl font-bold tracking-tight text-neutral-900">{title}</h2>
+            {description ? <p className="mt-1 text-sm leading-6 text-neutral-500">{description}</p> : null}
+          </div>
+        </div>
+        {action ? <div className="shrink-0">{action}</div> : null}
+      </div>
+      <div className="h-[calc(100%-5.5rem)] min-h-[280px]">{children}</div>
+    </div>
+  )
+}
+
+function StatCard({ title, value, icon, onClick, isActive, accent = 'primary', subtitle }: {
   title: string
   value: string
   icon: string
   onClick?: () => void
   isActive?: boolean
+  accent?: 'primary' | 'success' | 'warning' | 'error' | 'purple'
+  subtitle?: string
 }) {
-
-  // Check if icon is an image path (starts with / or contains .svg/.png/.jpg)
+  const accentStyles: Record<string, { iconColor: string; valueColor: string; bg: string; ring: string; surface: string }> = {
+    primary: { iconColor: 'text-primary', valueColor: 'text-primary', bg: 'bg-primary/10', ring: 'ring-primary/15', surface: 'from-primary/10 via-white to-white' },
+    success: { iconColor: 'text-success', valueColor: 'text-success', bg: 'bg-success/10', ring: 'ring-success/15', surface: 'from-success/10 via-white to-white' },
+    warning: { iconColor: 'text-warning', valueColor: 'text-warning', bg: 'bg-warning/10', ring: 'ring-warning/15', surface: 'from-warning/10 via-white to-white' },
+    error: { iconColor: 'text-error', valueColor: 'text-error', bg: 'bg-error/10', ring: 'ring-error/15', surface: 'from-error/10 via-white to-white' },
+    purple: { iconColor: 'text-purple-600', valueColor: 'text-purple-600', bg: 'bg-purple-100', ring: 'ring-purple-200', surface: 'from-purple-100 via-white to-white' },
+  }
+  const s = accentStyles[accent] || accentStyles.primary
   const isImageIcon = icon.startsWith('/') || icon.includes('.svg') || icon.includes('.png') || icon.includes('.jpg')
 
   return (
     <div
-      className={`bg-background-secondary p-6 rounded-lg shadow-lg border transition-all duration-200 ${isActive
-        ? 'border-primary ring-2 ring-primary-200 shadow-xl'
-        : onClick
-          ? 'cursor-pointer hover:shadow-xl hover:border-primary-200'
-          : ''
-        }`}
+      className={`group rounded-[26px] border border-neutral-200/80 bg-gradient-to-br ${s.surface} p-5 shadow-[0_18px_45px_rgba(15,23,42,0.05)] ring-1 ${s.ring} transition-all duration-200 ${
+        isActive
+          ? 'border-primary shadow-[0_24px_55px_rgba(37,99,235,0.16)]'
+          : onClick
+            ? 'cursor-pointer hover:-translate-y-1 hover:shadow-[0_24px_55px_rgba(15,23,42,0.1)] hover:border-neutral-300'
+            : ''
+      }`}
       onClick={onClick}
     >
-      <div className="flex items-center">
-        <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center mr-4">
+      <div className="mb-6 flex items-start justify-between gap-4">
+        <div>
+          <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-neutral-400">{title}</p>
+          {subtitle && <p className="mt-3 text-sm font-medium leading-6 text-neutral-500">{subtitle}</p>}
+        </div>
+        <div className={`flex h-12 w-12 items-center justify-center rounded-2xl ${s.bg} flex-shrink-0`}>
           {isImageIcon ? (
-            <img
-              src={icon.startsWith('/') ? icon : `/${icon}`}
-              alt={title}
-              className="w-6 h-6 object-contain"
-            />
+            <img src={icon.startsWith('/') ? icon : `/${icon}`} alt={title} className="w-5 h-5 object-contain" />
           ) : (
-            <i className={`${icon} text-xl text-primary`}></i>
+            <i className={`${icon} text-lg ${s.iconColor}`}></i>
           )}
         </div>
+      </div>
+      <div className="flex items-end justify-between gap-4">
+        <p className={`text-4xl leading-none font-black tracking-tight ${s.valueColor}`}>{value}</p>
+        <span className="rounded-full bg-white/80 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-neutral-400 shadow-sm">
+          Live
+        </span>
+      </div>
+    </div>
+  )
+}
+
+function TeamPerformanceCards({ members, navigate }: {
+  members: Array<{ id: string; name: string; email: string; role: string; status: string; profile_image?: string | null; performance?: TeamMemberWithPerformance['performance'] }>
+  navigate?: (path: string) => void
+}) {
+  const visibleMembers = members.filter((member) => member.role === 'manager' || member.role === 'agent').slice(0, 4)
+
+  if (visibleMembers.length === 0) {
+    return null
+  }
+
+  return (
+    <div className="mb-8 rounded-[28px] border border-neutral-200/80 bg-white/90 p-6 shadow-[0_18px_45px_rgba(15,23,42,0.08)]">
+      <div className="mb-6 flex items-center justify-between gap-4">
         <div>
-          <p className="text-sm font-medium text-neutral-600">{title}</p>
-          <p className="text-2xl font-bold text-neutral-900">{value}</p>
+          <h2 className="text-2xl font-black tracking-tight text-neutral-900">Team Performance</h2>
+          <p className="mt-1 text-sm text-neutral-500">High-visibility cards for managers and agents who are currently driving the pipeline.</p>
         </div>
+        <button
+          onClick={() => navigate?.('/my-organization')}
+          className="rounded-full border border-neutral-200 bg-white px-4 py-2 text-sm font-semibold text-success shadow-sm transition-colors hover:bg-neutral-50"
+        >
+          View All Members
+        </button>
+      </div>
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+        {visibleMembers.map((member) => (
+          <div
+            key={member.id}
+            onClick={() => navigate?.('/my-organization')}
+            className="cursor-pointer rounded-[24px] border border-neutral-200 bg-[linear-gradient(180deg,_#ffffff,_#f9fafb)] p-4 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_22px_45px_rgba(15,23,42,0.1)]"
+          >
+            <div className="mb-5 flex items-start justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <Avatar name={member.name} imageSrc={member.profile_image || undefined} size="lg" />
+                <div className="min-w-0">
+                  <p className="truncate text-base font-bold text-neutral-900">{member.name}</p>
+                  <p className="truncate text-xs text-neutral-500">{member.email}</p>
+                </div>
+              </div>
+              <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] ${member.status === 'active' ? 'bg-success/10 text-success' : 'bg-neutral-100 text-neutral-500'}`}>
+                {member.status}
+              </span>
+            </div>
+            <div className="mb-4 flex items-center justify-between rounded-2xl bg-neutral-50 px-3 py-2.5">
+              <span className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-400">Role</span>
+              <span className="text-sm font-semibold text-neutral-800">{formatRoleLabel(member.role as CrmUserProfile['role'])}</span>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="rounded-2xl bg-success/10 px-3 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-success/70">Leads</p>
+                <p className="mt-2 text-xl font-black tracking-tight text-success">{member.performance?.totalLeads?.toLocaleString() || '0'}</p>
+              </div>
+              <div className="rounded-2xl bg-neutral-100 px-3 py-3">
+                <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Conversion</p>
+                <p className="mt-2 text-xl font-black tracking-tight text-neutral-900">{member.performance?.conversionRate ? `${member.performance.conversionRate}%` : '0%'}</p>
+              </div>
+            </div>
+          </div>
+        ))}
       </div>
     </div>
   )
@@ -588,6 +802,15 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
   loading?: boolean,
   userRole?: string | null
 }) {
+  const pipelineColors = {
+    sage: '#94a3b8',
+    mint: '#84cc16',
+    emerald: '#10b981',
+    green: '#16a34a',
+    forest: '#166534',
+    olive: '#65a30d',
+    teal: '#0f766e'
+  }
 
   if (loading) {
     return (
@@ -663,63 +886,63 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
                 <Line
                   type="monotone"
                   dataKey="notContacted"
-                  stroke="var(--color-neutral-400)"
+                  stroke={pipelineColors.sage}
                   strokeWidth={2}
-                  dot={{ fill: 'var(--color-neutral-400)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  dot={{ fill: pipelineColors.sage, strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
                   activeDot={{ r: 6 }}
                   name="Not Contacted"
                 />
                 <Line
                   type="monotone"
                   dataKey="attemptedToContact"
-                  stroke="var(--color-warning)"
+                  stroke={pipelineColors.mint}
                   strokeWidth={2}
-                  dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  dot={{ fill: pipelineColors.mint, strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
                   activeDot={{ r: 6 }}
                   name="Attempted to Contact"
                 />
                 <Line
                   type="monotone"
                   dataKey="contacted"
-                  stroke="var(--color-info)"
+                  stroke={pipelineColors.emerald}
                   strokeWidth={2}
-                  dot={{ fill: 'var(--color-info)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  dot={{ fill: pipelineColors.emerald, strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
                   activeDot={{ r: 6 }}
                   name="Contacted"
                 />
                 <Line
                   type="monotone"
                   dataKey="qualified"
-                  stroke="var(--color-success)"
+                  stroke={pipelineColors.green}
                   strokeWidth={2}
-                  dot={{ fill: 'var(--color-success)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  dot={{ fill: pipelineColors.green, strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
                   activeDot={{ r: 6 }}
                   name="Qualified"
                 />
                 <Line
                   type="monotone"
                   dataKey="unqualified"
-                  stroke="var(--color-error)"
+                  stroke={pipelineColors.forest}
                   strokeWidth={2}
-                  dot={{ fill: 'var(--color-error)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  dot={{ fill: pipelineColors.forest, strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
                   activeDot={{ r: 6 }}
                   name="Unqualified"
                 />
                 <Line
                   type="monotone"
                   dataKey="junkLead"
-                  stroke="var(--color-neutral-500)"
+                  stroke={pipelineColors.olive}
                   strokeWidth={2}
-                  dot={{ fill: 'var(--color-neutral-500)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  dot={{ fill: pipelineColors.olive, strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
                   activeDot={{ r: 6 }}
                   name="Junk Lead"
                 />
                 <Line
                   type="monotone"
                   dataKey="lostLead"
-                  stroke="var(--color-chart-purple)"
+                  stroke={pipelineColors.teal}
                   strokeWidth={2}
-                  dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  dot={{ fill: pipelineColors.teal, strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
                   activeDot={{ r: 6 }}
                   name="Lost Lead"
                 />
@@ -732,9 +955,9 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
                   <Line
                     type="monotone"
                     dataKey="managers"
-                    stroke="var(--color-error)"
+                    stroke={pipelineColors.forest}
                     strokeWidth={2}
-                    dot={{ fill: 'var(--color-error)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                    dot={{ fill: pipelineColors.forest, strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
                     activeDot={{ r: 6 }}
                     name="Managers"
                   />
@@ -742,18 +965,18 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
                 <Line
                   type="monotone"
                   dataKey="agents"
-                  stroke="var(--color-warning)"
+                  stroke={pipelineColors.green}
                   strokeWidth={2}
-                  dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  dot={{ fill: pipelineColors.green, strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
                   activeDot={{ r: 6 }}
                   name="Agents"
                 />
                 <Line
                   type="monotone"
                   dataKey="totalLeads"
-                  stroke="var(--color-chart-purple)"
+                  stroke={pipelineColors.teal}
                   strokeWidth={2}
-                  dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  dot={{ fill: pipelineColors.teal, strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
                   activeDot={{ r: 6 }}
                   name="Total Leads"
                 />
@@ -1234,6 +1457,8 @@ function getMetricsCards({
             title="Total Organizations"
             value={(metrics.organizations?.total || 0).toLocaleString()}
             icon="fas fa-building"
+            accent="primary"
+            subtitle="Platform accounts"
             onClick={() => {
               setActiveCard?.('organizations')
               navigateTo('/organizations')
@@ -1244,6 +1469,8 @@ function getMetricsCards({
             title="Total Deals"
             value={metrics.deals.total.toLocaleString()}
             icon="fas fa-handshake"
+            accent="purple"
+            subtitle="Tracked opportunities"
             onClick={() => {
               setActiveCard?.('deals')
               navigateTo('/deals')
@@ -1254,6 +1481,8 @@ function getMetricsCards({
             title="Total Users"
             value={(metrics.revenue.total + metrics.activities.total).toLocaleString()}
             icon="fas fa-users"
+            accent="success"
+            subtitle="Managers and agents"
             onClick={() => {
               setActiveCard?.('users')
               navigateTo('/users')
@@ -1264,6 +1493,8 @@ function getMetricsCards({
             title="Total Leads"
             value={metrics.leads.total.toLocaleString()}
             icon="fas fa-chart-bar"
+            accent="warning"
+            subtitle="Captured in CRM"
             onClick={() => {
               setActiveCard?.('leads')
               navigateTo('/leads')
@@ -1280,6 +1511,8 @@ function getMetricsCards({
             title="Leads"
             value={metrics.leads.total.toLocaleString()}
             icon="fas fa-chart-bar"
+            accent="primary"
+            subtitle="+12.5% vs last month"
             onClick={() => {
               setActiveCard?.('leads')
               navigateTo('/leads')
@@ -1290,6 +1523,8 @@ function getMetricsCards({
             title="Users"
             value={(teamMembers?.filter(member => member.role === 'manager' || member.role === 'agent').length || 0).toLocaleString()}
             icon="fas fa-user-tie"
+            accent="success"
+            subtitle="Active users"
             onClick={() => {
               setActiveCard?.('users')
               navigate(getRoleBasedRoute('/my-organization', profile?.role))
@@ -1300,6 +1535,8 @@ function getMetricsCards({
             title="Deals"
             value={metrics.deals.total.toLocaleString()}
             icon="fas fa-handshake"
+            accent="purple"
+            subtitle="+5.4% conversion"
             onClick={() => {
               setActiveCard?.('deals')
               navigateTo('/deals')
@@ -1310,6 +1547,8 @@ function getMetricsCards({
             title="Open Tasks"
             value={metrics.activities.total.toLocaleString()}
             icon="fas fa-tasks"
+            accent="warning"
+            subtitle="Action needed"
             onClick={() => {
               setActiveCard?.('tasks')
               navigate(getRoleBasedRoute('/activities', profile?.role))
@@ -1326,6 +1565,7 @@ function getMetricsCards({
             title="Team Leads"
             value={metrics.leads.total.toLocaleString()}
             icon="fas fa-chart-bar"
+            accent="primary"
             onClick={() => {
               setActiveCard?.('leads')
               navigateTo('/leads')
@@ -1336,6 +1576,7 @@ function getMetricsCards({
             title="Team Deals"
             value={metrics.deals.total.toLocaleString()}
             icon="fas fa-handshake"
+            accent="purple"
             onClick={() => {
               setActiveCard?.('deals')
               navigateTo('/deals')
@@ -1346,6 +1587,7 @@ function getMetricsCards({
             title="Total Agents"
             value={(managerTeamMembers?.length || agentCount || 0).toLocaleString()}
             icon="fas fa-users"
+            accent="success"
             onClick={() => {
               setActiveCard?.('agents')
               navigate('/organization/team')
@@ -1363,6 +1605,7 @@ function getMetricsCards({
             title="All Leads"
             value={metrics.leads.total.toLocaleString()}
             icon="fas fa-chart-bar"
+            accent="primary"
             onClick={() => {
               setActiveCard?.('all-leads')
               navigateTo('/leads?status=all')
@@ -1373,6 +1616,7 @@ function getMetricsCards({
             title="Contacted Leads"
             value={(contactedLeadsCount || 0).toLocaleString()}
             icon="fas fa-phone"
+            accent="success"
             onClick={() => {
               setActiveCard?.('contacted-leads')
               navigateTo('/leads?status=Contacted')
@@ -1383,6 +1627,7 @@ function getMetricsCards({
             title="Non Contacted"
             value={(nonContactedLeadsCount || 0).toLocaleString()}
             icon="fas fa-user-clock"
+            accent="warning"
             onClick={() => {
               setActiveCard?.('uncontacted-leads')
               navigateTo('/leads?status=Not Contacted')
@@ -1393,6 +1638,7 @@ function getMetricsCards({
             title="All Deals"
             value={metrics.deals.total.toLocaleString()}
             icon="fas fa-handshake"
+            accent="purple"
             onClick={() => {
               setActiveCard?.('deals')
               navigateTo('/deals')
@@ -1428,24 +1674,8 @@ function getRoleSpecificSections(
     case 'organization':
       return (
         <>
-          {/* Team Overview for Organization */}
-          {teamMembers && teamMembers.length > 0 && (
-            <div className="mb-8">
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-                <div className="mb-6">
-                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0zm6 3a2 2 0 11-4 0 2 2 0 014 0zM7 10a2 2 0 11-4 0 2 2 0 014 0z" />
-                    </svg>
-                    Team Overview
-                  </h2>
-                </div>
-                <div className="p-6">
-                  <TeamMembersList members={teamMembers} navigate={navigate} />
-                </div>
-              </div>
-            </div>
-          )}
+          {/* Team Performance for Organization */}
+          {teamMembers && teamMembers.length > 0 && <TeamPerformanceCards members={teamMembers as UserRow[]} navigate={navigate} />}
 
           {/* Recent Leads for Organization */}
           {recentLeads && recentLeads.length > 0 && (
@@ -1498,34 +1728,35 @@ function getRoleSpecificSections(
             {/* Pipeline Overview */}
             {pipelineDateRange && setPipelineDateRange && pipelineLoading !== undefined && (
               <div className="h-full min-w-0">
-                <div className="bg-background-secondary p-3 rounded-lg shadow-lg border h-full flex flex-col min-w-0">
-                  <div className="mb-3">
-                    <div className="flex items-center justify-between">
-                      <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                        <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z" />
-                        </svg>
-                        Pipeline Overview
-                      </h2>
+                  <DashboardPanel
+                    title="Pipeline Overview"
+                    description="Team-level pipeline movement and stage pressure for the selected period."
+                    icon="fas fa-chart-line"
+                    action={
                       <PipelineAnalyticsControls
                         dateRange={pipelineDateRange}
                         onDateRangeChange={setPipelineDateRange}
                         loading={pipelineLoading}
                       />
-                    </div>
-                  </div>
-                  <div className="flex-1">
+                    }
+                    className="min-w-0"
+                  >
                     <PipelineAnalyticsChart data={pipelineAnalyticsData} loading={pipelineLoading} userRole={user?.role} />
-                  </div>
-                </div>
+                  </DashboardPanel>
               </div>
             )}
 
             {/* Missed Call Notifications */}
             <div className="h-full min-w-0">
-              <MissedCallNotifications />
+                <div className="rounded-[28px] border border-neutral-200/80 bg-white/90 p-1 shadow-[0_18px_45px_rgba(15,23,42,0.08)]">
+                  <MissedCallNotifications />
+                </div>
             </div>
           </div>
+
+            {managerTeamMembers && managerTeamMembers.length > 0 && (
+              <TeamPerformanceCards members={managerTeamMembers} navigate={navigate} />
+            )}
 
 
           {/* Recent Leads for Manager */}

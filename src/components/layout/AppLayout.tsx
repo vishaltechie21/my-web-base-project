@@ -1,6 +1,7 @@
 import { Outlet } from 'react-router-dom'
 import { useEffect, useState, useCallback } from 'react'
 import SidebarNav from './SidebarNav'
+import CRMDoubleSidebarNav from './CRMDoubleSidebarNav'
 import HRMSSidebarNav from './HRMSSidebarNav'
 import NotificationCentre from '../NotificationCentre'
 import ProfileDropdown from './ProfileDropdown'
@@ -400,62 +401,13 @@ export default function AppLayout() {
         {/* Desktop Sidebar */}
         {activeModule === 'crm' && (
           <aside
-            className={`hidden ${isSidebarExpanded ? 'w-72' : 'w-20'} shrink-0 border-r bg-white/95 backdrop-blur-lg shadow-lg lg:block z-40 transition-all duration-300 relative overflow-visible ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
-            onMouseEnter={handleSidebarMouseEnter}
-            onMouseLeave={handleSidebarMouseLeave}
+            className={`hidden shrink-0 lg:flex z-40 ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
           >
-            <div className="h-16 border-b border-neutral-200 px-3 lg:px-6 font-semibold text-primary flex items-center justify-between relative bg-gradient-to-r from-primary/5 to-primary/10 group">
-              <div
-                className={`flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200 ${isSidebarExpanded ? '' : 'justify-center w-full'}`}
-                onClick={() => { void handleSidebarLogoClick() }}
-                title="Go to Dashboard"
-              >
-                <img src="/logo.png" alt="Maxpine CRM" className="w-10 h-10 object-contain" />
-                {isSidebarExpanded && <span className="text-primary font-bold">{sidebarBrand}</span>}
-              </div>
-              {/* Sidebar controls — polished layout (prevents overlap with logo) */}
-              <div className={`absolute top-1/2 -translate-y-1/2 ${isSidebarExpanded ? 'right-3' : '-right-4'} z-[60] transition-opacity duration-200 ${isSidebarExpanded ? 'opacity-100' : (!autoSidebarMode ? 'opacity-100' : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto')}`}>
-                {isSidebarExpanded ? (
-                  <div className="flex items-center gap-2 bg-white/95 border border-neutral-200 rounded-md p-1">
-                    {/* Auto/manual toggle (visible when expanded) */}
-                    <button
-                      onClick={() => setAutoSidebarMode((m) => !m)}
-                      title={autoSidebarMode ? 'Auto sidebar: on' : 'Auto sidebar: off'}
-                      className="p-1 rounded-md hover:bg-neutral-100 transition text-neutral-600"
-                    >
-                      {autoSidebarMode ? (
-                        <i className="fas fa-toggle-on text-primary text-lg" />
-                      ) : (
-                        <i className="fas fa-toggle-off text-neutral-500 text-lg" />
-                      )}
-                    </button>
-
-                    {/* Manual collapse (expanded + manual mode) */}
-                    {!autoSidebarMode && (
-                      <button
-                        onClick={handleManualSidebarClose}
-                        title="Collapse sidebar"
-                        className="p-1 rounded-md hover:bg-neutral-100 transition text-neutral-600"
-                      >
-                        <i className="fas fa-chevron-left" />
-                      </button>
-                    )}
-                  </div>
-                ) : (
-                  // Collapsed (manual mode): single circular open button placed at the sidebar edge (won't overlap logo)
-                  !autoSidebarMode && (
-                    <button
-                      onClick={handleManualSidebarOpen}
-                      title="Open sidebar"
-                      className="inline-flex items-center justify-center h-10 w-10 rounded-full bg-white border border-neutral-200 shadow-none text-neutral-600 hover:bg-neutral-50 transition overflow-visible"
-                    >
-                      <i className="fas fa-chevron-right text-lg" />
-                    </button>
-                  )
-                )}
-              </div>
-            </div>
-            <SidebarNav collapsed={!isSidebarExpanded} />
+            <CRMDoubleSidebarNav
+              disabled={shouldDisableNavigation}
+              onLogoClick={() => { void handleSidebarLogoClick() }}
+              sidebarBrand={sidebarBrand}
+            />
           </aside>
         )}
 

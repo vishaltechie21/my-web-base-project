@@ -16,6 +16,8 @@ import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from 
 import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal'
 import { DEAL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
+import { MetricCard } from '../../components/ui/MetricCard'
+import { SectionCard } from '../../components/ui/SectionCard'
 
 
 type ReopenRequestInfo = {
@@ -1130,6 +1132,7 @@ export default function Deals() {
   const startIndex = (currentPage - 1) * itemsPerPage
   const endIndex = startIndex + itemsPerPage
   const paginatedRows = filteredRows.slice(startIndex, endIndex)
+  const selectedDealForPreview = useMemo(() => paginatedRows[0] ?? filteredRows[0] ?? null, [paginatedRows, filteredRows])
 
   const handleRowClick = (dealId: string) => {
     navigate(`/leads/profile/${dealId}`)
@@ -1185,7 +1188,7 @@ export default function Deals() {
       case 'Qualified':
         return 'bg-success-light text-success-dark border-success'
       case 'Site Visit':
-        return 'bg-primary-100 text-primary-dark border-primary'
+        return 'bg-success/15 text-success-dark border-success/40'
       case 'Quotation':
         return 'bg-info-light text-info-dark border-info'
       case 'Negotiation':
@@ -1235,20 +1238,20 @@ export default function Deals() {
       <div className="flex-1 min-w-0 overflow-y-auto">
         <div className="mx-auto w-full max-w-7xl">
           {/* Header */}
-          <div className="mb-8">
-            <div className="flex items-center justify-between mb-4">
+          <div className="mb-8 rounded-[30px] border border-[#dbead9] bg-[radial-gradient(circle_at_top_left,_rgba(22,163,74,0.16),_transparent_38%),linear-gradient(135deg,_#f6fff7,_#ffffff_60%,_#f3f4f6)] p-6 shadow-[0_24px_70px_rgba(15,23,42,0.08)] sm:p-8">
+            <div className="flex items-center justify-between mb-4 gap-4 flex-wrap">
               <div className="flex items-center">
-                <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
+                <div className="w-12 h-12 bg-success rounded-xl flex items-center justify-center mr-4 shadow-[0_14px_30px_rgba(22,163,74,0.22)]">
                   <i className={`fas ${headerIconName} text-white text-xl`}></i>
                 </div>
                 <div>
-                  <h1 className="text-4xl font-bold text-neutral-800 mb-2">
+                  <h1 className="text-4xl font-black tracking-tight text-neutral-900 mb-2">
                     {viewType === 'won' ? 'Won Deals Management' :
                       viewType === 'lost' ? 'Lost Deals Management' :
                         viewType === 'reopen' ? 'Reopen Deal Requests' :
                           'Deals Management'}
                   </h1>
-                  <p className="text-neutral-600 text-lg">
+                  <p className="text-neutral-600 text-sm leading-6 max-w-2xl">
                     {viewType === 'won' ? 'View and manage successfully closed deals' :
                       viewType === 'lost' ? 'View and analyze deals that were closed as lost' :
                         viewType === 'reopen' ? 'Review and action pending deal reopen requests with role-based visibility' :
@@ -1261,7 +1264,7 @@ export default function Deals() {
               <div className="flex items-center gap-3">
                 {/* Search Bar */}
                 <div className="relative">
-                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-success/70"></i>
                   <input
                     type="text"
                     placeholder={
@@ -1272,7 +1275,7 @@ export default function Deals() {
                     }
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
+                    className="pl-10 pr-4 py-2 border border-[#d8ead9] bg-white/90 rounded-xl focus:outline-none focus:ring-2 focus:ring-success/20 focus:border-success w-64 text-sm"
                   />
                 </div>
 
@@ -1288,11 +1291,11 @@ export default function Deals() {
                     className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${activeZohoFiltersCount > 0
                       ? 'bg-neutral-100 text-neutral-400 border-2 border-neutral-200 cursor-not-allowed opacity-70'
                       : showZohoFilters
-                        ? 'bg-white text-primary border-2 border-primary shadow-md'
-                        : 'bg-primary text-white border-2 border-primary hover:bg-primary-700'
+                        ? 'bg-white text-success border-2 border-success shadow-md'
+                        : 'bg-success text-white border-2 border-success hover:bg-success-dark'
                       } relative`}
                   >
-                    <i className={`fas fa-filter mr-2 ${activeZohoFiltersCount > 0 ? 'text-neutral-400' : showZohoFilters ? 'text-primary' : 'text-white'}`} data-filter-toggle="true"></i>
+                    <i className={`fas fa-filter mr-2 ${activeZohoFiltersCount > 0 ? 'text-neutral-400' : showZohoFilters ? 'text-success' : 'text-white'}`} data-filter-toggle="true"></i>
                     <span data-filter-toggle="true">
                       {showZohoFilters ? 'Hide Filters' : 'Show Filters'}
                     </span>
@@ -1319,128 +1322,19 @@ export default function Deals() {
         <div className="mx-auto w-full max-w-7xl">
           {/* Deal Stage Cards - Only show for main deals view */}
           {viewType === 'all' && (
-            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4 mb-6 grid-center ">
-              {/* Total Deals */}
-              <div
-                onClick={() => handleStageCardClick('all')}
-                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${stageFilter === 'all'
-                  ? 'border-2 border-primary bg-primary-50'
-                  : 'border hover:border-primary'
-                  }`}
-              >
-                <div className="flex items-center">
-                  <div className="w-10 h-10 bg-primary/10 rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
-                    <i className="fas fa-handshake text-primary text-lg"></i>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-neutral-600 truncate">Total Deals</p>
-                    <p className="text-xl font-bold text-neutral-900">{totalDealsCount}</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Qualified */}
-              <div
-                onClick={() => handleStageCardClick('Qualified')}
-                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${stageFilter === 'Qualified'
-                  ? 'border-2 border-primary bg-primary-50'
-                  : 'border hover:border-primary'
-                  }`}
-              >
-                <div className="flex items-center">
-                  <div className="w-10 h-10 bg-success-light rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
-                    <i className="fas fa-check-circle text-success text-lg"></i>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-neutral-600 truncate">Qualified</p>
-                    <p className="text-xl font-bold text-neutral-900">{qualifiedCount}</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Site Visit */}
-              <div
-                onClick={() => handleStageCardClick('Site Visit')}
-                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${stageFilter === 'Site Visit'
-                  ? 'border-2 border-primary bg-primary-50'
-                  : 'border hover:border-primary'
-                  }`}
-              >
-                <div className="flex items-center">
-                  <div className="w-10 h-10 bg-info-light rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
-                    <i className="fas fa-map-marker-alt text-info text-lg"></i>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-neutral-600 truncate">Site Visits</p>
-                    <p className="text-xl font-bold text-neutral-900">{siteVisitCount}</p>
-                  </div>
-                </div>
-              </div>
-
-
-
-              {/* Quotation */}
-              <div
-                onClick={() => handleStageCardClick('Quotation')}
-                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${stageFilter === 'Quotation'
-                  ? 'border-2 border-primary bg-primary-50'
-                  : 'border hover:border-primary'
-                  }`}
-              >
-                <div className="flex items-center">
-                  <div className="w-10 h-10 bg-warning-light rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
-                    <i className="fas fa-file-invoice text-warning text-lg"></i>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-neutral-600 truncate">Quotation</p>
-                    <p className="text-xl font-bold text-neutral-900">{quotationCount}</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Negotiation */}
-              <div
-                onClick={() => handleStageCardClick('Negotiation')}
-                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${stageFilter === 'Negotiation'
-                  ? 'border-2 border-primary bg-primary-50'
-                  : 'border hover:border-primary'
-                  }`}
-              >
-                <div className="flex items-center">
-                  <div className="w-10 h-10 bg-success-light rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
-                    <i className="fas fa-handshake text-success text-lg"></i>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-neutral-600 truncate">Negotiation</p>
-                    <p className="text-xl font-bold text-neutral-900">{negotiationCount}</p>
-                  </div>
-                </div>
-              </div>
-
-              {/* Other Deals */}
-              <div
-                onClick={() => handleStageCardClick('Other')}
-                className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${stageFilter === 'Other'
-                  ? 'border-2 border-primary bg-primary-50'
-                  : 'border hover:border-primary'
-                  }`}
-              >
-                <div className="flex items-center">
-                  <div className="w-10 h-10 bg-neutral-50 rounded-lg flex items-center justify-center mr-3 flex-shrink-0">
-                    <i className="fas fa-ellipsis-h text-neutral-600 text-lg"></i>
-                  </div>
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-medium text-neutral-600 truncate">Other Deals</p>
-                    <p className="text-xl font-bold text-neutral-900">{otherDealsCount}</p>
-                  </div>
-                </div>
-              </div>
+            <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-4 mb-6">
+              <MetricCard title="Total Deals" value={totalDealsCount} icon="fas fa-handshake" isActive={stageFilter === 'all'} onClick={() => handleStageCardClick('all')} />
+              <MetricCard title="Qualified" value={qualifiedCount} icon="fas fa-check-circle" isActive={stageFilter === 'Qualified'} onClick={() => handleStageCardClick('Qualified')} />
+              <MetricCard title="Site Visits" value={siteVisitCount} icon="fas fa-map-marker-alt" isActive={stageFilter === 'Site Visit'} onClick={() => handleStageCardClick('Site Visit')} />
+              <MetricCard title="Quotation" value={quotationCount} icon="fas fa-file-invoice" isActive={stageFilter === 'Quotation'} onClick={() => handleStageCardClick('Quotation')} />
+              <MetricCard title="Negotiation" value={negotiationCount} icon="fas fa-comments-dollar" isActive={stageFilter === 'Negotiation'} onClick={() => handleStageCardClick('Negotiation')} />
+              <MetricCard title="Other Deals" value={otherDealsCount} icon="fas fa-ellipsis-h" isActive={stageFilter === 'Other'} onClick={() => handleStageCardClick('Other')} />
             </div>
           )}
 
           {/* Deal Source Statistics - Only show for main deals view */}
           {viewType === 'all' && (
-            <div className="mb-8">
+            <SectionCard className="mb-8" contentClassName="p-6">
               <DealSourceStats
                 organizationId={
                   profile?.role === 'organization'
@@ -1454,23 +1348,63 @@ export default function Deals() {
                 onCardClick={handleCardClick}
                 activeFilter={dealSourceFilter === 'all' ? undefined : dealSourceFilter}
               />
-            </div>
+            </SectionCard>
+          )}
+
+          {selectedDealForPreview && (
+            <SectionCard
+              className="mb-6"
+              title="Deal Details Snapshot"
+              subtitle="Live summary of the current filtered selection"
+              icon="fas fa-address-card"
+            >
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+                <MetricCard
+                  title="Deal Name"
+                  value={selectedDealForPreview.full_name || `${selectedDealForPreview.first_name ?? ''} ${selectedDealForPreview.last_name ?? ''}`.trim() || 'Unknown'}
+                  icon="fas fa-user"
+                  valueClassName="text-neutral-900 text-lg"
+                />
+                <MetricCard
+                  title="Stage"
+                  value={selectedDealForPreview.deal_stage || 'Qualified'}
+                  icon="fas fa-chart-line"
+                />
+                <MetricCard
+                  title="Deal Value"
+                  value={selectedDealForPreview.deal_value
+                    ? `₹${Number(selectedDealForPreview.deal_value).toLocaleString('en-IN', {
+                      minimumFractionDigits: 0,
+                      maximumFractionDigits: 2,
+                      useGrouping: true,
+                    })}`
+                    : '-'}
+                  icon="fas fa-indian-rupee-sign"
+                />
+                <MetricCard
+                  title="Assigned To"
+                  value={selectedDealForPreview.assigned_user?.name || 'Unassigned'}
+                  icon="fas fa-user-tie"
+                  valueClassName="text-neutral-900 text-lg"
+                />
+              </div>
+            </SectionCard>
           )}
 
           {/* Results Summary */}
           {(searchTerm || stageFilter !== 'all' || dealSourceFilter !== 'all' || activeZohoFiltersCount > 0 || (Boolean(stageFilterValue) && viewType !== 'won' && viewType !== 'lost') || (filteredRows.length !== rows.length)) && (
-            <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
+            <div className="bg-success/10 border-l-4 border-success shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
               <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
                 <div className="flex-1">
                   <div className="flex items-center mb-2">
-                    <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center mr-3">
+                    <div className="w-8 h-8 bg-success rounded-lg flex items-center justify-center mr-3">
                       <i className="fas fa-filter text-white text-sm"></i>
                     </div>
                     <div className="flex-1">
-                      <span className="text-primary font-semibold text-sm block">
+                      <span className="text-success font-semibold text-sm block">
                         Filters Active{activeFilterNames.length > 0 && `: ${activeFilterNames.join(', ')}`}
                       </span>
-                      <span className="text-primary font-medium text-sm">
+                      <span className="text-success-dark font-medium text-sm">
                         Showing {filteredRows.length} of {rows.length} {viewType === 'reopen' ? 'requests' : 'deals'} (30 Days)
                       </span>
                     </div>
@@ -1480,9 +1414,9 @@ export default function Deals() {
                   {activeFilterDetails.length > 0 && (
                     <div className="ml-11 mt-2 space-y-2">
                       {activeFilterDetails.map((filter, index) => (
-                        <div key={index} className="bg-white/60 rounded-md p-2 border border-primary/20">
+                        <div key={index} className="bg-white/70 rounded-md p-2 border border-success/20">
                           <div className="flex items-start gap-2">
-                            <span className="text-primary font-semibold text-xs flex-shrink-0">
+                            <span className="text-success font-semibold text-xs flex-shrink-0">
                               {filter.name}
                               {filter.operator && (
                                 <span className={`ml-1 px-1.5 py-0.5 rounded text-[10px] ${filter.operator === 'include'
@@ -1498,7 +1432,7 @@ export default function Deals() {
                                 {filter.subFilters.map((subFilter, subIndex) => (
                                   <span
                                     key={subIndex}
-                                    className="inline-flex items-center px-2 py-0.5 rounded-md bg-primary/10 text-primary text-xs font-medium border border-primary/20"
+                                    className="inline-flex items-center px-2 py-0.5 rounded-md bg-success/10 text-success text-xs font-medium border border-success/20"
                                   >
                                     {subFilter}
                                     <button
@@ -1508,7 +1442,7 @@ export default function Deals() {
                                         e.stopPropagation()
                                         handleRemoveSingleFilter(filter, filter.rawSubFilters?.[subIndex] ?? subFilter)
                                       }}
-                                      className="ml-1.5 text-primary/80 hover:text-primary transition-colors duration-200 cursor-pointer"
+                                      className="ml-1.5 text-success/80 hover:text-success transition-colors duration-200 cursor-pointer"
                                       aria-label={`Remove ${filter.name} filter`}
                                     >
                                       <i className="fas fa-times text-[10px]"></i>
@@ -1526,7 +1460,7 @@ export default function Deals() {
                 <div className="flex items-center space-x-2 sm:ml-4">
                   <button
                     onClick={() => handleExportFilteredResults('csv')}
-                    className="text-sm text-info hover:text-info-dark font-medium transition-colors duration-200 cursor-pointer"
+                    className="text-sm text-success hover:text-success-dark font-medium transition-colors duration-200 cursor-pointer"
                   >
                     <i className="fas fa-download mr-1"></i>
                     Export Results
@@ -1543,13 +1477,27 @@ export default function Deals() {
             </div>
           )}
 
-          <div className="mb-8">
-
-            <div className="bg-background-secondary rounded-lg shadow-lg border overflow-hidden">
+          <SectionCard
+            className="mb-8"
+            title={viewType === 'won' ? 'Won Deals List' : viewType === 'lost' ? 'Lost Deals List' : viewType === 'reopen' ? 'Reopen Request List' : 'Deals List'}
+            subtitle={viewType === 'reopen' ? 'Click any request row to open the complete deal details.' : 'Click any row to open the complete deal details page.'}
+            icon="fas fa-table-list"
+            contentClassName="p-0"
+            action={
+              <button
+                onClick={() => handleExportFilteredResults('csv')}
+                className="inline-flex items-center rounded-lg border border-success/30 bg-white px-3 py-2 text-xs font-semibold text-success transition-colors hover:bg-success/10 hover:text-success-dark"
+              >
+                <i className="fas fa-file-export mr-2" />
+                Export CSV
+              </button>
+            }
+          >
+            <div className="bg-background-secondary rounded-b-[18px] shadow-sm border-t border-[#dbe7dc] overflow-hidden">
               {loading ? (
                 <div className="p-12 text-center">
-                  <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
-                    <i className="fas fa-spinner fa-spin text-primary text-2xl"></i>
+                  <div className="inline-flex items-center justify-center w-16 h-16 bg-success/10 rounded-full mb-4">
+                    <i className="fas fa-spinner fa-spin text-success text-2xl"></i>
                   </div>
                   <p className="text-neutral-600 text-lg">
                     {viewType === 'won' ? 'Loading won deals...' :
@@ -1596,7 +1544,7 @@ export default function Deals() {
                   </p>
                   <button
                     onClick={handleEmptyStateNavigation}
-                    className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
+                    className="bg-success text-white px-6 py-2 rounded-lg hover:bg-success-dark transition-colors duration-200 cursor-pointer"
                   >
                     <i className="fas fa-arrow-left mr-2"></i>
                     Go Back
@@ -1613,9 +1561,9 @@ export default function Deals() {
                         `Showing ${startIndex + 1}-${Math.min(endIndex, totalItems)} of ${totalItems} items`
                       )}
                     </span>
-                    <div className="flex items-center space-x-2 bg-primary/5 px-4 py-2 rounded-lg">
+                    <div className="flex items-center space-x-2 bg-success/10 px-4 py-2 rounded-lg">
                       <label className="text-sm font-semibold text-neutral-700 flex items-center gap-2">
-                        <i className="fas fa-list-ul text-primary"></i>
+                        <i className="fas fa-list-ul text-success"></i>
                         Show:
                       </label>
                       <select
@@ -1629,7 +1577,7 @@ export default function Deals() {
                           }
                           setCurrentPage(1)
                         }}
-                        className="px-4 py-1.5 bg-white border border-primary/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-primary/50 focus:border-primary transition-all duration-200 hover:bg-primary/5 hover:border-primary/50 cursor-pointer"
+                        className="px-4 py-1.5 bg-white border border-success/30 rounded-lg text-sm font-medium text-neutral-800 shadow-sm focus:outline-none focus:ring-2 focus:ring-success/50 focus:border-success transition-all duration-200 hover:bg-success/10 hover:border-success/50 cursor-pointer"
                       >
                         <option value={10}>10 items</option>
                         <option value={20}>20 items</option>
@@ -1785,11 +1733,11 @@ export default function Deals() {
                                 <div className="flex items-center">
                                   <div className={`w-10 h-10 rounded-full flex items-center justify-center mr-3 ${viewType === 'won' ? 'bg-success/10' :
                                     viewType === 'lost' ? 'bg-error/10' :
-                                      'bg-primary/10'
+                                      'bg-success/10'
                                     }`}>
                                     <i className={`fas ${viewType === 'won' ? 'fa-check-circle text-success' :
                                       viewType === 'lost' ? 'fa-times-circle text-error' :
-                                        'fa-handshake text-primary'
+                                        'fa-handshake text-success'
                                       }`}></i>
                                   </div>
                                   <div>
@@ -1896,7 +1844,7 @@ export default function Deals() {
                 </div>
               )}
             </div>
-          </div>
+          </SectionCard>
         </div>
       </div>
       {/* End Main Content */}

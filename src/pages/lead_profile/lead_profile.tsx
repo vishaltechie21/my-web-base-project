@@ -22,6 +22,8 @@ import LeadProfileDealStages from './LeadProfileDealStages'
 import LeadProfileToolbar from './LeadProfileToolbar'
 import LeadProfileOverview from './LeadProfileOverview'
 import LeadProfileModals from './LeadProfileModals'
+import { SectionCard } from '../../components/ui/SectionCard'
+import { MetricCard } from '../../components/ui/MetricCard'
 import { createTaskHandlers } from './leadProfileTaskHandlers'
 import { extractWhatsappDigits, sanitizeWhatsappInputDigits, buildWhatsappValue } from './leadProfileWhatsappUtils'
 import { countCharacters } from './leadProfileFormatting'
@@ -2636,9 +2638,9 @@ export default function LeadProfile() {
     const getColorClasses = (colorType: 'primary' | 'success' | 'info' | 'warning' | 'error') => {
         const colorMap = {
             primary: {
-                bg: 'bg-gradient-to-br from-primary/5 to-primary/10',
-                border: 'border-primary/20',
-                text: 'text-primary'
+                bg: 'bg-gradient-to-br from-success/5 to-success/10',
+                border: 'border-success/20',
+                text: 'text-success'
             },
             success: {
                 bg: 'bg-gradient-to-br from-success/5 to-success/10',
@@ -2646,19 +2648,19 @@ export default function LeadProfile() {
                 text: 'text-success'
             },
             info: {
-                bg: 'bg-gradient-to-br from-info/5 to-info/10',
-                border: 'border-info/20',
-                text: 'text-info'
+                bg: 'bg-gradient-to-br from-[#edf9ef] to-success/10',
+                border: 'border-success/20',
+                text: 'text-success'
             },
             warning: {
-                bg: 'bg-gradient-to-br from-warning/5 to-warning/10',
-                border: 'border-warning/20',
-                text: 'text-warning'
+                bg: 'bg-gradient-to-br from-[#f3fbf4] to-[#dcfce7]',
+                border: 'border-success/20',
+                text: 'text-success'
             },
             error: {
-                bg: 'bg-gradient-to-br from-error/5 to-error/10',
-                border: 'border-error/20',
-                text: 'text-error'
+                bg: 'bg-gradient-to-br from-[#eef8ef] to-[#dcfce7]',
+                border: 'border-success/20',
+                text: 'text-success'
             }
         }
         return colorMap[colorType]
@@ -2898,7 +2900,7 @@ export default function LeadProfile() {
     }
 
     return (
-        <div className="mx-auto w-full max-w-7xl">
+        <div className="mx-auto w-full max-w-[1480px]">
             <LeadProfileHeader
                 lead={lead}
                 profile={profile || null}
@@ -2951,15 +2953,55 @@ export default function LeadProfile() {
                 onStageChange={handleStageChange}
             />
 
+            {lead?.is_deal && (
+                <SectionCard
+                    className="mb-4"
+                    title="Deal Details"
+                    subtitle="Quick summary for the active deal profile"
+                    icon="fas fa-file-contract"
+                >
+                    <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
+                        <MetricCard
+                            title="Current Stage"
+                            value={lead.deal_stage || 'Qualified'}
+                            icon="fas fa-chart-line"
+                        />
+                        <MetricCard
+                            title="Deal Value"
+                            value={lead.deal_value
+                                ? `₹${Number(lead.deal_value).toLocaleString('en-IN', {
+                                    minimumFractionDigits: 0,
+                                    maximumFractionDigits: 2,
+                                    useGrouping: true
+                                })}`
+                                : '-'}
+                            icon="fas fa-indian-rupee-sign"
+                        />
+                        <MetricCard
+                            title="Lead Source"
+                            value={lead.lead_source || (lead.ad_platform === 'website' ? 'Website' : '-')}
+                            icon="fas fa-bullhorn"
+                            valueClassName="text-neutral-900 text-lg"
+                        />
+                        <MetricCard
+                            title="Assigned Owner"
+                            value={assignedUser?.name || 'Unassigned'}
+                            icon="fas fa-user-tie"
+                            valueClassName="text-neutral-900 text-lg"
+                        />
+                    </div>
+                </SectionCard>
+            )}
+
             {/* Tab Navigation */}
-            <div className="mb-4">
-                <div className="border-b border-neutral-200">
+            <SectionCard className="mb-4" contentClassName="px-6 py-3">
+                <div className="border-b border-[#dbe7dc]">
                     <nav className="-mb-px flex space-x-8">
                         <button
                             onClick={() => setActiveTab('overview')}
                             className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'overview'
-                                ? 'border-primary text-primary cursor-pointer'
-                                : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
+                                ? 'border-success text-success cursor-pointer'
+                                : 'border-transparent text-neutral-500 hover:text-success hover:border-success/30 cursor-pointer'
                                 }`}
                         >
                             <i className="fas fa-user mr-2"></i>
@@ -2973,10 +3015,10 @@ export default function LeadProfile() {
                                 setActiveTab('timeline')
                             }}
                             className={`py-2 px-1 border-b-2 font-medium text-sm ${activeTab === 'timeline'
-                                ? 'border-primary text-primary cursor-pointer'
+                                ? 'border-success text-success cursor-pointer'
                                 : areTopActionsTemporarilyDisabled
                                     ? 'border-transparent text-neutral-400 hover:text-neutral-500 cursor-pointer'
-                                    : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300 cursor-pointer'
+                                    : 'border-transparent text-neutral-500 hover:text-success hover:border-success/30 cursor-pointer'
                                 }`}
                             title={areTopActionsTemporarilyDisabled ? 'Finish editing to view the timeline' : 'View timeline'}
                         >
@@ -2985,7 +3027,7 @@ export default function LeadProfile() {
                         </button>
                     </nav>
                 </div>
-            </div>
+            </SectionCard>
 
             {/* Action Toolbar - Only show if there are buttons to display */}
             {!isEditing && (

@@ -129,6 +129,9 @@ import FeedbackList from './pages/feedback/FeedbackList'
 import CreateFeedback from './pages/feedback/CreateFeedback'
 import FeedbackDetail from './pages/feedback/FeedbackDetail'
 import { useProfile } from './hooks/useProfile'
+import CubeAnalytics from './pages/analytics/CubeAnalytics'
+import { CubeProvider } from '@cubejs-client/react'
+import { cubeApi } from './lib/cube'
 import { RoleBasedRedirect } from './components/layout/RoleBasedRedirect'
 
 export default function App() {
@@ -142,7 +145,8 @@ export default function App() {
                 <FeatureProvider>
                   <FormProvider>
                     <ModuleProvider>
-                      <Routes>
+                      <CubeProvider cubeApi={cubeApi}>
+                        <Routes>
                         <Route path="/" element={<RootRedirect />} />
                         <Route path="/login" element={<Login />} />
                         <Route path="/privacy" element={<PrivacyPolicy />} />
@@ -223,6 +227,12 @@ export default function App() {
                                 <OrganizationAnalytics />
                               </RoleGuard>
                             </FeatureGuard>
+                          } />
+
+                          <Route path="/analytics/cube" element={
+                            <RoleGuard allowedRoles={['administrator', 'organization']}>
+                              <CubeAnalytics />
+                            </RoleGuard>
                           } />
 
                           <Route path="/organizations" element={<Organizations />} />
@@ -1463,6 +1473,7 @@ export default function App() {
                         </Route>
                         <Route path="*" element={<RoleBasedRedirect />} />
                       </Routes>
+                    </CubeProvider>
                     </ModuleProvider>
                   </FormProvider>
                 </FeatureProvider>

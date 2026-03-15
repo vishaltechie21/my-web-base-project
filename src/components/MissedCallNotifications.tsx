@@ -153,27 +153,29 @@ export default function MissedCallNotifications() {
   };
 
   return (
-    <div className="bg-white rounded-lg shadow-lg border p-4">
+    <div className="rounded-[24px] border border-[#d8ead9] bg-[linear-gradient(180deg,_rgba(247,252,248,0.98),_rgba(255,255,255,0.96))] p-5 shadow-[0_18px_40px_rgba(15,23,42,0.08)]">
       <div className="mb-4">
         <div className="flex items-center justify-between mb-2">
           <h3 className="text-lg font-semibold text-neutral-800 flex items-center">
-            <i className="fas fa-phone-slash text-error mr-2"></i>
+            <span className="mr-2 flex h-9 w-9 items-center justify-center rounded-2xl border border-[#cfe8d1] bg-[#edf9ef] text-success shadow-sm">
+              <i className="fas fa-phone-slash"></i>
+            </span>
             Missed Calls
           </h3>
           {loading ? (
             <div className="h-4 bg-neutral-200 rounded w-16 animate-pulse"></div>
           ) : (
-            <span className="text-sm text-neutral-500">{missedCalls.length} missed</span>
+            <span className="rounded-full bg-success/10 px-3 py-1 text-xs font-semibold text-success">{missedCalls.length} missed</span>
           )}
         </div>
 
-        <div className="border-b border-neutral-200 mt-2 mb-4">
+        <div className="mt-2 mb-4 border-b border-[#dbe7dc]">
           <nav className="-mb-px flex space-x-6" aria-label="Tabs">
             <button
               onClick={() => setActiveTab('all')}
               className={`${activeTab === 'all'
-                ? 'border-error text-error'
-                : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
+                ? 'border-success text-success'
+                : 'border-transparent text-neutral-500 hover:text-success hover:border-success/30'
                 } whitespace-nowrap py-2 px-1 border-b-2 font-medium text-sm transition-all duration-200`}
             >
               All
@@ -190,8 +192,8 @@ export default function MissedCallNotifications() {
             <button
               onClick={() => setActiveTab('callerdesk')}
               className={`${activeTab === 'callerdesk'
-                ? 'border-error text-error'
-                : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
+                ? 'border-success text-success'
+                : 'border-transparent text-neutral-500 hover:text-success hover:border-success/30'
                 } whitespace-nowrap py-2 px-1 border-b-2 font-medium text-sm transition-all duration-200`}
             >
               CallerDesk
@@ -219,22 +221,22 @@ export default function MissedCallNotifications() {
         <div className="space-y-4">
           <div className="space-y-3">
             {missedCalls.map((call) => (
-              <div key={call.id} className="flex items-center justify-between p-3 bg-error-light rounded-lg border border-error-light">
+              <div key={call.id} className="flex items-center justify-between rounded-2xl border border-[#d7ead8] bg-white px-4 py-3 shadow-sm transition-colors duration-200 hover:bg-[#f7fcf8]">
                 <div className="flex items-center flex-1">
-                  <div className="w-10 h-10 bg-error rounded-full flex items-center justify-center mr-3">
+                  <div className="mr-3 flex h-10 w-10 items-center justify-center rounded-full bg-success text-white shadow-sm">
                     <i className="fas fa-phone-slash text-white text-sm"></i>
                   </div>
                   <div className="flex-1 mr-3">
-                    <div className="text-sm font-medium text-error-dark">
+                    <div className="text-sm font-semibold text-neutral-900">
                       {call.lead_name || call.caller_number}
                     </div>
-                    <div className="text-xs text-error mt-1">
+                    <div className="mt-1 text-xs text-success">
                       {formatDateTime(call.call_time)}
                     </div>
                   </div>
                   {(call.agent_name || call.tata_agent_name) && (
-                    <div className="text-sm text-error-dark flex items-center font-medium mr-3">
-                      <i className="fas fa-user mr-1"></i>
+                    <div className="mr-3 flex items-center text-sm font-medium text-neutral-600">
+                      <i className="fas fa-user mr-1 text-success"></i>
                       <span className="truncate max-w-[120px]" title={call.agent_name || call.tata_agent_name}>
                         Agent: {call.agent_name || call.tata_agent_name}
                       </span>
@@ -257,7 +259,7 @@ export default function MissedCallNotifications() {
                       // Navigate to call details page
                       navigate(`/calls/${call.id}`);
                     }}
-                    className="text-error hover:text-error-dark text-sm cursor-pointer"
+                    className="cursor-pointer text-success transition-colors hover:text-success-dark text-sm"
                   >
                     <i className="fas fa-eye"></i>
                   </button>
@@ -269,7 +271,7 @@ export default function MissedCallNotifications() {
             <div className="flex justify-end pt-2">
               <button
                 onClick={handleShowMore}
-                className="flex items-center px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 font-medium shadow-sm"
+                className="flex items-center rounded-full bg-success px-4 py-2 font-medium text-white shadow-sm transition-colors duration-200 hover:bg-success-dark"
               >
                 <i className="fas fa-arrow-right mr-2"></i>
                 Show More

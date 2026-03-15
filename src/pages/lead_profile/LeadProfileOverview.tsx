@@ -13,6 +13,7 @@ import type { CrmUserProfile } from '../../types/user'
 import { formatDate } from '../../utils/dateFormat'
 import LeadUnitHoldCard from './LeadUnitHoldCard'
 import type { LeadUnitSummary, UnitReleaseRequestWithRelations } from '../../types/unitRelease'
+import { SectionCard } from '../../components/ui/SectionCard'
 
 import { sanitizeAlphabeticInput, validateNameInput, validateInputLength, MAX_NAME_LENGTH, MAX_GENERAL_TEXT_LENGTH } from '../../utils/inputSanitizers'
 const sanitizeAlphaInput = (value: string) => sanitizeAlphabeticInput(value)
@@ -69,11 +70,7 @@ export default function LeadProfileOverview({
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
             <div className="lg:col-span-2 space-y-4">
                 {(isEditing || lead.full_name || lead.salutation || lead.first_name || lead.last_name || lead.title || lead.email || lead.secondary_email || lead.phone || lead.mobile || lead.date_of_birth || lead.fax) && (
-                    <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                            <i className="fas fa-user mr-3 text-primary"></i>
-                            Personal Information
-                        </h2>
+                    <SectionCard title="Personal Information" icon="fas fa-user" className="shadow-sm" contentClassName="p-6">
 
                         {isEditing ? (
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -157,9 +154,9 @@ export default function LeadProfileOverview({
                         ) : (
                             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                                 {(lead.full_name || lead.salutation || lead.first_name || lead.last_name) && (
-                                    <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20">
+                                    <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20">
                                         <div className="flex items-center mb-2">
-                                            <i className="fas fa-user text-primary mr-2"></i>
+                                            <i className="fas fa-user text-success mr-2"></i>
                                             <h3 className="text-sm font-medium text-neutral-600">Full Name</h3>
                                         </div>
                                         <Tooltip
@@ -178,9 +175,9 @@ export default function LeadProfileOverview({
                                 {lead.email && renderEditableCard('Email', lead.email, 'email', 'fa-envelope', 'success', 'email')}
                                 {lead.secondary_email && renderEditableCard('Secondary Email', lead.secondary_email, 'secondary_email', 'fa-envelope-open', 'warning', 'email')}
                                 {lead.phone && (
-                                    <div className="bg-gradient-to-br from-primary/5 to-primary/10 rounded-lg p-4 border border-primary/20 group hover:shadow-lg transition-all duration-200 relative overflow-hidden">
+                                    <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20 group hover:shadow-lg transition-all duration-200 relative overflow-hidden">
                                         <div className="flex items-center mb-2">
-                                            <i className="fas fa-phone text-primary mr-2"></i>
+                                            <i className="fas fa-phone text-success mr-2"></i>
                                             <h3 className="text-sm font-medium text-neutral-600">Phone</h3>
                                         </div>
                                         <div className="w-full min-w-0 overflow-hidden">
@@ -210,11 +207,11 @@ export default function LeadProfileOverview({
                                     </div>
                                 )}
                                 {lead.mobile && (
-                                    <div className="bg-gradient-to-br from-info/5 to-info/10 rounded-lg p-4 border border-info/20 group hover:shadow-lg transition-all duration-200 relative overflow-hidden">
+                                    <div className="bg-gradient-to-br from-success/5 to-success/10 rounded-lg p-4 border border-success/20 group hover:shadow-lg transition-all duration-200 relative overflow-hidden">
                                         {editingFields.has('mobile') ? (
                                             <>
                                                 <div className="flex items-center mb-2">
-                                                    <i className="fas fa-mobile-alt text-info mr-2"></i>
+                                                    <i className="fas fa-mobile-alt text-success mr-2"></i>
                                                     <h3 className="text-sm font-medium text-neutral-600">Mobile</h3>
                                                 </div>
                                                 <div className="flex rounded-lg shadow-sm">
@@ -258,7 +255,7 @@ export default function LeadProfileOverview({
                                         ) : (
                                             <>
                                                 <div className="flex items-center mb-2">
-                                                    <i className="fas fa-mobile-alt text-info mr-2"></i>
+                                                    <i className="fas fa-mobile-alt text-success mr-2"></i>
                                                     <h3 className="text-sm font-medium text-neutral-600">Mobile</h3>
                                                 </div>
                                                 <div className="w-full min-w-0 overflow-hidden">
@@ -286,7 +283,7 @@ export default function LeadProfileOverview({
                                                     )}
                                                     <button
                                                         onClick={() => handleStartIndividualEdit('mobile')}
-                                                        className="px-2 py-1 text-neutral-600 hover:text-primary rounded hover:bg-white/50 cursor-pointer"
+                                                        className="px-2 py-1 text-neutral-600 hover:text-success rounded hover:bg-white/50 cursor-pointer"
                                                         title="Edit"
                                                     >
                                                         <i className="fas fa-edit text-sm"></i>
@@ -300,15 +297,11 @@ export default function LeadProfileOverview({
                                 {lead.fax && renderEditableCard('Fax', lead.fax, 'fax', 'fa-fax', 'warning', 'tel')}
                             </div>
                         )}
-                    </div>
+                    </SectionCard>
                 )}
 
                 {lead.message && (
-                    <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                            <i className="fas fa-comment-dots mr-3 text-primary"></i>
-                            Message
-                        </h2>
+                    <SectionCard title="Message" icon="fas fa-comment-dots" className="shadow-sm" contentClassName="p-6">
                         {isEditing ? (
                             <div>
                                 <textarea
@@ -322,15 +315,11 @@ export default function LeadProfileOverview({
                                 {lead.message}
                             </p>
                         )}
-                    </div>
+                    </SectionCard>
                 )}
 
                 {(isEditing || lead.company || lead.industry) && (
-                    <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                            <i className="fas fa-building mr-3 text-primary"></i>
-                            Company Information
-                        </h2>
+                    <SectionCard title="Company Information" icon="fas fa-building" className="shadow-sm" contentClassName="p-6">
 
                         {isEditing ? (
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -343,15 +332,11 @@ export default function LeadProfileOverview({
                                 {lead.industry && renderEditableCard('Industry', lead.industry, 'industry', 'fa-industry', 'info', 'text')}
                             </div>
                         )}
-                    </div>
+                    </SectionCard>
                 )}
 
                 {(isEditing || lead.street || lead.city || lead.state || lead.postal_code || lead.country) && (
-                    <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                            <i className="fas fa-map-marker-alt mr-3 text-primary"></i>
-                            Address Information
-                        </h2>
+                    <SectionCard title="Address Information" icon="fas fa-map-marker-alt" className="shadow-sm" contentClassName="p-6">
 
                         {isEditing ? (
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -376,15 +361,11 @@ export default function LeadProfileOverview({
                                 {lead.country && renderEditableCard('Country', lead.country, 'country', 'fa-flag', 'primary', 'text')}
                             </div>
                         )}
-                    </div>
+                    </SectionCard>
                 )}
 
                 {(isEditing || lead.twitter || lead.skype_id) && (
-                    <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                            <i className="fas fa-share-alt mr-3 text-primary"></i>
-                            Social Media & Communication
-                        </h2>
+                    <SectionCard title="Social Media & Communication" icon="fas fa-share-alt" className="shadow-sm" contentClassName="p-6">
 
                         {isEditing ? (
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -397,20 +378,20 @@ export default function LeadProfileOverview({
                                 {lead.skype_id && renderEditableCard('WhatsApp No.', lead.skype_id, 'skype_id', 'fab fa-whatsapp', 'success', 'text')}
                             </div>
                         )}
-                    </div>
+                    </SectionCard>
                 )}
 
                 {(isEditing || lead.description) && (
-                    <div className="bg-background-secondary rounded-lg shadow-lg border p-4 overflow-hidden max-w-full">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center justify-between">
+                    <SectionCard className="shadow-sm overflow-hidden max-w-full" contentClassName="p-6">
+                        <h2 className="text-base font-semibold text-neutral-900 mb-5 flex items-center justify-between">
                             <div className="flex items-center">
-                                <i className="fas fa-align-left mr-3 text-primary"></i>
+                                <i className="fas fa-align-left mr-2 text-success"></i>
                                 Description
                             </div>
                             {!isEditing && !editingFields.has('description') && (
                                 <button
                                     onClick={() => handleStartIndividualEdit('description')}
-                                    className="px-2 py-1.5 text-neutral-600 hover:text-primary rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center"
+                                    className="px-2 py-1.5 text-neutral-600 hover:text-success rounded hover:bg-neutral-100 transition-colors duration-200 flex items-center justify-center"
                                     title="Edit Description"
                                 >
                                     <i className="fas fa-edit text-sm"></i>
@@ -502,13 +483,13 @@ export default function LeadProfileOverview({
                                 )}
                             </div>
                         )}
-                    </div>
+                    </SectionCard>
                 )}
 
                 {lead.form_data && typeof lead.form_data === 'object' && Object.keys(lead.form_data as object).length > 0 && (
                     <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                            <i className="fas fa-file-alt mr-3 text-primary"></i>
+                        <h2 className="text-base font-semibold text-neutral-900 mb-5 flex items-center">
+                            <i className="fas fa-file-alt mr-2 text-primary"></i>
                             Form Submission Data
                         </h2>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -531,9 +512,9 @@ export default function LeadProfileOverview({
                 )}
 
                 {hasSiteVisitData && !isEditing && (
-                    <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                            <i className="fas fa-map-marker-alt mr-3 text-primary"></i>
+                    <div className="bg-background-secondary rounded-xl border border-neutral-200 shadow-sm p-6">
+                        <h2 className="text-base font-semibold text-neutral-900 mb-5 flex items-center">
+                            <i className="fas fa-map-marker-alt mr-2 text-primary"></i>
                             Site Visit
                         </h2>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -602,9 +583,9 @@ export default function LeadProfileOverview({
                     />
                 )}
 
-                <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
-                    <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                        <i className="fas fa-clipboard-check mr-3 text-primary"></i>
+                <div className="bg-background-secondary rounded-xl border border-neutral-200 shadow-sm p-6">
+                    <h2 className="text-base font-semibold text-neutral-900 mb-5 flex items-center">
+                        <i className="fas fa-clipboard-check mr-2 text-primary"></i>
                         Requirements
                     </h2>
                     {isEditing ? (
@@ -736,9 +717,9 @@ export default function LeadProfileOverview({
                 </div>
 
                 {lead.is_deal && (
-                    <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                            <i className="fas fa-handshake mr-3 text-primary"></i>
+                    <div className="bg-background-secondary rounded-xl border border-neutral-200 shadow-sm p-6">
+                        <h2 className="text-base font-semibold text-neutral-900 mb-5 flex items-center">
+                            <i className="fas fa-handshake mr-2 text-primary"></i>
                             Deal Information
                         </h2>
                         <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -804,9 +785,9 @@ export default function LeadProfileOverview({
 
 
                 {(isEditing || lead.lead_source || lead.priority || lead.currency || lead.website || lead.web_page || lead.created_at) && (
-                    <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                            <i className="fas fa-info-circle mr-3 text-primary"></i>
+                    <div className="bg-background-secondary rounded-xl border border-neutral-200 shadow-sm p-6">
+                        <h2 className="text-base font-semibold text-neutral-900 mb-5 flex items-center">
+                            <i className="fas fa-info-circle mr-2 text-primary"></i>
                             Lead Details
                         </h2>
 
@@ -1059,9 +1040,9 @@ export default function LeadProfileOverview({
                 )}
 
                 {(lead.phone || lead.mobile) && (
-                    <div className="bg-background-secondary rounded-lg shadow-lg border p-4">
-                        <h2 className="text-xl font-bold text-neutral-800 mb-4 flex items-center">
-                            <i className="fas fa-history mr-3 text-primary"></i>
+                    <div className="bg-background-secondary rounded-xl border border-neutral-200 shadow-sm p-6">
+                        <h2 className="text-base font-semibold text-neutral-900 mb-5 flex items-center">
+                            <i className="fas fa-history mr-2 text-primary"></i>
                             Call History
                         </h2>
                         <CallHistory leadId={lead.id} leadPhone={lead.phone} leadMobile={lead.mobile} />
