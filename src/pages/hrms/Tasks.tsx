@@ -8,6 +8,7 @@ import { DocumentService } from '../../services/documentService'
 import { supabase } from '../../../supabase/lib/supabase'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
+import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal'
 import Swal from 'sweetalert2'
 import type { HrmsTask, CreateHrmsTaskData, HrmsTaskStatus, HrmsTaskPriority } from '../../types/hrms'
 import { validateInputLength, MAX_GENERAL_TEXT_LENGTH } from '../../utils/inputSanitizers'
@@ -723,39 +724,39 @@ export default function Tasks() {
 
               {/* Action buttons */}
               <div className="flex items-center gap-3">
-                {/* Search Bar */}
-                <div className="relative">
-                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-                  <input
-                    type="text"
-                    placeholder="Search tasks..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
-                  />
-                </div>
+                <NavbarActionsPortal>
+                  <div className="relative">
+                    <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                    <input
+                      type="text"
+                      placeholder="Search tasks..."
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
+                    />
+                  </div>
 
-                {/* Filter Toggle Button */}
-                <button
-                  data-filter-toggle="true"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    if (activeFilterCount > 0) {
-                      setShowFilters(true)
-                    } else {
-                      setShowFilters(!showFilters)
-                    }
-                  }}
-                  className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
-                >
-                  <i className="fas fa-filter mr-2 text-primary"></i>
-                  {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
-                  {activeFilterCount > 0 && (
-                    <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
-                      {activeFilterCount}
-                    </span>
-                  )}
-                </button>
+                  <button
+                    data-filter-toggle="true"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      if (activeFilterCount > 0) {
+                        setShowFilters(true)
+                      } else {
+                        setShowFilters(!showFilters)
+                      }
+                    }}
+                    className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
+                  >
+                    <i className="fas fa-filter mr-2 text-primary"></i>
+                    {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
+                    {activeFilterCount > 0 && (
+                      <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
+                        {activeFilterCount}
+                      </span>
+                    )}
+                  </button>
+                </NavbarActionsPortal>
 
                 {/* Create Task Button - Only for admin/organization/hr */}
                 {canCreateTask && (

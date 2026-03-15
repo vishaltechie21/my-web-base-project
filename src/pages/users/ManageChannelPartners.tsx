@@ -6,6 +6,7 @@ import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import Loader from '../../components/Loader'
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData } from '../../components/filters/FilterSlidebar'
+import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal'
 import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt'
 
 interface ChannelPartnerUser {
@@ -327,7 +328,7 @@ export default function ManageChannelPartners() {
                   <p className="text-neutral-600 text-lg">approve registered channel partners</p>
                 </div>
               </div>
-              <div className="flex items-center gap-3 ml-auto">
+              <NavbarActionsPortal>
                 <div className="relative">
                   <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
                   <input
@@ -351,7 +352,7 @@ export default function ManageChannelPartners() {
                     </span>
                   )}
                 </button>
-              </div>
+              </NavbarActionsPortal>
             </div>
           </div>
 

@@ -6,6 +6,7 @@ import { useHRMSOrganization } from '../../hooks/useHRMSOrganization'
 import { EmployeeService } from '../../services/employeeService'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
+import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal'
 import type { CrmUserProfile } from '../../types/user'
 import Loader from '../../components/Loader'
 import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from '../../utils/pagination'
@@ -391,7 +392,7 @@ export default function Employees() {
                 </div>
 
                 {/* Action buttons */}
-                <div className="flex items-center gap-3">
+                <NavbarActionsPortal>
                   {/* Search Bar */}
                   <div className="relative">
                     <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
@@ -425,7 +426,7 @@ export default function Employees() {
                       </span>
                     )}
                   </button>
-                </div>
+                </NavbarActionsPortal>
               </div>
             </div>
 

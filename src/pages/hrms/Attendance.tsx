@@ -8,6 +8,7 @@ import { BiometricService } from '../../services/biometricService'
 
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
+import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal'
 import Swal from 'sweetalert2'
 import type { AttendanceRecord, AttendanceSummary, AttendanceStatus } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
@@ -1023,17 +1024,39 @@ export default function Attendance() {
 
               {/* Action buttons */}
               <div className="flex items-center gap-3">
-                {/* Search Bar */}
-                <div className="relative">
-                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-                  <input
-                    type="text"
-                    placeholder="Search attendance by employee, status, source, or date..."
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
-                  />
-                </div>
+                <NavbarActionsPortal>
+                  <div className="relative">
+                    <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                    <input
+                      type="text"
+                      placeholder="Search attendance by employee, status, source, or date..."
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
+                    />
+                  </div>
+
+                  <button
+                    data-filter-toggle="true"
+                    onClick={(e) => {
+                      e.stopPropagation()
+                      if (activeFilterCount > 0) {
+                        setShowFilters(true)
+                      } else {
+                        setShowFilters(!showFilters)
+                      }
+                    }}
+                    className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
+                  >
+                    <i className="fas fa-filter mr-2 text-primary"></i>
+                    {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
+                    {activeFilterCount > 0 && (
+                      <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
+                        {activeFilterCount}
+                      </span>
+                    )}
+                  </button>
+                </NavbarActionsPortal>
 
                 {/* Sync Logs Button */}
                 {canManageAttendance && (
@@ -1045,28 +1068,6 @@ export default function Attendance() {
                     Sync Logs
                   </button>
                 )}
-
-                {/* Filter Toggle Button */}
-                <button
-                  data-filter-toggle="true"
-                  onClick={(e) => {
-                    e.stopPropagation()
-                    if (activeFilterCount > 0) {
-                      setShowFilters(true)
-                    } else {
-                      setShowFilters(!showFilters)
-                    }
-                  }}
-                  className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
-                >
-                  <i className="fas fa-filter mr-2 text-primary"></i>
-                  {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
-                  {activeFilterCount > 0 && (
-                    <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
-                      {activeFilterCount}
-                    </span>
-                  )}
-                </button>
 
               </div>
             </div>

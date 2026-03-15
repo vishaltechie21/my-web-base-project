@@ -547,7 +547,9 @@ export default function AppLayout() {
                 <span>Welcome, {displayName}</span>
               </div>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex min-w-0 flex-1 items-center justify-end gap-3">
+              <div id="app-navbar-actions" className="hidden min-w-0 flex-1 items-center justify-end lg:flex" />
+              <div className="flex shrink-0 items-center gap-3">
               {/* Module Switcher */}
               {/* Hide CRM toggle for "other" role unless they have CRM features explicitly granted */}
               {hasHRMSFeature && profile?.role !== 'hr' && (
@@ -621,6 +623,7 @@ export default function AppLayout() {
               )}
               <NotificationCentre />
               <ProfileDropdown userData={dropdownData} avatarImage={displayImage} formatRoleLabel={formatRoleLabel} />
+              </div>
             </div>
           </div>
           <div className="flex-1 overflow-y-auto p-4 lg:p-6 bg-neutral-50 w-full">

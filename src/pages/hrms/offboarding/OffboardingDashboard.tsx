@@ -4,6 +4,7 @@ import { useProfile } from '../../../hooks/useProfile'
 import { OffboardingService } from '../../../services/offboardingService'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../../components/filters/ActiveFiltersIndicator'
+import NavbarActionsPortal from '../../../components/layout/NavbarActionsPortal'
 import type { OffboardingListItem, OnboardingStatus } from '../../../types/hrms'
 import { formatDate } from '../../../utils/dateFormat'
 import Loader from '../../../components/Loader'
@@ -196,27 +197,28 @@ export default function OffboardingDashboard() {
               </div>
             </div>
             <div className="flex items-center gap-3">
-              {/* Filter Toggle Button */}
-              <button
-                data-filter-toggle="true"
-                onClick={(e) => {
-                  e.stopPropagation()
-                  if (activeFilterCount > 0) {
-                    setShowFilters(true)
-                  } else {
-                    setShowFilters(!showFilters)
-                  }
-                }}
-                className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
-              >
-                <i className="fas fa-filter mr-2 text-primary"></i>
-                {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
-                {activeFilterCount > 0 && (
-                  <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
-                    {activeFilterCount}
-                  </span>
-                )}
-              </button>
+              <NavbarActionsPortal>
+                <button
+                  data-filter-toggle="true"
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    if (activeFilterCount > 0) {
+                      setShowFilters(true)
+                    } else {
+                      setShowFilters(!showFilters)
+                    }
+                  }}
+                  className="inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 bg-white text-primary border-2 border-primary hover:bg-primary-50 relative"
+                >
+                  <i className="fas fa-filter mr-2 text-primary"></i>
+                  {activeFilterCount > 0 ? 'Show Filters' : (showFilters ? 'Hide Filters' : 'Show Filters')}
+                  {activeFilterCount > 0 && (
+                    <span className="ml-2 bg-primary text-white text-xs px-2 py-1 rounded-full font-bold">
+                      {activeFilterCount}
+                    </span>
+                  )}
+                </button>
+              </NavbarActionsPortal>
               {canCreate && (
                 <button
                   type="button"

@@ -18,6 +18,7 @@ import { withItemsPerPageInSearchParams, parseItemsPerPageParam } from '../../ut
 import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal'
 import { LEAD_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
+import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal'
 import { CustomSelect } from '../../components/ui/CustomSelect'
 import { MetricCard } from '../../components/ui/MetricCard'
 import { SectionCard } from '../../components/ui/SectionCard'
@@ -2322,8 +2323,8 @@ export default function Leads() {
                 </div>
               </div>
 
-              <div className="grid gap-4 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-center">
-                <div className="relative">
+              <NavbarActionsPortal className="max-w-[820px]">
+                <div className="relative flex-1 min-w-[320px] max-w-[680px]">
                   <i className="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-success/70"></i>
                   <input
                     type="text"
@@ -2374,7 +2375,7 @@ export default function Leads() {
                       </div>
                     )}
                 </div>
-              </div>
+              </NavbarActionsPortal>
 
               {/* Stats Cards - Show for all roles including administrators */}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">

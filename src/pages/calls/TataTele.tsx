@@ -19,6 +19,7 @@ import {
 } from '../../utils/zohoFilters';
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal';
 import { CALL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils';
+import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal';
 
 interface CallLog {
     id: string;
@@ -736,7 +737,7 @@ export default function TataTelePage() {
                             </div>
                         </div>
 
-                        <div className="flex items-center space-x-3">
+                        <NavbarActionsPortal>
                             <div className="relative">
                                 <input
                                     type="text"
@@ -781,7 +782,7 @@ export default function TataTelePage() {
                                     </div>
                                 )}
                             </div>
-                        </div>
+                        </NavbarActionsPortal>
                     </div>
 
                     {/* Results Summary */}

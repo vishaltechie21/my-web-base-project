@@ -15,6 +15,7 @@ import { buildPhoneVariants } from '../utils/phoneUtils';
 import Loader from './Loader';
 import { getCallsPerPageFromSearchParams, withCallsPerPageInSearchParams } from '../utils/pagination';
 import { useFilterClearGuard } from '../hooks/useUnsavedChangesPrompt';
+import NavbarActionsPortal from './layout/NavbarActionsPortal';
 import {
   countActiveZohoFilters,
   getSafeSessionItem,
@@ -1271,7 +1272,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                   </p>
                 </div>
               </div>
-              <div className="flex items-center gap-3">
+              <NavbarActionsPortal>
                 <div className="flex items-center gap-2">
                   <div className="relative">
                     <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
@@ -1323,7 +1324,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                     </div>
                   )}
                 </div>
-              </div>
+              </NavbarActionsPortal>
             </div>
           </div>
 

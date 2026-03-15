@@ -16,6 +16,7 @@ import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from 
 import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal'
 import { DEAL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
+import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal'
 import { MetricCard } from '../../components/ui/MetricCard'
 import { SectionCard } from '../../components/ui/SectionCard'
 
@@ -1261,7 +1262,7 @@ export default function Deals() {
               </div>
 
               {/* Action buttons */}
-              <div className="flex items-center gap-3">
+              <NavbarActionsPortal>
                 {/* Search Bar */}
                 <div className="relative">
                   <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-success/70"></i>
@@ -1313,7 +1314,7 @@ export default function Deals() {
                     </div>
                   )}
                 </div>
-              </div>
+              </NavbarActionsPortal>
             </div>
           </div>
           {/* End Header */}

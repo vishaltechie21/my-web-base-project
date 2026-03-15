@@ -28,6 +28,7 @@ import type {
 import { formatDate } from "../../utils/dateFormat";
 import { removeSingleZohoFilterValue } from "../../utils/zohoFilters";
 import { FieldSelectionModal } from "../../components/modals/FieldSelectionModal";
+import NavbarActionsPortal from "../../components/layout/NavbarActionsPortal";
 
 import { ACTIVITY_EXPORT_FIELDS, ExportUtils } from "../../utils/exportUtils";
 
@@ -1036,7 +1037,7 @@ export default function Activities() {
                     </p>
                   </div>
                 </div>
-                <div className="flex items-center gap-3">
+                <NavbarActionsPortal>
                   {/* Search Bar */}
                   <div className="relative flex-1 max-w-md">
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
@@ -1092,7 +1093,7 @@ export default function Activities() {
                       </div>
                     )}
                   </div>
-                </div>
+                </NavbarActionsPortal>
               </div>
             </div>
 

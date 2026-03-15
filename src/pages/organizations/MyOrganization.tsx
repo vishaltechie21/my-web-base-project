@@ -16,6 +16,7 @@ import OrganizationPasswordReset from '../../components/organizations/Organizati
 import ZohoStyleFilterPanel from '../../components/filters/FilterSlidebar'
 import type { ZohoFilterData } from '../../components/filters/FilterSlidebar'
 import TransferAgentsModal from '../../components/TransferAgentsModal'
+import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal'
 
 type Lead = Database['public']['Tables']['leads']['Row']
 
@@ -1476,7 +1477,7 @@ export default function MyOrganization() {
                       : `All Agents (${agents.length})`}
                 </h2>
 
-                <div className="flex items-center gap-3">
+                <NavbarActionsPortal>
                   <div className="relative">
                     <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
                     <input
@@ -1500,7 +1501,7 @@ export default function MyOrganization() {
                       </span>
                     )}
                   </button>
-                </div>
+                </NavbarActionsPortal>
               </div>
 
 

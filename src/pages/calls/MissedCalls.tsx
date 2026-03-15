@@ -16,6 +16,7 @@ import {
   getSafeZohoFilters,
   removeSingleZohoFilterValue
 } from '../../utils/zohoFilters';
+import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal';
 
 interface CallLog {
   id: string;
@@ -705,7 +706,7 @@ export default function MissedCalls() {
               </div>
 
               {/* Header Actions */}
-              <div className="flex items-center gap-3">
+              <NavbarActionsPortal>
                 <div className="relative">
                   <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
                   <input
@@ -750,7 +751,7 @@ export default function MissedCalls() {
                     </div>
                   )}
                 </div>
-              </div>
+              </NavbarActionsPortal>
             </div>
 
             {error && (
