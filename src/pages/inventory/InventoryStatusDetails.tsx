@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { useSearchParams, useNavigate } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { inventoryDashboardService, type UnitDetail } from '../../services/inventoryDashboardService'
+import { UI_TERMINOLOGY } from '../../constants/terminology'
 import Loader from '../../components/Loader'
 
 export default function InventoryStatusDetails() {
@@ -9,6 +10,7 @@ export default function InventoryStatusDetails() {
     const [searchParams] = useSearchParams()
     const navigate = useNavigate()
     const status = searchParams.get('status')
+    const days = searchParams.get('days') !== null ? Number(searchParams.get('days')) : undefined
     const [units, setUnits] = useState<UnitDetail[]>([])
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
@@ -18,7 +20,7 @@ export default function InventoryStatusDetails() {
             if (!profile || !status) return
             setLoading(true)
             try {
-                const data = await inventoryDashboardService(profile).getStatusUnits(status)
+                const data = await inventoryDashboardService(profile).getStatusUnits(status, days)
                 setUnits(data)
             } catch (err) {
                 setError(err instanceof Error ? err.message : 'Failed to fetch details')
@@ -27,7 +29,7 @@ export default function InventoryStatusDetails() {
             }
         }
         fetchDetails()
-    }, [profile, status])
+    }, [profile, status, days])
 
     const getStatusBadge = (status: string) => {
         const styles: Record<string, string> = {
@@ -38,6 +40,11 @@ export default function InventoryStatusDetails() {
             'registry': 'bg-red-100 text-red-700 border-red-200'
         }
         return styles[status] || 'bg-gray-100 text-gray-700 border-gray-200'
+    }
+
+    const formatStatus = (s: string) => {
+        if (s === 'sold') return UI_TERMINOLOGY.SOLD;
+        return s.replace('_', ' ').toUpperCase();
     }
 
     if (loading) return <Loader label="Loading unit details..." />
@@ -54,13 +61,40 @@ export default function InventoryStatusDetails() {
                         Back to Dashboard
                     </button>
                     <h1 className="text-3xl font-bold text-neutral-800 capitalize">
-                        {status?.replace(/Units$/, '').replace(/([A-Z])/, ' $1').trim()} Units
+                        {days === 0 ? "Today's " : days !== undefined ? `Recent ` : "Total "}
+                        {status === 'totalUnits' ? 'Total' : 
+                         status === 'availableUnits' ? 'Available' :
+                         status === 'bookedUnits' ? UI_TERMINOLOGY.SOLD : 
+                         status === 'holdUnits' ? 'On Hold' :
+                         status === 'strongHoldUnits' ? 'Strong Hold' :
+                         status === 'soldUnits' ? 'Registered' :
+                         status?.replace(/Units$/, '').replace(/([A-Z])/, ' $1').trim()} Units
                     </h1>
-                    <p className="text-neutral-500 mt-1">Detailed list of units currently in {status?.replace(/Units$/, '').replace(/([A-Z])/, ' $1').trim()} status</p>
+                    <p className="text-neutral-500 mt-1">
+                        {days === 0 ? "Units updated today" : days !== undefined ? `Units updated in the last ${days} days` : "Detailed list of units currently"} in {
+                            status === 'totalUnits' ? 'all' :
+                            status === 'availableUnits' ? 'available' :
+                            status === 'bookedUnits' ? UI_TERMINOLOGY.SOLD.toLowerCase() : 
+                            status === 'holdUnits' ? 'on hold' :
+                            status === 'strongHoldUnits' ? 'strong hold' :
+                            status === 'soldUnits' ? 'registered' :
+                            status?.replace(/Units$/, '').replace(/([A-Z])/, ' $1').toLowerCase().trim()
+                        } status
+                    </p>
                 </div>
-                <div className="bg-white px-6 py-3 rounded-2xl shadow-sm border border-neutral-100">
-                    <span className="text-sm font-semibold text-neutral-500 uppercase tracking-wider block">Total Count</span>
-                    <span className="text-2xl font-bold text-neutral-800">{units.length}</span>
+                <div className="bg-white px-6 py-3 rounded-2xl shadow-sm border border-neutral-100 min-w-[140px] relative overflow-hidden">
+                    <div className="absolute top-0 right-0 w-1 h-full bg-primary/20"></div>
+                    <span className="text-sm font-semibold text-neutral-500 uppercase tracking-wider block">
+                        {days !== undefined ? "Period Count" : "Total Count"}
+                    </span>
+                    <div className="flex items-baseline gap-2">
+                        <span className="text-2xl font-bold text-neutral-800">{units.length}</span>
+                        {days !== undefined && (
+                            <span className="text-[10px] font-bold text-primary bg-primary/5 px-1.5 py-0.5 rounded tracking-tight">
+                                FILTERED BY TIME RANGE
+                            </span>
+                        )}
+                    </div>
                 </div>
             </div>
 
@@ -98,7 +132,7 @@ export default function InventoryStatusDetails() {
                                         </td>
                                         <td className="px-6 py-4">
                                             <span className={`px-2.5 py-1 rounded-full text-xs font-bold border ${getStatusBadge(unit.status)}`}>
-                                                {unit.status.replace('_', ' ').toUpperCase()}
+                                                {formatStatus(unit.status).toUpperCase()}
                                             </span>
                                         </td>
                                         <td className="px-6 py-4 text-neutral-500 text-sm">

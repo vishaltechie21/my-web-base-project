@@ -16,7 +16,14 @@ export default function InventoryDashboard() {
     const [data, setData] = useState<InventoryDashboardData | null>(null)
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
-    const [timeRange, setTimeRange] = useState(0)
+    const [timeRange, setTimeRange] = useState(() => {
+        const saved = localStorage.getItem('inventory_time_range');
+        return saved !== null ? Number(saved) : 0;
+    })
+
+    useEffect(() => {
+        localStorage.setItem('inventory_time_range', timeRange.toString());
+    }, [timeRange])
 
     useEffect(() => {
         async function loadData() {
@@ -81,28 +88,47 @@ export default function InventoryDashboard() {
             </div>
 
             {/* Metrics Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-6 mb-8">
-                {Object.entries(metrics).map(([key, metric], index) => (
-                    <div 
-                        key={key} 
-                        onClick={() => navigate(`/inventory/details?status=${key}`)}
-                        className="bg-white p-6 rounded-2xl shadow-sm border border-neutral-100 hover:shadow-xl hover:border-primary/20 hover:-translate-y-1 transition-all cursor-pointer group overflow-hidden relative"
-                    >
-                        <div className={`absolute top-0 right-0 w-16 h-16 opacity-5 -mr-4 -mt-4 rounded-full ${index === 0 ? 'bg-primary' : index === 1 ? 'bg-success' : index === 2 ? 'bg-info' : index === 3 ? 'bg-warning' : index === 4 ? 'bg-chart-purple' : 'bg-error'}`}></div>
-                        <p className="text-sm font-semibold text-neutral-500 mb-1 group-hover:text-primary transition-colors">{metric.label}</p>
-                        <div className="flex items-end justify-between">
-                            <h3 className="text-2xl font-bold text-neutral-800">{metric.value.toLocaleString()}</h3>
-                            {metric.trend !== 0 ? (
-                                <span className={`text-xs font-bold px-2 py-1 rounded-full ${metric.trendDirection === 'up' ? 'bg-success-light text-success' : 'bg-error-light text-error'}`}>
-                                    {metric.trend > 0 ? '+' : ''}{metric.trend}%
-                                </span>
-                            ) : (
-                                <i className="fas fa-chevron-right text-neutral-300 text-xs group-hover:text-primary group-hover:translate-x-1 transition-all"></i>
-                            )}
-                        </div>
-                        <div className={`absolute bottom-0 left-0 h-1 w-0 bg-primary group-hover:w-full transition-all duration-300 ${index === 0 ? 'bg-primary' : index === 1 ? 'bg-success' : index === 2 ? 'bg-info' : index === 3 ? 'bg-warning' : index === 4 ? 'bg-chart-purple' : 'bg-error'}`}></div>
-                    </div>
-                ))}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 mb-8">
+                {Object.entries(metrics)
+                    .filter(([key]) => key !== 'totalUnits')
+                    .map(([key, metric], index) => {
+                        const timeLabel = timeRange === 0 ? 'Today' : 
+                                        timeRange === 7 ? '7 Days' : 
+                                        timeRange === 15 ? '15 Days' : 
+                                        timeRange === 30 ? '30 Days' : 
+                                        timeRange === 90 ? '90 Days' : 'Period';
+                        const displayLabel = metric.label.replace('Total', timeLabel);
+                        
+                        return (
+                            <div 
+                                key={key} 
+                                onClick={() => navigate(`/inventory/details?status=${key}&days=${timeRange}`)}
+                                className="bg-white p-6 rounded-2xl shadow-sm border border-neutral-100 hover:shadow-xl hover:border-primary/20 hover:-translate-y-1 transition-all cursor-pointer group overflow-hidden relative"
+                            >
+                                <div className={`absolute top-0 right-0 w-16 h-16 opacity-5 -mr-4 -mt-4 rounded-full ${index === 0 ? 'bg-success' : index === 1 ? 'bg-info' : index === 2 ? 'bg-warning' : index === 3 ? 'bg-chart-purple' : 'bg-error'}`}></div>
+                                <p className="text-sm font-semibold text-neutral-500 mb-1 group-hover:text-primary transition-colors">{displayLabel}</p>
+                                <div className="flex items-end justify-between">
+                                    <div className="flex flex-col">
+                                        <h3 className="text-2xl font-bold text-neutral-800">{metric.periodValue?.toLocaleString() ?? 0}</h3>
+                                        <div className="mt-2 flex items-center gap-1.5">
+                                            <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-tight">Total:</span>
+                                            <span className="text-xs font-black text-primary bg-primary/5 px-2 py-0.5 rounded-md border border-primary/10">
+                                                {metric.value.toLocaleString()}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    {metric.trend !== 0 ? (
+                                        <span className={`text-xs font-bold px-2 py-1 rounded-full ${metric.trendDirection === 'up' ? 'bg-success-light text-success' : 'bg-error-light text-error'}`}>
+                                            {metric.trend > 0 ? '+' : ''}{metric.trend}%
+                                        </span>
+                                    ) : (
+                                        <i className="fas fa-chevron-right text-neutral-300 text-xs group-hover:text-primary group-hover:translate-x-1 transition-all"></i>
+                                    )}
+                                </div>
+                                <div className={`absolute bottom-0 left-0 h-1 w-0 bg-primary group-hover:w-full transition-all duration-300 ${index === 0 ? 'bg-success' : index === 1 ? 'bg-info' : index === 2 ? 'bg-warning' : index === 3 ? 'bg-chart-purple' : 'bg-error'}`}></div>
+                            </div>
+                        )
+                    })}
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
