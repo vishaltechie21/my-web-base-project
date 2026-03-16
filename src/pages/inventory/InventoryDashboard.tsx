@@ -110,9 +110,12 @@ export default function InventoryDashboard() {
                                 <div className="flex items-end justify-between">
                                     <div className="flex flex-col">
                                         <h3 className="text-2xl font-bold text-neutral-800">{metric.periodValue?.toLocaleString() ?? 0}</h3>
-                                        <p className="text-[10px] text-neutral-400 font-semibold mt-1">
-                                            Total: {metric.value.toLocaleString()}
-                                        </p>
+                                        <div className="mt-2 flex items-center gap-1.5">
+                                            <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-tight">Total:</span>
+                                            <span className="text-xs font-black text-primary bg-primary/5 px-2 py-0.5 rounded-md border border-primary/10">
+                                                {metric.value.toLocaleString()}
+                                            </span>
+                                        </div>
                                     </div>
                                     {metric.trend !== 0 ? (
                                         <span className={`text-xs font-bold px-2 py-1 rounded-full ${metric.trendDirection === 'up' ? 'bg-success-light text-success' : 'bg-error-light text-error'}`}>

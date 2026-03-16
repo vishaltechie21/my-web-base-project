@@ -352,7 +352,11 @@ export default function Projects() {
             const colors = getColors()
             
             return (
-              <div key={key} className="bg-white p-6 rounded-2xl shadow-lg border border-neutral-100 hover:shadow-xl transition-all duration-300 group overflow-hidden relative">
+              <div 
+                key={key} 
+                onClick={() => navigate(`/inventory/details?status=${key}`)}
+                className="bg-white p-6 rounded-2xl shadow-lg border border-neutral-100 hover:shadow-xl transition-all duration-300 group overflow-hidden relative cursor-pointer active:scale-95"
+              >
                 <div className={`absolute top-0 right-0 w-24 h-24 opacity-5 -mr-6 -mt-6 rounded-full ${colors.bg}`}></div>
                 
                 <div className="flex items-start justify-between mb-4">
@@ -366,9 +370,12 @@ export default function Projects() {
                   )}
                 </div>
 
-                <div className="space-y-1">
-                  <p className="text-sm font-semibold text-neutral-500 uppercase tracking-wider">{metric.label}</p>
-                  <h3 className="text-3xl font-black text-neutral-800">{metric.value.toLocaleString()}</h3>
+                <div className="space-y-2">
+                  <p className="text-xs font-bold text-neutral-500 uppercase tracking-widest">{metric.label}</p>
+                  <div className="flex items-baseline gap-1">
+                    <h3 className={`text-4xl font-black ${colors.text}`}>{metric.value.toLocaleString()}</h3>
+                    <span className="text-[10px] font-bold text-neutral-400 uppercase">Total Units</span>
+                  </div>
                 </div>
                 
                 <div className={`absolute bottom-0 left-0 h-1.5 w-full ${colors.bg}`}></div>

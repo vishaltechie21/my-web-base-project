@@ -374,6 +374,16 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       <div>
         <div className={`flex flex-col space-y-2 ${collapsed ? 'items-center' : ''}`}>
           <NavItem to={getRoleBasedRoute('/dashboard', profile?.role)} icon={<i className="fas fa-chart-pie" aria-hidden></i>} label="Dashboard" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+          {hasInventoryManagementFeature && ['administrator', 'organization'].includes(profile?.role || '') && (
+            <NavItem
+              to={getRoleBasedRoute('/inventory/dashboard', profile?.role)}
+              icon={<i className="fas fa-chart-line" aria-hidden></i>}
+              label="Inventory Dashboard"
+              onClick={onNavigate}
+              collapsed={collapsed}
+              {...guardProps}
+            />
+          )}
         </div>
       </div>
 
@@ -772,16 +782,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             />
             {!collapsed && inventoryOpen && (
               <div className="mt-2 space-y-2 pl-6">
-                {profile?.role === 'administrator' && (
-                  <NavItem
-                    to={getRoleBasedRoute('/inventory/dashboard', profile?.role)}
-                    icon={<i className="fas fa-chart-line" aria-hidden></i>}
-                    label="Dashboard"
-                    onClick={onNavigate}
-                    collapsed={collapsed}
-                    {...guardProps}
-                  />
-                )}
                 {profile?.role !== 'administrator' && profile?.role !== 'agent' && (
                   <NavItem
                     to={getRoleBasedRoute('/projects', profile?.role)}
@@ -816,16 +816,6 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             {collapsed && inventoryOpen && (
               <div className="absolute left-full top-0 ml-3 w-56 bg-white border border-neutral-200 rounded-lg shadow-lg z-[90]">
                 <div className="p-3 space-y-2">
-                  {profile?.role === 'administrator' && (
-                    <NavItem
-                      to={getRoleBasedRoute('/inventory/dashboard', profile?.role)}
-                      icon={<i className="fas fa-chart-line" aria-hidden></i>}
-                      label="Dashboard"
-                      onClick={() => { setInventoryOpen(false); onNavigate?.(); }}
-                      collapsed={false}
-                      {...guardProps}
-                    />
-                  )}
                   {profile?.role !== 'administrator' && profile?.role !== 'agent' && (
                     <NavItem
                       to={getRoleBasedRoute('/projects', profile?.role)}

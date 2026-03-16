@@ -325,44 +325,71 @@ class InventoryDashboardService {
         }
 
         const targetStatus = statusMap[statusLabel]
-
-        let query = supabase
-            .from('plots')
-            .select(`
-                id,
-                plot_number,
-                project_id,
-                status,
-                updated_at,
-                projects!inner (id, name, organization_id),
-                blocks (name)
-            `)
-            .order('plot_number', { ascending: true })
-
-        if (targetStatus) {
-            query = query.eq('status', targetStatus)
+        
+        interface RawPlotData {
+            id: string
+            plot_number: string
+            project_id: string
+            status: string
+            updated_at: string
+            projects: { id: string; name: string; organization_id: string } | { id: string; name: string; organization_id: string }[]
+            blocks: { name: string } | { name: string }[] | null
         }
 
-        if (days !== undefined) {
-             const startDate = subDays(startOfDay(new Date()), days)
-             query = query.gte('updated_at', startDate.toISOString())
+        let allData: RawPlotData[] = []
+        let from = 0
+        const step = 1000
+        let hasMore = true
+
+        while (hasMore) {
+            let query = supabase
+                .from('plots')
+                .select(`
+                    id,
+                    plot_number,
+                    project_id,
+                    status,
+                    updated_at,
+                    projects!inner (id, name, organization_id),
+                    blocks (name)
+                `)
+                .order('plot_number', { ascending: true })
+                .range(from, from + step - 1)
+
+            if (targetStatus) {
+                query = query.eq('status', targetStatus)
+            }
+
+            if (days !== undefined) {
+                const startDate = subDays(startOfDay(new Date()), days)
+                query = query.gte('updated_at', startDate.toISOString())
+            }
+
+            if (!isAdministrator) {
+                query = query.eq('projects.organization_id', organization_id)
+            }
+
+            const { data, error } = await query
+            if (error) throw error
+
+            if (data && data.length > 0) {
+                allData = [...allData, ...(data as unknown as RawPlotData[])]
+                from += step
+                if (data.length < step) {
+                    hasMore = false
+                }
+            } else {
+                hasMore = false
+            }
         }
 
-        if (!isAdministrator) {
-            query = query.eq('projects.organization_id', organization_id)
-        }
-
-        const { data, error } = await query
-        if (error) throw error
-
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return (data as any[] || []).map(plot => ({
+        return allData.map(plot => ({
             id: plot.id,
             plot_number: plot.plot_number,
             status: plot.status,
-            project_id: plot.projects?.[0]?.id || plot.projects?.id,
-            project_name: plot.projects?.[0]?.name || plot.projects?.name,
-            block_name: plot.blocks?.[0]?.name || plot.blocks?.name,
+            project_id: (Array.isArray(plot.projects) ? plot.projects[0]?.id : plot.projects?.id) || '',
+            project_name: (Array.isArray(plot.projects) ? plot.projects[0]?.name : plot.projects?.name) || '',
+            block_name: (Array.isArray(plot.blocks) ? plot.blocks[0]?.name : plot.blocks?.name) || null,
             last_action_date: plot.updated_at
         }))
     }

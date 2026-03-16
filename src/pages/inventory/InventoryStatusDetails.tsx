@@ -61,13 +61,23 @@ export default function InventoryStatusDetails() {
                         Back to Dashboard
                     </button>
                     <h1 className="text-3xl font-bold text-neutral-800 capitalize">
-                        {days === 0 ? "Today's " : days !== undefined ? `Recent ` : ""}
-                        {status === 'bookedUnits' ? UI_TERMINOLOGY.SOLD : 
+                        {days === 0 ? "Today's " : days !== undefined ? `Recent ` : "Total "}
+                        {status === 'totalUnits' ? 'Total' : 
+                         status === 'availableUnits' ? 'Available' :
+                         status === 'bookedUnits' ? UI_TERMINOLOGY.SOLD : 
+                         status === 'holdUnits' ? 'On Hold' :
+                         status === 'strongHoldUnits' ? 'Strong Hold' :
+                         status === 'soldUnits' ? 'Registered' :
                          status?.replace(/Units$/, '').replace(/([A-Z])/, ' $1').trim()} Units
                     </h1>
                     <p className="text-neutral-500 mt-1">
                         {days === 0 ? "Units updated today" : days !== undefined ? `Units updated in the last ${days} days` : "Detailed list of units currently"} in {
+                            status === 'totalUnits' ? 'all' :
+                            status === 'availableUnits' ? 'available' :
                             status === 'bookedUnits' ? UI_TERMINOLOGY.SOLD.toLowerCase() : 
+                            status === 'holdUnits' ? 'on hold' :
+                            status === 'strongHoldUnits' ? 'strong hold' :
+                            status === 'soldUnits' ? 'registered' :
                             status?.replace(/Units$/, '').replace(/([A-Z])/, ' $1').toLowerCase().trim()
                         } status
                     </p>
