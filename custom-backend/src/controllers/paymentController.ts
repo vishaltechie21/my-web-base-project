@@ -101,6 +101,9 @@ export class PaymentController {
    */
   static async getActiveSubscription(req: Request, res: Response) {
     const { userId } = req.params;
+    if (!userId) {
+      return res.status(400).json({ success: false, message: 'User ID is required' });
+    }
     try {
       const sub = await SubscriptionService.getUserActiveSubscription(userId);
       return res.json({ success: true, data: sub });

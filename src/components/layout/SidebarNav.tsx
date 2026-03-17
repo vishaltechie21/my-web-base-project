@@ -557,6 +557,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
             <div className="mt-2 space-y-2 pl-6">
               <NavItem to={getRoleBasedRoute('/activities', profile?.role)} icon={<i className="fas fa-list-check" aria-hidden></i>} label="Open Tasks" onClick={handleOpenActivities} collapsed={collapsed} {...guardProps} />
               <NavItem to={getRoleBasedRoute('/activities/closed', profile?.role)} icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Closed Tasks" onClick={handleOpenClosedActivities} collapsed={collapsed} {...guardProps} />
+              <NavItem to="/performance" icon={<i className="fas fa-chart-bar" aria-hidden></i>} label="Task Performance" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
             </div>
           )}
 
@@ -565,6 +566,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               <div className="p-3 space-y-2">
                 <NavItem to={getRoleBasedRoute('/activities', profile?.role)} icon={<i className="fas fa-list-check" aria-hidden></i>} label="Open Tasks" onClick={() => { setTasksOpen(false); handleOpenActivities(); }} collapsed={false} {...guardProps} />
                 <NavItem to={getRoleBasedRoute('/activities/closed', profile?.role)} icon={<i className="fas fa-check-circle" aria-hidden></i>} label="Closed Tasks" onClick={() => { setTasksOpen(false); handleOpenClosedActivities(); }} collapsed={false} {...guardProps} />
+                <NavItem to="/performance" icon={<i className="fas fa-chart-bar" aria-hidden></i>} label="Task Performance" onClick={() => { setTasksOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
               </div>
             </div>
           )}

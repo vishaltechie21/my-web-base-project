@@ -16,6 +16,7 @@ import { getItemsPerPageFromSearchParams, withItemsPerPageInSearchParams } from 
 import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal'
 import { DEAL_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
+import TaskWidget from '../../components/TaskWidget'
 
 
 type ReopenRequestInfo = {
@@ -1908,6 +1909,7 @@ export default function Deals() {
         availableFields={DEAL_EXPORT_FIELDS}
         title="Export Deals"
       />
+      <TaskWidget user={profile ?? null} />
     </div>
   )
 }

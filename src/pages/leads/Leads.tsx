@@ -18,6 +18,7 @@ import { withItemsPerPageInSearchParams, parseItemsPerPageParam } from '../../ut
 import { removeSingleZohoFilterValue } from '../../utils/zohoFilters'
 import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal'
 import { LEAD_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
+import TaskWidget from '../../components/TaskWidget'
 import { CustomSelect } from '../../components/ui/CustomSelect'
 
 
@@ -2207,11 +2208,11 @@ export default function Leads() {
       {/* Field Selection Modal */}
       <FieldSelectionModal
         isOpen={showExportModal}
-        onClose={() => setShowExportModal(false)}
-        onExport={handlePerformExport}
+        onClose={() => setShowExportModal(false)}        onExport={handlePerformExport}
         availableFields={LEAD_EXPORT_FIELDS}
         title="Export Leads"
       />
+      <TaskWidget user={profile ?? null} />
 
 
       {/* Main Content */}

@@ -131,6 +131,7 @@ import PlanManagement from './pages/subscriptions/PlanManagement'
 import ClientSubscriptions from './pages/subscriptions/ClientSubscriptions'
 import PropertyAnalyticsDetail from './pages/organizations/PropertyAnalyticsDetail'
 import AnalyticsMetricDetail from './pages/organizations/AnalyticsMetricDetail'
+import PerformanceDashboard from './pages/performance/PerformanceDashboard'
 import { useProfile } from './hooks/useProfile'
 import { RoleBasedRedirect } from './components/layout/RoleBasedRedirect'
 
@@ -226,6 +227,14 @@ export default function App() {
                                 <OrganizationAnalytics />
                               </RoleGuard>
                             </FeatureGuard>
+                          } />
+
+                          <Route path="/performance" element={
+                            <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                              <FeatureGuard feature="tasks">
+                                <PerformanceDashboard />
+                              </FeatureGuard>
+                            </RoleGuard>
                           } />
 
                           <Route path="/organizations" element={<Organizations />} />
