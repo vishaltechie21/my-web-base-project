@@ -132,6 +132,7 @@ import ClientSubscriptions from './pages/subscriptions/ClientSubscriptions'
 import PropertyAnalyticsDetail from './pages/organizations/PropertyAnalyticsDetail'
 import AnalyticsMetricDetail from './pages/organizations/AnalyticsMetricDetail'
 import PerformanceDashboard from './pages/performance/PerformanceDashboard'
+import CommunicationsTest from './pages/tools/CommunicationsTest'
 import { useProfile } from './hooks/useProfile'
 import { RoleBasedRedirect } from './components/layout/RoleBasedRedirect'
 
@@ -234,6 +235,12 @@ export default function App() {
                               <FeatureGuard feature="tasks">
                                 <PerformanceDashboard />
                               </FeatureGuard>
+                            </RoleGuard>
+                          } />
+
+                          <Route path="/tools/communications-test" element={
+                            <RoleGuard allowedRoles={['administrator', 'organization', 'manager']}>
+                              <CommunicationsTest />
                             </RoleGuard>
                           } />
 

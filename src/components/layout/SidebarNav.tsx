@@ -141,6 +141,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   const [orgOpen, setOrgOpen] = useState(false)
   const [independentOpen, setIndependentOpen] = useState(false)
   const [subscriptionsOpen, setSubscriptionsOpen] = useState(false)
+  const [toolsOpen, setToolsOpen] = useState(false)
   // Auto-expand sections based on current route
   useEffect(() => {
     const pathname = location.pathname
@@ -176,6 +177,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
         setOrgOpen(false)
         setIndependentOpen(false)
         setSubscriptionsOpen(false)
+        setToolsOpen(false)
       }
     }
 
@@ -267,7 +269,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
   }
 
   // Define SectionKey type
-  type SectionKey = 'leads' | 'deals' | 'calls' | 'tasks' | 'integrations' | 'whatsapp' | 'googleAds' | 'rules' | 'team' | 'inventory' | 'org' | 'independent' | 'subscriptions';
+  type SectionKey = 'leads' | 'deals' | 'calls' | 'tasks' | 'integrations' | 'whatsapp' | 'googleAds' | 'rules' | 'team' | 'inventory' | 'org' | 'independent' | 'subscriptions' | 'tools';
 
   // Function to toggle dropdowns for collapsed sidebar (moved inside component)
   const handleDropdownToggle = (section: SectionKey) => {
@@ -295,6 +297,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     setOrgOpen(section === 'org' ? !orgOpen : false);
     setIndependentOpen(section === 'independent' ? !independentOpen : false);
     setSubscriptionsOpen(section === 'subscriptions' ? !subscriptionsOpen : false);
+    setToolsOpen(section === 'tools' ? !toolsOpen : false);
 
     if (section !== 'integrations') {
       setWhatsappOpen(false);
@@ -327,6 +330,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
     setOrgOpen(section === 'org' ? !orgOpen : false)
     setIndependentOpen(section === 'independent' ? !independentOpen : false)
     setSubscriptionsOpen(section === 'subscriptions' ? !subscriptionsOpen : false)
+    setToolsOpen(section === 'tools' ? !toolsOpen : false)
 
     if (section !== 'integrations') {
       setWhatsappOpen(false);
@@ -370,6 +374,7 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
       setOrgOpen(false);
       setIndependentOpen(false);
       setSubscriptionsOpen(false);
+      setToolsOpen(false);
     }
   };
 
@@ -977,6 +982,34 @@ export default function SidebarNav({ onNavigate, collapsed = false }: { onNaviga
               <div className="p-3 space-y-2">
                 <NavItem to="/subscriptions/plans" icon={<i className="fas fa-list-ul" aria-hidden></i>} label="Plan Management" onClick={() => { setSubscriptionsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
                 <NavItem to="/subscriptions/active" icon={<i className="fas fa-users-viewfinder" aria-hidden></i>} label="Sellers & Subs" onClick={() => { setSubscriptionsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* System Tools Section */}
+      {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
+        <div className="relative" onMouseEnter={() => handleMouseEnter('tools')} onMouseLeave={handleMouseLeave}>
+          <SectionHeader
+            title="System Tools"
+            icon={<i className="fas fa-tools"></i>}
+            isOpen={toolsOpen}
+            onClick={() => handleDropdownToggle('tools')}
+            collapsed={collapsed}
+            disabled={navigationGuard.disabled}
+            onDisabledAttempt={handleDisabledNavigationAttempt}
+          />
+          {!collapsed && toolsOpen && (
+            <div className="mt-2 space-y-2 pl-6">
+              <NavItem to="/tools/communications-test" icon={<i className="fas fa-microchip" aria-hidden></i>} label="Comm. Test" onClick={onNavigate} collapsed={collapsed} {...guardProps} />
+            </div>
+          )}
+
+          {collapsed && toolsOpen && (
+            <div className="absolute left-full top-0 ml-3 w-48 bg-white border border-neutral-200 rounded-lg shadow-lg z-[90]">
+              <div className="p-3 space-y-2">
+                <NavItem to="/tools/communications-test" icon={<i className="fas fa-microchip" aria-hidden></i>} label="Comm. Test" onClick={() => { setToolsOpen(false); onNavigate?.(); }} collapsed={false} {...guardProps} />
               </div>
             </div>
           )}

@@ -325,15 +325,6 @@ export default function PerformanceDashboard() {
                 <i className="fas fa-trophy mr-2 text-neutral-600"></i>
                 {profile.role === 'organization' ? 'Manager & Agent Rankings' : 'Team Performance'}
               </h2>
-              {profile?.role !== 'agent' && (
-                <button 
-                  onClick={() => setShowCreateTaskModal(true)}
-                  className="px-4 py-1.5 bg-primary/10 text-primary rounded-lg hover:bg-primary hover:text-white transition-all text-sm font-medium flex items-center gap-2"
-                >
-                  <i className="fas fa-plus"></i>
-                  Create Task
-                </button>
-              )}
             </div>
             <div className="overflow-x-auto overflow-y-auto max-h-[500px] pr-2 custom-scrollbar">
               <table className="w-full text-left">
