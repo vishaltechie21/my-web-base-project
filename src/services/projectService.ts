@@ -22,6 +22,7 @@ import { timelineService } from './timelineService'
 import { unitReleaseRequestService } from './unitReleaseRequestService'
 import { NotificationService } from './notificationService'
 import { UI_TERMINOLOGY } from '../constants/terminology'
+import { UploadService } from './uploadService'
 
 type TimelineChangeType = 'status' | 'hold_released' | 'hold_assigned' | 'hold_reassigned' | 'price' | 'sold' | 'registry' | 'other'
 type TimelineChangeData = Record<string, Json | undefined>
@@ -420,6 +421,7 @@ export class ProjectService {
           address: data.address,
           number_of_plots: data.number_of_plots,
           is_hidden: data.is_hidden || false,
+          logo_url: data.logo_url || null,
           updated_at: new Date().toISOString()
         })
         .select()
@@ -518,6 +520,32 @@ export class ProjectService {
       return projectData as Project
     } catch (error) {
       console.error('Error in updateProject:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Upload logo for a project using Cloudinary
+   */
+  static async uploadProjectLogo(
+    projectId: string,
+    file: File,
+    user: CrmUserProfile
+  ): Promise<string> {
+    try {
+      const organizationId = this.getOrganizationId(user)
+      if (!organizationId) throw new Error('Organization ID not found')
+
+      // Upload to Cloudinary using UploadService
+      // Using a project-specific folder in Cloudinary
+      const imageUrl = await UploadService.uploadFile(file, `projects/${organizationId}/logos`)
+
+      // Update project with Cloudinary URL
+      await this.updateProject(projectId, { logo_url: imageUrl }, user)
+
+      return imageUrl
+    } catch (error) {
+      console.error('Error in uploadProjectLogo (Cloudinary):', error)
       throw error
     }
   }

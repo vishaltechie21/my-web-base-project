@@ -1,8 +1,9 @@
-import { useState, useEffect, useMemo } from 'react'
+import { useState, useEffect } from 'react'
 import { useProfile } from '../../hooks/useProfile'
+import { useNavigate } from 'react-router-dom'
 import { inventoryDashboardService, type InventoryDashboardData } from '../../services/inventoryDashboardService'
 import {
-    BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
+    XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer,
     PieChart, Pie, Cell, AreaChart, Area
 } from 'recharts'
 import Loader from '../../components/Loader'
@@ -11,34 +12,25 @@ import Loader from '../../components/Loader'
 
 export default function InventoryDashboard() {
     const { data: profile } = useProfile()
+    const navigate = useNavigate()
     const [data, setData] = useState<InventoryDashboardData | null>(null)
-    const [projects, setProjects] = useState<{ id: string, name: string }[]>([])
-    const [selectedProjectId, setSelectedProjectId] = useState<string>('')
     const [loading, setLoading] = useState(true)
     const [error, setError] = useState<string | null>(null)
-    const [timeRange, setTimeRange] = useState(30)
-    const [chartDateFrom, setChartDateFrom] = useState('')
-    const [chartDateTo, setChartDateTo] = useState('')
+    const [timeRange, setTimeRange] = useState(() => {
+        const saved = localStorage.getItem('inventory_time_range');
+        return saved !== null ? Number(saved) : 0;
+    })
 
     useEffect(() => {
-        async function loadProjects() {
-            if (!profile) return
-            try {
-                const projectList = await inventoryDashboardService(profile).getProjects()
-                setProjects(projectList)
-            } catch (err) {
-                console.error('Failed to load projects', err)
-            }
-        }
-        loadProjects()
-    }, [profile])
+        localStorage.setItem('inventory_time_range', timeRange.toString());
+    }, [timeRange])
 
     useEffect(() => {
         async function loadData() {
             if (!profile) return
             setLoading(true)
             try {
-                const dashboardData = await inventoryDashboardService(profile).getInventoryDashboardData(timeRange, selectedProjectId || undefined)
+                const dashboardData = await inventoryDashboardService(profile).getInventoryDashboardData(timeRange)
                 setData(dashboardData)
             } catch (err: unknown) {
                 const message = err instanceof Error ? err.message : 'Failed to load inventory dashboard data'
@@ -49,23 +41,8 @@ export default function InventoryDashboard() {
         }
 
         loadData()
-    }, [profile, timeRange, selectedProjectId])
+    }, [profile, timeRange])
 
-    const filteredActionTrends = useMemo(() => {
-        const trends = data?.actionTrends ?? []
-        if (!chartDateFrom && !chartDateTo) return trends
-        return trends.filter((d) => {
-            const date = typeof d?.date === 'string' ? d.date : ''
-            if (chartDateFrom && date < chartDateFrom) return false
-            if (chartDateTo && date > chartDateTo) return false
-            return true
-        })
-    }, [data?.actionTrends, chartDateFrom, chartDateTo])
-
-    const clearChartDateFilter = () => {
-        setChartDateFrom('')
-        setChartDateTo('')
-    }
 
     if (loading && !data) return <Loader label="Loading Inventory Dashboard..." />
 
@@ -94,25 +71,13 @@ export default function InventoryDashboard() {
                 </div>
                 <div className="flex flex-wrap items-center gap-4">
                     <div className="flex items-center gap-2">
-                        <span className="text-sm text-neutral-500 font-medium whitespace-nowrap">Project:</span>
-                        <select
-                            value={selectedProjectId}
-                            onChange={(e) => setSelectedProjectId(e.target.value)}
-                            className="bg-white border border-neutral-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all font-medium min-w-[150px]"
-                        >
-                            <option value="">All Projects</option>
-                            {projects.map(project => (
-                                <option key={project.id} value={project.id}>{project.name}</option>
-                            ))}
-                        </select>
-                    </div>
-                    <div className="flex items-center gap-2">
                         <span className="text-sm text-neutral-500 font-medium whitespace-nowrap">Time Range:</span>
                         <select
                             value={timeRange}
                             onChange={(e) => setTimeRange(Number(e.target.value))}
                             className="bg-white border border-neutral-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all font-medium"
                         >
+                            <option value={0}>Today</option>
                             <option value={7}>Last 7 Days</option>
                             <option value={15}>Last 15 Days</option>
                             <option value={30}>Last 30 Days</option>
@@ -123,21 +88,47 @@ export default function InventoryDashboard() {
             </div>
 
             {/* Metrics Grid */}
-            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-6 mb-8">
-                {Object.entries(metrics).map(([key, metric], index) => (
-                    <div key={key} className="bg-white p-6 rounded-2xl shadow-sm border border-neutral-100 hover:shadow-md transition-all group overflow-hidden relative">
-                        <div className={`absolute top-0 right-0 w-16 h-16 opacity-5 -mr-4 -mt-4 rounded-full ${index === 0 ? 'bg-primary' : index === 1 ? 'bg-success' : index === 2 ? 'bg-info' : index === 3 ? 'bg-warning' : index === 4 ? 'bg-chart-purple' : 'bg-error'}`}></div>
-                        <p className="text-sm font-semibold text-neutral-500 mb-1">{metric.label}</p>
-                        <div className="flex items-end justify-between">
-                            <h3 className="text-2xl font-bold text-neutral-800">{metric.value.toLocaleString()}</h3>
-                            {metric.trend !== 0 && (
-                                <span className={`text-xs font-bold px-2 py-1 rounded-full ${metric.trendDirection === 'up' ? 'bg-success-light text-success' : 'bg-error-light text-error'}`}>
-                                    {metric.trend > 0 ? '+' : ''}{metric.trend}%
-                                </span>
-                            )}
-                        </div>
-                    </div>
-                ))}
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-6 mb-8">
+                {Object.entries(metrics)
+                    .filter(([key]) => key !== 'totalUnits')
+                    .map(([key, metric], index) => {
+                        const timeLabel = timeRange === 0 ? 'Today' : 
+                                        timeRange === 7 ? '7 Days' : 
+                                        timeRange === 15 ? '15 Days' : 
+                                        timeRange === 30 ? '30 Days' : 
+                                        timeRange === 90 ? '90 Days' : 'Period';
+                        const displayLabel = metric.label.replace('Total', timeLabel);
+                        
+                        return (
+                            <div 
+                                key={key} 
+                                onClick={() => navigate(`/inventory/details?status=${key}&days=${timeRange}`)}
+                                className="bg-white p-6 rounded-2xl shadow-sm border border-neutral-100 hover:shadow-xl hover:border-primary/20 hover:-translate-y-1 transition-all cursor-pointer group overflow-hidden relative"
+                            >
+                                <div className={`absolute top-0 right-0 w-16 h-16 opacity-5 -mr-4 -mt-4 rounded-full ${index === 0 ? 'bg-success' : index === 1 ? 'bg-info' : index === 2 ? 'bg-warning' : index === 3 ? 'bg-chart-purple' : 'bg-error'}`}></div>
+                                <p className="text-sm font-semibold text-neutral-500 mb-1 group-hover:text-primary transition-colors">{displayLabel}</p>
+                                <div className="flex items-end justify-between">
+                                    <div className="flex flex-col">
+                                        <h3 className="text-2xl font-bold text-neutral-800">{metric.periodValue?.toLocaleString() ?? 0}</h3>
+                                        <div className="mt-2 flex items-center gap-1.5">
+                                            <span className="text-[10px] font-bold text-neutral-400 uppercase tracking-tight">Total:</span>
+                                            <span className="text-xs font-black text-primary bg-primary/5 px-2 py-0.5 rounded-md border border-primary/10">
+                                                {metric.value.toLocaleString()}
+                                            </span>
+                                        </div>
+                                    </div>
+                                    {metric.trend !== 0 ? (
+                                        <span className={`text-xs font-bold px-2 py-1 rounded-full ${metric.trendDirection === 'up' ? 'bg-success-light text-success' : 'bg-error-light text-error'}`}>
+                                            {metric.trend > 0 ? '+' : ''}{metric.trend}%
+                                        </span>
+                                    ) : (
+                                        <i className="fas fa-chevron-right text-neutral-300 text-xs group-hover:text-primary group-hover:translate-x-1 transition-all"></i>
+                                    )}
+                                </div>
+                                <div className={`absolute bottom-0 left-0 h-1 w-0 bg-primary group-hover:w-full transition-all duration-300 ${index === 0 ? 'bg-success' : index === 1 ? 'bg-info' : index === 2 ? 'bg-warning' : index === 3 ? 'bg-chart-purple' : 'bg-error'}`}></div>
+                            </div>
+                        )
+                    })}
             </div>
 
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -160,7 +151,7 @@ export default function InventoryDashboard() {
                             </div>
                         </div>
                     </div>
-                    <div className="h-[350px]">
+                    <div className="h-[250px]">
                         <ResponsiveContainer width="100%" height="100%">
                             <AreaChart data={actionTrends}>
                                 <defs>
@@ -205,7 +196,7 @@ export default function InventoryDashboard() {
                 {/* Status Distribution */}
                 <div className="bg-white p-6 rounded-2xl shadow-sm border border-neutral-100 flex flex-col">
                     <h2 className="text-lg font-bold text-neutral-800 mb-6">Status Distribution</h2>
-                    <div className="flex-1 flex items-center justify-center min-h-[300px]">
+                    <div className="flex-1 flex items-center justify-center min-h-[220px]">
                         <ResponsiveContainer width="100%" height="100%">
                             <PieChart>
                                 <Pie
@@ -240,65 +231,6 @@ export default function InventoryDashboard() {
                     </div>
                 </div>
 
-                {/* Bar Chart - Daily Activity Total (height = title + chart only, no extra space below graph) */}
-                <div className="lg:col-span-2 bg-white p-6 rounded-2xl shadow-sm border border-neutral-100 h-[400px] flex flex-col">
-                    <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 mb-2 shrink-0">
-                        <h2 className="text-lg font-bold text-neutral-800">Daily Activity Volume</h2>
-                        <div className="flex flex-wrap items-center gap-2">
-                            <span className="text-sm text-neutral-500 font-medium whitespace-nowrap">From:</span>
-                            <input
-                                type="date"
-                                value={chartDateFrom}
-                                onChange={(e) => setChartDateFrom(e.target.value)}
-                                className="bg-white border border-neutral-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all font-medium"
-                                aria-label="Filter chart from date"
-                            />
-                            <span className="text-sm text-neutral-500 font-medium whitespace-nowrap">To:</span>
-                            <input
-                                type="date"
-                                value={chartDateTo}
-                                onChange={(e) => setChartDateTo(e.target.value)}
-                                className="bg-white border border-neutral-200 rounded-lg px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 transition-all font-medium"
-                                aria-label="Filter chart to date"
-                            />
-                            {(chartDateFrom || chartDateTo) && (
-                                <button
-                                    type="button"
-                                    onClick={clearChartDateFilter}
-                                    className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-medium text-neutral-600 hover:text-neutral-800 bg-neutral-100 hover:bg-neutral-200 rounded-lg transition-colors focus:outline-none focus:ring-2 focus:ring-primary/20"
-                                    aria-label="Clear date filter"
-                                >
-                                    <i className="fas fa-times" aria-hidden></i>
-                                    Clear
-                                </button>
-                            )}
-                        </div>
-                    </div>
-                    <div className="h-[300px] shrink-0">
-                        <ResponsiveContainer width="100%" height="100%">
-                            <BarChart data={filteredActionTrends}>
-                                <CartesianGrid strokeDasharray="3 3" vertical={false} stroke="#f0f0f0" />
-                                <XAxis
-                                    dataKey="date"
-                                    axisLine={false}
-                                    tickLine={false}
-                                    tick={{ fill: '#a3a3a3', fontSize: 12 }}
-                                    tickFormatter={(val) => new Date(val).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}
-                                />
-                                <YAxis
-                                    axisLine={false}
-                                    tickLine={false}
-                                    tick={{ fill: '#a3a3a3', fontSize: 12 }}
-                                />
-                                <Tooltip
-                                    cursor={{ fill: '#f8fafc' }}
-                                    contentStyle={{ borderRadius: '12px', border: 'none', boxShadow: '0 4px 12px rgba(0,0,0,0.1)' }}
-                                />
-                                <Bar dataKey="total" fill="#8b5cf6" radius={[6, 6, 0, 0]} name="Total Actions" />
-                            </BarChart>
-                        </ResponsiveContainer>
-                    </div>
-                </div>
 
                 {/* Recent Actions List - same height as Daily Activity (ends at graph bottom), internally scrollable */}
                 <div className="bg-white p-6 rounded-2xl shadow-sm border border-neutral-100 flex flex-col h-[400px]">

@@ -865,7 +865,7 @@ export default function MissedCalls() {
                       {platformStats.all}
                     </span>
                   </button>
-                  <button
+                  {/* <button
                     onClick={() => setActivePlatformTab('tata_tele')}
                     className={`${activePlatformTab === 'tata_tele'
                       ? 'border-primary text-primary'
@@ -877,7 +877,7 @@ export default function MissedCalls() {
                     <span className={`ml-2 py-0.5 px-1.5 rounded text-xs font-semibold ${activePlatformTab === 'tata_tele' ? 'text-primary' : 'text-neutral-400'}`}>
                       {platformStats.tata_tele}
                     </span>
-                  </button>
+                  </button> */}
                   <button
                     onClick={() => setActivePlatformTab('callerdesk')}
                     className={`${activePlatformTab === 'callerdesk'
@@ -905,7 +905,8 @@ export default function MissedCalls() {
                 </div>
                 <div>
                   <p className="text-sm font-medium text-neutral-600">
-                    {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'tata_tele' ? 'Tata Tele' : 'CallerDesk'} Missed Calls (All Time)
+                    {/* {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'tata_tele' ? 'Tata Tele' : 'CallerDesk'} Missed Calls (All Time) */}
+                    {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'callerdesk' ? 'CallerDesk' : 'Platform'} Missed Calls (All Time)
                   </p>
                   <p className="text-2xl font-bold text-neutral-900">
                     {activePlatformTab === 'all' ? platformStats.all : activePlatformTab === 'tata_tele' ? platformStats.tata_tele : platformStats.callerdesk}
