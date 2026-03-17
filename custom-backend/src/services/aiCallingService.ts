@@ -44,14 +44,18 @@ interface AiCallContext {
   organizationToken: string;
   leadData: unknown;
   startTime: Date;
+  status: 'initiated' | 'ringing' | 'answered' | 'completed' | 'failed';
+  endTime: Date | undefined;
   sipCallId: string | undefined;
   openaiSession: {
     sendAudio: (base64Pcm16: string) => void;
+    sendText: (text: string) => void;
     close: () => void;
   } | undefined;
 }
 
 const callContexts = new Map<string, AiCallContext>();
+const recentlyEndedCalls = new Map<string, { endTime: Date; status: 'completed' | 'failed' }>();
 
 /** Map SIP Call-ID back to our internal call reference */
 const sipCallIdToRef = new Map<string, string>();
@@ -165,6 +169,8 @@ export const aiCallingService = {
         organizationToken: params.organizationToken,
         leadData: params.leadData ?? undefined,
         startTime: new Date(),
+        status: 'initiated',
+        endTime: undefined,
         sipCallId: undefined,
         openaiSession: undefined,
       };
@@ -339,6 +345,8 @@ export const aiCallingService = {
         organizationToken: '',
         leadData: undefined,
         startTime: new Date(),
+        status: 'answered',
+        endTime: undefined,
         sipCallId: undefined,
         openaiSession: undefined,
       };
@@ -346,6 +354,7 @@ export const aiCallingService = {
     }
 
     matchedCtx.sipCallId = sipCallId;
+    matchedCtx.status = 'answered';
     sipCallIdToRef.set(sipCallId, matchedRef);
 
     // Load CRM data if we have a leadId
@@ -392,6 +401,9 @@ export const aiCallingService = {
       // onSessionReady: send greeting once OpenAI session is configured
       () => {
         console.log(`[AI Call] OpenAI session ready for ${sipCallId.substring(0, 16)}`);
+        openaiSession.sendText(
+          'Start the phone call with a short, friendly greeting in Hindi/English mix. Ask if they can hear you clearly and confirm their name before discussing requirements.'
+        );
       }
     );
 
@@ -439,6 +451,7 @@ export const aiCallingService = {
 
     // Cleanup
     if (ref) {
+      recentlyEndedCalls.set(ref, { endTime: new Date(), status: 'completed' });
       callContexts.delete(ref);
       sipCallIdToRef.delete(sipCallId);
     }
@@ -450,10 +463,25 @@ export const aiCallingService = {
    */
   getCallStatus: async (callRef: string): Promise<Record<string, unknown> | null> => {
     const context = callContexts.get(callRef);
-    if (!context) return null;
+    if (!context) {
+      const ended = recentlyEndedCalls.get(callRef);
+      if (!ended) return null;
+      const ageMs = Date.now() - ended.endTime.getTime();
+      if (ageMs > 2 * 60 * 1000) {
+        recentlyEndedCalls.delete(callRef);
+        return null;
+      }
+      return {
+        callSid: callRef,
+        status: ended.status,
+        sipCallId: null,
+        startTime: null,
+        endTime: ended.endTime.toISOString(),
+      };
+    }
     return {
       callSid: callRef,
-      status: context.sipCallId ? 'active' : 'pending',
+      status: context.status,
       sipCallId: context.sipCallId || null,
       startTime: context.startTime.toISOString(),
     };

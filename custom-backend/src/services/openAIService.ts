@@ -118,6 +118,7 @@ export const openAIRealtimeService = {
     onSessionReady: SessionReadyCallback
   ): {
     sendAudio: (base64Pcm16: string) => void;
+    sendText: (text: string) => void;
     close: () => void;
   } {
     if (!OPENAI_API_KEY) {
@@ -206,6 +207,21 @@ export const openAIRealtimeService = {
             audio: base64Pcm16,
           }));
         }
+      },
+      sendText: (text: string) => {
+        if (ws.readyState !== WebSocket.OPEN || !session.ready) return;
+        const cleaned = text.trim();
+        if (!cleaned) return;
+
+        ws.send(JSON.stringify({
+          type: 'conversation.item.create',
+          item: {
+            type: 'message',
+            role: 'user',
+            content: [{ type: 'input_text', text: cleaned }],
+          },
+        }));
+        ws.send(JSON.stringify({ type: 'response.create' }));
       },
       close: () => {
         if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
