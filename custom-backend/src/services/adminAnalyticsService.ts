@@ -21,18 +21,18 @@ export interface TopProperty {
   views: number;
   location: string;
   price: number;
-  property_category?: string;
-  listing_type?: string;
-  bedrooms?: number;
-  bathrooms?: number;
-  size_sqft?: number;
-  description?: string;
-  amenities?: string[];
-  images?: string[];
-  popularity_score?: number;
-  admin_boost?: number;
-  seller_name?: string;
-  status?: string;
+  property_category?: string | null;
+  listing_type?: string | null;
+  bedrooms?: number | null;
+  bathrooms?: number | null;
+  size_sqft?: number | null;
+  description?: string | null;
+  amenities?: string[] | null;
+  images?: string[] | null;
+  popularity_score?: number | null;
+  admin_boost?: number | null;
+  seller_name?: string | null;
+  status?: string | null;
 }
 
 export interface PopularAmenity {
@@ -41,13 +41,26 @@ export interface PopularAmenity {
 }
 
 interface DbProperty {
-  id?: string;
+  id: string;
+  user_id?: string;
+  title?: string;
   status?: string;
   views?: number;
   saves?: number;
   contact_requests?: number;
   location?: string;
+  price?: number;
+  property_category?: string;
+  listing_type?: string;
+  bedrooms?: number;
+  bathrooms?: number;
+  size_sqft?: number;
+  description?: string;
   amenities?: string[] | null;
+  images?: string[];
+  popularity_score?: number;
+  admin_boost?: number;
+  created_at?: string;
 }
 
 export class AdminAnalyticsService {
@@ -137,13 +150,13 @@ export class AdminAnalyticsService {
 
       if (propsError) throw propsError;
 
-      const props = (properties || []) as any[];
+      const props = (properties || []) as DbProperty[];
       
       // Get unique seller IDs
       const sellerIds = [...new Set(props.map(p => p.user_id).filter(Boolean))];
       
       // Fetch seller names
-      let sellerMap: Record<string, string> = {};
+      const sellerMap: Record<string, string> = {};
       if (sellerIds.length > 0) {
         const { data: sellers, error: sellersError } = await supabase
           .from('clients')
@@ -167,19 +180,19 @@ export class AdminAnalyticsService {
 
         return {
           id: p.id,
-          title: p.title,
+          title: p.title || 'Untitled Property',
           views: views,
-          location: p.location,
-          price: p.price,
-          property_category: p.property_category,
-          listing_type: p.listing_type,
-          bedrooms: p.bedrooms,
-          bathrooms: p.bathrooms,
-          size_sqft: p.size_sqft,
-          description: p.description,
-          amenities: p.amenities,
-          images: p.images,
-          popularity_score: p.popularity_score || calculatedScore,
+          location: p.location || 'Unknown Location',
+          price: p.price || 0,
+          property_category: p.property_category || null,
+          listing_type: p.listing_type || null,
+          bedrooms: p.bedrooms || null,
+          bathrooms: p.bathrooms || null,
+          size_sqft: p.size_sqft || null,
+          description: p.description || null,
+          amenities: Array.isArray(p.amenities) ? p.amenities : null,
+          images: p.images || null,
+          popularity_score: p.popularity_score || (calculatedScore as number),
           admin_boost: boost,
           seller_name: p.user_id ? (sellerMap[p.user_id] || 'Anonymous Seller') : 'Anonymous Seller',
           status: p.status || 'available'
@@ -223,19 +236,19 @@ export class AdminAnalyticsService {
 
       return {
         id: p.id,
-        title: p.title,
+        title: p.title || 'Untitled Property',
         views: views,
-        location: p.location,
-        price: p.price,
-        property_category: p.property_category,
-        listing_type: p.listing_type,
-        bedrooms: p.bedrooms,
-        bathrooms: p.bathrooms,
-        size_sqft: p.size_sqft,
-        description: p.description,
-        amenities: p.amenities,
-        images: p.images,
-        popularity_score: p.popularity_score || calculatedScore,
+        location: p.location || 'Unknown Location',
+        price: p.price || 0,
+        property_category: p.property_category || null,
+        listing_type: p.listing_type || null,
+        bedrooms: p.bedrooms || null,
+        bathrooms: p.bathrooms || null,
+        size_sqft: p.size_sqft || null,
+        description: p.description || null,
+        amenities: Array.isArray(p.amenities) ? p.amenities : null,
+        images: p.images || null,
+        popularity_score: p.popularity_score || (calculatedScore as number),
         admin_boost: boost,
         seller_name: sellerName,
         status: p.status || 'available'
@@ -303,63 +316,70 @@ export class AdminAnalyticsService {
     }
   }
 
-  static async getMetricDetails(metricType: string): Promise<any[]> {
+  static async getMetricDetails(metricType: string): Promise<unknown[]> {
     try {
       console.log(`📊 Fetching details for metric: ${metricType}`);
       switch (metricType) {
-        case 'users':
+        case 'users': {
           const { data: users } = await supabase
             .from('clients')
             .select('*')
             .order('created_at', { ascending: false });
           return users || [];
+        }
 
-        case 'sellers':
+        case 'sellers': {
           const { data: sellers } = await supabase
             .from('clients')
             .select('*')
             .in('role', ['owner', 'agent', 'independent_agent', 'channel_partner'])
             .order('created_at', { ascending: false });
           return sellers || [];
+        }
 
-        case 'properties':
+        case 'properties': {
           const { data: props } = await supabase
             .from('properties')
             .select('*')
             .order('created_at', { ascending: false });
           return props || [];
+        }
 
-        case 'active':
+        case 'active': {
           const { data: activeProps } = await supabase
             .from('properties')
             .select('*')
             .or('status.is.null,status.eq.available,status.eq.active')
             .order('created_at', { ascending: false });
           return activeProps || [];
+        }
 
-        case 'views':
+        case 'views': {
           const { data: viewedProps } = await supabase
             .from('properties')
             .select('*')
             .gt('views', 0)
             .order('views', { ascending: false });
           return viewedProps || [];
+        }
 
-        case 'saves':
+        case 'saves': {
           const { data: savedProps } = await supabase
             .from('properties')
             .select('*')
             .gt('saves', 0)
             .order('saves', { ascending: false });
           return savedProps || [];
+        }
 
-        case 'contacts':
+        case 'contacts': {
           const { data: contactProps } = await supabase
             .from('properties')
             .select('*')
             .gt('contact_requests', 0)
             .order('contact_requests', { ascending: false });
           return contactProps || [];
+        }
 
         default:
           return [];

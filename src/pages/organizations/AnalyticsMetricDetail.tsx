@@ -2,10 +2,33 @@ import { useEffect, useState } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { AdminAnalyticsService } from '../../services/adminAnalyticsService'
 
+interface MetricDataUser {
+  id: string;
+  full_name: string;
+  email: string;
+  phone: string;
+  role: string;
+  created_at: string;
+}
+
+interface MetricDataProperty {
+  id: string;
+  title: string;
+  location: string;
+  price: number;
+  status: string;
+  views: number;
+  saves: number;
+  contact_requests: number;
+  images: string[];
+}
+
+type MetricData = MetricDataUser | MetricDataProperty;
+
 export default function AnalyticsMetricDetail() {
   const { type } = useParams<{ type: string }>()
   const navigate = useNavigate()
-  const [data, setData] = useState<any[]>([])
+  const [data, setData] = useState<MetricData[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
@@ -15,7 +38,7 @@ export default function AnalyticsMetricDetail() {
       try {
         setLoading(true)
         const details = await AdminAnalyticsService.getMetricDetails(type)
-        setData(details)
+        setData(details as MetricData[])
         setError(null)
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Failed to load details')
@@ -53,26 +76,29 @@ export default function AnalyticsMetricDetail() {
             </tr>
           </thead>
           <tbody>
-            {data.map((user) => (
-              <tr key={user.id} className="border-b border-neutral-100 hover:bg-neutral-50 transition-colors">
-                <td className="py-4 px-4 flex items-center">
-                   <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center mr-3">
-                      <i className="fas fa-user text-primary text-xs" />
-                   </div>
-                   <span className="font-semibold text-neutral-900">{user.full_name}</span>
-                </td>
-                <td className="py-4 px-4 text-neutral-600">{user.email}</td>
-                <td className="py-4 px-4 text-neutral-600">{user.phone}</td>
-                <td className="py-4 px-4">
-                  <span className="px-3 py-1 bg-success/10 text-success rounded-full text-xs font-bold uppercase tracking-wider">
-                    {user.role}
-                  </span>
-                </td>
-                <td className="py-4 px-4 text-neutral-500 text-sm">
-                  {new Date(user.created_at).toLocaleDateString()}
-                </td>
-              </tr>
-            ))}
+            {(data as MetricDataUser[]).map((item) => {
+              const user = item as MetricDataUser;
+              return (
+                <tr key={user.id} className="border-b border-neutral-100 hover:bg-neutral-50 transition-colors">
+                  <td className="py-4 px-4 flex items-center">
+                     <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center mr-3">
+                        <i className="fas fa-user text-primary text-xs" />
+                     </div>
+                     <span className="font-semibold text-neutral-900">{user.full_name}</span>
+                  </td>
+                  <td className="py-4 px-4 text-neutral-600">{user.email}</td>
+                  <td className="py-4 px-4 text-neutral-600">{user.phone}</td>
+                  <td className="py-4 px-4">
+                    <span className="px-3 py-1 bg-success/10 text-success rounded-full text-xs font-bold uppercase tracking-wider">
+                      {user.role}
+                    </span>
+                  </td>
+                  <td className="py-4 px-4 text-neutral-500 text-sm">
+                    {new Date(user.created_at).toLocaleDateString()}
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       )
@@ -91,54 +117,57 @@ export default function AnalyticsMetricDetail() {
           </tr>
         </thead>
         <tbody>
-          {data.map((prop) => (
-            <tr 
-              key={prop.id} 
-              className="border-b border-neutral-100 hover:bg-neutral-50 transition-colors cursor-pointer"
-              onClick={() => navigate(`/organization/analytics/property/${prop.id}`)}
-            >
-              <td className="py-4 px-4">
-                <div className="flex items-center">
-                  <div className="w-12 h-12 rounded-lg bg-neutral-200 overflow-hidden mr-3">
-                    {prop.images && prop.images[0] ? (
-                      <img src={prop.images[0]} className="w-full h-full object-cover" />
-                    ) : (
-                      <div className="w-full h-full flex items-center justify-center">
-                        <i className="fas fa-image text-neutral-400" />
-                      </div>
-                    )}
+          {(data as MetricDataProperty[]).map((item) => {
+            const prop = item as MetricDataProperty;
+            return (
+              <tr 
+                key={prop.id} 
+                className="border-b border-neutral-100 hover:bg-neutral-50 transition-colors cursor-pointer"
+                onClick={() => navigate(`/organization/analytics/property/${prop.id}`)}
+              >
+                <td className="py-4 px-4">
+                  <div className="flex items-center">
+                    <div className="w-12 h-12 rounded-lg bg-neutral-200 overflow-hidden mr-3">
+                      {prop.images && prop.images[0] ? (
+                        <img src={prop.images[0]} className="w-full h-full object-cover" />
+                      ) : (
+                        <div className="w-full h-full flex items-center justify-center">
+                          <i className="fas fa-image text-neutral-400" />
+                        </div>
+                      )}
+                    </div>
+                    <span className="font-semibold text-neutral-900 line-clamp-1">{prop.title}</span>
                   </div>
-                  <span className="font-semibold text-neutral-900 line-clamp-1">{prop.title}</span>
-                </div>
-              </td>
-              <td className="py-4 px-4 text-neutral-600 truncate max-w-[200px]">{prop.location}</td>
-              <td className="py-4 px-4 text-right font-black text-neutral-900">
-                ₹{prop.price.toLocaleString()}
-              </td>
-              <td className="py-4 px-4 text-center">
-                <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${
-                  !prop.status || prop.status === 'available' || prop.status === 'active' 
-                    ? 'bg-success/10 text-success' 
-                    : 'bg-error/10 text-error'
-                }`}>
-                  {prop.status || 'Active'}
-                </span>
-              </td>
-              <td className="py-4 px-4 text-right">
-                <div className="flex items-center justify-end gap-3 text-sm text-neutral-500">
-                  <span className="flex items-center" title="Views">
-                    <i className="fas fa-eye mr-1 text-primary/60" /> {prop.views || 0}
+                </td>
+                <td className="py-4 px-4 text-neutral-600 truncate max-w-[200px]">{prop.location}</td>
+                <td className="py-4 px-4 text-right font-black text-neutral-900">
+                  ₹{prop.price.toLocaleString()}
+                </td>
+                <td className="py-4 px-4 text-center">
+                  <span className={`px-3 py-1 rounded-full text-[10px] font-black uppercase tracking-widest ${
+                    !prop.status || prop.status === 'available' || prop.status === 'active' 
+                      ? 'bg-success/10 text-success' 
+                      : 'bg-error/10 text-error'
+                  }`}>
+                    {prop.status || 'Active'}
                   </span>
-                  <span className="flex items-center" title="Saves">
-                    <i className="fas fa-heart mr-1 text-error/60" /> {prop.saves || 0}
-                  </span>
-                  <span className="flex items-center" title="Contacts">
-                    <i className="fas fa-envelope mr-1 text-success/60" /> {prop.contact_requests || 0}
-                  </span>
-                </div>
-              </td>
-            </tr>
-          ))}
+                </td>
+                <td className="py-4 px-4 text-right">
+                  <div className="flex items-center justify-end gap-3 text-sm text-neutral-500">
+                    <span className="flex items-center" title="Views">
+                      <i className="fas fa-eye mr-1 text-primary/60" /> {prop.views || 0}
+                    </span>
+                    <span className="flex items-center" title="Saves">
+                      <i className="fas fa-heart mr-1 text-error/60" /> {prop.saves || 0}
+                    </span>
+                    <span className="flex items-center" title="Contacts">
+                      <i className="fas fa-envelope mr-1 text-success/60" /> {prop.contact_requests || 0}
+                    </span>
+                  </div>
+                </td>
+              </tr>
+            );
+          })}
         </tbody>
       </table>
     )

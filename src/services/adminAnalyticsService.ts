@@ -46,8 +46,6 @@ export class AdminAnalyticsService {
       method: 'GET',
       headers: {
         'Content-Type': 'application/json',
-        // Auth headers should be handled by an interceptor or passed here if needed
-        // Assuming the backend handles auth via session/tokens if applicable
       },
     });
 
@@ -103,7 +101,7 @@ export class AdminAnalyticsService {
     }
   }
 
-  static async getMetricDetails(type: string): Promise<any[]> {
-    return this.fetchFromBackend<any[]>(`/api/admin/analytics/metrics/${type}`);
+  static async getMetricDetails(type: string): Promise<unknown[]> {
+    return this.fetchFromBackend<unknown[]>(`/api/admin/analytics/metrics/${type}`);
   }
 }
