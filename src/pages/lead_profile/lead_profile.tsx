@@ -680,6 +680,7 @@ export default function LeadProfile() {
                     .select(`
                         id,
                         plot_number,
+                        project_id,
                         status,
                         hold_by,
                         hold_valid_till,
@@ -695,6 +696,7 @@ export default function LeadProfile() {
                 const plotsWithRelations = (data ?? []) as {
                     id: string;
                     plot_number: string;
+                    project_id: string;
                     status: string;
                     hold_by: string | null;
                     hold_valid_till: string | null;

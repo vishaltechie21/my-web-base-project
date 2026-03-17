@@ -108,6 +108,22 @@ export function SocketProvider({ children }: SocketProviderProps) {
           }));
         }
       });
+
+      // Listen for inventory update events
+      socketInstance.on('inventory-updated', (data: {
+        projectId: string;
+        plotId?: string;
+        action: string;
+        senderId: string;
+        timestamp: string;
+      }) => {
+        console.log('🏗️ [Socket] Received inventory-updated event:', data);
+
+        // Dispatch custom event for inventory-related pages to listen and refresh
+        window.dispatchEvent(new CustomEvent('inventoryUpdated', {
+          detail: data
+        }));
+      });
     }
 
     // Cleanup on unmount
@@ -119,6 +135,7 @@ export function SocketProvider({ children }: SocketProviderProps) {
         socketInstance.off('quotation-expired');
         socketInstance.off('call-completed');
         socketInstance.off('call-status-update');
+        socketInstance.off('inventory-updated');
       }
     };
   }, [profile]);
