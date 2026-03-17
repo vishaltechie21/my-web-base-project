@@ -64,6 +64,7 @@ interface RecentAction {
 
 class InventoryDashboardService {
     private user: CrmUserProfile | null
+    private _tempEventDates: Map<string, string> | null = null
 
     constructor(user: CrmUserProfile | null) {
         this.user = user
@@ -107,8 +108,9 @@ class InventoryDashboardService {
 
         if (!isAdministrator && !organization_id) throw new Error('Organization ID not found')
 
-        const startDate = subDays(startOfDay(new Date()), days)
-        const endDate = endOfDay(new Date())
+        const now = new Date()
+        const startDate = subDays(startOfDay(now), days)
+        const endDate = endOfDay(now)
 
         // 1. Fetch ALL project IDs for the organization (to calculate global total)
         let projectsQuery = supabase
@@ -131,10 +133,10 @@ class InventoryDashboardService {
         // 2. Determine target project IDs for the rest of the metrics (scope for all cards)
         const targetProjectIds = projectId ? [projectId] : allProjectIds
 
-        // 3. Get real counts using count-only queries
-        const basePlotRangeQuery = () => supabase.from('plots').select('*', { count: 'exact', head: true }).in('project_id', targetProjectIds)
+        // 3. Get real counts using ID-based count queries (more reliable than head-only in some environments)
+        const basePlotRangeQuery = () => supabase.from('plots').select('id', { count: 'exact' }).in('project_id', targetProjectIds)
         
-        // Total counts (already fetched in original code, but keeping structure clean)
+        // Total counts (current status of all units)
         const [availableRes, holdRes, strongHoldRes, soldRes, registryRes] = await Promise.all([
             basePlotRangeQuery().eq('status', 'available'),
             basePlotRangeQuery().eq('status', 'hold'),
@@ -143,36 +145,33 @@ class InventoryDashboardService {
             basePlotRangeQuery().eq('status', 'registry')
         ])
 
+        if (availableRes.error) console.error('Error fetching available units:', availableRes.error)
+        if (holdRes.error) console.error('Error fetching hold units:', holdRes.error)
+        if (strongHoldRes.error) console.error('Error fetching strong hold units:', strongHoldRes.error)
+        if (soldRes.error) console.error('Error fetching sold units:', soldRes.error)
+        if (registryRes.error) console.error('Error fetching registry units:', registryRes.error)
+
         const statusCounts: Record<string, number> = {
-            available: availableRes.count ?? 0,
-            hold: holdRes.count ?? 0,
-            strong_hold: strongHoldRes.count ?? 0,
-            sold: soldRes.count ?? 0,
-            registry: registryRes.count ?? 0
+            available: availableRes.count || 0,
+            hold: holdRes.count || 0,
+            strong_hold: strongHoldRes.count || 0,
+            sold: soldRes.count || 0,
+            registry: registryRes.count || 0
         }
 
-        // Period counts (Status matches AND updated in range)
-        const basePeriodQuery = () => basePlotRangeQuery().gte('updated_at', startDate.toISOString())
-        const [pAvailable, pHold, pStrong, pSold, pRegistry] = await Promise.all([
-            basePeriodQuery().eq('status', 'available'),
-            basePeriodQuery().eq('status', 'hold'),
-            basePeriodQuery().eq('status', 'strong_hold'),
-            basePeriodQuery().eq('status', 'sold'),
-            basePeriodQuery().eq('status', 'registry')
-        ])
-
+        // Period counts (Calculated from timeline events because plots.updated_at is unreliable)
         const periodCounts: Record<string, number> = {
-            available: pAvailable.count ?? 0,
-            hold: pHold.count ?? 0,
-            strong_hold: pStrong.count ?? 0,
-            sold: pSold.count ?? 0,
-            registry: pRegistry.count ?? 0
+            available: 0,
+            hold: 0,
+            strong_hold: 0,
+            sold: 0,
+            registry: 0
         }
 
-        // 4. Fetch timeline events ONLY for trends graph (historical snapshots)
+        // Fetch events if not already done (we need them for periodCounts now)
         let eventsQuery = supabase
             .from('unit_timeline_events')
-            .select('*, plot:plots!inner(project_id)')
+            .select('*, plot:plots!inner(id, project_id, status)')
             .gte('event_date', startDate.toISOString())
             .lte('event_date', endDate.toISOString())
             .order('event_date', { ascending: true })
@@ -186,8 +185,29 @@ class InventoryDashboardService {
         }
 
         const { data: events, error: eventsError } = await eventsQuery
-
         if (eventsError) throw eventsError
+
+        // Deduplicate plots touched in this period to avoid double counting
+        const touchedPlotIds = new Set<string>()
+        const plotStatusMap = new Map<string, string>()
+
+        ;(events || []).forEach(event => {
+            const plot = event.plot as unknown as { id: string, status: string }
+            if (plot) {
+                touchedPlotIds.add(plot.id)
+                plotStatusMap.set(plot.id, plot.status)
+            }
+        })
+
+        touchedPlotIds.forEach(id => {
+            const status = plotStatusMap.get(id)
+            if (status && status in periodCounts) {
+                periodCounts[status]++
+            }
+        })
+
+        // 4. Use already fetched events for trends graph
+        if (!events) throw new Error('Events should have been fetched by now')
 
         // Trends calculation...
         const trendsMap = new Map<string, InventoryActionData>()
@@ -310,7 +330,7 @@ class InventoryDashboardService {
         }
     }
 
-    async getStatusUnits(statusLabel: string, days?: number): Promise<UnitDetail[]> {
+    async getStatusUnits(statusLabel: string, days?: number, projectId?: string): Promise<UnitDetail[]> {
         if (!this.user) throw new Error('User not authenticated')
 
         const isAdministrator = this.user.role === 'administrator'
@@ -325,6 +345,41 @@ class InventoryDashboardService {
         }
 
         const targetStatus = statusMap[statusLabel]
+        this._tempEventDates = null
+
+        const touchedPlotIds: string[] = []
+        if (days !== undefined) {
+            const now = new Date()
+            const startDate = subDays(startOfDay(now), days)
+            
+            // Get plot IDs touched in this period via timeline events
+            let timelineQuery = supabase
+                .from('unit_timeline_events')
+                .select('plot_id, event_date, plots!inner(project_id)')
+                .gte('event_date', startDate.toISOString())
+
+            if (projectId) {
+                timelineQuery = timelineQuery.eq('plots.project_id', projectId)
+            }
+
+            if (!isAdministrator) {
+                timelineQuery = timelineQuery.eq('organization_id', organization_id)
+            }
+            
+            const { data: timelineData } = await timelineQuery
+            const plotIdToDate = new Map<string, string>()
+            timelineData?.forEach(t => {
+                if (!plotIdToDate.has(t.plot_id) || new Date(t.event_date) > new Date(plotIdToDate.get(t.plot_id)!)) {
+                    plotIdToDate.set(t.plot_id, t.event_date)
+                }
+            })
+
+            const plotIds = Array.from(plotIdToDate.keys())
+            if (plotIds.length === 0) return [] // No events today, no units to list
+            
+            touchedPlotIds.push(...plotIds)
+            this._tempEventDates = plotIdToDate
+        }
         
         interface RawPlotData {
             id: string
@@ -360,9 +415,8 @@ class InventoryDashboardService {
                 query = query.eq('status', targetStatus)
             }
 
-            if (days !== undefined) {
-                const startDate = subDays(startOfDay(new Date()), days)
-                query = query.gte('updated_at', startDate.toISOString())
+            if (touchedPlotIds.length > 0) {
+                query = query.in('id', touchedPlotIds)
             }
 
             if (!isAdministrator) {
@@ -390,7 +444,7 @@ class InventoryDashboardService {
             project_id: (Array.isArray(plot.projects) ? plot.projects[0]?.id : plot.projects?.id) || '',
             project_name: (Array.isArray(plot.projects) ? plot.projects[0]?.name : plot.projects?.name) || '',
             block_name: (Array.isArray(plot.blocks) ? plot.blocks[0]?.name : plot.blocks?.name) || null,
-            last_action_date: plot.updated_at
+            last_action_date: this._tempEventDates?.get(plot.id) || plot.updated_at
         }))
     }
 
