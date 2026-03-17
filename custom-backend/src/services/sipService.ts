@@ -18,7 +18,7 @@ import os from 'os';
 import { EventEmitter } from 'events';
 
 // ---------------------------------------------------------------------------
-// G.711 μ-law codec helpers
+// G.711 codec helpers (μ-law + A-law)
 // ---------------------------------------------------------------------------
 
 const MULAW_BIAS = 0x84;
@@ -54,6 +54,57 @@ function mulawToLinear(mulawByte: number): number {
   return sample;
 }
 
+// A-law constants (G.711 PCMA)
+const ALAW_CLIP = 32635;
+
+function linearToAlaw(sample: number): number {
+  let pcm = sample;
+  let mask = 0xd5;
+  if (pcm >= 0) {
+    mask = 0x55;
+  } else {
+    pcm = -pcm - 1;
+  }
+
+  if (pcm > ALAW_CLIP) pcm = ALAW_CLIP;
+
+  let seg = 0;
+  for (let v = pcm; v >= 256; v >>= 1) seg++;
+
+  let aval: number;
+  if (seg >= 8) {
+    // Out of range -> maximum value
+    aval = 0x7f;
+  } else {
+    aval = seg << 4;
+    if (seg < 2) {
+      aval |= (pcm >> 4) & 0x0f;
+    } else {
+      aval |= (pcm >> (seg + 3)) & 0x0f;
+    }
+  }
+  return (aval ^ mask) & 0xff;
+}
+
+function alawToLinear(alawByte: number): number {
+  const a = (alawByte ^ 0x55) & 0xff;
+  let t = (a & 0x0f) << 4;
+  const seg = (a & 0x70) >> 4;
+  switch (seg) {
+    case 0:
+      t += 8;
+      break;
+    case 1:
+      t += 0x108;
+      break;
+    default:
+      t += 0x108;
+      t <<= seg - 1;
+      break;
+  }
+  return (a & 0x80) ? t : -t;
+}
+
 /** Decode entire μ-law buffer → PCM16 LE buffer */
 export function mulawBufferToLinear(input: Buffer): Buffer {
   const output = Buffer.alloc(input.length * 2);
@@ -69,6 +120,26 @@ export function linearBufferToMulaw(input: Buffer): Buffer {
   const output = Buffer.alloc(sampleCount);
   for (let i = 0; i < sampleCount; i++) {
     const val = linearToMulaw(input.readInt16LE(i * 2));
+    output[i] = val;
+  }
+  return output;
+}
+
+/** Decode entire A-law buffer → PCM16 LE buffer */
+function alawBufferToLinear(input: Buffer): Buffer {
+  const output = Buffer.alloc(input.length * 2);
+  for (let i = 0; i < input.length; i++) {
+    output.writeInt16LE(alawToLinear(input[i] ?? 0), i * 2);
+  }
+  return output;
+}
+
+/** Encode entire PCM16 LE buffer → A-law buffer */
+function linearBufferToAlaw(input: Buffer): Buffer {
+  const sampleCount = Math.floor(input.length / 2);
+  const output = Buffer.alloc(sampleCount);
+  for (let i = 0; i < sampleCount; i++) {
+    const val = linearToAlaw(input.readInt16LE(i * 2));
     output[i] = val;
   }
   return output;
@@ -102,7 +173,8 @@ export function resamplePcm16(input: Buffer, fromRate: number, toRate: number): 
 // ---------------------------------------------------------------------------
 
 const RTP_HEADER_SIZE = 12;
-const PCMU_PAYLOAD_TYPE = 0; // G.711 μ-law
+const PCMU_PAYLOAD_TYPE = 0; // G.711 μ-law (PCMU)
+const PCMA_PAYLOAD_TYPE = 8; // G.711 A-law (PCMA)
 const RTP_CLOCK_RATE = 8000;
 const SAMPLES_PER_PACKET = 160; // 20 ms @ 8 kHz
 
@@ -110,11 +182,12 @@ function buildRtpPacket(
   sequenceNumber: number,
   timestamp: number,
   ssrc: number,
-  payload: Buffer
+  payload: Buffer,
+  payloadType: number
 ): Buffer {
   const header = Buffer.alloc(RTP_HEADER_SIZE);
   header.writeUInt8(0x80, 0); // V=2, P=0, X=0, CC=0
-  header.writeUInt8(PCMU_PAYLOAD_TYPE & 0x7f, 1);
+  header.writeUInt8(payloadType & 0x7f, 1);
   header.writeUInt16BE(sequenceNumber & 0xffff, 2);
   header.writeUInt32BE(timestamp >>> 0, 4);
   header.writeUInt32BE(ssrc >>> 0, 8);
@@ -203,11 +276,13 @@ function generateCallId(): string {
 interface SdpMediaInfo {
   ip: string;
   port: number;
+  payloadType: number;
 }
 
 function parseSdpMedia(sdp: string): SdpMediaInfo | null {
   let ip = '';
   let port = 0;
+  let payloadType = PCMU_PAYLOAD_TYPE;
   for (const line of sdp.split('\r\n')) {
     if (line.startsWith('c=IN IP4 ')) {
       ip = line.substring('c=IN IP4 '.length).trim();
@@ -215,9 +290,13 @@ function parseSdpMedia(sdp: string): SdpMediaInfo | null {
     if (line.startsWith('m=audio ')) {
       const parts = line.split(' ');
       port = parseInt(parts[1] ?? '0', 10);
+      const pts = parts.slice(3).map(p => parseInt(p, 10)).filter(n => !Number.isNaN(n));
+      if (pts.includes(PCMU_PAYLOAD_TYPE)) payloadType = PCMU_PAYLOAD_TYPE;
+      else if (pts.includes(PCMA_PAYLOAD_TYPE)) payloadType = PCMA_PAYLOAD_TYPE;
+      else if (pts.length > 0) payloadType = pts[0] ?? payloadType;
     }
   }
-  if (ip && port) return { ip, port };
+  if (ip && port) return { ip, port, payloadType };
   return null;
 }
 
@@ -229,8 +308,10 @@ function buildSdp(localIp: string, localRtpPort: number): string {
     's=CallerDesk AI Bot',
     `c=IN IP4 ${localIp}`,
     't=0 0',
-    `m=audio ${localRtpPort} RTP/AVP ${PCMU_PAYLOAD_TYPE}`,
+    // Offer both PCMU and PCMA; remote may choose either.
+    `m=audio ${localRtpPort} RTP/AVP ${PCMU_PAYLOAD_TYPE} ${PCMA_PAYLOAD_TYPE}`,
     `a=rtpmap:${PCMU_PAYLOAD_TYPE} PCMU/${RTP_CLOCK_RATE}`,
+    `a=rtpmap:${PCMA_PAYLOAD_TYPE} PCMA/${RTP_CLOCK_RATE}`,
     'a=ptime:20',
     'a=sendrecv',
     '',
@@ -246,6 +327,7 @@ export interface SipCallSession {
   remoteRtpIp: string;
   remoteRtpPort: number;
   localRtpPort: number;
+  rtpPayloadType: number;
   rtpSocket: dgram.Socket;
   rtpSsrc: number;
   rtpSeq: number;
@@ -347,7 +429,10 @@ class SipService extends EventEmitter {
     const chunkSize = SAMPLES_PER_PACKET; // 160 bytes of μ-law = 20 ms
     for (let offset = 0; offset < mulawPayload.length; offset += chunkSize) {
       const chunk = mulawPayload.subarray(offset, offset + chunkSize);
-      const packet = buildRtpPacket(session.rtpSeq, session.rtpTimestamp, session.rtpSsrc, chunk);
+      const payload = session.rtpPayloadType === PCMA_PAYLOAD_TYPE
+        ? linearBufferToAlaw(mulawBufferToLinear(chunk))
+        : chunk;
+      const packet = buildRtpPacket(session.rtpSeq, session.rtpTimestamp, session.rtpSsrc, payload, session.rtpPayloadType);
       session.rtpSeq = (session.rtpSeq + 1) & 0xffff;
       session.rtpTimestamp += SAMPLES_PER_PACKET;
 
@@ -645,6 +730,7 @@ class SipService extends EventEmitter {
         remoteRtpIp: remoteMedia.ip,
         remoteRtpPort: remoteMedia.port,
         localRtpPort,
+      rtpPayloadType: remoteMedia.payloadType,
         rtpSocket,
         rtpSsrc: ssrc,
         rtpSeq: 0,
@@ -661,11 +747,21 @@ class SipService extends EventEmitter {
       // Listen for incoming RTP
       rtpSocket.on('message', (rtpBuf) => {
         const parsed = parseRtpPacket(rtpBuf);
-        if (!parsed || parsed.pt !== PCMU_PAYLOAD_TYPE) return;
-        if (this.onAudioDataHandler) {
-          this.onAudioDataHandler(callId, parsed.payload);
+        if (!parsed) return;
+        let payloadMulaw: Buffer | null = null;
+        if (parsed.pt === PCMU_PAYLOAD_TYPE) {
+          payloadMulaw = parsed.payload;
+        } else if (parsed.pt === PCMA_PAYLOAD_TYPE) {
+          // Convert A-law -> linear -> μ-law for downstream pipeline
+          const linear = alawBufferToLinear(parsed.payload);
+          payloadMulaw = linearBufferToMulaw(linear);
+        } else {
+          return;
         }
-        this.emit('audio', callId, parsed.payload);
+        if (this.onAudioDataHandler) {
+          this.onAudioDataHandler(callId, payloadMulaw);
+        }
+        this.emit('audio', callId, payloadMulaw);
       });
 
       // Send 200 OK with SDP
