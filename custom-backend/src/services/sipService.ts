@@ -365,6 +365,13 @@ class SipService extends EventEmitter {
   private rtpPortMax: number;
   private rtpPortsInUse = new Set<number>();
 
+  /** Per-call playout buffers that pace outgoing RTP at 20 ms intervals */
+  private playoutBuffers = new Map<string, {
+    chunks: Buffer[];
+    totalBytes: number;
+    timer: ReturnType<typeof setInterval>;
+  }>();
+
   private onIncomingCallHandler: IncomingCallHandler | null = null;
   private onAudioDataHandler: AudioDataHandler | null = null;
   private onCallEndHandler: CallEndHandler | null = null;
@@ -421,24 +428,94 @@ class SipService extends EventEmitter {
     return this.activeCalls.get(callId);
   }
 
-  /** Send μ-law RTP audio for a given call */
+  /**
+   * Queue linear PCM16 audio (8 kHz) for paced RTP output.
+   * Accepts either μ-law or raw PCM16 LE — controlled by `isLinear`.
+   * Internally the playout timer drains 160 samples every 20 ms so the
+   * receiving phone gets a smooth, jitter-free stream.
+   */
   sendAudio(callId: string, mulawPayload: Buffer): void {
     const session = this.activeCalls.get(callId);
-    if (!session) return;
+    if (!session || mulawPayload.length === 0) return;
 
-    const chunkSize = SAMPLES_PER_PACKET; // 160 bytes of μ-law = 20 ms
-    for (let offset = 0; offset < mulawPayload.length; offset += chunkSize) {
-      const chunk = mulawPayload.subarray(offset, offset + chunkSize);
-      const payload = session.rtpPayloadType === PCMA_PAYLOAD_TYPE
-        ? linearBufferToAlaw(mulawBufferToLinear(chunk))
-        : chunk;
-      const packet = buildRtpPacket(session.rtpSeq, session.rtpTimestamp, session.rtpSsrc, payload, session.rtpPayloadType);
-      session.rtpSeq = (session.rtpSeq + 1) & 0xffff;
-      session.rtpTimestamp += SAMPLES_PER_PACKET;
+    let pb = this.playoutBuffers.get(callId);
+    if (!pb) {
+      pb = { chunks: [], totalBytes: 0, timer: setInterval(() => this.drainPlayoutBuffer(callId), 20) };
+      this.playoutBuffers.set(callId, pb);
+    }
 
-      session.rtpSocket.send(packet, session.remoteRtpPort, session.remoteRtpIp, (err) => {
-        if (err) console.error('[SIP] RTP send error:', err.message);
-      });
+    pb.chunks.push(mulawPayload);
+    pb.totalBytes += mulawPayload.length;
+  }
+
+  /** Pull exactly 160 bytes of μ-law from the buffer and send one RTP packet */
+  private drainPlayoutBuffer(callId: string): void {
+    const session = this.activeCalls.get(callId);
+    const pb = this.playoutBuffers.get(callId);
+    if (!session || !pb) return;
+
+    if (pb.totalBytes < SAMPLES_PER_PACKET) return;
+
+    const chunk = Buffer.alloc(SAMPLES_PER_PACKET);
+    let written = 0;
+
+    while (written < SAMPLES_PER_PACKET && pb.chunks.length > 0) {
+      const front = pb.chunks[0]!;
+      const needed = SAMPLES_PER_PACKET - written;
+
+      if (front.length <= needed) {
+        front.copy(chunk, written);
+        written += front.length;
+        pb.totalBytes -= front.length;
+        pb.chunks.shift();
+      } else {
+        front.copy(chunk, written, 0, needed);
+        pb.chunks[0] = front.subarray(needed);
+        pb.totalBytes -= needed;
+        written = SAMPLES_PER_PACKET;
+      }
+    }
+
+    const payload = session.rtpPayloadType === PCMA_PAYLOAD_TYPE
+      ? linearBufferToAlaw(mulawBufferToLinear(chunk))
+      : chunk;
+
+    const packet = buildRtpPacket(session.rtpSeq, session.rtpTimestamp, session.rtpSsrc, payload, session.rtpPayloadType);
+    session.rtpSeq = (session.rtpSeq + 1) & 0xffff;
+    session.rtpTimestamp += SAMPLES_PER_PACKET;
+
+    session.rtpSocket.send(packet, session.remoteRtpPort, session.remoteRtpIp, (err) => {
+      if (err) console.error('[SIP] RTP send error:', err.message);
+    });
+  }
+
+  /**
+   * Queue linear PCM16 LE audio (8 kHz) — encodes to the negotiated codec
+   * in one step, avoiding the lossy μ-law→linear→A-law double conversion.
+   */
+  sendLinearAudio(callId: string, pcm16: Buffer): void {
+    const session = this.activeCalls.get(callId);
+    if (!session || pcm16.length === 0) return;
+
+    const encoded = session.rtpPayloadType === PCMA_PAYLOAD_TYPE
+      ? linearBufferToAlaw(pcm16)
+      : linearBufferToMulaw(pcm16);
+
+    let pb = this.playoutBuffers.get(callId);
+    if (!pb) {
+      pb = { chunks: [], totalBytes: 0, timer: setInterval(() => this.drainPlayoutBuffer(callId), 20) };
+      this.playoutBuffers.set(callId, pb);
+    }
+    pb.chunks.push(encoded);
+    pb.totalBytes += encoded.length;
+  }
+
+  /** Stop and remove the playout buffer for a call */
+  private stopPlayoutBuffer(callId: string): void {
+    const pb = this.playoutBuffers.get(callId);
+    if (pb) {
+      clearInterval(pb.timer);
+      this.playoutBuffers.delete(callId);
     }
   }
 
@@ -924,6 +1001,7 @@ class SipService extends EventEmitter {
   }
 
   private cleanupCall(callId: string): void {
+    this.stopPlayoutBuffer(callId);
     const session = this.activeCalls.get(callId);
     if (session) {
       this.releaseRtpPort(session.localRtpPort);

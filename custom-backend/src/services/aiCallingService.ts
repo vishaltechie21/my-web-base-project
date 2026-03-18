@@ -14,7 +14,6 @@ import { crmDataService } from './crmDataService.js';
 import {
   sipService,
   mulawBufferToLinear,
-  linearBufferToMulaw,
   resamplePcm16,
 } from './sipService.js';
 import type { SipCallSession } from './sipService.js';
@@ -392,8 +391,7 @@ export const aiCallingService = {
         try {
           const pcm24 = Buffer.from(base64Audio, 'base64');
           const pcm8 = resamplePcm16(pcm24, OPENAI_RATE, EXOTEL_RATE);
-          const mulaw = linearBufferToMulaw(pcm8);
-          sipService.sendAudio(sipCallId, mulaw);
+          sipService.sendLinearAudio(sipCallId, pcm8);
         } catch (err) {
           console.error('[AI Call] Error sending audio to SIP:', err);
         }
