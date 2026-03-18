@@ -22,6 +22,8 @@ import { timelineService } from './timelineService'
 import { unitReleaseRequestService } from './unitReleaseRequestService'
 import { NotificationService } from './notificationService'
 import { UI_TERMINOLOGY } from '../constants/terminology'
+import { UploadService } from './uploadService'
+import { metaSocket } from '../lib/socket'
 
 type TimelineChangeType = 'status' | 'hold_released' | 'hold_assigned' | 'hold_reassigned' | 'price' | 'sold' | 'registry' | 'other'
 type TimelineChangeData = Record<string, Json | undefined>
@@ -420,6 +422,7 @@ export class ProjectService {
           address: data.address,
           number_of_plots: data.number_of_plots,
           is_hidden: data.is_hidden || false,
+          logo_url: data.logo_url || null,
           updated_at: new Date().toISOString()
         })
         .select()
@@ -518,6 +521,32 @@ export class ProjectService {
       return projectData as Project
     } catch (error) {
       console.error('Error in updateProject:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Upload logo for a project using Cloudinary
+   */
+  static async uploadProjectLogo(
+    projectId: string,
+    file: File,
+    user: CrmUserProfile
+  ): Promise<string> {
+    try {
+      const organizationId = this.getOrganizationId(user)
+      if (!organizationId) throw new Error('Organization ID not found')
+
+      // Upload to Cloudinary using UploadService
+      // Using a project-specific folder in Cloudinary
+      const imageUrl = await UploadService.uploadFile(file, `projects/${organizationId}/logos`)
+
+      // Update project with Cloudinary URL
+      await this.updateProject(projectId, { logo_url: imageUrl }, user)
+
+      return imageUrl
+    } catch (error) {
+      console.error('Error in uploadProjectLogo (Cloudinary):', error)
       throw error
     }
   }
@@ -1197,6 +1226,13 @@ export class ProjectService {
         console.error('Failed to create timeline event for unit creation:', timelineError)
       }
 
+      // Emit socket event for live updates
+      metaSocket.getSocket()?.emit('inventory-updated', {
+        projectId,
+        action: 'create_plot',
+        senderId: user.id
+      })
+
       return plotData as Plot
     } catch (error) {
       console.error('Error in createPlot:', error)
@@ -1476,7 +1512,10 @@ export class ProjectService {
 
       // Destructure exclude_lead_id and ensure it's not sent to Supabase
       const { exclude_lead_id, ...supabasePayload } = { ...data } as UpdatePlotData & { exclude_lead_id?: string }
-      const updatePayload = { ...supabasePayload }
+      const updatePayload = { 
+        ...supabasePayload,
+        updated_at: new Date().toISOString()
+      }
 
       if (updatePayload.unit_location !== undefined) {
         updatePayload.unit_location = updatePayload.unit_location.trim()
@@ -2002,6 +2041,14 @@ export class ProjectService {
         console.error('Failed to create timeline events for unit update:', timelineError)
       }
 
+      // Emit socket event for live updates
+      metaSocket.getSocket()?.emit('inventory-updated', {
+        projectId: plot.project_id,
+        plotId,
+        action: 'update_plot',
+        senderId: user.id
+      })
+
       return plotData as Plot
     } catch (error) {
       console.error('Error in updatePlot:', error)
@@ -2054,6 +2101,14 @@ export class ProjectService {
       if (error) {
         throw new Error(`Failed to delete plot: ${error.message}`)
       }
+
+      // Emit socket event for live updates
+      metaSocket.getSocket()?.emit('inventory-updated', {
+        projectId: plot.project_id,
+        plotId,
+        action: 'delete_plot',
+        senderId: user.id
+      })
 
       await this.reorderGrids(plot.project_id, plot.block_id)
     } catch (error) {
@@ -2120,10 +2175,18 @@ export class ProjectService {
       if (plot.grid_row !== newRow || plot.grid_col !== newCol) {
         await supabase.from('plots').update({
           grid_row: newRow,
-          grid_col: newCol
+          grid_col: newCol,
+          updated_at: new Date().toISOString()
         }).eq('id', plot.id)
       }
     }
+
+    // Emit socket event for live updates
+    metaSocket.getSocket()?.emit('inventory-updated', {
+      projectId,
+      action: 'reorder_grids',
+      senderId: 'system'
+    })
   }
 
   /**
@@ -2184,6 +2247,13 @@ export class ProjectService {
         console.error('Error deleting plots:', error)
         throw new Error(`Failed to delete plots: ${error.message}`)
       }
+
+      // Emit socket event for live updates
+      metaSocket.getSocket()?.emit('inventory-updated', {
+        projectId,
+        action: 'delete_all_plots',
+        senderId: user.id
+      })
     } catch (error) {
       console.error('Error in deletePlotsByProjectId:', error)
       throw error
@@ -2321,6 +2391,14 @@ export class ProjectService {
       if (!updatedPlot) {
         throw new Error('Failed to reassign plot')
       }
+
+      // Emit socket event for live updates
+      metaSocket.getSocket()?.emit('inventory-updated', {
+        projectId: plot.project_id,
+        plotId,
+        action: 'reassign_plot',
+        senderId: user.id
+      })
 
       return updatedPlot as Plot
     } catch (error) {
@@ -2570,6 +2648,15 @@ export class ProjectService {
 
         expiredLeadIds.forEach(leadId => {
           updatesPromises.push(this.removePlotFromLeadInternal(leadId, plot.id))
+        })
+
+        // Emit socket event for live updates
+        // Since this is a system-level cleanup, we might not have a user ID
+        metaSocket.getSocket()?.emit('inventory-updated', {
+          projectId: plot.project_id,
+          plotId: plot.id,
+          action: 'hold_expired',
+          senderId: 'system'
         })
       }
     })

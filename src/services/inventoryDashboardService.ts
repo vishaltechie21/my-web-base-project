@@ -5,6 +5,7 @@ import { startOfDay, endOfDay, subDays, format, parseISO } from 'date-fns'
 export interface InventoryMetric {
     label: string
     value: number
+    periodValue?: number // Count specifically for the selected time range
     trend: number
     trendDirection: 'up' | 'down' | 'neutral'
 }
@@ -40,6 +41,16 @@ export interface InventoryDashboardData {
     recentActions: RecentAction[]
 }
 
+export interface UnitDetail {
+    id: string
+    plot_number: string
+    status: string
+    project_id: string
+    project_name: string
+    block_name: string | null
+    last_action_date?: string
+}
+
 interface RecentAction {
     id: string
     title: string
@@ -53,6 +64,7 @@ interface RecentAction {
 
 class InventoryDashboardService {
     private user: CrmUserProfile | null
+    private _tempEventDates: Map<string, string> | null = null
 
     constructor(user: CrmUserProfile | null) {
         this.user = user
@@ -96,8 +108,9 @@ class InventoryDashboardService {
 
         if (!isAdministrator && !organization_id) throw new Error('Organization ID not found')
 
-        const startDate = subDays(startOfDay(new Date()), days)
-        const endDate = endOfDay(new Date())
+        const now = new Date()
+        const startDate = subDays(startOfDay(now), days)
+        const endDate = endOfDay(now)
 
         // 1. Fetch ALL project IDs for the organization (to calculate global total)
         let projectsQuery = supabase
@@ -120,37 +133,45 @@ class InventoryDashboardService {
         // 2. Determine target project IDs for the rest of the metrics (scope for all cards)
         const targetProjectIds = projectId ? [projectId] : allProjectIds
 
-        // 3. Get real counts using count-only queries (no 1000-row limit; exact totals)
-        const basePlotsQuery = () => supabase.from('plots').select('*', { count: 'exact', head: true }).in('project_id', targetProjectIds)
-
-        const { count: totalUnitsInScope, error: totalError } = await basePlotsQuery()
-
-        if (totalError) throw totalError
-
-        // Query only statuses that exist in DB. On Hold and Strong Hold are separate cards.
-        const statusCounts: Record<string, number> = { available: 0, hold: 0, strong_hold: 0, sold: 0, registry: 0 }
-
-        const baseCount = () =>
-            supabase.from('plots').select('*', { count: 'exact', head: true }).in('project_id', targetProjectIds)
-
+        // 3. Get real counts using ID-based count queries (more reliable than head-only in some environments)
+        const basePlotRangeQuery = () => supabase.from('plots').select('id', { count: 'exact' }).in('project_id', targetProjectIds)
+        
+        // Total counts (current status of all units)
         const [availableRes, holdRes, strongHoldRes, soldRes, registryRes] = await Promise.all([
-            baseCount().eq('status', 'available'),
-            baseCount().eq('status', 'hold'),
-            baseCount().eq('status', 'strong_hold'),
-            baseCount().eq('status', 'sold'),
-            baseCount().eq('status', 'registry')
+            basePlotRangeQuery().eq('status', 'available'),
+            basePlotRangeQuery().eq('status', 'hold'),
+            basePlotRangeQuery().eq('status', 'strong_hold'),
+            basePlotRangeQuery().eq('status', 'sold'),
+            basePlotRangeQuery().eq('status', 'registry')
         ])
 
-        if (!availableRes.error) statusCounts['available'] = availableRes.count ?? 0
-        if (!holdRes.error) statusCounts['hold'] = holdRes.count ?? 0
-        if (!strongHoldRes.error) statusCounts['strong_hold'] = strongHoldRes.count ?? 0
-        if (!soldRes.error) statusCounts['sold'] = soldRes.count ?? 0
-        if (!registryRes.error) statusCounts['registry'] = registryRes.count ?? 0
+        if (availableRes.error) console.error('Error fetching available units:', availableRes.error)
+        if (holdRes.error) console.error('Error fetching hold units:', holdRes.error)
+        if (strongHoldRes.error) console.error('Error fetching strong hold units:', strongHoldRes.error)
+        if (soldRes.error) console.error('Error fetching sold units:', soldRes.error)
+        if (registryRes.error) console.error('Error fetching registry units:', registryRes.error)
 
-        // 3. Fetch timeline events for trends
+        const statusCounts: Record<string, number> = {
+            available: availableRes.count || 0,
+            hold: holdRes.count || 0,
+            strong_hold: strongHoldRes.count || 0,
+            sold: soldRes.count || 0,
+            registry: registryRes.count || 0
+        }
+
+        // Period counts (Calculated from timeline events because plots.updated_at is unreliable)
+        const periodCounts: Record<string, number> = {
+            available: 0,
+            hold: 0,
+            strong_hold: 0,
+            sold: 0,
+            registry: 0
+        }
+
+        // Fetch events if not already done (we need them for periodCounts now)
         let eventsQuery = supabase
             .from('unit_timeline_events')
-            .select('*, plot:plots!inner(project_id)')
+            .select('*, plot:plots!inner(id, project_id, status)')
             .gte('event_date', startDate.toISOString())
             .lte('event_date', endDate.toISOString())
             .order('event_date', { ascending: true })
@@ -164,10 +185,31 @@ class InventoryDashboardService {
         }
 
         const { data: events, error: eventsError } = await eventsQuery
-
         if (eventsError) throw eventsError
 
-        // Process trends
+        // Deduplicate plots touched in this period to avoid double counting
+        const touchedPlotIds = new Set<string>()
+        const plotStatusMap = new Map<string, string>()
+
+        ;(events || []).forEach(event => {
+            const plot = event.plot as unknown as { id: string, status: string }
+            if (plot) {
+                touchedPlotIds.add(plot.id)
+                plotStatusMap.set(plot.id, plot.status)
+            }
+        })
+
+        touchedPlotIds.forEach(id => {
+            const status = plotStatusMap.get(id)
+            if (status && status in periodCounts) {
+                periodCounts[status]++
+            }
+        })
+
+        // 4. Use already fetched events for trends graph
+        if (!events) throw new Error('Events should have been fetched by now')
+
+        // Trends calculation...
         const trendsMap = new Map<string, InventoryActionData>()
 
         // Initialize map with all dates in range
@@ -183,7 +225,7 @@ class InventoryDashboardService {
             })
         }
 
-        ; (events || []).forEach(event => {
+        ; (events || []).forEach((event: { event_date: string, event_type: string, metadata: Record<string, unknown> }) => {
             const dateStr = format(parseISO(event.event_date), 'yyyy-MM-dd')
             const dayData = trendsMap.get(dateStr)
             if (dayData) {
@@ -216,12 +258,7 @@ class InventoryDashboardService {
             { name: 'Registered', value: statusCounts['registry'], color: '#ef4444' }
         ]
 
-        // 5. Calculate Metrics: On Hold (hold only), Strong Hold (strong_hold only)
-        const availableUnits = statusCounts['available']
-        const holdUnits = statusCounts['hold']
-        const strongHoldUnits = statusCounts['strong_hold']
-        const bookedUnits = statusCounts['sold']
-        const registeredUnits = statusCounts['registry']
+        // 5. Calculate Metrics
 
         // Recent actions
         let recentQuery = supabase
@@ -246,20 +283,169 @@ class InventoryDashboardService {
             metrics: {
                 totalUnits: {
                     label: 'Total Unit',
-                    value: totalUnitsInScope ?? 0,
+                    value: (statusCounts.available + statusCounts.hold + statusCounts.strong_hold + statusCounts.sold + statusCounts.registry),
+                    periodValue: (periodCounts.available + periodCounts.hold + periodCounts.strong_hold + periodCounts.sold + periodCounts.registry),
                     trend: 0,
                     trendDirection: 'neutral'
                 },
-                availableUnits: { label: 'Total Available Unit', value: availableUnits, trend: 0, trendDirection: 'neutral' },
-                bookedUnits: { label: 'Total Booked Unit', value: bookedUnits, trend: 0, trendDirection: 'neutral' },
-                holdUnits: { label: 'Total On Hold Unit', value: holdUnits, trend: 0, trendDirection: 'neutral' },
-                strongHoldUnits: { label: 'Total Strong Hold Unit', value: strongHoldUnits, trend: 0, trendDirection: 'neutral' },
-                soldUnits: { label: 'Total Registered Unit', value: registeredUnits, trend: 0, trendDirection: 'neutral' }
+                availableUnits: { 
+                    label: 'Total Available Unit', 
+                    value: statusCounts.available, 
+                    periodValue: periodCounts.available,
+                    trend: 0, 
+                    trendDirection: 'neutral' 
+                },
+                bookedUnits: { 
+                    label: 'Total Booked Unit', 
+                    value: statusCounts.sold, 
+                    periodValue: periodCounts.sold,
+                    trend: 0, 
+                    trendDirection: 'neutral' 
+                },
+                holdUnits: { 
+                    label: 'Total On Hold Unit', 
+                    value: statusCounts.hold, 
+                    periodValue: periodCounts.hold,
+                    trend: 0, 
+                    trendDirection: 'neutral' 
+                },
+                strongHoldUnits: { 
+                    label: 'Total Strong Hold Unit', 
+                    value: statusCounts.strong_hold, 
+                    periodValue: periodCounts.strong_hold,
+                    trend: 0, 
+                    trendDirection: 'neutral' 
+                },
+                soldUnits: { 
+                    label: 'Total Registered Unit', 
+                    value: statusCounts.registry, 
+                    periodValue: periodCounts.registry,
+                    trend: 0, 
+                    trendDirection: 'neutral' 
+                }
             },
             actionTrends,
             statusDistribution,
             recentActions: recentActions || []
         }
+    }
+
+    async getStatusUnits(statusLabel: string, days?: number, projectId?: string): Promise<UnitDetail[]> {
+        if (!this.user) throw new Error('User not authenticated')
+
+        const isAdministrator = this.user.role === 'administrator'
+        const organization_id = this.getOrganizationId()
+
+        const statusMap: Record<string, string> = {
+            'availableUnits': 'available',
+            'holdUnits': 'hold',
+            'strongHoldUnits': 'strong_hold',
+            'bookedUnits': 'sold', 
+            'soldUnits': 'registry'
+        }
+
+        const targetStatus = statusMap[statusLabel]
+        this._tempEventDates = null
+
+        const touchedPlotIds: string[] = []
+        if (days !== undefined) {
+            const now = new Date()
+            const startDate = subDays(startOfDay(now), days)
+            
+            // Get plot IDs touched in this period via timeline events
+            let timelineQuery = supabase
+                .from('unit_timeline_events')
+                .select('plot_id, event_date, plots!inner(project_id)')
+                .gte('event_date', startDate.toISOString())
+
+            if (projectId) {
+                timelineQuery = timelineQuery.eq('plots.project_id', projectId)
+            }
+
+            if (!isAdministrator) {
+                timelineQuery = timelineQuery.eq('organization_id', organization_id)
+            }
+            
+            const { data: timelineData } = await timelineQuery
+            const plotIdToDate = new Map<string, string>()
+            timelineData?.forEach(t => {
+                if (!plotIdToDate.has(t.plot_id) || new Date(t.event_date) > new Date(plotIdToDate.get(t.plot_id)!)) {
+                    plotIdToDate.set(t.plot_id, t.event_date)
+                }
+            })
+
+            const plotIds = Array.from(plotIdToDate.keys())
+            if (plotIds.length === 0) return [] // No events today, no units to list
+            
+            touchedPlotIds.push(...plotIds)
+            this._tempEventDates = plotIdToDate
+        }
+        
+        interface RawPlotData {
+            id: string
+            plot_number: string
+            project_id: string
+            status: string
+            updated_at: string
+            projects: { id: string; name: string; organization_id: string } | { id: string; name: string; organization_id: string }[]
+            blocks: { name: string } | { name: string }[] | null
+        }
+
+        let allData: RawPlotData[] = []
+        let from = 0
+        const step = 1000
+        let hasMore = true
+
+        while (hasMore) {
+            let query = supabase
+                .from('plots')
+                .select(`
+                    id,
+                    plot_number,
+                    project_id,
+                    status,
+                    updated_at,
+                    projects!inner (id, name, organization_id),
+                    blocks (name)
+                `)
+                .order('plot_number', { ascending: true })
+                .range(from, from + step - 1)
+
+            if (targetStatus) {
+                query = query.eq('status', targetStatus)
+            }
+
+            if (touchedPlotIds.length > 0) {
+                query = query.in('id', touchedPlotIds)
+            }
+
+            if (!isAdministrator) {
+                query = query.eq('projects.organization_id', organization_id)
+            }
+
+            const { data, error } = await query
+            if (error) throw error
+
+            if (data && data.length > 0) {
+                allData = [...allData, ...(data as unknown as RawPlotData[])]
+                from += step
+                if (data.length < step) {
+                    hasMore = false
+                }
+            } else {
+                hasMore = false
+            }
+        }
+
+        return allData.map(plot => ({
+            id: plot.id,
+            plot_number: plot.plot_number,
+            status: plot.status,
+            project_id: (Array.isArray(plot.projects) ? plot.projects[0]?.id : plot.projects?.id) || '',
+            project_name: (Array.isArray(plot.projects) ? plot.projects[0]?.name : plot.projects?.name) || '',
+            block_name: (Array.isArray(plot.blocks) ? plot.blocks[0]?.name : plot.blocks?.name) || null,
+            last_action_date: this._tempEventDates?.get(plot.id) || plot.updated_at
+        }))
     }
 
     private getEmptyDashboardData(): InventoryDashboardData {
