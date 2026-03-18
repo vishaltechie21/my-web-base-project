@@ -1326,12 +1326,15 @@ export default function OrganizationDetails() {
                     const resolvedAgentType = getAgentType(agent)
                     const isAIAgent = resolvedAgentType === AI_AGENT_TYPE
                     return (
-                  <div key={agent.id} className={`bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200 ${isAIAgent ? 'border-primary/40 ring-1 ring-primary/10' : ''}`}>
+                  <div key={agent.id} className={`relative overflow-hidden bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200 ${isAIAgent ? 'border-primary/40 ring-2 ring-primary/10 bg-gradient-to-br from-primary/5 via-white to-info/5' : ''}`}>
+                    {isAIAgent && (
+                      <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-primary via-info to-primary"></div>
+                    )}
                     <div className="p-6">
                       {/* Header */}
                       <div className="flex items-start justify-between gap-3 mb-4">
                         <div className="flex items-center space-x-3 min-w-0">
-                          <div className="w-12 h-12 bg-success rounded-full flex items-center justify-center">
+                          <div className={`w-12 h-12 rounded-full flex items-center justify-center ${isAIAgent ? 'bg-gradient-to-br from-primary to-info text-white shadow-lg shadow-primary/20' : 'bg-success'}`}>
                             <span className="text-white font-bold text-lg">
                               {agent.name.split(' ').map(n => n[0]).join('').toUpperCase()}
                             </span>
@@ -1341,7 +1344,7 @@ export default function OrganizationDetails() {
                             <p className="text-sm text-neutral-500 truncate" title={agent.email}>{agent.email}</p>
                             <div className="mt-1">
                               <span className={`inline-flex items-center px-2 py-1 rounded-full text-[11px] font-semibold ${isAIAgent
-                                ? 'bg-primary/10 text-primary'
+                                ? 'bg-primary text-white shadow-sm'
                                 : 'bg-neutral-100 text-neutral-600'
                                 }`}>
                                 <i className={`fas ${isAIAgent ? 'fa-robot' : 'fa-user'} mr-1`}></i>
@@ -1362,7 +1365,7 @@ export default function OrganizationDetails() {
 
                       {/* Stats */}
                       <div className="mb-4">
-                        <div className="text-center p-3 bg-neutral-50 rounded-lg border border-neutral-200">
+                        <div className={`text-center p-3 rounded-lg border ${isAIAgent ? 'bg-primary/5 border-primary/10' : 'bg-neutral-50 border-neutral-200'}`}>
                           <div className="text-lg font-bold text-neutral-800">{agentLeadCounts[agent.id] || 0}</div>
                           <div className="text-sm text-neutral-500">Leads</div>
                         </div>

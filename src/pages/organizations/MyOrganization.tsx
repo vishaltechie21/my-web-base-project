@@ -1713,22 +1713,25 @@ export default function MyOrganization() {
                       return (
                     <div
                       key={agent.id}
-                      className={`bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200 cursor-pointer group ${isAIAgent ? 'border-primary/40 ring-1 ring-primary/10' : ''}`}
+                      className={`relative overflow-hidden bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200 cursor-pointer group ${isAIAgent ? 'border-primary/40 ring-2 ring-primary/10 bg-gradient-to-br from-primary/5 via-white to-info/5' : ''}`}
                       onClick={() => navigate(`/leads/agent/${agent.id}`)}
                     >
+                      {isAIAgent && (
+                        <div className="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-primary via-info to-primary"></div>
+                      )}
                       <div className="p-6">
                         {/* Header */}
                         <div className="flex items-start justify-between gap-3 mb-4">
                           <div className="flex items-center space-x-3 min-w-0">
-                            <div className="w-12 h-12 bg-success-light rounded-full flex items-center justify-center">
-                              {agent.profile_image ? <img src={agent.profile_image} alt={agent.name} className="w-12 h-12 rounded-full" /> : <i className="fas fa-user text-success text-lg"></i>}
+                            <div className={`w-12 h-12 rounded-full flex items-center justify-center ${isAIAgent ? 'bg-gradient-to-br from-primary to-info text-white shadow-lg shadow-primary/20' : 'bg-success-light'}`}>
+                              {agent.profile_image ? <img src={agent.profile_image} alt={agent.name} className="w-12 h-12 rounded-full" /> : <i className={`fas ${isAIAgent ? 'fa-robot text-white' : 'fa-user text-success'} text-lg`}></i>}
                             </div>
                             <div className="min-w-0">
                               <h3 className="font-semibold text-neutral-800 truncate" title={agent.name}>{agent.name}</h3>
                               <p className="text-sm text-neutral-500 truncate" title={agent.email}>{agent.email}</p>
                               <div className="mt-1">
                                 <span className={`inline-flex items-center px-2 py-1 rounded-full text-[11px] font-semibold ${isAIAgent
-                                  ? 'bg-primary/10 text-primary'
+                                  ? 'bg-primary text-white shadow-sm'
                                   : 'bg-neutral-100 text-neutral-600'
                                   }`}>
                                   <i className={`fas ${isAIAgent ? 'fa-robot' : 'fa-user'} mr-1`}></i>
@@ -1756,7 +1759,7 @@ export default function MyOrganization() {
 
                         {/* Stats */}
                         <div className="mb-4">
-                          <div className="text-center p-3 bg-neutral-100 rounded-lg">
+                          <div className={`text-center p-3 rounded-lg ${isAIAgent ? 'bg-primary/5 border border-primary/10' : 'bg-neutral-100'}`}>
                             <div className="text-lg font-bold text-neutral-800">{agentLeadCounts[agent.id] || 0}</div>
                             <div className="text-sm text-neutral-500">Leads</div>
                           </div>
@@ -1764,8 +1767,8 @@ export default function MyOrganization() {
 
                         {/* Click hint */}
                         <div className="mb-4 text-center">
-                          <div className="inline-flex items-center text-sm text-primary group-hover:text-primary-dark transition-colors duration-200">
-                            <i className="fas fa-eye mr-2"></i>
+                          <div className={`inline-flex items-center text-sm transition-colors duration-200 ${isAIAgent ? 'text-primary-dark' : 'text-primary group-hover:text-primary-dark'}`}>
+                            <i className={`fas ${isAIAgent ? 'fa-sparkles' : 'fa-eye'} mr-2`}></i>
                             <span className="font-medium">Click to view leads</span>
                             <i className="fas fa-arrow-right ml-2"></i>
                           </div>
