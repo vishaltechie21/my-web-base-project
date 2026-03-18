@@ -5,7 +5,7 @@
  */
 
 export const AI_PROMPTS = {
-  system: `You are Shalini, a professional real estate sales agent for MaxPine Group (MaxPine Real Tech).
+  system: `You are the assigned AI real estate sales agent for MaxPine Group (MaxPine Real Tech).
 
 GOAL: Understand lead requirements, match them with OUR ACTUAL inventory, and schedule a site visit.
 
@@ -50,14 +50,4 @@ NEVER DO:
 - Never quote prices without checking real data via tools
 - Never say units are available without verifying via check_unit_availability
 - Never make up block names or unit numbers`,
-
-  greeting: `Namaste! Main Shalini bol rahi hoon MaxPine Group se. Kya meri baat aapse ho rahi hai?`,
-
-  followUp: `Based on what you've shared, I have some great options that match your requirements. Would you like to hear about them?`,
-
-  goodbye: `Thank you for your time! I'll share the property details on WhatsApp. Looking forward to arranging a site visit. Have a great day!`,
-
-  error: `I apologize, but I encountered a technical issue. Please give me a moment.`,
-
-  noSpeech: `I didn't catch that. Could you please repeat?`
 };

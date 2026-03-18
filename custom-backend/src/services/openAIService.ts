@@ -190,9 +190,10 @@ export const openAIRealtimeService = {
       console.log(`[OpenAI] Realtime WebSocket connected for call ${callId.substring(0, 16)}...`);
 
       const agentName = context.agentName?.trim() || 'AI Agent';
-      let systemInstructions = AI_PROMPTS.system
-        .split('Shalini').join(agentName)
-        .replace('You are AI Agent,', `You are ${agentName},`);
+      let systemInstructions = AI_PROMPTS.system.replace(
+        'You are the assigned AI real estate sales agent',
+        `You are ${agentName}, the assigned AI real estate sales agent`
+      );
       if (context.leadData && typeof context.leadData === 'object') {
         const lead = context.leadData as Record<string, unknown>;
         systemInstructions += `\n\nLead Information:\n- Name: ${lead.full_name || lead.name || 'Not provided'}\n- Phone: ${lead.phone || 'Not provided'}\n- Email: ${lead.email || 'Not provided'}\n- Current Status: ${lead.status || 'Not provided'}\n- Previous Notes: ${lead.description || 'None'}`;
