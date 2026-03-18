@@ -344,8 +344,13 @@ export const aiCallingService = {
         }
       },
       () => {
+        const leadRecord = leadData && typeof leadData === 'object' ? leadData as Record<string, unknown> : {};
+        const resolvedLeadName = String(leadRecord.full_name || leadRecord.name || leadRecord.first_name || '').trim();
+        const introPrompt = resolvedLeadName
+          ? `Start the call with a short, natural introduction in Hindi or Hinglish. First introduce yourself as ${matchedCtx.agentName} from MaxPine Group using feminine phrasing. Then politely ask if you are speaking with ${resolvedLeadName} ji. After that, pause and wait for the lead's response.`
+          : `Start the call with a short, natural introduction in Hindi or Hinglish. First introduce yourself as ${matchedCtx.agentName} from MaxPine Group using feminine phrasing. Then politely confirm you are speaking with the lead. After that, pause and wait for the lead's response.`;
         openaiSession.sendText(
-          'Start the phone call with a short, friendly greeting in Hindi/English mix. Ask if they can hear you clearly and confirm their name before discussing requirements.'
+          introPrompt
         );
       }
     );

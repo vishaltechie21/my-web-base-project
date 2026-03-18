@@ -75,6 +75,16 @@ const CRM_TOOLS = [
   },
   {
     type: 'function' as const,
+    name: 'get_inventory_overview',
+    description: 'Get organization-wide inventory summary: total active projects, project names, total units, available units, sold units, and hold units.',
+    parameters: {
+      type: 'object',
+      properties: {},
+      required: [],
+    },
+  },
+  {
+    type: 'function' as const,
     name: 'get_project_information',
     description: 'Get full project details including total blocks, total units, available/sold/hold counts, price range, and per-block breakdown. Use this to answer any question about a project.',
     parameters: {
@@ -173,6 +183,7 @@ export const openAIRealtimeService = {
         systemInstructions += `\n\nLead Information:\n- Name: ${lead.full_name || lead.name || 'Not provided'}\n- Phone: ${lead.phone || 'Not provided'}\n- Email: ${lead.email || 'Not provided'}\n- Current Status: ${lead.status || 'Not provided'}\n- Previous Notes: ${lead.description || 'None'}`;
       }
       if (context.projectsData && context.projectsData.length > 0) {
+        systemInstructions += `\n\nInventory Snapshot:\n- Total active projects: ${context.projectsData.length}`;
         systemInstructions += `\n\nOUR PROJECTS (ONLY discuss these - never mention properties we don't have):\n${context.projectsData.map((p: unknown) => {
           const project = p as Record<string, unknown>;
           const parts = [`- ${project.name || project.project_name || 'Unknown'} (ID: ${project.id})`];
@@ -194,7 +205,7 @@ export const openAIRealtimeService = {
         type: 'session.update',
         session: {
           modalities: ['text', 'audio'],
-          voice: 'alloy',
+          voice: 'shimmer',
           instructions: systemInstructions,
           input_audio_format: 'pcm16',
           output_audio_format: 'pcm16',
@@ -259,7 +270,6 @@ export const openAIRealtimeService = {
         if (ws.readyState === WebSocket.OPEN || ws.readyState === WebSocket.CONNECTING) {
           ws.close();
         }
-        activeSessions.delete(callId);
       },
     };
   },
@@ -292,7 +302,7 @@ export const openAIRealtimeService = {
         messages: [
           {
             role: 'system',
-            content: `Summarize this phone conversation between ${String(context.agentName || 'AI Agent')} (AI agent) and a lead. Include key requirements, budget, preferences, and any important details. Keep it concise.`,
+            content: `Return valid JSON with keys "summary" and "requirements". "summary" must be a simple plain-language 3-5 line summary of what the lead and AI discussed, with no jargon and no marketing language. "requirements" must be an object with any useful fields like budget, propertyType, location, timeline, interestLevel, nextStep. Summarize this phone conversation between ${String(context.agentName || 'AI Agent')} (AI agent) and a lead.`,
           },
           { role: 'user', content: conversationText },
         ],
@@ -300,9 +310,20 @@ export const openAIRealtimeService = {
         temperature: 0.7,
       });
 
-      const summary = summaryCompletion.choices[0]?.message?.content || '';
-      if (summary) {
-        await crmDataService.updateLeadDescription(context.leadId as string, summary, undefined);
+      const responseText = summaryCompletion.choices[0]?.message?.content || '';
+      let parsedSummary = responseText;
+      let parsedRequirements: Record<string, unknown> | undefined;
+
+      try {
+        const parsed = JSON.parse(responseText) as { summary?: string; requirements?: Record<string, unknown> };
+        parsedSummary = parsed.summary || responseText;
+        parsedRequirements = parsed.requirements;
+      } catch {
+        parsedSummary = responseText;
+      }
+
+      if (parsedSummary) {
+        await crmDataService.updateLeadDescription(context.leadId as string, parsedSummary, parsedRequirements);
         console.log(`[OpenAI] Conversation finalized for call ${callId.substring(0, 16)}`);
       }
     } catch (error) {
@@ -460,6 +481,12 @@ async function handleFunctionCall(
         resultContent = projectInfo
           ? JSON.stringify(projectInfo)
           : JSON.stringify({ error: 'Project not found. Tell the lead you will check and call back.' });
+        break;
+      }
+
+      case 'get_inventory_overview': {
+        const inventoryOverview = await crmDataService.getInventoryOverview(context.organizationToken);
+        resultContent = JSON.stringify(inventoryOverview);
         break;
       }
 

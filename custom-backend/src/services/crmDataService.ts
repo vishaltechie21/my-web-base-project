@@ -73,10 +73,21 @@ export const crmDataService = {
       if (currentDescription) {
         newDescription += '\n\n';
       }
-      newDescription += `[AI Call - ${timestamp}]\n${summary}`;
+      newDescription += `[AI Call - ${timestamp}]\n${summary.trim()}`;
 
       if (requirements) {
-        newDescription += `\n\nRequirements: ${JSON.stringify(requirements, null, 2)}`;
+        const readableLines = Object.entries(requirements)
+          .filter(([, value]) => value !== undefined && value !== null && String(value).trim() !== '')
+          .map(([key, value]) => {
+            const label = key
+              .replace(/([A-Z])/g, ' $1')
+              .replace(/^./, (char) => char.toUpperCase());
+            return `${label}: ${String(value)}`;
+          });
+
+        if (readableLines.length > 0) {
+          newDescription += `\n\nKey points:\n- ${readableLines.join('\n- ')}`;
+        }
       }
 
       // Update lead
@@ -123,6 +134,43 @@ export const crmDataService = {
     } catch (error) {
       console.error('Error in getProjectsData:', error);
       return [];
+    }
+  },
+
+  /**
+   * Get organization-wide inventory overview for quick AI answers.
+   */
+  getInventoryOverview: async (organizationToken: string): Promise<Record<string, unknown>> => {
+    if (!supabase) return {};
+
+    try {
+      const projects = await crmDataService.getProjectsData(organizationToken);
+      if (!projects.length) {
+        return {
+          total_projects: 0,
+          project_names: [],
+          total_units: 0,
+          available_units: 0,
+          sold_units: 0,
+          hold_units: 0,
+        };
+      }
+
+      const statsList = await Promise.all(
+        projects.map((project) => crmDataService.getProjectInventoryStats(project.id as string))
+      );
+
+      return {
+        total_projects: projects.length,
+        project_names: projects.map((project) => project.name || project.project_name || 'Unknown'),
+        total_units: statsList.reduce((sum, stats) => sum + Number(stats.total_units || 0), 0),
+        available_units: statsList.reduce((sum, stats) => sum + Number(stats.available_units || 0), 0),
+        sold_units: statsList.reduce((sum, stats) => sum + Number(stats.sold_units || 0), 0),
+        hold_units: statsList.reduce((sum, stats) => sum + Number(stats.hold_units || 0), 0),
+      };
+    } catch (error) {
+      console.error('Error in getInventoryOverview:', error);
+      return {};
     }
   },
 

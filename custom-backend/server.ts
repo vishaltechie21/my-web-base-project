@@ -58,6 +58,7 @@ import onboardingRoutes from './src/routes/onboarding.js';
 import offboardingRoutes from './src/routes/offboarding.js';
 import { QuotationExpiryService } from './src/services/quotationExpiryService.js';
 import { TataTeleService } from './src/services/tataTeleService.js';
+import { aiLeadAssignmentWatcher } from './src/services/aiLeadAssignmentWatcher.js';
 import housingRoutes from './src/routes/housing.js';
 import otpRoutes from './src/routes/otp.js';
 import feedbackRoutes from './src/routes/feedback.js';
@@ -729,6 +730,9 @@ server.listen(SERVER_CONFIG.PORT, () => {
   // Initialize WhatsAppWebhook with Socket.IO
   WhatsAppWebhook.setSocketIO(io);
 
+  // Auto-start AI calls when a lead gets assigned to an AI agent
+  aiLeadAssignmentWatcher.start();
+
 
 
   // Start quotation expiry scheduled check
@@ -947,5 +951,4 @@ process.on('unhandledRejection', (reason) => {
   console.error('Unhandled Rejection:', reason);
 
 });
-
 
