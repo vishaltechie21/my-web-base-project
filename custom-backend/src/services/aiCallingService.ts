@@ -25,6 +25,7 @@ const OPENAI_RATE = 24000;
 interface AiCallContext {
   leadId: string | undefined;
   agentId: string;
+  agentName: string;
   organizationToken: string;
   leadData: unknown;
   startTime: Date;
@@ -94,6 +95,15 @@ export const aiCallingService = {
         return { success: false, callSid: '', message: 'Organization not found', error: 'ORG_NOT_FOUND' };
       }
 
+      const { data: agent } = await supabase
+        .from('users')
+        .select('id, name, profile_type')
+        .eq('id', params.agentId)
+        .eq('role', 'agent')
+        .maybeSingle();
+
+      const agentName = agent?.name?.trim() || 'AI Agent';
+
       let apiKey = CALLERDESK_AI_API_KEY;
       let deskphone = CALLERDESK_AI_DESKPHONE;
 
@@ -135,6 +145,7 @@ export const aiCallingService = {
       const context: AiCallContext = {
         leadId: params.leadId ?? undefined,
         agentId: params.agentId,
+        agentName,
         organizationToken: params.organizationToken,
         leadData: params.leadData ?? undefined,
         startTime: new Date(),
@@ -208,7 +219,7 @@ export const aiCallingService = {
       const otherVariant = agentNum.length === 10 ? `0${agentNum}` : agentNum.replace(/^0+/, '');
       const toTry = otherVariant !== agentNum ? [agentNum, otherVariant] : [agentNum];
       for (const variant of toTry) {
-        const statusUrl = `${baseUrl}/update-working-status-v2?authcode=${encodeURIComponent(apiKey)}&member_name=AI-Bot&member_num=${encodeURIComponent(variant)}&direction=IVR&working_status=${encodeURIComponent('Login')}`;
+        const statusUrl = `${baseUrl}/update-working-status-v2?authcode=${encodeURIComponent(apiKey)}&member_name=${encodeURIComponent(agentName)}&member_num=${encodeURIComponent(variant)}&direction=IVR&working_status=${encodeURIComponent('Login')}`;
         try {
           const statusResp = await axios.get(statusUrl);
           const statusData = statusResp.data;
@@ -269,6 +280,7 @@ export const aiCallingService = {
       matchedCtx = {
         leadId: undefined,
         agentId: 'Shalini-ai-agent',
+        agentName: 'AI Agent',
         organizationToken: '',
         leadData: undefined,
         startTime: new Date(),
@@ -320,6 +332,7 @@ export const aiCallingService = {
         leadData,
         projectsData,
         organizationToken: matchedCtx.organizationToken,
+        agentName: matchedCtx.agentName,
       },
       (base64Audio: string) => {
         try {
@@ -365,6 +378,7 @@ export const aiCallingService = {
         await openAIService.finalizeConversation(sipCallId, {
           leadId: ctx.leadId,
           agentId: ctx.agentId,
+          agentName: ctx.agentName,
           organizationToken: ctx.organizationToken,
         });
       } catch (err) {

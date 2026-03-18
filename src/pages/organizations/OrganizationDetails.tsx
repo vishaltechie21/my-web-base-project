@@ -444,7 +444,7 @@ export default function OrganizationDetails() {
 
   // Create Agent - Using Backend API (secure password hashing on backend)
   // Create Agent - Using Backend API (secure password hashing on backend)
-  const handleCreateAgent = async (agentData: { name: string; email: string; password: string; phone?: string; callerdesk_member_id?: string | null; callerdesk_extension?: string | null }) => {
+  const handleCreateAgent = async (agentData: { name: string; email: string; password: string; phone?: string; callerdesk_member_id?: string | null; callerdesk_extension?: string | null; agent_type?: 'human' | 'ai' }) => {
     if (!selectedManagerForAgent || !organization) return
 
     try {
@@ -471,7 +471,8 @@ export default function OrganizationDetails() {
         managerId: selectedManagerForAgent.id,
         organizationId: organization?.id,
         callerdesk_member_id: agentData.callerdesk_member_id,
-        callerdesk_extension: agentData.callerdesk_extension
+        callerdesk_extension: agentData.callerdesk_extension,
+        agent_type: agentData.agent_type || 'human'
       })
 
 
@@ -1944,14 +1945,15 @@ function AddAgentModal({
 }: {
   manager: CrmUserProfile
   onClose: () => void
-  onCreateAgent: (data: { name: string; email: string; password: string; phone: string; callerdesk_member_id?: string | null }) => void
+  onCreateAgent: (data: { name: string; email: string; password: string; phone?: string; callerdesk_member_id?: string | null; agent_type?: 'human' | 'ai' }) => void
 }) {
   const [formData, setFormData] = useState({
     name: '',
     email: '',
     password: '',
     phone: '',
-    callerdesk_member_id: ''
+    callerdesk_member_id: '',
+    agent_type: 'human' as 'human' | 'ai'
   })
   const [loading, setLoading] = useState(false)
   const [agentNameError, setAgentNameError] = useState<string | null>(null)
@@ -2019,6 +2021,36 @@ function AddAgentModal({
         {/* Content */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
           <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-2">
+              Agent Type
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setFormData(prev => ({ ...prev, agent_type: 'human' }))}
+                className={`rounded-lg border px-4 py-3 text-left transition-colors ${formData.agent_type === 'human'
+                  ? 'border-primary bg-primary/5 text-primary'
+                  : 'border-neutral-300 text-neutral-600 hover:border-primary/40'
+                  }`}
+              >
+                <div className="font-semibold">Human Agent</div>
+                <div className="text-xs mt-1">Normal login and manual calling.</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setFormData(prev => ({ ...prev, agent_type: 'ai', phone: '', callerdesk_member_id: '' }))}
+                className={`rounded-lg border px-4 py-3 text-left transition-colors ${formData.agent_type === 'ai'
+                  ? 'border-primary bg-primary/5 text-primary'
+                  : 'border-neutral-300 text-neutral-600 hover:border-primary/40'
+                  }`}
+              >
+                <div className="font-semibold">AI Agent</div>
+                <div className="text-xs mt-1">AI outbound calls use this agent name.</div>
+              </button>
+            </div>
+          </div>
+
+          <div>
             <label className="block text-sm font-medium text-neutral-600 mb-1">
               Name
             </label>
@@ -2084,6 +2116,7 @@ function AddAgentModal({
             )}
           </div>
 
+          {formData.agent_type === 'human' && (
           <div>
             <label className="block text-sm font-medium text-neutral-600 mb-1">
               <i className="fas fa-phone text-primary mr-2"></i>
@@ -2101,7 +2134,9 @@ function AddAgentModal({
               Enter up to 10 digits.
             </p>
           </div>
+          )}
 
+          {formData.agent_type === 'human' && (
           <div>
             <label className="block text-sm font-medium text-neutral-600 mb-1">
               Member ID (CallerDesk)
@@ -2114,6 +2149,7 @@ function AddAgentModal({
               className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-primary"
             />
           </div>
+          )}
 
           {/* Footer */}
           <div className="flex items-center justify-end space-x-3 pt-4">

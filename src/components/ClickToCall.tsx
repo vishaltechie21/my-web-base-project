@@ -1,11 +1,10 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { createPortal } from 'react-dom';
 import { useProfile } from '../hooks/useProfile';
-
-import { useAIMode } from '../hooks/useAIMode';
 import { supabase } from '../../supabase/lib/supabase';
 import { useCall } from '../hooks/useCall';
 import Swal from 'sweetalert2';
+import { AI_AGENT_PROFILE_TYPE } from '../types/user';
 
 interface ClickToCallProps {
   leadId: string;
@@ -29,7 +28,6 @@ export default function ClickToCall({
   disabled
 }: ClickToCallProps) {
   const { data: user } = useProfile();
-  const { aiModeEnabled } = useAIMode();
   const { initiateCall } = useCall();
   const [isCalling, setIsCalling] = useState(false);
   const [success, setSuccess] = useState<string | null>(null);
@@ -37,10 +35,35 @@ export default function ClickToCall({
   const [showMenu, setShowMenu] = useState(false);
   const [tataTeleConfigured, setTataTeleConfigured] = useState(false);
   const [callerDeskConfigured, setCallerDeskConfigured] = useState(false);
+  const [assignedAgentProfileType, setAssignedAgentProfileType] = useState<string | null>(null);
   const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
 
   const buttonRef = useRef<HTMLButtonElement>(null);
   const menuRef = useRef<HTMLDivElement>(null);
+
+  const loadAssignedAgentType = useCallback(async () => {
+    if (!assignedAgentId) {
+      setAssignedAgentProfileType(null);
+      return null;
+    }
+
+    const { data, error } = await supabase
+      .from('users')
+      .select('profile_type')
+      .eq('id', assignedAgentId)
+      .eq('role', 'agent')
+      .maybeSingle();
+
+    if (error) {
+      console.error('Error loading assigned agent type:', error);
+      setAssignedAgentProfileType(null);
+      return null;
+    }
+
+    const profileType = data?.profile_type || null;
+    setAssignedAgentProfileType(profileType);
+    return profileType;
+  }, [assignedAgentId]);
 
   // Check which platforms are configured
   const checkPlatforms = useCallback(async () => {
@@ -111,6 +134,10 @@ export default function ClickToCall({
     checkPlatforms();
   }, [checkPlatforms]);
 
+  useEffect(() => {
+    void loadAssignedAgentType();
+  }, [loadAssignedAgentType]);
+
 
 
   useEffect(() => {
@@ -155,12 +182,13 @@ export default function ClickToCall({
 
     // Ensure configs are up to date
     await checkPlatforms();
+    const resolvedAssignedAgentType = assignedAgentProfileType ?? await loadAssignedAgentType();
 
     // Check which platform to use based on availability and configuration
     // Check AI Mode first (Priority)
 
 
-    if (aiModeEnabled) {
+    if (resolvedAssignedAgentType === AI_AGENT_PROFILE_TYPE) {
       handleCall('ai_agent');
     } else if (userTataAvailable && userCallerDeskAvailable && tataTeleConfigured && callerDeskConfigured) {
       setShowMenu(true);
@@ -370,4 +398,3 @@ export default function ClickToCall({
     </div>
   );
 }
-

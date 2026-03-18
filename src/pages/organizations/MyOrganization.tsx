@@ -686,7 +686,7 @@ export default function MyOrganization() {
   }
 
   // Create Agent - Using Backend API (secure password hashing on backend)
-  const handleCreateAgent = async (agentData: { name: string; email: string; password: string; phone: string; profileImage?: string | null; can_call?: boolean; callerdesk_member_id?: string | null; callerdesk_extension?: string | null }) => {
+  const handleCreateAgent = async (agentData: { name: string; email: string; password: string; phone?: string; profileImage?: string | null; can_call?: boolean; callerdesk_member_id?: string | null; callerdesk_extension?: string | null; agent_type?: 'human' | 'ai' }) => {
     if (!selectedManagerForAgent || !organization) return
 
     try {
@@ -698,13 +698,14 @@ export default function MyOrganization() {
         name: trimmedName,
         email: trimmedEmail,
         password: agentData.password,
-        phone: agentData.phone.trim(),
+        phone: agentData.phone?.trim(),
         managerId: selectedManagerForAgent.id,
         organizationId: organization.id,
         profileImage: agentData.profileImage ?? undefined,
         can_call: agentData.can_call,
         callerdesk_member_id: agentData.callerdesk_member_id || null,
-        callerdesk_extension: agentData.callerdesk_extension || null
+        callerdesk_extension: agentData.callerdesk_extension || null,
+        agent_type: agentData.agent_type || 'human'
       })
       // Check if user has permission to add agents
       if (profile && profile.role !== 'administrator') {
@@ -2649,7 +2650,7 @@ function AddAgentModal({
 }: {
   manager: CrmUserProfile
   onClose: () => void
-  onCreateAgent: (data: { name: string; email: string; password: string; phone: string; profileImage?: string | null; can_call?: boolean; callerdesk_member_id?: string | null; callerdesk_extension?: string | null }) => void
+  onCreateAgent: (data: { name: string; email: string; password: string; phone?: string; profileImage?: string | null; can_call?: boolean; callerdesk_member_id?: string | null; callerdesk_extension?: string | null; agent_type?: 'human' | 'ai' }) => void
 }) {
   const [formData, setFormData] = useState({
     name: '',
@@ -2659,7 +2660,8 @@ function AddAgentModal({
     profileImage: null as string | null,
     can_call: false,
     callerdesk_member_id: '',
-    callerdesk_extension: ''
+    callerdesk_extension: '',
+    agent_type: 'human' as 'human' | 'ai'
   })
   const [loading, setLoading] = useState(false)
   const [imageError, setImageError] = useState<string | null>(null)
@@ -2720,10 +2722,10 @@ function AddAgentModal({
     const passError = validatePasswordLength(formData.password)
     if (passError) newErrors.password = passError
 
-    // Phone validation
-    if (!formData.phone.trim()) {
+    // Phone validation for human agents
+    if (formData.agent_type === 'human' && !formData.phone.trim()) {
       newErrors.phone = 'Mobile number is required.'
-    } else {
+    } else if (formData.agent_type === 'human') {
       const phoneDigits = formData.phone.replace(/\D/g, '')
       if (formData.phone.startsWith('+91')) {
         if (phoneDigits.length !== 12) {
@@ -2869,6 +2871,36 @@ function AddAgentModal({
         {/* Content */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
           <div>
+            <label className="block text-sm font-medium text-neutral-600 mb-2">
+              Agent Type
+            </label>
+            <div className="grid grid-cols-2 gap-3">
+              <button
+                type="button"
+                onClick={() => setFormData(prev => ({ ...prev, agent_type: 'human' }))}
+                className={`rounded-lg border px-4 py-3 text-left transition-colors ${formData.agent_type === 'human'
+                  ? 'border-primary bg-primary/5 text-primary'
+                  : 'border-neutral-300 text-neutral-600 hover:border-primary/40'
+                  }`}
+              >
+                <div className="font-semibold">Human Agent</div>
+                <div className="text-xs mt-1">Normal login and manual outbound calling.</div>
+              </button>
+              <button
+                type="button"
+                onClick={() => setFormData(prev => ({ ...prev, agent_type: 'ai', phone: '', can_call: false, callerdesk_member_id: '', callerdesk_extension: '' }))}
+                className={`rounded-lg border px-4 py-3 text-left transition-colors ${formData.agent_type === 'ai'
+                  ? 'border-primary bg-primary/5 text-primary'
+                  : 'border-neutral-300 text-neutral-600 hover:border-primary/40'
+                  }`}
+              >
+                <div className="font-semibold">AI Agent</div>
+                <div className="text-xs mt-1">Outbound calls will run through AI using this agent name.</div>
+              </button>
+            </div>
+          </div>
+
+          <div>
             <label className="block text-sm font-medium text-neutral-600 mb-1">
               Name
             </label>
@@ -2935,6 +2967,7 @@ function AddAgentModal({
             )}
           </div>
 
+          {formData.agent_type === 'human' && (
           <div>
             <label className="block text-sm font-medium text-neutral-600 mb-1">
               Mobile Number
@@ -2963,7 +2996,9 @@ function AddAgentModal({
               </p>
             )}
           </div>
+          )}
 
+          {formData.agent_type === 'human' && (
           <div className="grid grid-cols-2 gap-4">
             <div>
               <label className="block text-sm font-medium text-neutral-600 mb-1">
@@ -2990,9 +3025,9 @@ function AddAgentModal({
               />
             </div>
           </div>
+          )}
 
-
-
+          {formData.agent_type === 'human' && (
           <div className="flex items-center space-x-2">
             <input
               type="checkbox"
@@ -3005,6 +3040,7 @@ function AddAgentModal({
               Available for Calls
             </label>
           </div>
+          )}
 
           <div>
             <label className="block text-sm font-medium text-neutral-600 mb-1">

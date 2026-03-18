@@ -39,6 +39,7 @@ interface SessionContext {
   leadData: unknown;
   projectsData: unknown[] | undefined;
   organizationToken: string;
+  agentName?: string;
 }
 
 type AudioDeltaCallback = (base64Audio: string) => void;
@@ -163,7 +164,10 @@ export const openAIRealtimeService = {
     ws.on('open', () => {
       console.log(`[OpenAI] Realtime WebSocket connected for call ${callId.substring(0, 16)}...`);
 
-      let systemInstructions = AI_PROMPTS.system;
+      const agentName = context.agentName?.trim() || 'AI Agent';
+      let systemInstructions = AI_PROMPTS.system
+        .split('Shalini').join(agentName)
+        .replace('You are AI Agent,', `You are ${agentName},`);
       if (context.leadData && typeof context.leadData === 'object') {
         const lead = context.leadData as Record<string, unknown>;
         systemInstructions += `\n\nLead Information:\n- Name: ${lead.full_name || lead.name || 'Not provided'}\n- Phone: ${lead.phone || 'Not provided'}\n- Email: ${lead.email || 'Not provided'}\n- Current Status: ${lead.status || 'Not provided'}\n- Previous Notes: ${lead.description || 'None'}`;
@@ -275,7 +279,7 @@ export const openAIRealtimeService = {
 
     try {
       const conversationText = transcript
-        .map((msg) => `${msg.role === 'user' ? 'Lead' : 'Shalini'}: ${msg.text}`)
+        .map((msg) => `${msg.role === 'user' ? 'Lead' : String(context.agentName || 'AI Agent')}: ${msg.text}`)
         .join('\n');
 
       if (!OPENAI_API_KEY) return;
@@ -288,7 +292,7 @@ export const openAIRealtimeService = {
         messages: [
           {
             role: 'system',
-            content: 'Summarize this phone conversation between Shalini (AI agent) and a lead. Include key requirements, budget, preferences, and any important details. Keep it concise.',
+            content: `Summarize this phone conversation between ${String(context.agentName || 'AI Agent')} (AI agent) and a lead. Include key requirements, budget, preferences, and any important details. Keep it concise.`,
           },
           { role: 'user', content: conversationText },
         ],

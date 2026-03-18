@@ -5,6 +5,7 @@ export interface CrmUserProfile {
   name: string;
   email: string;
   role: CrmRole;
+  profile_type?: string | null;
   phone?: string | null;
   organization_id: string | null;
   current_call_id?: string | null;
