@@ -4,7 +4,7 @@ import { useProfile } from '../hooks/useProfile';
 import { supabase } from '../../supabase/lib/supabase';
 import Swal from 'sweetalert2';
 import { useCall } from '../hooks/useCall';
-import { AI_AGENT_PROFILE_TYPE } from '../types/user';
+import { AI_AGENT_TYPE, getAgentType } from '../types/user';
 
 interface LeadProfileClickToCallProps {
     leadId: string;
@@ -51,12 +51,12 @@ export default function LeadProfileClickToCall({
             return null;
         }
 
-        const { data, error } = await supabase
-            .from('users')
-            .select('profile_type')
-            .eq('id', assignedAgentId)
-            .eq('role', 'agent')
-            .maybeSingle();
+            const { data, error } = await supabase
+                .from('users')
+                .select('agent_type, profile_type')
+                .eq('id', assignedAgentId)
+                .eq('role', 'agent')
+                .maybeSingle();
 
         if (error) {
             console.error('Error loading assigned agent type:', error);
@@ -64,10 +64,10 @@ export default function LeadProfileClickToCall({
             return null;
         }
 
-        const profileType = data?.profile_type || null;
-        setAssignedAgentProfileType(profileType);
-        return profileType;
-    }, [assignedAgentId]);
+            const resolvedAgentType = getAgentType(data);
+            setAssignedAgentProfileType(resolvedAgentType);
+            return resolvedAgentType;
+        }, [assignedAgentId]);
 
     // --- PLATFORM CONFIGURATION CHECKS ---
     const checkPlatforms = useCallback(async () => {
@@ -115,7 +115,7 @@ export default function LeadProfileClickToCall({
         await checkPlatforms();
         const resolvedAssignedAgentType = assignedAgentProfileType ?? await loadAssignedAgentType();
 
-        if (resolvedAssignedAgentType === AI_AGENT_PROFILE_TYPE) {
+        if (resolvedAssignedAgentType === AI_AGENT_TYPE) {
             handleCall('ai_agent');
             return;
         }

@@ -4,7 +4,7 @@ import { useProfile } from '../hooks/useProfile';
 import { supabase } from '../../supabase/lib/supabase';
 import { useCall } from '../hooks/useCall';
 import Swal from 'sweetalert2';
-import { AI_AGENT_PROFILE_TYPE } from '../types/user';
+import { AI_AGENT_TYPE, getAgentType } from '../types/user';
 
 interface ClickToCallProps {
   leadId: string;
@@ -49,7 +49,7 @@ export default function ClickToCall({
 
     const { data, error } = await supabase
       .from('users')
-      .select('profile_type')
+      .select('agent_type, profile_type')
       .eq('id', assignedAgentId)
       .eq('role', 'agent')
       .maybeSingle();
@@ -60,9 +60,9 @@ export default function ClickToCall({
       return null;
     }
 
-    const profileType = data?.profile_type || null;
-    setAssignedAgentProfileType(profileType);
-    return profileType;
+    const resolvedAgentType = getAgentType(data);
+    setAssignedAgentProfileType(resolvedAgentType);
+    return resolvedAgentType;
   }, [assignedAgentId]);
 
   // Check which platforms are configured
@@ -188,7 +188,7 @@ export default function ClickToCall({
     // Check AI Mode first (Priority)
 
 
-    if (resolvedAssignedAgentType === AI_AGENT_PROFILE_TYPE) {
+    if (resolvedAssignedAgentType === AI_AGENT_TYPE) {
       handleCall('ai_agent');
     } else if (userTataAvailable && userCallerDeskAvailable && tataTeleConfigured && callerDeskConfigured) {
       setShowMenu(true);

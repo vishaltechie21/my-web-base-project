@@ -2,7 +2,7 @@ import React, { useState, useEffect, useCallback } from 'react'
 import { useParams, useNavigate } from 'react-router-dom'
 import { supabase } from '../../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
-import type { CrmUserProfile } from '../../types/user'
+import { AI_AGENT_TYPE, getAgentType, type CrmUserProfile } from '../../types/user'
 import type { Database } from '../../../supabase/types/database.types'
 import { sendLeadAssignmentNotifications, sendUserCreationNotification } from '../../utils/notifications'
 import { useProfile } from '../../hooks/useProfile'
@@ -1322,7 +1322,11 @@ export default function OrganizationDetails() {
             ) : (
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
                 {agents.map((agent) => (
-                  <div key={agent.id} className="bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200">
+                  (() => {
+                    const resolvedAgentType = getAgentType(agent)
+                    const isAIAgent = resolvedAgentType === AI_AGENT_TYPE
+                    return (
+                  <div key={agent.id} className={`bg-white rounded-lg shadow-lg border hover:shadow-xl transition-shadow duration-200 ${isAIAgent ? 'border-primary/40 ring-1 ring-primary/10' : ''}`}>
                     <div className="p-6">
                       {/* Header */}
                       <div className="flex items-start justify-between gap-3 mb-4">
@@ -1335,6 +1339,15 @@ export default function OrganizationDetails() {
                           <div className="min-w-0">
                             <h3 className="font-semibold text-neutral-800 truncate" title={agent.name}>{agent.name}</h3>
                             <p className="text-sm text-neutral-500 truncate" title={agent.email}>{agent.email}</p>
+                            <div className="mt-1">
+                              <span className={`inline-flex items-center px-2 py-1 rounded-full text-[11px] font-semibold ${isAIAgent
+                                ? 'bg-primary/10 text-primary'
+                                : 'bg-neutral-100 text-neutral-600'
+                                }`}>
+                                <i className={`fas ${isAIAgent ? 'fa-robot' : 'fa-user'} mr-1`}></i>
+                                {isAIAgent ? 'AI Agent' : 'Human Agent'}
+                              </span>
+                            </div>
                           </div>
                         </div>
                         <span className={`flex-shrink-0 self-start px-2 py-1 text-xs font-medium rounded-full ${agent.status === 'active'
@@ -1383,6 +1396,8 @@ export default function OrganizationDetails() {
                       </div>
                     </div>
                   </div>
+                    )
+                  })()
                 ))}
               </div>
             )}

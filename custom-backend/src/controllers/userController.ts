@@ -751,7 +751,7 @@ export class UserController {
           phone,
           password_hash: passwordHash,
           role: 'agent',
-          profile_type: normalizedAgentType === 'ai' ? 'ai_agent' : 'human_agent',
+          agent_type: normalizedAgentType,
           parent_id: managerId,
           reporting_manager_id: managerId,
           organization_id: organizationId,
