@@ -33,6 +33,8 @@ interface RealtimeSession {
   transcript: Array<{ role: 'user' | 'assistant'; text: string }>;
   ready: boolean;
   pendingHangup: boolean;
+  hangupReason: string | undefined;
+  hangupTimer: ReturnType<typeof setTimeout> | undefined;
 }
 
 interface SessionContext {
@@ -182,6 +184,8 @@ export const openAIRealtimeService = {
       transcript: [],
       ready: false,
       pendingHangup: false,
+      hangupReason: undefined,
+      hangupTimer: undefined,
     };
 
     activeSessions.set(callId, session);
@@ -235,10 +239,13 @@ export const openAIRealtimeService = {
             type: 'server_vad',
             threshold: 0.6,
             prefix_padding_ms: 400,
-            silence_duration_ms: 1200,
+            silence_duration_ms: 1800,
+            create_response: true,
+            interrupt_response: true,
           },
           tools: CRM_TOOLS,
           tool_choice: 'auto',
+          max_response_output_tokens: 120,
         },
       };
 
@@ -259,6 +266,9 @@ export const openAIRealtimeService = {
     });
 
     ws.on('close', (code, reason) => {
+      if (session.hangupTimer) {
+        clearTimeout(session.hangupTimer);
+      }
       console.log(`[OpenAI] Realtime WebSocket closed for call ${callId.substring(0, 16)}: code=${code} reason=${reason.toString()}`);
       activeSessions.delete(callId);
     });
@@ -411,6 +421,9 @@ async function handleRealtimeEvent(
       const assistantText = event.transcript as string | undefined;
       if (assistantText) {
         session.transcript.push({ role: 'assistant', text: assistantText });
+        if (session.pendingHangup && looksLikeClosingLine(assistantText)) {
+          scheduleHangup(session, context, 1800);
+        }
       }
       break;
     }
@@ -422,6 +435,8 @@ async function handleRealtimeEvent(
         console.log(`[OpenAI] User said: "${userText.substring(0, 80)}..."`);
         if (shouldTriggerHangupFromUserText(userText) && session.ws.readyState === WebSocket.OPEN) {
           session.pendingHangup = true;
+          session.hangupReason = 'Lead requested to end the call';
+          scheduleHangup(session, context, 7000);
           session.ws.send(JSON.stringify({
             type: 'conversation.item.create',
             item: {
@@ -461,8 +476,7 @@ async function handleRealtimeEvent(
     case 'response.content_part.done':
     case 'response.audio.done':
       if (session.pendingHangup) {
-        session.pendingHangup = false;
-        context.onEndCallRequested?.('Lead requested to end the call');
+        triggerHangup(session, context);
       }
       break;
     case 'conversation.item.created':
@@ -533,6 +547,8 @@ async function handleFunctionCall(
 
       case 'end_call': {
         session.pendingHangup = true;
+        session.hangupReason = String(args.reason || 'conversation_completed');
+        scheduleHangup(session, context, 6000);
         resultContent = JSON.stringify({
           success: true,
           message: 'Call will be ended after the closing line is delivered.',
@@ -594,6 +610,30 @@ export const openAIService = {
   clearConversationContext: openAIRealtimeService.clearSession.bind(openAIRealtimeService),
 };
 
+function scheduleHangup(session: RealtimeSession, context: SessionContext, delayMs: number): void {
+  if (session.hangupTimer) {
+    clearTimeout(session.hangupTimer);
+  }
+
+  session.hangupTimer = setTimeout(() => {
+    triggerHangup(session, context);
+  }, delayMs);
+}
+
+function triggerHangup(session: RealtimeSession, context: SessionContext): void {
+  if (!session.pendingHangup) {
+    return;
+  }
+
+  session.pendingHangup = false;
+  if (session.hangupTimer) {
+    clearTimeout(session.hangupTimer);
+    session.hangupTimer = undefined;
+  }
+
+  context.onEndCallRequested?.(session.hangupReason || 'conversation_completed');
+}
+
 function shouldTriggerHangupFromUserText(text: string): boolean {
   const normalized = text.toLowerCase();
   return [
@@ -610,5 +650,19 @@ function shouldTriggerHangupFromUserText(text: string): boolean {
     'goodbye',
     'abhi bas',
     'baad mein baat karte hain',
+  ].some((phrase) => normalized.includes(phrase));
+}
+
+function looksLikeClosingLine(text: string): boolean {
+  const normalized = text.toLowerCase();
+  return [
+    'thank you',
+    'dhanyavaad',
+    'shukriya',
+    'have a great day',
+    'bye',
+    'goodbye',
+    'phir baat karte hain',
+    'aapka din shubh ho',
   ].some((phrase) => normalized.includes(phrase));
 }

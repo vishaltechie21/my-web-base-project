@@ -151,8 +151,11 @@ export const crmDataService = {
           project_names: [],
           total_units: 0,
           available_units: 0,
+          booked_units: 0,
           sold_units: 0,
           hold_units: 0,
+          strong_hold_units: 0,
+          registry_units: 0,
         };
       }
 
@@ -163,10 +166,25 @@ export const crmDataService = {
       return {
         total_projects: projects.length,
         project_names: projects.map((project) => project.name || project.project_name || 'Unknown'),
+        projects: projects.map((project, index) => ({
+          id: project.id,
+          name: project.name || project.project_name || 'Unknown',
+          address: project.address || '',
+          total_units: Number(statsList[index]?.total_units || 0),
+          available_units: Number(statsList[index]?.available_units || 0),
+          booked_units: Number(statsList[index]?.booked_units || 0),
+          hold_units: Number(statsList[index]?.hold_units || 0),
+          strong_hold_units: Number(statsList[index]?.strong_hold_units || 0),
+          registry_units: Number(statsList[index]?.registry_units || 0),
+          total_blocks: Number(statsList[index]?.total_blocks || 0),
+        })),
         total_units: statsList.reduce((sum, stats) => sum + Number(stats.total_units || 0), 0),
         available_units: statsList.reduce((sum, stats) => sum + Number(stats.available_units || 0), 0),
+        booked_units: statsList.reduce((sum, stats) => sum + Number(stats.booked_units || 0), 0),
         sold_units: statsList.reduce((sum, stats) => sum + Number(stats.sold_units || 0), 0),
         hold_units: statsList.reduce((sum, stats) => sum + Number(stats.hold_units || 0), 0),
+        strong_hold_units: statsList.reduce((sum, stats) => sum + Number(stats.strong_hold_units || 0), 0),
+        registry_units: statsList.reduce((sum, stats) => sum + Number(stats.registry_units || 0), 0),
       };
     } catch (error) {
       console.error('Error in getInventoryOverview:', error);
@@ -188,15 +206,19 @@ export const crmDataService = {
         .from('projects')
         .select('*')
         .eq('organization_id', orgId)
-        .or(`name.ilike.%${projectName}%,project_name.ilike.%${projectName}%`)
+        .or(`name.ilike.%${projectName}%,project_name.ilike.%${projectName}%,address.ilike.%${projectName}%,description.ilike.%${projectName}%`)
         .eq('status', 'active')
         .limit(1)
-        .single();
+        .maybeSingle();
 
       if (error || !project) return null;
 
       const stats = await crmDataService.getProjectInventoryStats(project.id);
-      return { ...project, ...stats };
+      return {
+        ...project,
+        display_name: project.name || project.project_name || 'Unknown',
+        ...stats,
+      };
     } catch (error) {
       console.error('Error in getProjectInfo:', error);
       return null;
@@ -211,8 +233,8 @@ export const crmDataService = {
 
     try {
       const [blocksRes, plotsRes] = await Promise.all([
-        supabase.from('blocks').select('id, name, number_of_plots').eq('project_id', projectId),
-        supabase.from('plots').select('id, status, block_id, plot_number, plot_size, price').eq('project_id', projectId),
+        supabase.from('blocks').select('id, name, number_of_plots, grid_rows, grid_cols').eq('project_id', projectId),
+        supabase.from('plots').select('id, status, block_id, plot_number, plot_size, price, unit_description').eq('project_id', projectId),
       ]);
 
       const blocks = blocksRes.data || [];
@@ -220,18 +242,28 @@ export const crmDataService = {
 
       const total = plots.length;
       const available = plots.filter(p => p.status === 'available').length;
-      const sold = plots.filter(p => p.status === 'sold').length;
-      const hold = plots.filter(p => p.status === 'hold' || p.status === 'strong_hold').length;
+      const booked = plots.filter(p => p.status === 'sold' || p.status === 'booked').length;
+      const sold = booked;
+      const hold = plots.filter(p => p.status === 'hold').length;
+      const strongHold = plots.filter(p => p.status === 'strong_hold').length;
       const registry = plots.filter(p => p.status === 'registry').length;
+      const resell = plots.filter(p => p.status === 'resell').length;
+      const empty = plots.filter(p => p.status === 'empty').length;
 
       const blockSummary = blocks.map(b => {
         const blockPlots = plots.filter(p => p.block_id === b.id);
         return {
+          block_id: b.id,
           block_name: b.name,
+          configured_units: b.number_of_plots,
+          grid_rows: b.grid_rows,
+          grid_cols: b.grid_cols,
           total_units: blockPlots.length,
           available: blockPlots.filter(p => p.status === 'available').length,
-          sold: blockPlots.filter(p => p.status === 'sold').length,
-          hold: blockPlots.filter(p => p.status === 'hold' || p.status === 'strong_hold').length,
+          booked: blockPlots.filter(p => p.status === 'sold' || p.status === 'booked').length,
+          hold: blockPlots.filter(p => p.status === 'hold').length,
+          strong_hold: blockPlots.filter(p => p.status === 'strong_hold').length,
+          registry: blockPlots.filter(p => p.status === 'registry').length,
         };
       });
 
@@ -243,11 +275,25 @@ export const crmDataService = {
         total_blocks: blocks.length,
         total_units: total,
         available_units: available,
+        booked_units: booked,
         sold_units: sold,
         hold_units: hold,
+        strong_hold_units: strongHold,
         registry_units: registry,
+        empty_units: empty,
+        resell_units: resell,
         price_range: minPrice && maxPrice ? { min: minPrice, max: maxPrice } : null,
         blocks: blockSummary,
+        sample_available_units: plots
+          .filter((plot) => plot.status === 'available')
+          .slice(0, 10)
+          .map((plot) => ({
+            plot_number: plot.plot_number,
+            plot_size: plot.plot_size,
+            price: plot.price,
+            description: plot.unit_description,
+            block_name: blocks.find((block) => block.id === plot.block_id)?.name || null,
+          })),
       };
     } catch (error) {
       console.error('Error in getProjectInventoryStats:', error);
@@ -270,7 +316,7 @@ export const crmDataService = {
 
       const { data: projects } = await supabase
         .from('projects')
-        .select('id, name, description, address')
+        .select('id, name, project_name, description, address')
         .eq('organization_id', orgId)
         .eq('status', 'active');
 
@@ -287,19 +333,44 @@ export const crmDataService = {
       if (filters.minBudget) query = query.gte('price', filters.minBudget);
       if (filters.maxBudget) query = query.lte('price', filters.maxBudget);
 
-      const { data: plots } = await query.limit(20);
+      const { data: plots } = await query.limit(50);
       if (!plots || plots.length === 0) return [];
 
-      const projectMap = new Map(projects.map(p => [p.id, p]));
+      const { data: blocks } = await supabase
+        .from('blocks')
+        .select('id, name')
+        .in('project_id', projectIds);
 
-      return plots.map(plot => ({
-        unit_number: plot.plot_number,
-        size: plot.plot_size,
-        price: plot.price,
-        description: plot.unit_description,
-        project_name: projectMap.get(plot.project_id)?.name || 'Unknown',
-        project_address: projectMap.get(plot.project_id)?.address || '',
-      }));
+      const projectMap = new Map(projects.map(p => [p.id, p]));
+      const blockMap = new Map((blocks || []).map(block => [block.id, block.name]));
+
+      const normalizedType = filters.propertyType?.toLowerCase().trim();
+
+      return plots
+        .filter((plot) => {
+          if (!normalizedType) return true;
+          const haystack = [
+            plot.plot_size,
+            plot.unit_description,
+            blockMap.get(plot.block_id),
+            projectMap.get(plot.project_id)?.name,
+            projectMap.get(plot.project_id)?.project_name,
+          ]
+            .filter(Boolean)
+            .join(' ')
+            .toLowerCase();
+          return haystack.includes(normalizedType);
+        })
+        .slice(0, 20)
+        .map(plot => ({
+          unit_number: plot.plot_number,
+          size: plot.plot_size,
+          price: plot.price,
+          description: plot.unit_description,
+          block_name: blockMap.get(plot.block_id) || null,
+          project_name: projectMap.get(plot.project_id)?.name || projectMap.get(plot.project_id)?.project_name || 'Unknown',
+          project_address: projectMap.get(plot.project_id)?.address || '',
+        }));
     } catch (error) {
       console.error('Error in searchAvailableProperties:', error);
       return [];
@@ -316,32 +387,45 @@ export const crmDataService = {
     if (!supabase) return { error: 'Database not configured' };
 
     try {
-      let query = supabase
+      const query = supabase
         .from('plots')
         .select('id, plot_number, plot_size, price, status, unit_description, block_id')
         .eq('project_id', projectId)
         .eq('status', 'available');
 
-      if (unitType) {
-        query = query.ilike('plot_size', `%${unitType}%`);
-      }
-
       const { data: plots } = await query.limit(30);
 
       const { data: project } = await supabase
         .from('projects')
-        .select('name')
+        .select('name, project_name')
         .eq('id', projectId)
         .single();
 
+      const { data: blocks } = await supabase
+        .from('blocks')
+        .select('id, name')
+        .eq('project_id', projectId);
+
+      const blockMap = new Map((blocks || []).map((block) => [block.id, block.name]));
+      const normalizedType = unitType?.toLowerCase().trim();
+      const filteredPlots = (plots || []).filter((plot) => {
+        if (!normalizedType) return true;
+        return [plot.plot_size, plot.unit_description, blockMap.get(plot.block_id)]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+          .includes(normalizedType);
+      });
+
       return {
-        project_name: project?.name || 'Unknown',
-        available_units: (plots || []).length,
-        units: (plots || []).map(p => ({
+        project_name: project?.name || project?.project_name || 'Unknown',
+        available_units: filteredPlots.length,
+        units: filteredPlots.map(p => ({
           unit_number: p.plot_number,
           size: p.plot_size,
           price: p.price,
           description: p.unit_description,
+          block_name: blockMap.get(p.block_id) || null,
         })),
       };
     } catch (error) {
