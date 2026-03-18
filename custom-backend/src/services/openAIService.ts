@@ -82,7 +82,7 @@ const CRM_TOOLS = [
   {
     type: 'function' as const,
     name: 'get_project_information',
-    description: 'Get information about a specific project or property',
+    description: 'Get detailed information about a specific project or property',
     parameters: {
       type: 'object',
       properties: {
@@ -92,6 +92,50 @@ const CRM_TOOLS = [
         },
       },
       required: ['projectName'],
+    },
+  },
+  {
+    type: 'function' as const,
+    name: 'search_available_properties',
+    description: 'Search for available properties matching lead requirements (budget, location, property type)',
+    parameters: {
+      type: 'object',
+      properties: {
+        minBudget: { type: 'number', description: 'Minimum budget in INR' },
+        maxBudget: { type: 'number', description: 'Maximum budget in INR' },
+        location: { type: 'string', description: 'Preferred location or city' },
+        propertyType: { type: 'string', description: 'Type: apartment, villa, commercial, plot' },
+        bedrooms: { type: 'string', description: 'Number of bedrooms (e.g., "2BHK", "3BHK")' },
+      },
+      required: [],
+    },
+  },
+  {
+    type: 'function' as const,
+    name: 'schedule_site_visit',
+    description: 'Schedule a site visit for the lead at a specific project',
+    parameters: {
+      type: 'object',
+      properties: {
+        leadId: { type: 'string', description: 'Lead ID' },
+        projectName: { type: 'string', description: 'Project name for site visit' },
+        preferredDate: { type: 'string', description: 'Preferred date (YYYY-MM-DD)' },
+        preferredTime: { type: 'string', description: 'Preferred time slot (morning/afternoon/evening)' },
+      },
+      required: ['leadId', 'projectName', 'preferredDate'],
+    },
+  },
+  {
+    type: 'function' as const,
+    name: 'check_unit_availability',
+    description: 'Check real-time availability of units in a specific project',
+    parameters: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', description: 'Project ID' },
+        unitType: { type: 'string', description: 'Unit type (e.g., 2BHK, 3BHK)' },
+      },
+      required: ['projectId'],
     },
   },
 ];
