@@ -298,7 +298,16 @@ export const aiCallingService = {
     }
     if (matchedCtx.organizationToken) {
       try {
-        projectsData = await crmDataService.getProjectsData(matchedCtx.organizationToken);
+        const rawProjects = await crmDataService.getProjectsData(matchedCtx.organizationToken);
+        const enriched = await Promise.all(
+          rawProjects.map(async (p) => {
+            try {
+              const stats = await crmDataService.getProjectInventoryStats(p.id as string);
+              return { ...p, ...stats };
+            } catch { return p; }
+          })
+        );
+        projectsData = enriched;
       } catch (err) {
         console.error('[AI Call] Error loading projects data:', err);
       }

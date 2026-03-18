@@ -101,26 +101,16 @@ export const crmDataService = {
    * Get projects data
    */
   getProjectsData: async (organizationToken: string): Promise<Record<string, unknown>[]> => {
-    if (!supabase) {
-      return [];
-    }
+    if (!supabase) return [];
 
     try {
-      // Get organization ID from token (you may need to adjust this based on your schema)
-      const { data: orgData } = await supabase
-        .from('organizations')
-        .select('id')
-        .eq('token', organizationToken)
-        .single();
-
-      if (!orgData) {
-        return [];
-      }
+      const orgId = await resolveOrgId(organizationToken);
+      if (!orgId) return [];
 
       const { data, error } = await supabase
         .from('projects')
-        .select('id, name, project_name, description, location, status')
-        .eq('organization_id', orgData.id)
+        .select('id, name, project_name, description, address, number_of_plots, status')
+        .eq('organization_id', orgId)
         .eq('status', 'active')
         .limit(50);
 
@@ -137,42 +127,190 @@ export const crmDataService = {
   },
 
   /**
-   * Get project information by name
+   * Get project information by name — includes block/unit summary
    */
   getProjectInfo: async (projectName: string, organizationToken: string): Promise<Record<string, unknown> | null> => {
-    if (!supabase) {
-      return null;
-    }
+    if (!supabase) return null;
 
     try {
-      const { data: orgData } = await supabase
-        .from('organizations')
-        .select('id')
-        .eq('token', organizationToken)
-        .single();
+      const orgId = await resolveOrgId(organizationToken);
+      if (!orgId) return null;
 
-      if (!orgData) {
-        return null;
-      }
-
-      const { data, error } = await supabase
+      const { data: project, error } = await supabase
         .from('projects')
         .select('*')
-        .eq('organization_id', orgData.id)
+        .eq('organization_id', orgId)
         .or(`name.ilike.%${projectName}%,project_name.ilike.%${projectName}%`)
         .eq('status', 'active')
         .limit(1)
         .single();
 
-      if (error) {
-        console.error('Error fetching project info:', error);
-        return null;
-      }
+      if (error || !project) return null;
 
-      return data;
+      const stats = await crmDataService.getProjectInventoryStats(project.id);
+      return { ...project, ...stats };
     } catch (error) {
       console.error('Error in getProjectInfo:', error);
       return null;
     }
-  }
+  },
+
+  /**
+   * Get full inventory stats for a project (blocks, total/available/sold units)
+   */
+  getProjectInventoryStats: async (projectId: string): Promise<Record<string, unknown>> => {
+    if (!supabase) return {};
+
+    try {
+      const [blocksRes, plotsRes] = await Promise.all([
+        supabase.from('blocks').select('id, name, number_of_plots').eq('project_id', projectId),
+        supabase.from('plots').select('id, status, block_id, plot_number, plot_size, price').eq('project_id', projectId),
+      ]);
+
+      const blocks = blocksRes.data || [];
+      const plots = plotsRes.data || [];
+
+      const total = plots.length;
+      const available = plots.filter(p => p.status === 'available').length;
+      const sold = plots.filter(p => p.status === 'sold').length;
+      const hold = plots.filter(p => p.status === 'hold' || p.status === 'strong_hold').length;
+      const registry = plots.filter(p => p.status === 'registry').length;
+
+      const blockSummary = blocks.map(b => {
+        const blockPlots = plots.filter(p => p.block_id === b.id);
+        return {
+          block_name: b.name,
+          total_units: blockPlots.length,
+          available: blockPlots.filter(p => p.status === 'available').length,
+          sold: blockPlots.filter(p => p.status === 'sold').length,
+          hold: blockPlots.filter(p => p.status === 'hold' || p.status === 'strong_hold').length,
+        };
+      });
+
+      const prices = plots.filter(p => p.price).map(p => Number(p.price));
+      const minPrice = prices.length > 0 ? Math.min(...prices) : null;
+      const maxPrice = prices.length > 0 ? Math.max(...prices) : null;
+
+      return {
+        total_blocks: blocks.length,
+        total_units: total,
+        available_units: available,
+        sold_units: sold,
+        hold_units: hold,
+        registry_units: registry,
+        price_range: minPrice && maxPrice ? { min: minPrice, max: maxPrice } : null,
+        blocks: blockSummary,
+      };
+    } catch (error) {
+      console.error('Error in getProjectInventoryStats:', error);
+      return {};
+    }
+  },
+
+  /**
+   * Search available units across all projects for an organization
+   */
+  searchAvailableProperties: async (
+    organizationToken: string,
+    filters: { minBudget?: number; maxBudget?: number; propertyType?: string; bedrooms?: string }
+  ): Promise<Record<string, unknown>[]> => {
+    if (!supabase) return [];
+
+    try {
+      const orgId = await resolveOrgId(organizationToken);
+      if (!orgId) return [];
+
+      const { data: projects } = await supabase
+        .from('projects')
+        .select('id, name, description, address')
+        .eq('organization_id', orgId)
+        .eq('status', 'active');
+
+      if (!projects || projects.length === 0) return [];
+
+      const projectIds = projects.map(p => p.id);
+
+      let query = supabase
+        .from('plots')
+        .select('id, plot_number, plot_size, price, status, unit_description, project_id, block_id')
+        .in('project_id', projectIds)
+        .eq('status', 'available');
+
+      if (filters.minBudget) query = query.gte('price', filters.minBudget);
+      if (filters.maxBudget) query = query.lte('price', filters.maxBudget);
+
+      const { data: plots } = await query.limit(20);
+      if (!plots || plots.length === 0) return [];
+
+      const projectMap = new Map(projects.map(p => [p.id, p]));
+
+      return plots.map(plot => ({
+        unit_number: plot.plot_number,
+        size: plot.plot_size,
+        price: plot.price,
+        description: plot.unit_description,
+        project_name: projectMap.get(plot.project_id)?.name || 'Unknown',
+        project_address: projectMap.get(plot.project_id)?.address || '',
+      }));
+    } catch (error) {
+      console.error('Error in searchAvailableProperties:', error);
+      return [];
+    }
+  },
+
+  /**
+   * Check unit availability for a specific project
+   */
+  checkUnitAvailability: async (
+    projectId: string,
+    unitType?: string
+  ): Promise<Record<string, unknown>> => {
+    if (!supabase) return { error: 'Database not configured' };
+
+    try {
+      let query = supabase
+        .from('plots')
+        .select('id, plot_number, plot_size, price, status, unit_description, block_id')
+        .eq('project_id', projectId)
+        .eq('status', 'available');
+
+      if (unitType) {
+        query = query.ilike('plot_size', `%${unitType}%`);
+      }
+
+      const { data: plots } = await query.limit(30);
+
+      const { data: project } = await supabase
+        .from('projects')
+        .select('name')
+        .eq('id', projectId)
+        .single();
+
+      return {
+        project_name: project?.name || 'Unknown',
+        available_units: (plots || []).length,
+        units: (plots || []).map(p => ({
+          unit_number: p.plot_number,
+          size: p.plot_size,
+          price: p.price,
+          description: p.unit_description,
+        })),
+      };
+    } catch (error) {
+      console.error('Error in checkUnitAvailability:', error);
+      return { error: 'Failed to check availability' };
+    }
+  },
 };
+
+async function resolveOrgId(organizationToken: string): Promise<string | null> {
+  if (!supabase) return null;
+  const { data } = await supabase
+    .from('users')
+    .select('id')
+    .or(`organization_token.eq.${organizationToken},callerdesk_token.eq.${organizationToken}`)
+    .eq('role', 'organization')
+    .limit(1)
+    .maybeSingle();
+  return data?.id || null;
+}

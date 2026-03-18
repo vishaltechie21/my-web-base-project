@@ -52,27 +52,20 @@ const CRM_TOOLS = [
   {
     type: 'function' as const,
     name: 'update_lead_description',
-    description: 'Update the lead description with summarized conversation details and requirements',
+    description: 'Save conversation summary and lead requirements to CRM. Call after gathering key info.',
     parameters: {
       type: 'object',
       properties: {
-        leadId: {
-          type: 'string',
-          description: 'The ID of the lead to update',
-        },
-        summary: {
-          type: 'string',
-          description: 'A concise summary of the conversation, including requirements, budget, preferences, and any important details',
-        },
+        leadId: { type: 'string', description: 'The ID of the lead' },
+        summary: { type: 'string', description: 'Concise summary: requirements, budget, preferences, timeline' },
         requirements: {
           type: 'object',
-          description: 'Structured requirements extracted from the conversation',
           properties: {
-            propertyType: { type: 'string', description: 'Type of property interested in' },
-            budget: { type: 'string', description: 'Budget range mentioned' },
-            location: { type: 'string', description: 'Preferred location' },
-            bedrooms: { type: 'string', description: 'Number of bedrooms' },
-            otherRequirements: { type: 'string', description: 'Any other requirements mentioned' },
+            propertyType: { type: 'string' },
+            budget: { type: 'string' },
+            location: { type: 'string' },
+            bedrooms: { type: 'string' },
+            otherRequirements: { type: 'string' },
           },
         },
       },
@@ -82,14 +75,11 @@ const CRM_TOOLS = [
   {
     type: 'function' as const,
     name: 'get_project_information',
-    description: 'Get detailed information about a specific project or property',
+    description: 'Get full project details including total blocks, total units, available/sold/hold counts, price range, and per-block breakdown. Use this to answer any question about a project.',
     parameters: {
       type: 'object',
       properties: {
-        projectName: {
-          type: 'string',
-          description: 'Name of the project to get information about',
-        },
+        projectName: { type: 'string', description: 'Project name (or partial name)' },
       },
       required: ['projectName'],
     },
@@ -97,43 +87,26 @@ const CRM_TOOLS = [
   {
     type: 'function' as const,
     name: 'search_available_properties',
-    description: 'Search for available properties matching lead requirements (budget, location, property type)',
+    description: 'Search available units across all projects. Filters by budget range. Returns matching available units with prices and sizes.',
     parameters: {
       type: 'object',
       properties: {
         minBudget: { type: 'number', description: 'Minimum budget in INR' },
         maxBudget: { type: 'number', description: 'Maximum budget in INR' },
-        location: { type: 'string', description: 'Preferred location or city' },
-        propertyType: { type: 'string', description: 'Type: apartment, villa, commercial, plot' },
-        bedrooms: { type: 'string', description: 'Number of bedrooms (e.g., "2BHK", "3BHK")' },
+        propertyType: { type: 'string', description: 'Unit size filter (e.g. "2BHK", "1200 sq ft")' },
       },
       required: [],
     },
   },
   {
     type: 'function' as const,
-    name: 'schedule_site_visit',
-    description: 'Schedule a site visit for the lead at a specific project',
-    parameters: {
-      type: 'object',
-      properties: {
-        leadId: { type: 'string', description: 'Lead ID' },
-        projectName: { type: 'string', description: 'Project name for site visit' },
-        preferredDate: { type: 'string', description: 'Preferred date (YYYY-MM-DD)' },
-        preferredTime: { type: 'string', description: 'Preferred time slot (morning/afternoon/evening)' },
-      },
-      required: ['leadId', 'projectName', 'preferredDate'],
-    },
-  },
-  {
-    type: 'function' as const,
     name: 'check_unit_availability',
-    description: 'Check real-time availability of units in a specific project',
+    description: 'Check real-time unit availability in a specific project. Returns list of available units with numbers, sizes, and prices.',
     parameters: {
       type: 'object',
       properties: {
         projectId: { type: 'string', description: 'Project ID' },
-        unitType: { type: 'string', description: 'Unit type (e.g., 2BHK, 3BHK)' },
+        unitType: { type: 'string', description: 'Optional size/type filter' },
       },
       required: ['projectId'],
     },
@@ -193,13 +166,24 @@ export const openAIRealtimeService = {
       let systemInstructions = AI_PROMPTS.system;
       if (context.leadData && typeof context.leadData === 'object') {
         const lead = context.leadData as Record<string, unknown>;
-        systemInstructions += `\n\nLead Information:\n- Name: ${lead.full_name || lead.name || 'Not provided'}\n- Phone: ${lead.phone || 'Not provided'}\n- Email: ${lead.email || 'Not provided'}\n- Current Status: ${lead.status || 'Not provided'}\n- Previous Description: ${lead.description || 'None'}`;
+        systemInstructions += `\n\nLead Information:\n- Name: ${lead.full_name || lead.name || 'Not provided'}\n- Phone: ${lead.phone || 'Not provided'}\n- Email: ${lead.email || 'Not provided'}\n- Current Status: ${lead.status || 'Not provided'}\n- Previous Notes: ${lead.description || 'None'}`;
       }
       if (context.projectsData && context.projectsData.length > 0) {
-        systemInstructions += `\n\nAvailable Projects:\n${context.projectsData.map((p: unknown) => {
+        systemInstructions += `\n\nOUR PROJECTS (ONLY discuss these - never mention properties we don't have):\n${context.projectsData.map((p: unknown) => {
           const project = p as Record<string, unknown>;
-          return `- ${project.name || project.project_name || 'Unknown'}: ${project.description || 'No description'}`;
+          const parts = [`- ${project.name || project.project_name || 'Unknown'} (ID: ${project.id})`];
+          if (project.address) parts.push(`  Location: ${project.address}`);
+          if (project.description) parts.push(`  ${project.description}`);
+          if (project.total_units) parts.push(`  Total: ${project.total_units} units, Available: ${project.available_units}, Sold: ${project.sold_units}`);
+          if (project.total_blocks) parts.push(`  Blocks: ${project.total_blocks}`);
+          if (project.price_range) {
+            const pr = project.price_range as Record<string, number>;
+            parts.push(`  Price: ₹${pr.min?.toLocaleString('en-IN')} - ₹${pr.max?.toLocaleString('en-IN')}`);
+          }
+          return parts.join('\n');
         }).join('\n')}`;
+      } else {
+        systemInstructions += `\n\nNOTE: No project data loaded. Use get_project_information tool to fetch details when the lead asks about any project.`;
       }
 
       const sessionConfig = {
@@ -213,9 +197,9 @@ export const openAIRealtimeService = {
           input_audio_transcription: { model: 'whisper-1' },
           turn_detection: {
             type: 'server_vad',
-            threshold: 0.5,
-            prefix_padding_ms: 300,
-            silence_duration_ms: 500,
+            threshold: 0.6,
+            prefix_padding_ms: 400,
+            silence_duration_ms: 1200,
           },
           tools: CRM_TOOLS,
           tool_choice: 'auto',
@@ -448,31 +432,64 @@ async function handleFunctionCall(
 
   let resultContent: string;
 
-  if (fnName === 'update_lead_description' && context.leadId) {
-    try {
-      await crmDataService.updateLeadDescription(
-        context.leadId,
-        args.summary as string,
-        args.requirements as Record<string, unknown> | undefined
-      );
-      resultContent = JSON.stringify({ success: true, message: 'Lead description updated successfully' });
-    } catch (error) {
-      console.error('[OpenAI] Error updating lead description:', error);
-      resultContent = JSON.stringify({ success: false, message: 'Failed to update lead description' });
+  try {
+    switch (fnName) {
+      case 'update_lead_description': {
+        if (!context.leadId) {
+          resultContent = JSON.stringify({ success: false, message: 'No lead ID available' });
+          break;
+        }
+        await crmDataService.updateLeadDescription(
+          context.leadId,
+          args.summary as string,
+          args.requirements as Record<string, unknown> | undefined
+        );
+        resultContent = JSON.stringify({ success: true, message: 'Lead description updated' });
+        break;
+      }
+
+      case 'get_project_information': {
+        const projectInfo = await crmDataService.getProjectInfo(
+          args.projectName as string,
+          context.organizationToken
+        );
+        resultContent = projectInfo
+          ? JSON.stringify(projectInfo)
+          : JSON.stringify({ error: 'Project not found. Tell the lead you will check and call back.' });
+        break;
+      }
+
+      case 'search_available_properties': {
+        const propertyFilters = {
+          ...(args.minBudget !== undefined ? { minBudget: args.minBudget as number } : {}),
+          ...(args.maxBudget !== undefined ? { maxBudget: args.maxBudget as number } : {}),
+          ...(args.propertyType !== undefined ? { propertyType: args.propertyType as string } : {}),
+        };
+        const results = await crmDataService.searchAvailableProperties(
+          context.organizationToken,
+          propertyFilters
+        );
+        resultContent = results.length > 0
+          ? JSON.stringify({ count: results.length, units: results })
+          : JSON.stringify({ count: 0, message: 'No matching units found in our current inventory.' });
+        break;
+      }
+
+      case 'check_unit_availability': {
+        const availability = await crmDataService.checkUnitAvailability(
+          args.projectId as string,
+          args.unitType as string | undefined
+        );
+        resultContent = JSON.stringify(availability);
+        break;
+      }
+
+      default:
+        resultContent = JSON.stringify({ error: `Unknown function: ${fnName}` });
     }
-  } else if (fnName === 'get_project_information') {
-    try {
-      const projectInfo = await crmDataService.getProjectInfo(
-        args.projectName as string,
-        context.organizationToken
-      );
-      resultContent = JSON.stringify(projectInfo || { error: 'Project not found' });
-    } catch (error) {
-      console.error('[OpenAI] Error getting project information:', error);
-      resultContent = JSON.stringify({ error: 'Failed to get project information' });
-    }
-  } else {
-    resultContent = JSON.stringify({ error: `Unknown function: ${fnName}` });
+  } catch (error) {
+    console.error(`[OpenAI] Error in ${fnName}:`, error);
+    resultContent = JSON.stringify({ error: `Failed to execute ${fnName}` });
   }
 
   if (session.ws.readyState === WebSocket.OPEN) {
