@@ -32,6 +32,7 @@ interface RealtimeSession {
   organizationToken: string;
   transcript: Array<{ role: 'user' | 'assistant'; text: string }>;
   ready: boolean;
+  pendingHangup: boolean;
 }
 
 interface SessionContext {
@@ -40,6 +41,7 @@ interface SessionContext {
   projectsData: unknown[] | undefined;
   organizationToken: string;
   agentName?: string;
+  onEndCallRequested?: (reason: string) => void;
 }
 
 type AudioDeltaCallback = (base64Audio: string) => void;
@@ -93,6 +95,18 @@ const CRM_TOOLS = [
         projectName: { type: 'string', description: 'Project name (or partial name)' },
       },
       required: ['projectName'],
+    },
+  },
+  {
+    type: 'function' as const,
+    name: 'end_call',
+    description: 'End the phone call after a short closing line once the conversation is complete or the lead asks to disconnect.',
+    parameters: {
+      type: 'object',
+      properties: {
+        reason: { type: 'string', description: 'Short reason for ending the call' },
+      },
+      required: [],
     },
   },
   {
@@ -167,6 +181,7 @@ export const openAIRealtimeService = {
       organizationToken: context.organizationToken,
       transcript: [],
       ready: false,
+      pendingHangup: false,
     };
 
     activeSessions.set(callId, session);
@@ -184,6 +199,10 @@ export const openAIRealtimeService = {
       }
       if (context.projectsData && context.projectsData.length > 0) {
         systemInstructions += `\n\nInventory Snapshot:\n- Total active projects: ${context.projectsData.length}`;
+        systemInstructions += `\n- Project names: ${context.projectsData.map((p: unknown) => {
+          const project = p as Record<string, unknown>;
+          return String(project.name || project.project_name || 'Unknown');
+        }).join(', ')}`;
         systemInstructions += `\n\nOUR PROJECTS (ONLY discuss these - never mention properties we don't have):\n${context.projectsData.map((p: unknown) => {
           const project = p as Record<string, unknown>;
           const parts = [`- ${project.name || project.project_name || 'Unknown'} (ID: ${project.id})`];
@@ -200,6 +219,7 @@ export const openAIRealtimeService = {
       } else {
         systemInstructions += `\n\nNOTE: No project data loaded. Use get_project_information tool to fetch details when the lead asks about any project.`;
       }
+      systemInstructions += `\n\nIMPORTANT BEHAVIOR:\n- Never say "system me data load ho raha hai", "shayad data load ho raha hai", or similar guesses\n- If the lead asks which projects we have or how many projects we have, answer from the inventory snapshot above or call get_inventory_overview immediately\n- Your very first spoken response must include your name, MaxPine Group, and the reason for the call\n- When the conversation is complete, or if the lead says to cut/end the call, give one short polite closing line and then use the end_call tool`;
 
       const sessionConfig = {
         type: 'session.update',
@@ -399,6 +419,21 @@ async function handleRealtimeEvent(
       if (userText) {
         session.transcript.push({ role: 'user', text: userText });
         console.log(`[OpenAI] User said: "${userText.substring(0, 80)}..."`);
+        if (shouldTriggerHangupFromUserText(userText) && session.ws.readyState === WebSocket.OPEN) {
+          session.pendingHangup = true;
+          session.ws.send(JSON.stringify({
+            type: 'conversation.item.create',
+            item: {
+              type: 'message',
+              role: 'user',
+              content: [{
+                type: 'input_text',
+                text: 'The lead asked to end the call. Reply with one short polite closing sentence in Hindi or Hinglish, then end the call.',
+              }],
+            },
+          }));
+          session.ws.send(JSON.stringify({ type: 'response.create' }));
+        }
       }
       break;
     }
@@ -424,6 +459,11 @@ async function handleRealtimeEvent(
     case 'response.content_part.added':
     case 'response.content_part.done':
     case 'response.audio.done':
+      if (session.pendingHangup) {
+        session.pendingHangup = false;
+        context.onEndCallRequested?.('Lead requested to end the call');
+      }
+      break;
     case 'conversation.item.created':
       break;
 
@@ -490,6 +530,16 @@ async function handleFunctionCall(
         break;
       }
 
+      case 'end_call': {
+        session.pendingHangup = true;
+        resultContent = JSON.stringify({
+          success: true,
+          message: 'Call will be ended after the closing line is delivered.',
+          reason: args.reason || 'conversation_completed',
+        });
+        break;
+      }
+
       case 'search_available_properties': {
         const propertyFilters = {
           ...(args.minBudget !== undefined ? { minBudget: args.minBudget as number } : {}),
@@ -542,3 +592,22 @@ export const openAIService = {
   finalizeConversation: openAIRealtimeService.finalizeConversation.bind(openAIRealtimeService),
   clearConversationContext: openAIRealtimeService.clearSession.bind(openAIRealtimeService),
 };
+
+function shouldTriggerHangupFromUserText(text: string): boolean {
+  const normalized = text.toLowerCase();
+  return [
+    'cut the call',
+    'call cut',
+    'call kaat',
+    'call kat',
+    'band karo',
+    'phone rakho',
+    'phone rakhiye',
+    'disconnect',
+    'hang up',
+    'bye',
+    'goodbye',
+    'abhi bas',
+    'baad mein baat karte hain',
+  ].some((phrase) => normalized.includes(phrase));
+}

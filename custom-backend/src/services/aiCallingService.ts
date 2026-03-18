@@ -44,6 +44,7 @@ const recentlyEndedCalls = new Map<string, { endTime: Date; status: 'completed' 
 
 /** Map SIP Call-ID back to our internal call reference */
 const sipCallIdToRef = new Map<string, string>();
+const hangupInProgress = new Set<string>();
 
 // ---------------------------------------------------------------------------
 // Params
@@ -333,6 +334,9 @@ export const aiCallingService = {
         projectsData,
         organizationToken: matchedCtx.organizationToken,
         agentName: matchedCtx.agentName,
+        onEndCallRequested: (reason: string) => {
+          aiCallingService.endCall(sipCallId, reason);
+        },
       },
       (base64Audio: string) => {
         try {
@@ -347,8 +351,8 @@ export const aiCallingService = {
         const leadRecord = leadData && typeof leadData === 'object' ? leadData as Record<string, unknown> : {};
         const resolvedLeadName = String(leadRecord.full_name || leadRecord.name || leadRecord.first_name || '').trim();
         const introPrompt = resolvedLeadName
-          ? `Start the call with a short, natural introduction in Hindi or Hinglish. First introduce yourself as ${matchedCtx.agentName} from MaxPine Group using feminine phrasing. Then politely ask if you are speaking with ${resolvedLeadName} ji. After that, pause and wait for the lead's response.`
-          : `Start the call with a short, natural introduction in Hindi or Hinglish. First introduce yourself as ${matchedCtx.agentName} from MaxPine Group using feminine phrasing. Then politely confirm you are speaking with the lead. After that, pause and wait for the lead's response.`;
+          ? `Start the call with a short, natural introduction in Hindi or Hinglish. In the first response, clearly say that you are ${matchedCtx.agentName} from MaxPine Group, that you are calling regarding the lead's property enquiry or requirement, and then politely ask if you are speaking with ${resolvedLeadName} ji. Use feminine phrasing. After that, pause and wait for the lead's response.`
+          : `Start the call with a short, natural introduction in Hindi or Hinglish. In the first response, clearly say that you are ${matchedCtx.agentName} from MaxPine Group and that you are calling regarding the lead's property enquiry or requirement. Then politely confirm you are speaking with the lead. Use feminine phrasing. After that, pause and wait for the lead's response.`;
         openaiSession.sendText(
           introPrompt
         );
@@ -373,6 +377,7 @@ export const aiCallingService = {
   handleSipCallEnd: async (sipCallId: string): Promise<void> => {
     const ref = sipCallIdToRef.get(sipCallId);
     const ctx = ref ? callContexts.get(ref) : undefined;
+    hangupInProgress.delete(sipCallId);
 
     if (ctx?.openaiSession) {
       ctx.openaiSession.close();
@@ -423,5 +428,23 @@ export const aiCallingService = {
       sipCallId: context.sipCallId || null,
       startTime: context.startTime.toISOString(),
     };
+  },
+
+  endCall: (sipCallId: string, reason: string): void => {
+    if (hangupInProgress.has(sipCallId)) {
+      return;
+    }
+
+    hangupInProgress.add(sipCallId);
+    console.log(`[AI Call] Ending call ${sipCallId.substring(0, 16)}... Reason: ${reason}`);
+
+    setTimeout(() => {
+      try {
+        sipService.hangup(sipCallId);
+      } catch (error) {
+        console.error('[AI Call] Error while hanging up SIP call:', error);
+        hangupInProgress.delete(sipCallId);
+      }
+    }, 1200);
   },
 };
