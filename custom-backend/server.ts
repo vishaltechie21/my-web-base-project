@@ -297,7 +297,7 @@ app.use('/api/website-management', websiteManagementRoutes);
 app.use('/api/tools', toolsRoutes);
 app.use('/api/whatsapp', whatsappRoutes);
 app.use('/api/fcm', fcmPushRoutes);
-app.use('/api/facebook-leadads', facebookLeadAdsRoutes);
+app.use('/api/facebook-leads', facebookLeadAdsRoutes);
 app.use('/api/meta-forms', metaFormsRoutes);
 app.use('/api/integrations/meta', metaOAuthRoutes); // Meta OAuth callback route
 app.use('/webhook/notification', notificationWebhookRoutes);
@@ -323,6 +323,11 @@ app.use('/', tataTeleRoutes);
 app.use('/', callerdeskRoutes);
 app.use('/', payrollRoutes);
 app.use('/', biometricRoutes);
+
+// WhatsApp Integration Webhook (Tokenized)
+// This matches the format: /api/integrations/whatsapp/webhook/:token
+app.get('/api/integrations/whatsapp/webhook/:token', WhatsAppWebhook.verifyWebhook);
+app.post('/api/integrations/whatsapp/webhook/:token', WhatsAppWebhook.handleWebhook);
 
 // Meta Configuration Routes
 app.post('/api/meta/set-organization', async (req, res) => {
@@ -739,8 +744,6 @@ facebookLeads.setSocketIO(io as unknown as Record<string, unknown>);
       const config = configs[0];
       if (config) {
         await facebookLeads.setOrganization(config.organization_id);
-        const status = facebookLeads.getStatus();
-        console.log(`Meta configuration loaded: ${(status.forms as unknown[]).length} active forms for org ${config.organization_id}`);
       }
     } else {
       console.log('ℹ️  No Meta webhook configurations found in database');
@@ -916,5 +919,3 @@ process.on('unhandledRejection', (reason) => {
   console.error('Unhandled Rejection:', reason);
 
 });
-
-

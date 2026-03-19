@@ -21,7 +21,9 @@ export class MetaConfigService {
       .from('meta_webhook_config')
       .select('*')
       .eq('organization_id', organizationId)
-      .single();
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
     if (error && error.code !== 'PGRST116') { // PGRST116 means no rows found
       console.error('Error fetching Meta webhook config:', error);
