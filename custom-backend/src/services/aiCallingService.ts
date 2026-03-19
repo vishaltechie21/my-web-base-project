@@ -54,7 +54,7 @@ type AiCallingProvider = 'callerdesk' | 'vobiz';
 type VobizChatRole = 'system' | 'user' | 'assistant';
 type VobizChatMessage = { role: VobizChatRole; content: string };
 
-const openai = new OpenAI({ apiKey: process.env.OPENAI_API_KEY });
+const openai = new OpenAI({ apiKey: process.env.OPEN_AI_API_KEY });
 const vobizChats = new Map<string, VobizChatMessage[]>();
 
 function getPreferredProvider(): AiCallingProvider {

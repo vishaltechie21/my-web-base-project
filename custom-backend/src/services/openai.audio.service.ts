@@ -3,7 +3,7 @@ import fs from "fs";
 import path from "path";
 
 const openai = new OpenAI({
-  apiKey: process.env.OPENAI_API_KEY,
+  apiKey: process.env.OPEN_AI_API_KEY,
 });
 
 export const openaiAudioService = {
