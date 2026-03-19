@@ -34,12 +34,13 @@ interface CreateAgentRequest {
   name: string;
   email: string;
   password?: string;
-  phone: string;
+  phone?: string;
   managerId: string;
   organizationId: string;
   profileImage?: string;
   callerdesk_member_id?: string;
   can_call?: boolean;
+  agent_type?: 'human' | 'ai';
 }
 
 const MAX_PROFILE_IMAGE_BYTES = 250 * 1024;
@@ -602,14 +603,25 @@ export class UserController {
         organizationId,
         profileImage,
         callerdesk_member_id,
-        can_call
+        can_call,
+        agent_type
       }: CreateAgentRequest = req.body;
 
+      const normalizedAgentType = agent_type === 'ai' ? 'ai' : 'human';
+
       // Validate required fields
-      if (!name || !email || !phone || !managerId || !organizationId) {
+      if (!name || !email || !managerId || !organizationId) {
         res.status(400).json({
           success: false,
-          error: 'Name, email, phone, managerId, and organizationId are required'
+          error: 'Name, email, managerId, and organizationId are required'
+        });
+        return;
+      }
+
+      if (normalizedAgentType === 'human' && !phone) {
+        res.status(400).json({
+          success: false,
+          error: 'Phone is required for human agents'
         });
         return;
       }
@@ -739,6 +751,7 @@ export class UserController {
           phone,
           password_hash: passwordHash,
           role: 'agent',
+          agent_type: normalizedAgentType,
           parent_id: managerId,
           reporting_manager_id: managerId,
           organization_id: organizationId,

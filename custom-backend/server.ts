@@ -8,6 +8,13 @@ console.log("Callerdesk Integration Key:", process.env.CALLERDESK_INTEGRATION_KE
 console.log("Callerdesk Login ID:", process.env.CALLERDESK_LOGIN_ID ? "Loaded ✅" : "Missing ❌");
 console.log("Google Ads Developer Token:", (process.env.GOOGLE_ADS_DEVELOPER_TOKEN || process.env.VITE_GOOGLE_ADS_DEVELOPER_TOKEN) ? "Loaded ✅" : "Missing ❌");
 console.log("Env mode:", process.env.NODE_ENV || "development");
+// AI Calling (CallerDesk SIP + OpenAI) – set in .env on server (dev or prod)
+console.log("🔍 AI Calling env (server must have these):");
+console.log("  CALLERDESK_AI_API_KEY:", process.env.CALLERDESK_AI_API_KEY ? "Set ✅" : "Missing ❌");
+console.log("  CALLERDESK_AI_DESKPHONE:", process.env.CALLERDESK_AI_DESKPHONE ? "Set ✅" : "Missing ❌");
+console.log("  CALLERDESK_AI_AGENT_NUMBER:", process.env.CALLERDESK_AI_AGENT_NUMBER ? "Set ✅" : "Missing ❌");
+console.log("  SIP_USERNAME:", process.env.SIP_USERNAME ? "Set ✅" : "Missing ❌");
+console.log("  SIP_SERVER_HOST:", process.env.SIP_SERVER_HOST ? "Set ✅" : "Missing ❌");
 
 import express from 'express';
 import cors from 'cors';
@@ -34,6 +41,8 @@ import emailRoutes from './src/routes/email.js';
 import tataTeleRoutes from './src/routes/tataTele.js';
 import aiCallingRoutes from './src/routes/aiCalling.js';
 import callerdeskRoutes from './src/routes/callerdesk.js';
+import { sipService } from './src/services/sipService.js';
+import { aiCallingService } from './src/services/aiCallingService.js';
 import { CallerDeskService } from './src/services/callerdeskService.js';
 import { supabase } from './src/config/database.js';
 import { FacebookLeadsService } from './src/services/facebookLeadsService.js';
@@ -49,6 +58,7 @@ import onboardingRoutes from './src/routes/onboarding.js';
 import offboardingRoutes from './src/routes/offboarding.js';
 import { QuotationExpiryService } from './src/services/quotationExpiryService.js';
 import { TataTeleService } from './src/services/tataTeleService.js';
+import { aiLeadAssignmentWatcher } from './src/services/aiLeadAssignmentWatcher.js';
 import housingRoutes from './src/routes/housing.js';
 import otpRoutes from './src/routes/otp.js';
 import feedbackRoutes from './src/routes/feedback.js';
@@ -317,8 +327,7 @@ app.use('/api/properties', propertiesRoutes);
 
 // Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts
 app.use('/api/ai-calling', aiCallingRoutes);
-const aiCallingBaseUrl = process.env.BASE_URL || process.env.AI_CALLING_BASE_URL || process.env.VITE_APP_URL || '(not set)';
-console.log('📞 AI calling: webhooks use', aiCallingBaseUrl, '- Twilio must reach this same server; for local dev use a tunnel (e.g. ngrok) and set AI_CALLING_BASE_URL to it.');
+console.log('[AI Calling] Routes registered at /api/ai-calling (CallerDesk SIP + OpenAI Realtime)');
 app.use('/', tataTeleRoutes);
 app.use('/', callerdeskRoutes);
 app.use('/', payrollRoutes);
@@ -678,7 +687,7 @@ server.listen(SERVER_CONFIG.PORT, () => {
   const PRODUCTION_URL = process.env.PRODUCTION_URL || 'https://crm.maxpinetechnology.com';
   const INTEGRATION_KEY = process.env.CALLERDESK_INTEGRATION_KEY || '249785e1feb2e24ce12d58d46cb63a608dda';
 
-  console.log(`🚀 RushClick CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
+  console.log(`🚀 Maxpine CRM Backend Server Started on port ${SERVER_CONFIG.PORT}`);
   console.log(`� Server Version: ${new Date().toISOString()} (CallerDesk Content-Type Fix Applied)`);
   console.log(`�📊 Health Check: http://localhost:${SERVER_CONFIG.PORT}/api/google-ads/health`);
   console.log(`🔌 Socket.IO: http://localhost:${SERVER_CONFIG.PORT}`);
@@ -697,8 +706,32 @@ server.listen(SERVER_CONFIG.PORT, () => {
   TataTeleService.setSocketIO(io);
   CallerDeskService.setSocketIO(io);
 
+  // Initialize SIP service for AI calling
+  if (sipService.isConfigured()) {
+    sipService.register().then(() => {
+      console.log('[SIP] SIP service registered for AI calling via CallerDesk Asterisk');
+      sipService.onIncomingCall((session) => {
+        aiCallingService.handleSipCall(session).catch((err) => {
+          console.error('[SIP] Error handling incoming SIP call:', err);
+        });
+      });
+      sipService.onCallEnd((callId) => {
+        aiCallingService.handleSipCallEnd(callId).catch((err) => {
+          console.error('[SIP] Error handling SIP call end:', err);
+        });
+      });
+    }).catch((err) => {
+      console.error('[SIP] Failed to register SIP service:', err);
+    });
+  } else {
+    console.warn('[SIP] SIP not configured. Set SIP_SERVER_HOST, SIP_USERNAME, SIP_PASSWORD to enable AI calling.');
+  }
+
   // Initialize WhatsAppWebhook with Socket.IO
   WhatsAppWebhook.setSocketIO(io);
+
+  // Auto-start AI calls when a lead gets assigned to an AI agent
+  aiLeadAssignmentWatcher.start();
 
 
 
@@ -881,19 +914,21 @@ io.on('connection_error', (err: Error) => {
 
 // Graceful shutdown handling
 process.on('SIGTERM', () => {
-  console.log('🛑 SIGTERM received, shutting down gracefully...');
+  console.log('SIGTERM received, shutting down gracefully...');
+  sipService.unregister();
   KeepAliveService.stop();
   server.close(() => {
-    console.log('✅ Server closed');
+    console.log('Server closed');
     process.exit(0);
   });
 });
 
 process.on('SIGINT', () => {
-  console.log('🛑 SIGINT received, shutting down gracefully...');
+  console.log('SIGINT received, shutting down gracefully...');
+  sipService.unregister();
   KeepAliveService.stop();
   server.close(() => {
-    console.log('✅ Server closed');
+    console.log('Server closed');
     process.exit(0);
   });
 });
@@ -916,5 +951,4 @@ process.on('unhandledRejection', (reason) => {
   console.error('Unhandled Rejection:', reason);
 
 });
-
 
