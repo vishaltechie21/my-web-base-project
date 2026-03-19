@@ -2,6 +2,8 @@ import twilio from 'twilio';
 import { openAIService } from './openAIService.js';
 import { crmDataService } from './crmDataService.js';
 import { AI_PROMPTS } from '../config/ai/prompts.js';
+import axios from 'axios';
+import { openaiAudioService } from './openai.audio.service.js';
 
 const VoiceResponse = twilio.twiml.VoiceResponse;
 
@@ -14,7 +16,7 @@ if (!accountSid || !authToken || !twilioPhoneNumber) {
   console.warn('⚠️ Twilio credentials not found. AI calling will not work.');
 }
 
-const client = accountSid && authToken ? twilio(accountSid, authToken) : null;
+// const client = accountSid && authToken ? twilio(accountSid, authToken) : null;
 
 // In-memory call context. Twilio webhooks MUST hit this same server (see BASE_URL / AI_CALLING_BASE_URL).
 const callContexts = new Map<string, {
@@ -38,192 +40,226 @@ export const aiCallingService = {
   /**
    * Initiate an AI-powered outbound call
    */
-  initiateCall: async (params: InitiateCallParams): Promise<{
-    success: boolean;
-    callSid: string;
-    message: string;
-    error?: string;
-  }> => {
-    if (!client) {
-      return {
-        success: false,
-        callSid: '',
-        message: 'Twilio not configured'
-      };
+
+initiateCall: async (params: InitiateCallParams): Promise<{
+  success: boolean;
+  callSid: string;
+  message: string;
+  error?: string;
+}> => {
+  try {
+    let targetNumber = params.phoneNumber;
+
+    // Format number
+    if (!targetNumber.startsWith("+")) {
+      targetNumber = `+91${targetNumber}`;
     }
 
-    try {
-      // Format phone number
-      let targetNumber = params.phoneNumber;
-      if (!targetNumber.startsWith('+')) {
-        targetNumber = `+91${targetNumber}`; // Assuming Indian number
-      }
+    const baseUrl = process.env.AI_CALLING_BASE_URL
 
-      // Get base URL for webhooks - Twilio will POST outbound/gather/status to this host
-      let baseUrl = process.env.BASE_URL || process.env.AI_CALLING_BASE_URL || process.env.VITE_APP_URL;
-      if (!baseUrl) {
-        throw new Error('BASE_URL, AI_CALLING_BASE_URL, or VITE_APP_URL must be set in environment variables');
-      }
+    if (!baseUrl) {
+      throw new Error("BASE_URL is required");
+    }
 
-      baseUrl = baseUrl.replace(/\/$/, '');
+    const cleanBaseUrl = baseUrl.replace(/\/$/, "");
 
-      if (!twilioPhoneNumber) {
-        throw new Error('Twilio phone number not configured');
-      }
-
-      // Create call
-      const call = await client.calls.create({
+    // Vobiz API call
+    const response = await axios.post(
+      process.env.VOBIZ_CALL_URL as string,
+      {
+        from: process.env.VOBIZ_CALLER_ID,
         to: targetNumber,
-        from: twilioPhoneNumber,
-        url: `${baseUrl}/api/ai-calling/webhook/outbound`,
-        method: 'POST',
-        statusCallback: `${baseUrl}/api/ai-calling/webhook/status`,
-        statusCallbackMethod: 'POST',
-      });
+        answer_url: `${cleanBaseUrl}/api/ai-calling/webhook/outbound`,
+        hangup_url: `${cleanBaseUrl}/api/ai-calling/webhook/status`,
+        method: "POST",
+      },
+      {
+        headers: {
+          "X-Auth-ID": process.env.VOBIZ_AUTH_ID!,
+          "X-Auth-Token": process.env.VOBIZ_AUTH_TOKEN!,
+          "Content-Type": "application/json",
+        },
+      }
+    );
 
-      callContexts.set(call.sid, {
-        ...(params.leadId ? { leadId: params.leadId } : {}),
-        agentId: params.agentId,
-        organizationToken: params.organizationToken,
-        ...(params.leadData != null ? { leadData: params.leadData } : {}),
-        startTime: new Date()
-      });
-      console.log('📞 [AI Call] Initiate: context stored for CallSid=', call.sid.substring(0, 12) + '...', '| webhooks will be sent to', baseUrl);
+    const callSid =
+      response.data?.uuid ||
+      response.data?.request_uuid ||
+      "unknown";
+      
 
-      return {
-        success: true,
-        callSid: call.sid,
-        message: 'AI call initiated successfully'
-      };
-    } catch (error: unknown) {
-      console.error('Error initiating AI call:', error);
-      const errorMessage = error instanceof Error ? error.message : 'Failed to initiate call';
-      return {
-        success: false,
-        callSid: '',
-        message: errorMessage
-      };
-    }
-  },
+    // Store context
+    callContexts.set(callSid, {
+      ...(params.leadId ? { leadId: params.leadId } : {}),
+      agentId: params.agentId,
+      organizationToken: params.organizationToken,
+      ...(params.leadData != null ? { leadData: params.leadData } : {}),
+      startTime: new Date(),
+    });
+
+    console.log("📞 Call Initiated:", callSid);
+
+    return {
+      success: true,
+      callSid,
+      message: "Call initiated via Vobiz successfully",
+    };
+
+  } catch (error) {
+    console.error("❌ Vobiz Call Error:", error);
+
+    return {
+      success: false,
+      callSid: "",
+      message: "Failed to initiate call via Vobiz",
+      error: error instanceof Error ? error.message : "Something went wrong",
+    };
+  }
+},
 
   /**
    * Handle when outbound call is answered
    */
+
   handleOutboundCall: async (body: { CallSid?: string; [key: string]: unknown }): Promise<string> => {
-    const twiml = new VoiceResponse();
-    const callSid = (body.CallSid as string) || '';
+  const callSid = body.CallSid || "";
 
-    const context = callSid ? callContexts.get(callSid) : undefined;
-    console.log('📞 [AI Call] Outbound answered: CallSid=', callSid.substring(0, 12) + '...', '| hasContext=', !!context, '| contextMapSize=', callContexts.size);
+  console.log("handle", callSid);
 
-    if (context) {
-      if (context.leadId) {
-        try {
-          const crmData = await crmDataService.getLeadData(context.leadId);
-          context.leadData = typeof context.leadData === 'object' && context.leadData !== null
-            ? { ...context.leadData as object, ...crmData as object }
-            : crmData;
-        } catch (error) {
-          console.error('Error loading CRM data:', error);
-        }
-      }
+  const baseUrl =
+      process.env.BASE_URL ||
+      process.env.AI_CALLING_BASE_URL ||
+      process.env.VITE_APP_URL;
+
+    if (!baseUrl) {
+      throw new Error("BASE_URL is required");
     }
 
-    twiml.say({ voice: 'alice', language: 'en-IN' }, AI_PROMPTS.greeting);
+  const cleanBaseUrl = baseUrl.replace(/\/$/, "");
 
-    const gather = twiml.gather({
-      input: ['speech'],
-      action: '/api/ai-calling/webhook/gather',
-      method: 'POST',
-      speechTimeout: 'auto',
-      language: 'hi-IN',
-      hints: 'hello, namaste, property, apartment, villa, budget, location, requirement'
-    });
+  const context = callSid ? callContexts.get(callSid) : undefined;
 
-    gather.say({ voice: 'alice', language: 'en-IN' }, 'Please tell me about your property requirements.');
+  console.log("📞 Vobiz Call Answered:", callSid);
 
-    twiml.redirect('/api/ai-calling/webhook/gather');
+  let greeting = AI_PROMPTS.greeting;
 
-    return twiml.toString();
-  },
+  // CRM attach
+  if (context?.leadId) {
+    try {
+      const crmData = await crmDataService.getLeadData(context.leadId);
+      context.leadData = crmData;
+
+      if (crmData?.name) {
+        greeting = `Hello ${crmData.name}, this is Shalini from MaxPine Group. How can I help you today?`;
+      }
+    } catch (err) {
+      console.error("CRM Error:", err);
+    }
+  }
+
+  // 🔥 TEXT → AUDIO
+  const audioUrl = await openaiAudioService.generateAudio(greeting, callSid);
+
+  return `
+<Response>
+  <Play>${audioUrl}</Play>
+  <GetInput type="speech" action="${cleanBaseUrl}/api/ai-calling/webhook" />
+</Response>
+`;
+},
 
   /**
    * Handle speech gathering and AI response
    */
-  handleGather: async (body: { SpeechResult?: string; UnstableSpeechResult?: string; CallSid?: string; [key: string]: unknown }): Promise<string> => {
-    const twiml = new VoiceResponse();
-    // Twilio sends SpeechResult when final; sometimes UnstableSpeechResult has interim/result
-    let speechResult = String(body.SpeechResult ?? '').trim();
-    if (!speechResult && body.UnstableSpeechResult != null) {
-      speechResult = String(body.UnstableSpeechResult).trim();
-    }
-    const callSid = String(body.CallSid ?? '');
+  handleGather: async (
+  body: Record<string, unknown>
+): Promise<string> => {
 
-    const context = callSid ? callContexts.get(callSid) : undefined;
+  const callSid = String(body.CallSid ?? "");
 
-    // Debug: exact cause of "I didn't catch that"
-    const bodyKeys = body ? Object.keys(body).sort().join(', ') : 'none';
-    const reason = !context ? 'no_context' : !speechResult ? 'no_speech' : 'ok';
-    const speechLen = speechResult.length;
-    const usedUnstable = !body.SpeechResult && !!body.UnstableSpeechResult;
-    console.log('📞 [AI Gather] CAUSE:', reason, '| speechResultLength=', speechLen, '| usedUnstableSpeechResult=', usedUnstable, '| hasContext=', !!context, '| bodyKeys=', bodyKeys);
-    if (reason === 'no_context') {
-      console.log('📞 [AI Gather] FIX: Set AI_CALLING_BASE_URL (or BASE_URL) so Twilio webhooks hit THIS same server. For local dev use ngrok and set that URL.');
-    }
-    if (reason === 'no_speech') {
-      console.log('📞 [AI Gather] FIX: Twilio sent no speech text. Check: (1) Caller spoke after beep (2) speechTimeout/language (3) body keys above – ensure SpeechResult or UnstableSpeechResult present.');
-    }
+  // 🔥 Safe speech extraction
+  let speechResult = "";
 
-    if (speechResult && context) {
-      try {
-        const crmData = context.leadId
-          ? await crmDataService.getLeadData(context.leadId)
-          : null;
-        const projectsData = await crmDataService.getProjectsData(context.organizationToken || '');
+  if (typeof body.SpeechResult === "string") {
+    speechResult = body.SpeechResult;
+  } else if (typeof body.speech === "string") {
+    speechResult = body.speech;
+  } else if (typeof body.input === "string") {
+    speechResult = body.input;
+  }
 
-        const aiResponse = await openAIService.generateResponse(
-          speechResult,
-          callSid,
-          {
-            leadId: context.leadId,
-            leadData: context.leadData || crmData,
-            projectsData,
-            organizationToken: context.organizationToken || ''
-          }
-        );
+  speechResult = speechResult.trim();
 
-        twiml.say({ voice: 'alice', language: 'en-IN' }, aiResponse.text);
+  const context = callSid ? callContexts.get(callSid) : undefined;
 
-        const gather = twiml.gather({
-          input: ['speech'],
-          action: '/api/ai-calling/webhook/gather',
-          method: 'POST',
-          speechTimeout: 'auto',
-          language: 'hi-IN'
-        });
+  console.log("🗣 User:", speechResult);
 
-        gather.say({ voice: 'alice', language: 'en-IN' }, AI_PROMPTS.followUp);
+  // ❌ No speech OR no context
+  if (!speechResult || !context) {
+    const retryAudio = await openaiAudioService.generateAudio(
+      AI_PROMPTS.noSpeech,
+      callSid
+    );
 
-        twiml.say({ voice: 'alice', language: 'en-IN' }, AI_PROMPTS.goodbye);
-        twiml.hangup();
-      } catch (error) {
-        console.error('Error generating AI response:', error);
-        twiml.say({ voice: 'alice', language: 'en-IN' }, AI_PROMPTS.error);
-        twiml.redirect('/api/ai-calling/webhook/gather');
+    return `
+<Response>
+  <Play>${retryAudio}</Play>
+  <GetInput type="speech" action="/api/vobiz/webhook" />
+</Response>
+`;
+  }
+
+  try {
+    // 🔥 CRM Data
+    const crmData = context.leadId
+      ? await crmDataService.getLeadData(context.leadId)
+      : null;
+
+    const projectsData = await crmDataService.getProjectsData(
+      context.organizationToken ?? ""
+    );
+
+    // 🤖 AI Response
+    const aiResponse = await openAIService.generateResponse(
+      speechResult,
+      callSid,
+      {
+        leadId: context.leadId,
+        leadData: context.leadData ?? crmData,
+        projectsData,
+        organizationToken: context.organizationToken ?? "",
       }
-    } else {
-      twiml.say({ voice: 'alice', language: 'en-IN' }, AI_PROMPTS.noSpeech);
-      twiml.gather({
-        input: ['speech'],
-        action: '/api/ai-calling/webhook/gather',
-        method: 'POST',
-        speechTimeout: 'auto',
-        language: 'hi-IN'
-      });
-    }
+    );
 
-    return twiml.toString();
-  },
+    // 🔊 TEXT → AUDIO
+    const audioUrl = await openaiAudioService.generateAudio(
+      aiResponse.text,
+      callSid
+    );
+
+    return `
+<Response>
+  <Play>${audioUrl}</Play>
+  <GetInput type="speech" action="/api/vobiz/webhook" />
+</Response>
+`;
+
+  } catch (error) {
+    console.error("❌ AI Error:", error);
+
+    const errorAudio = await openaiAudioService.generateAudio(
+      AI_PROMPTS.error,
+      callSid
+    );
+
+    return `
+<Response>
+  <Play>${errorAudio}</Play>
+  <Hangup />
+</Response>
+`;
+  }
+},
 
   /**
    * Handle call status updates

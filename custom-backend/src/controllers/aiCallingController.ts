@@ -30,6 +30,7 @@ export const aiCallingController = {
         leadData
       });
 
+
       return res.json(result);
     } catch (error: unknown) {
       const errorMessage = error instanceof Error ? error.message : 'Failed to initiate AI call';
@@ -79,43 +80,43 @@ export const aiCallingController = {
   },
 
   /**
-   * Handle when outbound call is answered (Twilio webhook)
+   * Handle when outbound call is answered (vobiz webhook)
    */
+
+
   handleOutboundCall: async (req: Request, res: Response) => {
-    try {
-      const twiml = await aiCallingService.handleOutboundCall(req.body);
-      res.type('text/xml');
-      res.send(twiml);
-    } catch (error: unknown) {
-      console.error('Error handling outbound call:', error);
-      res.type('text/xml');
-      res.send(aiCallingService.getErrorTwiml());
-    }
-  },
+  try {
+    console.log("🔥 OUTBOUND WEBHOOK HIT");
+    
+    const xml = await aiCallingService.handleOutboundCall(req.body);
+    res.set("Content-Type", "text/xml");
+    res.send(xml);
+  } catch (error) {
+    console.error("Error:", error);
+    res.set("Content-Type", "text/xml");
+    res.send("<Response></Response>");
+  }
+},
 
   /**
-   * Handle speech gathering (Twilio webhook)
+   * Handle speech gathering (vobiz webhook)
    */
+ 
+
   handleGather: async (req: Request, res: Response) => {
-    // Debug: log raw request so we see what Twilio sends and if body was parsed
-    const contentType = req.headers['content-type'] ?? 'missing';
-    const bodyKeys = req.body && typeof req.body === 'object' ? Object.keys(req.body).sort().join(', ') : 'none';
-    const speechLen = req.body?.SpeechResult != null ? String(req.body.SpeechResult).length : -1;
-    const unstableLen = req.body?.UnstableSpeechResult != null ? String(req.body.UnstableSpeechResult).length : -1;
-    console.log('📞 [AI Gather] INCOMING: Content-Type=', contentType, '| body keys=', bodyKeys, '| SpeechResult length=', speechLen, '| UnstableSpeechResult length=', unstableLen);
-    try {
-      const twiml = await aiCallingService.handleGather(req.body);
-      res.type('text/xml');
-      res.send(twiml);
-    } catch (error: unknown) {
-      console.error('Error handling gather:', error);
-      res.type('text/xml');
-      res.send(aiCallingService.getErrorTwiml());
-    }
-  },
+  try {
+    const xml = await aiCallingService.handleGather(req.body);
+    res.set("Content-Type", "text/xml");
+    res.send(xml);
+  } catch (error) {
+    console.error("Error:", error);
+    res.set("Content-Type", "text/xml");
+    res.send("<Response></Response>");
+  }
+},
 
   /**
-   * Handle call status updates (Twilio webhook)
+   * Handle call status updates (vobiz webhook)
    */
   handleCallStatus: async (req: Request, res: Response) => {
     try {
@@ -123,7 +124,7 @@ export const aiCallingController = {
       res.status(200).send('OK');
     } catch (error: unknown) {
       console.error('Error handling call status:', error);
-      res.status(200).send('OK'); // Always return OK to Twilio
+      res.status(200).send('OK'); 
     }
   }
 };
