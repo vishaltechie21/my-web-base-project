@@ -10,8 +10,18 @@ const __dirname = dirname(__filename);
 console.log('🔌 initializing env from:', __dirname);
 
 // Determine which env file to use
-const isProduction = process.env.NODE_ENV === 'production';
-const envFile = isProduction ? '.env.production' : '.env';
+const explicitEnvFile = process.env.ENV_FILE?.trim();
+const mode =
+    process.env.NODE_ENV ||
+    process.env.APP_ENV ||
+    process.env.ENVIRONMENT ||
+    process.env.MODE ||
+    process.env.RUNTIME_ENV ||
+    '';
+const normalizedMode = mode.toLowerCase();
+const isProduction = normalizedMode === 'production' || process.env.PROD === 'true' || process.env.IS_PROD === 'true';
+const forceProduction = process.env.FORCE_ENV_PRODUCTION === 'true' || process.env.USE_ENV_PRODUCTION === 'true';
+const envFile = explicitEnvFile || ((isProduction || forceProduction) ? '.env.production' : '.env');
 
 console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}, searching for: ${envFile}`);
 
