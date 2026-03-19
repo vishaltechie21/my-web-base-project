@@ -269,7 +269,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
                     phoneNumber,
                     agentId: assignedAgentId,
                     leadId,
-                    leadName
+                    leadName,
+                    provider: 'vobiz'
                 });
             }
             // --- CallerDesk ---

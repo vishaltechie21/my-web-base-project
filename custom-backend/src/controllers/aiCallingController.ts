@@ -8,7 +8,7 @@ export const aiCallingController = {
   initiateCall: async (req: Request, res: Response) => {
     try {
       console.log('[AI Call] POST /api/ai-calling/initiate received');
-      const { organizationToken, leadId, phoneNumber, agentId, leadName, leadData } = req.body;
+      const { organizationToken, leadId, phoneNumber, agentId, leadName, leadData, provider } = req.body;
 
       if (!organizationToken || !phoneNumber) {
         const missing = [];
@@ -28,7 +28,8 @@ export const aiCallingController = {
         phoneNumber,
         agentId: finalAgentId,
         leadName,
-        leadData
+        leadData,
+        provider
       });
 
 

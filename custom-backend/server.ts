@@ -46,6 +46,7 @@ import { aiCallingService } from './src/services/aiCallingService.js';
 import { CallerDeskService } from './src/services/callerdeskService.js';
 import { supabase } from './src/config/database.js';
 import { FacebookLeadsService } from './src/services/facebookLeadsService.js';
+import path from 'path';
 import websiteManagementRoutes from './src/routes/websiteManagement.js';
 import toolsRoutes from './src/routes/tools.js';
 import userRoutes from './src/routes/users.js';
@@ -102,6 +103,9 @@ app.use(express.json({
   }
 }));
 app.use(express.urlencoded({ extended: true, limit: '10mb' }));
+
+// Serve generated VOBIZ TTS audio files
+app.use('/audio', express.static(path.join(process.cwd(), 'public/audio')));
 
 // Debug middleware for CallerDesk webhook (only log for specific route)
 app.use('/callerdesk/webhook', (req, res, next) => {

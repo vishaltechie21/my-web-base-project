@@ -9,7 +9,9 @@ const openai = new OpenAI({
 export const openaiAudioService = {
   async generateAudio(text: string, callSid: string) {
     const fileName = `audio_${callSid}_${Date.now()}.mp3`;
-    const filePath = path.join("public/audio", fileName);
+    const audioDir = path.join(process.cwd(), "public/audio");
+    fs.mkdirSync(audioDir, { recursive: true });
+    const filePath = path.join(audioDir, fileName);
 
     const response = await openai.audio.speech.create({
       model: "gpt-4o-mini-tts",
@@ -20,6 +22,13 @@ export const openaiAudioService = {
     const buffer = Buffer.from(await response.arrayBuffer());
     fs.writeFileSync(filePath, buffer);
 
-    return `${process.env.BASE_URL}/audio/${fileName}`;
+    const baseUrl =
+      process.env.BASE_URL ||
+      process.env.AI_CALLING_BASE_URL ||
+      process.env.VITE_APP_URL ||
+      '';
+
+    const cleanBaseUrl = baseUrl.replace(/\/$/, '');
+    return `${cleanBaseUrl}/audio/${fileName}`;
   },
 };

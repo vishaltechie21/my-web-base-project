@@ -18,4 +18,11 @@ router.post('/initiate', async (req, res, next) => {
 
 router.get('/status/:callSid', aiCallingController.getCallStatus);
 
+// ---------------------------------------------------------------------------
+// VOBIZ Webhooks
+// ---------------------------------------------------------------------------
+router.post('/webhook/outbound', aiCallingController.handleOutboundCall);
+router.post('/webhook', aiCallingController.handleGather);
+router.post('/webhook/status', aiCallingController.handleCallStatus);
+
 export default router;

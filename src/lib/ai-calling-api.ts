@@ -17,6 +17,7 @@ export interface AICallInitiateRequest {
   agentId: string;
   leadName?: string;
   leadData?: AICallLeadData;
+  provider?: 'callerdesk' | 'vobiz';
 }
 
 export interface AICallInitiateResponse {

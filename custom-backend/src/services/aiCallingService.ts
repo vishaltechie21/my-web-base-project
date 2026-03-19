@@ -63,6 +63,18 @@ function getPreferredProvider(): AiCallingProvider {
   return 'callerdesk';
 }
 
+function resolvePublicBaseUrl(): string {
+  const baseUrl =
+    process.env.BASE_URL ||
+    process.env.AI_CALLING_BASE_URL ||
+    process.env.VITE_APP_URL ||
+    '';
+  if (!baseUrl) {
+    throw new Error('BASE_URL or AI_CALLING_BASE_URL is required');
+  }
+  return baseUrl.replace(/\/$/, '');
+}
+
 async function generateVobizText(callSid: string, userText: string, context: AiCallContext | undefined): Promise<string> {
   const history = vobizChats.get(callSid) ?? [{ role: 'system', content: AI_PROMPTS.system }];
 
@@ -227,16 +239,7 @@ export const aiCallingService = {
 
   console.log("handle", callSid);
 
-  const baseUrl =
-      process.env.BASE_URL ||
-      process.env.AI_CALLING_BASE_URL ||
-      process.env.VITE_APP_URL;
-
-    if (!baseUrl) {
-      throw new Error("BASE_URL is required");
-    }
-
-  const cleanBaseUrl = baseUrl.replace(/\/$/, "");
+  const cleanBaseUrl = resolvePublicBaseUrl();
 
   const context = callSid ? callContexts.get(callSid) : undefined;
 
@@ -277,6 +280,7 @@ export const aiCallingService = {
 ): Promise<string> => {
 
   const callSid = String(body.CallSid ?? "");
+  const cleanBaseUrl = resolvePublicBaseUrl();
 
   // 🔥 Safe speech extraction
   let speechResult = "";
@@ -305,7 +309,7 @@ export const aiCallingService = {
     return `
 <Response>
   <Play>${retryAudio}</Play>
-  <GetInput type="speech" action="/api/vobiz/webhook" />
+  <GetInput type="speech" action="${cleanBaseUrl}/api/ai-calling/webhook" />
 </Response>
 `;
   }
@@ -334,7 +338,7 @@ export const aiCallingService = {
     return `
 <Response>
   <Play>${audioUrl}</Play>
-  <GetInput type="speech" action="/api/vobiz/webhook" />
+  <GetInput type="speech" action="${cleanBaseUrl}/api/ai-calling/webhook" />
 </Response>
 `;
 
