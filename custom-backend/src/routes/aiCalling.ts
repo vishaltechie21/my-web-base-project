@@ -17,6 +17,7 @@ router.post('/initiate', async (req, res, next) => {
 });
 
 router.get('/status/:callSid', aiCallingController.getCallStatus);
+router.post('/end/:callSid', aiCallingController.endCall);
 
 // ---------------------------------------------------------------------------
 // VOBIZ Webhooks

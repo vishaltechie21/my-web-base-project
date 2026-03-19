@@ -75,6 +75,23 @@ function resolvePublicBaseUrl(): string {
   return baseUrl.replace(/\/$/, '');
 }
 
+function extractVobizCallSid(body: Record<string, unknown> | { CallSid?: string }): string {
+  const direct = (body as { CallSid?: unknown }).CallSid;
+  if (typeof direct === 'string' && direct.trim()) return direct.trim();
+
+  const candidates: Array<unknown> = [
+    (body as Record<string, unknown>).uuid,
+    (body as Record<string, unknown>).request_uuid,
+    (body as Record<string, unknown>).call_uuid,
+    (body as Record<string, unknown>).call_id,
+  ];
+
+  for (const v of candidates) {
+    if (typeof v === 'string' && v.trim()) return v.trim();
+  }
+  return '';
+}
+
 async function generateVobizText(callSid: string, userText: string, context: AiCallContext | undefined): Promise<string> {
   const history = vobizChats.get(callSid) ?? [{ role: 'system', content: AI_PROMPTS.system }];
 
@@ -134,7 +151,32 @@ export const aiCallingService = {
     message: string;
     error?: string;
   }> => {
-    const provider = params.provider ?? getPreferredProvider();
+    let provider: AiCallingProvider | undefined = params.provider;
+
+    if (!provider) {
+      try {
+        const { data: agentRow, error: agentError } = await supabase
+          .from('users')
+          .select('preferences')
+          .eq('id', params.agentId)
+          .maybeSingle();
+
+        if (!agentError && agentRow?.preferences && typeof agentRow.preferences === 'object') {
+          const pref = agentRow.preferences as Record<string, unknown>;
+          const raw = String(pref.ai_calling_provider || '').trim().toLowerCase();
+          if (raw === 'vobiz' || raw === 'callerdesk') {
+            provider = raw;
+          }
+        }
+      } catch {
+        // ignore; fallback below
+      }
+    }
+
+    if (!provider) {
+      provider = getPreferredProvider();
+    }
+
     if (provider === 'vobiz') {
       return aiCallingService.initiateVobizCall(params);
     }
@@ -235,7 +277,7 @@ export const aiCallingService = {
    */
 
   handleOutboundCall: async (body: { CallSid?: string; [key: string]: unknown }): Promise<string> => {
-  const callSid = body.CallSid || "";
+  const callSid = extractVobizCallSid(body);
 
   console.log("handle", callSid);
 
@@ -244,6 +286,9 @@ export const aiCallingService = {
   const context = callSid ? callContexts.get(callSid) : undefined;
 
   console.log("📞 Vobiz Call Answered:", callSid);
+  if (context) {
+    context.status = 'answered';
+  }
 
   let greeting = AI_PROMPTS.greeting;
 
@@ -279,7 +324,7 @@ export const aiCallingService = {
   body: Record<string, unknown>
 ): Promise<string> => {
 
-  const callSid = String(body.CallSid ?? "");
+  const callSid = extractVobizCallSid(body);
   const cleanBaseUrl = resolvePublicBaseUrl();
 
   // 🔥 Safe speech extraction
@@ -363,10 +408,15 @@ export const aiCallingService = {
    * Handle call status updates
    */
   handleCallStatus: async (body: Record<string, unknown>): Promise<void> => {
-    const callStatus = String(body.CallStatus || '');
-    const callSid = String(body.CallSid || '');
+    const callStatus = String(
+      (body.CallStatus as unknown) ||
+      (body.call_status as unknown) ||
+      (body.status as unknown) ||
+      ''
+    ).toLowerCase();
+    const callSid = extractVobizCallSid(body);
 
-    if (callStatus === 'completed' || callStatus === 'failed' || callStatus === 'busy' || callStatus === 'no-answer') {
+    if (callStatus === 'completed' || callStatus === 'failed' || callStatus === 'busy' || callStatus === 'no-answer' || callStatus === 'no_answer') {
       const context = callContexts.get(callSid);
 
       if (context) {
@@ -378,6 +428,25 @@ export const aiCallingService = {
         openAIService.clearConversationContext(callSid);
       }
     }
+  },
+
+  requestEndCall: async (callSid: string): Promise<void> => {
+    // CallerDesk SIP path
+    const ctx = callContexts.get(callSid);
+    if (ctx?.sipCallId) {
+      aiCallingService.endCall(ctx.sipCallId, 'user_requested');
+      return;
+    }
+
+    // VOBIZ path: we may not have a provider hangup API wired.
+    // Mark ended locally so UI stops polling.
+    if (ctx) {
+      ctx.status = 'completed';
+      ctx.endTime = new Date();
+      recentlyEndedCalls.set(callSid, { endTime: ctx.endTime, status: 'completed' });
+      callContexts.delete(callSid);
+    }
+    openAIService.clearConversationContext(callSid);
   },
 
   initiateCallerDeskCall: async (params: InitiateCallParams): Promise<{

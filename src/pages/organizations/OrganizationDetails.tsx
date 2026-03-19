@@ -1714,6 +1714,12 @@ function EditAgentModal({
   onClose: () => void
   onUpdate: (data: { name: string; email: string; status: string; phone?: string; is_available_for_calls?: boolean; preferences?: Record<string, unknown>; callerdesk_member_id?: string | null; callerdesk_extension?: string | null }) => void
 }) {
+  const isAiAgent = agent.agent_type === 'ai' || agent.profile_type === 'ai_agent'
+  const existingPrefs = (agent.preferences as Record<string, unknown> | null) || null
+  const existingAiProviderRaw = String(existingPrefs?.ai_calling_provider || '').trim().toLowerCase()
+  const existingAiProvider: 'vobiz' | 'callerdesk' =
+    existingAiProviderRaw === 'callerdesk' ? 'callerdesk' : 'vobiz'
+
   const [formData, setFormData] = useState({
     name: agent.name,
     email: agent.email,
@@ -1721,6 +1727,7 @@ function EditAgentModal({
     phone: agent.phone || '',
     is_available_for_calls: agent.is_available_for_calls || false,
     is_available_for_callerdesk: Boolean((agent.preferences as Record<string, unknown> | null)?.is_available_for_callerdesk) || false,
+    ai_calling_provider: existingAiProvider,
     callerdesk_member_id: agent.callerdesk_member_id || '',
     callerdesk_extension: (agent as CrmUserProfile).callerdesk_extension || ''
   })
@@ -1741,7 +1748,8 @@ function EditAgentModal({
         is_available_for_calls: formData.is_available_for_calls,
         preferences: {
           ...agent.preferences,
-          is_available_for_callerdesk: formData.is_available_for_callerdesk
+          is_available_for_callerdesk: formData.is_available_for_callerdesk,
+          ...(isAiAgent ? { ai_calling_provider: formData.ai_calling_provider } : {})
         },
         callerdesk_member_id: formData.callerdesk_member_id || null
       })
@@ -1792,6 +1800,24 @@ function EditAgentModal({
 
         {/* Content */}
         <form onSubmit={handleSubmit} className="p-6 space-y-4 overflow-y-auto flex-1">
+          {isAiAgent && (
+            <div>
+              <label className="block text-sm font-medium text-neutral-600 mb-1">
+                AI Calling Provider
+              </label>
+              <select
+                value={formData.ai_calling_provider}
+                onChange={(e) => setFormData(prev => ({ ...prev, ai_calling_provider: e.target.value as 'vobiz' | 'callerdesk' }))}
+                className="w-full px-3 py-2 border border-neutral-300 rounded-md focus:outline-none focus:ring-2 focus:ring-success"
+              >
+                <option value="vobiz">VOBIZ</option>
+                <option value="callerdesk">CallerDesk (SIP)</option>
+              </select>
+              <p className="mt-1 text-xs text-neutral-500">
+                This decides which provider will be used when this AI Agent makes calls.
+              </p>
+            </div>
+          )}
           <div>
             <label className="block text-sm font-medium text-neutral-600 mb-1">
               Name

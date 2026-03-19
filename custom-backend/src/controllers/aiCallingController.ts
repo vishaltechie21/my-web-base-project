@@ -81,6 +81,21 @@ export const aiCallingController = {
     }
   },
 
+  endCall: async (req: Request, res: Response) => {
+    try {
+      const { callSid } = req.params;
+      if (!callSid) {
+        return res.status(400).json({ success: false, error: 'callSid is required' });
+      }
+      await aiCallingService.requestEndCall(callSid);
+      return res.json({ success: true, message: 'End call requested' });
+    } catch (error: unknown) {
+      const errorMessage = error instanceof Error ? error.message : 'Failed to end AI call';
+      console.error('Error ending AI call:', error);
+      return res.status(500).json({ success: false, error: errorMessage });
+    }
+  },
+
   /**
    * Handle when outbound call is answered (VOBIZ webhook)
    */

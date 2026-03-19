@@ -269,8 +269,7 @@ export function CallProvider({ children }: { children: ReactNode }) {
                     phoneNumber,
                     agentId: assignedAgentId,
                     leadId,
-                    leadName,
-                    provider: 'vobiz'
+                    leadName
                 });
             }
             // --- CallerDesk ---
@@ -348,11 +347,13 @@ export function CallProvider({ children }: { children: ReactNode }) {
     }, [user]);
 
     const endCall = useCallback(() => {
-        // This is primarily for UI cleanup. Actual hangup needs API support if available.
-        // For now, we assumes calls end naturally or via softphone.
+        const active = currentCall;
+        if (active?.platform === 'ai_agent' && active.callId) {
+            void aiCallingAPI.endCall(active.callId);
+        }
         setCurrentCall(null);
         setCallStatus('idle');
-    }, []);
+    }, [currentCall]);
 
     return (
         <CallContext.Provider value={{ currentCall, callStatus, initiateCall, endCall }}>
