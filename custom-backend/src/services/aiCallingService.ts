@@ -30,6 +30,7 @@ interface AiCallContext {
   agentId: string;
   agentName: string;
   organizationToken: string;
+  provider: AiCallingProvider;
   leadData: unknown;
   startTime: Date;
   status: 'initiated' | 'ringing' | 'answered' | 'completed' | 'failed';
@@ -75,6 +76,21 @@ function resolvePublicBaseUrl(): string {
   return baseUrl.replace(/\/$/, '');
 }
 
+function resolveVobizCallBaseUrl(): string {
+  const configuredUrl = String(process.env.VOBIZ_CALL_URL || '').trim();
+  const authId = String(process.env.VOBIZ_AUTH_ID || '').trim();
+
+  if (configuredUrl) {
+    return configuredUrl.replace(/\/+$/, '');
+  }
+
+  if (!authId) {
+    throw new Error('VOBIZ_CALL_URL or VOBIZ_AUTH_ID is required');
+  }
+
+  return `https://api.vobiz.ai/api/v1/Account/${authId}/Call`;
+}
+
 function extractVobizCallSid(body: Record<string, unknown> | { CallSid?: string }): string {
   const direct = (body as { CallSid?: unknown }).CallSid;
   if (typeof direct === 'string' && direct.trim()) return direct.trim();
@@ -90,6 +106,23 @@ function extractVobizCallSid(body: Record<string, unknown> | { CallSid?: string 
     if (typeof v === 'string' && v.trim()) return v.trim();
   }
   return '';
+}
+
+function markCallEnded(callSid: string, status: 'completed' | 'failed'): void {
+  const context = callContexts.get(callSid);
+  const endTime = new Date();
+
+  if (context) {
+    if (context.openaiSession) {
+      context.openaiSession.close();
+    }
+    context.status = status;
+    context.endTime = endTime;
+    callContexts.delete(callSid);
+  }
+
+  recentlyEndedCalls.set(callSid, { endTime, status });
+  openAIService.clearConversationContext(callSid);
 }
 
 async function generateVobizText(callSid: string, userText: string, context: AiCallContext | undefined): Promise<string> {
@@ -247,6 +280,7 @@ export const aiCallingService = {
         agentId: params.agentId,
         agentName: params.leadName?.trim() ? params.leadName.trim() : 'AI Agent',
         organizationToken: params.organizationToken,
+        provider: 'vobiz',
         leadData: params.leadData ?? undefined,
         startTime: new Date(),
         status: 'initiated',
@@ -420,33 +454,52 @@ export const aiCallingService = {
       const context = callContexts.get(callSid);
 
       if (context) {
-        // Mark ended and clear
-        context.status = callStatus === 'completed' ? 'completed' : 'failed';
-        context.endTime = new Date();
-        recentlyEndedCalls.set(callSid, { endTime: context.endTime, status: context.status });
-        callContexts.delete(callSid);
-        openAIService.clearConversationContext(callSid);
+        markCallEnded(callSid, callStatus === 'completed' ? 'completed' : 'failed');
       }
     }
   },
 
   requestEndCall: async (callSid: string): Promise<void> => {
-    // CallerDesk SIP path
     const ctx = callContexts.get(callSid);
+
+    // CallerDesk SIP path
+    if (ctx?.provider === 'callerdesk' && ctx.sipCallId) {
+      aiCallingService.endCall(ctx.sipCallId, 'user_requested');
+      return;
+    }
+
+    // VOBIZ path: try provider hangup first, then always settle local state.
+    if (ctx?.provider === 'vobiz') {
+      try {
+        const vobizAuthId = process.env.VOBIZ_AUTH_ID;
+        const vobizAuthToken = process.env.VOBIZ_AUTH_TOKEN;
+
+        if (!vobizAuthId || !vobizAuthToken) {
+          throw new Error('VOBIZ end-call credentials are missing');
+        }
+
+        const deleteUrl = `${resolveVobizCallBaseUrl()}/${encodeURIComponent(callSid)}/`;
+        await axios.delete(deleteUrl, {
+          headers: {
+            'X-Auth-ID': vobizAuthId,
+            'X-Auth-Token': vobizAuthToken,
+          },
+        });
+        console.log(`[AI Call] VOBIZ hangup request sent for ${callSid}`);
+      } catch (error) {
+        console.error('[AI Call] VOBIZ hangup request failed, closing locally:', error);
+      }
+
+      markCallEnded(callSid, 'completed');
+      return;
+    }
+
     if (ctx?.sipCallId) {
       aiCallingService.endCall(ctx.sipCallId, 'user_requested');
       return;
     }
 
-    // VOBIZ path: we may not have a provider hangup API wired.
-    // Mark ended locally so UI stops polling.
-    if (ctx) {
-      ctx.status = 'completed';
-      ctx.endTime = new Date();
-      recentlyEndedCalls.set(callSid, { endTime: ctx.endTime, status: 'completed' });
-      callContexts.delete(callSid);
-    }
-    openAIService.clearConversationContext(callSid);
+    markCallEnded(callSid, 'completed');
   },
 
   initiateCallerDeskCall: async (params: InitiateCallParams): Promise<{
@@ -529,6 +582,7 @@ export const aiCallingService = {
         agentId: params.agentId,
         agentName,
         organizationToken: params.organizationToken,
+        provider: 'callerdesk',
         leadData: params.leadData ?? undefined,
         startTime: new Date(),
         status: 'initiated',
@@ -664,6 +718,7 @@ export const aiCallingService = {
         agentId: 'Shalini-ai-agent',
         agentName: 'AI Agent',
         organizationToken: '',
+        provider: 'callerdesk',
         leadData: undefined,
         startTime: new Date(),
         status: 'answered',
@@ -778,9 +833,8 @@ export const aiCallingService = {
     }
 
     if (ref) {
-      recentlyEndedCalls.set(ref, { endTime: new Date(), status: 'completed' });
-      callContexts.delete(ref);
       sipCallIdToRef.delete(sipCallId);
+      markCallEnded(ref, 'completed');
     }
     openAIService.clearConversationContext(sipCallId);
   },
