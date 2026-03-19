@@ -324,6 +324,19 @@ export default function ProjectDetail() {
     if (id && profile && !profileLoading) {
       void fetchProject()
     }
+
+    // Listen for socket-triggered inventory updates
+    const handleInventoryUpdate = (event: Event) => {
+      // Only refresh if it's for same project
+      const customEvent = event as CustomEvent<{ projectId: string }>
+      if (customEvent.detail?.projectId === id) {
+        console.log('🔄 Project inventory updated elsewhere, refreshing view...');
+        void fetchProject();
+      }
+    };
+
+    window.addEventListener('inventoryUpdated', handleInventoryUpdate);
+    return () => window.removeEventListener('inventoryUpdated', handleInventoryUpdate);
   }, [id, profile, profileLoading, fetchProject])
 
   // Use quotation holds hook (after fetchProject is defined)
