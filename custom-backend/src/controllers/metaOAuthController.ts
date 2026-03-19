@@ -11,6 +11,9 @@ export class MetaOAuthController {
         'pages_show_list',
         'leads_retrieval',
         'pages_read_engagement',
+        'pages_manage_metadata',
+        'pages_manage_ads',
+        'business_management',
         'public_profile'
     ];
 
@@ -65,6 +68,12 @@ export class MetaOAuthController {
     static async handleCallback(req: Request, res: Response): Promise<void> {
         try {
             const { code, state: organizationId, error } = req.query;
+
+            // Resolve frontend URL early (used for both success and error redirects)
+            let frontendUrl = process.env.FRONTEND_URL || process.env.VITE_APP_URL || 'http://localhost:5173';
+            if (frontendUrl.endsWith('/')) {
+                frontendUrl = frontendUrl.slice(0, -1);
+            }
 
             if (error) {
                 console.error('❌ Facebook OAuth Error:', error);
@@ -146,8 +155,16 @@ export class MetaOAuthController {
             });
 
             console.log('Raw Pages Response:', JSON.stringify(pagesResponse.data));
-            const pages = pagesResponse.data.data;
+            const pages = Array.isArray(pagesResponse.data?.data) ? pagesResponse.data.data : [];
             console.log(`✅ Fetched ${pages?.length || 0} pages`);
+
+            if (!pages.length) {
+                const errorMessage =
+                    'No Facebook Pages found for this user. Ensure the logged-in Facebook account has Full control on a Page and retry.';
+                console.warn(`⚠️ ${errorMessage}`);
+                res.redirect(`${frontendUrl}/integrations/meta-ads/callback?status=error&error=${encodeURIComponent(errorMessage)}`);
+                return;
+            }
 
             // In a real app, you'd show these pages to the user and let them pick.
             // For now, let's process all pages or the first one, or store them so the user can pick later.
@@ -222,14 +239,6 @@ export class MetaOAuthController {
             }
 
             // Redirect back to frontend with success
-            // Priority: FRONTEND_URL > VITE_APP_URL > Default Localhost
-            let frontendUrl = process.env.FRONTEND_URL || process.env.VITE_APP_URL || 'http://localhost:5173';
-
-            // Clean up the URL (remove trailing slash)
-            if (frontendUrl.endsWith('/')) {
-                frontendUrl = frontendUrl.slice(0, -1);
-            }
-
             console.log(`🚀 Redirecting user back to frontend: ${frontendUrl}`);
             res.redirect(`${frontendUrl}/integrations/meta-ads/callback?status=success&pages=${encodeURIComponent(JSON.stringify(savedPages))}`);
 

@@ -744,8 +744,6 @@ facebookLeads.setSocketIO(io as unknown as Record<string, unknown>);
       const config = configs[0];
       if (config) {
         await facebookLeads.setOrganization(config.organization_id);
-        const status = facebookLeads.getStatus();
-        console.log(`Meta configuration loaded: ${(status.forms as unknown[]).length} active forms for org ${config.organization_id}`);
       }
     } else {
       console.log('ℹ️  No Meta webhook configurations found in database');
@@ -921,5 +919,3 @@ process.on('unhandledRejection', (reason) => {
   console.error('Unhandled Rejection:', reason);
 
 });
-
-

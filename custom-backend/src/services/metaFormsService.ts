@@ -5,6 +5,7 @@ import { setTimeout } from 'timers/promises';
 import { AssignmentService } from './assignmentService.js';
 import { DuplicateLeadService } from './duplicateLeadService.js';
 import { notifyNewLeadToOrganization, type NewLeadNotificationData } from './notificationService.js';
+import { getMetaLeadsSinceTimestamp, isLeadWithinLookback, META_LEADS_LOOKBACK_HOURS } from '../utils/metaLeadWindow.js';
 
 // Structured logger
 const logger = pino();
@@ -1009,10 +1010,10 @@ export class MetaFormsService {
             continue;
           }
 
-          // Calculate UTC timestamp for 24 hours ago
-          const since = Math.floor((Date.now() - 24 * 60 * 60 * 1000) / 1000);
+          // Calculate UTC timestamp for lookback window
+          const since = getMetaLeadsSinceTimestamp();
 
-          logger.info({ formId: form.form_id, since }, `Syncing leads for form: ${form.form_name}`);
+          logger.info({ formId: form.form_id, since, lookbackHours: META_LEADS_LOOKBACK_HOURS }, `Syncing leads for form: ${form.form_name}`);
 
           const response = await fetch(
             `https://graph.facebook.com/${API_VERSION}/${form.form_id}/leads?fields=created_time,id,ad_id,form_id,field_data,platform&since=${since}&access_token=${config.page_token}`
@@ -1028,7 +1029,18 @@ export class MetaFormsService {
           }
 
           const leads = data.data || [];
-          for (const lead of leads) {
+          const recentLeads = leads.filter((lead) => isLeadWithinLookback(lead.created_time));
+
+          if (recentLeads.length !== leads.length) {
+            logger.info({
+              formId: form.form_id,
+              total: leads.length,
+              recent: recentLeads.length,
+              lookbackHours: META_LEADS_LOOKBACK_HOURS
+            }, 'Skipping leads older than lookback window');
+          }
+
+          for (const lead of recentLeads) {
             try {
               const transformedLead = await FacebookLeadAdsWebhook.transformFacebookLeadToCRMFormat(
                 lead as unknown as MetaLead,
@@ -1149,10 +1161,10 @@ export class MetaFormsService {
             continue;
           }
 
-          // Calculate UTC timestamp for 24 hours ago
-          const since = Math.floor((Date.now() - 24 * 60 * 60 * 1000) / 1000);
+          // Calculate UTC timestamp for lookback window
+          const since = getMetaLeadsSinceTimestamp();
 
-          logger.info({ formId: form.form_id, since }, `Fetching 24h leads for form: ${form.form_name}`);
+          logger.info({ formId: form.form_id, since, lookbackHours: META_LEADS_LOOKBACK_HOURS }, `Fetching recent leads for form: ${form.form_name}`);
 
           const response = await fetch(
             `https://graph.facebook.com/${API_VERSION}/${form.form_id}/leads?fields=created_time,id,ad_id,form_id,field_data,platform&since=${since}&access_token=${config.page_token}`
@@ -1168,7 +1180,18 @@ export class MetaFormsService {
           }
 
           const leads = data.data || [];
-          for (const lead of leads) {
+          const recentLeads = leads.filter((lead) => isLeadWithinLookback(lead.created_time));
+
+          if (recentLeads.length !== leads.length) {
+            logger.info({
+              formId: form.form_id,
+              total: leads.length,
+              recent: recentLeads.length,
+              lookbackHours: META_LEADS_LOOKBACK_HOURS
+            }, 'Skipping leads older than lookback window');
+          }
+
+          for (const lead of recentLeads) {
             try {
               const transformedLead = await FacebookLeadAdsWebhook.transformFacebookLeadToCRMFormat(
                 lead as unknown as MetaLead,
