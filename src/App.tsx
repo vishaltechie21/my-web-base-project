@@ -188,6 +188,11 @@ export default function App() {
                               <Deals />
                             </FeatureGuard>
                           } />
+                          <Route path="/deals/profile/:id" element={
+                            <FeatureGuard feature="deals">
+                              <LeadProfile />
+                            </FeatureGuard>
+                          } />
                           <Route path="/deals/won" element={
                             <FeatureGuard feature="deals">
                               <Deals />
