@@ -5,6 +5,7 @@ import { notifyNewLeadToOrganization } from '../services/notificationService.js'
 import { MetaFormsService } from '../services/metaFormsService.js';
 import { AssignmentService } from '../services/assignmentService.js';
 import { DuplicateLeadService } from '../services/duplicateLeadService.js';
+import { getMetaLeadsSinceTimestamp, isLeadWithinLookback, META_LEADS_LOOKBACK_HOURS } from '../utils/metaLeadWindow.js';
 
 // Facebook webhook data types
 interface FacebookWebhookEntry {
@@ -555,7 +556,7 @@ export class FacebookLeadAdsWebhook {
     }
 
     try {
-      const response = await fetch(`https://graph.facebook.com/v18.0/${leadgenId}?fields=created_time,id,ad_id,form_id,field_data,platform&access_token=${config.page_token}`);
+      const response = await fetch(`https://graph.facebook.com/v19.0/${leadgenId}?fields=created_time,id,ad_id,form_id,field_data,platform&access_token=${config.page_token}`);
       const leadData = await response.json();
 
       console.log('📊 Facebook Graph API Response:', JSON.stringify(leadData, null, 2));
@@ -1577,7 +1578,8 @@ export class FacebookLeadAdsWebhook {
     console.log(`📋 Fetching leads from: https://graph.facebook.com/v23.0/${formId}/leads`);
 
     try {
-      const response = await fetch(`https://graph.facebook.com/v23.0/${formId}/leads?fields=created_time,id,ad_id,form_id,field_data,platform&access_token=${config.page_token}`);
+      const since = getMetaLeadsSinceTimestamp();
+      const response = await fetch(`https://graph.facebook.com/v23.0/${formId}/leads?fields=created_time,id,ad_id,form_id,field_data,platform&since=${since}&access_token=${config.page_token}`);
       const data = await response.json();
 
       console.log('📋 Found', data.data?.length || 0, 'Facebook leads in form');
@@ -1586,7 +1588,13 @@ export class FacebookLeadAdsWebhook {
       let existingLeadsCount = 0;
 
       if (data.data && data.data.length > 0) {
-        for (const lead of data.data) {
+        const recentLeads = data.data.filter((lead: FacebookLeadData) => isLeadWithinLookback(lead.created_time));
+
+        if (recentLeads.length !== data.data.length) {
+          console.log(`⏳ Skipping leads older than ${META_LEADS_LOOKBACK_HOURS}h: ${data.data.length - recentLeads.length} skipped`);
+        }
+
+        for (const lead of recentLeads) {
           try {
             // Check if lead already exists using ad_lead_id field (exact duplicate check)
             const { data: existingLead, error: checkError } = await supabase
@@ -1867,8 +1875,9 @@ export class FacebookLeadAdsWebhook {
           console.log(`   Using App ID: ${config.app_id?.substring(0, 10)}...`);
           console.log(`   Fetching leads from: https://graph.facebook.com/v23.0/${form.formId}/leads`);
 
+          const since = getMetaLeadsSinceTimestamp();
           const response = await fetch(
-            `https://graph.facebook.com/v23.0/${form.formId}/leads?fields=created_time,id,ad_id,form_id,field_data,platform&access_token=${config.page_token}`
+            `https://graph.facebook.com/v23.0/${form.formId}/leads?fields=created_time,id,ad_id,form_id,field_data,platform&since=${since}&access_token=${config.page_token}`
           );
           const data = await response.json();
 
@@ -1884,13 +1893,19 @@ export class FacebookLeadAdsWebhook {
             continue;
           }
 
-          console.log(`📊 Found ${data.data.length} Facebook leads in form "${form.formName}"`);
+          const recentLeads = data.data.filter((lead: FacebookLeadData) => isLeadWithinLookback(lead.created_time));
+
+          if (recentLeads.length !== data.data.length) {
+            console.log(`⏳ Skipping leads older than ${META_LEADS_LOOKBACK_HOURS}h: ${data.data.length - recentLeads.length} skipped`);
+          }
+
+          console.log(`📊 Found ${recentLeads.length} Facebook leads in form "${form.formName}"`);
 
           let formNewLeads = 0;
           let formExistingLeads = 0;
 
           // Process each lead
-          for (const leadData of data.data) {
+          for (const leadData of recentLeads) {
             // Check if lead already exists using ad_lead_id field (exact duplicate check)
             const { data: existingLead, error: checkError } = await supabase
               .from('leads')
