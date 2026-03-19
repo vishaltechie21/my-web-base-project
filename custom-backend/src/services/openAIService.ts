@@ -237,15 +237,15 @@ export const openAIRealtimeService = {
           input_audio_transcription: { model: 'whisper-1' },
           turn_detection: {
             type: 'server_vad',
-            threshold: 0.6,
-            prefix_padding_ms: 400,
-            silence_duration_ms: 1800,
+            threshold: 0.45,
+            prefix_padding_ms: 200,
+            silence_duration_ms: 650,
             create_response: true,
             interrupt_response: true,
           },
           tools: CRM_TOOLS,
           tool_choice: 'auto',
-          max_response_output_tokens: 120,
+          max_response_output_tokens: 90,
         },
       };
 

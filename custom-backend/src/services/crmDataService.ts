@@ -118,12 +118,30 @@ export const crmDataService = {
       const orgId = await resolveOrgId(organizationToken);
       if (!orgId) return [];
 
-      const { data, error } = await supabase
+      let data: Record<string, unknown>[] | null = null;
+      let error: { code?: string } | null = null;
+
+      ({
+        data,
+        error,
+      } = await supabase
         .from('projects')
         .select('id, name, project_name, description, address, number_of_plots, status')
         .eq('organization_id', orgId)
         .eq('status', 'active')
-        .limit(50);
+        .limit(50));
+
+      if (error?.code === '42703') {
+        ({
+          data,
+          error,
+        } = await supabase
+          .from('projects')
+          .select('id, name, description, address, number_of_plots, status')
+          .eq('organization_id', orgId)
+          .eq('status', 'active')
+          .limit(50));
+      }
 
       if (error) {
         console.error('Error fetching projects:', error);

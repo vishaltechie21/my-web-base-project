@@ -121,6 +121,26 @@ export const aiCallingController = {
   },
 
   /**
+   * Handle inbound VOBIZ call answer webhook
+   */
+  handleInboundCall: async (req: Request, res: Response) => {
+    try {
+      const payload = {
+        ...buildVobizPayload(req),
+        route_organization_token: req.params.organizationToken,
+        route_agent_id: req.params.agentId,
+      };
+      const xml = await aiCallingService.handleInboundCall(payload);
+      res.set('Content-Type', 'text/xml');
+      res.send(xml);
+    } catch (error: unknown) {
+      console.error('Error handling inbound AI call webhook:', error);
+      res.set('Content-Type', 'text/xml');
+      res.send('<Response></Response>');
+    }
+  },
+
+  /**
    * Handle when outbound call is answered (VOBIZ webhook)
    */
   handleOutboundCall: async (req: Request, res: Response) => {

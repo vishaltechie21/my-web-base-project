@@ -24,6 +24,7 @@ const CALLERDESK_AI_AGENT_NUMBER = process.env.CALLERDESK_AI_AGENT_NUMBER || '';
 const EXOTEL_RATE = 8000;
 const VOBIZ_STREAM_RATE = 16000;
 const OPENAI_RATE = 24000;
+const VOBIZ_OUTBOUND_CHUNK_MS = 40;
 
 interface AiCallContext {
   leadId: string | undefined;
@@ -49,12 +50,14 @@ const recentlyEndedCalls = new Map<string, { endTime: Date; status: 'completed' 
 /** Map SIP Call-ID back to our internal call reference */
 const sipCallIdToRef = new Map<string, string>();
 const hangupInProgress = new Set<string>();
+const finalizedCallKeys = new Set<string>();
 const vobizStreamIdToCallSid = new Map<string, string>();
 const vobizCallSidToStream = new Map<string, {
   ws: WebSocket;
   streamId: string;
   sampleRate: number;
   contentType: string;
+  chunkSequence: number;
 }>();
 let vobizWssInitialized = false;
 
@@ -206,6 +209,8 @@ function buildRealtimeIntroPrompt(agentName: string, leadData: unknown): string 
 
 async function finalizeRealtimeCall(callKey: string, context: AiCallContext | undefined): Promise<void> {
   if (!context) return;
+  if (finalizedCallKeys.has(callKey)) return;
+  finalizedCallKeys.add(callKey);
   try {
     await openAIService.finalizeConversation(callKey, {
       leadId: context.leadId,
@@ -215,7 +220,105 @@ async function finalizeRealtimeCall(callKey: string, context: AiCallContext | un
     });
   } catch (err) {
     console.error('[AI Call] Error finalizing conversation:', err);
+    finalizedCallKeys.delete(callKey);
   }
+}
+
+function normalizeIndianPhone(value: unknown): string {
+  const digits = String(value || '').replace(/[^\d]/g, '');
+  if (!digits) return '';
+  return digits.length > 10 ? digits.slice(-10) : digits;
+}
+
+async function resolveInboundVobizContext(body: Record<string, unknown>): Promise<AiCallContext | null> {
+  const routeOrganizationToken = String(body.route_organization_token || '').trim();
+  const routeAgentId = String(body.route_agent_id || '').trim();
+  const fallbackOrganizationToken = String(process.env.VOBIZ_INBOUND_ORGANIZATION_TOKEN || '').trim();
+  const fallbackAgentId = String(process.env.VOBIZ_INBOUND_AGENT_ID || '').trim();
+  const organizationToken = routeOrganizationToken || fallbackOrganizationToken;
+  const requestedAgentId = routeAgentId || fallbackAgentId;
+
+  let organizationId = '';
+
+  if (organizationToken) {
+    const { data: organization } = await supabase
+      .from('users')
+      .select('id, organization_token')
+      .or(`organization_token.eq.${organizationToken},callerdesk_token.eq.${organizationToken}`)
+      .eq('role', 'organization')
+      .maybeSingle();
+
+    if (organization?.id) {
+      organizationId = organization.id;
+    }
+  }
+
+  let agentQuery = supabase
+    .from('users')
+    .select('id, name, preferences, organization_id')
+    .eq('role', 'agent');
+
+  if (requestedAgentId) {
+    agentQuery = agentQuery.eq('id', requestedAgentId);
+  } else if (organizationId) {
+    agentQuery = agentQuery.eq('organization_id', organizationId);
+  }
+
+  const { data: agentRows } = await agentQuery.limit(requestedAgentId ? 1 : 25);
+  const agents = Array.isArray(agentRows) ? agentRows : (agentRows ? [agentRows] : []);
+
+  const resolvedAgent = agents.find((agent) => {
+    const prefs = (agent.preferences && typeof agent.preferences === 'object')
+      ? agent.preferences as Record<string, unknown>
+      : {};
+    return String(prefs.ai_calling_provider || '').trim().toLowerCase() === 'vobiz';
+  }) || agents[0];
+
+  if (!resolvedAgent?.id) {
+    console.warn('[AI Call] No inbound VOBIZ AI agent could be resolved');
+    return null;
+  }
+
+  const inboundFrom = normalizeIndianPhone(body.From || body.from);
+  let leadId: string | undefined;
+  let leadData: unknown;
+
+  if (inboundFrom) {
+    let leadQuery = supabase
+      .from('leads')
+      .select('id, full_name, first_name, last_name, phone, mobile, status, description, organization_id')
+      .or(`phone.like.%${inboundFrom},mobile.like.%${inboundFrom}`)
+      .order('created_at', { ascending: false })
+      .limit(5);
+
+    if (organizationId) {
+      leadQuery = leadQuery.eq('organization_id', organizationId);
+    }
+
+    const { data: leadRows } = await leadQuery;
+    const matchingLead = Array.isArray(leadRows)
+      ? leadRows.find((lead) => normalizeIndianPhone(lead.phone || lead.mobile) === inboundFrom) || leadRows[0]
+      : null;
+
+    if (matchingLead?.id) {
+      leadId = matchingLead.id;
+      leadData = matchingLead;
+    }
+  }
+
+  return {
+    leadId,
+    agentId: resolvedAgent.id,
+    agentName: resolvedAgent.name?.trim() || 'AI Agent',
+    organizationToken: organizationToken || '',
+    provider: 'vobiz',
+    leadData,
+    startTime: new Date(),
+    status: 'answered',
+    endTime: undefined,
+    sipCallId: undefined,
+    openaiSession: undefined,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -383,6 +486,36 @@ export const aiCallingService = {
    * Handle when outbound call is answered
    */
 
+  handleInboundCall: async (body: Record<string, unknown>): Promise<string> => {
+    const callSid = extractVobizCallSid(body);
+    console.log('[AI Call] VOBIZ inbound webhook payload:', JSON.stringify(body));
+
+    if (!callSid) {
+      return `<?xml version="1.0" encoding="UTF-8"?><Response><Hangup /></Response>`;
+    }
+
+    let context = callContexts.get(callSid);
+    if (!context) {
+      const resolvedContext = await resolveInboundVobizContext(body);
+      if (!resolvedContext) {
+        console.warn('[AI Call] Unable to resolve inbound VOBIZ context');
+        return `<?xml version="1.0" encoding="UTF-8"?><Response><Hangup /></Response>`;
+      }
+      context = resolvedContext;
+      callContexts.set(callSid, context);
+    } else {
+      context.status = 'answered';
+    }
+
+    const streamUrl = resolvePublicWebSocketUrl('/api/ai-calling/vobiz-stream');
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
+<Response>
+  <Stream bidirectional="true" keepCallAlive="true" contentType="audio/x-l16;rate=${VOBIZ_STREAM_RATE}" streamTimeout="86400">${escapeXml(streamUrl)}</Stream>
+</Response>`;
+    console.log('[AI Call] VOBIZ inbound XML response:', xml);
+    return xml;
+  },
+
   handleOutboundCall: async (body: { CallSid?: string; [key: string]: unknown }): Promise<string> => {
     const callSid = extractVobizCallSid(body);
     console.log('[AI Call] VOBIZ outbound webhook payload:', JSON.stringify(body));
@@ -473,7 +606,11 @@ export const aiCallingService = {
         });
         console.log(`[AI Call] VOBIZ hangup request sent for ${callSid}`);
       } catch (error) {
-        console.error('[AI Call] VOBIZ hangup request failed, closing locally:', error);
+        if (axios.isAxiosError(error) && error.response?.status === 404) {
+          console.log(`[AI Call] VOBIZ hangup skipped because provider no longer has active call ${callSid}`);
+        } else {
+          console.error('[AI Call] VOBIZ hangup request failed, closing locally:', error);
+        }
       }
 
       markCallEnded(callSid, 'completed');
@@ -559,7 +696,7 @@ export const aiCallingService = {
             }
 
             vobizStreamIdToCallSid.set(streamId, callSid);
-            vobizCallSidToStream.set(callSid, { ws, streamId, sampleRate, contentType });
+            vobizCallSidToStream.set(callSid, { ws, streamId, sampleRate, contentType, chunkSequence: 0 });
             await aiCallingService.handleVobizStreamStart(callSid);
             return;
           }
@@ -576,6 +713,11 @@ export const aiCallingService = {
 
             if (!callSid || !payload) return;
             aiCallingService.handleVobizIncomingAudio(callSid, Buffer.from(payload, 'base64'), sampleRate, contentType);
+            return;
+          }
+
+          if (eventType === 'connected') {
+            console.log('[AI Call] VOBIZ stream connected event received');
             return;
           }
 
@@ -644,14 +786,25 @@ export const aiCallingService = {
         try {
           const pcm24 = Buffer.from(base64Audio, 'base64');
           const pcm16 = resamplePcm16(pcm24, OPENAI_RATE, currentStream.sampleRate || VOBIZ_STREAM_RATE);
-          currentStream.ws.send(JSON.stringify({
-            event: 'playAudio',
-            media: {
-              contentType: currentStream.contentType || 'audio/x-l16',
-              sampleRate: currentStream.sampleRate || VOBIZ_STREAM_RATE,
-              payload: pcm16.toString('base64'),
-            },
-          }));
+          const bytesPerChunk = Math.max(
+            320,
+            Math.floor(((currentStream.sampleRate || VOBIZ_STREAM_RATE) * 2 * VOBIZ_OUTBOUND_CHUNK_MS) / 1000)
+          );
+
+          for (let offset = 0; offset < pcm16.length; offset += bytesPerChunk) {
+            const chunk = pcm16.subarray(offset, Math.min(offset + bytesPerChunk, pcm16.length));
+            currentStream.chunkSequence += 1;
+            currentStream.ws.send(JSON.stringify({
+              event: 'playAudio',
+              sequenceNumber: currentStream.chunkSequence,
+              streamId: currentStream.streamId,
+              media: {
+                contentType: currentStream.contentType || 'audio/x-l16',
+                sampleRate: currentStream.sampleRate || VOBIZ_STREAM_RATE,
+                payload: chunk.toString('base64'),
+              },
+            }));
+          }
         } catch (err) {
           console.error('[AI Call] Error sending audio to VOBIZ stream:', err);
         }
