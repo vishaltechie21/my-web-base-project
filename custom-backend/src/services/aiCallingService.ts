@@ -509,6 +509,12 @@ export const aiCallingService = {
     error?: string;
   }> => {
     try {
+      console.log('[AI Call] initiateCallerDeskCall started', {
+        agentId: params.agentId,
+        leadId: params.leadId ?? null,
+        organizationTokenPresent: Boolean(params.organizationToken),
+      });
+
       let targetNumber = params.phoneNumber.replace(/[^\d]/g, '');
       if (targetNumber.length === 10) {
         // ok
@@ -637,10 +643,18 @@ export const aiCallingService = {
         if (match) {
           agentNum = match.agent_phone.replace(/\D/g, '');
           memberId = match.member_id;
+          console.log('[AI Call] CallerDesk member matched from SIP username', {
+            memberId,
+            agentNum,
+          });
         } else if (allMembers.length > 0) {
           const fb = allMembers[0]!;
           agentNum = fb.agent_phone.replace(/\D/g, '');
           memberId = fb.member_id;
+          console.log('[AI Call] CallerDesk member fallback selected', {
+            memberId,
+            agentNum,
+          });
         }
       } catch (err: unknown) {
         const msg = err instanceof Error ? err.message : String(err);
@@ -648,8 +662,18 @@ export const aiCallingService = {
       }
 
       if (envAgent) {
-        agentNum = envAgent;
-        memberId = '';
+        if (!memberId) {
+          agentNum = envAgent;
+          console.log('[AI Call] Using CALLERDESK_AI_AGENT_NUMBER fallback because no memberId was resolved', {
+            agentNum,
+          });
+        } else {
+          console.log('[AI Call] CALLERDESK_AI_AGENT_NUMBER is set, but keeping resolved CallerDesk member routing', {
+            memberId,
+            resolvedAgentNum: agentNum,
+            envAgent,
+          });
+        }
       }
 
       const otherVariant = agentNum.length === 10 ? `0${agentNum}` : agentNum.replace(/^0+/, '');
@@ -669,12 +693,28 @@ export const aiCallingService = {
       let callUrl: string;
       if (memberId) {
         callUrl = `${baseUrl}/click_to_call_v4?authcode=${encodeURIComponent(apiKey)}&calling_party_b=${encodeURIComponent(targetNumber)}&deskphone=${encodeURIComponent(deskphoneForApi)}&call_from_did=1&member_id=${encodeURIComponent(memberId)}`;
+        console.log('[AI Call] Using CallerDesk click_to_call_v4', {
+          memberId,
+          targetNumber,
+          deskphoneForApi,
+        });
       } else {
         callUrl = `${baseUrl}/click_to_call_v2?authcode=${encodeURIComponent(apiKey)}&calling_party_a=${encodeURIComponent(agentNum)}&calling_party_b=${encodeURIComponent(targetNumber)}&deskphone=${encodeURIComponent(deskphoneForApi)}&call_from_did=1`;
+        console.log('[AI Call] Using CallerDesk click_to_call_v2', {
+          agentNum,
+          targetNumber,
+          deskphoneForApi,
+        });
       }
 
       const response = await axios.get(callUrl);
       const data = response.data;
+      console.log('[AI Call] CallerDesk click_to_call response received', {
+        type: data?.type ?? null,
+        message: data?.message ?? null,
+        error: data?.error ?? null,
+        hasData: Boolean(data?.data),
+      });
 
       if (data?.type !== 'success') {
         callContexts.delete(callRef);

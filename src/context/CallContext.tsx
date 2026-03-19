@@ -222,20 +222,22 @@ export function CallProvider({ children }: { children: ReactNode }) {
         phoneNumber,
         leadName,
         assignedAgentId,
-        platform
+        platform,
+        aiProvider
     }: {
         leadId: string;
         phoneNumber: string;
         leadName: string;
         assignedAgentId: string;
         platform: 'tata_tele' | 'callerdesk' | 'ai_agent';
+        aiProvider?: 'vobiz' | 'callerdesk';
     }) => {
         if (!user) {
             Swal.fire('Error', 'User profile not loaded', 'error');
             return;
         }
 
-        console.log('CallContext initiateCall:', { leadId, phoneNumber, platform });
+        console.log('CallContext initiateCall:', { leadId, phoneNumber, platform, aiProvider: aiProvider || null });
 
         // Set immediate optimistic state
         setCurrentCall({
@@ -269,7 +271,8 @@ export function CallProvider({ children }: { children: ReactNode }) {
                     phoneNumber,
                     agentId: assignedAgentId,
                     leadId,
-                    leadName
+                    leadName,
+                    provider: aiProvider
                 });
             }
             // --- CallerDesk ---

@@ -36,6 +36,7 @@ export default function ClickToCall({
   const [tataTeleConfigured, setTataTeleConfigured] = useState(false);
   const [callerDeskConfigured, setCallerDeskConfigured] = useState(false);
   const [assignedAgentProfileType, setAssignedAgentProfileType] = useState<string | null>(null);
+  const [assignedAiProvider, setAssignedAiProvider] = useState<'vobiz' | 'callerdesk' | null>(null);
   const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
 
   const buttonRef = useRef<HTMLButtonElement>(null);
@@ -49,7 +50,7 @@ export default function ClickToCall({
 
     const { data, error } = await supabase
       .from('users')
-      .select('agent_type, profile_type')
+      .select('agent_type, profile_type, preferences')
       .eq('id', assignedAgentId)
       .eq('role', 'agent')
       .maybeSingle();
@@ -57,11 +58,16 @@ export default function ClickToCall({
     if (error) {
       console.error('Error loading assigned agent type:', error);
       setAssignedAgentProfileType(null);
+      setAssignedAiProvider(null);
       return null;
     }
 
     const resolvedAgentType = getAgentType(data);
+    const rawProvider = String((data?.preferences as Record<string, unknown> | null)?.ai_calling_provider || '').trim().toLowerCase();
+    const resolvedProvider: 'vobiz' | 'callerdesk' | null =
+      rawProvider === 'vobiz' || rawProvider === 'callerdesk' ? rawProvider : null;
     setAssignedAgentProfileType(resolvedAgentType);
+    setAssignedAiProvider(resolvedProvider);
     return resolvedAgentType;
   }, [assignedAgentId]);
 
@@ -276,7 +282,8 @@ export default function ClickToCall({
         phoneNumber,
         leadName: leadName || 'Unknown Lead',
         assignedAgentId,
-        platform
+        platform,
+        aiProvider: platform === 'ai_agent' ? (assignedAiProvider || 'vobiz') : undefined
       });
 
       // 4. Success Logic

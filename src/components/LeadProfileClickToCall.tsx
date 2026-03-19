@@ -39,6 +39,7 @@ export default function LeadProfileClickToCall({
         callerdesk: false
     });
     const [assignedAgentProfileType, setAssignedAgentProfileType] = useState<string | null>(null);
+    const [assignedAiProvider, setAssignedAiProvider] = useState<'vobiz' | 'callerdesk' | null>(null);
     const [showMenu, setShowMenu] = useState(false);
     const [menuPosition, setMenuPosition] = useState({ top: 0, left: 0 });
 
@@ -53,7 +54,7 @@ export default function LeadProfileClickToCall({
 
             const { data, error } = await supabase
                 .from('users')
-                .select('agent_type, profile_type')
+                .select('agent_type, profile_type, preferences')
                 .eq('id', assignedAgentId)
                 .eq('role', 'agent')
                 .maybeSingle();
@@ -61,11 +62,17 @@ export default function LeadProfileClickToCall({
         if (error) {
             console.error('Error loading assigned agent type:', error);
             setAssignedAgentProfileType(null);
+            setAssignedAiProvider(null);
             return null;
         }
 
             const resolvedAgentType = getAgentType(data);
+            const rawProvider = String((data?.preferences as Record<string, unknown> | null)?.ai_calling_provider || '').trim().toLowerCase();
+            const resolvedProvider: 'vobiz' | 'callerdesk' | null =
+                rawProvider === 'vobiz' || rawProvider === 'callerdesk' ? rawProvider : null;
+
             setAssignedAgentProfileType(resolvedAgentType);
+            setAssignedAiProvider(resolvedProvider);
             return resolvedAgentType;
         }, [assignedAgentId]);
 
@@ -177,7 +184,8 @@ export default function LeadProfileClickToCall({
                 phoneNumber,
                 leadName: leadName || 'Unknown Lead',
                 assignedAgentId,
-                platform
+                platform,
+                aiProvider: platform === 'ai_agent' ? (assignedAiProvider || 'vobiz') : undefined
             });
 
         } catch (err: unknown) {
