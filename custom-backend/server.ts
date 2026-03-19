@@ -71,6 +71,7 @@ import adminAnalyticsRoutes from './src/routes/adminAnalytics.js';
 
 const app = express();
 const server = http.createServer(app);
+aiCallingService.initializeVobizStreamServer(server);
 
 // Initialize Socket.IO with CORS configuration
 const io = new SocketIOServer(server, {
@@ -955,4 +956,3 @@ process.on('unhandledRejection', (reason) => {
   console.error('Unhandled Rejection:', reason);
 
 });
-

@@ -1,6 +1,30 @@
 import type { Request, Response } from 'express';
 import { aiCallingService } from '../services/aiCallingService.js';
 
+function buildVobizPayload(req: Request): Record<string, unknown> {
+  const body =
+    req.body && typeof req.body === 'object' && !Array.isArray(req.body)
+      ? req.body as Record<string, unknown>
+      : {};
+
+  const query =
+    req.query && typeof req.query === 'object'
+      ? req.query as Record<string, unknown>
+      : {};
+
+  const xCallId = req.headers['x-call-id'];
+  const xRequestId = req.headers['x-vobiz-request-id'];
+  const host = req.headers['host'];
+
+  return {
+    ...query,
+    ...body,
+    header_call_uuid: Array.isArray(xCallId) ? xCallId[0] : xCallId,
+    header_request_uuid: Array.isArray(xRequestId) ? xRequestId[0] : xRequestId,
+    header_host: Array.isArray(host) ? host[0] : host,
+  };
+}
+
 export const aiCallingController = {
   /**
    * Initiate an AI-powered outbound call via CallerDesk SIP
@@ -101,7 +125,8 @@ export const aiCallingController = {
    */
   handleOutboundCall: async (req: Request, res: Response) => {
     try {
-      const xml = await aiCallingService.handleOutboundCall(req.body);
+      const payload = buildVobizPayload(req);
+      const xml = await aiCallingService.handleOutboundCall(payload);
       res.set('Content-Type', 'text/xml');
       res.send(xml);
     } catch (error: unknown) {
@@ -116,7 +141,8 @@ export const aiCallingController = {
    */
   handleGather: async (req: Request, res: Response) => {
     try {
-      const xml = await aiCallingService.handleGather(req.body);
+      const payload = buildVobizPayload(req);
+      const xml = await aiCallingService.handleGather(payload);
       res.set('Content-Type', 'text/xml');
       res.send(xml);
     } catch (error: unknown) {
@@ -131,7 +157,8 @@ export const aiCallingController = {
    */
   handleCallStatus: async (req: Request, res: Response) => {
     try {
-      await aiCallingService.handleCallStatus(req.body);
+      const payload = buildVobizPayload(req);
+      await aiCallingService.handleCallStatus(payload);
       res.status(200).send('OK');
     } catch (error: unknown) {
       console.error('Error handling call status:', error);

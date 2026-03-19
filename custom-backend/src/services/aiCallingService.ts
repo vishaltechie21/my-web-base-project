@@ -1,9 +1,8 @@
 import axios from 'axios';
+import type { Server as HttpServer } from 'http';
+import WebSocket, { WebSocketServer } from 'ws';
 import { openAIRealtimeService, openAIService } from './openAIService.js';
 import { crmDataService } from './crmDataService.js';
-import { AI_PROMPTS } from '../config/ai/prompts.js';
-import { openaiAudioService } from './openai.audio.service.js';
-import OpenAI from 'openai';
 import {
   sipService,
   mulawBufferToLinear,
@@ -23,6 +22,7 @@ const CALLERDESK_AI_DESKPHONE = process.env.CALLERDESK_AI_DESKPHONE || '';
 const CALLERDESK_AI_AGENT_NUMBER = process.env.CALLERDESK_AI_AGENT_NUMBER || '';
 
 const EXOTEL_RATE = 8000;
+const VOBIZ_STREAM_RATE = 16000;
 const OPENAI_RATE = 24000;
 
 interface AiCallContext {
@@ -49,14 +49,25 @@ const recentlyEndedCalls = new Map<string, { endTime: Date; status: 'completed' 
 /** Map SIP Call-ID back to our internal call reference */
 const sipCallIdToRef = new Map<string, string>();
 const hangupInProgress = new Set<string>();
+const vobizStreamIdToCallSid = new Map<string, string>();
+const vobizCallSidToStream = new Map<string, {
+  ws: WebSocket;
+  streamId: string;
+  sampleRate: number;
+  contentType: string;
+}>();
+let vobizWssInitialized = false;
 
 type AiCallingProvider = 'callerdesk' | 'vobiz';
 
-type VobizChatRole = 'system' | 'user' | 'assistant';
-type VobizChatMessage = { role: VobizChatRole; content: string };
-
-const openai = new OpenAI({ apiKey: process.env.OPEN_AI_API_KEY });
-const vobizChats = new Map<string, VobizChatMessage[]>();
+function escapeXml(text: string): string {
+  return text
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&apos;');
+}
 
 function getPreferredProvider(): AiCallingProvider {
   const raw = String(process.env.AI_CALLING_PROVIDER || '').trim().toLowerCase();
@@ -74,6 +85,17 @@ function resolvePublicBaseUrl(): string {
     throw new Error('BASE_URL or AI_CALLING_BASE_URL is required');
   }
   return baseUrl.replace(/\/$/, '');
+}
+
+function resolvePublicWebSocketUrl(pathname: string): string {
+  const baseUrl = resolvePublicBaseUrl();
+  if (baseUrl.startsWith('https://')) {
+    return `wss://${baseUrl.slice('https://'.length)}${pathname}`;
+  }
+  if (baseUrl.startsWith('http://')) {
+    return `ws://${baseUrl.slice('http://'.length)}${pathname}`;
+  }
+  return `${baseUrl}${pathname}`;
 }
 
 function resolveVobizCallBaseUrl(): string {
@@ -96,10 +118,16 @@ function extractVobizCallSid(body: Record<string, unknown> | { CallSid?: string 
   if (typeof direct === 'string' && direct.trim()) return direct.trim();
 
   const candidates: Array<unknown> = [
+    (body as Record<string, unknown>).CallUUID,
+    (body as Record<string, unknown>).call_uuid,
+    (body as Record<string, unknown>).callUUID,
     (body as Record<string, unknown>).uuid,
     (body as Record<string, unknown>).request_uuid,
+    (body as Record<string, unknown>).requestUUID,
     (body as Record<string, unknown>).call_uuid,
     (body as Record<string, unknown>).call_id,
+    (body as Record<string, unknown>).x_call_id,
+    (body as Record<string, unknown>).header_call_uuid,
   ];
 
   for (const v of candidates) {
@@ -111,6 +139,7 @@ function extractVobizCallSid(body: Record<string, unknown> | { CallSid?: string 
 function markCallEnded(callSid: string, status: 'completed' | 'failed'): void {
   const context = callContexts.get(callSid);
   const endTime = new Date();
+  const vobizStream = vobizCallSidToStream.get(callSid);
 
   if (context) {
     if (context.openaiSession) {
@@ -121,36 +150,72 @@ function markCallEnded(callSid: string, status: 'completed' | 'failed'): void {
     callContexts.delete(callSid);
   }
 
+  if (vobizStream) {
+    vobizStreamIdToCallSid.delete(vobizStream.streamId);
+    vobizCallSidToStream.delete(callSid);
+  }
+
   recentlyEndedCalls.set(callSid, { endTime, status });
   openAIService.clearConversationContext(callSid);
 }
 
-async function generateVobizText(callSid: string, userText: string, context: AiCallContext | undefined): Promise<string> {
-  const history = vobizChats.get(callSid) ?? [{ role: 'system', content: AI_PROMPTS.system }];
+async function loadRealtimeContextData(context: AiCallContext): Promise<{ leadData: unknown; projectsData: unknown[] }> {
+  let leadData = context.leadData;
+  let projectsData: unknown[] = [];
 
-  if (context?.leadData && typeof context.leadData === 'object') {
-    const lead = context.leadData as Record<string, unknown>;
-    const leadSummary = `Lead: ${String(lead.full_name || lead.name || '').trim() || 'Unknown'}, Phone: ${String(lead.phone || '')}, Status: ${String(lead.status || '')}`;
-    if (!history.some(m => m.role === 'system' && m.content.includes('Lead:'))) {
-      history.push({ role: 'system', content: `Context:\n${leadSummary}` });
+  if (context.leadId) {
+    try {
+      const crmData = await crmDataService.getLeadData(context.leadId);
+      leadData = typeof leadData === 'object' && leadData !== null
+        ? { ...(leadData as object), ...(crmData as object) }
+        : crmData;
+    } catch (err) {
+      console.error('[AI Call] Error loading CRM data:', err);
     }
   }
 
-  history.push({ role: 'user', content: userText });
+  if (context.organizationToken) {
+    try {
+      const rawProjects = await crmDataService.getProjectsData(context.organizationToken);
+      const enriched = await Promise.all(
+        rawProjects.map(async (p) => {
+          try {
+            const stats = await crmDataService.getProjectInventoryStats((p as Record<string, unknown>).id as string);
+            return { ...p, ...stats };
+          } catch {
+            return p;
+          }
+        })
+      );
+      projectsData = enriched;
+    } catch (err) {
+      console.error('[AI Call] Error loading projects data:', err);
+    }
+  }
 
-  const model = process.env.OPENAI_TEXT_MODEL || 'gpt-4o-mini';
+  return { leadData, projectsData };
+}
 
-  const resp = await openai.chat.completions.create({
-    model,
-    messages: history.map((m) => ({ role: m.role, content: m.content })),
-    temperature: 0.4,
-  });
+function buildRealtimeIntroPrompt(agentName: string, leadData: unknown): string {
+  const leadRecord = leadData && typeof leadData === 'object' ? leadData as Record<string, unknown> : {};
+  const resolvedLeadName = String(leadRecord.full_name || leadRecord.name || leadRecord.first_name || '').trim();
+  return resolvedLeadName
+    ? `Start the call with a short, natural introduction in Hindi or Hinglish. In the first response, clearly say that you are ${agentName} from MaxPine Group, that you are calling regarding the lead's property enquiry or requirement, and then politely ask if you are speaking with ${resolvedLeadName} ji. Use feminine phrasing. After that, pause and wait for the lead's response.`
+    : `Start the call with a short, natural introduction in Hindi or Hinglish. In the first response, clearly say that you are ${agentName} from MaxPine Group and that you are calling regarding the lead's property enquiry or requirement. Then politely confirm you are speaking with the lead. Use feminine phrasing. After that, pause and wait for the lead's response.`;
+}
 
-  const text = resp.choices[0]?.message?.content?.trim() || '';
-  history.push({ role: 'assistant', content: text || AI_PROMPTS.error });
-  vobizChats.set(callSid, history.slice(-24));
-
-  return text || AI_PROMPTS.error;
+async function finalizeRealtimeCall(callKey: string, context: AiCallContext | undefined): Promise<void> {
+  if (!context) return;
+  try {
+    await openAIService.finalizeConversation(callKey, {
+      leadId: context.leadId,
+      agentId: context.agentId,
+      agentName: context.agentName,
+      organizationToken: context.organizationToken,
+    });
+  } catch (err) {
+    console.error('[AI Call] Error finalizing conversation:', err);
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -223,6 +288,14 @@ export const aiCallingService = {
     error?: string;
   }> => {
     try {
+      const { data: agent } = await supabase
+        .from('users')
+        .select('name')
+        .eq('id', params.agentId)
+        .eq('role', 'agent')
+        .maybeSingle();
+
+      const agentName = agent?.name?.trim() || 'AI Agent';
       let targetNumber = params.phoneNumber.trim();
 
       if (!targetNumber.startsWith('+')) {
@@ -278,7 +351,7 @@ export const aiCallingService = {
       const context: AiCallContext = {
         leadId: params.leadId ?? undefined,
         agentId: params.agentId,
-        agentName: params.leadName?.trim() ? params.leadName.trim() : 'AI Agent',
+        agentName,
         organizationToken: params.organizationToken,
         provider: 'vobiz',
         leadData: params.leadData ?? undefined,
@@ -311,44 +384,26 @@ export const aiCallingService = {
    */
 
   handleOutboundCall: async (body: { CallSid?: string; [key: string]: unknown }): Promise<string> => {
-  const callSid = extractVobizCallSid(body);
+    const callSid = extractVobizCallSid(body);
+    console.log('[AI Call] VOBIZ outbound webhook payload:', JSON.stringify(body));
+    console.log('[AI Call] VOBIZ outbound extracted callSid:', callSid || '<missing>');
 
-  console.log("handle", callSid);
+    const context = callSid ? callContexts.get(callSid) : undefined;
+    console.log('📞 Vobiz Call Answered:', callSid);
 
-  const cleanBaseUrl = resolvePublicBaseUrl();
-
-  const context = callSid ? callContexts.get(callSid) : undefined;
-
-  console.log("📞 Vobiz Call Answered:", callSid);
-  if (context) {
-    context.status = 'answered';
-  }
-
-  let greeting = AI_PROMPTS.greeting;
-
-  // CRM attach
-  if (context?.leadId) {
-    try {
-      const crmData = await crmDataService.getLeadData(context.leadId);
-      context.leadData = crmData;
-
-      if (crmData?.name) {
-        greeting = `Hello ${crmData.name}, this is Shalini from MaxPine Group. How can I help you today?`;
-      }
-    } catch (err) {
-      console.error("CRM Error:", err);
+    if (context) {
+      context.status = 'answered';
+    } else {
+      console.warn('[AI Call] No VOBIZ context found for outbound webhook callSid');
     }
-  }
 
-  // 🔥 TEXT → AUDIO
-  const audioUrl = await openaiAudioService.generateAudio(greeting, callSid);
-
-  return `
+    const streamUrl = resolvePublicWebSocketUrl('/api/ai-calling/vobiz-stream');
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Play>${audioUrl}</Play>
-  <GetInput type="speech" action="${cleanBaseUrl}/api/ai-calling/webhook" />
-</Response>
-`;
+  <Stream bidirectional="true" keepCallAlive="true" contentType="audio/x-l16;rate=${VOBIZ_STREAM_RATE}" streamTimeout="86400">${escapeXml(streamUrl)}</Stream>
+</Response>`;
+    console.log('[AI Call] VOBIZ outbound XML response:', xml);
+    return xml;
 },
 
   /**
@@ -357,91 +412,18 @@ export const aiCallingService = {
   handleGather: async (
   body: Record<string, unknown>
 ): Promise<string> => {
-
-  const callSid = extractVobizCallSid(body);
-  const cleanBaseUrl = resolvePublicBaseUrl();
-
-  // 🔥 Safe speech extraction
-  let speechResult = "";
-
-  if (typeof body.SpeechResult === "string") {
-    speechResult = body.SpeechResult;
-  } else if (typeof body.speech === "string") {
-    speechResult = body.speech;
-  } else if (typeof body.input === "string") {
-    speechResult = body.input;
-  }
-
-  speechResult = speechResult.trim();
-
-  const context = callSid ? callContexts.get(callSid) : undefined;
-
-  console.log("🗣 User:", speechResult);
-
-  // ❌ No speech OR no context
-  if (!speechResult || !context) {
-    const retryAudio = await openaiAudioService.generateAudio(
-      AI_PROMPTS.noSpeech,
-      callSid
-    );
-
-    return `
+    console.log('[AI Call] Legacy VOBIZ gather webhook hit while realtime stream mode is enabled:', JSON.stringify(body));
+    return `<?xml version="1.0" encoding="UTF-8"?>
 <Response>
-  <Play>${retryAudio}</Play>
-  <GetInput type="speech" action="${cleanBaseUrl}/api/ai-calling/webhook" />
-</Response>
-`;
-  }
-
-  try {
-    // 🔥 CRM Data
-    const crmData = context.leadId
-      ? await crmDataService.getLeadData(context.leadId)
-      : null;
-
-    const projectsData = await crmDataService.getProjectsData(
-      context.organizationToken ?? ""
-    );
-
-    context.leadData = context.leadData ?? crmData ?? context.leadData;
-    void projectsData;
-
-    const aiText = await generateVobizText(callSid, speechResult, context);
-
-    // 🔊 TEXT → AUDIO
-    const audioUrl = await openaiAudioService.generateAudio(
-      aiText,
-      callSid
-    );
-
-    return `
-<Response>
-  <Play>${audioUrl}</Play>
-  <GetInput type="speech" action="${cleanBaseUrl}/api/ai-calling/webhook" />
-</Response>
-`;
-
-  } catch (error) {
-    console.error("❌ AI Error:", error);
-
-    const errorAudio = await openaiAudioService.generateAudio(
-      AI_PROMPTS.error,
-      callSid
-    );
-
-    return `
-<Response>
-  <Play>${errorAudio}</Play>
   <Hangup />
-</Response>
-`;
-  }
-},
+</Response>`;
+  },
 
   /**
    * Handle call status updates
    */
   handleCallStatus: async (body: Record<string, unknown>): Promise<void> => {
+    console.log('[AI Call] VOBIZ status webhook payload:', JSON.stringify(body));
     const callStatus = String(
       (body.CallStatus as unknown) ||
       (body.call_status as unknown) ||
@@ -454,6 +436,9 @@ export const aiCallingService = {
       const context = callContexts.get(callSid);
 
       if (context) {
+        if (context.provider === 'vobiz') {
+          await finalizeRealtimeCall(callSid, context);
+        }
         markCallEnded(callSid, callStatus === 'completed' ? 'completed' : 'failed');
       }
     }
@@ -470,6 +455,7 @@ export const aiCallingService = {
 
     // VOBIZ path: try provider hangup first, then always settle local state.
     if (ctx?.provider === 'vobiz') {
+      await finalizeRealtimeCall(callSid, ctx);
       try {
         const vobizAuthId = process.env.VOBIZ_AUTH_ID;
         const vobizAuthToken = process.env.VOBIZ_AUTH_TOKEN;
@@ -500,6 +486,206 @@ export const aiCallingService = {
     }
 
     markCallEnded(callSid, 'completed');
+  },
+
+  initializeVobizStreamServer: (server: HttpServer): void => {
+    if (vobizWssInitialized) return;
+
+    const wss = new WebSocketServer({ noServer: true });
+
+    server.on('upgrade', (request, socket, head) => {
+      try {
+        const url = new URL(request.url || '/', 'http://localhost');
+        if (url.pathname !== '/api/ai-calling/vobiz-stream') {
+          return;
+        }
+
+        wss.handleUpgrade(request, socket, head, (ws) => {
+          wss.emit('connection', ws, request);
+        });
+      } catch (error) {
+        console.error('[AI Call] Failed to upgrade VOBIZ stream socket:', error);
+        socket.destroy();
+      }
+    });
+
+    wss.on('connection', (ws) => {
+      console.log('[AI Call] VOBIZ stream socket connected');
+
+      ws.on('message', async (raw) => {
+        try {
+          const event = JSON.parse(raw.toString()) as Record<string, unknown>;
+          const eventType = String(event.event || '').toLowerCase();
+
+          if (eventType === 'start') {
+            const start = (event.start && typeof event.start === 'object')
+              ? event.start as Record<string, unknown>
+              : {};
+            const mediaFormat = (start.mediaFormat && typeof start.mediaFormat === 'object')
+              ? start.mediaFormat as Record<string, unknown>
+              : {};
+            const callSid = String(
+              event.callId ||
+              event.call_id ||
+              event.call_uuid ||
+              event.CallUUID ||
+              event.RequestUUID ||
+              start.callId ||
+              start.call_id ||
+              start.call_uuid ||
+              ''
+            ).trim();
+            const streamId = String(event.streamId || event.stream_id || start.streamId || start.stream_id || '').trim();
+            const media = (event.media && typeof event.media === 'object')
+              ? event.media as Record<string, unknown>
+              : {};
+            const sampleRate = Number(
+              media.sampleRate ||
+              media.sample_rate ||
+              mediaFormat.sampleRate ||
+              mediaFormat.sample_rate ||
+              VOBIZ_STREAM_RATE
+            ) || VOBIZ_STREAM_RATE;
+            const contentType = String(
+              media.contentType ||
+              media.content_type ||
+              mediaFormat.encoding ||
+              `audio/x-l16`
+            );
+
+            if (!callSid || !streamId) {
+              console.warn('[AI Call] VOBIZ start event missing callSid/streamId', event);
+              return;
+            }
+
+            vobizStreamIdToCallSid.set(streamId, callSid);
+            vobizCallSidToStream.set(callSid, { ws, streamId, sampleRate, contentType });
+            await aiCallingService.handleVobizStreamStart(callSid);
+            return;
+          }
+
+          if (eventType === 'media') {
+            const mediaEvent = (event.media && typeof event.media === 'object')
+              ? event.media as Record<string, unknown>
+              : {};
+            const streamId = String(event.streamId || event.stream_id || mediaEvent.streamId || mediaEvent.stream_id || '').trim();
+            const callSid = vobizStreamIdToCallSid.get(streamId);
+            const payload = typeof mediaEvent.payload === 'string' ? mediaEvent.payload : '';
+            const sampleRate = Number(mediaEvent.sampleRate || mediaEvent.sample_rate || VOBIZ_STREAM_RATE) || VOBIZ_STREAM_RATE;
+            const contentType = String(mediaEvent.contentType || mediaEvent.content_type || 'audio/x-l16');
+
+            if (!callSid || !payload) return;
+            aiCallingService.handleVobizIncomingAudio(callSid, Buffer.from(payload, 'base64'), sampleRate, contentType);
+            return;
+          }
+
+          if (eventType === 'stop' || eventType === 'close') {
+            const streamId = String(event.streamId || event.stream_id || '').trim();
+            const callSid = vobizStreamIdToCallSid.get(streamId);
+            if (callSid) {
+              aiCallingService.handleVobizStreamStop(callSid);
+            }
+            return;
+          }
+        } catch (error) {
+          console.error('[AI Call] Failed to process VOBIZ stream event:', error);
+        }
+      });
+
+      ws.on('close', () => {
+        for (const [callSid, stream] of vobizCallSidToStream.entries()) {
+          if (stream.ws === ws) {
+            vobizCallSidToStream.delete(callSid);
+            vobizStreamIdToCallSid.delete(stream.streamId);
+          }
+        }
+      });
+    });
+
+    vobizWssInitialized = true;
+    console.log('[AI Call] VOBIZ realtime stream server initialized at /api/ai-calling/vobiz-stream');
+  },
+
+  handleVobizStreamStart: async (callSid: string): Promise<void> => {
+    const context = callContexts.get(callSid);
+    const stream = vobizCallSidToStream.get(callSid);
+
+    if (!context || !stream) {
+      console.warn('[AI Call] Cannot start VOBIZ realtime bridge without context/stream', { callSid });
+      return;
+    }
+
+    if (context.openaiSession) {
+      return;
+    }
+
+    context.status = 'answered';
+    const { leadData, projectsData } = await loadRealtimeContextData(context);
+    context.leadData = leadData;
+
+    const openaiSession = openAIRealtimeService.createSession(
+      callSid,
+      {
+        leadId: context.leadId,
+        leadData,
+        projectsData,
+        organizationToken: context.organizationToken,
+        agentName: context.agentName,
+        onEndCallRequested: () => {
+          void aiCallingService.requestEndCall(callSid);
+        },
+      },
+      (base64Audio: string) => {
+        const currentStream = vobizCallSidToStream.get(callSid);
+        if (!currentStream || currentStream.ws.readyState !== WebSocket.OPEN) {
+          return;
+        }
+
+        try {
+          const pcm24 = Buffer.from(base64Audio, 'base64');
+          const pcm16 = resamplePcm16(pcm24, OPENAI_RATE, currentStream.sampleRate || VOBIZ_STREAM_RATE);
+          currentStream.ws.send(JSON.stringify({
+            event: 'playAudio',
+            media: {
+              contentType: currentStream.contentType || 'audio/x-l16',
+              sampleRate: currentStream.sampleRate || VOBIZ_STREAM_RATE,
+              payload: pcm16.toString('base64'),
+            },
+          }));
+        } catch (err) {
+          console.error('[AI Call] Error sending audio to VOBIZ stream:', err);
+        }
+      },
+      () => {
+        openaiSession.sendText(buildRealtimeIntroPrompt(context.agentName, leadData));
+      }
+    );
+
+    context.openaiSession = openaiSession;
+    console.log('[AI Call] VOBIZ realtime bridge started', { callSid, streamId: stream.streamId });
+  },
+
+  handleVobizIncomingAudio: (callSid: string, payload: Buffer, sampleRate: number, _contentType: string): void => {
+    const context = callContexts.get(callSid);
+    if (!context?.openaiSession || !payload.length) {
+      return;
+    }
+
+    try {
+      const pcm24 = resamplePcm16(payload, sampleRate, OPENAI_RATE);
+      context.openaiSession.sendAudio(pcm24.toString('base64'));
+    } catch (err) {
+      console.error('[AI Call] Error forwarding VOBIZ audio to OpenAI:', err);
+    }
+  },
+
+  handleVobizStreamStop: (callSid: string): void => {
+    const stream = vobizCallSidToStream.get(callSid);
+    if (stream) {
+      vobizStreamIdToCallSid.delete(stream.streamId);
+      vobizCallSidToStream.delete(callSid);
+    }
+    console.log('[AI Call] VOBIZ stream stopped', { callSid });
   },
 
   initiateCallerDeskCall: async (params: InitiateCallParams): Promise<{
@@ -773,34 +959,8 @@ export const aiCallingService = {
     matchedCtx.status = 'answered';
     sipCallIdToRef.set(sipCallId, matchedRef);
 
-    let leadData = matchedCtx.leadData;
-    let projectsData: unknown[] = [];
-    if (matchedCtx.leadId) {
-      try {
-        const crmData = await crmDataService.getLeadData(matchedCtx.leadId);
-        leadData = typeof leadData === 'object' && leadData !== null
-          ? { ...leadData as object, ...crmData as object }
-          : crmData;
-      } catch (err) {
-        console.error('[AI Call] Error loading CRM data:', err);
-      }
-    }
-    if (matchedCtx.organizationToken) {
-      try {
-        const rawProjects = await crmDataService.getProjectsData(matchedCtx.organizationToken);
-        const enriched = await Promise.all(
-          rawProjects.map(async (p) => {
-            try {
-              const stats = await crmDataService.getProjectInventoryStats(p.id as string);
-              return { ...p, ...stats };
-            } catch { return p; }
-          })
-        );
-        projectsData = enriched;
-      } catch (err) {
-        console.error('[AI Call] Error loading projects data:', err);
-      }
-    }
+    const { leadData, projectsData } = await loadRealtimeContextData(matchedCtx);
+    matchedCtx.leadData = leadData;
 
     const openaiSession = openAIRealtimeService.createSession(
       sipCallId,
@@ -824,14 +984,7 @@ export const aiCallingService = {
         }
       },
       () => {
-        const leadRecord = leadData && typeof leadData === 'object' ? leadData as Record<string, unknown> : {};
-        const resolvedLeadName = String(leadRecord.full_name || leadRecord.name || leadRecord.first_name || '').trim();
-        const introPrompt = resolvedLeadName
-          ? `Start the call with a short, natural introduction in Hindi or Hinglish. In the first response, clearly say that you are ${matchedCtx.agentName} from MaxPine Group, that you are calling regarding the lead's property enquiry or requirement, and then politely ask if you are speaking with ${resolvedLeadName} ji. Use feminine phrasing. After that, pause and wait for the lead's response.`
-          : `Start the call with a short, natural introduction in Hindi or Hinglish. In the first response, clearly say that you are ${matchedCtx.agentName} from MaxPine Group and that you are calling regarding the lead's property enquiry or requirement. Then politely confirm you are speaking with the lead. Use feminine phrasing. After that, pause and wait for the lead's response.`;
-        openaiSession.sendText(
-          introPrompt
-        );
+        openaiSession.sendText(buildRealtimeIntroPrompt(matchedCtx.agentName, leadData));
       }
     );
 
@@ -860,16 +1013,7 @@ export const aiCallingService = {
     }
 
     if (ctx) {
-      try {
-        await openAIService.finalizeConversation(sipCallId, {
-          leadId: ctx.leadId,
-          agentId: ctx.agentId,
-          agentName: ctx.agentName,
-          organizationToken: ctx.organizationToken,
-        });
-      } catch (err) {
-        console.error('[AI Call] Error finalizing conversation:', err);
-      }
+      await finalizeRealtimeCall(sipCallId, ctx);
     }
 
     if (ref) {
