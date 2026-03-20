@@ -23,6 +23,8 @@ import Organizations from './pages/organizations/Organizations'
 import OrganizationDetails from './pages/organizations/OrganizationDetails'
 import OrganizationTokens from './pages/organizations/OrganizationTokens'
 import MyOrganization from './pages/organizations/MyOrganization'
+import TeamManagers from './pages/organizations/TeamManagers'
+import TeamAgents from './pages/organizations/TeamAgents'
 import UsersList from './pages/users/UsersList'
 import ManageChannelPartners from './pages/users/ManageChannelPartners'
 import ManageIndependentTeam from './pages/users/ManageIndependentTeam'
@@ -243,6 +245,20 @@ export default function App() {
                             <RoleGuard allowedRoles={['organization']}>
                               <FeatureGuard feature="team_management">
                                 <MyOrganization />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/my-organization/managers" element={
+                            <RoleGuard allowedRoles={['organization']}>
+                              <FeatureGuard feature="team_management">
+                                <TeamManagers />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/my-organization/agents" element={
+                            <RoleGuard allowedRoles={['organization']}>
+                              <FeatureGuard feature="team_management">
+                                <TeamAgents />
                               </FeatureGuard>
                             </RoleGuard>
                           } />
@@ -1316,6 +1332,20 @@ export default function App() {
                               </FeatureGuard>
                             </RoleGuard>
                           } />
+                          <Route path="/organization/team/managers" element={
+                            <RoleGuard allowedRoles={['organization']}>
+                              <FeatureGuard feature="team_management">
+                                <TeamManagers />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/organization/team/agents" element={
+                            <RoleGuard allowedRoles={['organization']}>
+                              <FeatureGuard feature="team_management">
+                                <TeamAgents />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
                           <Route path="/organization/projects" element={
                             <RoleGuard allowedRoles={['organization']}>
                               <FeatureGuard feature="inventory_management">
@@ -1457,6 +1487,8 @@ export default function App() {
                           <Route path="/activities" element={<RoleBasedRedirect />} />
                           <Route path="/activities/closed" element={<RoleBasedRedirect />} />
                           <Route path="/my-organization" element={<RoleBasedRedirect />} />
+                          <Route path="/my-organization/managers" element={<RoleBasedRedirect />} />
+                          <Route path="/my-organization/agents" element={<RoleBasedRedirect />} />
                           <Route path="/manager/my-team" element={<RoleBasedRedirect />} />
                           <Route path="/projects" element={<RoleBasedRedirect />} />
                           <Route path="/inventory/overdue-units" element={<RoleBasedRedirect />} />

@@ -3,20 +3,20 @@
 /* Maxpine CRM Color Theme - Professional */
 @layer base {
   :root {
-    /* Primary Teal */
-    --color-primary: rgb(45, 101, 188);
-    --color-primary-dark: rgb(30, 63, 115);
-    --color-primary-light: rgb(74, 123, 200);
-    --color-primary-50: rgb(240, 244, 249);
-    --color-primary-100: rgb(214, 226, 240);
-    --color-primary-200: rgb(179, 201, 225);
-    --color-primary-300: rgb(143, 176, 210);
-    --color-primary-400: rgb(107, 151, 195);
-    --color-primary-500: rgb(45, 101, 188);
-    --color-primary-600: rgb(38, 74, 138);
-    --color-primary-700: rgb(30, 63, 115);
-    --color-primary-800: rgb(22, 52, 92);
-    --color-primary-900: rgb(14, 41, 69);
+    /* Primary (Green) - aligned with success */
+    --color-primary: rgb(5, 118, 66);
+    --color-primary-dark: rgb(4, 94, 53);
+    --color-primary-light: rgb(34, 160, 105);
+    --color-primary-50: rgb(230, 247, 237);
+    --color-primary-100: rgb(187, 235, 213);
+    --color-primary-200: rgb(134, 215, 178);
+    --color-primary-300: rgb(74, 190, 140);
+    --color-primary-400: rgb(34, 160, 105);
+    --color-primary-500: rgb(5, 118, 66);
+    --color-primary-600: rgb(4, 94, 53);
+    --color-primary-700: rgb(3, 75, 42);
+    --color-primary-800: rgb(2, 58, 32);
+    --color-primary-900: rgb(1, 42, 23);
 
     /* Secondary Colors */
     --color-secondary: rgb(102, 102, 102);
@@ -38,10 +38,10 @@
     --color-error-light: rgb(252, 232, 232);
     --color-error-dark: rgb(169, 40, 38);
 
-    /* Info (Blue) */
-    --color-info: rgb(14, 165, 233);
-    --color-info-light: rgb(224, 242, 254);
-    --color-info-dark: rgb(11, 132, 186);
+    /* Info (Green tint - informational states) */
+    --color-info: rgb(22, 163, 74);
+    --color-info-light: rgb(220, 252, 231);
+    --color-info-dark: rgb(20, 128, 61);
 
     /* Resell (Green-Gold-Black Metallic) - Unique & Professional */
     --color-resell: rgb(22, 101, 52);
@@ -52,7 +52,7 @@
     --color-chart-purple: rgb(168, 85, 247);
 
     /* Professional Chart Colors - Lighter & More Professional */
-    --color-chart-blue-light: rgb(45, 108, 188);
+    --color-chart-blue-light: rgb(34, 160, 105);
     --color-chart-orange-light: rgb(200, 100, 50);
     --color-chart-green-light: rgb(50, 150, 100);
     --color-chart-purple-light: rgb(120, 80, 180);
@@ -88,6 +88,15 @@
     --color-background-secondary: rgb(255, 255, 255);
     --color-background-overlay: rgba(0, 0, 0, 0.5);
   }
+
+  /*
+   * Responsive breakpoints (Tailwind defaults):
+   * sm: 640px  — tablet-ish; use for larger padding, 2-col grids
+   * md: 768px  — tablet
+   * lg: 1024px — desktop layout; sidebar visible, content padding increased
+   * xl: 1280px — wide; multi-column content
+   * Touch targets: min ~44px height/width for buttons and tappable elements.
+   */
 }
 
 @layer utilities {
@@ -119,6 +128,12 @@
   .break-words {
     word-break: break-word;
     overflow-wrap: anywhere;
+  }
+
+  /* Touch-friendly minimum size for buttons and tappable elements (mobile/tablet) */
+  .touch-target {
+    min-height: 44px;
+    min-width: 44px;
   }
 
   /* Primary Colors - Teal */
@@ -393,13 +408,17 @@
     color: var(--color-warning);
   }
 
-  /* Info Colors - Blue */
+  /* Info Colors - Green tint */
   .bg-info {
     background-color: var(--color-info);
   }
 
   .text-info {
     color: var(--color-info);
+  }
+
+  .text-info-600 {
+    color: var(--color-info-dark);
   }
 
   .bg-info-light {

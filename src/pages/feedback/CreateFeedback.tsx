@@ -293,7 +293,7 @@ export default function CreateFeedback() {
 
                   <div className="space-y-4 pointer-events-none">
                     <div className={`w-16 h-16 mx-auto rounded-full flex items-center justify-center transition-transform group-hover:scale-110 
-                      ${selectedFiles.length > 0 ? 'bg-white shadow-sm text-primary' : 'bg-gray-100 text-gray-400 group-hover:bg-blue-50 group-hover:text-primary'}
+                      ${selectedFiles.length > 0 ? 'bg-white shadow-sm text-primary' : 'bg-gray-100 text-gray-400 group-hover:bg-primary/10 group-hover:text-primary'}
                     `}>
                       <i className="fas fa-cloud-upload-alt text-2xl"></i>
                     </div>
@@ -312,7 +312,7 @@ export default function CreateFeedback() {
                       <div key={index} className="flex items-center p-3 bg-white border border-gray-200 rounded-xl shadow-sm hover:shadow-md transition-shadow">
                         <div className={`w-10 h-10 rounded-lg flex items-center justify-center mr-3 
                           ${file.type.includes('image') ? 'bg-purple-50 text-purple-600' :
-                            file.type.includes('pdf') ? 'bg-red-50 text-red-600' : 'bg-blue-50 text-blue-600'}
+                            file.type.includes('pdf') ? 'bg-red-50 text-red-600' : 'bg-primary/10 text-primary'}
                         `}>
                           <i className={`fas ${file.type.includes('image') ? 'fa-image' : file.type.includes('pdf') ? 'fa-file-pdf' : 'fa-file-alt'}`}></i>
                         </div>

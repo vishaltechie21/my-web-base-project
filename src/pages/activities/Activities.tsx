@@ -800,7 +800,7 @@ export default function Activities() {
   const getTaskTypeColor = (taskType: string) => {
     switch (taskType) {
       case "call":
-        return "text-blue-600 bg-blue-100 border-l-blue-500";
+        return "text-primary bg-primary/10 border-l-primary";
       case "meeting":
         return "text-green-600 bg-green-100 border-l-green-500";
       case "email":
@@ -817,7 +817,7 @@ export default function Activities() {
       case "high":
         return "text-orange-600 bg-orange-100";
       case "normal":
-        return "text-blue-600 bg-blue-100";
+        return "text-primary bg-primary/10";
       case "low":
         return "text-gray-600 bg-gray-100";
       default:

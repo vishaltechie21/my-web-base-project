@@ -16,6 +16,7 @@ import Avatar from '../../components/Avatar'
 import { supabase } from '../../../supabase/lib/supabase'
 import { formatDate } from '../../utils/dateFormat'
 import { API_BASE_URL } from '../../api'
+import { SectionCard } from '../../components/ui/SectionCard'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
 type UserRow = Database['public']['Tables']['users']['Row']
@@ -288,7 +289,7 @@ export default function Dashboard() {
 
   if (loading) {
     return (
-      <div className="mx-auto w-full max-w-7xl">
+      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
         <div className="animate-pulse">
           {/* Header Skeleton */}
           <div className="mb-8">
@@ -332,7 +333,7 @@ export default function Dashboard() {
 
   if (error) {
     return (
-      <div className="mx-auto w-full max-w-7xl">
+      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
         <h1 className="text-xl font-semibold text-neutral-900 sm:text-2xl">Dashboard</h1>
         <div className="mt-4 rounded-lg bg-error-light p-4">
           <div className="flex">
@@ -348,7 +349,7 @@ export default function Dashboard() {
 
   if (!dashboardData) {
     return (
-      <div className="mx-auto w-full max-w-7xl">
+      <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
         <h1 className="text-xl font-semibold text-neutral-900 sm:text-2xl">Dashboard</h1>
         <div className="mt-4 rounded-lg bg-neutral-50 p-4">
           <p className="text-sm text-neutral-600">No dashboard data available</p>
@@ -400,8 +401,8 @@ export default function Dashboard() {
   ]
 
   return (
-    <div className="mx-auto w-full max-w-[1480px] space-y-8 pb-8">
-      <section className="relative overflow-hidden rounded-[30px] border border-[#dbead9] bg-[radial-gradient(circle_at_top_left,_rgba(22,163,74,0.18),_transparent_40%),linear-gradient(135deg,_#f6fff7,_#ffffff_58%,_#f3f4f6)] px-6 py-6 shadow-[0_24px_70px_rgba(15,23,42,0.08)] sm:px-8 lg:px-10 lg:py-8">
+    <div className="mx-auto w-full max-w-[1480px] space-y-8 px-4 pb-8 sm:px-6 lg:px-8">
+      <section className="relative overflow-hidden rounded-[30px] border border-[#dbead9] bg-[radial-gradient(circle_at_top_left,_rgba(22,163,74,0.18),_transparent_40%),linear-gradient(135deg,_#f6fff7,_#ffffff_58%,_#f3f4f6)] px-4 py-4 shadow-[0_24px_70px_rgba(15,23,42,0.08)] sm:px-6 sm:py-6 lg:px-10 lg:py-8">
         <div className="pointer-events-none absolute -right-10 top-0 h-44 w-44 rounded-full bg-[#dcfce7]/70 blur-3xl"></div>
         <div className="pointer-events-none absolute bottom-0 left-0 h-40 w-40 rounded-full bg-white/60 blur-2xl"></div>
         <div className="relative grid gap-6 xl:grid-cols-[minmax(0,1.65fr)_360px]">
@@ -426,10 +427,10 @@ export default function Dashboard() {
                   </div>
                 </div>
               </div>
-              <div className="flex flex-wrap items-center gap-3">
+              <div className="flex flex-wrap items-center gap-2 sm:gap-3">
                 <button
                   type="button"
-                  className="inline-flex items-center gap-2 rounded-full border border-neutral-200 bg-white/90 px-4 py-2 text-sm font-semibold text-neutral-700 shadow-sm transition-colors hover:bg-white"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full border border-neutral-200 bg-white/90 px-4 py-2.5 text-sm font-semibold text-neutral-700 shadow-sm transition-colors hover:bg-white"
                 >
                   <i className="fas fa-calendar-alt text-neutral-500"></i>
                   This Month
@@ -437,7 +438,7 @@ export default function Dashboard() {
                 <button
                   type="button"
                   onClick={() => navigate(getRoleBasedRoute('/deals', profile?.role))}
-                  className="inline-flex items-center gap-2 rounded-full bg-success px-5 py-2.5 text-sm font-semibold text-white shadow-[0_16px_32px_rgba(22,163,74,0.24)] transition-colors hover:bg-success-dark"
+                  className="inline-flex min-h-[44px] items-center gap-2 rounded-full bg-success px-5 py-2.5 text-sm font-semibold text-white shadow-[0_16px_32px_rgba(22,163,74,0.24)] transition-colors hover:bg-success-dark"
                 >
                   <i className="fas fa-plus"></i>
                   New Deal
@@ -627,20 +628,24 @@ function DashboardPanel({
   className?: string
 }) {
   return (
-    <div className={`h-full rounded-[28px] border border-[#d8ead9] bg-[linear-gradient(180deg,_rgba(247,252,248,0.96),_rgba(255,255,255,0.94))] p-6 shadow-[0_18px_45px_rgba(15,23,42,0.08)] backdrop-blur ${className}`}>
-      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <span className="mt-0.5 flex h-11 w-11 items-center justify-center rounded-2xl border border-[#cfe8d1] bg-[#edf9ef] text-success shadow-sm">
+    <div className={`h-full min-w-0 rounded-[1.75rem] border border-[#d8ead9] bg-[linear-gradient(180deg,_rgba(247,252,248,0.96),_rgba(255,255,255,0.94))] p-4 shadow-[0_1.125rem_2.8125rem_rgba(15,23,42,0.08)] backdrop-blur sm:p-6 ${className}`}>
+      <div className="mb-4 flex min-w-0 flex-col gap-3 sm:mb-6 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-4">
+        <div className="flex min-w-0 w-full flex-1 items-start gap-3">
+          <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#cfe8d1] bg-[#edf9ef] text-success shadow-sm">
             <i className={icon}></i>
           </span>
-          <div>
-            <h2 className="text-xl font-bold tracking-tight text-neutral-900">{title}</h2>
-            {description ? <p className="mt-1 text-sm leading-6 text-neutral-500">{description}</p> : null}
+          <div className="min-w-0 flex-1">
+            <h2 className="text-lg font-bold tracking-tight text-neutral-900 break-words sm:text-xl">{title}</h2>
+            {description ? (
+              <p className="mt-1 max-w-full text-xs leading-relaxed text-neutral-500 break-words text-pretty sm:text-sm sm:leading-6">
+                {description}
+              </p>
+            ) : null}
           </div>
         </div>
-        {action ? <div className="shrink-0">{action}</div> : null}
+        {action ? <div className="w-full shrink-0 sm:w-auto sm:min-w-0">{action}</div> : null}
       </div>
-      <div className="h-[calc(100%-5.5rem)] min-h-[280px]">{children}</div>
+      <div className="h-[calc(100%-5.5rem)] min-h-[17.5rem]">{children}</div>
     </div>
   )
 }
@@ -666,7 +671,7 @@ function StatCard({ title, value, icon, onClick, isActive, accent = 'primary', s
 
   return (
     <div
-      className={`group rounded-[26px] border border-neutral-200/80 bg-gradient-to-br ${s.surface} p-5 shadow-[0_18px_45px_rgba(15,23,42,0.05)] ring-1 ${s.ring} transition-all duration-200 ${
+      className={`group rounded-[1.625rem] border border-neutral-200/80 bg-gradient-to-br ${s.surface} p-5 shadow-[0_1.125rem_2.8125rem_rgba(15,23,42,0.05)] ring-1 ${s.ring} transition-all duration-200 ${
         isActive
           ? 'border-primary shadow-[0_24px_55px_rgba(37,99,235,0.16)]'
           : onClick
@@ -677,8 +682,8 @@ function StatCard({ title, value, icon, onClick, isActive, accent = 'primary', s
     >
       <div className="mb-6 flex items-start justify-between gap-4">
         <div>
-          <p className="text-[11px] font-semibold uppercase tracking-[0.28em] text-neutral-400">{title}</p>
-          {subtitle && <p className="mt-3 text-sm font-medium leading-6 text-neutral-500">{subtitle}</p>}
+          <p className="text-[0.6875rem] font-semibold uppercase tracking-[0.28em] text-neutral-400">{title}</p>
+          {subtitle && <p className="mt-3 text-sm font-medium leading-6 text-neutral-500 break-words">{subtitle}</p>}
         </div>
         <div className={`flex h-12 w-12 items-center justify-center rounded-2xl ${s.bg} flex-shrink-0`}>
           {isImageIcon ? (
@@ -690,7 +695,7 @@ function StatCard({ title, value, icon, onClick, isActive, accent = 'primary', s
       </div>
       <div className="flex items-end justify-between gap-4">
         <p className={`text-4xl leading-none font-black tracking-tight ${s.valueColor}`}>{value}</p>
-        <span className="rounded-full bg-white/80 px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.22em] text-neutral-400 shadow-sm">
+        <span className="rounded-full bg-white/80 px-3 py-1 text-[0.6875rem] font-semibold uppercase tracking-[0.22em] text-neutral-400 shadow-sm">
           Live
         </span>
       </div>
@@ -717,7 +722,7 @@ function TeamPerformanceCards({ members, navigate }: {
         </div>
         <button
           onClick={() => navigate?.('/my-organization')}
-          className="rounded-full border border-neutral-200 bg-white px-4 py-2 text-sm font-semibold text-success shadow-sm transition-colors hover:bg-neutral-50"
+          className="min-h-[44px] rounded-full border border-neutral-200 bg-white px-4 py-2.5 text-sm font-semibold text-success shadow-sm transition-colors hover:bg-neutral-50"
         >
           View All Members
         </button>
@@ -768,7 +773,7 @@ const renderPipelineLegend = ({ payload }: LegendContentProps) => {
   }
 
   return (
-    <div className="mt-4 flex flex-wrap gap-x-5 gap-y-3 text-sm text-neutral-600 justify-center w-full">
+    <div className="mt-4 flex w-full flex-wrap justify-center gap-x-5 gap-y-3 text-xs text-neutral-600 sm:text-sm">
       {payload.map((entry, index) => (
         <span key={`${entry.value ?? entry.color ?? index}`} className="inline-flex items-center gap-2 whitespace-nowrap font-medium">
           <span
@@ -859,23 +864,23 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
             <XAxis
               dataKey="month"
               stroke="var(--color-gray-500)"
-              style={{ fontSize: '12px', fontWeight: 500 }}
+              style={{ fontSize: '0.75rem', fontWeight: 500 }}
               angle={-45}
               textAnchor="end"
               height={80}
             />
             <YAxis
               stroke="var(--color-gray-500)"
-              style={{ fontSize: '12px' }}
+              style={{ fontSize: '0.75rem' }}
             />
             <Tooltip
               contentStyle={{
                 backgroundColor: 'var(--color-white)',
                 border: '1px solid var(--color-gray-200)',
-                borderRadius: '8px',
-                boxShadow: '0 4px 6px -1px var(--color-gray-900) / 0.1',
+                borderRadius: '0.5rem',
+                boxShadow: '0 0.25rem 0.375rem -0.0625rem var(--color-gray-900) / 0.1',
               }}
-              labelStyle={{ fontWeight: 600, marginBottom: '8px' }}
+              labelStyle={{ fontWeight: 600, marginBottom: '0.5rem' }}
             />
             <Legend content={renderPipelineLegend} />
 
@@ -1320,7 +1325,7 @@ function RecentLeadsList({ leads, navigate, showMoreButton = false, profile }: {
         <div className="flex justify-end">
           <button
             onClick={handleShowMore}
-            className="flex items-center px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 font-medium shadow-sm"
+            className="flex min-h-[44px] items-center px-4 py-2.5 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors duration-200 font-medium shadow-sm"
           >
             <i className="fas fa-arrow-right mr-2"></i>
             Show More
@@ -1679,17 +1684,13 @@ function getRoleSpecificSections(
 
           {/* Recent Leads for Organization */}
           {recentLeads && recentLeads.length > 0 && (
-            <div className="mb-8">
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-                <div className="mb-6">
-                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                    <i className="fas fa-users w-5 h-5 mr-2 text-neutral-600"></i>
-                    Recent Leads
-                  </h2>
-                  <p className="text-sm text-neutral-600 mt-1">Latest 10 leads from your organization</p>
-                </div>
-                <div>
-                  <RecentLeadsList
+            <SectionCard
+              className="mb-8"
+              title="Recent Leads"
+              subtitle="Latest 10 leads from your organization"
+              icon="fas fa-users"
+            >
+              <RecentLeadsList
                     leads={recentLeads.map(lead => {
                       const assignedUser = 'assigned_user' in lead && lead.assigned_user &&
                         typeof lead.assigned_user === 'object' &&
@@ -1713,9 +1714,7 @@ function getRoleSpecificSections(
                     showMoreButton={true}
                     profile={profile}
                   />
-                </div>
-              </div>
-            </div>
+            </SectionCard>
           )}
         </>
       )
@@ -1761,21 +1760,13 @@ function getRoleSpecificSections(
 
           {/* Recent Leads for Manager */}
           {recentLeads && recentLeads.length > 0 && (
-            <div className="mb-8">
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-                <div className="mb-6">
-                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
-                    </svg>
-                    Team Leads
-                  </h2>
-                </div>
-                <div className="p-6">
-                  <TeamLeadsList leads={recentLeads as LeadRow[]} navigate={navigate} />
-                </div>
-              </div>
-            </div>
+            <SectionCard
+              className="mb-8"
+              title="Team Leads"
+              icon="fas fa-users"
+            >
+              <TeamLeadsList leads={recentLeads as LeadRow[]} navigate={navigate} />
+            </SectionCard>
           )}
         </>
       )
@@ -1786,21 +1777,13 @@ function getRoleSpecificSections(
         <>
           {/* Recent Leads for Agent */}
           {recentLeads && recentLeads.length > 0 && (
-            <div className="mb-8">
-              <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-                <div className="mb-6">
-                  <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-                    <svg className="w-5 h-5 mr-2 text-neutral-600" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 4.354a4 4 0 110 5.292M15 21H3v-1a6 6 0 0112 0v1zm0 0h6v-1a6 6 0 00-9-5.197m13.5-9a2.5 2.5 0 11-5 0 2.5 2.5 0 015 0z" />
-                    </svg>
-                    My Recent Leads
-                  </h2>
-                </div>
-                <div className="p-6">
-                  <RecentLeadsList leads={recentLeads} navigate={navigate as NavigateFunction} profile={profile} />
-                </div>
-              </div>
-            </div>
+            <SectionCard
+              className="mb-8"
+              title="My Recent Leads"
+              icon="fas fa-users"
+            >
+              <RecentLeadsList leads={recentLeads} navigate={navigate as NavigateFunction} profile={profile} />
+            </SectionCard>
           )}
         </>
       )
@@ -1846,7 +1829,7 @@ function SystemAnalyticsChart({ data, loading }: { data?: Array<{ month: string;
       <style>
         {`
           .recharts-legend-item {
-            margin-right: 32px !important;
+            margin-right: 2rem !important;
           }
           .recharts-legend-item:last-child {
             margin-right: 0 !important;
@@ -1864,23 +1847,23 @@ function SystemAnalyticsChart({ data, loading }: { data?: Array<{ month: string;
               <XAxis
                 dataKey="month"
                 stroke="var(--color-gray-500)"
-                style={{ fontSize: '12px', fontWeight: 500 }}
+                style={{ fontSize: '0.75rem', fontWeight: 500 }}
                 angle={-45}
                 textAnchor="end"
                 height={80}
               />
               <YAxis
                 stroke="var(--color-gray-500)"
-                style={{ fontSize: '12px' }}
+                style={{ fontSize: '0.75rem' }}
               />
               <Tooltip
                 contentStyle={{
                   backgroundColor: 'var(--color-white)',
                   border: '1px solid var(--color-gray-200)',
-                  borderRadius: '8px',
-                  boxShadow: '0 4px 6px -1px var(--color-gray-900) / 0.1',
+                  borderRadius: '0.5rem',
+                  boxShadow: '0 0.25rem 0.375rem -0.0625rem var(--color-gray-900) / 0.1',
                 }}
-                labelStyle={{ fontWeight: 600, marginBottom: '8px' }}
+                labelStyle={{ fontWeight: 600, marginBottom: '0.5rem' }}
               />
               <Legend
                 wrapperStyle={{
@@ -1987,14 +1970,14 @@ function PipelineAnalyticsControls({
   }
 
   return (
-    <div className="flex items-center space-x-4">
-      <div className="flex items-center space-x-2">
-        <span className="text-sm text-neutral-600 font-medium">From:</span>
+    <div className="flex w-full max-w-full flex-wrap items-center gap-x-4 gap-y-2">
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-medium text-neutral-600 sm:text-sm">From:</span>
         <select
           value={dateRange.startYear}
           onChange={(e) => handleStartYearChange(Number(e.target.value))}
           disabled={loading}
-          className="text-sm border border-neutral-300 rounded px-2 py-1 bg-background-secondary disabled:opacity-50"
+          className="min-w-0 rounded-md border border-neutral-300 bg-background-secondary px-2 py-1.5 text-xs disabled:opacity-50 sm:text-sm"
         >
           {years.map(year => (
             <option key={year} value={year}>{year}</option>
@@ -2004,20 +1987,20 @@ function PipelineAnalyticsControls({
           value={dateRange.startMonth}
           onChange={(e) => handleStartMonthChange(Number(e.target.value))}
           disabled={loading}
-          className="text-sm border border-neutral-300 rounded px-2 py-1 bg-background-secondary disabled:opacity-50"
+          className="min-w-0 rounded-md border border-neutral-300 bg-background-secondary px-2 py-1.5 text-xs disabled:opacity-50 sm:text-sm"
         >
           {months.map((month, index) => (
             <option key={index} value={index}>{month}</option>
           ))}
         </select>
       </div>
-      <div className="flex items-center space-x-2">
-        <span className="text-sm text-neutral-600 font-medium">To:</span>
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="text-xs font-medium text-neutral-600 sm:text-sm">To:</span>
         <select
           value={dateRange.endYear}
           onChange={(e) => handleEndYearChange(Number(e.target.value))}
           disabled={loading}
-          className="text-sm border border-neutral-300 rounded px-2 py-1 bg-background-secondary disabled:opacity-50"
+          className="min-w-0 rounded-md border border-neutral-300 bg-background-secondary px-2 py-1.5 text-xs disabled:opacity-50 sm:text-sm"
         >
           {endYears.map(year => (
             <option key={year} value={year}>{year}</option>
@@ -2027,7 +2010,7 @@ function PipelineAnalyticsControls({
           value={dateRange.endMonth}
           onChange={(e) => handleEndMonthChange(Number(e.target.value))}
           disabled={loading}
-          className="text-sm border border-neutral-300 rounded px-2 py-1 bg-background-secondary disabled:opacity-50"
+          className="min-w-0 rounded-md border border-neutral-300 bg-background-secondary px-2 py-1.5 text-xs disabled:opacity-50 sm:text-sm"
         >
           {months.map((month, index) => (
             <option key={index} value={index} disabled={isEndMonthDisabled(index)}>
@@ -2099,13 +2082,13 @@ function SystemAnalyticsControls({
   }
 
   return (
-    <div className="flex items-center gap-3 text-sm">
-      <span className="text-neutral-600 font-medium">From:</span>
+    <div className="flex w-full max-w-full flex-wrap items-center gap-x-3 gap-y-2 text-xs sm:text-sm">
+      <span className="font-medium text-neutral-600">From:</span>
       <select
         value={dateRange.startYear}
         onChange={(e) => handleStartYearChange(Number(e.target.value))}
         disabled={loading}
-        className="px-2 py-1 border border-neutral-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
+        className="min-w-0 rounded-md border border-neutral-300 px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50 sm:text-sm"
       >
         {years.map(year => (
           <option key={year} value={year}>{year}</option>
@@ -2115,19 +2098,19 @@ function SystemAnalyticsControls({
         value={dateRange.startMonth}
         onChange={(e) => handleStartMonthChange(Number(e.target.value))}
         disabled={loading}
-        className="px-2 py-1 border border-neutral-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
+        className="min-w-0 rounded-md border border-neutral-300 px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50 sm:text-sm"
       >
         {months.map(month => (
           <option key={month.value} value={month.value}>{month.label}</option>
         ))}
       </select>
 
-      <span className="text-neutral-600 font-medium">To:</span>
+      <span className="font-medium text-neutral-600">To:</span>
       <select
         value={dateRange.endYear}
         onChange={(e) => handleEndYearChange(Number(e.target.value))}
         disabled={loading}
-        className="px-2 py-1 border border-neutral-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
+        className="min-w-0 rounded-md border border-neutral-300 px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50 sm:text-sm"
       >
         {endYears.map(year => (
           <option key={year} value={year}>{year}</option>
@@ -2137,7 +2120,7 @@ function SystemAnalyticsControls({
         value={dateRange.endMonth}
         onChange={(e) => handleEndMonthChange(Number(e.target.value))}
         disabled={loading}
-        className="px-2 py-1 border border-neutral-300 rounded text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50"
+        className="min-w-0 rounded-md border border-neutral-300 px-2 py-1.5 text-xs focus:outline-none focus:ring-2 focus:ring-primary/20 disabled:opacity-50 sm:text-sm"
       >
         {months.map(month => (
           <option key={month.value} value={month.value} disabled={isEndMonthDisabled(month.value)}>

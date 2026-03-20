@@ -242,7 +242,7 @@ export default function MissedCallNotifications() {
                       </span>
                       {/* {call.calling_platform && (
                         <span className={`ml-2 text-xs px-2 py-0.5 rounded-full font-semibold ${call.calling_platform === 'tata_tele'
-                            ? 'bg-blue-100 text-blue-800 border border-blue-200'
+                            ? 'bg-primary/10 text-primary-dark border border-primary/20'
                             : call.calling_platform === 'callerdesk'
                               ? 'bg-purple-100 text-purple-800 border border-purple-200'
                               : 'bg-neutral-100 text-neutral-800 border border-neutral-200'

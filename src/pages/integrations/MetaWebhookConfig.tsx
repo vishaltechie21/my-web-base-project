@@ -649,12 +649,12 @@ export default function MetaWebhookConfig() {
           </div>
         </div>
 
-        <div className="mt-6 bg-blue-50 border border-blue-200 rounded-lg p-4 flex flex-col gap-3">
+        <div className="mt-6 bg-primary/10 border border-primary/20 rounded-lg p-4 flex flex-col gap-3">
           <div className="flex gap-3">
-            <i className="fas fa-info-circle text-blue-500 mt-0.5"></i>
+            <i className="fas fa-info-circle text-primary mt-0.5"></i>
             <div>
-              <h4 className="font-semibold text-blue-800 text-sm">Critical Step: Subscribe App to Page</h4>
-              <p className="text-sm text-blue-700 mt-1">
+              <h4 className="font-semibold text-primary-dark text-sm">Critical Step: Subscribe App to Page</h4>
+              <p className="text-sm text-primary mt-1">
                 Simply configuring the webhook isn't enough. You must also <strong>subscribe your Meta App to the Facebook Page</strong> to receive events.
               </p>
             </div>
@@ -663,7 +663,7 @@ export default function MetaWebhookConfig() {
             <button
               onClick={handleSubscribePage}
               disabled={subscribingPage || !configs.length}
-              className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors flex items-center shadow-sm ${subscribingPage || !configs.length ? 'bg-blue-200 text-blue-500 cursor-not-allowed' : 'bg-blue-600 text-white hover:bg-blue-700 active:bg-blue-800'
+              className={`px-4 py-2 text-sm font-semibold rounded-lg transition-colors flex items-center shadow-sm ${subscribingPage || !configs.length ? 'bg-primary/20 text-primary cursor-not-allowed' : 'bg-primary text-white hover:bg-primary-dark'
                 }`}
             >
               {subscribingPage ? (

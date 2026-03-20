@@ -266,14 +266,14 @@ export default function WhatsAppWorkflowBuilder() {
             <div className="group relative">
               <div className="absolute left-6 top-full h-8 w-0.5 bg-neutral-300 -z-10"></div>
               <div className="bg-white rounded-xl border border-neutral-200 p-6 shadow-sm hover:shadow-md transition-shadow cursor-default relative overflow-hidden">
-                <div className="absolute top-0 left-0 bottom-0 w-1 bg-blue-500 rounded-l-xl"></div>
+                <div className="absolute top-0 left-0 bottom-0 w-1 bg-primary rounded-l-xl"></div>
                 <div className="flex items-start gap-5">
-                  <div className="w-12 h-12 rounded-xl bg-blue-50 flex items-center justify-center flex-shrink-0 border border-blue-100">
-                    <i className="fas fa-bolt text-blue-500 text-lg"></i>
+<div className="w-12 h-12 rounded-xl bg-primary/10 flex items-center justify-center flex-shrink-0 border border-primary/20">
+                  <i className="fas fa-bolt text-primary text-lg"></i>
                   </div>
                   <div>
                     <div className="flex items-center gap-2 mb-1">
-                      <span className="text-xs font-bold text-blue-600 uppercase tracking-wider bg-blue-50 px-2 py-0.5 rounded">Trigger</span>
+                      <span className="text-xs font-bold text-primary uppercase tracking-wider bg-primary/10 px-2 py-0.5 rounded">Trigger</span>
                     </div>
                     <h3 className="text-lg font-bold text-neutral-800">
                       {workflow ? getTriggerLabel(workflow.trigger_type) : 'Loading...'}
@@ -329,7 +329,7 @@ export default function WhatsAppWorkflowBuilder() {
                             <select
                               value={step.template_name}
                               onChange={(e) => handleUpdateStep(index, 'template_name', e.target.value)}
-                              className="w-full pl-4 pr-10 py-3 rounded-xl border border-neutral-200 text-sm focus:ring-2 focus:ring-green-500/20 focus:border-green-500 outline-none appearance-none bg-white transition-all"
+                              className="w-full pl-4 pr-10 py-3 rounded-xl border border-neutral-200 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none appearance-none bg-white transition-all"
                             >
                               <option value="">Select a template...</option>
                               {templates.map(t => (
@@ -347,7 +347,7 @@ export default function WhatsAppWorkflowBuilder() {
                             type="text"
                             value={metadata.language ?? 'en'}
                             onChange={(e) => handleUpdateStep(index, 'language', e.target.value)}
-                            className="w-full px-4 py-3 rounded-xl border border-neutral-200 text-sm focus:ring-2 focus:ring-green-500/20 focus:border-green-500 outline-none transition-all"
+                            className="w-full px-4 py-3 rounded-xl border border-neutral-200 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
                           />
                         </div>
 
@@ -359,7 +359,7 @@ export default function WhatsAppWorkflowBuilder() {
                               type="number"
                               value={step.delay_minutes || 0}
                               onChange={(e) => handleUpdateStep(index, 'delay_minutes', e.target.value)}
-                              className="w-full pl-10 pr-4 py-3 rounded-xl border border-neutral-200 text-sm focus:ring-2 focus:ring-green-500/20 focus:border-green-500 outline-none transition-all"
+                              className="w-full pl-10 pr-4 py-3 rounded-xl border border-neutral-200 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none transition-all"
                             />
                           </div>
                         </div>
@@ -370,7 +370,7 @@ export default function WhatsAppWorkflowBuilder() {
                             type="text"
                             value={metadata.image_header_url ?? ''}
                             onChange={(e) => handleUpdateStep(index, 'image_header_url', e.target.value)}
-                            className="w-full px-4 py-3 rounded-xl border border-neutral-200 text-sm focus:ring-2 focus:ring-green-500/20 focus:border-green-500 outline-none text-blue-600 transition-all"
+                            className="w-full px-4 py-3 rounded-xl border border-neutral-200 text-sm focus:ring-2 focus:ring-primary/20 focus:border-primary outline-none text-primary transition-all"
                           />
                         </div>
                       </div>
@@ -382,7 +382,7 @@ export default function WhatsAppWorkflowBuilder() {
                           <div className="space-y-3">
                             {getTemplateButtons(step.template_name).map((btn: WhatsAppButton, i: number) => (
                               <div key={i} className="flex items-center gap-4 bg-neutral-50 p-3 rounded-xl border border-neutral-200">
-                                <div className="w-10 h-10 rounded-lg bg-white flex items-center justify-center text-blue-500 border border-neutral-100 shadow-sm flex-shrink-0">
+                                <div className="w-10 h-10 rounded-lg bg-white flex items-center justify-center text-primary border border-neutral-100 shadow-sm flex-shrink-0">
                                   {btn.type === 'PHONE_NUMBER' && <i className="fas fa-phone-alt"></i>}
                                   {btn.type === 'URL' && <i className="fas fa-external-link-alt"></i>}
                                   {btn.type === 'QUICK_REPLY' && <i className="fas fa-reply"></i>}
@@ -399,7 +399,7 @@ export default function WhatsAppWorkflowBuilder() {
                                         ? (metadata.buttons?.[i] as { action?: Json | undefined })?.action as string
                                         : 'Continue Workflow'}
                                       onChange={(e) => handleUpdateButtonAction(index, i, 'action', e.target.value)}
-                                      className="text-xs border border-neutral-200 rounded-lg px-3 py-2 bg-white outline-none focus:border-green-500 focus:ring-2 focus:ring-green-500/10 font-medium text-neutral-700"
+                                      className="text-xs border border-neutral-200 rounded-lg px-3 py-2 bg-white outline-none focus:border-primary focus:ring-2 focus:ring-primary/10 font-medium text-neutral-700"
                                     >
                                       <option value="Continue Workflow">Continue Workflow</option>
                                       <option value="Start New Workflow">Start New Workflow</option>
@@ -424,7 +424,7 @@ export default function WhatsAppWorkflowBuilder() {
                 onClick={handleAddStep}
                 className="group flex flex-col items-center gap-2 text-neutral-400 hover:text-green-600 transition-colors"
               >
-                <div className="w-10 h-10 rounded-full border-2 border-dashed border-neutral-300 group-hover:border-green-500 flex items-center justify-center transition-all bg-white">
+                <div className="w-10 h-10 rounded-full border-2 border-dashed border-neutral-300 group-hover:border-primary flex items-center justify-center transition-all bg-white">
                   <i className="fas fa-plus"></i>
                 </div>
                 <span className="text-xs font-bold uppercase tracking-wide">Add Step</span>
@@ -517,7 +517,7 @@ export default function WhatsAppWorkflowBuilder() {
                         {buttons.length > 0 && (
                           <div className="max-w-[90%] ml-0 mr-auto mt-1 space-y-0.5">
                             {buttons.map((btn: WhatsAppButton, btnIndex: number) => (
-                              <div key={btnIndex} className="bg-white rounded-lg shadow-sm p-2.5 text-center text-blue-500 font-medium text-sm hover:bg-neutral-50 cursor-pointer transition-colors">
+                              <div key={btnIndex} className="bg-white rounded-lg shadow-sm p-2.5 text-center text-primary font-medium text-sm hover:bg-neutral-50 cursor-pointer transition-colors">
                                 {btn.type === 'PHONE_NUMBER' && <i className="fas fa-phone-alt mr-2 text-xs"></i>}
                                 {btn.type === 'URL' && <i className="fas fa-external-link-alt mr-2 text-xs"></i>}
                                 {btn.type === 'QUICK_REPLY' && <i className="fas fa-reply mr-2 text-xs"></i>}

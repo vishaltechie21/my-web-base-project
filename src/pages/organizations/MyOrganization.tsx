@@ -59,7 +59,7 @@ function StatCard({ title, value, icon, isDate = false }: {
   )
 }
 
-export default function MyOrganization() {
+export default function MyOrganization({ defaultView = 'managers' }: { defaultView?: 'managers' | 'agents' }) {
   const navigate = useNavigate()
   const { data: profile } = useProfile()
   const { hasPermission: hasPermissionSync } = usePermissions()
@@ -71,7 +71,7 @@ export default function MyOrganization() {
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
   const [selectedManager, setSelectedManager] = useState<CrmUserProfile | null>(null)
-  const [showAgents, setShowAgents] = useState(false)
+  const [showAgents, setShowAgents] = useState(defaultView === 'agents')
   const [showAddManagerModal, setShowAddManagerModal] = useState(false)
   const [showAddAgentModal, setShowAddAgentModal] = useState(false)
   const [showEditManagerModal, setShowEditManagerModal] = useState(false)
@@ -266,6 +266,25 @@ export default function MyOrganization() {
       fetchOrganizationDetails()
     }
   }, [profile, fetchOrganizationDetails])
+
+  useEffect(() => {
+    if (defaultView === 'agents') {
+      setShowAgents(true)
+      setSelectedManager(null)
+      setAgents(allOrganizationAgents)
+      if (allOrganizationAgents.length > 0) {
+        void fetchAgentLeadCounts(allOrganizationAgents)
+      } else {
+        setAgentLeadCounts({})
+      }
+      return
+    }
+
+    setShowAgents(false)
+    setSelectedManager(null)
+    setAgents([])
+    setAgentLeadCounts({})
+  }, [defaultView, allOrganizationAgents])
 
   const filteredManagers = managers.filter(manager => {
     const term = searchTerm.toLowerCase()

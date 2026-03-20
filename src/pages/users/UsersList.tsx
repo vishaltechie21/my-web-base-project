@@ -5,6 +5,7 @@ import { useProfile } from '../../hooks/useProfile'
 import type { CrmUserProfile } from '../../types/user'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
 import Loader from '../../components/Loader'
+import { SectionCard } from '../../components/ui/SectionCard'
 
 interface UserWithOrganization extends CrmUserProfile {
   organization_name?: string | null
@@ -139,14 +140,10 @@ export default function UsersList() {
       </div>
 
       {/* Table Section */}
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
-        <div className="mb-6">
-          <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-            <i className="fas fa-list mr-2 text-neutral-600"></i>
-            All Managers and Agents
-          </h2>
-        </div>
-
+      <SectionCard
+        title="All Managers and Agents"
+        icon="fas fa-list"
+      >
         {users.length === 0 ? (
           <div className="text-center py-12">
             <i className="fas fa-users text-neutral-400 text-4xl mb-4"></i>
@@ -224,7 +221,7 @@ export default function UsersList() {
             </table>
           </div>
         )}
-      </div>
+      </SectionCard>
     </div>
   )
 }

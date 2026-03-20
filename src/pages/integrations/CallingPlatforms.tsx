@@ -181,7 +181,7 @@ export default function CallingPlatforms() {
           {/* Caller Desk Card */}
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
-              <div className="w-16 h-16 bg-blue-600 rounded-xl flex items-center justify-center mr-4 shadow-lg">
+              <div className="w-16 h-16 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
                 <i className="fas fa-headset text-white text-2xl"></i>
               </div>
               <div className="flex-1">
@@ -213,7 +213,7 @@ export default function CallingPlatforms() {
 
             <button
               onClick={handleCallerDeskConfig}
-              className="w-full bg-blue-600 text-white px-4 py-3 rounded-lg hover:bg-blue-700 transition-colors duration-200 font-medium flex items-center justify-center"
+              className="w-full bg-primary text-white px-4 py-3 rounded-lg hover:bg-primary-dark transition-colors duration-200 font-medium flex items-center justify-center"
             >
               <i className="fas fa-cog mr-2"></i>
               {callerDeskConfig ? 'Manage Caller Desk' : 'Configure Caller Desk'}
@@ -331,7 +331,7 @@ export default function CallingPlatforms() {
             <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center">
-                  <div className="w-12 h-12 bg-blue-600 rounded-lg flex items-center justify-center mr-4">
+                  <div className="w-12 h-12 bg-primary rounded-lg flex items-center justify-center mr-4">
                     <i className="fas fa-headset text-white"></i>
                   </div>
                   <div>

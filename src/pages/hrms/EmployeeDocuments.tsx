@@ -479,8 +479,8 @@ export default function EmployeeDocuments() {
                 setSelectedDocTypeFilter('offer_letter')
               }}
               className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 text-left ${selectedDocTypeFilter === 'offer_letter'
-                ? 'border-blue-500 shadow-xl scale-105'
-                : 'border-transparent hover:border-blue-300 hover:shadow-xl'
+                ? 'border-primary shadow-xl scale-105'
+                : 'border-transparent hover:border-primary/50 hover:shadow-xl'
                 }`}
             >
               <div className="flex items-center justify-between">
@@ -488,7 +488,7 @@ export default function EmployeeDocuments() {
                   <p className="text-sm font-medium text-black mb-1">Offer Letters</p>
                   <p className="text-3xl font-bold text-black cursor-pointer">{documentCounts.offer_letter}</p>
                 </div>
-                <div className="w-12 h-12 bg-blue-100 rounded-xl flex items-center justify-center">
+                <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
                   <i className="fas fa-file-contract text-black text-xl"></i>
                 </div>
               </div>

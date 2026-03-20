@@ -668,7 +668,7 @@ export default function MetaManualLinkPage() {
                             <button
                                 onClick={handleConfigureWebhook}
                                 disabled={loading}
-                                className="bg-blue-600 text-white px-6 py-2 rounded-lg hover:bg-blue-700 font-semibold disabled:opacity-50"
+                                className="bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark font-semibold disabled:opacity-50"
                             >
                                 {loading ? <i className="fas fa-spinner fa-spin mr-2"></i> : null}
                                 {loading ? 'Configuring...' : 'Configure Webhook'}

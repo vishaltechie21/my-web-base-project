@@ -1,6 +1,5 @@
 import { Outlet } from 'react-router-dom'
 import { useEffect, useState, useCallback } from 'react'
-import SidebarNav from './SidebarNav'
 import CRMDoubleSidebarNav from './CRMDoubleSidebarNav'
 import HRMSSidebarNav from './HRMSSidebarNav'
 import NotificationCentre from '../NotificationCentre'
@@ -476,43 +475,47 @@ export default function AppLayout() {
               className="absolute inset-0 bg-black/30 transition-opacity duration-300"
               onClick={() => setSidebarOpen(false)}
             ></div>
-            <aside className="absolute inset-y-0 left-0 w-72 bg-white shadow-2xl transform transition-transform duration-300 ease-in-out translate-x-0">
-              <div className="h-16 border-b border-neutral-200 px-6 font-semibold text-primary flex items-center justify-between bg-gradient-to-r from-primary/5 to-primary/10">
-                <div
-                  className="flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200"
-                  onClick={async () => {
-                    const targetRoute = isHRMSModule ? '/hrms' : '/dashboard'
-                    const navigated = await attemptNavigation(targetRoute)
-                    if (navigated) {
-                      setSidebarOpen(false)
-                    }
-                  }}
-                >
-                  {isHRMSModule ? (
-                    organization && organization.profile_image && !organizationImageError ? (
-                      <img
-                        src={organization.profile_image}
-                        alt={organization.name}
-                        className="w-12 h-12 object-contain rounded-xl"
-                        onError={() => setOrganizationImageError(true)}
-                      />
-                    ) : organization ? (
-                      <div className="w-12 h-12 rounded-xl flex items-center justify-center">
-                        <Avatar name={organization.name} imageSrc={organization.profile_image} size="md" className="rounded-xl" />
-                      </div>
+            <aside className={`absolute inset-y-0 left-0 flex min-h-0 flex-col bg-white shadow-2xl transform transition-transform duration-300 ease-in-out translate-x-0 ${activeModule === 'crm' ? 'w-[min(100vw,360px)] sm:max-w-sm' : 'w-72'}`}>
+              <div className="h-16 border-b border-neutral-200 px-4 sm:px-6 font-semibold text-primary flex items-center justify-between bg-gradient-to-r from-primary/5 to-primary/10 shrink-0">
+                {activeModule === 'crm' ? (
+                  <span className="text-primary font-bold truncate">{sidebarBrand}</span>
+                ) : (
+                  <div
+                    className="flex items-center gap-1 cursor-pointer hover:opacity-80 transition-opacity duration-200 min-w-0"
+                    onClick={async () => {
+                      const targetRoute = isHRMSModule ? '/hrms' : '/dashboard'
+                      const navigated = await attemptNavigation(targetRoute)
+                      if (navigated) {
+                        setSidebarOpen(false)
+                      }
+                    }}
+                  >
+                    {isHRMSModule ? (
+                      organization && organization.profile_image && !organizationImageError ? (
+                        <img
+                          src={organization.profile_image}
+                          alt={organization.name}
+                          className="w-12 h-12 object-contain rounded-xl shrink-0"
+                          onError={() => setOrganizationImageError(true)}
+                        />
+                      ) : organization ? (
+                        <div className="w-12 h-12 rounded-xl flex items-center justify-center shrink-0">
+                          <Avatar name={organization.name} imageSrc={organization.profile_image} size="md" className="rounded-xl" />
+                        </div>
+                      ) : (
+                        <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center shrink-0">
+                          <i className="fas fa-user-tie text-white text-xl"></i>
+                        </div>
+                      )
                     ) : (
-                      <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center">
-                        <i className="fas fa-user-tie text-white text-xl"></i>
-                      </div>
-                    )
-                  ) : (
-                    <img src="/logo.png" alt="Maxpine CRM" className="w-12 h-12 object-contain" />
-                  )}
-                  <span className="text-primary font-bold">{sidebarBrand}</span>
-                </div>
+                      <img src="/logo.png" alt="Maxpine CRM" className="w-12 h-12 object-contain shrink-0" />
+                    )}
+                    <span className="text-primary font-bold truncate">{sidebarBrand}</span>
+                  </div>
+                )}
                 <button
                   aria-label="Close sidebar"
-                  className="inline-flex h-10 w-10 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 shadow-sm hover:bg-neutral-50 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-200 cursor-pointer"
+                  className="inline-flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-full border border-neutral-200 bg-white text-neutral-600 shadow-sm hover:bg-neutral-50 hover:text-primary focus:outline-none focus-visible:ring-2 focus-visible:ring-primary transition-colors duration-200 cursor-pointer"
                   onClick={() => setSidebarOpen(false)}
                 >
                   <i className="fa-solid fa-xmark text-lg" aria-hidden></i>
@@ -521,7 +524,14 @@ export default function AppLayout() {
               {isHRMSModule ? (
                 <HRMSSidebarNav onNavigate={() => setSidebarOpen(false)} />
               ) : (
-                <SidebarNav onNavigate={() => setSidebarOpen(false)} />
+                <div className="flex min-h-0 flex-1 flex-col">
+                  <CRMDoubleSidebarNav
+                    mobileMode
+                    onNavigate={() => setSidebarOpen(false)}
+                    onLogoClick={() => { void handleSidebarLogoClick(); setSidebarOpen(false) }}
+                    sidebarBrand={sidebarBrand}
+                  />
+                </div>
               )}
             </aside>
           </div>
@@ -536,7 +546,7 @@ export default function AppLayout() {
             <div className="flex items-center gap-3">
               <button
                 aria-label="Open sidebar"
-                className="rounded-lg p-3 hover:bg-neutral-100 lg:hidden transition-colors duration-200 cursor-pointer"
+                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-3 hover:bg-neutral-100 lg:hidden transition-colors duration-200 cursor-pointer"
                 onClick={() => setSidebarOpen(true)}
                 disabled={shouldDisableNavigation}
               >
@@ -547,9 +557,9 @@ export default function AppLayout() {
                 <span>Welcome, {displayName}</span>
               </div>
             </div>
-            <div className="flex min-w-0 flex-1 items-center justify-end gap-3">
+            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
               <div id="app-navbar-actions" className="hidden min-w-0 flex-1 items-center justify-end lg:flex" />
-              <div className="flex shrink-0 items-center gap-3">
+              <div className="flex shrink-0 flex-wrap items-center gap-2">
               {/* Module Switcher */}
               {/* Hide CRM toggle for "other" role unless they have CRM features explicitly granted */}
               {hasHRMSFeature && profile?.role !== 'hr' && (
@@ -557,7 +567,7 @@ export default function AppLayout() {
                   <div className="flex items-center gap-2 border-r border-neutral-200 pr-3 mr-2">
                     <button
                       onClick={() => { void attemptNavigation('/dashboard') }}
-                      className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer ${activeModule === 'crm'
+                      className={`min-h-[44px] px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200 cursor-pointer ${activeModule === 'crm'
                         ? 'bg-primary text-white'
                         : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
                         }`}
@@ -572,7 +582,7 @@ export default function AppLayout() {
                           onClick={() => { void attemptNavigation('/hrms') }}
                           disabled={guardState.disabled}
                           aria-disabled={guardState.disabled}
-                          className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${activeModule === 'hrms'
+                          className={`min-h-[44px] px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${activeModule === 'hrms'
                             ? 'bg-primary text-white'
                             : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
                             }`}
@@ -608,7 +618,7 @@ export default function AppLayout() {
                         }}
                         disabled={guardState.disabled}
                         aria-disabled={guardState.disabled}
-                        className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${activeModule === 'hrms'
+                        className={`min-h-[44px] px-3 py-2 rounded-lg text-sm font-medium transition-colors duration-200 ${guardState.disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'} ${activeModule === 'hrms'
                           ? 'bg-primary text-white'
                           : 'bg-neutral-100 text-neutral-700 hover:bg-neutral-200'
                           }`}
@@ -626,7 +636,7 @@ export default function AppLayout() {
               </div>
             </div>
           </div>
-          <div className="flex-1 overflow-y-auto p-4 lg:p-6 bg-neutral-50 w-full">
+          <div className="flex-1 overflow-y-auto px-4 py-4 sm:px-6 lg:p-6 bg-neutral-50 w-full">
             <Outlet />
           </div>
           <CallOverlay />

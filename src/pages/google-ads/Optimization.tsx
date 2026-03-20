@@ -527,13 +527,13 @@ export default function GoogleAdsOptimization() {
                                     {alerts.map((alert, idx) => (
                                         <div key={idx} className={`p-4 rounded-lg border-l-4 ${alert.severity === 'HIGH' ? 'border-red-500 bg-red-50' :
                                             alert.severity === 'MEDIUM' ? 'border-yellow-500 bg-yellow-50' :
-                                                'border-blue-500 bg-blue-50'
+                                                'border-primary bg-primary/10'
                                             }`}>
                                             <div className="flex justify-between items-start">
                                                 <div>
                                                     <h4 className={`text-sm font-bold ${alert.severity === 'HIGH' ? 'text-red-800' :
                                                         alert.severity === 'MEDIUM' ? 'text-yellow-800' :
-                                                            'text-blue-800'
+                                                            'text-primary-dark'
                                                         }`}>
                                                         {alert.title}
                                                     </h4>

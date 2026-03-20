@@ -349,7 +349,7 @@ export default function WhatsAppConversations() {
                 className={`flex items-center p-5 cursor-pointer transition-all border-b border-neutral-50 hover:bg-white active:scale-[0.98] ${selectedLead?.lead_id === conv.lead_id ? 'bg-white border-l-4 border-l-primary shadow-sm' : ''}`}
               >
                 <div className="relative">
-                  <div className="w-14 h-14 bg-gradient-to-tr from-primary to-blue-400 rounded-2xl flex items-center justify-center text-white font-bold text-xl shadow-md uppercase">
+                  <div className="w-14 h-14 bg-gradient-to-tr from-primary to-primary-light rounded-2xl flex items-center justify-center text-white font-bold text-xl shadow-md uppercase">
                     {conv.name[0]}
                   </div>
                   {conv.unreadCount > 0 && (

@@ -112,7 +112,7 @@ export default function InventoryDashboard() {
                         <h2 className="text-lg font-bold text-neutral-800">Inventory Action Trends</h2>
                         <div className="flex items-center gap-4">
                             <div className="flex items-center gap-2">
-                                <div className="w-3 h-3 rounded-full bg-blue-500"></div>
+                                <div className="w-3 h-3 rounded-full bg-primary"></div>
                                 <span className="text-xs font-semibold text-neutral-500">Booked</span>
                             </div>
                             <div className="flex items-center gap-2">
@@ -218,7 +218,7 @@ export default function InventoryDashboard() {
                                     <div key={action.id} className="flex gap-4 relative last:after:hidden after:absolute after:left-[17px] after:top-[34px] after:w-[2px] after:h-[calc(100%+8px)] after:bg-neutral-100">
                                         <div className={`w-9 h-9 rounded-full shrink-0 flex items-center justify-center text-white z-10 ${action.event_type.includes('hold') ? 'bg-amber-500' :
                                             action.event_type.includes('sold') ? 'bg-red-500' :
-                                                action.event_type.includes('released') ? 'bg-emerald-500' : 'bg-blue-500'
+                                                action.event_type.includes('released') ? 'bg-emerald-500' : 'bg-primary'
                                             }`}>
                                             <i className={`fas text-xs ${action.event_type.includes('hold') ? 'fa-hand-paper' :
                                                 action.event_type.includes('sold') ? 'fa-check-circle' :

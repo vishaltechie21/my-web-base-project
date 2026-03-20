@@ -169,14 +169,14 @@ export default function CubeAnalytics() {
 
 function MetricCard({ title, value, icon, accent, iconColor = '' }: any) {
   const styles: any = {
-    primary: 'from-blue-50/50 via-white to-white ring-blue-100',
+    primary: 'from-primary-50/50 via-white to-white ring-primary/20',
     success: 'from-green-50/50 via-white to-white ring-green-100',
     warning: 'from-amber-50/50 via-white to-white ring-amber-100',
     purple: 'from-purple-50/50 via-white to-white ring-purple-100',
   };
 
   const colors: any = {
-    primary: 'text-blue-600 bg-blue-100',
+    primary: 'text-primary bg-primary/10',
     success: 'text-green-600 bg-green-100',
     warning: 'text-amber-600 bg-amber-100',
     purple: 'text-purple-600 bg-purple-100',

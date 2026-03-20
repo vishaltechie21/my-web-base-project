@@ -2187,23 +2187,27 @@ export default function Leads() {
 
   return (
     <div className="flex w-full min-h-0 overflow-x-hidden">
-      {/* Filter Sidebar */}
+      {/* Filter Sidebar: full-screen overlay on mobile/tablet, inline on lg+ */}
       {showZohoFilters && (
-        <div
-          className={`${'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
-        >
-          <ZohoStyleFilterPanel
-            ref={zohoFilterPanelRef}
-            entityType="leads"
-            userRole={profile?.role || 'agent'}
-            userId={profile?.id || ''}
-            organizationId={profile?.organization_id || undefined}
-            onApplyFilters={handleApplyZohoFilters}
-            onClearFilters={handleClearZohoFilters}
-            activeFilterCount={activeZohoFiltersCount}
-            onClose={() => setShowZohoFilters(false)}
+        <div className="fixed inset-0 z-40 lg:static lg:inset-auto lg:z-auto lg:w-80 lg:shrink-0">
+          <div
+            className="absolute inset-0 bg-black/30 lg:hidden"
+            onClick={() => setShowZohoFilters(false)}
+            aria-hidden="true"
           />
-
+          <div className="absolute left-0 top-0 bottom-0 w-full max-w-[20rem] bg-white border-r border-neutral-200 shadow-2xl overflow-hidden lg:relative lg:left-auto lg:top-auto lg:bottom-auto lg:max-w-none lg:w-80 lg:shadow-lg lg:rounded-lg lg:mr-5">
+            <ZohoStyleFilterPanel
+              ref={zohoFilterPanelRef}
+              entityType="leads"
+              userRole={profile?.role || 'agent'}
+              userId={profile?.id || ''}
+              organizationId={profile?.organization_id || undefined}
+              onApplyFilters={handleApplyZohoFilters}
+              onClearFilters={handleClearZohoFilters}
+              activeFilterCount={activeZohoFiltersCount}
+              onClose={() => setShowZohoFilters(false)}
+            />
+          </div>
         </div>
       )}
 
@@ -2250,7 +2254,7 @@ export default function Leads() {
               </div>
               <button
                 onClick={() => navigate(-1)}
-                className="mt-4 bg-primary text-white px-6 py-2 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
+                className="mt-4 min-h-[44px] bg-primary text-white px-6 py-2.5 rounded-lg hover:bg-primary-dark transition-colors duration-200 cursor-pointer"
               >
                 <i className="fas fa-arrow-left mr-2"></i>
                 Go Back
@@ -2258,15 +2262,15 @@ export default function Leads() {
             </div>
           </div>
         ) : (
-          <div className="mx-auto w-full max-w-7xl">
+          <div className="mx-auto w-full max-w-7xl px-4 sm:px-6 lg:px-8">
             {/* Header */}
-            <div className="mb-8 rounded-[30px] border border-[#dbead9] bg-[radial-gradient(circle_at_top_left,_rgba(22,163,74,0.16),_transparent_38%),linear-gradient(135deg,_#f6fff7,_#ffffff_60%,_#f3f4f6)] p-6 shadow-[0_24px_70px_rgba(15,23,42,0.08)] sm:p-8">
+            <div className="mb-8 rounded-[30px] border border-[#dbead9] bg-[radial-gradient(circle_at_top_left,_rgba(22,163,74,0.16),_transparent_38%),linear-gradient(135deg,_#f6fff7,_#ffffff_60%,_#f3f4f6)] p-4 shadow-[0_24px_70px_rgba(15,23,42,0.08)] sm:p-6 lg:p-8">
               <div className="mb-6 flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
                 <div className="flex items-center">
                   {viewMode === 'agent' && (
                     <button
                       onClick={() => navigate(-1)}
-                      className="mr-4 rounded-2xl border border-[#d8ead9] bg-white/85 p-3 text-neutral-600 shadow-sm transition-colors duration-200 hover:bg-white hover:text-success cursor-pointer"
+                      className="mr-4 flex min-h-[44px] min-w-[44px] items-center justify-center rounded-2xl border border-[#d8ead9] bg-white/85 p-3 text-neutral-600 shadow-sm transition-colors duration-200 hover:bg-white hover:text-success cursor-pointer"
                     >
                       <i className="fas fa-arrow-left text-xl"></i>
                     </button>
@@ -2549,8 +2553,8 @@ export default function Leads() {
                   className="
         flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4
         rounded-xl px-6 py-4
-        bg-gradient-to-r from-[#4f7cc4] to-[#3b6fc1]
-        shadow-lg border border-[#3a67b1]
+        bg-gradient-primary
+        shadow-lg border border-primary-dark
       "
                 >
                   {/* Left: Selected Info */}
@@ -2629,7 +2633,120 @@ export default function Leads() {
               )}
 
               {/* Table */}
-              <div className="bg-background-secondary rounded-lg shadow-lg border overflow-hidden table-wrapper">
+              <SectionCard
+                title="Recent Leads"
+                subtitle={totalItems === 0 ? 'View 0 of total 0 items' : `View ${startIndex + 1}-${Math.min(endIndex, totalItems)} of total ${totalItems} items`}
+                icon="fas fa-list"
+                contentClassName="p-0 overflow-hidden table-wrapper"
+                action={
+                  <div className="flex flex-row items-center">
+                    {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
+                      <div className="relative flex items-center mr-3">
+                        <div className="relative">
+                          <button
+                            onClick={() => {
+                              if (isSelectionMode) {
+                                setIsSelectionMode(false);
+                                setSelectedLeads(new Set());
+                              } else {
+                                setShowSelectionDropdown(!showSelectionDropdown);
+                              }
+                            }}
+                            className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-xl transition-all duration-300 ${isSelectionMode
+                              ? 'bg-primary text-white shadow-lg shadow-primary/30 ring-2 ring-primary/20'
+                              : 'bg-white text-neutral-700 border border-neutral-200 hover:border-primary/50 hover:bg-neutral-50'
+                              }`}
+                            title={isSelectionMode ? "Disable bulk selection" : "Enable bulk selection"}
+                          >
+                            <i className={`fas ${isSelectionMode ? 'fa-check-double' : 'fa-list-check'} text-sm`}></i>
+                            <span>{isSelectionMode ? 'Selection Mode' : 'Bulk Select'}</span>
+                            {selectedLeads.size > 0 && (
+                              <span className={`ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${isSelectionMode ? 'bg-white text-primary' : 'bg-primary text-white'}`}>
+                                {selectedLeads.size}
+                              </span>
+                            )}
+                            {!isSelectionMode && <i className={`fas fa-chevron-down ml-1 text-[10px] transition-transform duration-200 ${showSelectionDropdown ? 'rotate-180' : ''}`}></i>}
+                          </button>
+                          {showSelectionDropdown && !isSelectionMode && (
+                            <>
+                              <div
+                                className="fixed inset-0 z-20"
+                                onClick={() => setShowSelectionDropdown(false)}
+                              ></div>
+                              <div className="absolute top-full right-0 mt-2 w-56 bg-white border border-neutral-200 rounded-xl shadow-xl z-30 py-2 animate-in fade-in slide-in-from-top-2 duration-200">
+                                <button
+                                  onClick={() => {
+                                    setIsSelectionMode(true);
+                                    handleSelectAllLeads();
+                                    setShowSelectionDropdown(false);
+                                  }}
+                                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/5 hover:text-primary transition-colors text-left"
+                                >
+                                  <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
+                                    <i className="fas fa-check-double text-xs"></i>
+                                  </div>
+                                  <div>
+                                    <div className="font-bold">Select all on page</div>
+                                    <div className="text-[10px] text-neutral-500">Select current page leads</div>
+                                  </div>
+                                </button>
+                                <button
+                                  onClick={() => {
+                                    setIsSelectionMode(true);
+                                    setShowSelectionDropdown(false);
+                                  }}
+                                  className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/5 hover:text-primary transition-colors text-left"
+                                >
+                                  <div className="w-8 h-8 rounded-full bg-neutral-100 flex items-center justify-center text-neutral-500">
+                                    <i className="fas fa-mouse-pointer text-xs"></i>
+                                  </div>
+                                  <div>
+                                    <div className="font-bold">Manual selection</div>
+                                    <div className="text-[10px] text-neutral-500">Select one by one</div>
+                                  </div>
+                                </button>
+                              </div>
+                            </>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                    <div className="flex items-center space-x-3 bg-primary/5 px-4 py-1.5 rounded-xl border border-primary/5">
+                      <label className="text-sm font-bold text-neutral-600 flex items-center gap-2">
+                        <i className="fas fa-layer-group text-primary/70"></i>
+                        Show:
+                      </label>
+                      <CustomSelect
+                        value={itemsPerPage}
+                        onChange={(val) => {
+                          const nextValue = Number(val);
+                          setItemsPerPage(nextValue);
+                          try {
+                            if (typeof window !== 'undefined') {
+                              localStorage.setItem(LEADS_ITEMS_PER_PAGE_STORAGE_KEY, String(nextValue));
+                            }
+                          } catch {
+                            // ignore
+                          }
+                          const nextSearchParams = withItemsPerPageInSearchParams(searchParams, nextValue);
+                          if (nextSearchParams.toString() !== searchParams.toString()) {
+                            setSearchParams(nextSearchParams, { replace: true });
+                          }
+                          handlePageChange(1);
+                        }}
+                        disabled={isPaginating}
+                        options={[
+                          { value: 10, label: '10 items' },
+                          { value: 20, label: '20 items' },
+                          { value: 50, label: '50 items' },
+                          { value: 100, label: '100 items' },
+                        ]}
+                        className="w-32"
+                      />
+                    </div>
+                  </div>
+                }
+              >
                 {loading ? (
                   <div className="p-12 text-center">
                     <div className="inline-flex items-center justify-center w-16 h-16 bg-primary/10 rounded-full mb-4">
@@ -2663,136 +2780,7 @@ export default function Leads() {
                   </div>
                 ) : (
                   <>
-                    {/* Recent Leads Header */}
-                    <div className="px-6 py-4 border-b border-neutral-200">
-                      <div className="flex justify-between items-center">
-                        <div>
-                          <h2 className="text-lg font-semibold text-neutral-900">Recent Leads</h2>
-                          <p className="text-sm text-neutral-500 mt-1">
-                            {totalItems === 0 ? (
-                              'View 0 of total 0 items'
-                            ) : (
-                              `View ${startIndex + 1}-${Math.min(endIndex, totalItems)} of total ${totalItems} items`
-                            )}
-                          </p>
-                        </div>
-
-                        <div className='flex flex-row items-center '>
-
-                          {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
-                            <div className="relative flex items-center mr-3">
-                              <div className="relative">
-                                <button
-                                  onClick={() => {
-                                    if (isSelectionMode) {
-                                      setIsSelectionMode(false);
-                                      setSelectedLeads(new Set());
-                                    } else {
-                                      setShowSelectionDropdown(!showSelectionDropdown);
-                                    }
-                                  }}
-                                  className={`inline-flex items-center gap-2 px-4 py-2 text-sm font-bold rounded-xl transition-all duration-300 ${isSelectionMode
-                                    ? 'bg-primary text-white shadow-lg shadow-primary/30 ring-2 ring-primary/20'
-                                    : 'bg-white text-neutral-700 border border-neutral-200 hover:border-primary/50 hover:bg-neutral-50'
-                                    }`}
-                                  title={isSelectionMode ? "Disable bulk selection" : "Enable bulk selection"}
-                                >
-                                  <i className={`fas ${isSelectionMode ? 'fa-check-double' : 'fa-list-check'} text-sm`}></i>
-                                  <span>{isSelectionMode ? 'Selection Mode' : 'Bulk Select'}</span>
-
-                                  {selectedLeads.size > 0 && (
-                                    <span className={`ml-1 px-1.5 py-0.5 rounded-full text-[10px] font-bold ${isSelectionMode ? 'bg-white text-primary' : 'bg-primary text-white'}`}>
-                                      {selectedLeads.size}
-                                    </span>
-                                  )}
-                                  {!isSelectionMode && <i className={`fas fa-chevron-down ml-1 text-[10px] transition-transform duration-200 ${showSelectionDropdown ? 'rotate-180' : ''}`}></i>}
-                                </button>
-
-                                {showSelectionDropdown && !isSelectionMode && (
-                                  <>
-                                    <div
-                                      className="fixed inset-0 z-20"
-                                      onClick={() => setShowSelectionDropdown(false)}
-                                    ></div>
-                                    <div className="absolute top-full right-0 mt-2 w-56 bg-white border border-neutral-200 rounded-xl shadow-xl z-30 py-2 animate-in fade-in slide-in-from-top-2 duration-200">
-                                      <button
-                                        onClick={() => {
-                                          setIsSelectionMode(true);
-                                          handleSelectAllLeads(); // This will select all on current page
-                                          setShowSelectionDropdown(false);
-                                        }}
-                                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/5 hover:text-primary transition-colors text-left"
-                                      >
-                                        <div className="w-8 h-8 rounded-full bg-primary/10 flex items-center justify-center text-primary">
-                                          <i className="fas fa-check-double text-xs"></i>
-                                        </div>
-                                        <div>
-                                          <div className="font-bold">Select all on page</div>
-                                          <div className="text-[10px] text-neutral-500">Select current page leads</div>
-                                        </div>
-                                      </button>
-                                      <button
-                                        onClick={() => {
-                                          setIsSelectionMode(true);
-                                          setShowSelectionDropdown(false);
-                                        }}
-                                        className="w-full flex items-center gap-3 px-4 py-2.5 text-sm text-neutral-700 hover:bg-primary/5 hover:text-primary transition-colors text-left"
-                                      >
-                                        <div className="w-8 h-8 rounded-full bg-neutral-100 flex items-center justify-center text-neutral-500">
-                                          <i className="fas fa-mouse-pointer text-xs"></i>
-                                        </div>
-                                        <div>
-                                          <div className="font-bold">Manual selection</div>
-                                          <div className="text-[10px] text-neutral-500">Select one by one</div>
-                                        </div>
-                                      </button>
-                                    </div>
-                                  </>
-                                )}
-                              </div>
-                            </div>
-                          )}
-
-
-                          <div className="flex items-center space-x-3 bg-primary/5 px-4 py-1.5 rounded-xl border border-primary/5">
-                            <label className="text-sm font-bold text-neutral-600 flex items-center gap-2">
-                              <i className="fas fa-layer-group text-primary/70"></i>
-                              Show:
-                            </label>
-                            <CustomSelect
-                              value={itemsPerPage}
-                              onChange={(val) => {
-                                const nextValue = Number(val)
-                                setItemsPerPage(nextValue)
-                                try {
-                                  if (typeof window !== 'undefined') {
-                                    localStorage.setItem(LEADS_ITEMS_PER_PAGE_STORAGE_KEY, String(nextValue))
-                                  }
-                                } catch {
-                                  // ignore
-                                }
-                                const nextSearchParams = withItemsPerPageInSearchParams(searchParams, nextValue)
-                                if (nextSearchParams.toString() !== searchParams.toString()) {
-                                  setSearchParams(nextSearchParams, { replace: true })
-                                }
-                                handlePageChange(1)
-                              }}
-                              disabled={isPaginating}
-                              options={[
-                                { value: 10, label: '10 items' },
-                                { value: 20, label: '20 items' },
-                                { value: 50, label: '50 items' },
-                                { value: 100, label: '100 items' },
-                              ]}
-                              className="w-32"
-                            />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-
-                    {/* Table Container */}
-                    <div className="overflow-x-auto relative">
+                    <div className="relative min-w-0 overflow-x-auto">
                       <table className="min-w-[1400px] w-full divide-y divide-neutral-200">
                         <thead className="bg-neutral-50">
                           <tr>
@@ -3026,8 +3014,8 @@ export default function Leads() {
                       </table>
                     </div>
 
-                    {/* Pagination Controls */}
-                    {totalItems > 0 && (
+                      {/* Pagination Controls */}
+                      {totalItems > 0 && (
                       <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary">
                         <div className="flex items-center justify-between">
                           <div className="flex items-center space-x-2">
@@ -3075,10 +3063,10 @@ export default function Leads() {
                           </div>
                         </div>
                       </div>
-                    )}
+                      )}
                   </>
                 )}
-              </div>
+              </SectionCard>
             </div>
 
             {/* Assign Lead Modal */}
@@ -3195,7 +3183,7 @@ function AssignLeadModal({
       />
 
       {/* Modal */}
-      <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-md mx-4">
+      <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-md mx-4 sm:mx-6">
         <div className="flex items-center justify-between p-6 border-b border-neutral-200 bg-gradient-to-r from-primary-50 to-primary-100 rounded-t-xl">
           <div className="flex items-center">
             <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center mr-3">
@@ -3211,7 +3199,7 @@ function AssignLeadModal({
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6">
           <div className="mb-6">
             <h3 className="text-lg font-semibold text-neutral-800 mb-2">
               Assign "{lead.full_name || `${lead.first_name} ${lead.last_name}`}"
@@ -3264,7 +3252,7 @@ function AssignLeadModal({
             <button
               type="submit"
               disabled={!selectedUserId || loadingUsers}
-              className="px-6 py-2 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
+              className="min-h-[44px] px-6 py-2.5 text-sm font-medium text-white bg-primary border border-transparent rounded-lg hover:bg-primary-dark focus:outline-none focus:ring-2 focus:ring-primary transition-colors duration-200 flex items-center disabled:opacity-50 disabled:cursor-not-allowed"
             >
               <i className="fas fa-user-plus mr-2"></i>
               Assign Lead
@@ -3323,7 +3311,7 @@ function BulkAssignModal({
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
       <div className="absolute inset-0 bg-black/40" onClick={onClose} />
-      <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-lg mx-4">
+      <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-lg mx-4 sm:mx-6">
         <div className="flex items-center justify-between p-6 border-b border-neutral-200">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-emerald-600 text-white rounded-lg flex items-center justify-center">

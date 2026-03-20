@@ -6,16 +6,13 @@ import Loader from '../../../components/Loader'
 import { useProfile } from '../../../hooks/useProfile'
 import NoticeBoard from '../../../components/hrms/NoticeBoard'
 import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
+import { SectionCard } from '../../../components/ui/SectionCard'
 
 function SectionWrapper({ title, icon, children }: { title: string; icon: string; children: ReactNode }) {
   return (
-    <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
-      <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
-        <i className={`${icon} w-5 h-5 mr-2 text-neutral-600`}></i>
-        {title}
-      </h2>
+    <SectionCard className="mb-8" title={title} icon={icon}>
       {children}
-    </div>
+    </SectionCard>
   )
 }
 

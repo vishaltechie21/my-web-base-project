@@ -83,7 +83,7 @@ export default function TaskListModal({
   const getTaskTypeColor = (taskType: string) => {
     switch (taskType) {
       case "call":
-        return "text-blue-600 bg-blue-100";
+        return "text-primary bg-primary/10";
       case "meeting":
         return "text-green-600 bg-green-100";
       case "email":
@@ -100,7 +100,7 @@ export default function TaskListModal({
       case "high":
         return "text-orange-600 bg-orange-100";
       case "normal":
-        return "text-blue-600 bg-blue-100";
+        return "text-primary bg-primary/10";
       case "low":
         return "text-gray-600 bg-gray-100";
       default:
@@ -134,10 +134,10 @@ export default function TaskListModal({
       />
 
       {/* Modal container */}
-      <div className="flex min-h-full items-center justify-center p-4">
+      <div className="flex min-h-full items-center justify-center p-4 sm:p-6">
         <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[80vh] flex flex-col transform transition-all">
           {/* Header */}
-          <div className="flex items-center justify-between p-6 border-b border-gray-200 flex-shrink-0">
+          <div className="flex items-center justify-between border-b border-gray-200 flex-shrink-0 p-4 sm:p-6">
             <div>
               <h3 className="text-lg font-semibold text-gray-900 flex items-center gap-2">
                 <i
@@ -161,7 +161,7 @@ export default function TaskListModal({
           </div>
 
           {/* Content */}
-          <div className="flex-1 overflow-y-auto p-6">
+          <div className="flex-1 overflow-y-auto p-4 sm:p-6">
             {loading ? (
               <div className="flex items-center justify-center py-12">
                 <div className="text-center">
@@ -176,7 +176,7 @@ export default function TaskListModal({
                   <p className="text-red-600">{error}</p>
                   <button
                     onClick={loadTasks}
-                    className="mt-3 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition-colors"
+                    className="mt-3 min-h-[44px] px-4 py-2.5 bg-primary text-white rounded-lg hover:bg-primary-dark transition-colors"
                   >
                     Try Again
                   </button>
@@ -205,7 +205,7 @@ export default function TaskListModal({
                   <div
                     key={task.id}
                     onClick={() => onTaskClick(task)}
-                    className="p-4 border border-gray-200 rounded-lg hover:border-blue-300 hover:shadow-md transition-all duration-200 cursor-pointer group"
+                    className="p-4 border border-gray-200 rounded-lg hover:border-primary/30 hover:shadow-md transition-all duration-200 cursor-pointer group"
                   >
                     <div className="flex items-start justify-between">
                       {/* Task Info */}
@@ -225,7 +225,7 @@ export default function TaskListModal({
                           </div>
 
                           {/* Task Subject */}
-                          <h4 className="font-semibold text-gray-900 truncate group-hover:text-blue-600 transition-colors">
+                          <h4 className="font-semibold text-gray-900 truncate group-hover:text-primary transition-colors">
                             {task.task_metadata.task_subject}
                           </h4>
 
@@ -298,7 +298,7 @@ export default function TaskListModal({
                               </div>
                             </div>
                           )}
-                        <i className="fas fa-chevron-right text-gray-400 group-hover:text-blue-600 transition-colors" />
+                        <i className="fas fa-chevron-right text-gray-400 group-hover:text-primary transition-colors" />
                       </div>
                     </div>
                   </div>

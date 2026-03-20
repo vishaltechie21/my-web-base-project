@@ -163,9 +163,9 @@ export default function UnitDistributionModal({
                                 <div className="text-sm font-medium text-gray-500">Project Total</div>
                                 <div className="text-2xl font-bold text-gray-900">{projectTotal}</div>
                             </div>
-                            <div className="rounded-lg bg-blue-50 p-4 text-center">
-                                <div className="text-sm font-medium text-blue-600">Assigned</div>
-                                <div className="text-2xl font-bold text-blue-700">{currentTotal}</div>
+                            <div className="rounded-lg bg-primary/10 p-4 text-center">
+                                <div className="text-sm font-medium text-primary">Assigned</div>
+                                <div className="text-2xl font-bold text-primary-dark">{currentTotal}</div>
                             </div>
                             <div className={`rounded-lg p-4 text-center ${remaining === 0 ? 'bg-green-50' : 'bg-amber-50'}`}>
                                 <div className={`text-sm font-medium ${remaining === 0 ? 'text-green-600' : 'text-amber-600'}`}>
@@ -213,7 +213,7 @@ export default function UnitDistributionModal({
                                     ))}
                                     {newBlocks.map((block, index) => (
                                         <tr key={`new-${index}`}>
-                                            <td className="whitespace-nowrap px-6 py-4 text-sm font-medium text-blue-600">
+                                            <td className="whitespace-nowrap px-6 py-4 text-sm font-medium text-primary">
                                                 {block.name} (New)
                                             </td>
                                             <td className="whitespace-nowrap px-6 py-4 text-right text-sm text-gray-500">

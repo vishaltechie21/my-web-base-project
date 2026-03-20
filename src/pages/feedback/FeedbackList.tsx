@@ -54,7 +54,7 @@ export default function FeedbackList() {
   const getStatusBadge = (status: FeedbackStatus) => {
     const format = (s: string) => s.replace('_', ' ');
     switch (status) {
-      case 'new': return <span className="px-2 py-1 text-xs font-semibold rounded-full bg-blue-100 text-blue-700 border border-blue-200">New</span>;
+      case 'new': return <span className="px-2 py-1 text-xs font-semibold rounded-full bg-primary/10 text-primary-dark border border-primary/20">New</span>;
       case 'in_progress': return <span className="px-2 py-1 text-xs font-semibold rounded-full bg-purple-100 text-purple-700 border border-purple-200">In Progress</span>;
       case 'waiting': return <span className="px-2 py-1 text-xs font-semibold rounded-full bg-orange-100 text-orange-700 border border-orange-200">Waiting</span>;
       case 'resolved': return <span className="px-2 py-1 text-xs font-semibold rounded-full bg-green-100 text-green-700 border border-green-200">Resolved</span>;

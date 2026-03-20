@@ -419,7 +419,7 @@ export default function BiometricIntegration() {
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                       <div>
                         <p className="text-xs text-neutral-500 mb-1 uppercase tracking-wider">Request Payload</p>
-                        <div className="bg-black p-2 rounded overflow-x-auto text-xs text-blue-300">
+                        <div className="bg-black p-2 rounded overflow-x-auto text-xs text-neutral-400">
                           <pre>{JSON.stringify(log.request, null, 2)}</pre>
                         </div>
                       </div>

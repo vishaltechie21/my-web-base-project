@@ -331,7 +331,7 @@ export default function TaskDetailsModal({
   const getTaskTypeColor = (taskType: string) => {
     switch (taskType) {
       case 'call':
-        return 'text-blue-600 bg-blue-100'
+        return 'text-primary bg-primary/10'
       case 'meeting':
         return 'text-green-600 bg-green-100'
       case 'email':
@@ -348,7 +348,7 @@ export default function TaskDetailsModal({
       case 'high':
         return 'text-orange-600 bg-orange-100'
       case 'normal':
-        return 'text-blue-600 bg-blue-100'
+        return 'text-primary bg-primary/10'
       case 'low':
         return 'text-gray-600 bg-gray-100'
       default:
@@ -581,7 +581,7 @@ export default function TaskDetailsModal({
         )}
 
         {/* Content */}
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
+        <div className="flex-1 overflow-y-auto p-4 space-y-6 sm:p-6">
           {/* Status, Priority, and Due Date Section */}
           <div className={`grid gap-6 ${(task.task_metadata.due_date || (isEditing && canEditTask)) ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-1 md:grid-cols-2'}`}>
             <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
@@ -821,10 +821,10 @@ export default function TaskDetailsModal({
       />
 
       {/* Modal container */}
-      <div className="flex min-h-full items-center justify-center p-4">
+      <div className="flex min-h-full items-center justify-center p-4 sm:p-6">
         <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col transform transition-all">
           {/* Header */}
-          <div className="flex items-center justify-between p-6 border-b border-gray-200 flex-shrink-0">
+          <div className="flex items-center justify-between border-b border-gray-200 flex-shrink-0 p-4 sm:p-6">
             <div className="flex items-center gap-3 flex-1 min-w-0">
               {/* Task Type Icon */}
               <div className={`w-10 h-10 rounded-full flex items-center justify-center ${getTaskTypeColor(task.task_metadata.task_type)}`}>
@@ -855,7 +855,7 @@ export default function TaskDetailsModal({
           </div>
 
           {/* Content */}
-          <div className="flex-1 overflow-y-auto p-6 space-y-6">
+          <div className="flex-1 overflow-y-auto p-4 space-y-6 sm:p-6">
             {/* Status, Priority, and Due Date Section */}
             <div className={`grid gap-6 ${(task.task_metadata.due_date || (isEditing && canEditTask)) ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-1 md:grid-cols-2'}`}>
               <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">

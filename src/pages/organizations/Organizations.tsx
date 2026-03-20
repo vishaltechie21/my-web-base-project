@@ -612,7 +612,7 @@ export default function Organizations() {
           <p className="text-neutral-600 mb-6 max-w-md mx-auto">
             Get started by creating your first organization. Each organization will have its own Organization with customizable permissions.
           </p>
-          <button className="inline-flex items-center px-6 py-3 bg-gradient-to-r from-blue-600 to-indigo-600 text-white font-semibold rounded-xl hover:from-blue-700 hover:to-indigo-700 transition-all duration-200 shadow-lg cursor-pointer">
+          <button className="inline-flex items-center px-6 py-3 bg-gradient-primary text-white font-semibold rounded-xl hover:opacity-90 transition-all duration-200 shadow-lg cursor-pointer">
             <i className="fas fa-plus mr-2"></i>
             Create First Organization
           </button>
@@ -1963,7 +1963,7 @@ function PermissionManagementModal({
       {/* Modal */}
       <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[95vh] overflow-hidden transform transition-all flex flex-col">
         {/* Header */}
-        <div className="bg-gradient-to-r from-blue-600 to-blue-700 px-6 py-4 text-white flex-shrink-0">
+        <div className="bg-gradient-primary px-6 py-4 text-white flex-shrink-0">
           <div className="flex items-center justify-between">
             <div>
               <h2 className="text-xl font-bold">Manage Permissions</h2>

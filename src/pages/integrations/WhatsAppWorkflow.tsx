@@ -234,7 +234,7 @@ export default function WhatsAppWorkflow() {
                         {getTriggerLabel(workflow.trigger_type)}
                       </span>
                       <i className="fas fa-arrow-right text-xs text-neutral-300"></i>
-                      <span className="bg-blue-50 text-blue-600 px-2 py-0.5 rounded text-xs border border-blue-100">
+                      <span className="bg-primary/10 text-primary px-2 py-0.5 rounded text-xs border border-primary/20">
                         {getActionLabel(action)}
                       </span>
                       {templateId && (
@@ -252,7 +252,7 @@ export default function WhatsAppWorkflow() {
                   </span>
                   <button
                     onClick={() => navigate(`/integrations/whatsapp/workflow/${workflow.id}`)}
-                    className="p-2 hover:bg-neutral-100 rounded-lg text-neutral-400 hover:text-blue-600 transition-colors"
+                    className="p-2 hover:bg-neutral-100 rounded-lg text-neutral-400 hover:text-primary transition-colors"
                     title="View/Edit Workflow"
                   >
                     <i className="fas fa-eye"></i>

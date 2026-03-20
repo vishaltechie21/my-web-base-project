@@ -208,7 +208,7 @@ export default function UnitReleaseRequests() {
             {requestDetails.type === 'extension' ? 'Extension Request' : 'Reason'}
           </p>
           {requestDetails.type === 'extension' && (
-            <div className="mb-2 p-2 bg-blue-50 rounded border border-blue-100">
+            <div className="mb-2 p-2 bg-primary/10 rounded border border-primary/20">
               <p><strong>New Valid Till:</strong> {new Date(requestDetails.date as string).toLocaleDateString()}</p>
               <p><strong>Extension Amount:</strong> {requestDetails.amount}</p>
             </div>

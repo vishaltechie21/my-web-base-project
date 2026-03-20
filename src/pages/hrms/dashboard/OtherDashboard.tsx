@@ -142,7 +142,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
         quickActions: [
           { label: 'Check In', icon: 'fas fa-clock', path: '/hrms/attendance', color: 'bg-primary' },
           { label: 'Team Leaves', icon: 'fas fa-users-cog', path: '/hrms/leaves', color: 'bg-indigo-600' },
-          { label: 'Performance', icon: 'fas fa-chart-line', path: '/hrms/performance', color: 'bg-blue-600' },
+          { label: 'Performance', icon: 'fas fa-chart-line', path: '/hrms/performance', color: 'bg-primary' },
           { label: 'Approvals', icon: 'fas fa-check-double', path: '/hrms/tasks', color: 'bg-teal-600' }
         ]
       }
@@ -185,7 +185,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
           },
           quickActions: [
             { label: 'Mark Attendance', icon: 'fas fa-clock', path: '/hrms/attendance', color: 'bg-indigo-600' },
-            { label: 'Upload Material', icon: 'fas fa-cloud-upload-alt', path: '/hrms/documents', color: 'bg-blue-600' },
+            { label: 'Upload Material', icon: 'fas fa-cloud-upload-alt', path: '/hrms/documents', color: 'bg-primary' },
             { label: 'Apply Leave', icon: 'fas fa-calendar-plus', path: '/hrms/leaves/apply', color: 'bg-emerald-600' },
             { label: 'My Performance', icon: 'fas fa-chart-line', path: '/hrms/performance', color: 'bg-amber-600' }
           ]
@@ -206,7 +206,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
             { label: 'Check In', icon: 'fas fa-map-marker-alt', path: '/hrms/attendance', color: 'bg-amber-600' },
             { label: 'Site Docs', icon: 'fas fa-file-contract', path: '/hrms/documents', color: 'bg-slate-600' },
             { label: 'Apply Leave', icon: 'fas fa-calendar-plus', path: '/hrms/leaves/apply', color: 'bg-emerald-600' },
-            { label: 'Performance', icon: 'fas fa-chart-bar', path: '/hrms/performance', color: 'bg-blue-600' }
+            { label: 'Performance', icon: 'fas fa-chart-bar', path: '/hrms/performance', color: 'bg-primary' }
           ]
         }
       case 'engineer':
@@ -222,7 +222,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
             score: 'Dev Score'
           },
           quickActions: [
-            { label: 'Log Time', icon: 'fas fa-clock', path: '/hrms/attendance', color: 'bg-blue-600' },
+            { label: 'Log Time', icon: 'fas fa-clock', path: '/hrms/attendance', color: 'bg-primary' },
             { label: 'Tech Specs', icon: 'fas fa-file-code', path: '/hrms/documents', color: 'bg-slate-600' },
             { label: 'Apply Leave', icon: 'fas fa-calendar-plus', path: '/hrms/leaves/apply', color: 'bg-emerald-600' },
             { label: 'Performance', icon: 'fas fa-project-diagram', path: '/hrms/performance', color: 'bg-violet-600' }
@@ -243,7 +243,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
           },
           quickActions: [
             { label: 'Mark Attendance', icon: 'fas fa-clock', path: '/hrms/attendance', color: 'bg-primary' },
-            { label: 'View Documents', icon: 'fas fa-folder-open', path: '/hrms/documents', color: 'bg-blue-600' },
+            { label: 'View Documents', icon: 'fas fa-folder-open', path: '/hrms/documents', color: 'bg-primary' },
             { label: 'Apply Leave', icon: 'fas fa-calendar-plus', path: '/hrms/leaves/apply', color: 'bg-emerald-600' },
             { label: 'My Performance', icon: 'fas fa-chart-line', path: '/hrms/performance', color: 'bg-amber-600' }
           ]
@@ -289,12 +289,12 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
             <div>
               <p className="text-sm font-medium text-neutral-600 mb-1">{config.statLabels.hours}</p>
               <div className="flex items-baseline gap-1">
-                <p className="text-3xl font-bold text-blue-600">{stats.workHours.toFixed(1)}</p>
+                <p className="text-3xl font-bold text-primary">{stats.workHours.toFixed(1)}</p>
                 <span className="text-sm font-medium text-neutral-400">hrs</span>
               </div>
             </div>
-            <div className="w-12 h-12 bg-blue-50 rounded-xl flex items-center justify-center">
-              <i className="fas fa-clock text-blue-600 text-xl"></i>
+            <div className="w-12 h-12 bg-primary/10 rounded-xl flex items-center justify-center">
+              <i className="fas fa-clock text-primary text-xl"></i>
             </div>
           </div>
           <p className="text-xs text-neutral-500 mt-2">
@@ -419,7 +419,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
           <div className="bg-white rounded-lg shadow-lg border border-neutral-200 overflow-hidden hover:shadow-xl transition-shadow duration-300">
             <div className="px-6 py-5 border-b border-neutral-100 flex justify-between items-center bg-neutral-50/30">
               <h3 className="font-bold text-neutral-800 flex items-center text-lg">
-                <i className="fas fa-folder-open text-blue-500 mr-3 bg-blue-50 p-2 rounded-lg"></i>
+                <i className="fas fa-folder-open text-primary mr-3 bg-primary/10 p-2 rounded-lg"></i>
                 Recently Accessed Materials
               </h3>
               <button onClick={() => navigate('/hrms/documents')} className="text-xs text-primary font-bold hover:underline uppercase tracking-wide">View All</button>
@@ -433,7 +433,7 @@ export default function OtherDashboard({ profile }: OtherDashboardProps) {
                 <div className="space-y-3">
                   {recentDocs.map(doc => (
                     <div key={doc.id} onClick={() => navigate('/hrms/documents')} className="flex items-center p-4 hover:bg-neutral-50 rounded-xl border border-neutral-100 hover:border-neutral-200 transition-all cursor-pointer group">
-                      <div className={`w-12 h-12 ${doc.mime_type?.includes('pdf') ? 'bg-red-50 text-red-500' : 'bg-blue-50 text-blue-500'} rounded-xl flex items-center justify-center text-xl mr-4 group-hover:scale-110 transition-transform duration-300 shadow-sm`}>
+                      <div className={`w-12 h-12 ${doc.mime_type?.includes('pdf') ? 'bg-red-50 text-red-500' : 'bg-primary/10 text-primary'} rounded-xl flex items-center justify-center text-xl mr-4 group-hover:scale-110 transition-transform duration-300 shadow-sm`}>
                         <i className={`fas ${doc.mime_type?.includes('pdf') ? 'fa-file-pdf' : 'fa-file-alt'}`}></i>
                       </div>
                       <div className="flex-1 min-w-0">

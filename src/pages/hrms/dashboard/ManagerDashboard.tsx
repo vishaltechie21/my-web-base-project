@@ -10,6 +10,7 @@ import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysW
 import EmployeePerformanceWidget from '../../../components/hrms/EmployeePerformanceWidget'
 import AttendanceSummaryWidget from '../../../components/hrms/AttendanceSummaryWidget'
 import NoticeBoard from '../../../components/hrms/NoticeBoard'
+import { SectionCard } from '../../../components/ui/SectionCard'
 
 export default function ManagerDashboard() {
   const navigate = useNavigate()
@@ -161,12 +162,11 @@ export default function ManagerDashboard() {
       </div>
 
       {/* Team Members Section */}
-      <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
-        <div className="flex items-center justify-between mb-6">
-          <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
-            <i className="fas fa-users w-5 h-5 mr-2 text-neutral-600" />
-            My Team Members
-          </h2>
+      <SectionCard
+        className="mb-8"
+        title="My Team Members"
+        icon="fas fa-users"
+        action={
           <button
             onClick={() => navigate('/hrms/leaves')}
             className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors text-sm"
@@ -174,8 +174,8 @@ export default function ManagerDashboard() {
             <i className="fas fa-calendar-check mr-2" />
             Manage Team Leaves
           </button>
-        </div>
-
+        }
+      >
         {teamMembers.length === 0 ? (
           <div className="text-center py-8">
             <div className="w-16 h-16 bg-neutral-100 rounded-full flex items-center justify-center mx-auto mb-4">
@@ -227,7 +227,7 @@ export default function ManagerDashboard() {
             ))}
           </div>
         )}
-      </div>
+      </SectionCard>
     </div>
   )
 }
