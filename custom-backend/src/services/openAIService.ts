@@ -32,6 +32,7 @@ interface RealtimeSession {
   organizationToken: string;
   transcript: Array<{ role: 'user' | 'assistant'; text: string }>;
   ready: boolean;
+  isResponding: boolean;
   pendingHangup: boolean;
   hangupReason: string | undefined;
   hangupTimer: ReturnType<typeof setTimeout> | undefined;
@@ -198,6 +199,7 @@ export const openAIRealtimeService = {
       organizationToken: context.organizationToken,
       transcript: [],
       ready: false,
+      isResponding: false,
       pendingHangup: false,
       hangupReason: undefined,
       hangupTimer: undefined,
@@ -245,22 +247,22 @@ export const openAIRealtimeService = {
         type: 'session.update',
         session: {
           modalities: ['text', 'audio'],
-          voice: 'shimmer',
+          voice: 'ash',
           instructions: systemInstructions,
           input_audio_format: 'pcm16',
           output_audio_format: 'pcm16',
           input_audio_transcription: { model: 'whisper-1' },
           turn_detection: {
             type: 'server_vad',
-            threshold: 0.5,
+            threshold: 0.7,
             prefix_padding_ms: 300,
-            silence_duration_ms: 800,
+            silence_duration_ms: 500,
             create_response: true,
             interrupt_response: true,
           },
           tools: CRM_TOOLS,
           tool_choice: 'auto',
-          max_response_output_tokens: 350,
+          max_response_output_tokens: 500,
         },
       };
 
@@ -302,7 +304,10 @@ export const openAIRealtimeService = {
         const cleaned = text.trim();
         if (!cleaned) return;
 
-        ws.send(JSON.stringify({ type: 'response.cancel' }));
+        // Cancel only if the model is actively speaking; otherwise it can cut responses mid-sentence.
+        if (session.isResponding) {
+          ws.send(JSON.stringify({ type: 'response.cancel' }));
+        }
         ws.send(JSON.stringify({
           type: 'conversation.item.create',
           item: {
@@ -430,6 +435,7 @@ async function handleRealtimeEvent(
     case 'response.audio.delta': {
       const audioDelta = event.delta as string | undefined;
       if (audioDelta) {
+        session.isResponding = true;
         onAudioDelta(audioDelta);
       }
       break;
@@ -439,9 +445,6 @@ async function handleRealtimeEvent(
       const assistantText = event.transcript as string | undefined;
       if (assistantText) {
         session.transcript.push({ role: 'assistant', text: assistantText });
-        if (session.pendingHangup && looksLikeClosingLine(assistantText)) {
-          scheduleHangup(session, context, 1800);
-        }
       }
       break;
     }
@@ -455,7 +458,9 @@ async function handleRealtimeEvent(
           session.pendingHangup = true;
           session.hangupReason = 'Lead requested to end the call';
           scheduleHangup(session, context, 7000);
-          session.ws.send(JSON.stringify({ type: 'response.cancel' }));
+          if (session.isResponding) {
+            session.ws.send(JSON.stringify({ type: 'response.cancel' }));
+          }
           session.ws.send(JSON.stringify({
             type: 'conversation.item.create',
             item: {
@@ -485,11 +490,15 @@ async function handleRealtimeEvent(
     }
 
     case 'input_audio_buffer.speech_started':
-      onSpeechStarted?.();
+      // Avoid cutting an ongoing assistant sentence on false-positive barge-ins.
+      if (!session.isResponding) {
+        onSpeechStarted?.();
+      }
       break;
 
     case 'response.audio.done':
       onAudioDone?.();
+      session.isResponding = false;
       if (session.pendingHangup) {
         triggerHangup(session, context);
       }
@@ -503,9 +512,6 @@ async function handleRealtimeEvent(
     case 'response.output_item.done':
     case 'response.content_part.added':
     case 'response.content_part.done':
-      if (session.pendingHangup) {
-        triggerHangup(session, context);
-      }
       break;
     case 'conversation.item.created':
       break;
@@ -683,23 +689,5 @@ function shouldTriggerHangupFromUserText(text: string): boolean {
     'phone rakhiye',
     'disconnect',
     'hang up',
-    'bye',
-    'goodbye',
-    'abhi bas',
-    'baad mein baat karte hain',
-  ].some((phrase) => normalized.includes(phrase));
-}
-
-function looksLikeClosingLine(text: string): boolean {
-  const normalized = text.toLowerCase();
-  return [
-    'thank you',
-    'dhanyavaad',
-    'shukriya',
-    'have a great day',
-    'bye',
-    'goodbye',
-    'phir baat karte hain',
-    'aapka din shubh ho',
   ].some((phrase) => normalized.includes(phrase));
 }
