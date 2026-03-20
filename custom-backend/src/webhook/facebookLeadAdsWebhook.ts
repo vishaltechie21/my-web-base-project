@@ -5,6 +5,7 @@ import { notifyNewLeadToOrganization } from '../services/notificationService.js'
 import { MetaFormsService } from '../services/metaFormsService.js';
 import { AssignmentService } from '../services/assignmentService.js';
 import { DuplicateLeadService } from '../services/duplicateLeadService.js';
+import { getMetaLeadsSinceTimestamp, isLeadWithinLookback, META_LEADS_LOOKBACK_HOURS } from '../utils/metaLeadWindow.js';
 
 // Facebook webhook data types
 interface FacebookWebhookEntry {
@@ -51,7 +52,7 @@ export class FacebookLeadAdsWebhook {
   private static readonly VERIFY_TOKEN = process.env.FACEBOOK_VERIFY_TOKEN || 'test_webhook_token_123';
 
   // App secret for signature verification - used for webhook security
-  private static readonly APP_SECRET = process.env.FACEBOOK_APP_SECRET;
+  private static readonly APP_SECRET = process.env.FACEBOOK_APP_SECRET || process.env.VITE_META_ADS_CLIENT_SECRET;
 
   /**
    * Validate required environment variables
@@ -67,7 +68,7 @@ export class FacebookLeadAdsWebhook {
   /**
    * Get all Meta Webhook configurations from database for a specific organization
    */
-  private static async getMetaWebhookConfigs(organizationId: string): Promise<{ app_id: string; app_secret: string; page_id: string; page_token: string }[]> {
+  private static async getMetaWebhookConfigs(organizationId: string): Promise<{ app_id: string; app_secret: string; page_id: string; page_token: string; assignment_rule?: string | null }[]> {
     try {
       console.log(`🔍 Fetching Meta Webhook configurations for organization: ${organizationId}`);
 
@@ -80,7 +81,7 @@ export class FacebookLeadAdsWebhook {
 
       const { data: configs, error } = await supabase
         .from('meta_webhook_config')
-        .select('app_id, app_secret, page_id, page_token')
+        .select('app_id, app_secret, page_id, page_token, assignment_rule')
         .eq('organization_id', organizationId);
 
       if (error) {
@@ -108,7 +109,7 @@ export class FacebookLeadAdsWebhook {
   /**
    * Get Meta Webhook configuration from database for a specific organization (single config for backward compatibility)
    */
-  private static async getMetaWebhookConfig(organizationId: string): Promise<{ app_id: string; app_secret: string; page_id: string; page_token: string } | null> {
+  private static async getMetaWebhookConfig(organizationId: string): Promise<{ app_id: string; app_secret: string; page_id: string; page_token: string; assignment_rule?: string | null } | null> {
     try {
       const configs = await FacebookLeadAdsWebhook.getMetaWebhookConfigs(organizationId);
       return configs.length > 0 ? configs[0]! : null;
@@ -122,7 +123,7 @@ export class FacebookLeadAdsWebhook {
    * Get Meta Webhook configuration with fallback to environment variables
    * Priority: Database config > Environment variables
    */
-  private static async getMetaWebhookConfigWithFallback(organizationId?: string): Promise<{ app_id: string; app_secret: string; page_id: string; page_token: string }> {
+  private static async getMetaWebhookConfigWithFallback(organizationId?: string): Promise<{ app_id: string; app_secret: string; page_id: string; page_token: string; assignment_rule?: string | null }> {
     // Try to get config from database first (preferred method)
     if (organizationId) {
       const config = await FacebookLeadAdsWebhook.getMetaWebhookConfig(organizationId);
@@ -133,8 +134,8 @@ export class FacebookLeadAdsWebhook {
     }
 
     // Fallback to environment variables
-    const appId = process.env.FACEBOOK_APP_ID;
-    const appSecret = process.env.FACEBOOK_APP_SECRET;
+    const appId = process.env.FACEBOOK_APP_ID || process.env.VITE_META_ADS_CLIENT_ID;
+    const appSecret = process.env.FACEBOOK_APP_SECRET || process.env.VITE_META_ADS_CLIENT_SECRET;
     const pageId = process.env.FACEBOOK_PAGE_ID;
     const pageToken = process.env.FACEBOOK_PAGE_ACCESS_TOKEN;
 
@@ -157,7 +158,7 @@ export class FacebookLeadAdsWebhook {
    * Get Meta Webhook configurations with fallback to environment variables
    * Priority: Database configs > Environment variables
    */
-  private static async getMetaWebhookConfigsWithFallback(organizationId?: string): Promise<{ app_id: string; app_secret: string; page_id: string; page_token: string }[]> {
+  private static async getMetaWebhookConfigsWithFallback(organizationId?: string): Promise<{ app_id: string; app_secret: string; page_id: string; page_token: string; assignment_rule?: string | null }[]> {
     console.log(`🔍 Getting Meta Webhook configurations with fallback for organization: ${organizationId || 'fallback'}`);
 
     // Try to get configs from database first (preferred method)
@@ -175,7 +176,7 @@ export class FacebookLeadAdsWebhook {
       try {
         const { data: allConfigs, error } = await supabase
           .from('meta_webhook_config')
-          .select('app_id, app_secret, page_id, page_token');
+          .select('app_id, app_secret, page_id, page_token, assignment_rule');
 
         if (!error && allConfigs && allConfigs.length > 0) {
           console.log(`✅ Found ${allConfigs.length} Meta webhook config(s) across all organizations`);
@@ -192,8 +193,8 @@ export class FacebookLeadAdsWebhook {
     console.log('⚠️ No database configs found, checking environment variables...');
 
     // Fallback to environment variables (single config)
-    const appId = process.env.FACEBOOK_APP_ID;
-    const appSecret = process.env.FACEBOOK_APP_SECRET;
+    const appId = process.env.FACEBOOK_APP_ID || process.env.VITE_META_ADS_CLIENT_ID;
+    const appSecret = process.env.FACEBOOK_APP_SECRET || process.env.VITE_META_ADS_CLIENT_SECRET;
     const pageId = process.env.FACEBOOK_PAGE_ID;
     const pageToken = process.env.FACEBOOK_PAGE_ACCESS_TOKEN;
 
@@ -555,7 +556,7 @@ export class FacebookLeadAdsWebhook {
     }
 
     try {
-      const response = await fetch(`https://graph.facebook.com/v18.0/${leadgenId}?fields=created_time,id,ad_id,form_id,field_data,platform&access_token=${config.page_token}`);
+      const response = await fetch(`https://graph.facebook.com/v19.0/${leadgenId}?fields=created_time,id,ad_id,form_id,field_data,platform&access_token=${config.page_token}`);
       const leadData = await response.json();
 
       console.log('📊 Facebook Graph API Response:', JSON.stringify(leadData, null, 2));
@@ -627,7 +628,13 @@ export class FacebookLeadAdsWebhook {
         });
 
         if (formId && organizationId) {
-          const ruleId = await MetaFormsService.getFormAssignmentRuleByFormId(organizationId, formId);
+          let ruleId = await MetaFormsService.getFormAssignmentRuleByFormId(organizationId, formId);
+
+          // Fallback to default assignment rule from config if no form-specific rule is found
+          if (!ruleId && config.assignment_rule) {
+            ruleId = config.assignment_rule;
+            console.log('📋 Using default assignment rule from Meta configuration:', ruleId);
+          }
           console.log('📋 Assignment rule lookup result:', {
             formId,
             organizationId,
@@ -940,7 +947,14 @@ export class FacebookLeadAdsWebhook {
             });
 
             if (formId && organizationId) {
-              const ruleId = await MetaFormsService.getFormAssignmentRuleByFormId(organizationId, formId);
+              let ruleId = await MetaFormsService.getFormAssignmentRuleByFormId(organizationId, formId);
+
+              // Fallback to default assignment rule from config if no form-specific rule is found
+              if (!ruleId && config.assignment_rule) {
+                ruleId = config.assignment_rule;
+                console.log('📋 Using default assignment rule from Meta configuration:', ruleId);
+              }
+
               console.log('📋 Assignment rule lookup result:', {
                 formId,
                 organizationId,
@@ -1164,7 +1178,13 @@ export class FacebookLeadAdsWebhook {
         });
 
         if (formId && organizationId) {
-          const ruleId = await MetaFormsService.getFormAssignmentRuleByFormId(organizationId, formId);
+          let ruleId = await MetaFormsService.getFormAssignmentRuleByFormId(organizationId, formId);
+
+          // Fallback to default assignment rule from config if no form-specific rule is found
+          if (!ruleId && config.assignment_rule) {
+            ruleId = config.assignment_rule;
+            console.log('📋 Using default assignment rule from Meta configuration:', ruleId);
+          }
           console.log('📋 Assignment rule lookup result:', {
             formId,
             organizationId,
@@ -1476,6 +1496,42 @@ export class FacebookLeadAdsWebhook {
 
     console.log('🎯 Processing Facebook lead for organization:', finalOrganizationId);
 
+    // Auto-sync form to meta_forms table if it doesn't exist
+    if (formIdToUse && formName !== 'Unknown Form' && finalOrganizationId) {
+      try {
+        console.log(`📝 Checking if form exists in meta_forms: ${formName} (${formIdToUse})`);
+        const { data: existingForm, error: fetchError } = await supabase
+          .from('meta_forms')
+          .select('id')
+          .eq('form_id', formIdToUse)
+          .maybeSingle();
+
+        if (fetchError) {
+          console.error('⚠️ Error checking for existing form:', fetchError);
+        } else if (!existingForm) {
+          console.log(`📝 Auto-syncing new form to database: ${formName} (${formIdToUse})`);
+          const { error: insertError } = await supabase
+            .from('meta_forms')
+            .insert({
+              form_id: formIdToUse,
+              form_name: formName,
+              organization_id: finalOrganizationId,
+              status: 'active'
+            });
+
+          if (insertError) {
+            console.error('⚠️ Failed to auto-sync form:', insertError);
+          } else {
+            console.log('✅ Form auto-synced successfully');
+          }
+        } else {
+          console.log('ℹ️ Form already exists in meta_forms, skipping auto-sync');
+        }
+      } catch (e) {
+        console.error('⚠️ Exception during form auto-sync:', e);
+      }
+    }
+
     // Clean phone numbers before saving for consistent duplicate detection
     const rawPhone = fields.phone_number || fields.phone || null;
     const cleanedPhone = rawPhone ? rawPhone.replace(/\D/g, '') : null; // Remove non-digits
@@ -1577,7 +1633,8 @@ export class FacebookLeadAdsWebhook {
     console.log(`📋 Fetching leads from: https://graph.facebook.com/v23.0/${formId}/leads`);
 
     try {
-      const response = await fetch(`https://graph.facebook.com/v23.0/${formId}/leads?fields=created_time,id,ad_id,form_id,field_data,platform&access_token=${config.page_token}`);
+      const since = getMetaLeadsSinceTimestamp();
+      const response = await fetch(`https://graph.facebook.com/v23.0/${formId}/leads?fields=created_time,id,ad_id,form_id,field_data,platform&since=${since}&access_token=${config.page_token}`);
       const data = await response.json();
 
       console.log('📋 Found', data.data?.length || 0, 'Facebook leads in form');
@@ -1586,7 +1643,13 @@ export class FacebookLeadAdsWebhook {
       let existingLeadsCount = 0;
 
       if (data.data && data.data.length > 0) {
-        for (const lead of data.data) {
+        const recentLeads = data.data.filter((lead: FacebookLeadData) => isLeadWithinLookback(lead.created_time));
+
+        if (recentLeads.length !== data.data.length) {
+          console.log(`⏳ Skipping leads older than ${META_LEADS_LOOKBACK_HOURS}h: ${data.data.length - recentLeads.length} skipped`);
+        }
+
+        for (const lead of recentLeads) {
           try {
             // Check if lead already exists using ad_lead_id field (exact duplicate check)
             const { data: existingLead, error: checkError } = await supabase
@@ -1642,7 +1705,13 @@ export class FacebookLeadAdsWebhook {
               });
 
               if (formIdString && organizationId) {
-                const ruleId = await MetaFormsService.getFormAssignmentRuleByFormId(organizationId, formIdString);
+                let ruleId = await MetaFormsService.getFormAssignmentRuleByFormId(organizationId, formIdString);
+
+                // Fallback to default assignment rule from config if no form-specific rule is found
+                if (!ruleId && config.assignment_rule) {
+                  ruleId = config.assignment_rule;
+                  console.log('📋 Using default assignment rule from Meta configuration:', ruleId);
+                }
                 console.log('📋 Assignment rule lookup result:', {
                   formId: formIdString,
                   organizationId,
@@ -1867,8 +1936,9 @@ export class FacebookLeadAdsWebhook {
           console.log(`   Using App ID: ${config.app_id?.substring(0, 10)}...`);
           console.log(`   Fetching leads from: https://graph.facebook.com/v23.0/${form.formId}/leads`);
 
+          const since = getMetaLeadsSinceTimestamp();
           const response = await fetch(
-            `https://graph.facebook.com/v23.0/${form.formId}/leads?fields=created_time,id,ad_id,form_id,field_data,platform&access_token=${config.page_token}`
+            `https://graph.facebook.com/v23.0/${form.formId}/leads?fields=created_time,id,ad_id,form_id,field_data,platform&since=${since}&access_token=${config.page_token}`
           );
           const data = await response.json();
 
@@ -1884,13 +1954,19 @@ export class FacebookLeadAdsWebhook {
             continue;
           }
 
-          console.log(`📊 Found ${data.data.length} Facebook leads in form "${form.formName}"`);
+          const recentLeads = data.data.filter((lead: FacebookLeadData) => isLeadWithinLookback(lead.created_time));
+
+          if (recentLeads.length !== data.data.length) {
+            console.log(`⏳ Skipping leads older than ${META_LEADS_LOOKBACK_HOURS}h: ${data.data.length - recentLeads.length} skipped`);
+          }
+
+          console.log(`📊 Found ${recentLeads.length} Facebook leads in form "${form.formName}"`);
 
           let formNewLeads = 0;
           let formExistingLeads = 0;
 
           // Process each lead
-          for (const leadData of data.data) {
+          for (const leadData of recentLeads) {
             // Check if lead already exists using ad_lead_id field (exact duplicate check)
             const { data: existingLead, error: checkError } = await supabase
               .from('leads')
