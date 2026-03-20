@@ -46,6 +46,7 @@ VOICE CONVERSATION RULES:
 USE TOOLS PROACTIVELY:
 - get_inventory_overview: When lead asks about total projects, total inventory, or what projects we have overall
 - get_project_information: When lead asks about any project details, blocks, units, pricing
+- get_block_units: When lead asks about a specific block within a project (e.g. "Block A me kya available hai?")
 - search_available_properties: When you know their budget or size preference
 - check_unit_availability: When discussing a specific project
 - update_lead_description: After gathering key requirements (budget, property type, timeline)

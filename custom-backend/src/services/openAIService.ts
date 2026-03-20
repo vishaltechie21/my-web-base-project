@@ -138,6 +138,19 @@ const CRM_TOOLS = [
       required: ['projectId'],
     },
   },
+  {
+    type: 'function' as const,
+    name: 'get_block_units',
+    description: 'Get all units in a specific block within a project. Returns every unit with its status (available/sold/hold/registry/resell), price, size, and dimensions. Use when the lead asks about a specific block.',
+    parameters: {
+      type: 'object',
+      properties: {
+        projectId: { type: 'string', description: 'Project ID' },
+        blockName: { type: 'string', description: 'Block name (e.g. "Block A", "Sector 1")' },
+      },
+      required: ['projectId', 'blockName'],
+    },
+  },
 ];
 
 // ---------------------------------------------------------------------------
@@ -159,7 +172,9 @@ export const openAIRealtimeService = {
     callId: string,
     context: SessionContext,
     onAudioDelta: AudioDeltaCallback,
-    onSessionReady: SessionReadyCallback
+    onSessionReady: SessionReadyCallback,
+    onAudioDone?: () => void,
+    onSpeechStarted?: () => void
   ): {
     sendAudio: (base64Pcm16: string) => void;
     sendText: (text: string) => void;
@@ -206,11 +221,11 @@ export const openAIRealtimeService = {
         systemInstructions += `\n\nInventory Snapshot:\n- Total active projects: ${context.projectsData.length}`;
         systemInstructions += `\n- Project names: ${context.projectsData.map((p: unknown) => {
           const project = p as Record<string, unknown>;
-          return String(project.name || project.project_name || 'Unknown');
+          return String(project.name || 'Unknown');
         }).join(', ')}`;
         systemInstructions += `\n\nOUR PROJECTS (ONLY discuss these - never mention properties we don't have):\n${context.projectsData.map((p: unknown) => {
           const project = p as Record<string, unknown>;
-          const parts = [`- ${project.name || project.project_name || 'Unknown'} (ID: ${project.id})`];
+          const parts = [`- ${project.name || 'Unknown'} (ID: ${project.id})`];
           if (project.address) parts.push(`  Location: ${project.address}`);
           if (project.description) parts.push(`  ${project.description}`);
           if (project.total_units) parts.push(`  Total: ${project.total_units} units, Available: ${project.available_units}, Sold: ${project.sold_units}`);
@@ -237,15 +252,15 @@ export const openAIRealtimeService = {
           input_audio_transcription: { model: 'whisper-1' },
           turn_detection: {
             type: 'server_vad',
-            threshold: 0.45,
-            prefix_padding_ms: 200,
-            silence_duration_ms: 650,
+            threshold: 0.5,
+            prefix_padding_ms: 300,
+            silence_duration_ms: 800,
             create_response: true,
             interrupt_response: true,
           },
           tools: CRM_TOOLS,
           tool_choice: 'auto',
-          max_response_output_tokens: 90,
+          max_response_output_tokens: 350,
         },
       };
 
@@ -255,7 +270,7 @@ export const openAIRealtimeService = {
     ws.on('message', async (data: WebSocket.Data) => {
       try {
         const event = JSON.parse(data.toString());
-        await handleRealtimeEvent(event, session, context, onAudioDelta, onSessionReady);
+        await handleRealtimeEvent(event, session, context, onAudioDelta, onSessionReady, onAudioDone, onSpeechStarted);
       } catch (err) {
         console.error('[OpenAI] Error handling Realtime event:', err);
       }
@@ -287,6 +302,7 @@ export const openAIRealtimeService = {
         const cleaned = text.trim();
         if (!cleaned) return;
 
+        ws.send(JSON.stringify({ type: 'response.cancel' }));
         ws.send(JSON.stringify({
           type: 'conversation.item.create',
           item: {
@@ -394,7 +410,9 @@ async function handleRealtimeEvent(
   session: RealtimeSession,
   context: SessionContext,
   onAudioDelta: AudioDeltaCallback,
-  onSessionReady: SessionReadyCallback
+  onSessionReady: SessionReadyCallback,
+  onAudioDone?: () => void,
+  onSpeechStarted?: () => void
 ): Promise<void> {
   const eventType = event.type as string;
 
@@ -437,6 +455,7 @@ async function handleRealtimeEvent(
           session.pendingHangup = true;
           session.hangupReason = 'Lead requested to end the call';
           scheduleHangup(session, context, 7000);
+          session.ws.send(JSON.stringify({ type: 'response.cancel' }));
           session.ws.send(JSON.stringify({
             type: 'conversation.item.create',
             item: {
@@ -466,6 +485,16 @@ async function handleRealtimeEvent(
     }
 
     case 'input_audio_buffer.speech_started':
+      onSpeechStarted?.();
+      break;
+
+    case 'response.audio.done':
+      onAudioDone?.();
+      if (session.pendingHangup) {
+        triggerHangup(session, context);
+      }
+      break;
+
     case 'input_audio_buffer.speech_stopped':
     case 'input_audio_buffer.committed':
     case 'response.created':
@@ -474,7 +503,6 @@ async function handleRealtimeEvent(
     case 'response.output_item.done':
     case 'response.content_part.added':
     case 'response.content_part.done':
-    case 'response.audio.done':
       if (session.pendingHangup) {
         triggerHangup(session, context);
       }
@@ -579,6 +607,15 @@ async function handleFunctionCall(
           args.unitType as string | undefined
         );
         resultContent = JSON.stringify(availability);
+        break;
+      }
+
+      case 'get_block_units': {
+        const blockData = await crmDataService.getBlockUnits(
+          args.projectId as string,
+          args.blockName as string
+        );
+        resultContent = JSON.stringify(blockData);
         break;
       }
 

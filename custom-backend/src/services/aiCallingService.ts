@@ -59,6 +59,8 @@ const vobizCallSidToStream = new Map<string, {
   contentType: string;
   chunkSequence: number;
 }>();
+/** Per-call outbound audio accumulation buffer for jitter-free playback */
+const vobizOutboundBuffers = new Map<string, { data: Buffer }>();
 let vobizWssInitialized = false;
 
 type AiCallingProvider = 'callerdesk' | 'vobiz';
@@ -158,6 +160,7 @@ function markCallEnded(callSid: string, status: 'completed' | 'failed'): void {
     vobizCallSidToStream.delete(callSid);
   }
 
+  vobizOutboundBuffers.delete(callSid);
   recentlyEndedCalls.set(callSid, { endTime, status });
   openAIService.clearConversationContext(callSid);
 }
@@ -737,6 +740,7 @@ export const aiCallingService = {
       ws.on('close', () => {
         for (const [callSid, stream] of vobizCallSidToStream.entries()) {
           if (stream.ws === ws) {
+            vobizOutboundBuffers.delete(callSid);
             vobizCallSidToStream.delete(callSid);
             vobizStreamIdToCallSid.delete(stream.streamId);
           }
@@ -765,6 +769,31 @@ export const aiCallingService = {
     const { leadData, projectsData } = await loadRealtimeContextData(context);
     context.leadData = leadData;
 
+    const sendBufferedChunks = (sid: string): void => {
+      const currentStream = vobizCallSidToStream.get(sid);
+      const buf = vobizOutboundBuffers.get(sid);
+      if (!buf || !currentStream || currentStream.ws.readyState !== WebSocket.OPEN) return;
+
+      const sampleRate = currentStream.sampleRate || VOBIZ_STREAM_RATE;
+      const bytesPerChunk = Math.max(320, Math.floor((sampleRate * 2 * VOBIZ_OUTBOUND_CHUNK_MS) / 1000));
+
+      while (buf.data.length >= bytesPerChunk) {
+        const chunk = buf.data.subarray(0, bytesPerChunk);
+        buf.data = buf.data.subarray(bytesPerChunk);
+        currentStream.chunkSequence += 1;
+        currentStream.ws.send(JSON.stringify({
+          event: 'playAudio',
+          sequenceNumber: currentStream.chunkSequence,
+          streamId: currentStream.streamId,
+          media: {
+            contentType: currentStream.contentType || 'audio/x-l16',
+            sampleRate: sampleRate,
+            payload: chunk.toString('base64'),
+          },
+        }));
+      }
+    };
+
     const openaiSession = openAIRealtimeService.createSession(
       callSid,
       {
@@ -786,31 +815,49 @@ export const aiCallingService = {
         try {
           const pcm24 = Buffer.from(base64Audio, 'base64');
           const pcm16 = resamplePcm16(pcm24, OPENAI_RATE, currentStream.sampleRate || VOBIZ_STREAM_RATE);
-          const bytesPerChunk = Math.max(
-            320,
-            Math.floor(((currentStream.sampleRate || VOBIZ_STREAM_RATE) * 2 * VOBIZ_OUTBOUND_CHUNK_MS) / 1000)
-          );
 
-          for (let offset = 0; offset < pcm16.length; offset += bytesPerChunk) {
-            const chunk = pcm16.subarray(offset, Math.min(offset + bytesPerChunk, pcm16.length));
-            currentStream.chunkSequence += 1;
-            currentStream.ws.send(JSON.stringify({
-              event: 'playAudio',
-              sequenceNumber: currentStream.chunkSequence,
-              streamId: currentStream.streamId,
-              media: {
-                contentType: currentStream.contentType || 'audio/x-l16',
-                sampleRate: currentStream.sampleRate || VOBIZ_STREAM_RATE,
-                payload: chunk.toString('base64'),
-              },
-            }));
+          let buf = vobizOutboundBuffers.get(callSid);
+          if (!buf) {
+            buf = { data: Buffer.alloc(0) };
+            vobizOutboundBuffers.set(callSid, buf);
           }
+          buf.data = Buffer.concat([buf.data, pcm16]);
+          sendBufferedChunks(callSid);
         } catch (err) {
           console.error('[AI Call] Error sending audio to VOBIZ stream:', err);
         }
       },
       () => {
         openaiSession.sendText(buildRealtimeIntroPrompt(context.agentName, leadData));
+      },
+      () => {
+        const currentStream = vobizCallSidToStream.get(callSid);
+        const buf = vobizOutboundBuffers.get(callSid);
+        if (buf && buf.data.length > 0 && currentStream && currentStream.ws.readyState === WebSocket.OPEN) {
+          currentStream.chunkSequence += 1;
+          currentStream.ws.send(JSON.stringify({
+            event: 'playAudio',
+            sequenceNumber: currentStream.chunkSequence,
+            streamId: currentStream.streamId,
+            media: {
+              contentType: currentStream.contentType || 'audio/x-l16',
+              sampleRate: currentStream.sampleRate || VOBIZ_STREAM_RATE,
+              payload: buf.data.toString('base64'),
+            },
+          }));
+          buf.data = Buffer.alloc(0);
+        }
+      },
+      () => {
+        const buf = vobizOutboundBuffers.get(callSid);
+        if (buf) buf.data = Buffer.alloc(0);
+        const currentStream = vobizCallSidToStream.get(callSid);
+        if (currentStream && currentStream.ws.readyState === WebSocket.OPEN) {
+          currentStream.ws.send(JSON.stringify({
+            event: 'clearAudio',
+            streamId: currentStream.streamId,
+          }));
+        }
       }
     );
 
@@ -838,6 +885,7 @@ export const aiCallingService = {
       vobizStreamIdToCallSid.delete(stream.streamId);
       vobizCallSidToStream.delete(callSid);
     }
+    vobizOutboundBuffers.delete(callSid);
     console.log('[AI Call] VOBIZ stream stopped', { callSid });
   },
 

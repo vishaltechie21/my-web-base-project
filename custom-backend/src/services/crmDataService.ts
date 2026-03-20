@@ -118,30 +118,12 @@ export const crmDataService = {
       const orgId = await resolveOrgId(organizationToken);
       if (!orgId) return [];
 
-      let data: Record<string, unknown>[] | null = null;
-      let error: { code?: string } | null = null;
-
-      ({
-        data,
-        error,
-      } = await supabase
+      const { data, error } = await supabase
         .from('projects')
-        .select('id, name, project_name, description, address, number_of_plots, status')
+        .select('id, name, description, address, number_of_plots, is_hidden, logo_url')
         .eq('organization_id', orgId)
-        .eq('status', 'active')
-        .limit(50));
-
-      if (error?.code === '42703') {
-        ({
-          data,
-          error,
-        } = await supabase
-          .from('projects')
-          .select('id, name, description, address, number_of_plots, status')
-          .eq('organization_id', orgId)
-          .eq('status', 'active')
-          .limit(50));
-      }
+        .eq('is_hidden', false)
+        .limit(50);
 
       if (error) {
         console.error('Error fetching projects:', error);
@@ -183,10 +165,10 @@ export const crmDataService = {
 
       return {
         total_projects: projects.length,
-        project_names: projects.map((project) => project.name || project.project_name || 'Unknown'),
+        project_names: projects.map((project) => String(project.name || 'Unknown')),
         projects: projects.map((project, index) => ({
           id: project.id,
-          name: project.name || project.project_name || 'Unknown',
+          name: project.name || 'Unknown',
           address: project.address || '',
           total_units: Number(statsList[index]?.total_units || 0),
           available_units: Number(statsList[index]?.available_units || 0),
@@ -224,8 +206,8 @@ export const crmDataService = {
         .from('projects')
         .select('*')
         .eq('organization_id', orgId)
-        .or(`name.ilike.%${projectName}%,project_name.ilike.%${projectName}%,address.ilike.%${projectName}%,description.ilike.%${projectName}%`)
-        .eq('status', 'active')
+        .or(`name.ilike.%${projectName}%,address.ilike.%${projectName}%,description.ilike.%${projectName}%`)
+        .eq('is_hidden', false)
         .limit(1)
         .maybeSingle();
 
@@ -234,7 +216,7 @@ export const crmDataService = {
       const stats = await crmDataService.getProjectInventoryStats(project.id);
       return {
         ...project,
-        display_name: project.name || project.project_name || 'Unknown',
+        display_name: project.name || 'Unknown',
         ...stats,
       };
     } catch (error) {
@@ -334,9 +316,9 @@ export const crmDataService = {
 
       const { data: projects } = await supabase
         .from('projects')
-        .select('id, name, project_name, description, address')
+        .select('id, name, description, address')
         .eq('organization_id', orgId)
-        .eq('status', 'active');
+        .eq('is_hidden', false);
 
       if (!projects || projects.length === 0) return [];
 
@@ -372,7 +354,6 @@ export const crmDataService = {
             plot.unit_description,
             blockMap.get(plot.block_id),
             projectMap.get(plot.project_id)?.name,
-            projectMap.get(plot.project_id)?.project_name,
           ]
             .filter(Boolean)
             .join(' ')
@@ -386,7 +367,7 @@ export const crmDataService = {
           price: plot.price,
           description: plot.unit_description,
           block_name: blockMap.get(plot.block_id) || null,
-          project_name: projectMap.get(plot.project_id)?.name || projectMap.get(plot.project_id)?.project_name || 'Unknown',
+          project_name: projectMap.get(plot.project_id)?.name || 'Unknown',
           project_address: projectMap.get(plot.project_id)?.address || '',
         }));
     } catch (error) {
@@ -398,6 +379,73 @@ export const crmDataService = {
   /**
    * Check unit availability for a specific project
    */
+  getBlockUnits: async (
+    projectId: string,
+    blockName: string
+  ): Promise<Record<string, unknown>> => {
+    if (!supabase) return { error: 'Database not configured' };
+
+    try {
+      const { data: project } = await supabase
+        .from('projects')
+        .select('name')
+        .eq('id', projectId)
+        .single();
+
+      const { data: blocks } = await supabase
+        .from('blocks')
+        .select('id, name, number_of_plots')
+        .eq('project_id', projectId);
+
+      const matchedBlock = (blocks || []).find(
+        (b) => b.name.toLowerCase().includes(blockName.toLowerCase())
+      );
+
+      if (!matchedBlock) {
+        const allNames = (blocks || []).map((b) => b.name);
+        return {
+          error: `Block "${blockName}" not found`,
+          available_blocks: allNames,
+          project_name: project?.name || 'Unknown',
+        };
+      }
+
+      const { data: plots } = await supabase
+        .from('plots')
+        .select('id, plot_number, plot_size, price, status, unit_description, width, length, dimension_unit')
+        .eq('block_id', matchedBlock.id)
+        .order('plot_number', { ascending: true });
+
+      const allPlots = plots || [];
+      const statusCounts: Record<string, number> = {};
+      for (const p of allPlots) {
+        const s = p.status || 'unknown';
+        statusCounts[s] = (statusCounts[s] || 0) + 1;
+      }
+
+      return {
+        project_name: project?.name || 'Unknown',
+        block_name: matchedBlock.name,
+        configured_units: matchedBlock.number_of_plots,
+        total_units: allPlots.length,
+        status_breakdown: statusCounts,
+        units: allPlots.map((p) => ({
+          unit_number: p.plot_number,
+          status: p.status,
+          size: p.plot_size,
+          price: p.price,
+          description: p.unit_description,
+          width: p.width,
+          length: p.length,
+          dimension_unit: p.dimension_unit,
+        })),
+      };
+    } catch (error) {
+      console.error('Error in getBlockUnits:', error);
+      return { error: 'Failed to fetch block units' };
+    }
+  },
+
   checkUnitAvailability: async (
     projectId: string,
     unitType?: string
@@ -415,7 +463,7 @@ export const crmDataService = {
 
       const { data: project } = await supabase
         .from('projects')
-        .select('name, project_name')
+        .select('name')
         .eq('id', projectId)
         .single();
 
@@ -436,7 +484,7 @@ export const crmDataService = {
       });
 
       return {
-        project_name: project?.name || project?.project_name || 'Unknown',
+        project_name: project?.name || 'Unknown',
         available_units: filteredPlots.length,
         units: filteredPlots.map(p => ({
           unit_number: p.plot_number,
