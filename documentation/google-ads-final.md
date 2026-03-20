@@ -5,12 +5,12 @@ Your complete Google Ads management system is now ready! This system pulls **rea
 
 ## What Was Built
 
-### Backend (Custom Backend)
+### Backend (Server)
 1. **Database Migration**: `supabase/migrations/090_google_ads_management_schema.sql`
    - 6 new tables: campaigns, ad_groups, keywords, ads, conversions, sync_history
    - Comprehensive indexes for performance
 
-2. **Extended Services**: `custom-backend/src/services/googleAdsService.ts`
+2. **Extended Services**: `Server/src/services/googleAdsService.ts`
    - `getCampaignsWithMetrics()` - Fetch campaigns with performance data
    - `getAdGroups()` - Fetch ad groups
    - `getKeywordsWithMetrics()` - Fetch keywords with quality scores
@@ -18,25 +18,25 @@ Your complete Google Ads management system is now ready! This system pulls **rea
    - `getConversionActionsWithMetrics()` - Fetch conversion tracking
    - `getSearchTerms()` - Fetch search terms report
 
-3. **New Controller**: `custom-backend/src/controllers/googleAdsManagementController.ts`
+3. **New Controller**: `Server/src/controllers/googleAdsManagementController.ts`
    - Sync operations (syncAllData, syncCampaigns, etc.)
    - Data retrieval from cache (getCampaigns, getKeywords, etc.)
    - Helper methods to save data to Supabase
 
-4. **New Routes**: `custom-backend/src/routes/googleAdsManagement.ts`
+4. **New Routes**: `Server/src/routes/googleAdsManagement.ts`
    - `/api/google-ads-management/sync/all` - Trigger full sync
    - `/api/google-ads-management/campaigns/:adAccountId` - Get campaigns
    - `/api/google-ads-management/keywords/:adAccountId` - Get keywords
    - `/api/google-ads-management/reports/search-terms` - Get search terms
 
-5. **Hourly Auto-Sync Job**: `custom-backend/src/jobs/googleAdsSyncJob.ts`
+5. **Hourly Auto-Sync Job**: `Server/src/jobs/googleAdsSyncJob.ts`
    - Runs every hour at the top of the hour
    - Automatically refreshes access tokens
    - Syncs campaigns, ad groups, keywords for all active accounts
    - Logs sync history and errors
 
 ### Frontend (React)
-1. **10 Google Ads Pages** (all in `src/pages/google-ads/`):
+1. **10 Google Ads Pages** (all in `client/src/pages/google-ads/`):
    - `Dashboard.tsx` - Account overview with key metrics, top campaigns
    - `Campaigns.tsx` - Full campaign list with filters, search, performance metrics
    - `AdGroups.tsx` - Ad group list with bid management
@@ -107,10 +107,10 @@ The backend is already configured with:
 **Restart backend** to enable the new routes and cron job:
 ```bash
 # If using PM2
-pm2 restart custom-backend
+pm2 restart <your-server-process-name>
 
-# If using Docker
-docker-compose restart custom-backend
+# If using Docker Compose (service name: webhook)
+docker-compose restart webhook
 
 # If running directly
 npm run dev

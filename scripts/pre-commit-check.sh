@@ -14,14 +14,14 @@ NC='\033[0m'
 # ---------------- Paths ----------------
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 ROOT_DIR="$(cd "$SCRIPT_DIR/.." && pwd)"
-CUSTOM_BACKEND_DIR="${ROOT_DIR}/custom-backend"
+SERVER_DIR="${ROOT_DIR}/Server"
 
 echo "🔍 Running pre-commit checks..."
 echo ""
 
 # ---------------- Structure checks ----------------
-if [ ! -d "$CUSTOM_BACKEND_DIR" ]; then
-  echo -e "${RED}❌ Error: custom-backend directory not found at ${CUSTOM_BACKEND_DIR}${NC}"
+if [ ! -d "$SERVER_DIR" ]; then
+  echo -e "${RED}❌ Error: Server directory not found at ${SERVER_DIR}${NC}"
   exit 1
 fi
 
@@ -31,7 +31,7 @@ if [ ! -f "${ROOT_DIR}/package.json" ]; then
 fi
 
 if [ ! -f "${CUSTOM_BACKEND_DIR}/package.json" ]; then
-  echo -e "${RED}❌ Error: package.json not found in custom-backend directory${NC}"
+  echo -e "${RED}❌ Error: package.json not found in Server directory${NC}"
   exit 1
 fi
 
@@ -74,16 +74,16 @@ fi
 echo -e "${GREEN}✅ Root build check passed!${NC}"
 echo ""
 
-# ---------------- Step 3: Custom-backend build ----------------
-echo -e "${YELLOW}🔨 Step 3: Running build in custom-backend directory...${NC}"
-cd "$CUSTOM_BACKEND_DIR"
+# ---------------- Step 3: Server build ----------------
+echo -e "${YELLOW}🔨 Step 3: Running build in Server directory...${NC}"
+cd "$SERVER_DIR"
 
 if ! npm run build; then
-  echo -e "${RED}❌ Build failed in custom-backend directory!${NC}"
+  echo -e "${RED}❌ Build failed in Server directory!${NC}"
   exit 1
 fi
 
-echo -e "${GREEN}✅ Custom-backend build check passed!${NC}"
+echo -e "${GREEN}✅ Server build check passed!${NC}"
 echo ""
 
 # ---------------- Done ----------------

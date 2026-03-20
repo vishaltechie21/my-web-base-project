@@ -349,7 +349,7 @@ git push origin feature/lead-assignment
 
 ## 🔗 Custom Backend Server
 
-The project includes a dedicated custom backend server for external API integrations, webhooks, and custom business logic located in the `custom-backend/` directory.
+The project includes a dedicated custom backend server for external API integrations, webhooks, and custom business logic located in the `Server/` directory. The React client lives in `client/`.
 
 ### Custom Backend Features
 - **🔌 External API Integrations** - Google Ads, Meta Ads, LinkedIn Ads, X Ads, Calendly, Zapier
@@ -365,7 +365,7 @@ The project includes a dedicated custom backend server for external API integrat
 
 ### Quick Start (Custom Backend)
 ```bash
-cd custom-backend
+cd Server
 npm install
 npm run dev
 ```
@@ -373,7 +373,7 @@ npm run dev
 ### Deployment
 - **Render** (Recommended for custom backend server)
 
-See `custom-backend/README.md` for detailed instructions.
+See `Server/README.md` for detailed instructions.
 
 ## 🚀 Deployment
 
@@ -505,7 +505,7 @@ VITE_GOOGLE_ADS_CLIENT_ID=your_google_ads_client_id
 VITE_GOOGLE_ADS_CLIENT_SECRET=your_google_ads_client_secret
 VITE_GOOGLE_ADS_DEVELOPER_TOKEN=your_google_ads_developer_token
 
-# Backend environment variables (for custom-backend)
+# Backend environment variables (for Server)
 VITE_GOOGLE_ADS_CLIENT_ID=your_google_ads_client_id
 VITE_GOOGLE_ADS_CLIENT_SECRET=your_google_ads_client_secret
 VITE_GOOGLE_ADS_DEVELOPER_TOKEN=your_google_ads_developer_token
@@ -517,7 +517,7 @@ VITE_GOOGLE_ADS_DEVELOPER_TOKEN=your_google_ads_developer_token
 VITE_META_ADS_CLIENT_ID=your_meta_ads_client_id
 VITE_META_ADS_CLIENT_SECRET=your_meta_ads_client_secret
 
-# Backend environment variables (for custom-backend)
+# Backend environment variables (for Server)
 VITE_META_ADS_CLIENT_ID=your_meta_ads_client_id
 VITE_META_ADS_CLIENT_SECRET=your_meta_ads_client_secret
 
@@ -528,7 +528,7 @@ VITE_META_ADS_CLIENT_SECRET=your_meta_ads_client_secret
 VITE_LINKEDIN_ADS_CLIENT_ID=your_linkedin_ads_client_id
 VITE_LINKEDIN_ADS_CLIENT_SECRET=your_linkedin_ads_client_secret
 
-# Backend environment variables (for custom-backend)
+# Backend environment variables (for Server)
 VITE_LINKEDIN_ADS_CLIENT_ID=your_linkedin_ads_client_id
 VITE_LINKEDIN_ADS_CLIENT_SECRET=your_linkedin_ads_client_secret
 
@@ -539,7 +539,7 @@ VITE_LINKEDIN_ADS_CLIENT_SECRET=your_linkedin_ads_client_secret
 VITE_X_ADS_CLIENT_ID=your_x_ads_client_id
 VITE_X_ADS_CLIENT_SECRET=your_x_ads_client_secret
 
-# Backend environment variables (for custom-backend)
+# Backend environment variables (for Server)
 VITE_X_ADS_CLIENT_ID=your_x_ads_client_id
 VITE_X_ADS_CLIENT_SECRET=your_x_ads_client_secret
 

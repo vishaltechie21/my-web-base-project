@@ -9,7 +9,8 @@ export default defineConfig([
   globalIgnores([
     'dist',
     'supabase/functions',
-    'custom-backend/dist',
+    'Server/dist',
+    'client/dist',
     'node_modules',
     '*.config.js',
     '*.config.ts',

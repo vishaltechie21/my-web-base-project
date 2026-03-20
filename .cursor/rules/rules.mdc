@@ -28,7 +28,7 @@ coding_principles:
   - Readability: descriptive names; avoid abbreviations; small focused components.
   - Comments: explain "why" not "what"; add JSDoc for complex functions.
   - Styling: Tailwind utilities; no inline style objects; responsive first.
-  - **Colors: MANDATORY use of global theme variables from `src/index.css`; NEVER hardcoded colors.**
+  - **Colors: MANDATORY use of global theme variables from `client/src/index.css`; NEVER hardcoded colors.**
   - **Icons: NEVER use emojis; ALWAYS use Font Awesome icons (`fas fa-icon-name`) or React Icons.**
   - **Data: NEVER use mock/fake data; ALWAYS fetch real data from APIs/database; show loading states instead of fake data.**
   - Security: use Supabase auth; guard routes; avoid exposing secrets.
@@ -38,9 +38,9 @@ coding_principles:
     avoid_hidden_db_logic: true
 
 project_structure:
-  - Keep one component per file under `src/components` or `src/pages`.
-  - Shared context/hooks in `src/components/layout` or future `src/hooks`.
-  - Types live in `src/types`; utilities in `src/utils`.
+  - Keep one component per file under `client/src/components` or `client/src/pages`.
+  - Shared context/hooks in `client/src/components/layout` or future `client/src/hooks`.
+  - Types live in `client/src/types`; utilities in `client/src/utils`.
 
 ui_guidelines:
   - Layout: sidebar with two entries (Dashboard, Leads); protected routes.
@@ -50,7 +50,7 @@ ui_guidelines:
 
 supabase_guidelines:
   - Use `supabase` client from `supabase/lib/supabase`.
-  - Auth context in `components/layout`: `AuthProvider` plus `auth-context` for hooks/types.
+  - Auth context in `client/src/components/layout`: `AuthProvider` plus `auth-context` for hooks/types.
   - Protect pages with `ProtectedRoute`.
   - Migrations: always add new files with unique timestamped names; never overwrite or reuse an existing version. Validate with `npx supabase db lint` before push when possible.
   - Migration Cleanup: if a migration fails to apply or becomes obsolete during debugging, delete it immediately to avoid migration management issues.

@@ -72,7 +72,7 @@ services:
       FIREBASE_CLIENT_EMAIL: ${FIREBASE_CLIENT_EMAIL:-${VITE_FIREBASE_CLIENT_EMAIL}}
     networks:
       - maxpine-network
-    command: ["node", "custom-backend/dist/server.js"]
+    command: ["node", "Server/dist/server.js"]
 
 networks:
   maxpine-network:
