@@ -2428,7 +2428,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
               <i className="fas fa-filter text-primary text-xl"></i>
             </div>
             {activeFiltersCount > 0 && (
-              <span className="absolute -top-1 -right-1 bg-error text-white text-xs font-bold rounded-full min-w-[20px] h-5 px-1.5 flex items-center justify-center border-2 border-background-secondary shadow-sm">
+              <span className="absolute -top-1 -right-1 bg-primary text-white text-xs font-bold rounded-full min-w-[20px] h-5 px-1.5 flex items-center justify-center border-2 border-background-secondary shadow-sm">
                 {activeFiltersCount}
               </span>
             )}
@@ -2797,7 +2797,7 @@ const ZohoStyleFilterPanel = forwardRef<ZohoStyleFilterPanelHandle, ZohoStyleFil
 
         <button
           onClick={handleClearAllFilters}
-          className="w-full bg-neutral-100 text-neutral-700 py-2 rounded-lg font-medium hover:bg-neutral-200 transition-colors duration-200 flex items-center justify-center text-sm mt-1"
+          className="w-full bg-success/10 text-success py-2 rounded-lg font-semibold hover:bg-success/20 border border-success/20 transition-colors duration-200 flex items-center justify-center text-sm mt-1"
         >
           <i className="fas fa-redo mr-2"></i>
           Reset All Filters

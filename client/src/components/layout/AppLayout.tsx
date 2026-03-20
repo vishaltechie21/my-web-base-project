@@ -408,8 +408,10 @@ export default function AppLayout() {
         {/* Desktop Sidebar */}
         {activeModule === 'crm' && (
           <aside
-            className={`hidden shrink-0 lg:flex z-40 ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
+            className={`hidden shrink-0 lg:flex z-40 relative ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
           >
+            {/* Match the top navbar bottom border height (navbar is h-16). */}
+            <div className="absolute left-0 right-0 top-16 h-px bg-neutral-200 pointer-events-none" />
             <CRMDoubleSidebarNav
               disabled={shouldDisableNavigation}
               onLogoClick={() => { void handleSidebarLogoClick() }}
