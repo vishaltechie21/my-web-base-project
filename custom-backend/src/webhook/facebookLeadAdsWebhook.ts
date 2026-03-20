@@ -52,7 +52,7 @@ export class FacebookLeadAdsWebhook {
   private static readonly VERIFY_TOKEN = process.env.FACEBOOK_VERIFY_TOKEN || 'test_webhook_token_123';
 
   // App secret for signature verification - used for webhook security
-  private static readonly APP_SECRET = process.env.FACEBOOK_APP_SECRET;
+  private static readonly APP_SECRET = process.env.FACEBOOK_APP_SECRET || process.env.VITE_META_ADS_CLIENT_SECRET;
 
   /**
    * Validate required environment variables
@@ -134,8 +134,8 @@ export class FacebookLeadAdsWebhook {
     }
 
     // Fallback to environment variables
-    const appId = process.env.FACEBOOK_APP_ID;
-    const appSecret = process.env.FACEBOOK_APP_SECRET;
+    const appId = process.env.FACEBOOK_APP_ID || process.env.VITE_META_ADS_CLIENT_ID;
+    const appSecret = process.env.FACEBOOK_APP_SECRET || process.env.VITE_META_ADS_CLIENT_SECRET;
     const pageId = process.env.FACEBOOK_PAGE_ID;
     const pageToken = process.env.FACEBOOK_PAGE_ACCESS_TOKEN;
 
@@ -193,8 +193,8 @@ export class FacebookLeadAdsWebhook {
     console.log('⚠️ No database configs found, checking environment variables...');
 
     // Fallback to environment variables (single config)
-    const appId = process.env.FACEBOOK_APP_ID;
-    const appSecret = process.env.FACEBOOK_APP_SECRET;
+    const appId = process.env.FACEBOOK_APP_ID || process.env.VITE_META_ADS_CLIENT_ID;
+    const appSecret = process.env.FACEBOOK_APP_SECRET || process.env.VITE_META_ADS_CLIENT_SECRET;
     const pageId = process.env.FACEBOOK_PAGE_ID;
     const pageToken = process.env.FACEBOOK_PAGE_ACCESS_TOKEN;
 
