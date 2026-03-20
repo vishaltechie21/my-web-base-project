@@ -39,6 +39,7 @@ interface CreateAgentRequest {
   organizationId: string;
   profileImage?: string;
   callerdesk_member_id?: string;
+  callerdesk_extension?: string;
   can_call?: boolean;
   agent_type?: 'human' | 'ai';
 }
@@ -603,14 +604,20 @@ export class UserController {
         organizationId,
         profileImage,
         callerdesk_member_id,
+        callerdesk_extension,
         can_call,
         agent_type
       }: CreateAgentRequest = req.body;
 
+      const normalizedName = String(name || '').trim();
+      const normalizedEmail = String(email || '').trim().toLowerCase();
+      const normalizedManagerId = String(managerId || '').trim();
+      const normalizedOrganizationId = String(organizationId || '').trim();
+      const normalizedPhone = phone ? String(phone).trim() : undefined;
       const normalizedAgentType = agent_type === 'ai' ? 'ai' : 'human';
 
       // Validate required fields
-      if (!name || !email || !managerId || !organizationId) {
+      if (!normalizedName || !normalizedEmail || !normalizedManagerId || !normalizedOrganizationId) {
         res.status(400).json({
           success: false,
           error: 'Name, email, managerId, and organizationId are required'
@@ -618,7 +625,7 @@ export class UserController {
         return;
       }
 
-      if (normalizedAgentType === 'human' && !phone) {
+      if (normalizedAgentType === 'human' && !normalizedPhone) {
         res.status(400).json({
           success: false,
           error: 'Phone is required for human agents'
@@ -628,7 +635,7 @@ export class UserController {
 
       // Validate email format
       const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(email)) {
+      if (!emailRegex.test(normalizedEmail)) {
         res.status(400).json({
           success: false,
           error: 'Invalid email format'
@@ -655,9 +662,9 @@ export class UserController {
       const { data: manager, error: managerError } = await supabase
         .from('users')
         .select('id, name, role, organization_id')
-        .eq('id', managerId)
-        .in('role', ['manager', 'channel_partner'])
-        .single();
+        .eq('id', normalizedManagerId)
+        .eq('organization_id', normalizedOrganizationId)
+        .maybeSingle();
 
       if (managerError || !manager) {
         res.status(404).json({
@@ -667,8 +674,17 @@ export class UserController {
         return;
       }
 
+      const normalizedManagerRole = String(manager.role || '').trim().toLowerCase();
+      if (!['manager', 'channel_partner'].includes(normalizedManagerRole)) {
+        res.status(400).json({
+          success: false,
+          error: 'Selected parent user is not a manager'
+        });
+        return;
+      }
+
       // Verify organization matches
-      if (manager.organization_id !== organizationId) {
+      if (manager.organization_id !== normalizedOrganizationId) {
         res.status(400).json({
           success: false,
           error: 'Manager does not belong to the specified organization'
@@ -688,7 +704,7 @@ export class UserController {
         return;
       }
 
-      if ((creatorRole === 'manager' || creatorRole === 'channel_partner') && creatorId !== managerId) {
+      if ((creatorRole === 'manager' || creatorRole === 'channel_partner') && creatorId !== normalizedManagerId) {
         res.status(403).json({
           success: false,
           error: 'Managers can only create agents under themselves'
@@ -696,7 +712,7 @@ export class UserController {
         return;
       }
 
-      if (creatorRole === 'organization' && creatorId !== organizationId) {
+      if (creatorRole === 'organization' && creatorId !== normalizedOrganizationId) {
         res.status(403).json({
           success: false,
           error: 'Unauthorized to create agents for this organization'
@@ -708,8 +724,8 @@ export class UserController {
       const { data: existingUser } = await supabase
         .from('users')
         .select('id, email')
-        .eq('email', email)
-        .single();
+        .eq('email', normalizedEmail)
+        .maybeSingle();
 
       if (existingUser) {
         res.status(409).json({
@@ -720,12 +736,12 @@ export class UserController {
       }
 
       // Check if phone number already exists
-      if (phone) {
+      if (normalizedPhone) {
         const { data: existingPhoneUser } = await supabase
           .from('users')
           .select('id, phone, name')
-          .eq('phone', phone)
-          .single();
+          .eq('phone', normalizedPhone)
+          .maybeSingle();
 
         if (existingPhoneUser) {
           res.status(409).json({
@@ -746,18 +762,19 @@ export class UserController {
       const { data: insertedAgent, error: insertError } = await supabase
         .from('users')
         .insert({
-          name,
-          email,
-          phone,
+          name: normalizedName,
+          email: normalizedEmail,
+          phone: normalizedPhone,
           password_hash: passwordHash,
           role: 'agent',
           agent_type: normalizedAgentType,
-          parent_id: managerId,
-          reporting_manager_id: managerId,
-          organization_id: organizationId,
+          parent_id: normalizedManagerId,
+          reporting_manager_id: normalizedManagerId,
+          organization_id: normalizedOrganizationId,
           status: 'active',
           profile_image: profileImage || null,
           callerdesk_member_id: callerdesk_member_id || null,
+          callerdesk_extension: callerdesk_extension || null,
           is_available_for_calls: can_call === true,
           created_at: new Date().toISOString(),
           updated_at: new Date().toISOString()

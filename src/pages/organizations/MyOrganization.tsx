@@ -690,24 +690,6 @@ export default function MyOrganization() {
     if (!selectedManagerForAgent || !organization) return
 
     try {
-      const trimmedName = agentData.name.trim()
-      const trimmedEmail = agentData.email.trim()
-
-      // Use backend API - password hashing happens on backend
-      const result = await UserService.createAgent({
-        name: trimmedName,
-        email: trimmedEmail,
-        password: agentData.password,
-        phone: agentData.phone?.trim(),
-        managerId: selectedManagerForAgent.id,
-        organizationId: organization.id,
-        profileImage: agentData.profileImage ?? undefined,
-        can_call: agentData.can_call,
-        callerdesk_member_id: agentData.callerdesk_member_id || null,
-        callerdesk_extension: agentData.callerdesk_extension || null,
-        agent_type: agentData.agent_type || 'human'
-      })
-      // Check if user has permission to add agents
       if (profile && profile.role !== 'administrator') {
         const hasAddAgentPermission = await hasPermission(organization, 'add_agents')
         if (!hasAddAgentPermission) {
@@ -720,6 +702,28 @@ export default function MyOrganization() {
           return
         }
       }
+
+      const trimmedName = agentData.name.trim()
+      const trimmedEmail = agentData.email.trim()
+      const trimmedPhone = agentData.phone?.trim()
+      const trimmedMemberId = agentData.callerdesk_member_id?.trim() || null
+      const trimmedExtension = agentData.callerdesk_extension?.trim() || null
+
+      // Use backend API - password hashing happens on backend
+      const result = await UserService.createAgent({
+        name: trimmedName,
+        email: trimmedEmail,
+        password: agentData.password,
+        phone: trimmedPhone,
+        managerId: selectedManagerForAgent.id,
+        organizationId: organization.id,
+        profileImage: agentData.profileImage ?? undefined,
+        can_call: agentData.can_call,
+        callerdesk_member_id: trimmedMemberId,
+        callerdesk_extension: trimmedExtension,
+        agent_type: agentData.agent_type || 'human'
+      })
+
       if (!result.success || !result.agent) {
         throw new Error(result.error || 'Failed to create agent')
       }
