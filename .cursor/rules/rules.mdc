@@ -97,14 +97,14 @@ commenting_standards:
 
 architecture:
   folders:
-    - `src/components/layout`: header, sidebar, providers, guards
-    - `src/pages`: route-level pages
-    - `src/hooks`: custom hooks (future)
-    - `src/services`: API and external integrations (future)
-    - `src/store`: global state if we add one later
-    - `src/types`: TypeScript types
-    - `src/utils`: utility functions
-    - `src/constants`: app constants
+    - `client/src/components/layout`: header, sidebar, providers, guards
+    - `client/src/pages`: route-level pages
+    - `client/src/hooks`: custom hooks (future)
+    - `client/src/services`: API and external integrations (future)
+    - `client/src/store`: global state if we add one later
+    - `client/src/types`: TypeScript types
+    - `client/src/utils`: utility functions
+    - `client/src/constants`: app constants
 
 react_best_practices:
   - One component per file; default export the component.
@@ -124,7 +124,7 @@ styling_guidelines:
   shadcn:
     - Allowed as base building blocks; customize via props/variants only.
   color_theme:
-    - **MANDATORY**: Always use global color theme variables from `src/index.css`.
+    - **MANDATORY**: Always use global color theme variables from `client/src/index.css`.
     - **NEVER** use hardcoded colors like `bg-blue-500`, `text-red-600`, `#ffffff`, `rgb()` values.
     - **ALWAYS** use theme classes: `bg-primary`, `text-success`, `bg-error`, `text-warning`, `bg-info`, `text-gray-500`, etc.
     - **FORBIDDEN**: Direct hex colors, RGB/RGBA values, or Tailwind color numbers (e.g., `blue-500`, `red-600`).
@@ -168,7 +168,7 @@ styling_guidelines:
       - Match spacing (margins, padding) exactly from Dashboard
       - Match card/panel styling exactly from Dashboard
       - Use semantic search to find similar pages and match their layout
-    - **REFERENCE PAGE**: Use `src/pages/dashboard/Dashboard.tsx` as the standard reference for all page layouts
+    - **REFERENCE PAGE**: Use `client/src/pages/dashboard/Dashboard.tsx` as the standard reference for all page layouts
     - **FORBIDDEN**:
       - Creating custom heading sizes without checking Dashboard first
       - Using different padding/margin values without justification

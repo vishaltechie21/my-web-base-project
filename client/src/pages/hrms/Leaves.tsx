@@ -515,11 +515,11 @@ export default function Leaves() {
 
       {/* Employee Filter */}
       {(profile?.role === 'manager' || profile?.role === 'hr' || profile?.role === 'organization') && (
-        <div className="mb-8 bg-background-secondary p-4 rounded-lg shadow border flex items-center justify-between">
-          <div className="flex items-center space-x-4">
+        <div className="mb-8 flex min-w-0 flex-col gap-4 rounded-lg border bg-background-secondary p-4 shadow sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:gap-4">
             <div className="flex items-center">
-              <i className="fas fa-users text-neutral-500 mr-2"></i>
-              <span className="text-sm font-medium text-neutral-700 whitespace-nowrap">Filter by Team Member:</span>
+              <i className="fas fa-users mr-2 text-neutral-500"></i>
+              <span className="text-sm font-medium text-neutral-700 sm:whitespace-nowrap">Filter by Team Member:</span>
             </div>
             <select
               value={filteredTeamMemberId || ''}
@@ -1261,14 +1261,14 @@ function LeaveCalendarTab({
 
   return (
     <div>
-      <div className="flex items-center justify-between mb-6">
-        <h2 className="text-lg font-semibold text-neutral-900 flex items-center">
+      <div className="mb-6 flex min-w-0 flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <h2 className="flex min-w-0 items-center text-lg font-semibold text-neutral-900">
           <i className="fas fa-calendar mr-2 text-neutral-600"></i>
           Leave Calendar
         </h2>
 
         {/* Action Buttons */}
-        <div className="flex items-center gap-2">
+        <div className="flex min-w-0 flex-wrap items-center gap-2">
           {canManageHolidays && (
             <button
               onClick={() => {
@@ -1388,27 +1388,30 @@ function LeaveCalendarTab({
       {/* Calendar */}
       <div className="bg-white rounded-lg border border-neutral-200 overflow-hidden">
         {/* Calendar Header */}
-        <div className="flex items-center justify-between p-4 border-b border-neutral-200">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-neutral-200 p-3 sm:p-4">
           <button
+            type="button"
             onClick={handlePrevMonth}
-            className="p-2 hover:bg-neutral-100 rounded-lg transition-colors"
+            className="rounded-lg p-2 transition-colors hover:bg-neutral-100"
           >
             <i className="fas fa-chevron-left text-neutral-600"></i>
           </button>
-          <div className="flex items-center gap-4">
-            <h3 className="text-lg font-semibold text-neutral-900">
+          <div className="flex min-w-0 flex-1 flex-wrap items-center justify-center gap-2 sm:gap-4">
+            <h3 className="min-w-0 text-center text-base font-semibold text-neutral-900 sm:text-lg">
               {format(currentDate, 'MMMM yyyy')}
             </h3>
             <button
+              type="button"
               onClick={handleToday}
-              className="px-3 py-1.5 bg-neutral-100 hover:bg-neutral-200 rounded-lg text-sm font-medium text-neutral-700 transition-colors"
+              className="rounded-lg bg-neutral-100 px-3 py-1.5 text-sm font-medium text-neutral-700 transition-colors hover:bg-neutral-200"
             >
               Today
             </button>
           </div>
           <button
+            type="button"
             onClick={handleNextMonth}
-            className="p-2 hover:bg-neutral-100 rounded-lg transition-colors"
+            className="rounded-lg p-2 transition-colors hover:bg-neutral-100"
           >
             <i className="fas fa-chevron-right text-neutral-600"></i>
           </button>
