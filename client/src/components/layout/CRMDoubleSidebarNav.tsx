@@ -465,8 +465,8 @@ export default function CRMDoubleSidebarNav({
           className="shrink-0 bg-[linear-gradient(180deg,_#f9fdf9,_#ffffff)] border-r border-[#d8ead9] flex flex-col overflow-hidden relative"
           style={{ width: secondaryWidth }}
         >
-          {/* Panel header — shows active section label */}
-          <div className="px-4 h-10 border-b border-[#e2efe3] flex items-center shrink-0 bg-success/5">
+          {/* Panel header — shows active section label (align to TopNav height) */}
+          <div className="px-4 h-16 min-h-16 flex items-center shrink-0 bg-theme-secondary">
             <p className="text-[10px] font-bold text-success uppercase tracking-[0.14em] truncate">
               {activeSectionConfig.label}
             </p>

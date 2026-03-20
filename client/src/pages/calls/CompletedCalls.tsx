@@ -803,7 +803,7 @@ export default function CompletedCalls() {
                     ? 'bg-neutral-100 text-neutral-400 border-2 border-neutral-200 cursor-not-allowed opacity-70'
                     : showZohoFilters
                       ? 'bg-primary text-white border-2 border-primary shadow-md'
-                      : 'bg-white text-primary border-2 border-primary hover:bg-primary-50'
+                      : 'bg-theme-secondary text-primary border-2 border-primary hover:bg-primary-50'
                     } relative`}
                 >
                   <i className={`fas fa-filter mr-2 ${activeZohoFiltersCount > 0 ? 'text-neutral-400' : showZohoFilters ? 'text-white' : 'text-primary'}`} data-filter-toggle="true"></i>

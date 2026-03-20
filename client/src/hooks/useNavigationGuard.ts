@@ -30,6 +30,15 @@ const DEFAULT_MESSAGE = 'Please save or cancel your changes before navigating aw
 const ACTION_SETTLE_DELAY_MS = 75
 export const UNSAVED_CHANGES_EVENT = 'lead-profile-edit-state-change' as const
 
+const swalThemeCustomClass = {
+  popup: 'swal2-popup-theme',
+  title: 'swal2-title-theme',
+  htmlContainer: 'swal2-html-theme',
+  confirmButton: 'swal2-confirm-theme',
+  denyButton: 'swal2-deny-theme',
+  cancelButton: 'swal2-cancel-theme'
+} as const
+
 /**
  * Shared navigation guard hook. Listens to global `lead-profile-edit-state-change`
  * events so edit/create flows can register unsaved-change handlers.
@@ -112,8 +121,8 @@ export function useNavigationGuard(defaultMessage: string = DEFAULT_MESSAGE) {
           confirmButtonText: stateSnapshot.confirmText || 'Save Changes',
           denyButtonText: stateSnapshot.denyText || 'Discard Changes',
           cancelButtonText: stateSnapshot.cancelText || 'Cancel',
-          confirmButtonColor: '#6366f1',
-          denyButtonColor: '#ef4444',
+          buttonsStyling: false,
+          customClass: swalThemeCustomClass,
           allowOutsideClick: false,
           allowEscapeKey: false,
           reverseButtons: true,
@@ -212,8 +221,8 @@ export function useNavigationGuard(defaultMessage: string = DEFAULT_MESSAGE) {
             confirmButtonText: stateSnapshot.confirmText || 'Save Changes',
             denyButtonText: stateSnapshot.denyText || 'Discard Changes',
             cancelButtonText: stateSnapshot.cancelText || 'Cancel',
-            confirmButtonColor: '#6366f1',
-            denyButtonColor: '#ef4444',
+            buttonsStyling: false,
+            customClass: swalThemeCustomClass,
             allowOutsideClick: false,
             allowEscapeKey: false,
             reverseButtons: true,

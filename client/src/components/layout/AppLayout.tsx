@@ -410,7 +410,7 @@ export default function AppLayout() {
           <aside
             className={`hidden shrink-0 lg:flex z-40 relative ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
           >
-            {/* Match the top navbar bottom border height (navbar is h-16). */}
+            {/* Match TopNav bottom border height (TopNav is h-16). */}
             <div className="absolute left-0 right-0 top-16 h-px bg-neutral-200 pointer-events-none" />
             <CRMDoubleSidebarNav
               disabled={shouldDisableNavigation}
@@ -550,7 +550,7 @@ export default function AppLayout() {
         {/* Main Content */}
         <main className="flex-1 flex flex-col min-h-0 overflow-hidden">
           <div
-            className="flex h-16 min-h-16 shrink-0 items-center gap-2 border-b border-neutral-200 bg-theme-secondary px-3 lg:gap-3 lg:px-6 shadow-sm relative z-50 w-full min-w-0"
+            className="flex h-16 min-h-16 shrink-0 items-center gap-2 border-b border-neutral-200 bg-gradient-to-r from-primary/5 to-primary/10 px-3 lg:gap-3 lg:px-6 shadow-sm relative z-50 w-full min-w-0"
           >
             <div className="flex shrink-0 items-center gap-2">
               <button

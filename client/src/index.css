@@ -968,3 +968,44 @@ input[type="number"] {
 .animate-idle-pulse {
   animation: subtle-pulse 3s infinite ease-in-out;
 }
+
+/* SweetAlert2 (theme overrides) */
+.swal2-popup.swal2-popup-theme {
+  background-color: var(--color-background-secondary) !important;
+  border: 1px solid var(--color-gray-200) !important;
+  border-radius: 1rem !important;
+}
+
+.swal2-title.swal2-title-theme {
+  color: var(--color-text-primary) !important;
+  font-weight: 800 !important;
+}
+
+.swal2-html-container.swal2-html-theme {
+  color: var(--color-gray-600) !important;
+  font-size: 1rem !important;
+}
+
+.swal2-confirm.swal2-confirm-theme {
+  background-color: var(--color-primary) !important;
+  border: 1px solid var(--color-primary) !important;
+  color: var(--color-gray-50) !important;
+  border-radius: 0.75rem !important;
+  box-shadow: none !important;
+}
+
+.swal2-deny.swal2-deny-theme {
+  background-color: var(--color-error) !important;
+  border: 1px solid var(--color-error) !important;
+  color: var(--color-gray-50) !important;
+  border-radius: 0.75rem !important;
+  box-shadow: none !important;
+}
+
+.swal2-cancel.swal2-cancel-theme {
+  background-color: var(--color-background-secondary) !important;
+  border: 1px solid var(--color-gray-200) !important;
+  color: var(--color-text-primary) !important;
+  border-radius: 0.75rem !important;
+  box-shadow: none !important;
+}

@@ -1294,7 +1294,7 @@ export default function Deals() {
                     className={`inline-flex items-center px-4 py-2.5 text-sm font-semibold rounded-lg transition-all duration-200 ${activeZohoFiltersCount > 0
                       ? 'bg-neutral-100 text-neutral-400 border-2 border-neutral-200 cursor-not-allowed opacity-70'
                       : showZohoFilters
-                        ? 'bg-white text-success border-2 border-success shadow-md'
+                        ? 'bg-theme-secondary text-success border-2 border-success shadow-md'
                         : 'bg-success text-white border-2 border-success hover:bg-success-dark'
                       } relative`}
                   >
