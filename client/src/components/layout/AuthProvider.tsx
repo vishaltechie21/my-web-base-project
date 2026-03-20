@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../../../supabase/lib/supabase'
 import { AuthContext } from './auth-context.tsx'
 import type { AuthContextValue } from './auth-context.tsx'
 import { verifyPassword } from '../../utils/hash'

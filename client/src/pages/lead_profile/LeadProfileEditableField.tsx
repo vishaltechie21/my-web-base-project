@@ -1,7 +1,7 @@
 import React from 'react'
 
 import Tooltip from '../../components/Tooltip'
-import type { Database } from '../../../supabase/types/database.types'
+import type { Database } from '../../../../supabase/types/database.types'
 import {
     buildWhatsappValue,
     extractWhatsappDigits,

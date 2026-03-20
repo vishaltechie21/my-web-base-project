@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { API_BASE_URL, PRODUCTION_API_BASE_URL } from '../../api';
-import { supabase } from '../../../supabase/lib/supabase';
+import { supabase } from '../../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { callerdeskAPI } from '../../lib/callerdesk-api';
 

@@ -238,6 +238,7 @@ export default function OnboardingDashboard() {
             </div>
             <div className="flex items-center gap-3">
               <NavbarActionsPortal>
+                <div className="shrink-0">
                 <button
                   data-filter-toggle="true"
                   onClick={(e) => {
@@ -258,6 +259,7 @@ export default function OnboardingDashboard() {
                     </span>
                   )}
                 </button>
+                </div>
               </NavbarActionsPortal>
               {(['administrator', 'organization', 'hr'].includes(profile?.role || '')) && (
                 <button

@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom'
-import { supabase } from '../../../supabase/lib/supabase'
-import type { Database } from '../../../supabase/types/database.types'
+import { supabase } from '../../../../supabase/lib/supabase'
+import type { Database } from '../../../../supabase/types/database.types'
 import { useProfile } from '../../hooks/useProfile'
 import { useDebounce } from '../../hooks/useDebounce'
 import { useFilterClearGuard } from '../../hooks/useUnsavedChangesPrompt'
@@ -1264,24 +1264,26 @@ export default function Deals() {
               {/* Action buttons */}
               <NavbarActionsPortal>
                 {/* Search Bar */}
-                <div className="relative">
-                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-success/70"></i>
-                  <input
-                    type="text"
-                    placeholder={
-                      viewType === 'won' ? 'Search won deals...' :
-                        viewType === 'lost' ? 'Search lost deals...' :
-                          viewType === 'reopen' ? 'Search reopen requests...' :
-                            'Search deals...'
-                    }
-                    value={searchTerm}
-                    onChange={(e) => setSearchTerm(e.target.value)}
-                    className="pl-10 pr-4 py-2 border border-[#d8ead9] bg-white/90 rounded-xl focus:outline-none focus:ring-2 focus:ring-success/20 focus:border-success w-64 text-sm"
-                  />
+                <div className="flex min-w-0 w-full max-w-full flex-1 items-center gap-2 sm:w-auto sm:flex-initial">
+                  <div className="relative min-w-0 w-full max-w-[min(100%,16rem)] sm:max-w-[18rem] md:max-w-[20rem]">
+                    <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-success/70"></i>
+                    <input
+                      type="text"
+                      placeholder={
+                        viewType === 'won' ? 'Search won deals...' :
+                          viewType === 'lost' ? 'Search lost deals...' :
+                            viewType === 'reopen' ? 'Search reopen requests...' :
+                              'Search deals...'
+                      }
+                      value={searchTerm}
+                      onChange={(e) => setSearchTerm(e.target.value)}
+                      className="w-full min-w-0 pl-10 pr-4 py-2 border border-primary-200 bg-theme-secondary rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-primary focus:border-primary"
+                    />
+                  </div>
                 </div>
 
                 {/* Filter Toggle Button */}
-                <div className="relative group">
+                <div className="relative shrink-0 group">
                   <button
                     data-filter-toggle="true"
                     disabled={activeZohoFiltersCount > 0}

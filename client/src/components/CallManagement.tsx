@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useRef, useCallback } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
-import { supabase } from '../../supabase/lib/supabase';
+import { supabase } from '../../../supabase/lib/supabase';
 import { useProfile } from '../hooks/useProfile';
 import { useAuth } from './layout/auth-context';
 
@@ -1273,15 +1273,15 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                 </div>
               </div>
               <NavbarActionsPortal>
-                <div className="flex items-center gap-2">
-                  <div className="relative">
+                <div className="flex min-w-0 w-full max-w-full flex-1 items-center gap-2 sm:w-auto sm:flex-initial">
+                  <div className="relative min-w-0 w-full max-w-[min(100%,18rem)] sm:max-w-[20rem] md:max-w-[22rem]">
                     <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
                     <input
                       type="text"
                       placeholder="Search by phone..."
                       value={searchInput}
                       onChange={(e) => setSearchInput(e.target.value)}
-                      className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-96 font-medium"
+                      className="w-full min-w-0 pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary font-medium text-sm"
                       onKeyPress={(e) => {
                         if (e.key === 'Enter') {
                           handleFilterChange('searchTerm', searchInput);
@@ -1291,7 +1291,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
                   </div>
                 </div>
                 {/* Filter Toggle Button */}
-                <div className="relative group">
+                <div className="relative shrink-0 group">
                   <button
                     data-filter-toggle="true"
                     disabled={activeZohoFiltersCount > 0}

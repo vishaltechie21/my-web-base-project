@@ -21,7 +21,9 @@ export default function NavbarActionsPortal({
   }
 
   return createPortal(
-    <div className={`flex w-full min-w-0 max-w-[760px] items-center justify-end gap-3 ${className}`}>
+    <div
+      className={`flex w-full min-w-0 max-w-full flex-wrap items-center justify-end gap-2 sm:gap-3 ${className}`}
+    >
       {children}
     </div>,
     target

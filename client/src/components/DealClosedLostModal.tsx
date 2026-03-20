@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react'
-import { supabase } from '../../supabase/lib/supabase'
+import { supabase } from '../../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
 import { ProjectService } from '../services/projectService'
@@ -7,7 +7,7 @@ import { unitReleaseRequestService } from '../services/unitReleaseRequestService
 import { NumberInput } from './NumberInput'
 import { useFeatures } from '../hooks/useFeatures'
 import { useProfile } from '../hooks/useProfile'
-import type { Json } from '../../supabase/types/database.types'
+import type { Json } from '../../../supabase/types/database.types'
 import { DEAL_VALUE_DIGIT_LIMIT, formatDealValueInput, isDealValueWithinLimit } from '../utils/dealValue'
 
 const bringSwalToFront = () => {

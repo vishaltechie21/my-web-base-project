@@ -1,7 +1,7 @@
 import { useEffect, useState, useMemo, useRef } from 'react'
 import { useNavigate, useSearchParams, useParams, useLocation } from 'react-router-dom'
-import { supabase } from '../../../supabase/lib/supabase'
-import type { Database } from '../../../supabase/types/database.types'
+import { supabase } from '../../../../supabase/lib/supabase'
+import type { Database } from '../../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
 import { useProfile } from '../../hooks/useProfile'
 import { sendLeadAssignmentNotifications } from '../../utils/notifications'
@@ -2327,19 +2327,19 @@ export default function Leads() {
                 </div>
               </div>
 
-              <NavbarActionsPortal className="max-w-[820px]">
-                <div className="relative flex-1 min-w-[320px] max-w-[680px]">
+              <NavbarActionsPortal>
+                <div className="relative min-w-0 w-full max-w-full flex-1 sm:max-w-[28rem] lg:max-w-[36rem] xl:max-w-[40rem]">
                   <i className="fas fa-search absolute left-4 top-1/2 -translate-y-1/2 text-success/70"></i>
                   <input
                     type="text"
                     placeholder="Search leads by name, email, phone, or description..."
                     value={searchTerm}
                     onChange={(e) => setSearchTerm(e.target.value)}
-                    className="w-full rounded-2xl border border-[#d8ead9] bg-white/90 py-3 pl-12 pr-4 text-sm text-neutral-700 shadow-sm outline-none transition-all duration-200 focus:border-success focus:ring-2 focus:ring-success/20"
+                    className="w-full min-w-0 rounded-2xl border border-primary-200 bg-theme-secondary py-3 pl-12 pr-4 text-sm text-neutral-700 shadow-sm outline-none transition-all duration-200 focus:border-primary focus:ring-2 focus:ring-primary"
                   />
                 </div>
 
-                <div className="relative group justify-self-start xl:justify-self-end">
+                <div className="relative shrink-0 group justify-self-start xl:justify-self-end">
                     <button
                       type="button"
                       data-filter-toggle="true"
@@ -2357,8 +2357,8 @@ export default function Leads() {
                       className={`inline-flex items-center rounded-full px-5 py-2.5 text-sm font-semibold transition-all duration-200 ${activeZohoFiltersCount > 0
                         ? 'bg-neutral-100 text-neutral-400 border-2 border-neutral-200 cursor-not-allowed opacity-70'
                         : showZohoFilters
-                          ? 'bg-white text-success border-2 border-success shadow-md'
-                          : 'bg-[#ecf9ef] text-success border-2 border-[#cfe8d1] hover:bg-white'
+                          ? 'bg-theme-secondary text-success border-2 border-primary-200 shadow-md'
+                          : 'bg-primary-50 text-success border-2 border-primary-200 hover:bg-primary-100'
                         } relative`}
                     >
                       <i className={`fas fa-filter mr-2 ${activeZohoFiltersCount > 0 ? 'text-neutral-400' : 'text-success'}`} data-filter-toggle="true"></i>
@@ -2824,7 +2824,7 @@ export default function Leads() {
                               <i className="fas fa-info-circle mr-2"></i>
                               Status
                             </th>
-                            <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider min-w-[200px]">
+                            <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider w-[280px] max-w-[280px]">
                               <i className="fas fa-align-left mr-2"></i>
                               Description
                             </th>
@@ -2920,9 +2920,12 @@ export default function Leads() {
                                   {row.status ?? 'Not Contacted'}
                                 </span>
                               </td>
-                              <td className="px-3 py-4 text-sm text-neutral-900 min-w-[200px] max-w-[300px]">
-                                <div className="whitespace-normal break-words">
-                                  {row.description ?? '-'}
+                              <td className="w-[280px] max-w-[280px] overflow-hidden px-3 py-4 align-top text-sm text-neutral-900">
+                                <div
+                                  className="line-clamp-3 break-words text-neutral-800"
+                                  title={row.description && row.description.trim() !== '' ? row.description : undefined}
+                                >
+                                  {row.description?.trim() ? row.description : '-'}
                                 </div>
                               </td>
                               <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500">

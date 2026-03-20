@@ -15,23 +15,21 @@ const envFile = isProduction ? '.env.production' : '.env';
 
 console.log(`🌍 Environment: ${process.env.NODE_ENV || 'development'}, searching for: ${envFile}`);
 
-// Try multiple possible paths for .env file
-// We want to reach the project root or the monorepo root
+// Try Server/.env first, then repo root (Docker / single-file setups)
 const possiblePaths = [
-    // If running from dist/src/config (production)
-    resolve(__dirname, `../../../../${envFile}`),
-    // If running from src/config (local dev) -> ../../.. goes to Maxpine_CRM/
-    resolve(__dirname, `../../../${envFile}`),
-    // Fallback to current working directory
+    resolve(__dirname, `../../${envFile}`), // Server/ (dev: src/config)
+    resolve(__dirname, `../../../${envFile}`), // Server/ (dist) or repo (dev)
+    resolve(__dirname, `../../../../${envFile}`), // repo (dist)
     resolve(process.cwd(), envFile),
-    resolve(process.cwd(), `../${envFile}`)
+    resolve(process.cwd(), `../${envFile}`),
 ];
 
 // If production env file not found, fallback to standard .env
 if (isProduction) {
     possiblePaths.push(
-        resolve(__dirname, '../../../../.env'),
+        resolve(__dirname, '../../.env'),
         resolve(__dirname, '../../../.env'),
+        resolve(__dirname, '../../../../.env'),
         resolve(process.cwd(), '.env'),
         resolve(process.cwd(), '../.env')
     );

@@ -1,7 +1,7 @@
 import axios from 'axios';
 import { API_BASE_URL } from '../api';
 import { supabase } from '../lib/supabase';
-import type { Database } from '../../supabase/types/database.types';
+import type { Database } from '../../../supabase/types/database.types';
 
 export interface WhatsAppTemplate {
     id: string;

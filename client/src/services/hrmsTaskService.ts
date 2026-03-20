@@ -1,4 +1,4 @@
-import { supabase } from '../../supabase/lib/supabase'
+import { supabase } from '../../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../types/user'
 import type { HrmsTask, CreateHrmsTaskData, UpdateHrmsTaskData, HrmsTaskStatus } from '../types/hrms'
 import { createEmployeeTimelineEvent } from '../utils/employeeTimelineUtils'

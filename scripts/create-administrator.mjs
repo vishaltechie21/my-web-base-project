@@ -12,7 +12,7 @@ import readline from 'readline'
 
 /**
  * All CRM features available in the system
- * These match the CRMFeature type in src/types/user.ts
+ * These match the CRMFeature type in client/src/types/user.ts
  */
 const ALL_CRM_FEATURES = [
   'leads',                    // Lead Management Module
@@ -69,7 +69,7 @@ function generateSalt() {
 /**
  * Hashes a password using PBKDF2 with SHA-256
  * Returns format: "salt:hash" where both are hex-encoded
- * Matches the client-side implementation in src/utils/hash.ts
+ * Matches the client-side implementation in client/src/utils/hash.ts
  */
 function hashPassword(plain) {
   const salt = generateSalt();

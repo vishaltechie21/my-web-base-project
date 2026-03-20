@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import PasswordInput from '../../components/PasswordInput'
 import Swal from 'sweetalert2'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../../../supabase/lib/supabase'
 import { useProfile } from '../../hooks/useProfile'
 import { hashPassword, generateTempPassword } from '../../utils/hash'
 import { validatePasswordLength, MIN_PASSWORD_LENGTH, MAX_PASSWORD_LENGTH } from '../../utils/inputSanitizers'

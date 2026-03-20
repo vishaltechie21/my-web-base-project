@@ -6,12 +6,12 @@ import NotificationCentre from '../NotificationCentre'
 import ProfileDropdown from './ProfileDropdown'
 import Avatar from '../Avatar'
 import { useProfile } from '../../hooks/useProfile'
-import type { Database } from '../../../supabase/types/database.types'
+import type { Database } from '../../../../supabase/types/database.types'
 import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { useModule } from './module-context'
 import { useFeatures } from '../../hooks/useFeatures'
 import { useFormContext } from '../../hooks/useFormContext'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../../types/user'
 import CallOverlay from '../CallOverlay'
 import Swal from 'sweetalert2'
@@ -548,26 +548,30 @@ export default function AppLayout() {
         {/* Main Content */}
         <main className="flex-1 flex flex-col min-h-0 overflow-hidden">
           <div
-            className="flex h-16 shrink-0 items-center justify-between border-b border-neutral-200 bg-white/95 px-3 lg:px-6 shadow-sm relative z-50 w-full"
-            style={{ opacity: 1, filter: 'none', backdropFilter: 'none', WebkitBackdropFilter: 'none' }}
+            className="flex h-16 min-h-16 shrink-0 items-center gap-2 border-b border-neutral-200 bg-theme-secondary px-3 lg:gap-3 lg:px-6 shadow-sm relative z-50 w-full min-w-0"
           >
-            <div className="flex items-center gap-3">
+            <div className="flex shrink-0 items-center gap-2">
               <button
                 aria-label="Open sidebar"
-                className="flex min-h-[44px] min-w-[44px] items-center justify-center rounded-lg p-3 hover:bg-neutral-100 lg:hidden transition-colors duration-200 cursor-pointer"
+                className="flex min-h-[44px] min-w-[44px] shrink-0 items-center justify-center rounded-lg p-3 hover:bg-neutral-100 lg:hidden transition-colors duration-200 cursor-pointer"
                 onClick={() => setSidebarOpen(true)}
                 disabled={shouldDisableNavigation}
               >
                 <i className="fa-solid fa-bars text-neutral-600 text-lg" aria-hidden></i>
               </button>
-              <div className="hidden lg:flex items-center text-sm font-semibold text-neutral-800 gap-2">
-                <Avatar name={displayName} imageSrc={displayImage} size="sm" />
-                <span>Welcome, {displayName}</span>
+              <div className="hidden min-w-0 max-w-[min(11rem,30vw)] flex items-center gap-2 text-sm font-semibold text-neutral-800 sm:max-w-[min(13rem,34vw)] lg:flex xl:max-w-[min(16rem,22vw)]">
+                <Avatar name={displayName} imageSrc={displayImage} size="sm" className="shrink-0" />
+                <span className="min-w-0 truncate" title={`Welcome, ${displayName}`}>
+                  Welcome, {displayName}
+                </span>
               </div>
             </div>
-            <div className="flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2">
-              <div id="app-navbar-actions" className="hidden min-w-0 flex-1 items-center justify-end lg:flex" />
-              <div className="flex shrink-0 flex-wrap items-center gap-2">
+            <div className="flex min-w-0 flex-1 items-center justify-end gap-2 overflow-hidden">
+              <div
+                id="app-navbar-actions"
+                className="hidden min-h-0 min-w-0 flex-1 items-center justify-end gap-2 overflow-x-auto overflow-y-visible lg:flex [&::-webkit-scrollbar]:h-0 [&::-webkit-scrollbar]:w-0"
+              />
+              <div className="flex shrink-0 flex-wrap items-center justify-end gap-2">
               {/* Module Switcher */}
               {/* Hide CRM toggle for "other" role unless they have CRM features explicitly granted */}
               {hasHRMSFeature && profile?.role !== 'hr' && (

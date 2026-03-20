@@ -1,6 +1,6 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { supabase } from '../../../supabase/lib/supabase';
+import { supabase } from '../../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { useAuth } from '../../components/layout/auth-context';
 import { formatCallTime } from '../../utils/timeFormat';
@@ -778,18 +778,20 @@ export default function CompletedCalls() {
             </div>
 
             <NavbarActionsPortal>
-              <div className="relative">
-                <input
-                  type="text"
-                  placeholder="Search by phone..."
-                  value={searchInput}
-                  onChange={(e) => setSearchInput(e.target.value)}
-                  className="pl-10 pr-4 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent w-full md:w-64 transition-all duration-200"
-                />
-                <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+              <div className="flex min-w-0 w-full max-w-full flex-1 items-center gap-2 sm:w-auto sm:flex-initial">
+                <div className="relative min-w-0 w-full max-w-[min(100%,18rem)] sm:max-w-[20rem] md:max-w-[22rem]">
+                  <input
+                    type="text"
+                    placeholder="Search by phone..."
+                    value={searchInput}
+                    onChange={(e) => setSearchInput(e.target.value)}
+                    className="w-full min-w-0 pl-10 pr-4 py-2.5 bg-white border border-neutral-300 rounded-lg text-sm text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200"
+                  />
+                  <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                </div>
               </div>
 
-              <div className="relative group">
+              <div className="relative shrink-0 group">
                 <button
                   data-filter-toggle="true"
                   disabled={activeZohoFiltersCount > 0}

@@ -1,8 +1,8 @@
 import React, { useMemo, useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate, type NavigateOptions, type To } from 'react-router-dom';
-import { supabase } from '../../../supabase/lib/supabase';
+import { supabase } from '../../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
-import type { Database } from '../../../supabase/types/database.types';
+import type { Database } from '../../../../supabase/types/database.types';
 import { sendNewLeadNotification } from '../../utils/notifications';
 import { createAutoTimelineEvent } from '../../utils/timelineUtils';
 import Swal from 'sweetalert2';

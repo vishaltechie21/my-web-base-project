@@ -1,5 +1,5 @@
 import type { FilterCondition, FilterGroup, FilterValidationError } from '../types/filter'
-import type { Database } from '../../supabase/types/database.types'
+import type { Database } from '../../../supabase/types/database.types'
 import * as XLSX from 'xlsx'
 
 type LeadRow = Database['public']['Tables']['leads']['Row'] & {

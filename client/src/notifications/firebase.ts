@@ -6,7 +6,7 @@ import {
   isSupported,
   type Messaging,
 } from "firebase/messaging";
-import { supabase } from "../../supabase/lib/supabase";
+import { supabase } from "../../../supabase/lib/supabase";
 
 const firebaseConfig: FirebaseOptions = {
   apiKey: import.meta.env.VITE_FIREBASE_API_KEY,

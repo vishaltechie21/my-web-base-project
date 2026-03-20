@@ -1,10 +1,10 @@
 import { useState, useEffect } from 'react'
-import { supabase } from '../../supabase/lib/supabase'
+import { supabase } from '../../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
 import { NotificationService } from '../services/notificationService'
 import type { CreateNotificationRequest } from '../types/notification'
-import type { Database, Json } from '../../supabase/types/database.types'
+import type { Database, Json } from '../../../supabase/types/database.types'
 import { validateInputLength, MAX_GENERAL_TEXT_LENGTH } from '../utils/inputSanitizers'
 
 type Lead = Database['public']['Tables']['leads']['Row']

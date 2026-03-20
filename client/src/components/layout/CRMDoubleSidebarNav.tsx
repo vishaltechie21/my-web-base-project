@@ -52,11 +52,14 @@ export default function CRMDoubleSidebarNav({
   disabled = false,
   onLogoClick,
   sidebarBrand = 'Maxpine CRM',
+  mobileMode: _mobileMode = false,
 }: {
   onNavigate?: () => void
   disabled?: boolean
   onLogoClick?: () => void
   sidebarBrand?: string
+  /** When true, rendered inside the mobile drawer (reserved for layout tweaks). */
+  mobileMode?: boolean
 }) {
   const location = useLocation()
   const { data: profile } = useProfile()

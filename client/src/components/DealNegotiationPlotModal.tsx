@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import Swal from 'sweetalert2'
-import { supabase } from '../../supabase/lib/supabase'
+import { supabase } from '../../../supabase/lib/supabase'
 import { useProfile } from '../hooks/useProfile'
 import { ProjectService } from '../services/projectService'
 import { timelineService } from '../services/timelineService'

@@ -353,7 +353,7 @@ export default function Attendance() {
           }
         } else if (profile.role === 'hr') {
           // For HR, load only employees assigned to this HR (hr_manager_id)
-          const { data: hrEmployees, error } = await import('../../../supabase/lib/supabase').then(({ supabase }) =>
+          const { data: hrEmployees, error } = await import('../../../../supabase/lib/supabase').then(({ supabase }) =>
             supabase
               .from('users')
               .select('*')
@@ -843,7 +843,7 @@ export default function Attendance() {
         }
 
         if (needsUpdate) {
-          const { supabase } = await import('../../../supabase/lib/supabase')
+          const { supabase } = await import('../../../../supabase/lib/supabase')
           const { error } = await supabase
             .from('attendance')
             .update(updates)
@@ -1025,17 +1025,20 @@ export default function Attendance() {
               {/* Action buttons */}
               <div className="flex items-center gap-3">
                 <NavbarActionsPortal>
-                  <div className="relative">
-                    <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-                    <input
-                      type="text"
-                      placeholder="Search attendance by employee, status, source, or date..."
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      className="pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary w-64"
-                    />
+                  <div className="flex min-w-0 w-full max-w-full flex-1 items-center gap-2 sm:w-auto sm:flex-initial">
+                    <div className="relative min-w-0 w-full max-w-[min(100%,16rem)] sm:max-w-[18rem] md:max-w-[20rem] lg:max-w-[24rem]">
+                      <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                      <input
+                        type="text"
+                        placeholder="Search attendance by employee, status, source, or date..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="w-full min-w-0 pl-10 pr-4 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary text-sm"
+                      />
+                    </div>
                   </div>
 
+                  <div className="shrink-0">
                   <button
                     data-filter-toggle="true"
                     onClick={(e) => {
@@ -1056,6 +1059,7 @@ export default function Attendance() {
                       </span>
                     )}
                   </button>
+                  </div>
                 </NavbarActionsPortal>
 
                 {/* Sync Logs Button */}

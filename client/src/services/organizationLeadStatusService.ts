@@ -1,4 +1,4 @@
-import { supabase } from '../../supabase/lib/supabase'
+import { supabase } from '../../../supabase/lib/supabase'
 
 /**
  * Lead status categories for organizational purposes

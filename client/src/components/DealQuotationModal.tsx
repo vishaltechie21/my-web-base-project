@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo, useCallback, useRef } from 'react'
-import { supabase } from '../../supabase/lib/supabase'
+import { supabase } from '../../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { timelineService } from '../services/timelineService'
 import { ProjectService } from '../services/projectService'
@@ -13,7 +13,7 @@ import { useFeatures } from '../hooks/useFeatures'
 import { formatDate } from '../utils/dateFormat'
 import { validateNotesInput, sanitizeNotesInput } from '../utils/inputSanitizers'
 import type { Project, ProjectWithPlots, Plot, HoldEntry } from '../types/project'
-import type { Json } from '../../supabase/types/database.types'
+import type { Json } from '../../../supabase/types/database.types'
 
 interface DealQuotationModalProps {
   isOpen: boolean

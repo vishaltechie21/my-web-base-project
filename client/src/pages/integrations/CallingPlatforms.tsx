@@ -1,7 +1,7 @@
 import { useState, useEffect } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useProfile } from '../../hooks/useProfile';
-import { supabase } from '../../../supabase/lib/supabase';
+import { supabase } from '../../../../supabase/lib/supabase';
 
 interface CallingPlatformConfig {
   id: string;

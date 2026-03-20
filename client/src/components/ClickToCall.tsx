@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import { useProfile } from '../hooks/useProfile';
 
 import { useAIMode } from '../hooks/useAIMode';
-import { supabase } from '../../supabase/lib/supabase';
+import { supabase } from '../../../supabase/lib/supabase';
 import { useCall } from '../hooks/useCall';
 import Swal from 'sweetalert2';
 

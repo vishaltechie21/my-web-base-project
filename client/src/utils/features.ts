@@ -1,4 +1,4 @@
-import { supabase } from '../../supabase/lib/supabase'
+import { supabase } from '../../../supabase/lib/supabase'
 import type { CrmUserProfile, CRMFeature } from '../types/user'
 
 // Features we explicitly hide from administrators (superadmins)

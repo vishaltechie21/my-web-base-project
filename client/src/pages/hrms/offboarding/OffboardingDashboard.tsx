@@ -198,6 +198,7 @@ export default function OffboardingDashboard() {
             </div>
             <div className="flex items-center gap-3">
               <NavbarActionsPortal>
+                <div className="shrink-0">
                 <button
                   data-filter-toggle="true"
                   onClick={(e) => {
@@ -218,6 +219,7 @@ export default function OffboardingDashboard() {
                     </span>
                   )}
                 </button>
+                </div>
               </NavbarActionsPortal>
               {canCreate && (
                 <button

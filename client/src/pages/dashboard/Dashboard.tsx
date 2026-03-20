@@ -2,7 +2,7 @@ import { useDashboardData } from '../../hooks/useDashboardData'
 import { formatRoleLabel } from '../../utils/permissions'
 import type { CrmUserProfile } from '../../types/user'
 import type { DashboardMetrics, SystemAnalyticsData, PipelineAnalyticsData, DashboardTask, PipelineStage } from '../../services/dashboardService'
-import type { Database } from '../../../supabase/types/database.types'
+import type { Database } from '../../../../supabase/types/database.types'
 import { useNavigate, type NavigateFunction } from 'react-router-dom'
 import { useProfile } from '../../hooks/useProfile'
 import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
@@ -13,7 +13,7 @@ import { DashboardService } from '../../services/dashboardService'
 import { ManagerService } from '../../services/managerService'
 import MissedCallNotifications from '../../components/MissedCallNotifications'
 import Avatar from '../../components/Avatar'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../../../supabase/lib/supabase'
 import { formatDate } from '../../utils/dateFormat'
 import { API_BASE_URL } from '../../api'
 import { SectionCard } from '../../components/ui/SectionCard'
@@ -629,21 +629,24 @@ function DashboardPanel({
 }) {
   return (
     <div className={`h-full min-w-0 rounded-[1.75rem] border border-[#d8ead9] bg-[linear-gradient(180deg,_rgba(247,252,248,0.96),_rgba(255,255,255,0.94))] p-4 shadow-[0_1.125rem_2.8125rem_rgba(15,23,42,0.08)] backdrop-blur sm:p-6 ${className}`}>
-      <div className="mb-4 flex min-w-0 flex-col gap-3 sm:mb-6 sm:flex-row sm:flex-wrap sm:items-start sm:justify-between sm:gap-4">
-        <div className="flex min-w-0 w-full flex-1 items-start gap-3">
+      {/* min-width on title block prevents flex-1 + min-w-0 from collapsing to one character column beside date controls */}
+      <div className="mb-4 flex min-w-0 flex-col gap-4 sm:mb-6 md:flex-row md:flex-wrap md:items-start md:justify-between md:gap-4">
+        <div className="flex w-full min-w-[min(100%,17.5rem)] flex-1 items-start gap-3">
           <span className="mt-0.5 flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-[#cfe8d1] bg-[#edf9ef] text-success shadow-sm">
             <i className={icon}></i>
           </span>
           <div className="min-w-0 flex-1">
-            <h2 className="text-lg font-bold tracking-tight text-neutral-900 break-words sm:text-xl">{title}</h2>
+            <h2 className="text-lg font-bold tracking-tight text-neutral-900 sm:text-xl">{title}</h2>
             {description ? (
-              <p className="mt-1 max-w-full text-xs leading-relaxed text-neutral-500 break-words text-pretty sm:text-sm sm:leading-6">
+              <p className="mt-1 max-w-full text-pretty text-xs leading-relaxed text-neutral-500 sm:text-sm sm:leading-6">
                 {description}
               </p>
             ) : null}
           </div>
         </div>
-        {action ? <div className="w-full shrink-0 sm:w-auto sm:min-w-0">{action}</div> : null}
+        {action ? (
+          <div className="w-full max-w-full shrink-0 md:w-auto md:min-w-0">{action}</div>
+        ) : null}
       </div>
       <div className="h-[calc(100%-5.5rem)] min-h-[17.5rem]">{children}</div>
     </div>
@@ -715,49 +718,62 @@ function TeamPerformanceCards({ members, navigate }: {
 
   return (
     <div className="mb-8 rounded-[28px] border border-neutral-200/80 bg-white/90 p-6 shadow-[0_18px_45px_rgba(15,23,42,0.08)]">
-      <div className="mb-6 flex items-center justify-between gap-4">
-        <div>
+      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
           <h2 className="text-2xl font-black tracking-tight text-neutral-900">Team Performance</h2>
-          <p className="mt-1 text-sm text-neutral-500">High-visibility cards for managers and agents who are currently driving the pipeline.</p>
+          <p className="mt-1 max-w-2xl text-sm leading-relaxed text-neutral-500">
+            High-visibility cards for managers and agents who are currently driving the pipeline.
+          </p>
         </div>
         <button
+          type="button"
           onClick={() => navigate?.('/my-organization')}
-          className="min-h-[44px] rounded-full border border-neutral-200 bg-white px-4 py-2.5 text-sm font-semibold text-success shadow-sm transition-colors hover:bg-neutral-50"
+          className="min-h-[44px] shrink-0 self-start rounded-full border border-success/30 bg-white px-4 py-2.5 text-sm font-semibold text-success shadow-sm transition-colors hover:bg-success/5"
         >
           View All Members
         </button>
       </div>
-      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 xl:grid-cols-4">
+      <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 xl:grid-cols-4">
         {visibleMembers.map((member) => (
           <div
             key={member.id}
             onClick={() => navigate?.('/my-organization')}
-            className="cursor-pointer rounded-[24px] border border-neutral-200 bg-[linear-gradient(180deg,_#ffffff,_#f9fafb)] p-4 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_22px_45px_rgba(15,23,42,0.1)]"
+            className="relative flex min-h-[220px] cursor-pointer flex-col rounded-[24px] border border-neutral-200 bg-[linear-gradient(180deg,_#ffffff,_#f9fafb)] p-5 shadow-sm transition-all duration-200 hover:-translate-y-1 hover:shadow-[0_22px_45px_rgba(15,23,42,0.1)]"
           >
-            <div className="mb-5 flex items-start justify-between gap-3">
-              <div className="flex items-center gap-3 min-w-0">
+            <span
+              className={`absolute right-4 top-4 max-w-[40%] truncate rounded-full px-2.5 py-1 text-center text-[10px] font-semibold uppercase tracking-[0.18em] ${member.status === 'active' ? 'bg-success/10 text-success' : 'bg-neutral-100 text-neutral-500'}`}
+              title={member.status}
+            >
+              {member.status}
+            </span>
+            <div className="mb-4 flex gap-3 pr-[4.5rem]">
+              <div className="shrink-0">
                 <Avatar name={member.name} imageSrc={member.profile_image || undefined} size="lg" />
-                <div className="min-w-0">
-                  <p className="truncate text-base font-bold text-neutral-900">{member.name}</p>
-                  <p className="truncate text-xs text-neutral-500">{member.email}</p>
-                </div>
               </div>
-              <span className={`rounded-full px-2.5 py-1 text-[10px] font-semibold uppercase tracking-[0.18em] ${member.status === 'active' ? 'bg-success/10 text-success' : 'bg-neutral-100 text-neutral-500'}`}>
-                {member.status}
-              </span>
+              <div className="min-w-0 flex-1">
+                <p className="line-clamp-2 break-words text-base font-bold leading-snug text-neutral-900" title={member.name}>
+                  {member.name}
+                </p>
+                <p
+                  className="mt-1 line-clamp-2 break-all text-xs leading-snug text-neutral-500"
+                  title={member.email}
+                >
+                  {member.email}
+                </p>
+              </div>
             </div>
-            <div className="mb-4 flex items-center justify-between rounded-2xl bg-neutral-50 px-3 py-2.5">
+            <div className="mb-4 flex flex-wrap items-center gap-x-2 gap-y-1 rounded-2xl bg-neutral-50 px-3 py-2.5">
               <span className="text-xs font-semibold uppercase tracking-[0.18em] text-neutral-400">Role</span>
               <span className="text-sm font-semibold text-neutral-800">{formatRoleLabel(member.role as CrmUserProfile['role'])}</span>
             </div>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="mt-auto grid grid-cols-2 gap-3">
               <div className="rounded-2xl bg-success/10 px-3 py-3">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-success/70">Leads</p>
-                <p className="mt-2 text-xl font-black tracking-tight text-success">{member.performance?.totalLeads?.toLocaleString() || '0'}</p>
+                <p className="mt-2 text-xl font-black tracking-tight text-success">{member.performance?.totalLeads?.toLocaleString() ?? '0'}</p>
               </div>
               <div className="rounded-2xl bg-neutral-100 px-3 py-3">
                 <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-neutral-400">Conversion</p>
-                <p className="mt-2 text-xl font-black tracking-tight text-neutral-900">{member.performance?.conversionRate ? `${member.performance.conversionRate}%` : '0%'}</p>
+                <p className="mt-2 text-xl font-black tracking-tight text-neutral-900">{member.performance?.conversionRate != null ? `${member.performance.conversionRate}%` : '0%'}</p>
               </div>
             </div>
           </div>
@@ -960,9 +976,9 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
                   <Line
                     type="monotone"
                     dataKey="managers"
-                    stroke={pipelineColors.forest}
+                    stroke="var(--color-chart-purple)"
                     strokeWidth={2}
-                    dot={{ fill: pipelineColors.forest, strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                    dot={{ fill: 'var(--color-chart-purple)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
                     activeDot={{ r: 6 }}
                     name="Managers"
                   />
@@ -970,18 +986,18 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
                 <Line
                   type="monotone"
                   dataKey="agents"
-                  stroke={pipelineColors.green}
+                  stroke="var(--color-success)"
                   strokeWidth={2}
-                  dot={{ fill: pipelineColors.green, strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  dot={{ fill: 'var(--color-success)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
                   activeDot={{ r: 6 }}
                   name="Agents"
                 />
                 <Line
                   type="monotone"
                   dataKey="totalLeads"
-                  stroke={pipelineColors.teal}
+                  stroke="var(--color-warning)"
                   strokeWidth={2}
-                  dot={{ fill: pipelineColors.teal, strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
+                  dot={{ fill: 'var(--color-warning)', strokeWidth: 2, r: 4, stroke: 'var(--color-white)' }}
                   activeDot={{ r: 6 }}
                   name="Total Leads"
                 />
@@ -994,7 +1010,7 @@ function PipelineAnalyticsChart({ data, loading, userRole }: {
   )
 }
 
-function TeamMembersList({ members, navigate }: {
+export function TeamMembersList({ members, navigate }: {
   members: Array<{ id: string; name: string; email: string; role: string; status: string; parent_id?: string | null }>
   navigate?: (path: string) => void
 }) {

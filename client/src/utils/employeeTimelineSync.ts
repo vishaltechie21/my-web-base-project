@@ -2,7 +2,7 @@ import { createEmployeeTimelineEvent, type EmployeeTimelineEventType } from './e
 import type { CrmUserProfile } from '../types/user'
 import type { AttendanceRecord, LeaveRequest, EmployeeKPI, Appraisal, HRMSDocument } from '../types/hrms'
 import { formatDate } from './dateFormat'
-import { supabase } from '../../supabase/lib/supabase'
+import { supabase } from '../../../supabase/lib/supabase'
 
 interface SyncTimelineData {
   employee: CrmUserProfile

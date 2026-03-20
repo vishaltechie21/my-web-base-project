@@ -6,7 +6,7 @@ import { EmployeeService } from '../../services/employeeService'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import type { HRMSDocument, DocumentType } from '../../types/hrms'
 import type { CrmUserProfile } from '../../types/user'
@@ -486,17 +486,20 @@ export default function ManageDocuments() {
                             {/* Action buttons */}
                             <div className="flex min-w-0 flex-wrap items-center gap-3">
                                 <NavbarActionsPortal>
-                                    <div className="relative">
-                                        <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-                                        <input
-                                            type="text"
-                                            placeholder="Search documents by name, type, employee..."
-                                            value={searchTerm}
-                                            onChange={(e) => setSearchTerm(e.target.value)}
-                                            className="w-full min-w-0 max-w-full rounded-lg border border-neutral-300 py-2 pr-4 pl-10 focus:ring-2 focus:ring-primary focus:outline-none sm:max-w-xs"
-                                        />
+                                    <div className="flex min-w-0 w-full max-w-full flex-1 items-center gap-2 sm:w-auto sm:flex-initial">
+                                        <div className="relative min-w-0 w-full max-w-[min(100%,16rem)] sm:max-w-[18rem] md:max-w-[20rem]">
+                                            <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                                            <input
+                                                type="text"
+                                                placeholder="Search documents by name, type, employee..."
+                                                value={searchTerm}
+                                                onChange={(e) => setSearchTerm(e.target.value)}
+                                                className="w-full min-w-0 rounded-lg border border-neutral-300 py-2 pr-4 pl-10 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
+                                            />
+                                        </div>
                                     </div>
 
+                                    <div className="shrink-0">
                                     <button
                                         data-filter-toggle="true"
                                         onClick={(e) => {
@@ -517,6 +520,7 @@ export default function ManageDocuments() {
                                             </span>
                                         )}
                                     </button>
+                                    </div>
                                 </NavbarActionsPortal>
 
                                 {/* Upload Button */}

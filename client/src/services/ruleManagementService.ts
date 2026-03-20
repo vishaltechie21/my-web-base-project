@@ -1,4 +1,4 @@
-import { supabase } from '../../supabase/lib/supabase';
+import { supabase } from '../../../supabase/lib/supabase';
 import type { AssignmentMethod, AssignmentRule, AssignmentLead, ManagerAgentPerformance } from '../types/assignment';
 import type { CrmUserProfile } from '../types/user';
 import { ProjectAgentService } from './projectAgentService';

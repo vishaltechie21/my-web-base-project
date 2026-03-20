@@ -394,18 +394,21 @@ export default function Employees() {
                 {/* Action buttons */}
                 <NavbarActionsPortal>
                   {/* Search Bar */}
-                  <div className="relative">
-                    <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
-                    <input
-                      type="text"
-                      placeholder="Search by name, email, or role..."
-                      value={searchTerm}
-                      onChange={(e) => setSearchTerm(e.target.value)}
-                      className="w-full min-w-0 max-w-full rounded-lg border border-neutral-300 py-2 pr-4 pl-10 focus:ring-2 focus:ring-primary focus:outline-none sm:max-w-xs"
-                    />
+                  <div className="flex min-w-0 w-full max-w-full flex-1 items-center gap-2 sm:w-auto sm:flex-initial">
+                    <div className="relative min-w-0 w-full max-w-[min(100%,16rem)] sm:max-w-[18rem] md:max-w-[20rem]">
+                      <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
+                      <input
+                        type="text"
+                        placeholder="Search by name, email, or role..."
+                        value={searchTerm}
+                        onChange={(e) => setSearchTerm(e.target.value)}
+                        className="w-full min-w-0 rounded-lg border border-neutral-300 py-2 pr-4 pl-10 text-sm focus:ring-2 focus:ring-primary focus:outline-none"
+                      />
+                    </div>
                   </div>
 
                   {/* Filter Toggle Button */}
+                  <div className="shrink-0">
                   <button
                     data-filter-toggle="true"
                     onClick={(e) => {
@@ -426,6 +429,7 @@ export default function Employees() {
                       </span>
                     )}
                   </button>
+                  </div>
                 </NavbarActionsPortal>
               </div>
             </div>

@@ -128,7 +128,7 @@ styling_guidelines:
     - **NEVER** use hardcoded colors like `bg-blue-500`, `text-red-600`, `#ffffff`, `rgb()` values.
     - **ALWAYS** use theme classes: `bg-primary`, `text-success`, `bg-error`, `text-warning`, `bg-info`, `text-gray-500`, etc.
     - **FORBIDDEN**: Direct hex colors, RGB/RGBA values, or Tailwind color numbers (e.g., `blue-500`, `red-600`).
-    - **PRIORITY**: When writing any new code, first check `src/index.css` for available theme variables before using any color.
+    - **PRIORITY**: When writing any new code, first check `client/src/index.css` for available theme variables before using any color.
 
   page_layout_consistency:
     - **MANDATORY**: When creating or editing any page, ensure consistent layout, spacing, and typography across the entire CRM.

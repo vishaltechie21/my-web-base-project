@@ -1,4 +1,4 @@
-import { supabase } from '../../supabase/lib/supabase';
+import { supabase } from '../../../supabase/lib/supabase';
 
 // Assignment algorithm type
 type AssignmentMethod = 'round_robin' | 'load_based' | 'performance_based' | 'location_based';

@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react'
-import { supabase } from '../../supabase/lib/supabase'
+import { supabase } from '../../../supabase/lib/supabase'
 import Swal from 'sweetalert2'
 import { createAutoTimelineEvent } from '../utils/timelineUtils'
 

@@ -5,7 +5,7 @@ import { useHRMSOrganization } from '../../hooks/useHRMSOrganization';
 import { FeedbackService } from '../../services/feedbackService';
 import { DocumentService } from '../../services/documentService';
 import type { Feedback, FeedbackStatus, FeedbackAttachment } from '../../types/feedback';
-import { supabase } from '../../../supabase/lib/supabase';
+import { supabase } from '../../../../supabase/lib/supabase';
 
 export default function FeedbackDetail() {
   const { id } = useParams<{ id: string }>();

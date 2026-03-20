@@ -1,7 +1,7 @@
 import { useState, useEffect, useMemo } from 'react'
 import { useProfile } from '../../hooks/useProfile'
 import { DocumentService } from '../../services/documentService'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../../../supabase/lib/supabase'
 import FilterSlidebar, { type ZohoFilterData, type FieldFilter } from '../../components/filters/FilterSlidebar'
 import ActiveFiltersIndicator from '../../components/filters/ActiveFiltersIndicator'
 import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal'
@@ -398,6 +398,7 @@ export default function EmployeeDocuments() {
               {/* Action buttons */}
               <div className="flex items-center gap-3">
                 <NavbarActionsPortal>
+                  <div className="shrink-0">
                   <button
                     data-filter-toggle="true"
                     onClick={(e) => {
@@ -418,6 +419,7 @@ export default function EmployeeDocuments() {
                       </span>
                     )}
                   </button>
+                  </div>
                 </NavbarActionsPortal>
 
                 {/* Upload Button - Show if user can upload */}

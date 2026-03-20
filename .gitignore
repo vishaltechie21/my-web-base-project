@@ -12,6 +12,10 @@ dist
 dist-ssr
 *.local
 
+# Per-app env (use npm run env:sync from root .env, or edit manually)
+client/.env
+Server/.env
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

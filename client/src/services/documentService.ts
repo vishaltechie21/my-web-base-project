@@ -1,4 +1,4 @@
-import { supabase } from '../../supabase/lib/supabase'
+import { supabase } from '../../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../types/user'
 import type { HRMSDocument, DocumentType } from '../types/hrms'
 import EmployeeTimelineService from './employeeTimelineService'

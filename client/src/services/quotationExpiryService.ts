@@ -1,4 +1,4 @@
-import { supabase } from '../../supabase/lib/supabase'
+import { supabase } from '../../../supabase/lib/supabase'
 import { timelineService } from './timelineService'
 import { QuotationService } from './quotationService'
 import { formatDate } from '../utils/dateFormat'

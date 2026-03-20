@@ -13,7 +13,7 @@ The Maxpine CRM now uses a **feature-based permission system** that allows admin
    - Type: `text[]`
    - Indexed with GIN for fast lookups
 
-2. **Type Definitions** (`src/types/user.ts`)
+2. **Type Definitions** (`client/src/types/user.ts`)
    - `CRMFeature`: Union type of all available features
    - `CrmUserProfile`: Extended to include `features` field
 
@@ -23,12 +23,12 @@ The Maxpine CRM now uses a **feature-based permission system** that allows admin
    - `getUserFeatures()`: Get all features for a user
    - Feature caching mechanism for performance
 
-4. **Feature Context** (`src/components/layout/FeatureProvider.tsx`)
+4. **Feature Context** (`client/src/components/layout/FeatureProvider.tsx`)
    - React context for feature access throughout the app
    - `useFeatures()`: Hook to access feature checks
    - Automatic feature loading for managers/agents from their organization
 
-5. **Feature Guards** (`src/components/layout/FeatureGuard.tsx`)
+5. **Feature Guards** (`client/src/components/layout/FeatureGuard.tsx`)
    - `FeatureGuard`: Route-level feature protection
    - `MultiFeatureGuard`: Multiple feature requirements
 
@@ -359,8 +359,8 @@ const valid = validateFeatures(['leads', 'invalid', 'deals'])
 For questions or issues with the feature-based permission system:
 
 1. Check this documentation
-2. Review the code in `src/utils/features.ts`
-3. Check the implementation in `src/components/layout/FeatureProvider.tsx`
+2. Review the code in `client/src/utils/features.ts`
+3. Check the implementation in `client/src/components/layout/FeatureProvider.tsx`
 4. Contact the development team
 
 ---

@@ -1,26 +1,24 @@
+import type { ReactNode } from 'react';
 import { useCubeQuery } from '@cubejs-client/react';
 import { cubeApi } from '../../lib/cube';
 import { 
   BarChart, Bar, LineChart, Line, PieChart, Pie, Cell,
   XAxis, YAxis, CartesianGrid, Tooltip, Legend, ResponsiveContainer 
 } from 'recharts';
-import { useNavigate } from 'react-router-dom';
-import { useProfile } from '../../hooks/useProfile';
 
 const COLORS = ['#16a34a', '#2563eb', '#d97706', '#dc2626', '#7c3aed', '#db2777'];
 
-export default function CubeAnalytics() {
-  const navigate = useNavigate();
-  const { data: profile } = useProfile();
+type MetricAccent = 'primary' | 'success' | 'warning' | 'purple';
 
+export default function CubeAnalytics() {
   // 1. Leads by Source Query
-  const { resultSet: sourceData, isLoading: sourceLoading, error: sourceError } = useCubeQuery({
+  const { resultSet: sourceData, isLoading: sourceLoading } = useCubeQuery({
     measures: ['Leads.count'],
     dimensions: ['Leads.source'],
   }, { cubeApi });
 
   // 2. Revenue by Month Query
-  const { resultSet: revenueData, isLoading: revenueLoading, error: revenueError } = useCubeQuery({
+  const { resultSet: revenueData, isLoading: revenueLoading } = useCubeQuery({
     measures: ['Deals.totalValue'],
     timeDimensions: [{
       dimension: 'Deals.closed_at',
@@ -34,7 +32,7 @@ export default function CubeAnalytics() {
   }, { cubeApi });
 
   // 3. Deals by Stage Query
-  const { resultSet: stageData, isLoading: stageLoading, error: stageError } = useCubeQuery({
+  const { resultSet: stageData, isLoading: stageLoading } = useCubeQuery({
     measures: ['Deals.count'],
     dimensions: ['Deals.stage'],
   }, { cubeApi });
@@ -58,7 +56,7 @@ export default function CubeAnalytics() {
     );
   }
 
-  const overview = overviewData ? overviewData.tableData()[0] : {};
+  const overview = overviewData ? overviewData.rawData()[0] ?? {} : {};
   const stageChartData = stageData ? stageData.chartPivot() : [];
   const sourceChartData = sourceData ? sourceData.chartPivot() : [];
   const revenueChartData = revenueData ? revenueData.chartPivot() : [];
@@ -167,15 +165,20 @@ export default function CubeAnalytics() {
   );
 }
 
-function MetricCard({ title, value, icon, accent, iconColor = '' }: any) {
-  const styles: any = {
+function MetricCard({ title, value, icon, accent }: {
+  title: string
+  value: string | number | boolean
+  icon: string
+  accent: MetricAccent
+}) {
+  const styles: Record<MetricAccent, string> = {
     primary: 'from-primary-50/50 via-white to-white ring-primary/20',
     success: 'from-green-50/50 via-white to-white ring-green-100',
     warning: 'from-amber-50/50 via-white to-white ring-amber-100',
     purple: 'from-purple-50/50 via-white to-white ring-purple-100',
   };
 
-  const colors: any = {
+  const colors: Record<MetricAccent, string> = {
     primary: 'text-primary bg-primary/10',
     success: 'text-green-600 bg-green-100',
     warning: 'text-amber-600 bg-amber-100',
@@ -197,7 +200,12 @@ function MetricCard({ title, value, icon, accent, iconColor = '' }: any) {
   );
 }
 
-function DashboardPanel({ title, description, icon, children }: any) {
+function DashboardPanel({ title, description, icon, children }: {
+  title: string
+  description: string
+  icon: string
+  children: ReactNode
+}) {
   return (
     <div className="rounded-[28px] border border-[#d8ead9] bg-white p-6 shadow-sm">
       <div className="mb-6 flex gap-4">

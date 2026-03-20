@@ -195,6 +195,19 @@ Maxpine CRM supports separate environments for development and production. This 
 - `.env.production` - Production environment configuration
 - `.env` - Active environment file (created from above)
 
+### Monorepo layout (`client/` + `Server/`)
+
+- **`client/.env`** — only `VITE_*` keys (Vite reads from the `client/` folder). See [`client/.env.example`](client/.env.example).
+- **`Server/.env`** — backend secrets and all non-`VITE_` variables. See [`Server/.env.example`](Server/.env.example).
+
+If you maintain one **repo root** `.env`, split it into both files anytime:
+
+```bash
+npm run env:sync
+```
+
+The Server still loads **repo root** `.env` as a fallback if `Server/.env` is not found.
+
 ### Required Environment Variables
 
 ```env

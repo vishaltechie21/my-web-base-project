@@ -3,7 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { useProfile } from '../../../hooks/useProfile'
 import { OnboardingManagementService } from '../../../services/onboardingManagementService'
 import { HrManagementService } from '../../../services/hrManagementService'
-import { supabase } from '../../../../supabase/lib/supabase'
+import { supabase } from '../../../../../supabase/lib/supabase'
 import type { HrUser } from '../../../services/hrManagementService'
 import type { CreateOnboardingData, EmploymentType, OnboardingSource } from '../../../types/hrms'
 import {

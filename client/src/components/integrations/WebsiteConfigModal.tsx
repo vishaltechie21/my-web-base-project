@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { WebsiteManagementService } from '../../services/websiteManagementService';
-import { supabase } from '../../../supabase/lib/supabase';
+import { supabase } from '../../../../supabase/lib/supabase';
 import { API_BASE_URL } from '../../api';
 
 interface AssignmentRule {

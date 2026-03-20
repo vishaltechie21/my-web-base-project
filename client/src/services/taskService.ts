@@ -1,4 +1,4 @@
-import { supabase } from '../../supabase/lib/supabase'
+import { supabase } from '../../../supabase/lib/supabase'
 import type {
   CreateTaskData,
   TaskWithDetails,
@@ -7,7 +7,7 @@ import type {
   TaskMetadata,
   CreateTimelineEventData
 } from '../types/timeline'
-import type { Json } from '../../supabase/types/database.types'
+import type { Json } from '../../../supabase/types/database.types'
 import type { CrmRole } from '../types/user'
 
 type TaskMetadataPayload = (TaskMetadata & Record<string, unknown>) | null

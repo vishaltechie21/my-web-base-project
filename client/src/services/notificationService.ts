@@ -1,4 +1,4 @@
-import { supabase } from '../../supabase/lib/supabase';
+import { supabase } from '../../../supabase/lib/supabase';
 import type { Notification, CreateNotificationRequest } from '../types/notification';
 import { API_BASE_URL } from '../../src/api';
 

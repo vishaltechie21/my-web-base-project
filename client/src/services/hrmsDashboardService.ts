@@ -1,5 +1,5 @@
 import { API_BASE_URL } from '../api'
-import { supabase } from '../../supabase/lib/supabase'
+import { supabase } from '../../../supabase/lib/supabase'
 import type {
   AttendanceRecord,
   LeaveRequest,

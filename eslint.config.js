@@ -11,6 +11,7 @@ export default defineConfig([
     'supabase/functions',
     'Server/dist',
     'client/dist',
+    'analytics/schema',
     'node_modules',
     '*.config.js',
     '*.config.ts',

@@ -1,5 +1,5 @@
 import React from 'react'
-import type { Database } from '../../../supabase/types/database.types'
+import type { Database } from '../../../../supabase/types/database.types'
 import type { CrmUserProfile } from '../../types/user'
 
 /**

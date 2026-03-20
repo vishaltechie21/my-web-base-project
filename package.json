@@ -4,6 +4,7 @@
   "version": "0.0.0",
   "type": "module",
   "scripts": {
+    "env:sync": "node scripts/sync-env-from-root.mjs",
     "dev": "vite --config client/vite.config.ts --mode dev",
     "dev:prod": "vite --config client/vite.config.ts --mode production",
     "build": "tsc -b && vite build --config client/vite.config.ts",

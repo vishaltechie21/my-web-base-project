@@ -4,7 +4,7 @@ import { HrmsDashboardService, type HrDashboardStats } from '../../../services/h
 import { StatCard } from './components/StatCard'
 import Loader from '../../../components/Loader'
 import { useProfile } from '../../../hooks/useProfile'
-import { supabase } from '../../../../supabase/lib/supabase'
+import { supabase } from '../../../../../supabase/lib/supabase'
 import UpcomingBirthdaysWidget from '../../../components/hrms/UpcomingBirthdaysWidget'
 import EmployeePerformanceWidget from '../../../components/hrms/EmployeePerformanceWidget'
 import AttendanceSummaryWidget from '../../../components/hrms/AttendanceSummaryWidget'

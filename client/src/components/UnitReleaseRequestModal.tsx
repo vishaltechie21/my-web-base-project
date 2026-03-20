@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom'
 import Swal from 'sweetalert2'
 import type { LeadUnitSummary } from '../types/unitRelease'
 import type { CrmUserProfile } from '../types/user'
-import type { Database } from '../../supabase/types/database.types'
+import type { Database } from '../../../supabase/types/database.types'
 import { unitReleaseRequestService } from '../services/unitReleaseRequestService'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']

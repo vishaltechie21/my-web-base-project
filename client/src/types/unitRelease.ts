@@ -1,4 +1,4 @@
-import type { Database } from '../../supabase/types/database.types'
+import type { Database } from '../../../supabase/types/database.types'
 
 export type UnitReleaseRequestRow = Database['public']['Tables']['unit_release_requests']['Row']
 

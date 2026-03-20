@@ -1,5 +1,5 @@
-import { supabase } from '../../supabase/lib/supabase';
-import type { Database, Json } from '../../supabase/types/database.types';
+import { supabase } from '../../../supabase/lib/supabase';
+import type { Database, Json } from '../../../supabase/types/database.types';
 import type { TimelineEventType, TimelineEventSubtype, TimelineEventOutcome } from '../types/timeline';
 
 type TimelineEvent = Database['public']['Tables']['timeline_events']['Row'];

@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { supabase } from '../../supabase/lib/supabase';
+import { supabase } from '../../../supabase/lib/supabase';
 import { toast } from 'react-toastify';
 import { NotificationService } from '../services/notificationService';
 import { useAuth } from './layout/auth-context';

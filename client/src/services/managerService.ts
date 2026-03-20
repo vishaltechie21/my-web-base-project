@@ -1,6 +1,6 @@
-import { supabase } from '../../supabase/lib/supabase'
+import { supabase } from '../../../supabase/lib/supabase'
 import type { CrmUserProfile } from '../types/user'
-import type { Database } from '../../supabase/types/database.types'
+import type { Database } from '../../../supabase/types/database.types'
 import { UserService } from './userService'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']

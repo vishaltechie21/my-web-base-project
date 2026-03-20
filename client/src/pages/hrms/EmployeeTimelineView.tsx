@@ -3,9 +3,9 @@ import { useProfile } from '../../hooks/useProfile'
 import EmployeeTimelineService from '../../services/employeeTimelineService'
 import EmployeeTimelineEvent from './EmployeeTimelineEvent'
 import { createEmployeeTimelineEvent } from '../../utils/employeeTimelineUtils'
-import { supabase } from '../../../supabase/lib/supabase'
+import { supabase } from '../../../../supabase/lib/supabase'
 import { EmployeeService } from '../../services/employeeService'
-import type { Database } from '../../../supabase/types/database.types'
+import type { Database } from '../../../../supabase/types/database.types'
 
 type EmployeeTimelineEventRow = Database['public']['Tables']['employee_timeline_events']['Row']
 

@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
-import { supabase } from '../../supabase/lib/supabase'
-import type { Database } from '../../supabase/types/database.types'
+import { supabase } from '../../../supabase/lib/supabase'
+import type { Database } from '../../../supabase/types/database.types'
 import Swal from 'sweetalert2'
 
 type Lead = Database['public']['Tables']['leads']['Row']

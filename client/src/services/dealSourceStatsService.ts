@@ -1,4 +1,4 @@
-import { supabase } from '../../supabase/lib/supabase'
+import { supabase } from '../../../supabase/lib/supabase'
 
 /** Query builder shape that supports .or() and .not() for non-website filters */
 interface QueryWithOrNot {

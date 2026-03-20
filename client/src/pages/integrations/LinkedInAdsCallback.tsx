@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
-import { supabase } from '../../../supabase/lib/supabase';
+import { supabase } from '../../../../supabase/lib/supabase';
 import { useProfile } from '../../hooks/useProfile';
 import { linkedinAdsAPI } from '../../lib/linkedin-ads-api';
 

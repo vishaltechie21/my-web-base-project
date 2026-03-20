@@ -1039,7 +1039,7 @@ export default function Activities() {
                 </div>
                 <NavbarActionsPortal>
                   {/* Search Bar */}
-                  <div className="relative flex-1 max-w-md">
+                  <div className="relative min-w-0 w-full max-w-full flex-1 sm:max-w-md">
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                       <i className="fas fa-search text-neutral-400"></i>
                     </div>
@@ -1048,7 +1048,7 @@ export default function Activities() {
                       placeholder="Search tasks by subject, description, lead, or creator..."
                       value={searchInput}
                       onChange={(e) => setSearchInput(e.target.value)}
-                      className="block w-full pl-10 pr-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200 text-sm"
+                      className="block w-full min-w-0 pl-10 pr-3 py-2 border border-neutral-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-primary focus:border-transparent transition-all duration-200 text-sm"
                     />
                     {searchInput && (
                       <button
@@ -1060,7 +1060,7 @@ export default function Activities() {
                     )}
                   </div>
 
-                  <div className="relative group">
+                  <div className="relative shrink-0 group">
                     <button
                       data-filter-toggle="true"
                       disabled={activeZohoFiltersCount > 0}

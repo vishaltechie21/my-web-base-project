@@ -6,11 +6,12 @@ import tailwindcss from '@tailwindcss/vite'
 const clientRoot = path.dirname(fileURLToPath(import.meta.url))
 
 export default defineConfig(({ mode }) => {
-  // Load environment variables from repo root (parent of client/)
-  const env = loadEnv(mode, path.resolve(clientRoot, '..'), 'VITE_')
+  // VITE_* loaded from client/.env (see npm run env:sync from root .env)
+  void loadEnv(mode, clientRoot, 'VITE_')
 
   return {
     root: clientRoot,
+    envDir: clientRoot,
     plugins: [
       tailwindcss(),
     ],

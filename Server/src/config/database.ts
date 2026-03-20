@@ -10,11 +10,11 @@ import { existsSync } from 'fs';
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
 
-// Try multiple possible paths for .env file
+// Server/.env first, then repo root (same order as src/config/env.ts)
 const possiblePaths = [
-  resolve(__dirname, '../../../../.env'), // Built: Server/dist/src/config -> repo root
-  resolve(__dirname, '../../../.env'), // Dev tsx: Server/src/config -> repo root; dist -> Server/
-  resolve(__dirname, '../../.env'), // Dev: Server/src/config -> Server/
+  resolve(__dirname, '../../.env'), // Dev: Server/src/config -> Server/.env
+  resolve(__dirname, '../../../.env'), // Dist: Server/.env; dev: repo .env
+  resolve(__dirname, '../../../../.env'), // Dist: repo .env
   resolve(process.cwd(), '.env'),
 ];
 

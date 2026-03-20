@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState, useRef, type ReactNode } from 'react'
 import { metaSocket } from '../../lib/socket'
 import { useProfile } from '../../hooks/useProfile'
 import { SocketContext, type SocketContextType } from './SocketContextDef'
@@ -9,119 +9,125 @@ interface SocketProviderProps {
 
 export function SocketProvider({ children }: SocketProviderProps) {
   const [isConnected, setIsConnected] = useState(false);
-  const { data: profile } = useProfile();
+  const { data: profile, loading: profileLoading } = useProfile();
+  const profileRef = useRef(profile);
+  profileRef.current = profile;
 
   useEffect(() => {
-    // Connect to Socket.IO
+    if (profileLoading) {
+      return;
+    }
+
+    if (!profile) {
+      metaSocket.disconnect();
+      setIsConnected(false);
+      return;
+    }
+
     const socketInstance = metaSocket.connect();
 
-    if (socketInstance) {
-      // Listen for connection events
-      socketInstance.on('connect', () => {
-        setIsConnected(true);
-      });
+    if (!socketInstance) {
+      setIsConnected(false);
+      return;
+    }
 
-      socketInstance.on('disconnect', () => {
-        setIsConnected(false);
-      });
+    const onConnect = () => {
+      setIsConnected(true);
+    };
 
-      socketInstance.on('connect_error', (error: Error) => {
-        console.error('❌ Socket.IO connection error:', error);
-        setIsConnected(false);
-      });
+    const onDisconnect = () => {
+      setIsConnected(false);
+    };
 
-      // Listen for quotation expiry events
-      socketInstance.on('quotation-expired', (data: {
-        leadId: string;
-        organizationId: string | null;
-        releasedUnits: string[];
-        timestamp: string;
-      }) => {
-        // Only process if it's for the current user's organization
-        if (profile && data.organizationId) {
-          const userOrgId = profile.role === 'organization' ? profile.id : profile.organization_id;
-          if (userOrgId === data.organizationId) {
-            // Dispatch custom event for pages to listen and refresh
-            window.dispatchEvent(new CustomEvent('quotationExpired', {
-              detail: {
-                leadId: data.leadId,
-                releasedUnits: data.releasedUnits,
-                timestamp: data.timestamp
-              }
-            }));
-            console.log(`Quotation expired for lead ${data.leadId}, units released: ${data.releasedUnits.join(', ')}`);
-          }
-        }
-      });
+    const onConnectError = () => {
+      setIsConnected(false);
+    };
 
-      // Listen for call completion events (when agent and lead had a conversation)
-      socketInstance.on('call-completed', (data: {
-        leadId: string;
-        agentId: string;
-        organizationId: string;
-        callId: string;
-        callStatus: string;
-        callDuration: number;
-        recordingUrl?: string | null;
-        hangupCause?: string;
-        timestamp: string;
-      }) => {
-        console.log('📞 [Socket] Received call-completed event:', data);
+    socketInstance.on('connect', onConnect);
+    socketInstance.on('disconnect', onDisconnect);
+    socketInstance.on('connect_error', onConnectError);
 
-        // Only process if it's for the current user
-        if (profile && data.agentId === profile.id) {
-          console.log('✅ [Socket] Call-completed event is for current agent, dispatching custom event');
+    setIsConnected(socketInstance.connected);
 
-          // Dispatch custom event for lead profile page to listen
-          window.dispatchEvent(new CustomEvent('callCompleted', {
+    const onQuotationExpired = (data: {
+      leadId: string;
+      organizationId: string | null;
+      releasedUnits: string[];
+      timestamp: string;
+    }) => {
+      const current = profileRef.current;
+      if (current && data.organizationId) {
+        const userOrgId = current.role === 'organization' ? current.id : current.organization_id;
+        if (userOrgId === data.organizationId) {
+          window.dispatchEvent(new CustomEvent('quotationExpired', {
             detail: {
               leadId: data.leadId,
-              agentId: data.agentId,
-              callId: data.callId,
-              callStatus: data.callStatus,
-              callDuration: data.callDuration,
-              recordingUrl: data.recordingUrl,
-              hangupCause: data.hangupCause,
+              releasedUnits: data.releasedUnits,
               timestamp: data.timestamp
             }
           }));
-        } else {
-          console.log('ℹ️ [Socket] Call-completed event is not for current agent, ignoring');
         }
-      });
-      // Listen for call status update events (ringing, answered, etc.)
-      socketInstance.on('call-status-update', (data: {
-        leadId: string;
-        agentId: string;
-        organizationId: string;
-        callId: string;
-        callStatus: string;
-        callDuration: number;
-        timestamp: string;
-      }) => {
-        console.log('📞 [Socket] Received call-status-update event:', data);
-
-        // Only process if it's for the current user
-        if (profile && data.agentId === profile.id) {
-          window.dispatchEvent(new CustomEvent('callStatusUpdate', {
-            detail: data
-          }));
-        }
-      });
-    }
-
-    // Cleanup on unmount
-    return () => {
-      if (socketInstance) {
-        socketInstance.off('connect');
-        socketInstance.off('disconnect');
-        socketInstance.off('connect_error');
-        socketInstance.off('quotation-expired');
-        socketInstance.off('call-completed');
-        socketInstance.off('call-status-update');
       }
     };
-  }, [profile]);
+
+    const onCallCompleted = (data: {
+      leadId: string;
+      agentId: string;
+      organizationId: string;
+      callId: string;
+      callStatus: string;
+      callDuration: number;
+      recordingUrl?: string | null;
+      hangupCause?: string;
+      timestamp: string;
+    }) => {
+      const current = profileRef.current;
+      if (current && data.agentId === current.id) {
+        window.dispatchEvent(new CustomEvent('callCompleted', {
+          detail: {
+            leadId: data.leadId,
+            agentId: data.agentId,
+            callId: data.callId,
+            callStatus: data.callStatus,
+            callDuration: data.callDuration,
+            recordingUrl: data.recordingUrl,
+            hangupCause: data.hangupCause,
+            timestamp: data.timestamp
+          }
+        }));
+      }
+    };
+
+    const onCallStatusUpdate = (data: {
+      leadId: string;
+      agentId: string;
+      organizationId: string;
+      callId: string;
+      callStatus: string;
+      callDuration: number;
+      timestamp: string;
+    }) => {
+      const current = profileRef.current;
+      if (current && data.agentId === current.id) {
+        window.dispatchEvent(new CustomEvent('callStatusUpdate', {
+          detail: data
+        }));
+      }
+    };
+
+    socketInstance.on('quotation-expired', onQuotationExpired);
+    socketInstance.on('call-completed', onCallCompleted);
+    socketInstance.on('call-status-update', onCallStatusUpdate);
+
+    return () => {
+      socketInstance.off('connect', onConnect);
+      socketInstance.off('disconnect', onDisconnect);
+      socketInstance.off('connect_error', onConnectError);
+      socketInstance.off('quotation-expired', onQuotationExpired);
+      socketInstance.off('call-completed', onCallCompleted);
+      socketInstance.off('call-status-update', onCallStatusUpdate);
+    };
+  }, [profile, profileLoading]);
 
   const value: SocketContextType = {
     isConnected,

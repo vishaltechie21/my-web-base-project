@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { supabase } from '../../../supabase/lib/supabase';
+import { supabase } from '../../../../supabase/lib/supabase';
 import { API_BASE_URL } from '../../api';
 import Swal from 'sweetalert2';
 import { useProfile } from '../../hooks/useProfile';
