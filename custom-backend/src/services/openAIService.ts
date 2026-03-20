@@ -247,7 +247,7 @@ export const openAIRealtimeService = {
         type: 'session.update',
         session: {
           modalities: ['text', 'audio'],
-          voice: 'ash',
+          voice: 'shimmer',
           instructions: systemInstructions,
           input_audio_format: 'pcm16',
           output_audio_format: 'pcm16',
