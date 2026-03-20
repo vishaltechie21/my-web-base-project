@@ -1,0 +1,123 @@
+import { useState, useEffect } from 'react'
+import { useSearchParams, useNavigate } from 'react-router-dom'
+import { useProfile } from '../../hooks/useProfile'
+import { inventoryDashboardService, type UnitDetail } from '../../services/inventoryDashboardService'
+import Loader from '../../components/Loader'
+
+export default function InventoryStatusDetails() {
+    const { data: profile } = useProfile()
+    const [searchParams] = useSearchParams()
+    const navigate = useNavigate()
+    const status = searchParams.get('status')
+    const [units, setUnits] = useState<UnitDetail[]>([])
+    const [loading, setLoading] = useState(true)
+    const [error, setError] = useState<string | null>(null)
+
+    useEffect(() => {
+        async function fetchDetails() {
+            if (!profile || !status) return
+            setLoading(true)
+            try {
+                const data = await inventoryDashboardService(profile).getStatusUnits(status)
+                setUnits(data)
+            } catch (err) {
+                setError(err instanceof Error ? err.message : 'Failed to fetch details')
+            } finally {
+                setLoading(false)
+            }
+        }
+        fetchDetails()
+    }, [profile, status])
+
+    const getStatusBadge = (status: string) => {
+        const styles: Record<string, string> = {
+            'available': 'bg-emerald-100 text-emerald-700 border-emerald-200',
+            'hold': 'bg-amber-100 text-amber-700 border-amber-200',
+            'strong_hold': 'bg-purple-100 text-purple-700 border-purple-200',
+            'sold': 'bg-primary/10 text-primary-dark border-primary/20',
+            'registry': 'bg-red-100 text-red-700 border-red-200'
+        }
+        return styles[status] || 'bg-gray-100 text-gray-700 border-gray-200'
+    }
+
+    if (loading) return <Loader label="Loading unit details..." />
+
+    return (
+        <div className="mx-auto w-full max-w-7xl pb-12 p-4">
+            <div className="mb-8 flex items-center justify-between">
+                <div>
+                    <button 
+                        onClick={() => navigate(-1)}
+                        className="mb-4 text-sm font-medium text-primary hover:text-primary-dark transition-colors flex items-center gap-2"
+                    >
+                        <i className="fas fa-arrow-left"></i>
+                        Back to Dashboard
+                    </button>
+                    <h1 className="text-3xl font-bold text-neutral-800 capitalize">
+                        {status?.replace(/Units$/, '').replace(/([A-Z])/, ' $1').trim()} Units
+                    </h1>
+                    <p className="text-neutral-500 mt-1">Detailed list of units currently in {status?.replace(/Units$/, '').replace(/([A-Z])/, ' $1').trim()} status</p>
+                </div>
+                <div className="bg-white px-6 py-3 rounded-2xl shadow-sm border border-neutral-100">
+                    <span className="text-sm font-semibold text-neutral-500 uppercase tracking-wider block">Total Count</span>
+                    <span className="text-2xl font-bold text-neutral-800">{units.length}</span>
+                </div>
+            </div>
+
+            {error ? (
+                <div className="bg-red-50 border border-red-100 text-red-600 p-4 rounded-xl">
+                    {error}
+                </div>
+            ) : (
+                <div className="bg-white rounded-2xl shadow-sm border border-neutral-100 overflow-hidden">
+                    <div className="overflow-x-auto">
+                        <table className="w-full text-left border-collapse">
+                            <thead>
+                                <tr className="bg-neutral-50 border-b border-neutral-100">
+                                    <th className="px-6 py-4 text-sm font-bold text-neutral-600 uppercase tracking-wider">Plot Number</th>
+                                    <th className="px-6 py-4 text-sm font-bold text-neutral-600 uppercase tracking-wider">Project</th>
+                                    <th className="px-6 py-4 text-sm font-bold text-neutral-600 uppercase tracking-wider">Block</th>
+                                    <th className="px-6 py-4 text-sm font-bold text-neutral-600 uppercase tracking-wider">Status</th>
+                                    <th className="px-6 py-4 text-sm font-bold text-neutral-600 uppercase tracking-wider">Last Action</th>
+                                </tr>
+                            </thead>
+                            <tbody className="divide-y divide-neutral-100">
+                                {units.map((unit) => (
+                                    <tr 
+                                        key={unit.id} 
+                                        className="hover:bg-neutral-50 transition-colors"
+                                    >
+                                        <td className="px-6 py-4 font-bold text-neutral-800">{unit.plot_number}</td>
+                                        <td className="px-6 py-4 text-neutral-600">{unit.project_name}</td>
+                                        <td className="px-6 py-4">
+                                            {unit.block_name ? (
+                                                <span className="text-neutral-600">{unit.block_name}</span>
+                                            ) : (
+                                                <span className="text-neutral-400 italic text-sm">No Block</span>
+                                            )}
+                                        </td>
+                                        <td className="px-6 py-4">
+                                            <span className={`px-2.5 py-1 rounded-full text-xs font-bold border ${getStatusBadge(unit.status)}`}>
+                                                {unit.status.replace('_', ' ').toUpperCase()}
+                                            </span>
+                                        </td>
+                                        <td className="px-6 py-4 text-neutral-500 text-sm">
+                                            {unit.last_action_date ? new Date(unit.last_action_date).toLocaleDateString() : 'N/A'}
+                                        </td>
+                                    </tr>
+                                ))}
+                                {units.length === 0 && (
+                                    <tr>
+                                        <td colSpan={5} className="px-6 py-12 text-center text-neutral-500 italic">
+                                            No units found for this status.
+                                        </td>
+                                    </tr>
+                                )}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            )}
+        </div>
+    )
+}

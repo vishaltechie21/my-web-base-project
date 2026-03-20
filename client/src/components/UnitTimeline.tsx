@@ -1,0 +1,683 @@
+import { useState, useEffect } from 'react'
+import { unitTimelineService, type UnitTimelineEventWithCreator, type UnitTimelineEventUpdate } from '../services/unitTimelineService'
+import type { Json } from '../../../supabase/types/database.types'
+import { formatDate } from '../utils/dateFormat'
+import { UI_TERMINOLOGY } from '../constants/terminology'
+
+interface UnitTimelineProps {
+  plotId: string
+  plotNumber?: string
+  className?: string
+  hideHeader?: boolean
+}
+
+export default function UnitTimeline({ plotId, plotNumber, className = '', hideHeader = false }: UnitTimelineProps) {
+  const [events, setEvents] = useState<UnitTimelineEventWithCreator[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState<string | null>(null)
+
+  // Format hold information (could be JSON array string, array of strings, or single string)
+  const formatHoldBy = (holdBy: unknown): string => {
+    if (!holdBy) return ''
+
+    // If it's already an array
+    if (Array.isArray(holdBy)) {
+      return holdBy.map(h => {
+        if (typeof h === 'string') return h
+        if (typeof h === 'object' && h !== null && 'name' in h) return String(h.name)
+        return String(h)
+      }).join(', ')
+    }
+
+    if (typeof holdBy !== 'string') return String(holdBy)
+
+    const trimmed = holdBy.trim()
+
+    // Try to parse as JSON if it looks like an array
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed)
+        if (Array.isArray(parsed)) {
+          return parsed.map(h => {
+            if (typeof h === 'string') return h
+            if (typeof h === 'object' && h !== null && 'name' in h) return String(h.name)
+            return String(h)
+          }).join(', ')
+        }
+      } catch {
+        // Fall through to standard string processing
+      }
+    }
+
+    return trimmed
+  }
+
+  // Format dates in content from YYYY-MM-DD to DD/MM/YYYY
+  const formatDatesInContent = (content: string): string => {
+    if (!content) return content
+
+    let processed = content
+
+    // Special case: if content contains JSON-like arrays of holders (common in auto-generated descriptions)
+    // and replace them with readable names before date formatting
+    const jsonArrayPattern = /\[\s*{[\s\S]*?}\s*(?:,\s*{[\s\S]*?}\s*)*\]/g
+    processed = processed.replace(jsonArrayPattern, (match) => {
+      try {
+        const parsed = JSON.parse(match)
+        if (Array.isArray(parsed)) {
+          return formatHoldBy(parsed)
+        }
+      } catch {
+        // ignore parsing errors
+      }
+      return match
+    })
+
+    // Match YYYY-MM-DD format (standalone or followed by space, newline, colon, end of string, or T for datetime)
+    const datePattern = /(\d{4})-(\d{2})-(\d{2})(?=\s|$|\n|:|T|\.)/g
+
+    return processed.replace(datePattern, (match) => {
+      const [year, month, day] = match.split('-')
+      return `${day}/${month}/${year}`
+    })
+  }
+
+  useEffect(() => {
+    const loadEvents = async () => {
+      if (!plotId) return
+
+      try {
+        setLoading(true)
+        setError(null)
+        const timelineEvents = await unitTimelineService.getUnitTimelineEvents(plotId)
+        setEvents(timelineEvents)
+      } catch (err) {
+        const errorMessage = err instanceof Error ? err.message : 'Failed to load timeline'
+        setError(errorMessage)
+        console.error('Error loading unit timeline:', err)
+      } finally {
+        setLoading(false)
+      }
+    }
+
+    void loadEvents()
+  }, [plotId])
+
+  const getEventIcon = (eventType: string) => {
+    switch (eventType) {
+      case 'unit_created':
+        return 'fas fa-plus-circle'
+      case 'status_change':
+        return 'fas fa-exchange-alt'
+      case 'hold_assigned':
+        return 'fas fa-lock'
+      case 'hold_released':
+        return 'fas fa-unlock'
+      case 'hold_expired':
+        return 'fas fa-clock'
+      case 'sold':
+        return 'fas fa-handshake'
+      case 'price_updated':
+        return 'fas fa-dollar-sign'
+      case 'details_updated':
+        return 'fas fa-edit'
+      case 'assignment':
+        return 'fas fa-user-plus'
+      case 'note':
+        return 'fas fa-sticky-note'
+      case 'release_requested':
+        return 'fas fa-hourglass-half'
+      case 'release_approved':
+        return 'fas fa-check-circle'
+      case 'release_rejected':
+        return 'fas fa-times-circle'
+      default:
+        return 'fas fa-circle'
+    }
+  }
+
+  const getEventColor = (eventType: string) => {
+    switch (eventType) {
+      case 'unit_created':
+        return 'text-success'
+      case 'status_change':
+        return 'text-primary'
+      case 'hold_assigned':
+        return 'text-warning'
+      case 'hold_released':
+        return 'text-success'
+      case 'hold_expired':
+        return 'text-error'
+      case 'sold':
+        return 'text-error'
+      case 'price_updated':
+        return 'text-info'
+      case 'details_updated':
+        return 'text-primary'
+      case 'assignment':
+        return 'text-warning'
+      case 'note':
+        return 'text-neutral-600'
+      case 'release_requested':
+        return 'text-warning'
+      case 'release_approved':
+        return 'text-success'
+      case 'release_rejected':
+        return 'text-error'
+      default:
+        return 'text-neutral-600'
+    }
+  }
+
+  const getEventBgColor = (eventType: string) => {
+    switch (eventType) {
+      case 'unit_created':
+        return 'bg-success-light'
+      case 'status_change':
+        return 'bg-primary-50'
+      case 'hold_assigned':
+        return 'bg-warning-light'
+      case 'hold_released':
+        return 'bg-success-light'
+      case 'hold_expired':
+        return 'bg-error-light'
+      case 'sold':
+        return 'bg-error-light'
+      case 'price_updated':
+        return 'bg-info-light'
+      case 'details_updated':
+        return 'bg-primary-50'
+      case 'assignment':
+        return 'bg-warning-light'
+      case 'note':
+        return 'bg-neutral-100'
+      case 'release_requested':
+        return 'bg-warning-light'
+      case 'release_approved':
+        return 'bg-success-light'
+      case 'release_rejected':
+        return 'bg-error-light'
+      default:
+        return 'bg-neutral-100'
+    }
+  }
+
+  const formatRelativeDate = (dateString: string): string => {
+    const date = new Date(dateString)
+    const now = new Date()
+    const diffInMs = now.getTime() - date.getTime()
+    const diffInMinutes = Math.floor(diffInMs / (1000 * 60))
+    const diffInHours = Math.floor(diffInMs / (1000 * 60 * 60))
+    const diffInDays = Math.floor(diffInMs / (1000 * 60 * 60 * 24))
+
+    if (diffInMinutes < 1) {
+      return 'Just now'
+    } else if (diffInMinutes < 60) {
+      return `${diffInMinutes} minute${diffInMinutes !== 1 ? 's' : ''} ago`
+    } else if (diffInHours < 24) {
+      return `${diffInHours} hour${diffInHours !== 1 ? 's' : ''} ago`
+    } else if (diffInDays < 7) {
+      return `${diffInDays} day${diffInDays !== 1 ? 's' : ''} ago`
+    } else {
+      return formatDate(dateString)
+    }
+  }
+
+  const formatStatus = (status: unknown): string => {
+    const s = String(status)
+    const map: Record<string, string> = {
+      available: 'Available',
+      sold: UI_TERMINOLOGY.SOLD,
+      hold: 'Hold',
+      strong_hold: 'Strong Hold',
+      registry: 'Registry',
+      resell: 'Resell'
+    }
+    return map[s] || s
+  }
+
+  const renderEventMetadata = (event: UnitTimelineEventWithCreator) => {
+    if (!event.metadata || typeof event.metadata !== 'object') return null
+
+    const metadata = event.metadata as Record<string, unknown>
+    const items: Array<{ label: string; value: string }> = []
+    const isRegistry = metadata.new_status === 'registry' || !!metadata.registry_date
+
+    // Status change
+    if (metadata.previous_status && metadata.new_status) {
+      items.push({
+        label: 'Status Change',
+        value: `${formatStatus(metadata.previous_status)} → ${formatStatus(metadata.new_status)}`
+      })
+    }
+
+    // Hold information
+    if (metadata.hold_by) {
+      items.push({
+        label: 'Held By',
+        value: formatHoldBy(metadata.hold_by)
+      })
+    }
+
+    if (metadata.previous_hold_by) {
+      items.push({
+        label: 'Previous Holder',
+        value: formatHoldBy(metadata.previous_hold_by)
+      })
+    }
+
+    if (metadata.hold_valid_till) {
+      items.push({
+        label: 'Hold Valid Till',
+        value: new Date(String(metadata.hold_valid_till)).toLocaleDateString()
+      })
+    }
+
+    // Price information
+    if (metadata.price_change !== undefined && metadata.price_change !== null) {
+      const priceChange = Number(metadata.price_change)
+      items.push({
+        label: 'Price Change',
+        value: `${priceChange >= 0 ? '+' : ''}₹${Math.abs(priceChange).toLocaleString('en-IN')}`
+      })
+    }
+
+    if (metadata.previous_price !== undefined && metadata.new_price !== undefined) {
+      const prevPrice = metadata.previous_price ? Number(metadata.previous_price).toLocaleString('en-IN') : 'N/A'
+      const newPrice = metadata.new_price ? Number(metadata.new_price).toLocaleString('en-IN') : 'N/A'
+      items.push({
+        label: 'Price',
+        value: `₹${prevPrice} → ₹${newPrice}`
+      })
+    } else if (metadata.new_price !== undefined && !metadata.previous_price) {
+      items.push({
+        label: 'Price',
+        value: `₹${Number(metadata.new_price).toLocaleString('en-IN')}`
+      })
+    }
+
+    // Sold information
+    if (metadata.previous_sold_to) {
+      items.push({
+        label: `Previously ${UI_TERMINOLOGY.SOLD_TO}`,
+        value: String(metadata.previous_sold_to)
+      })
+    }
+
+    if (metadata.previous_sold_by) {
+      items.push({
+        label: `Previously ${UI_TERMINOLOGY.SOLD_BY}`,
+        value: String(metadata.previous_sold_by)
+      })
+    }
+
+    if (metadata.sold_to) {
+      items.push({
+        label: UI_TERMINOLOGY.SOLD_TO,
+        value: String(metadata.sold_to)
+      })
+    }
+
+    if (metadata.sold_by) {
+      items.push({
+        label: isRegistry ? `Previously ${UI_TERMINOLOGY.SOLD_BY}` : UI_TERMINOLOGY.SOLD_BY,
+        value: String(metadata.sold_by)
+      })
+    }
+
+    if (metadata.reason) {
+      items.push({
+        label: 'Reason',
+        value: String(metadata.reason)
+      })
+    }
+
+    if (metadata.expected_registry_date) {
+      items.push({
+        label: 'Expected Registry Date',
+        value: new Date(String(metadata.expected_registry_date)).toLocaleDateString()
+      })
+    }
+
+    if (metadata.registry_date) {
+      items.push({
+        label: 'Registry Date',
+        value: new Date(String(metadata.registry_date)).toLocaleDateString()
+      })
+    }
+
+    if (metadata.sold_date) {
+      items.push({
+        label: UI_TERMINOLOGY.SOLD_DATE,
+        value: new Date(String(metadata.sold_date)).toLocaleDateString()
+      })
+    }
+
+    if (metadata.registry_name) {
+      items.push({
+        label: 'Registry Name',
+        value: String(metadata.registry_name)
+      })
+    }
+
+    if (metadata.decision_notes) {
+      items.push({
+        label: 'Decision Notes',
+        value: String(metadata.decision_notes)
+      })
+    }
+
+    if (metadata.lead_name) {
+      items.push({
+        label: 'Lead',
+        value: String(metadata.lead_name)
+      })
+    }
+
+    if (items.length === 0) return null
+
+    return (
+      <div className="mt-3 pt-3 border-t border-neutral-200">
+        <div className="flex items-center justify-between mb-2">
+          <h5 className="text-xs font-bold text-neutral-400 uppercase tracking-wider">Details</h5>
+          {UI_TERMINOLOGY.SHOW_TIMELINE_ACTIONS && (
+            <button
+              onClick={() => {
+                const newMetadata = { ...(event.metadata as Record<string, unknown>) }
+                let changed = false
+
+                if (newMetadata.previous_status !== undefined) {
+                  const val = prompt('Edit Previous Status:', String(newMetadata.previous_status))
+                  if (val !== null && val !== String(newMetadata.previous_status)) {
+                    newMetadata.previous_status = val
+                    changed = true
+                  }
+                }
+                if (newMetadata.new_status !== undefined) {
+                  const val = prompt('Edit New Status:', String(newMetadata.new_status))
+                  if (val !== null && val !== String(newMetadata.new_status)) {
+                    newMetadata.new_status = val
+                    changed = true
+                  }
+                }
+
+                if (newMetadata.sold_to !== undefined) {
+                  const val = prompt(`Edit ${UI_TERMINOLOGY.SOLD_TO}:`, String(newMetadata.sold_to))
+                  if (val !== null && val !== String(newMetadata.sold_to)) {
+                    newMetadata.sold_to = val
+                    changed = true
+                  }
+                }
+                if (newMetadata.sold_by !== undefined) {
+                  const val = prompt(`Edit ${UI_TERMINOLOGY.SOLD_BY}:`, String(newMetadata.sold_by))
+                  if (val !== null && val !== String(newMetadata.sold_by)) {
+                    newMetadata.sold_by = val
+                    changed = true
+                  }
+                }
+                if (newMetadata.expected_registry_date !== undefined) {
+                  const val = prompt('Edit Expected Registry Date (YYYY-MM-DD):', String(newMetadata.expected_registry_date))
+                  if (val !== null && val !== String(newMetadata.expected_registry_date)) {
+                    newMetadata.expected_registry_date = val
+                    changed = true
+                  }
+                }
+                if (newMetadata.registry_date !== undefined) {
+                  const val = prompt('Edit Registry Date (YYYY-MM-DD):', String(newMetadata.registry_date))
+                  if (val !== null && val !== String(newMetadata.registry_date)) {
+                    newMetadata.registry_date = val
+                    changed = true
+                  }
+                }
+                if (newMetadata.sold_date !== undefined) {
+                  const val = prompt(`Edit ${UI_TERMINOLOGY.SOLD_DATE} (YYYY-MM-DD):`, String(newMetadata.sold_date))
+                  if (val !== null && val !== String(newMetadata.sold_date)) {
+                    newMetadata.sold_date = val
+                    changed = true
+                  }
+                }
+                if (newMetadata.registry_name !== undefined) {
+                  const val = prompt('Edit Registry Name:', String(newMetadata.registry_name))
+                  if (val !== null && val !== String(newMetadata.registry_name)) {
+                    newMetadata.registry_name = val
+                    changed = true
+                  }
+                }
+
+                if (changed) {
+                  const updates: UnitTimelineEventUpdate = { metadata: newMetadata as Json }
+                  void unitTimelineService.updateUnitTimelineEvent(event.id, updates)
+                    .then(() => {
+                      setEvents(prev => prev.map(e => e.id === event.id ? { ...e, metadata: newMetadata as Json } as UnitTimelineEventWithCreator : e))
+                    })
+                    .catch(err => alert('Failed to update details: ' + (err instanceof Error ? err.message : 'Unknown error')))
+                }
+              }}
+              className="text-xs text-primary hover:text-primary-dark font-medium flex items-center gap-1"
+            >
+              <i className="fas fa-edit"></i>
+              Edit Details
+            </button>
+          )}
+        </div>
+        <div className="space-y-2">
+          {items.map((item, idx) => (
+            <div key={idx} className="flex items-start gap-2 text-sm">
+              <span className="font-medium text-neutral-700 min-w-[120px]">{item.label}:</span>
+              <span className="text-neutral-600">{item.value}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    )
+  }
+
+  if (loading) {
+    return (
+      <div className={`bg-background-secondary rounded-lg shadow-lg border p-6 ${className}`}>
+        <div className="flex items-center justify-center py-12">
+          <div className="flex items-center space-x-3">
+            <i className="fas fa-spinner fa-spin text-primary text-xl"></i>
+            <span className="text-neutral-600">Loading timeline...</span>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  if (error) {
+    return (
+      <div className={`bg-background-secondary rounded-lg shadow-lg border p-6 ${className}`}>
+        <div className="flex items-center justify-center py-12">
+          <div className="text-center">
+            <i className="fas fa-exclamation-triangle text-error text-3xl mb-4"></i>
+            <h3 className="text-lg font-medium text-neutral-900 mb-2">Error Loading Timeline</h3>
+            <p className="text-neutral-600">{error}</p>
+          </div>
+        </div>
+      </div>
+    )
+  }
+
+  return (
+    <div className={`bg-background-secondary rounded-lg shadow-lg border ${className}`}>
+      {/* Timeline Header */}
+      {!hideHeader && (
+        <div className="p-6 border-b border-neutral-200">
+          <div className="flex items-center justify-between mb-4">
+            <div>
+              <h2 className="text-xl font-semibold text-neutral-900 flex items-center">
+                <i className="fas fa-history mr-3 text-primary"></i>
+                Unit Timeline
+              </h2>
+              {plotNumber && (
+                <p className="text-sm text-neutral-600 mt-1">Unit: {plotNumber}</p>
+              )}
+            </div>
+            <div className="flex items-center space-x-3">
+              <span className="text-sm text-neutral-500">
+                {events.length} {events.length === 1 ? 'event' : 'events'}
+              </span>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Timeline Content */}
+      <div className="p-6 overflow-hidden">
+        {events.length === 0 ? (
+          <div className="text-center py-12">
+            <div className="mx-auto w-24 h-24 bg-neutral-100 rounded-full flex items-center justify-center mb-4">
+              <i className="fas fa-history text-neutral-400 text-2xl"></i>
+            </div>
+            <h3 className="text-lg font-medium text-neutral-900 mb-2">No timeline events yet</h3>
+            <p className="text-neutral-600">Timeline events will appear here as the unit status changes.</p>
+          </div>
+        ) : (
+          <div className="space-y-4">
+            {events.map((event, index) => (
+              <div
+                key={event.id}
+                className={`bg-white border border-neutral-200 rounded-lg p-4 transition-all duration-200 ${index === 0 ? 'ring-2 ring-primary/20' : ''
+                  }`}
+              >
+                <div className="flex items-start gap-4">
+                  {/* Event Icon */}
+                  <div
+                    className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${getEventBgColor(event.event_type)}`}
+                  >
+                    <i className={`${getEventIcon(event.event_type)} ${getEventColor(event.event_type)} text-lg`}></i>
+                  </div>
+
+                  {/* Event Content */}
+                  <div className="flex-1 min-w-0">
+                    <div className="flex items-start justify-between gap-4 mb-2">
+                      <div className="flex-1">
+                        <h4 className="font-semibold text-neutral-900 mb-1">{event.title}</h4>
+                        {event.description && (
+                          <p className="text-sm text-neutral-600 mb-2">{formatDatesInContent(event.description)}</p>
+                        )}
+                        {event.notes && (
+                          <p className="text-sm text-neutral-700 italic mb-2">{event.notes}</p>
+                        )}
+                      </div>
+                      <div className="text-right text-sm text-neutral-500 flex-shrink-0">
+                        <div>{formatRelativeDate(event.event_date || event.created_at || '')}</div>
+                        <div className="text-xs mt-1">{formatDate(event.event_date || event.created_at || '')}</div>
+                        {UI_TERMINOLOGY.SHOW_TIMELINE_ACTIONS && (
+                          <div className="mt-2 flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => {
+                                const newTitle = prompt('Edit Event Title:', event.title)
+                                if (newTitle === null) return
+
+                                const newDescription = prompt('Edit Event Description:', event.description || '')
+                                if (newDescription === null) return
+
+                                if (newTitle !== event.title || newDescription !== event.description) {
+                                  const updates: UnitTimelineEventUpdate = {
+                                    title: newTitle,
+                                    description: newDescription
+                                  }
+
+                                  // If metadata exists, allow editing common fields
+                                  const newMetadata = event.metadata ? { ...(event.metadata as Record<string, unknown>) } : null
+                                  if (newMetadata) {
+                                    if (newMetadata.sold_to !== undefined) {
+                                      const val = prompt(`Edit ${UI_TERMINOLOGY.SOLD_TO}:`, String(newMetadata.sold_to))
+                                      if (val !== null) newMetadata.sold_to = val
+                                    }
+                                    if (newMetadata.sold_by !== undefined) {
+                                      const val = prompt(`Edit ${UI_TERMINOLOGY.SOLD_BY}:`, String(newMetadata.sold_by))
+                                      if (val !== null) newMetadata.sold_by = val
+                                    }
+                                    if (newMetadata.expected_registry_date !== undefined) {
+                                      const val = prompt('Edit Expected Registry Date (YYYY-MM-DD):', String(newMetadata.expected_registry_date))
+                                      if (val !== null) newMetadata.expected_registry_date = val
+                                    }
+                                    if (newMetadata.registry_date !== undefined) {
+                                      const val = prompt('Edit Registry Date (YYYY-MM-DD):', String(newMetadata.registry_date))
+                                      if (val !== null) newMetadata.registry_date = val
+                                    }
+                                    if (newMetadata.sold_date !== undefined) {
+                                      const val = prompt(`Edit ${UI_TERMINOLOGY.SOLD_DATE} (YYYY-MM-DD):`, String(newMetadata.sold_date))
+                                      if (val !== null) newMetadata.sold_date = val
+                                    }
+                                    if (newMetadata.registry_name !== undefined) {
+                                      const val = prompt('Edit Registry Name:', String(newMetadata.registry_name))
+                                      if (val !== null) newMetadata.registry_name = val
+                                    }
+                                    updates.metadata = newMetadata as Json
+                                  }
+
+                                  void unitTimelineService.updateUnitTimelineEvent(event.id, updates)
+                                    .then(() => {
+                                      setEvents(prev => prev.map(e => e.id === event.id ? { ...e, ...updates } as UnitTimelineEventWithCreator : e))
+                                    })
+                                    .catch(err => alert('Failed to update: ' + (err instanceof Error ? err.message : 'Unknown error')))
+                                }
+                              }}
+                              className="p-1.5 text-neutral-400 hover:text-primary transition-colors duration-200"
+                              title="Edit event"
+                            >
+                              <i className="fas fa-edit text-xs"></i>
+                            </button>
+                            <button
+                              type="button"
+                              onClick={() => {
+                                if (confirm('Are you sure you want to delete this timeline event?')) {
+                                  void unitTimelineService.deleteUnitTimelineEvent(event.id)
+                                    .then(() => {
+                                      setEvents(prev => prev.filter(e => e.id !== event.id))
+                                    })
+                                    .catch(err => alert('Failed to delete: ' + (err instanceof Error ? err.message : 'Unknown error')))
+                                }
+                              }}
+                              className="p-1.5 text-neutral-400 hover:text-error transition-colors duration-200"
+                              title="Delete event"
+                            >
+                              <i className="fas fa-trash-alt text-xs"></i>
+                            </button>
+                          </div>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Creator Info */}
+                    {event.creator && (
+                      <div className="flex items-center gap-2 text-sm text-neutral-600 mb-2">
+                        <i className="fas fa-user text-xs"></i>
+                        <span>By {event.creator.name}</span>
+                      </div>
+                    )}
+
+                    {/* Metadata */}
+                    {renderEventMetadata(event)}
+
+                    {/* Priority Badge */}
+                    {event.priority && event.priority !== 'normal' && (
+                      <div className="mt-2">
+                        <span
+                          className={`inline-flex items-center px-2 py-1 rounded-full text-xs font-medium ${event.priority === 'urgent'
+                            ? 'bg-error text-white'
+                            : event.priority === 'high'
+                              ? 'bg-warning text-white'
+                              : 'bg-info text-white'
+                            }`}
+                        >
+                          {event.priority.toUpperCase()}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  )
+}
+

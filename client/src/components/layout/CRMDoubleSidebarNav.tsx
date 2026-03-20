@@ -1,0 +1,537 @@
+import { NavLink, useLocation } from 'react-router-dom'
+import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useProfile } from '../../hooks/useProfile'
+import { useFeatures } from '../../hooks/useFeatures'
+import { getRoleBasedRoute } from '../../utils/roleBasedRoutes'
+import { API_BASE_URL } from '../../api'
+
+// ── Dimension constants (pattern from double-sidebar architecture) ──────────
+const PRIMARY_SIDEBAR_WIDTH = 64    // px — icon rail width
+const SECONDARY_MIN_WIDTH   = 200   // px — minimum secondary panel width
+const SECONDARY_MAX_WIDTH   = 420   // px — maximum secondary panel width
+const SECONDARY_DEFAULT_WIDTH = 256 // px — default secondary panel width
+const LS_SECONDARY_WIDTH_KEY = 'crm_secondary_sidebar_width'
+
+type SectionId =
+  | 'leads'
+  | 'deals'
+  | 'calls'
+  | 'tasks'
+  | 'integrations'
+  | 'rules'
+  | 'team'
+  | 'inventory'
+  | 'organizations'
+  | 'independent'
+
+interface ModuleItem {
+  id: string
+  label: string
+  to: string
+  icon: string
+  onClick?: () => void
+}
+
+interface ModuleGroup {
+  id: string
+  label?: string
+  items: ModuleItem[]
+}
+
+interface SectionConfig {
+  id: SectionId
+  label: string
+  icon: string
+  visible: boolean
+  groups: ModuleGroup[]
+  matchers: string[]
+}
+
+export default function CRMDoubleSidebarNav({
+  onNavigate,
+  disabled = false,
+  onLogoClick,
+  sidebarBrand = 'Maxpine CRM',
+  mobileMode: _mobileMode = false,
+}: {
+  onNavigate?: () => void
+  disabled?: boolean
+  onLogoClick?: () => void
+  sidebarBrand?: string
+  /** When true, rendered inside the mobile drawer (reserved for layout tweaks). */
+  mobileMode?: boolean
+}) {
+  const location = useLocation()
+  const { data: profile } = useProfile()
+  const { hasFeature } = useFeatures()
+  const [activeSection, setActiveSection] = useState<SectionId | null>(null)
+  const [isPanelOpen, setIsPanelOpen] = useState(true)
+  const [searchTerm, setSearchTerm] = useState('')
+
+  // Resizable secondary sidebar — width persisted in localStorage
+  const [secondaryWidth, setSecondaryWidth] = useState<number>(() => {
+    try {
+      const saved = localStorage.getItem(LS_SECONDARY_WIDTH_KEY)
+      if (saved) {
+        const parsed = parseInt(saved, 10)
+        if (!isNaN(parsed) && parsed >= SECONDARY_MIN_WIDTH && parsed <= SECONDARY_MAX_WIDTH) return parsed
+      }
+    } catch { /* ignore */ }
+    return SECONDARY_DEFAULT_WIDTH
+  })
+
+  const hasLeadsFeature = hasFeature('leads')
+  const hasDealsFeature = hasFeature('deals')
+  const hasCallingFeature = hasFeature('calling')
+  const hasTasksFeature = hasFeature('tasks')
+  const hasIntegrationsFeature = hasFeature('integrations')
+  const hasAssignmentRulesFeature = hasFeature('assignment_rules')
+  const hasTeamManagementFeature = hasFeature('team_management')
+  const hasInventoryManagementFeature = hasFeature('inventory_management')
+  const hasOrganizationsManagementFeature = hasFeature('organizations_management')
+  const hasLiveMessagesFeature = hasFeature('live_messages')
+
+  const showTeamSection = profile?.role === 'organization'
+  const showManagerOrgSection = profile?.role === 'manager'
+  const showOrgSection = profile?.role === 'administrator' && hasOrganizationsManagementFeature
+
+  const handleOpenActivities = () => {
+    try {
+      sessionStorage.removeItem('activitiesLeadId')
+    } catch {
+      // ignore session storage issues
+    }
+  }
+
+  const handleLeadsClick = useCallback(() => {
+    if (profile?.organization_id) {
+      const syncUrl = `${API_BASE_URL}/api/meta-forms/sync-all-configured/${profile.organization_id}`
+      fetch(syncUrl, { method: 'POST' }).catch(() => {
+        // do not block navigation on sync errors
+      })
+    }
+  }, [profile?.organization_id])
+
+  // Click on section always keeps panel open for predictable navigation
+  const handleSectionClick = (sectionId: SectionId) => {
+    if (disabled) return
+    setActiveSection(sectionId)
+    setIsPanelOpen(true)
+  }
+
+  // Drag-to-resize secondary panel (min/max enforced, width saved to localStorage)
+  const handleResizeStart = (e: React.MouseEvent) => {
+    e.preventDefault()
+    const startX = e.clientX
+    const startWidth = secondaryWidth
+
+    const onMouseMove = (ev: MouseEvent) => {
+      const newWidth = Math.min(Math.max(startWidth + (ev.clientX - startX), SECONDARY_MIN_WIDTH), SECONDARY_MAX_WIDTH)
+      setSecondaryWidth(newWidth)
+    }
+
+    const onMouseUp = (ev: MouseEvent) => {
+      document.removeEventListener('mousemove', onMouseMove)
+      document.removeEventListener('mouseup', onMouseUp)
+      const finalWidth = Math.min(Math.max(startWidth + (ev.clientX - startX), SECONDARY_MIN_WIDTH), SECONDARY_MAX_WIDTH)
+      try { localStorage.setItem(LS_SECONDARY_WIDTH_KEY, String(finalWidth)) } catch { /* ignore */ }
+    }
+
+    document.addEventListener('mousemove', onMouseMove)
+    document.addEventListener('mouseup', onMouseUp)
+  }
+
+  const sections = useMemo<SectionConfig[]>(() => {
+    return [
+      {
+        id: 'leads',
+        label: 'Lead Management',
+        icon: 'fas fa-users',
+        visible: hasLeadsFeature,
+        matchers: ['/leads'],
+        groups: [
+          {
+            id: 'leads-main',
+            items: [
+              {
+                id: 'view-leads',
+                label: 'View Leads',
+                to: `${getRoleBasedRoute('/leads', profile?.role)}?status=all`,
+                icon: 'fas fa-list',
+                onClick: handleLeadsClick,
+              },
+              ...(profile?.role !== 'administrator'
+                ? [{ id: 'create-lead', label: 'Create Lead', to: getRoleBasedRoute('/leads/create-leads', profile?.role), icon: 'fas fa-plus-circle' }]
+                : []),
+              ...(profile?.role === 'organization'
+                ? [{ id: 'import-leads', label: 'Import Leads', to: getRoleBasedRoute('/leads/import', profile?.role), icon: 'fas fa-file-arrow-up' }]
+                : []),
+            ],
+          },
+        ],
+      },
+      {
+        id: 'deals',
+        label: 'Deals Management',
+        icon: 'fas fa-handshake',
+        visible: hasDealsFeature,
+        matchers: ['/deals'],
+        groups: [
+          {
+            id: 'deals-main',
+            items: [
+              { id: 'view-deals', label: 'View Deals', to: getRoleBasedRoute('/deals', profile?.role), icon: 'fas fa-list' },
+              { id: 'won-deals', label: 'Won Deals', to: getRoleBasedRoute('/deals/won', profile?.role), icon: 'fas fa-check-circle' },
+              { id: 'lost-deals', label: 'Lost Deals', to: getRoleBasedRoute('/deals/lost', profile?.role), icon: 'fas fa-times-circle' },
+              { id: 'reopen-deals', label: 'Reopen Requests', to: getRoleBasedRoute('/deals/reopen', profile?.role), icon: 'fas fa-undo' },
+              ...(profile?.role === 'agent'
+                ? [{ id: 'unit-release-agent', label: 'Unit Release Requests', to: getRoleBasedRoute('/deals/unit-release-requests', profile?.role), icon: 'fas fa-unlock' }]
+                : []),
+            ],
+          },
+        ],
+      },
+      {
+        id: 'calls',
+        label: 'Call Management',
+        icon: 'fas fa-phone',
+        visible: hasCallingFeature,
+        matchers: ['/calls'],
+        groups: [
+          {
+            id: 'calls-main',
+            items: [
+              { id: 'call-history', label: 'Call History', to: getRoleBasedRoute('/calls', profile?.role), icon: 'fas fa-phone' },
+              { id: 'caller-desk', label: 'Caller Desk', to: getRoleBasedRoute('/calls/caller-desk', profile?.role), icon: 'fas fa-headset' },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'tasks',
+        label: 'Task Management',
+        icon: 'fas fa-list-check',
+        visible: hasTasksFeature,
+        matchers: ['/activities'],
+        groups: [
+          {
+            id: 'tasks-main',
+            items: [
+              { id: 'open-tasks', label: 'Open Tasks', to: getRoleBasedRoute('/activities', profile?.role), icon: 'fas fa-list-check', onClick: handleOpenActivities },
+              { id: 'closed-tasks', label: 'Closed Tasks', to: getRoleBasedRoute('/activities/closed', profile?.role), icon: 'fas fa-check-circle', onClick: handleOpenActivities },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'integrations',
+        label: 'Platform Integrations',
+        icon: 'fas fa-plug',
+        visible: hasIntegrationsFeature && profile?.role === 'organization',
+        matchers: ['/integrations', '/google-ads'],
+        groups: [
+          {
+            id: 'whatsapp-group',
+            label: 'WhatsApp',
+            items: [
+              { id: 'wa-templates', label: 'Templates', to: getRoleBasedRoute('/integrations/whatsapp/templates', profile?.role), icon: 'fas fa-file-alt' },
+              { id: 'wa-conversations', label: 'Conversations', to: getRoleBasedRoute('/integrations/whatsapp/conversations', profile?.role), icon: 'fas fa-comments' },
+              { id: 'wa-workflow', label: 'Workflow', to: getRoleBasedRoute('/integrations/whatsapp/workflow', profile?.role), icon: 'fas fa-project-diagram' },
+            ],
+          },
+          {
+            id: 'google-group',
+            label: 'Google Ads',
+            items: [
+              { id: 'ga-dashboard', label: 'Dashboard', to: '/google-ads/dashboard', icon: 'fas fa-chart-line' },
+              { id: 'ga-campaigns', label: 'Campaigns', to: '/google-ads/campaigns', icon: 'fas fa-bullhorn' },
+              { id: 'ga-adgroups', label: 'Ad Groups', to: '/google-ads/ad-groups', icon: 'fas fa-layer-group' },
+              { id: 'ga-keywords', label: 'Keywords', to: '/google-ads/keywords', icon: 'fas fa-key' },
+              { id: 'ga-ads', label: 'Ads', to: '/google-ads/ads', icon: 'fas fa-ad' },
+              { id: 'ga-conversions', label: 'Conversions', to: '/google-ads/conversions', icon: 'fas fa-trophy' },
+            ],
+          },
+        ],
+      },
+      {
+        id: 'rules',
+        label: 'Rules Management',
+        icon: 'fas fa-sitemap',
+        visible: hasAssignmentRulesFeature && profile?.role === 'organization',
+        matchers: ['/lead-management'],
+        groups: [
+          {
+            id: 'rules-main',
+            items: [{ id: 'rules-list', label: 'Rules', to: getRoleBasedRoute('/lead-management', profile?.role), icon: 'fas fa-route' }],
+          },
+        ],
+      },
+      {
+        id: 'team',
+        label: 'Team Management',
+        icon: 'fas fa-users-cog',
+        visible: hasTeamManagementFeature && (showTeamSection || showManagerOrgSection),
+        matchers: ['/my-organization', '/manager/my-team'],
+        groups: [
+          {
+            id: 'team-main',
+            items: [
+              ...(showTeamSection ? [{ id: 'team-members', label: 'Team Members', to: getRoleBasedRoute('/my-organization', profile?.role), icon: 'fas fa-users' }] : []),
+              ...(showManagerOrgSection ? [{ id: 'my-team', label: 'My Team', to: getRoleBasedRoute('/manager/my-team', profile?.role), icon: 'fas fa-users' }] : []),
+            ],
+          },
+        ],
+      },
+      {
+        id: 'inventory',
+        label: ['administrator', 'agent'].includes(profile?.role || '') ? 'Units' : 'Inventory Management',
+        icon: 'fas fa-warehouse',
+        visible: hasInventoryManagementFeature && ['administrator', 'organization', 'manager', 'agent'].includes(profile?.role || ''),
+        matchers: ['/inventory', '/projects', '/deals/unit-release-requests'],
+        groups: [
+          {
+            id: 'inventory-main',
+            items: [
+              ...(profile?.role === 'administrator'
+                ? [{ id: 'inventory-dashboard', label: 'Dashboard', to: getRoleBasedRoute('/inventory/dashboard', profile?.role), icon: 'fas fa-chart-line' }]
+                : []),
+              ...(profile?.role !== 'administrator' && profile?.role !== 'agent'
+                ? [{ id: 'inventory-projects', label: 'Projects', to: getRoleBasedRoute('/projects', profile?.role), icon: 'fas fa-warehouse' }]
+                : []),
+              { id: 'overdue-units', label: 'Overdue Units', to: getRoleBasedRoute('/inventory/overdue-units', profile?.role), icon: 'fas fa-clock' },
+              ...(profile?.role === 'manager'
+                ? [{ id: 'unit-release-manager', label: 'Unit Release Requests', to: getRoleBasedRoute('/deals/unit-release-requests', profile?.role), icon: 'fas fa-unlock' }]
+                : []),
+            ],
+          },
+        ],
+      },
+      {
+        id: 'organizations',
+        label: 'Organizations',
+        icon: 'fas fa-building',
+        visible: Boolean(showOrgSection),
+        matchers: ['/organizations'],
+        groups: [
+          {
+            id: 'org-main',
+            items: [{ id: 'my-orgs', label: 'My Organizations', to: getRoleBasedRoute('/organizations', profile?.role), icon: 'fas fa-building' }],
+          },
+        ],
+      },
+      {
+        id: 'independent',
+        label: 'Independent Team',
+        icon: 'fas fa-user-friends',
+        visible: profile?.role === 'administrator' || profile?.role === 'organization',
+        matchers: ['/channel-partners', '/independent-team'],
+        groups: [
+          {
+            id: 'independent-main',
+            items: [
+              { id: 'channel-partner', label: 'Manage Channel Partner', to: getRoleBasedRoute('/channel-partners', profile?.role), icon: 'fas fa-handshake' },
+              { id: 'independent-team', label: 'Manage Independent Team', to: getRoleBasedRoute('/independent-team', profile?.role), icon: 'fas fa-user-friends' },
+            ],
+          },
+        ],
+      },
+    ]
+  }, [
+    hasLeadsFeature,
+    hasDealsFeature,
+    hasCallingFeature,
+    hasTasksFeature,
+    hasIntegrationsFeature,
+    hasAssignmentRulesFeature,
+    hasTeamManagementFeature,
+    hasInventoryManagementFeature,
+    profile?.role,
+    showTeamSection,
+    showManagerOrgSection,
+    showOrgSection,
+    handleLeadsClick,
+  ])
+
+  const visibleSections = useMemo(
+    () => sections.filter((section) => section.visible),
+    [sections]
+  )
+
+  useEffect(() => {
+    const matchingSection = visibleSections.find((section) =>
+      section.matchers.some((matcher) => location.pathname.includes(matcher))
+    )
+
+    if (matchingSection) {
+      setActiveSection(matchingSection.id)
+      setIsPanelOpen(true)
+      return
+    }
+
+    setActiveSection((prev) => {
+      if (!prev || !visibleSections.some((section) => section.id === prev)) {
+        return visibleSections[0]?.id ?? null
+      }
+      return prev
+    })
+  }, [location.pathname, visibleSections])
+
+  const activeSectionConfig = visibleSections.find((section) => section.id === activeSection)
+
+  const filteredGroups = useMemo(() => {
+    if (!activeSectionConfig) return []
+    if (!searchTerm.trim()) return activeSectionConfig.groups
+    const needle = searchTerm.trim().toLowerCase()
+    return activeSectionConfig.groups
+      .map((group) => ({
+        ...group,
+        items: group.items.filter((item) => item.label.toLowerCase().includes(needle)),
+      }))
+      .filter((group) => group.items.length > 0)
+  }, [activeSectionConfig, searchTerm])
+
+  return (
+    <div className="h-full flex select-none">
+      {/* ── Primary icon rail ─────────────────────────────────────────────── */}
+      <div
+        style={{ width: PRIMARY_SIDEBAR_WIDTH }}
+        className="shrink-0 bg-[linear-gradient(180deg,_#f7fcf8,_#ffffff)] border-r border-[#d8ead9] flex flex-col items-center py-3 gap-1 overflow-y-auto sidebar-scrollbar"
+      >
+        {/* Logo */}
+        <button
+          type="button"
+          onClick={onLogoClick}
+          className="w-10 h-10 flex items-center justify-center mb-1 hover:opacity-90 transition-opacity shrink-0 rounded-xl"
+          title={sidebarBrand}
+        >
+          <img src="/logo.png" alt={sidebarBrand} className="w-8 h-8 object-contain" />
+        </button>
+        <div className="w-8 h-px bg-[#d8ead9] mb-1 shrink-0" />
+
+        {/* Dashboard shortcut */}
+        <NavLink
+          to={getRoleBasedRoute('/dashboard', profile?.role)}
+          end
+          className={({ isActive }) =>
+            `w-10 h-10 rounded-xl flex items-center justify-center transition-colors text-sm font-semibold ${
+              isActive ? 'bg-success/20 text-success shadow-sm' : 'text-success hover:bg-success/10 hover:text-success-dark'
+            }`
+          }
+          onClick={onNavigate}
+          title="Dashboard"
+        >
+          <i className="fas fa-chart-pie" />
+        </NavLink>
+
+        {/* Section icons */}
+        {visibleSections.map((section) => {
+          const isActive = activeSection === section.id && isPanelOpen
+          return (
+            <button
+              key={section.id}
+              type="button"
+              onClick={() => handleSectionClick(section.id)}
+              className={`w-10 h-10 rounded-xl flex items-center justify-center transition-colors text-sm font-semibold ${
+                isActive ? 'bg-success/20 text-success shadow-sm' : 'text-success hover:bg-success/10 hover:text-success-dark'
+              } ${disabled ? 'opacity-60 cursor-not-allowed' : 'cursor-pointer'}`}
+              title={section.label}
+              disabled={disabled}
+            >
+              <i className={section.icon} />
+            </button>
+          )
+        })}
+
+        {/* Live messages shortcut */}
+        {hasLiveMessagesFeature && (
+          <NavLink
+            to={getRoleBasedRoute('/live-messages', profile?.role)}
+            className={({ isActive }) =>
+              `w-10 h-10 rounded-xl flex items-center justify-center transition-colors text-sm font-semibold ${
+                isActive ? 'bg-success/20 text-success shadow-sm' : 'text-success hover:bg-success/10 hover:text-success-dark'
+              }`
+            }
+            onClick={onNavigate}
+            title="Live Messages"
+          >
+            <i className="fab fa-whatsapp" />
+          </NavLink>
+        )}
+      </div>
+
+      {/* ── Secondary modules panel (collapsible + resizable) ─────────────── */}
+      {isPanelOpen && activeSectionConfig && (
+        <div
+          className="shrink-0 bg-[linear-gradient(180deg,_#f9fdf9,_#ffffff)] border-r border-[#d8ead9] flex flex-col overflow-hidden relative"
+          style={{ width: secondaryWidth }}
+        >
+          {/* Panel header — shows active section label (align to TopNav height) */}
+          <div className="px-4 h-16 min-h-16 flex items-center shrink-0 bg-theme-secondary">
+            <p className="text-[10px] font-bold text-success uppercase tracking-[0.14em] truncate">
+              {activeSectionConfig.label}
+            </p>
+          </div>
+
+          {/* Search */}
+          <div className="relative px-3 pt-2 pb-2 border-b border-[#eef6ef] shrink-0">
+            <i className="fas fa-search absolute left-6 top-1/2 -translate-y-1/2 text-success/60 text-xs pointer-events-none" />
+            <input
+              type="text"
+              value={searchTerm}
+              onChange={(e) => setSearchTerm(e.target.value)}
+              placeholder="Search modules…"
+              className="w-full rounded-lg border border-[#d8ead9] bg-white pl-8 pr-3 py-1.5 text-xs font-semibold text-success focus:outline-none focus:ring-2 focus:ring-success/25 focus:border-success transition"
+            />
+          </div>
+
+          {/* Navigation items */}
+          <div className="flex-1 overflow-y-auto py-2 sidebar-scrollbar">
+            {filteredGroups.length === 0 ? (
+              <p className="px-3 py-4 text-xs font-medium text-neutral-500">No modules found.</p>
+            ) : (
+              <div className="space-y-0.5">
+                {filteredGroups.map((group) => (
+                  <div key={group.id}>
+                    {group.label && (
+                      <p className="text-[10px] font-bold text-success uppercase tracking-[0.13em] px-3 pt-3 pb-1">
+                        {group.label}
+                      </p>
+                    )}
+                    {group.items.map((item) => (
+                      <NavLink
+                        key={item.id}
+                        to={item.to}
+                        onClick={() => {
+                          item.onClick?.()
+                          onNavigate?.()
+                        }}
+                        className={({ isActive }) =>
+                          `flex items-center gap-2.5 mx-2 rounded-lg px-3 py-2 text-sm font-bold transition-colors visited:!text-success ${
+                            isActive
+                              ? 'bg-success/20 !text-success'
+                              : '!text-success hover:bg-success/10 hover:!text-success-dark'
+                          }`
+                        }
+                      >
+                        <i className={`${item.icon} text-xs w-4 text-center shrink-0 !text-success`} />
+                        <span className="truncate !text-success font-bold">{item.label}</span>
+                      </NavLink>
+                    ))}
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+
+          {/* Drag-to-resize handle on right edge */}
+          <div
+            className="absolute right-0 top-0 h-full w-1.5 cursor-col-resize group z-10"
+            onMouseDown={handleResizeStart}
+          >
+            <div className="absolute right-0 top-1/2 -translate-y-1/2 w-0.5 h-10 rounded-full bg-[#d8ead9] group-hover:bg-success/45 transition-colors" />
+          </div>
+        </div>
+      )}
+    </div>
+  )
+}

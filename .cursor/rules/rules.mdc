@@ -28,7 +28,7 @@ coding_principles:
   - Readability: descriptive names; avoid abbreviations; small focused components.
   - Comments: explain "why" not "what"; add JSDoc for complex functions.
   - Styling: Tailwind utilities; no inline style objects; responsive first.
-  - **Colors: MANDATORY use of global theme variables from `src/index.css`; NEVER hardcoded colors.**
+  - **Colors: MANDATORY use of global theme variables from `client/src/index.css`; NEVER hardcoded colors.**
   - **Icons: NEVER use emojis; ALWAYS use Font Awesome icons (`fas fa-icon-name`) or React Icons.**
   - **Data: NEVER use mock/fake data; ALWAYS fetch real data from APIs/database; show loading states instead of fake data.**
   - Security: use Supabase auth; guard routes; avoid exposing secrets.
@@ -38,9 +38,9 @@ coding_principles:
     avoid_hidden_db_logic: true
 
 project_structure:
-  - Keep one component per file under `src/components` or `src/pages`.
-  - Shared context/hooks in `src/components/layout` or future `src/hooks`.
-  - Types live in `src/types`; utilities in `src/utils`.
+  - Keep one component per file under `client/src/components` or `client/src/pages`.
+  - Shared context/hooks in `client/src/components/layout` or future `client/src/hooks`.
+  - Types live in `client/src/types`; utilities in `client/src/utils`.
 
 ui_guidelines:
   - Layout: sidebar with two entries (Dashboard, Leads); protected routes.
@@ -50,7 +50,7 @@ ui_guidelines:
 
 supabase_guidelines:
   - Use `supabase` client from `supabase/lib/supabase`.
-  - Auth context in `components/layout`: `AuthProvider` plus `auth-context` for hooks/types.
+  - Auth context in `client/src/components/layout`: `AuthProvider` plus `auth-context` for hooks/types.
   - Protect pages with `ProtectedRoute`.
   - Migrations: always add new files with unique timestamped names; never overwrite or reuse an existing version. Validate with `npx supabase db lint` before push when possible.
   - Migration Cleanup: if a migration fails to apply or becomes obsolete during debugging, delete it immediately to avoid migration management issues.
@@ -97,14 +97,14 @@ commenting_standards:
 
 architecture:
   folders:
-    - `src/components/layout`: header, sidebar, providers, guards
-    - `src/pages`: route-level pages
-    - `src/hooks`: custom hooks (future)
-    - `src/services`: API and external integrations (future)
-    - `src/store`: global state if we add one later
-    - `src/types`: TypeScript types
-    - `src/utils`: utility functions
-    - `src/constants`: app constants
+    - `client/src/components/layout`: header, sidebar, providers, guards
+    - `client/src/pages`: route-level pages
+    - `client/src/hooks`: custom hooks (future)
+    - `client/src/services`: API and external integrations (future)
+    - `client/src/store`: global state if we add one later
+    - `client/src/types`: TypeScript types
+    - `client/src/utils`: utility functions
+    - `client/src/constants`: app constants
 
 react_best_practices:
   - One component per file; default export the component.
@@ -124,11 +124,11 @@ styling_guidelines:
   shadcn:
     - Allowed as base building blocks; customize via props/variants only.
   color_theme:
-    - **MANDATORY**: Always use global color theme variables from `src/index.css`.
+    - **MANDATORY**: Always use global color theme variables from `client/src/index.css`.
     - **NEVER** use hardcoded colors like `bg-blue-500`, `text-red-600`, `#ffffff`, `rgb()` values.
     - **ALWAYS** use theme classes: `bg-primary`, `text-success`, `bg-error`, `text-warning`, `bg-info`, `text-gray-500`, etc.
     - **FORBIDDEN**: Direct hex colors, RGB/RGBA values, or Tailwind color numbers (e.g., `blue-500`, `red-600`).
-    - **PRIORITY**: When writing any new code, first check `src/index.css` for available theme variables before using any color.
+    - **PRIORITY**: When writing any new code, first check `client/src/index.css` for available theme variables before using any color.
 
   page_layout_consistency:
     - **MANDATORY**: When creating or editing any page, ensure consistent layout, spacing, and typography across the entire CRM.
@@ -168,7 +168,7 @@ styling_guidelines:
       - Match spacing (margins, padding) exactly from Dashboard
       - Match card/panel styling exactly from Dashboard
       - Use semantic search to find similar pages and match their layout
-    - **REFERENCE PAGE**: Use `src/pages/dashboard/Dashboard.tsx` as the standard reference for all page layouts
+    - **REFERENCE PAGE**: Use `client/src/pages/dashboard/Dashboard.tsx` as the standard reference for all page layouts
     - **FORBIDDEN**:
       - Creating custom heading sizes without checking Dashboard first
       - Using different padding/margin values without justification

@@ -64,8 +64,8 @@ COPY package.json package-lock.json* ./
 RUN npm ci --no-audit --no-fund --include=dev || npm ci --no-audit --no-fund
 
 # Install backend dependencies
-COPY custom-backend/package.json custom-backend/package-lock.json* ./custom-backend/
-RUN cd custom-backend && npm ci --no-audit --no-fund
+COPY Server/package.json Server/package-lock.json* ./Server/
+RUN cd Server && npm ci --no-audit --no-fund
 
 # Copy source
 COPY . .
@@ -73,7 +73,7 @@ COPY . .
 # Build
 RUN npm run build
 # Build backend
-RUN cd custom-backend && npm run build
+RUN cd Server && npm run build
 
 # -------- Runtime stage --------
 FROM nginx:1.27-alpine AS runner
@@ -84,7 +84,7 @@ WORKDIR /usr/share/nginx/html
 RUN rm -rf ./*
 
 # Copy built assets
-COPY --from=builder /app/dist ./
+COPY --from=builder /app/client/dist ./
 
 # Nginx config for SPA
 COPY ./nginx.conf /etc/nginx/conf.d/default.conf
