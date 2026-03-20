@@ -7,6 +7,7 @@ export interface MetaWebhookConfig {
   app_secret: string;
   page_id: string;
   page_token: string;
+  assignment_rule?: string | null; // Default assignment rule for this config
   platform?: 'facebook' | 'instagram'; // Platform for this config
   created_at: string;
   updated_at: string;
