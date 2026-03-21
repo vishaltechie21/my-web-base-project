@@ -2,21 +2,6 @@
 FROM node:20-alpine AS builder
 WORKDIR /app
 
-# Install Chromium and dependencies for Puppeteer
-RUN apk add --no-cache \
-    chromium \
-    nss \
-    freetype \
-    harfbuzz \
-    ca-certificates \
-    ttf-freefont \
-    nodejs \
-    npm
-
-# Tell Puppeteer to skip installing Chrome v. download and use the installed one
-ENV PUPPETEER_SKIP_CHROMIUM_DOWNLOAD=true
-ENV PUPPETEER_EXECUTABLE_PATH=/usr/bin/chromium-browser
-
 # Build-time environment (so Vite can access VITE_* during build)
 ARG VITE_SUPABASE_URL
 ARG VITE_SUPABASE_ANON_KEY
@@ -60,20 +45,13 @@ ENV VITE_FIREBASE_APP_ID=${VITE_FIREBASE_APP_ID}
 
 # Install dependencies first (better layer caching)
 COPY package.json package-lock.json* ./
-# Install including devDependencies (tsc, vite) for build
-RUN npm ci --no-audit --no-fund --include=dev || npm ci --no-audit --no-fund
-
-# Install backend dependencies
-COPY custom-backend/package.json custom-backend/package-lock.json* ./custom-backend/
-RUN cd custom-backend && npm ci --no-audit --no-fund
+RUN npm ci --no-audit --no-fund
 
 # Copy source
 COPY . .
 
 # Build
 RUN npm run build
-# Build backend
-RUN cd custom-backend && npm run build
 
 # -------- Runtime stage --------
 FROM nginx:1.27-alpine AS runner
@@ -92,5 +70,3 @@ COPY ./nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 80
 
 CMD ["nginx", "-g", "daemon off;"]
-
-
