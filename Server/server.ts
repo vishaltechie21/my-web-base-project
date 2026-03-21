@@ -54,6 +54,8 @@ import uploadRoutes from './src/routes/upload.js';
 import propertiesRoutes from './src/routes/properties.js';
 import adminAnalyticsRoutes from './src/routes/adminAnalytics.js';
 import leadsRoutes from './src/routes/leads.js';
+import crmDashboardRoutes from './src/routes/crmDashboard.js';
+import inventoryDashboardRoutes from './src/routes/inventoryDashboard.js';
 
 const app = express();
 const server = http.createServer(app);
@@ -167,9 +169,9 @@ const handleCallerDeskWebhook = async (req: express.Request, res: express.Respon
   try {
     const { token } = req.params;
 
-    // Validate that we have a body
+    // Validate that we have a body (express.json may leave body empty for some requests)
     if (req.body === undefined || req.body === null) {
-      req.body = ;
+      req.body = {};
     }
 
     console.log(`📞 [Server] CallerDesk Webhook: ${req.body.CallSid || req.body.call_id || 'no-id'} (${req.body.Status || req.body.status || 'no-status'})`);
@@ -306,6 +308,8 @@ app.use('/api/feedback', feedbackRoutes);
 app.use('/api/upload', uploadRoutes);
 app.use('/api/properties', propertiesRoutes);
 app.use('/api/leads', leadsRoutes);
+app.use('/api/crm/dashboard', crmDashboardRoutes);
+app.use('/api/crm/inventory', inventoryDashboardRoutes);
 
 // Register ai-calling routes BEFORE tataTeleRoutes to avoid route conflicts
 app.use('/api/ai-calling', aiCallingRoutes);
