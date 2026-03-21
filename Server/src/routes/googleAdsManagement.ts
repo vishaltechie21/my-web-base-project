@@ -1,7 +1,15 @@
 import { Router } from 'express';
 import { GoogleAdsManagementController } from '../controllers/googleAdsManagementController.js';
+import { extractUserFromHeaders } from '../middleware/auth.js';
 
 const router = Router();
+
+// Current user's linked Google Ads account (requires session headers)
+router.get(
+  '/account/me',
+  extractUserFromHeaders,
+  GoogleAdsManagementController.getMyGoogleAdsAccount
+);
 
 // Sync operations
 router.post('/sync/all', GoogleAdsManagementController.syncAllData);
