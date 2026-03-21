@@ -11,7 +11,7 @@ import { useNavigationGuard } from '../../hooks/useNavigationGuard'
 import { useModule } from './module-context'
 import { useFeatures } from '../../hooks/useFeatures'
 import { useFormContext } from '../../hooks/useFormContext'
-import { supabase } from '../../../supabase/lib/supabase'
+import { SessionContextApi } from '../../services/sessionContextService'
 import type { CrmUserProfile } from '../../types/user'
 import CallOverlay from '../CallOverlay'
 import Swal from 'sweetalert2'
@@ -160,35 +160,31 @@ export default function AppLayout() {
       const savedOrgId = localStorage.getItem('hrms_selected_organization_id')
       if (savedOrgId) {
         const fetchOrg = async () => {
-          const { data: orgData, error } = await supabase
-            .from('users')
-            .select('*')
-            .eq('id', savedOrgId)
-            .eq('role', 'organization')
-            .single()
-
-          if (!error && orgData) {
-            setSelectedOrgForHRMS(orgData as unknown as CrmUserProfile)
-            setOrganization(orgData as unknown as CrmUserProfile)
-          } else {
+          try {
+            const orgData = await SessionContextApi.getOrganizationProfile(savedOrgId)
+            if (orgData) {
+              setSelectedOrgForHRMS(orgData)
+              setOrganization(orgData)
+            } else {
+              localStorage.removeItem('hrms_selected_organization_id')
+            }
+          } catch {
             localStorage.removeItem('hrms_selected_organization_id')
           }
         }
-        fetchOrg()
+        void fetchOrg()
       }
 
       // Fetch organizations count for conditional UI
       const fetchOrgsCount = async () => {
-        const { count, error } = await supabase
-          .from('users')
-          .select('id', { count: 'exact', head: true })
-          .eq('role', 'organization')
-
-        if (!error && count !== null) {
+        try {
+          const count = await SessionContextApi.getOrganizationsCount()
           setAvailableOrgsCount(count)
+        } catch {
+          setAvailableOrgsCount(0)
         }
       }
-      fetchOrgsCount()
+      void fetchOrgsCount()
     }
   }, [profile])
 
@@ -219,16 +215,15 @@ export default function AppLayout() {
 
         // If user has organization_id, fetch the organization
         if (profile.organization_id) {
-          const { data: orgData, error } = await supabase
-            .from('users')
-            .select('*')
-            .eq('id', profile.organization_id)
-            .eq('role', 'organization')
-            .single()
-
-          if (!error && orgData) {
-            setOrganization(orgData as unknown as CrmUserProfile)
-          } else {
+          try {
+            const orgData = await SessionContextApi.getOrganizationProfile(profile.organization_id)
+            if (orgData) {
+              setOrganization(orgData)
+            } else {
+              setOrganization(null)
+            }
+          } catch (error) {
+            console.error('Error fetching organization:', error)
             setOrganization(null)
           }
         } else {
@@ -302,14 +297,7 @@ export default function AppLayout() {
     if (!profile || profile.role !== 'administrator') return
 
     try {
-      // Fetch all organizations
-      const { data: organizations, error } = await supabase
-        .from('users')
-        .select('id, name, email')
-        .eq('role', 'organization')
-        .order('name')
-
-      if (error) throw error
+      const organizations = await SessionContextApi.listOrganizationsSummary()
 
       if (!organizations || organizations.length === 0) {
         await Swal.fire({
@@ -321,10 +309,9 @@ export default function AppLayout() {
         return
       }
 
-      // Create options object for Swal select
-      const inputOptions: Record<string, string> = 
-      organizations.forEach(org => {
-        inputOptions[org.id] = `${org.name}${org.email ? ` (${org.email})` : ''}`
+      const inputOptions: Record<string, string> = {}
+      organizations.forEach((org) => {
+        inputOptions[org.id] = `${org.name ?? ''}${org.email ? ` (${org.email})` : ''}`
       })
 
       let selectedOrgId = ''
@@ -363,20 +350,13 @@ export default function AppLayout() {
         return
       }
 
-      // Fetch full organization data
-      const { data: orgData, error: orgError } = await supabase
-        .from('users')
-        .select('*')
-        .eq('id', selectedOrgId)
-        .eq('role', 'organization')
-        .single()
+      const orgData = await SessionContextApi.getOrganizationProfile(selectedOrgId)
 
-      if (orgError || !orgData) {
+      if (!orgData) {
         throw new Error('Failed to load organization data')
       }
 
-      // Save selected organization
-      const selectedOrg = orgData as unknown as CrmUserProfile
+      const selectedOrg = orgData
       setSelectedOrgForHRMS(selectedOrg)
       setOrganization(selectedOrg)
       localStorage.setItem('hrms_selected_organization_id', selectedOrg.id)
