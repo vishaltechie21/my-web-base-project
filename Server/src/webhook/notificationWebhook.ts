@@ -170,7 +170,6 @@ async function processSMSNotification(payload: NotificationWebhookPayload) {
   }
 }
 
-
 /**
  * Mark notification as sent in database
  */

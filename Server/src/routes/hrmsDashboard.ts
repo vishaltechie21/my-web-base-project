@@ -13,4 +13,3 @@ router.get('/agent', HrmsDashboardController.getAgentDashboard);
 
 export default router;
 
-

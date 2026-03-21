@@ -376,7 +376,7 @@ export default function OnboardingDetail() {
 
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
-      {/* Header */}
+      {}
       <div className="mb-8 flex items-center justify-between">
         <div className="flex items-center">
           <button
@@ -415,7 +415,7 @@ export default function OnboardingDetail() {
         </div>
       )}
 
-      {/* Employee Information */}
+      {}
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
         <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
           <i className="fas fa-user w-5 h-5 mr-2 text-neutral-600"></i>
@@ -465,7 +465,7 @@ export default function OnboardingDetail() {
         </div>
       </div>
 
-      {/* Progress Tracker */}
+      {}
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
         <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
           <i className="fas fa-tasks w-5 h-5 mr-2 text-neutral-600"></i>
@@ -486,7 +486,7 @@ export default function OnboardingDetail() {
           </div>
         </div>
 
-        {/* Checklist Items */}
+        {}
         <div className="space-y-3">
           {checklistItems.map((item: ChecklistItem) => {
             const progress = onboarding.progress[item.id]
@@ -531,7 +531,7 @@ export default function OnboardingDetail() {
         </div>
       </div>
 
-      {/* Resume Preview */}
+      {}
       {onboarding.user?.resume_path && (
         <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
           <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
@@ -632,7 +632,7 @@ export default function OnboardingDetail() {
         </div>
       )}
 
-      {/* Documents */}
+      {}
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
         <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
           <i className="fas fa-folder w-5 h-5 mr-2 text-neutral-600"></i>
@@ -660,7 +660,7 @@ export default function OnboardingDetail() {
         )}
       </div>
 
-      {/* Actions */}
+      {}
       {canManage && (
         <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
           <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">

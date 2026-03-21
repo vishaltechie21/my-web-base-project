@@ -2,7 +2,6 @@ import { Request, Response } from 'express';
 import { whatsappService } from '../services/whatsappService.js';
 import { supabase } from '../config/database.js';
 
-
 export class WhatsAppController {
 
   // send message to the receipient whatsapp number
@@ -35,7 +34,6 @@ export class WhatsAppController {
         validatedPhoneNumber,
         message
       );
-
 
       // Save to database and log to timeline
       try {
@@ -128,7 +126,6 @@ export class WhatsAppController {
         }
       });
 
-
     } catch (error: unknown) {
       console.error('❌ Error in sendMessage:', error);
       res.status(500).json({
@@ -170,7 +167,6 @@ export class WhatsAppController {
         templateName,
         templateParams
       );
-
 
       // Save to database and log to timeline
       try {
@@ -269,7 +265,6 @@ export class WhatsAppController {
           templateParams: templateParams
         }
       });
-
 
     } catch (error: unknown) {
       console.error('❌ Error in sendTemplateMessage:', error);
@@ -429,6 +424,5 @@ export class WhatsAppController {
     }
   }
 }
-
 
 export const whatsappController = new WhatsAppController();

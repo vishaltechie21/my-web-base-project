@@ -347,7 +347,6 @@ export class DashboardService {
     if (totalLeads === null || totalLeads === undefined) {
     }
 
-
     // Calculate total leads at end of last month (for trend comparison)
     const lastMonthTotalLeads = leads.filter(lead => {
       const createdAt = new Date(lead.created_at)
@@ -439,7 +438,6 @@ export class DashboardService {
 
     if (totalDeals === null || totalDeals === undefined) {
     }
-
 
     // Calculate revenue based on actual deal values
     const dealsWithValue = leads.filter(lead => lead.is_deal === true && lead.deal_value)
@@ -557,7 +555,6 @@ export class DashboardService {
     if (totalLeads === null || totalLeads === undefined) {
     }
 
-
     // Calculate total leads at end of last month (for trend comparison)
     const lastMonthTotalLeads = leads.filter(lead => {
       const createdAt = new Date(lead.created_at)
@@ -599,7 +596,6 @@ export class DashboardService {
 
     if (totalDeals === null || totalDeals === undefined) {
     }
-
 
     // Calculate revenue based on actual deal values
     const dealsWithValue = leads.filter(lead => lead.is_deal === true && lead.deal_value)
@@ -696,7 +692,6 @@ export class DashboardService {
     if (totalLeads === null || totalLeads === undefined) {
     }
 
-
     // Calculate total leads at end of last month (for trend comparison)
     const lastMonthTotalLeads = leads.filter(lead => {
       const createdAt = new Date(lead.created_at)
@@ -738,7 +733,6 @@ export class DashboardService {
 
     if (totalDeals === null || totalDeals === undefined) {
     }
-
 
     // Calculate revenue based on actual deal values
     const dealsWithValue = leads.filter(lead => lead.is_deal === true && lead.deal_value)

@@ -230,7 +230,6 @@ export class GoogleAdsManagementController {
         return;
       }
 
-
       // Get ad account details
       const { data: adAccount, error: accountError } = await supabase
         .from('ad_accounts')

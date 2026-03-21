@@ -65,7 +65,6 @@ export default function MissedCalls() {
   const initialLoadDone = useRef(false);
   const [error, setError] = useState<string | null>(null);
 
-
   // Use view-specific entity type for filter storage
   const entityTypeForFilters = 'calls-missed';
 
@@ -137,8 +136,6 @@ export default function MissedCalls() {
 
   // Local search input state (doesn't trigger fetch)
   const [searchInput, setSearchInput] = useState('');
-
-
 
   const loadMissedCalls = useCallback(async () => {
     try {
@@ -354,8 +351,6 @@ export default function MissedCalls() {
       loadPlatformStats();
     }
   }, [filters, callLimit, currentPage, user?.organization_token, user?.organization_token_inherited, isAuthenticated, zohoFilters, loadMissedCalls, loadPlatformStats, activePlatformTab]);
-
-
 
   const formatDuration = (seconds: number | null): string => {
     if (!seconds || seconds === 0) return '0s';
@@ -676,8 +671,8 @@ export default function MissedCalls() {
 
   return (
     <div className="flex w-full h-full min-h-0 overflow-hidden">
-      {/* Zoho-Style Filter Sidebar */}
-      {/* Filter Sidebar - Slider behavior */}
+      {}
+      {}
       <div
         className={`flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-2xl rounded-r-lg transition-all duration-500 ease-in-out relative z-[60] ${showZohoFilters ? ((isFilterCollapsed && !isFilterHovered) ? 'w-20 mr-5 opacity-100' : 'w-80 mr-5 opacity-100') : 'w-0 mr-0 opacity-0'}`}
         onMouseEnter={() => setIsFilterHovered(true)}
@@ -696,10 +691,10 @@ export default function MissedCalls() {
         />
       </div>
 
-      {/* Main Content */}
+      {}
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-7xl">
-          {/* Header */}
+          {}
           <div className="mb-8">
             <div className="flex items-center justify-between">
               <div className="flex items-center">
@@ -714,7 +709,7 @@ export default function MissedCalls() {
                 </div>
               </div>
 
-              {/* Header Actions */}
+              {}
               <div className="flex items-center gap-3">
                 <div className="relative">
                   <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
@@ -764,7 +759,7 @@ export default function MissedCalls() {
               </div>
             )}
 
-            {/* Results Summary */}
+            {}
             {(activeZohoFiltersCount > 0 || filters.searchTerm || filters.callType !== 'all' || filters.agentId || filters.leadId) && (
               <div className="bg-primary-50 border-l-4 border-primary shadow-md rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300">
                 <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -783,7 +778,7 @@ export default function MissedCalls() {
                       </div>
                     </div>
 
-                    {/* Detailed Filter Information */}
+                    {}
                     {activeFilterDetails.length > 0 && (
                       <div className="ml-11 mt-2 space-y-2">
                         {activeFilterDetails.map((filter, index) => (
@@ -863,7 +858,7 @@ export default function MissedCalls() {
               </div>
             )}
 
-            {/* Platform Tabs */}
+            {}
             <div className="mb-4">
               <div className="border-b border-neutral-200">
                 <nav className="-mb-px flex space-x-8" aria-label="Tabs">
@@ -880,19 +875,7 @@ export default function MissedCalls() {
                       {platformStats.all}
                     </span>
                   </button>
-                  {/* <button
-                    onClick={() => setActivePlatformTab('tata_tele')}
-                    className={`${activePlatformTab === 'tata_tele'
-                      ? 'border-primary text-primary'
-                      : 'border-transparent text-neutral-500 hover:text-neutral-700 hover:border-neutral-300'
-                      } whitespace-nowrap py-4 px-1 border-b-2 font-medium text-sm flex items-center transition-all duration-200`}
-                  >
-                    <i className="fas fa-building mr-2"></i>
-                    Tata Tele
-                    <span className={`ml-2 py-0.5 px-1.5 rounded text-xs font-semibold ${activePlatformTab === 'tata_tele' ? 'text-primary' : 'text-neutral-400'}`}>
-                      {platformStats.tata_tele}
-                    </span>
-                  </button> */}
+                  {}
                   <button
                     onClick={() => setActivePlatformTab('callerdesk')}
                     className={`${activePlatformTab === 'callerdesk'
@@ -911,7 +894,7 @@ export default function MissedCalls() {
             </div>
           </div>
 
-          {/* Stats Card */}
+          {}
           <div className="grid grid-cols-1 md:grid-cols-1 lg:grid-cols-1 gap-6 mb-8">
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
               <div className="flex items-center">
@@ -920,7 +903,7 @@ export default function MissedCalls() {
                 </div>
                 <div>
                   <p className="text-sm font-medium text-neutral-600">
-                    {/* {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'tata_tele' ? 'Tata Tele' : 'CallerDesk'} Missed Calls (All Time) */}
+                    {}
                     {activePlatformTab === 'all' ? 'Total' : activePlatformTab === 'callerdesk' ? 'CallerDesk' : 'Platform'} Missed Calls (All Time)
                   </p>
                   <p className="text-2xl font-bold text-neutral-900">
@@ -932,7 +915,7 @@ export default function MissedCalls() {
           </div>
 
           <div className="grid grid-cols-1 gap-8">
-            {/* Calls List */}
+            {}
             <div className="relative">
               {tableLoading && (
                 <div className="absolute inset-0 bg-white/60 z-10 flex items-center justify-center rounded-lg">
@@ -1076,11 +1059,11 @@ export default function MissedCalls() {
                   </div>
                 )}
 
-                {/* Pagination Controls */}
+                {}
                 {totalCallsCount > 0 && (
                   <div className="px-6 py-4 border-t border-neutral-200 bg-white rounded-b-lg">
                     <div className="flex items-center justify-between">
-                      {/* Left side: First and Previous buttons */}
+                      {}
                       <div className="flex items-center gap-2">
                         <button
                           onClick={goToFirstPage}
@@ -1098,12 +1081,12 @@ export default function MissedCalls() {
                         </button>
                       </div>
 
-                      {/* Center: Page indicator */}
+                      {}
                       <span className="px-4 py-1 text-sm text-neutral-900">
                         Page {currentPage} of {totalPages}
                       </span>
 
-                      {/* Right side: Next and Last buttons */}
+                      {}
                       <div className="flex items-center gap-2">
                         <button
                           onClick={goToNextPage}

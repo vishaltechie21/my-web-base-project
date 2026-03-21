@@ -271,8 +271,6 @@ export default function TaskDetailsModal({
     }
   }, [task, profile?.role, formData.task_status, formData.task_priority, formData.description, formData.due_date, formData.due_time, onTaskUpdated, profile?.id])
 
-
-
   useUnsavedChangesPrompt({
     active: shouldGuardNavigation,
     message: guardMessage,
@@ -526,7 +524,7 @@ export default function TaskDetailsModal({
   if (asPage) {
     return (
       <div className="bg-background-secondary rounded-lg shadow-lg border w-full mx-auto">
-        {/* Header - Only show when showBackButton is true (no page header above) */}
+        {}
         {showBackButton && (
           <div className="flex items-center justify-between p-6 border-b border-neutral-200 flex-shrink-0">
             <div className="flex items-center gap-3 flex-1 min-w-0">
@@ -536,7 +534,7 @@ export default function TaskDetailsModal({
               >
                 <i className="fas fa-arrow-left text-xl"></i>
               </button>
-              {/* Task Type Icon */}
+              {}
               <div className={`w-10 h-10 rounded-full flex items-center justify-center ${getTaskTypeColor(task.task_metadata.task_type)}`}>
                 <i className={`${getTaskTypeIcon(task.task_metadata.task_type)} text-lg`} />
               </div>
@@ -565,7 +563,7 @@ export default function TaskDetailsModal({
           </div>
         )}
 
-        {/* Edit button in top right when header is hidden */}
+        {}
         {!showBackButton && (
           <div className="flex items-center justify-end p-6 border-b border-neutral-200">
             {!isEditing && canEditTask && (
@@ -580,9 +578,9 @@ export default function TaskDetailsModal({
           </div>
         )}
 
-        {/* Content */}
+        {}
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {/* Status, Priority, and Due Date Section */}
+          {}
           <div className={`grid gap-6 ${(task.task_metadata.due_date || (isEditing && canEditTask)) ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-1 md:grid-cols-2'}`}>
             <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
               <label className="block text-sm font-semibold text-neutral-700 mb-3">
@@ -630,7 +628,7 @@ export default function TaskDetailsModal({
               )}
             </div>
 
-            {/* Due Date Section */}
+            {}
             {(task.task_metadata.due_date || (isEditing && canEditTask)) && (
               <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
                 <label className="block text-sm font-semibold text-neutral-700 mb-3">
@@ -689,7 +687,7 @@ export default function TaskDetailsModal({
             )}
           </div>
 
-          {/* Meeting Details (for meeting tasks) */}
+          {}
           {task.task_metadata.task_type === 'meeting' && (
             <div className="bg-success-light border border-success rounded-lg p-5">
               <h4 className="font-semibold text-success-dark mb-4 flex items-center gap-2">
@@ -719,7 +717,7 @@ export default function TaskDetailsModal({
 
           {renderLeadAssignmentSection()}
 
-          {/* Description Section */}
+          {}
           <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
             <label className="block text-sm font-semibold text-neutral-700 mb-3">
               Description
@@ -755,7 +753,7 @@ export default function TaskDetailsModal({
           {renderTaskInformationSection()}
         </div>
 
-        {/* Footer */}
+        {}
         <div className="p-6 border-t border-neutral-200 flex-shrink-0">
           {isEditing ? (
             <div className="flex justify-end gap-2">
@@ -814,19 +812,19 @@ export default function TaskDetailsModal({
   // Render as modal (original behavior)
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
-      {/* Background blur overlay */}
+      {}
       <div
         className="fixed inset-0 bg-black/30 backdrop-blur-md transition-all duration-300"
         onClick={isEditing ? undefined : onClose}
       />
 
-      {/* Modal container */}
+      {}
       <div className="flex min-h-full items-center justify-center p-4">
         <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] flex flex-col transform transition-all">
-          {/* Header */}
+          {}
           <div className="flex items-center justify-between p-6 border-b border-gray-200 flex-shrink-0">
             <div className="flex items-center gap-3 flex-1 min-w-0">
-              {/* Task Type Icon */}
+              {}
               <div className={`w-10 h-10 rounded-full flex items-center justify-center ${getTaskTypeColor(task.task_metadata.task_type)}`}>
                 <i className={`${getTaskTypeIcon(task.task_metadata.task_type)} text-lg`} />
               </div>
@@ -854,9 +852,9 @@ export default function TaskDetailsModal({
             </div>
           </div>
 
-          {/* Content */}
+          {}
           <div className="flex-1 overflow-y-auto p-6 space-y-6">
-            {/* Status, Priority, and Due Date Section */}
+            {}
             <div className={`grid gap-6 ${(task.task_metadata.due_date || (isEditing && canEditTask)) ? 'grid-cols-1 md:grid-cols-3' : 'grid-cols-1 md:grid-cols-2'}`}>
               <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
                 <label className="block text-sm font-semibold text-neutral-700 mb-3">
@@ -904,7 +902,7 @@ export default function TaskDetailsModal({
                 )}
               </div>
 
-              {/* Due Date Section */}
+              {}
               {(task.task_metadata.due_date || (isEditing && canEditTask)) && (
                 <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
                   <label className="block text-sm font-semibold text-neutral-700 mb-3">
@@ -963,7 +961,7 @@ export default function TaskDetailsModal({
               )}
             </div>
 
-            {/* Meeting Details (for meeting tasks) */}
+            {}
             {task.task_metadata.task_type === 'meeting' && (
               <div className="bg-success-light border border-success rounded-lg p-5">
                 <h4 className="font-semibold text-success-dark mb-4 flex items-center gap-2">
@@ -993,7 +991,7 @@ export default function TaskDetailsModal({
 
             {renderLeadAssignmentSection()}
 
-            {/* Description Section */}
+            {}
             <div className="bg-neutral-50 rounded-lg p-4 border border-neutral-200">
               <label className="block text-sm font-semibold text-neutral-700 mb-3">
                 Description
@@ -1029,7 +1027,7 @@ export default function TaskDetailsModal({
             {renderTaskInformationSection()}
           </div>
 
-          {/* Footer */}
+          {}
           <div className="p-6 border-t border-neutral-200 flex-shrink-0">
             {isEditing ? (
               <div className="flex justify-end gap-2">

@@ -590,7 +590,6 @@ export class QuotationExpiryService {
         alreadyReleasedUnits
       );
 
-
       return { processed: true, releasedUnits };
     } catch (error) {
       console.error('Error processing expired quotation:', error);
@@ -734,7 +733,6 @@ export class QuotationExpiryService {
     if (this.isRunning) {
       return;
     }
-
 
     // Schedule job to run every hour at minute 0 (e.g., 1:00, 2:00, 3:00)
     this.cronJob = schedule('0 * * * *', async () => {

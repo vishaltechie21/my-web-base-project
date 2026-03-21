@@ -123,7 +123,7 @@ export default function UsersList() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {/* Header Section */}
+      {}
       <div className="mb-8">
         <div className="flex items-center mb-4">
           <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -138,7 +138,7 @@ export default function UsersList() {
         </div>
       </div>
 
-      {/* Table Section */}
+      {}
       <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
         <div className="mb-6">
           <h2 className="text-lg font-semibold text-neutral-900 flex items-center">

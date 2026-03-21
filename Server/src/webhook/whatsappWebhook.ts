@@ -22,7 +22,6 @@ export class WhatsAppWebhook {
         const token = req.query['hub.verify_token'];
         const challenge = req.query['hub.challenge'];
 
-
         if (mode === 'subscribe' && token === VERIFY_TOKEN) {
             res.status(200).send(challenge);
         } else {
@@ -36,7 +35,6 @@ export class WhatsAppWebhook {
     static async handleWebhook(req: Request, res: Response): Promise<void> {
         try {
             const body = req.body;
-
 
             if (body.object === 'whatsapp_business_account') {
                 for (const entry of body.entry) {
@@ -91,11 +89,9 @@ export class WhatsAppWebhook {
         const from = msg.from; // Sender phone number
         const text = msg.text?.body;
 
-
         // Normalize phone number for searching (Meta numbers in webhooks usually don't have +)
         // We'll search with the last 10 digits to ensure matching across formats (with/without country code)
         const normalizedPhone = from.length > 10 ? from.slice(-10) : from;
-
 
         // Try to find the lead in the system
         const { data: leads, error: findError } = await supabase
@@ -153,7 +149,6 @@ export class WhatsAppWebhook {
                         messages: updatedMessages // Store history in metadata
                     }
                 }, { onConflict: 'phone_number' });
-
 
         } catch (dbError) {
             console.error('⚠️ Failed to update whatsapp_data:', dbError);

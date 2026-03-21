@@ -11,5 +11,3 @@ router.get('/test-connection', emailController.testConnection.bind(emailControll
 
 export default router;
 
-
-

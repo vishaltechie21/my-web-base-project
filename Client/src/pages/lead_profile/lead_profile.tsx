@@ -788,7 +788,6 @@ export default function LeadProfile() {
                 timestamp: string;
             }>
 
-
             const currentLead = leadRef.current
 
             // Only process if it's for the current lead
@@ -1032,7 +1031,6 @@ export default function LeadProfile() {
         setFormType(null)
         setHasUserInteracted(false)
     }
-
 
     // Track if there are unsaved changes (memoized)
     const unsavedChanges = hasUnsavedChanges()
@@ -2915,7 +2913,7 @@ export default function LeadProfile() {
                 onDelete={handleDeleteLead}
             />
 
-            {/* Lead Owner Information - Collapsible Design */}
+            {}
             <LeadOwnerCard
                 assignedUser={assignedUser}
                 isExpanded={isLeadOwnerExpanded}
@@ -2940,7 +2938,7 @@ export default function LeadProfile() {
                 onStageChange={handleStageChange}
             />
 
-            {/* Tab Navigation */}
+            {}
             <div className="mb-4">
                 <div className="border-b border-neutral-200">
                     <nav className="-mb-px flex space-x-8">
@@ -2976,7 +2974,7 @@ export default function LeadProfile() {
                 </div>
             </div>
 
-            {/* Action Toolbar - Only show if there are buttons to display */}
+            {}
             {!isEditing && (
                 <LeadProfileToolbar
                     lead={lead}
@@ -2991,7 +2989,7 @@ export default function LeadProfile() {
                 />
             )}
 
-            {/* Tab Content */}
+            {}
             {activeTab === 'overview' ? (
                 <LeadProfileOverview
                     lead={lead}
@@ -3019,8 +3017,7 @@ export default function LeadProfile() {
                     setShowStatusChangeModal={setShowStatusChangeModal}
                 />
             ) : (
-                /* Timeline Tab */
-                <TimelineView leadId={lead.id} />
+                                <TimelineView leadId={lead.id} />
             )}
 
             <LeadProfileModals

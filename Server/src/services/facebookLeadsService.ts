@@ -224,7 +224,6 @@ export class FacebookLeadsService {
     });
   }
 
-
   // Get form details from in-memory forms and config
   private async getFormDetails(formId: string): Promise<{ platform: string; form_name: string } | null> {
     try {
@@ -298,7 +297,6 @@ export class FacebookLeadsService {
         organization_id: this.organizationId
       };
 
-
       // Check for duplicates with 'reject' policy (prevent duplicates)
       const duplicateCheck = await DuplicateLeadService.shouldCreateLead(
         duplicateCheckData,
@@ -311,7 +309,6 @@ export class FacebookLeadsService {
         // This prevents the system from treating it as an error
         return true;
       }
-
 
       // Generate a unique lead ID
       const leadId = `meta_${Date.now()}_${Math.random().toString(36).substring(2, 11)}`;
@@ -453,7 +450,6 @@ export class FacebookLeadsService {
         since
       };
 
-
       // Validate token before API call
       const token = this.getPageAccessToken();
 
@@ -466,7 +462,6 @@ export class FacebookLeadsService {
 
       // Fetch leads from Meta API with error handling
       const response = await axios.get(url, { params });
-
 
       let savedCount = 0;
       let totalLeads = 0;
@@ -492,7 +487,6 @@ export class FacebookLeadsService {
           };
         }
 
-
         // Process each lead
         for (const lead of recentLeads) {
 
@@ -511,7 +505,6 @@ export class FacebookLeadsService {
           }
         }
       }
-
 
       // Emit form fetching completed event
       this.emitUpdate('form-fetching-completed', {
@@ -590,7 +583,6 @@ export class FacebookLeadsService {
         const formId = this.formIds[i];
         if (!formId) continue;
 
-
         // Emit form processing started event
         this.emitUpdate('form-processing-started', {
           formId: formId,
@@ -624,7 +616,6 @@ export class FacebookLeadsService {
         } else {
         }
       });
-
 
       // Emit final summary event
       this.emitUpdate('fetching-all-leads-completed', {

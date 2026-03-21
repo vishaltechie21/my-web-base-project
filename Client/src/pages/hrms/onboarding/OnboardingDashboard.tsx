@@ -196,7 +196,7 @@ export default function OnboardingDashboard() {
 
   return (
     <div className="flex h-screen overflow-hidden">
-      {/* Filter Sidebar */}
+      {}
       {showFilters && (
         <div
           className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
@@ -217,10 +217,10 @@ export default function OnboardingDashboard() {
         </div>
       )}
 
-      {/* Main Content */}
+      {}
       <div className="flex-1 overflow-hidden">
         <div className="mx-auto w-full max-w-7xl p-6">
-          {/* Header */}
+          {}
           <div className="mb-8 flex items-center justify-between">
             <div className="flex items-center gap-4">
               <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -236,7 +236,7 @@ export default function OnboardingDashboard() {
               </div>
             </div>
             <div className="flex items-center gap-3">
-              {/* Filter Toggle Button */}
+              {}
               <button
                 data-filter-toggle="true"
                 onClick={(e) => {
@@ -274,7 +274,7 @@ export default function OnboardingDashboard() {
             </div>
           </div>
 
-          {/* Active Filters Indicator */}
+          {}
           {activeFilterCount > 0 && (
             <ActiveFiltersIndicator
               filterCount={activeFilterCount}
@@ -284,7 +284,7 @@ export default function OnboardingDashboard() {
             />
           )}
 
-          {/* Stats Cards */}
+          {}
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-5 mb-8">
             <button
               type="button"
@@ -382,9 +382,9 @@ export default function OnboardingDashboard() {
             </button>
           </div>
 
-          {/* Onboarding List */}
+          {}
           <div className="bg-background-secondary rounded-lg shadow-lg border flex flex-col">
-            {/* Table Header with Counts and Limit Selector */}
+            {}
             <div className="px-6 py-4 border-b border-neutral-200">
               <div className="flex justify-between items-center">
                 <div>
@@ -421,7 +421,7 @@ export default function OnboardingDashboard() {
               </div>
             </div>
 
-            {/* Table Container */}
+            {}
             <div className="flex-1 overflow-x-auto min-h-0">
               {paginatedOnboardings.length === 0 ? (
                 <div className="text-center py-12">
@@ -529,7 +529,7 @@ export default function OnboardingDashboard() {
               )}
             </div>
 
-            {/* Pagination Controls */}
+            {}
             {totalItems > 0 && (
               <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary flex-shrink-0">
                 <div className="flex items-center justify-between">

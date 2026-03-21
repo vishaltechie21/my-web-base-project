@@ -4,7 +4,7 @@ export default function PrivacyPolicy() {
   return (
     <div className="min-h-screen bg-neutral-50">
       <div className="mx-auto w-full max-w-7xl px-4 py-10">
-        {/* Back link */}
+        {}
         <div className="mb-4">
           <Link to="/login" className="inline-flex items-center text-primary hover:text-primary-dark transition-colors">
             <i className="fas fa-arrow-left mr-2"></i>
@@ -12,7 +12,7 @@ export default function PrivacyPolicy() {
           </Link>
         </div>
 
-        {/* Page header - match Dashboard */}
+        {}
         <div className="mb-8">
           <div className="flex items-center mb-4">
             <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -25,7 +25,7 @@ export default function PrivacyPolicy() {
           </div>
         </div>
 
-        {/* Content sections - Dashboard card style */}
+        {}
         <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
           <div className="mb-6">
             <h2 className="text-lg font-semibold text-neutral-900 flex items-center">

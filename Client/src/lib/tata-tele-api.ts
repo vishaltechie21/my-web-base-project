@@ -107,7 +107,6 @@ class TataTeleAPI {
         body: JSON.stringify(request),
       });
 
-
       const data = await response.json();
       return data;
     } catch (error) {

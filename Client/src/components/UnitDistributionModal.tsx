@@ -138,13 +138,13 @@ export default function UnitDistributionModal({
     return (
         <div className="fixed inset-0 z-[60] overflow-y-auto">
             <div className="flex min-h-screen items-center justify-center p-4">
-                {/* Backdrop */}
+                {}
                 <div
                     className="fixed inset-0 bg-black/50 transition-opacity"
                     onClick={onClose}
                 />
 
-                {/* Modal */}
+                {}
                 <div className="relative w-full max-w-2xl transform rounded-lg bg-white p-6 shadow-xl transition-all">
                     <div className="mb-6 flex items-center justify-between">
                         <h3 className="text-xl font-semibold text-gray-900">Distribute Units</h3>
@@ -157,7 +157,7 @@ export default function UnitDistributionModal({
                     </div>
 
                     <div className="space-y-6">
-                        {/* Stats Cards */}
+                        {}
                         <div className="grid grid-cols-3 gap-4">
                             <div className="rounded-lg bg-gray-50 p-4 text-center">
                                 <div className="text-sm font-medium text-gray-500">Project Total</div>
@@ -181,7 +181,7 @@ export default function UnitDistributionModal({
                             Adjust block sizes to match the project total.
                         </div>
 
-                        {/* List */}
+                        {}
                         <div className="max-h-60 overflow-y-auto rounded-md border border-gray-200">
                             <table className="min-w-full divide-y divide-gray-200">
                                 <thead className="bg-gray-50">
@@ -239,7 +239,7 @@ export default function UnitDistributionModal({
                             </table>
                         </div>
 
-                        {/* Add Block */}
+                        {}
                         {!showAddBlock ? (
                             <div className="flex justify-between">
                                 <button

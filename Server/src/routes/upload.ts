@@ -20,7 +20,6 @@ router.post('/', (req, res) => {
                 return res.status(400).json({ error: 'No file uploaded' });
             }
 
-
             return res.json({
                 message: 'File uploaded successfully',
                 url: req.file.path || (req.file as Express.Multer.File & { secure_url?: string }).secure_url,

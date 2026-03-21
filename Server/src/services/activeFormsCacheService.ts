@@ -1,9 +1,3 @@
-/**
- * Active Forms Cache Service
- * Stores and manages active leadgen form IDs found by campaign monitoring
- * Used by lead fetching to get leads from all active forms only
- */
-
 interface ActiveForm {
   formId: string;
   formName: string;

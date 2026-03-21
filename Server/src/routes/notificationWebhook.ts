@@ -32,7 +32,6 @@ router.post('/process', async (req, res) => {
       return;
     }
 
-
     // Check if push notification should be sent
     const shouldSendPush = notification.channels && 
                           notification.channels.includes('push') && 
@@ -68,7 +67,6 @@ router.post('/process', async (req, res) => {
             data: notification.metadata || {}
           });
 
-
           pushResult = { 
             success: result.successCount > 0, 
             message: `Push sent: ${result.successCount}/${result.successCount + result.failureCount}`
@@ -90,7 +88,6 @@ router.post('/process', async (req, res) => {
           .select('email, name')
           .eq('id', notification.user_id)
           .single();
-
 
         if (userError || !userData?.email) {
           emailResult = { success: false, message: 'No email found for user' };

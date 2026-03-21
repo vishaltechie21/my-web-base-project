@@ -47,7 +47,6 @@ export function Timeline({ leadId }: TimelineProps) {
     }
   };
 
-
   if (loading) {
     return (
       <div className="flex items-center justify-center p-8">
@@ -210,7 +209,7 @@ export function Timeline({ leadId }: TimelineProps) {
                 </div>
               )}
 
-              {/* Notes section */}
+              {}
               <div className="border-t pt-3 mt-3">
                 <h5 className="font-medium text-gray-900 mb-2">Notes</h5>
                 {event.notes.length === 0 ? (

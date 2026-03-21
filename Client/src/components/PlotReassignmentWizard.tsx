@@ -253,7 +253,6 @@ export default function PlotReassignmentWizard({
     }
   }
 
-
   const handleConfirm = async () => {
     setIsSubmitting(true)
     try {
@@ -321,7 +320,7 @@ export default function PlotReassignmentWizard({
 
   const modalContent = (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      {/* Backdrop */}
+      {}
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -332,9 +331,9 @@ export default function PlotReassignmentWizard({
         aria-hidden="true"
       />
 
-      {/* Dialog */}
+      {}
       <div className="relative bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] flex flex-col transform transition-all">
-        {/* Header */}
+        {}
         <div className="px-6 py-4 border-b border-neutral-200 flex-shrink-0">
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -360,14 +359,14 @@ export default function PlotReassignmentWizard({
           </div>
         </div>
 
-        {/* Step Indicator */}
+        {}
         <div className="px-6 py-4 border-b border-neutral-200 flex-shrink-0">
           {stepIndicator}
         </div>
 
-        {/* Content */}
+        {}
         <div className="px-6 py-4 flex-1 overflow-y-auto">
-          {/* Step 1: Select Plots */}
+          {}
           {currentStep === 1 && (
             <div>
               <div className="mb-4 flex items-center justify-between">
@@ -470,7 +469,7 @@ export default function PlotReassignmentWizard({
             </div>
           )}
 
-          {/* Step 2: Assign Blocks */}
+          {}
           {currentStep === 2 && (
             <div>
               <h4 className="text-base font-semibold text-neutral-900 mb-4">
@@ -493,7 +492,7 @@ export default function PlotReassignmentWizard({
                 </div>
               )}
 
-              {/* Bulk Assignment */}
+              {}
               <div className="mb-6 p-4 bg-neutral-50 border border-neutral-200 rounded-lg">
                 <h5 className="text-sm font-semibold text-neutral-900 mb-3">
                   <i className="fas fa-layer-group mr-2 text-primary"></i>
@@ -527,7 +526,7 @@ export default function PlotReassignmentWizard({
                 </p>
               </div>
 
-              {/* Individual Assignment */}
+              {}
               <div>
                 <h5 className="text-sm font-semibold text-neutral-900 mb-3">
                   <i className="fas fa-edit mr-2 text-primary"></i>
@@ -588,7 +587,7 @@ export default function PlotReassignmentWizard({
             </div>
           )}
 
-          {/* Step 3: Preview */}
+          {}
           {currentStep === 3 && (
             <div>
               <h4 className="text-base font-semibold text-neutral-900 mb-4">
@@ -642,7 +641,7 @@ export default function PlotReassignmentWizard({
             </div>
           )}
 
-          {/* Step 4: Confirm */}
+          {}
           {currentStep === 4 && (
             <div>
               <h4 className="text-base font-semibold text-neutral-900 mb-4">
@@ -692,7 +691,7 @@ export default function PlotReassignmentWizard({
           )}
         </div>
 
-        {/* Footer */}
+        {}
         <div className="px-6 py-4 border-t border-neutral-200 bg-neutral-50 rounded-b-lg flex items-center justify-between flex-shrink-0">
           <button
             onClick={handleCancel}

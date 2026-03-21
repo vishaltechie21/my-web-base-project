@@ -269,8 +269,6 @@ export default function CreateTaskModal({
       // Navigate to task type page and replace current history entry
       navigate(targetPath, { replace: true, ...options })
 
-
-
       // so window.history.back() stays at task type page.
       if (to === -1) {
         // Use setTimeout to ensure navigation completes first
@@ -944,7 +942,7 @@ export default function CreateTaskModal({
     return (
       <div className="bg-neutral-50">
         <div className="mx-auto w-full max-w-7xl">
-          {/* Header */}
+          {}
           <div className="mb-8">
             <div className="flex items-center justify-between mb-4">
               <div className="flex items-center">
@@ -970,7 +968,7 @@ export default function CreateTaskModal({
             </div>
           </div>
 
-          {/* Content */}
+          {}
           <div>
             {step === 'type' ? (
               // Step 1: Task Type Selection
@@ -1017,7 +1015,7 @@ export default function CreateTaskModal({
 
                 <div className="px-8 py-6">
                   <div className="space-y-6">
-                    {/* Task Subject */}
+                    {}
                     <div>
                       <label className="block text-sm font-medium text-neutral-700 mb-2">
                         Task Subject <span className="text-error">*</span>
@@ -1040,9 +1038,9 @@ export default function CreateTaskModal({
                       )}
                     </div>
 
-                    {/* Task Type and Priority Row */}
+                    {}
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      {/* Task Type (readonly) */}
+                      {}
                       <div>
                         <label className="block text-sm font-medium text-neutral-700 mb-2">
                           Task Type
@@ -1055,7 +1053,7 @@ export default function CreateTaskModal({
                         </div>
                       </div>
 
-                      {/* Task Priority */}
+                      {}
                       <div>
                         <label className="block text-sm font-medium text-neutral-700 mb-2">
                           Task Priority <span className="text-error">*</span>
@@ -1081,7 +1079,7 @@ export default function CreateTaskModal({
                       </div>
                     </div>
 
-                    {/* Meeting Date and Time (only for meeting tasks) */}
+                    {}
                     {selectedTaskType === 'meeting' && (
                       <>
                         <div className="my-6 border-t border-neutral-200"></div>
@@ -1169,7 +1167,7 @@ export default function CreateTaskModal({
                       </>
                     )}
 
-                    {/* Due Date and Time - Hidden for meeting tasks (auto-synced from meeting date/time) */}
+                    {}
                     {selectedTaskType !== 'meeting' && (
                       <>
                         <div className="my-6 border-t border-neutral-200"></div>
@@ -1259,7 +1257,7 @@ export default function CreateTaskModal({
                       </>
                     )}
 
-                    {/* Description */}
+                    {}
                     <div className="my-6 border-t border-neutral-200"></div>
                     <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
                       <i className="fas fa-align-left text-primary mr-2"></i>
@@ -1283,7 +1281,7 @@ export default function CreateTaskModal({
                       )}
                     </div>
 
-                    {/* Actions */}
+                    {}
                     <div className="flex gap-3 pt-6 border-t border-neutral-200">
                       <button
                         type="button"
@@ -1336,16 +1334,16 @@ export default function CreateTaskModal({
   // Render as modal (original behavior)
   return (
     <div className="fixed inset-0 z-50 overflow-y-auto">
-      {/* Background blur overlay */}
+      {}
       <div
         className="fixed inset-0 bg-black/30 backdrop-blur-md transition-all duration-300"
         onClick={handleBackOrCancel}
       />
 
-      {/* Modal container */}
+      {}
       <div className="flex min-h-full items-center justify-center p-4">
         <div className="relative bg-background-secondary rounded-xl shadow-2xl w-full max-w-md transform transition-all">
-          {/* Header */}
+          {}
           <div className="flex items-center justify-between p-6 border-b border-neutral-200">
             <div className="flex items-center gap-3">
               {step === 'form' && (
@@ -1373,7 +1371,7 @@ export default function CreateTaskModal({
             </button>
           </div>
 
-          {/* Content */}
+          {}
           <div className="p-6">
             {step === 'type' ? (
               // Step 1: Task Type Selection
@@ -1402,7 +1400,7 @@ export default function CreateTaskModal({
             ) : (
               // Step 2: Task Form
               <form onSubmit={handleSubmit} className="space-y-4">
-                {/* Task Subject */}
+                {}
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-2">
                     Task Subject <span className="text-error">*</span>
@@ -1424,7 +1422,7 @@ export default function CreateTaskModal({
                   )}
                 </div>
 
-                {/* Task Type (readonly) */}
+                {}
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-2">
                     Task Type
@@ -1437,7 +1435,7 @@ export default function CreateTaskModal({
                   </div>
                 </div>
 
-                {/* Task Priority */}
+                {}
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-2">
                     Task Priority <span className="text-error">*</span>
@@ -1462,7 +1460,7 @@ export default function CreateTaskModal({
                   )}
                 </div>
 
-                {/* Meeting Date and Time (only for meeting tasks) */}
+                {}
                 {selectedTaskType === 'meeting' && (
                   <>
                     <div>
@@ -1544,7 +1542,7 @@ export default function CreateTaskModal({
                   </>
                 )}
 
-                {/* Due Date and Time - Hidden for meeting tasks (auto-synced from meeting date/time) */}
+                {}
                 {selectedTaskType !== 'meeting' && (
                   <>
                     <div>
@@ -1627,7 +1625,7 @@ export default function CreateTaskModal({
                   </>
                 )}
 
-                {/* Description */}
+                {}
                 <div>
                   <label className="block text-sm font-medium text-neutral-700 mb-2">
                     Description
@@ -1648,7 +1646,7 @@ export default function CreateTaskModal({
                   )}
                 </div>
 
-                {/* Actions */}
+                {}
                 <div className="flex gap-3 pt-4">
                   <button
                     type="button"

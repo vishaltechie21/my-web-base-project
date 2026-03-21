@@ -157,23 +157,23 @@ export default function EmployeeTimelineEvent({
 
   return (
     <div className={`relative ${className}`}>
-      {/* Timeline Line */}
+      {}
       <div className="absolute left-6 top-12 w-0.5 h-full bg-gray-200"></div>
 
-      {/* Event Content */}
+      {}
       <div className="flex items-start space-x-4 pb-6">
-        {/* Timeline Icon */}
+        {}
         <div className={`flex-shrink-0 w-12 h-12 rounded-full ${getEventBgColor(event.type)} flex items-center justify-center relative z-10`}>
           <i className={`fas ${getEventIcon(event.type)} ${getEventColor(event.type)} text-lg`}></i>
         </div>
 
-        {/* Event Details */}
+        {}
         <div className="flex-1 min-w-0 bg-white rounded-lg border p-4 shadow-sm transition-all duration-300 border-gray-200">
-          {/* Header */}
+          {}
           <div className="flex items-center justify-between mb-2">
             <h4 className="text-sm font-semibold text-gray-900">{event.title}</h4>
             <div className="flex items-center space-x-3">
-              {/* Creation Time Display */}
+              {}
               <div className="flex items-center space-x-1 bg-gray-50 px-2 py-1 rounded-md">
                 <i className="fas fa-clock text-gray-400 text-xs"></i>
                 <span className="text-xs text-gray-500">Created:</span>
@@ -192,7 +192,7 @@ export default function EmployeeTimelineEvent({
             </div>
           </div>
 
-          {/* Description */}
+          {}
           {event.description && (
             <div className="mb-3">
               <p className="text-sm text-gray-700 leading-relaxed inline break-words ">{event.description}</p>

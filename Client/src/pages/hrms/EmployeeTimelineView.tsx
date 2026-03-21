@@ -172,7 +172,7 @@ export default function EmployeeTimelineView({
 
   return (
     <div className="bg-white rounded-lg shadow-sm border border-gray-200">
-      {/* Timeline Header */}
+      {}
       <div className="p-6 border-b border-gray-200">
         <div className="flex items-center justify-between mb-4">
           <div>
@@ -190,7 +190,7 @@ export default function EmployeeTimelineView({
         </div>
       </div>
 
-      {/* Timeline Content */}
+      {}
       <div className="p-6 overflow-hidden">
         {events.length === 0 ? (
           <div className="text-center py-12">

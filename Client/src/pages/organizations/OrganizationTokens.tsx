@@ -105,8 +105,6 @@ export default function OrganizationTokens() {
     }
   };
 
-
-
   const copyIntegrationDetails = (organization: OrganizationToken) => {
     const integrationUrl = `https://your-crm-backend.com/api/webhooks/leads/${organization.organization_token}`;
 
@@ -140,11 +138,9 @@ Example Integration:
     Swal.fire('Copied!', 'Integration details copied to clipboard', 'success');
   };
 
-
-
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {/* Header */}
+      {}
       <div className="mb-8">
         <div className="flex items-center mb-4">
           <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -159,7 +155,7 @@ Example Integration:
         </div>
       </div>
 
-      {/* Organizations List */}
+      {}
       <div className="bg-white rounded-lg shadow-lg border overflow-hidden">
         {loading ? (
           <div className="p-12 text-center">
@@ -243,16 +239,7 @@ Example Integration:
                               Copy
                             </button>
 
-                            {/* <button
-                              onClick={() => regenerateToken(org.id, org.name)}
-                            <button
-                              onClick={() => generateToken(org.id, org.name)}
-                              className="bg-warning text-white px-3 py-1 rounded text-xs hover:bg-warning-dark transition-colors cursor-pointer"
-                              title="Regenerate Token"
-                            >
-                              <i className="fas fa-sync mr-1"></i>
-                              Regenerate
-                            </button> */}
+                            {}
                           </>
                         ) : (
                           <button
@@ -279,7 +266,7 @@ Example Integration:
         )}
       </div>
 
-      {/* Instructions */}
+      {}
       <div className="mt-8 bg-primary-100 border border-primary-100 rounded-lg p-6">
         <h3 className="text-lg font-semibold text-primary-dark mb-3">
           <i className="fas fa-info-circle mr-2"></i>

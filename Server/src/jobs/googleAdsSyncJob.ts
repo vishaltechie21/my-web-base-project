@@ -2,8 +2,6 @@ import cron from 'node-cron';
 import { supabase } from '../config/database.js';
 import { GoogleAdsAPI } from '../services/googleAdsService.js';
 
-/* eslint-disable @typescript-eslint/no-explicit-any */
-
 interface AdAccount {
   id: string;
   account_id: string;
@@ -257,7 +255,6 @@ export function initializeGoogleAdsSyncJob() {
       if (!accounts || accounts.length === 0) {
         return;
       }
-
 
       for (const account of accounts) {
 

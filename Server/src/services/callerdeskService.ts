@@ -103,7 +103,6 @@ export class CallerDeskService {
         return null;
       }
 
-
       // Map unified table fields to CallerDeskConfig interface
       return {
         api_key: data.smartflo_api_key, // Map smartflo_api_key to api_key
@@ -195,7 +194,6 @@ export class CallerDeskService {
       // Test the API credentials using update-working-status-v2 endpoint
       const callerDeskUrl = `${this.getBaseUrl()}/update-working-status-v2?authcode=${encodeURIComponent(params.apiKey)}&member_name=testuser&member_num=9999999999&direction=IVR&working_status=${encodeURIComponent('Login')}`;
 
-
       const response = await fetch(callerDeskUrl, {
         method: 'GET'
       });
@@ -212,7 +210,6 @@ export class CallerDeskService {
           message: 'Invalid response from CallerDesk API'
         };
       }
-
 
       // Validate response
       if (response.ok && responseData.type === 'success') {
@@ -235,7 +232,6 @@ export class CallerDeskService {
       };
     }
   }
-
 
   /**
    * Get available agents for call routing
@@ -299,7 +295,6 @@ export class CallerDeskService {
         console.error('❌ Error fetching available agents:', error);
         return [];
       }
-
 
       return data?.map(agent => ({
         agent_id: agent.id,
@@ -432,7 +427,6 @@ export class CallerDeskService {
         };
       }
 
-
       // Get agent details from users table
       let agentExtension: string | null = null;
       let agentDataQuery = await supabase
@@ -470,7 +464,6 @@ export class CallerDeskService {
         callerdesk_extension?: string | null;
       };
       agentExtension = agentData.callerdesk_extension ?? null;
-
 
       // Check if agent has a current call that might be stale
       if (agentData.current_call_id) {
@@ -623,9 +616,7 @@ export class CallerDeskService {
         call_from_did: callFromDid
       };
 
-
       const workingStatus = 'Login';
-
 
       // Priority 1: v4 with member_id (Newer, more reliable)
       let memberId = request.memberId;
@@ -642,7 +633,6 @@ export class CallerDeskService {
       // Step 1: Set agent login status using the exact identifier we will dial with
       const statusMemberNum = fromValue;
       const statusUrl = `${this.getBaseUrl()}/update-working-status-v2?authcode=${encodeURIComponent(config.api_key)}&member_name=${encodeURIComponent(memberName)}&member_num=${encodeURIComponent(statusMemberNum)}&direction=IVR&working_status=${encodeURIComponent(workingStatus)}`;
-
 
       const statusResponse = await fetch(statusUrl, {
         method: 'GET'
@@ -662,7 +652,6 @@ export class CallerDeskService {
           error: 'INVALID_RESPONSE'
         };
       }
-
 
       if (statusResponseData.type !== 'success') {
         const errorMessage = statusResponseData.message || 'Failed to update agent status';
@@ -871,7 +860,6 @@ export class CallerDeskService {
         }
       }
 
-
       return {
         success: true,
         callId: apiCallId,
@@ -971,7 +959,6 @@ export class CallerDeskService {
       } else {
       }
 
-
       // Validate required fields
       if (!callId) {
         console.error('❌ [CallerDeskService] Missing call_id (or CallSid) in webhook payload');
@@ -1005,7 +992,6 @@ export class CallerDeskService {
         callStatus = 'initiated';
       }
 
-
       // Find existing call log or create new one
       const { data: existingCall, error: findError } = await supabase
         .from('call_logs')
@@ -1028,7 +1014,6 @@ export class CallerDeskService {
         const windowStart = new Date(baseTime.getTime() - 5 * 60 * 1000).toISOString(); // 5 minutes ago
         const agentNumClean = clean(dialWhomNum || agentPhoneToMatch);
         const customerNumClean = clean(customerPhone);
-
 
         const { data: recentCalls } = await supabase
           .from('call_logs')
@@ -1127,7 +1112,6 @@ export class CallerDeskService {
             }
           }
 
-
           if (matchedAgent) {
             agentId = matchedAgent.id;
             isResolvedAgentAvailable = !!matchedAgent.is_available_for_calls;
@@ -1135,7 +1119,6 @@ export class CallerDeskService {
           }
         }
       }
-
 
       // Determine lead_id logic
       let leadId: string | null = null;
@@ -1148,7 +1131,6 @@ export class CallerDeskService {
       // If no lead_id yet, try to find one based on phone numbers
       if (!leadId) {
         // customerPhone is already determined at the top based on Call Type/Direction rules
-
 
         if (customerPhone) {
           const cleanCustomerPhone = customerPhone.replace(/\D/g, '').slice(-10);
@@ -1250,7 +1232,6 @@ export class CallerDeskService {
         // Rule-based assignment if no agent was matched
         await this.runInboundAssignmentRule(organizationId, leadId);
       }
-
 
       // --- REAL-TIME POPUP TRIGGER ---
       // Trigger popup immediately after resolving Lead and Agent, before DB writes to minimize delay

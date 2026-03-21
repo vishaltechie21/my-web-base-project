@@ -36,7 +36,6 @@ export class TwilioService {
                 }
             }
 
-
             const auth = Buffer.from(`${this.accountSid}:${this.authToken}`).toString('base64');
 
             const params = new URLSearchParams();

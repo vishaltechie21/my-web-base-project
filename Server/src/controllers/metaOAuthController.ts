@@ -85,7 +85,6 @@ export class MetaOAuthController {
                 return;
             }
 
-
             // Exchange code for User Access Token
             const tokenResponse = await axios.get(`${MetaOAuthController.FB_BASE_URL}/${MetaOAuthController.FB_API_VERSION}/oauth/access_token`, {
                 params: {
@@ -249,7 +248,6 @@ export class MetaOAuthController {
             });
         }
     }
-
 
     /**
      * Verify token permissions (optional helper)

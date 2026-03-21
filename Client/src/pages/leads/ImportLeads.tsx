@@ -679,7 +679,6 @@ export default function ImportLeads() {
       return { assignedCount: 0, assignedLeadIds: new Set<string>() }
     }
 
-
     try {
       // 1. Fetch Rule & Logic
       const { data: ruleData, error: ruleError } = await supabase
@@ -923,7 +922,6 @@ export default function ImportLeads() {
       })
 
       await Promise.allSettled(notificationPromises)
-
 
       return { assignedCount: assignedLeadIds.size, assignedLeadIds }
 
@@ -1357,7 +1355,6 @@ export default function ImportLeads() {
     navigate(getRoleBasedRoute('/leads/import/create-sample', profile?.role))
   }
 
-
   const parseSelectedFile = async () => {
     if (!selectedFile) return []
     const buffer = await selectedFile.arrayBuffer()
@@ -1705,7 +1702,7 @@ export default function ImportLeads() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {/* Header */}
+      {}
       <div className="mb-8">
         <div className="flex items-center justify-between">
           <div className="flex items-center">
@@ -1720,7 +1717,7 @@ export default function ImportLeads() {
         </div>
       </div>
 
-      {/* Main Content */}
+      {}
       <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-lg">
         <div className="flex items-center gap-3 mb-6">
           <div className="w-10 h-10 bg-success/10 rounded-lg flex items-center justify-center">
@@ -1729,7 +1726,7 @@ export default function ImportLeads() {
           <h2 className="text-2xl font-semibold text-neutral-800">From File</h2>
         </div>
 
-        {/* Drag and Drop Area */}
+        {}
         <div
           className="border-2 border-dashed border-neutral-300 rounded-lg p-6 text-center mb-4 hover:border-neutral-400 transition-colors cursor-pointer"
           onDrop={handleDrop}
@@ -1750,7 +1747,7 @@ export default function ImportLeads() {
           />
         </div>
 
-        {/* Selected File Display */}
+        {}
         {selectedFile && (
           <div className="mb-6 p-4 bg-success/10 border border-success/20 rounded-lg">
             <div className="flex items-center gap-3">
@@ -1765,7 +1762,7 @@ export default function ImportLeads() {
           </div>
         )}
 
-        {/* Error Message Display */}
+        {}
         {message && (
           <div className="mb-6 p-4 bg-error/10 border border-error/20 rounded-lg">
             <div className="flex items-center gap-3">
@@ -1787,7 +1784,7 @@ export default function ImportLeads() {
           />
         )}
 
-        {/* Create Custom Sample File Format */}
+        {}
         <div className="mb-6">
           <button
             onClick={handleCreateCustomSample}
@@ -1798,7 +1795,7 @@ export default function ImportLeads() {
           </button>
         </div>
 
-        {/* Custom Sample Files */}
+        {}
         {customFormats.length > 0 && (
           <div className="mb-6">
             <h3 className="text-lg font-medium text-neutral-800 mb-4">Your Custom Sample Files</h3>
@@ -1836,7 +1833,7 @@ export default function ImportLeads() {
           </div>
         )}
 
-        {/* Import Instructions */}
+        {}
         <div className="mb-6 p-4 bg-info/10 border border-info/20 rounded-lg">
           <div className="flex items-start gap-3">
             <i className="fas fa-info-circle text-info text-lg mt-0.5"></i>
@@ -1849,7 +1846,7 @@ export default function ImportLeads() {
           </div>
         </div>
 
-        {/* Action Buttons */}
+        {}
         <div className="flex justify-end gap-4 pt-6 border-t border-neutral-200">
           <button
             className="px-6 py-3 border border-neutral-300 text-neutral-700 rounded-lg hover:bg-neutral-50 transition-colors font-medium"

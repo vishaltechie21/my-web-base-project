@@ -55,7 +55,7 @@ export default function LeaveBalance() {
   return (
     <RoleGuard allowedRoles={['agent', 'manager', 'organization', 'administrator']}>
       <div className="mx-auto w-full max-w-7xl p-6">
-        {/* Header */}
+        {}
         <div className="mb-8 flex items-center justify-between">
           <div className="flex items-center">
             <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -75,7 +75,7 @@ export default function LeaveBalance() {
           </button>
         </div>
 
-        {/* Year Selector */}
+        {}
         <div className="mb-6 bg-background-secondary p-4 rounded-lg shadow-lg border">
           <div className="flex items-center gap-4">
             <label className="text-sm font-medium text-neutral-700">Year:</label>
@@ -93,7 +93,7 @@ export default function LeaveBalance() {
           </div>
         </div>
 
-        {/* Leave Balances */}
+        {}
         <div className="mb-8 bg-background-secondary p-6 rounded-lg shadow-lg border">
           <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
             <i className="fas fa-chart-bar mr-2 text-neutral-600"></i>
@@ -130,7 +130,7 @@ export default function LeaveBalance() {
                       </div>
                     </div>
 
-                    {/* Progress Bar */}
+                    {}
                     <div className="mb-3">
                       <div className="flex justify-between text-xs text-neutral-600 mb-1">
                         <span>Utilization</span>
@@ -149,7 +149,7 @@ export default function LeaveBalance() {
                       </div>
                     </div>
 
-                    {/* Balance Details */}
+                    {}
                     <div className="space-y-2 text-sm">
                       <div className="flex justify-between">
                         <span className="text-neutral-600">Allocated:</span>
@@ -180,7 +180,7 @@ export default function LeaveBalance() {
           )}
         </div>
 
-        {/* Recent Requests */}
+        {}
         <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
           <h2 className="text-lg font-semibold text-neutral-900 mb-4 flex items-center">
             <i className="fas fa-history mr-2 text-neutral-600"></i>

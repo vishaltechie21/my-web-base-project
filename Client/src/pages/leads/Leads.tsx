@@ -20,7 +20,6 @@ import { FieldSelectionModal } from '../../components/modals/FieldSelectionModal
 import { LEAD_EXPORT_FIELDS, ExportUtils } from '../../utils/exportUtils'
 import { CustomSelect } from '../../components/ui/CustomSelect'
 
-
 const LEADS_FILTER_STORAGE_KEY = 'leads-filter-state'
 const LEADS_ITEMS_PER_PAGE_STORAGE_KEY = 'leads-items-per-page'
 
@@ -96,7 +95,6 @@ export default function Leads() {
   const [showExportModal, setShowExportModal] = useState(false)
   const [exportFormat, setExportFormat] = useState<'csv' | 'excel' | 'json'>('csv')
   const zohoFilterPanelRef = useRef<ZohoStyleFilterPanelHandle | null>(null)
-
 
   const normalizeLeadSourceLabel = (value: string) => {
     return value === 'Housing.com' ? 'Housing' : value
@@ -838,7 +836,6 @@ export default function Leads() {
     setCurrentPage(1)
   }
 
-
   useEffect(() => {
     if (hasAppliedUrlFilters.current) {
       return
@@ -876,7 +873,6 @@ export default function Leads() {
           : statusFilter === 'Other'
             ? (row.is_deal === null || row.is_deal === false) && row.status !== 'Not Contacted' && row.status !== 'Contacted'
             : (row.status === statusFilter && (row.is_deal === null || row.is_deal === false)) // For other status filters, only match leads (not deals)
-
 
       const matchesOrganization = organizationFilter === 'all' || row.organization_id === organizationFilter
 
@@ -1265,7 +1261,6 @@ export default function Leads() {
     }
   }
 
-
   // Pagination calculations
   // Use real count from database when no filters are applied, otherwise use filtered count
   const hasActiveFilters = searchTerm || (statusFilter !== 'all' && statusFilter !== '') || organizationFilter !== 'all' || leadSourceFilter !== 'all' || (advancedFilters.conditions.length > 0) || (zohoFilters && zohoFilters.fieldFilters && zohoFilters.fieldFilters.some((f: FieldFilter) => {
@@ -1464,7 +1459,6 @@ export default function Leads() {
       return
     }
 
-
     try {
       // STEP 1: Check for duplicate assignment
       if (assigningLead.assigned_to === userId) {
@@ -1524,7 +1518,6 @@ export default function Leads() {
         }
       }
 
-
       // Validate UUID format
       const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i
       if (!uuidRegex.test(userId)) {
@@ -1551,7 +1544,6 @@ export default function Leads() {
         console.error('Error updating lead:', error)
         throw error
       }
-
 
       // Update local state immediately with assigned user information
       setRows(prevRows =>
@@ -1594,7 +1586,6 @@ export default function Leads() {
         console.error('Error recording assignment timeline event:', timelineError)
       }
 
-
       // Close modal first for immediate feedback
       setShowAssignModal(false)
       setAssigningLead(null)
@@ -1630,7 +1621,6 @@ export default function Leads() {
     } catch (error) {
       console.error('Error assigning lead:', error)
 
-
       // Close modal even on error
       setShowAssignModal(false)
       setAssigningLead(null)
@@ -1642,7 +1632,6 @@ export default function Leads() {
       })
     }
   }
-
 
   // Open bulk assign modal (validate selection first)
   const handleOpenBulkAssignModal = () => {
@@ -2170,7 +2159,7 @@ export default function Leads() {
 
   return (
     <div className="flex w-full min-h-0 overflow-x-hidden">
-      {/* Filter Sidebar - Slider behavior */}
+      {}
       <div
         className={`flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-2xl rounded-lg transition-all duration-500 ease-in-out relative z-[60] ${showZohoFilters ? 'w-80 mr-5 opacity-100' : 'w-0 mr-0 opacity-0'}`}
       >
@@ -2187,7 +2176,7 @@ export default function Leads() {
         />
       </div>
 
-      {/* Field Selection Modal */}
+      {}
       <FieldSelectionModal
         isOpen={showExportModal}
         onClose={() => setShowExportModal(false)}
@@ -2196,10 +2185,9 @@ export default function Leads() {
         title="Export Leads"
       />
 
-
-      {/* Main Content */}
+      {}
       <div className="flex-1 min-w-0">
-        {/* Permission Check */}
+        {}
         {profileLoading ? (
           <div className="flex items-center justify-center min-h-[400px]">
             <div className="text-center">
@@ -2239,7 +2227,7 @@ export default function Leads() {
           </div>
         ) : (
           <div className="mx-auto w-full max-w-7xl">
-            {/* Header */}
+            {}
             <div className="mb-8">
               <div className="flex items-center justify-between mb-4">
                 <div className="flex items-center">
@@ -2272,9 +2260,9 @@ export default function Leads() {
                   </div>
                 </div>
 
-                {/* Action buttons */}
+                {}
                 <div className="flex items-center gap-3">
-                  {/* Refresh Housing.com Leads Button */}
+                  {}
                   {(profile?.role === 'organization' || profile?.role === 'administrator') && (
                     <button
                       onClick={handleRefreshHousingLeads}
@@ -2296,7 +2284,7 @@ export default function Leads() {
                     </button>
                   )}
 
-                  {/* Search Bar */}
+                  {}
                   <div className="relative">
                     <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
                     <input
@@ -2343,9 +2331,9 @@ export default function Leads() {
                 </div>
               </div>
 
-              {/* Stats Cards - Show for all roles including administrators */}
+              {}
               <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 mb-6">
-                {/* Total Leads */}
+                {}
                 <div
                   onClick={() => setStatusFilter('all')}
                   className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${statusFilter === 'all'
@@ -2368,7 +2356,7 @@ export default function Leads() {
                   </div>
                 </div>
 
-                {/* Contacted Leads */}
+                {}
                 <div
                   onClick={() => setStatusFilter('Contacted')}
                   className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${statusFilter === 'Contacted'
@@ -2387,7 +2375,7 @@ export default function Leads() {
                   </div>
                 </div>
 
-                {/* Non Contacted Leads */}
+                {}
                 <div
                   onClick={() => setStatusFilter('Not Contacted')}
                   className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${statusFilter === 'Not Contacted'
@@ -2406,7 +2394,7 @@ export default function Leads() {
                   </div>
                 </div>
 
-                {/* Other Lead */}
+                {}
                 <div
                   onClick={() => setStatusFilter('Other')}
                   className={`bg-white p-4 rounded-lg shadow-lg cursor-pointer hover:shadow-xl transition-all duration-200 flex-1 min-w-0 ${statusFilter === 'Other'
@@ -2428,24 +2416,12 @@ export default function Leads() {
                 </div>
               </div>
 
-              {/* Top bulk action bar removed - actions are shown near the table */}
+              {}
 
+              {}
+              {}
 
-              {/* Advanced Filters Panel - Commented Out */}
-              {/* {showAdvancedFilters && (
-          <AdvancedFilterPanel
-            userRole={profile?.role || 'agent'}
-            userId={profile?.id || ''}
-            organizationId={profile?.organization_id || undefined}
-            onApplyFilters={handleApplyAdvancedFilters}
-            onClearFilters={handleClearAdvancedFilters}
-            onExportResults={handleExportFilteredResults}
-            activeFilters={advancedFilters}
-            isLoading={isApplyingFilters}
-          />
-        )} */}
-
-              {/* Lead Source Statistics */}
+              {}
               <div className="mb-8">
                 <LeadSourceStats
                   organizationId={profile?.organization_id || undefined}
@@ -2456,7 +2432,7 @@ export default function Leads() {
                 />
               </div>
 
-              {/* Results Summary */}
+              {}
               {shouldShowFilterBar && (
                 <div className="bg-primary-100 border-l-8 border-primary shadow-lg rounded-lg p-4 mb-6 animate-in fade-in-0 slide-in-from-top-2 duration-300 ring-2 ring-primary/20 hover:ring-primary/40 transition-all duration-300">
                   <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
@@ -2484,7 +2460,7 @@ export default function Leads() {
                         </div>
                       </div>
 
-                      {/* Detailed Filter Information */}
+                      {}
                       {activeFilterDetails.length > 0 && (
                         <div className="ml-11 mt-2 space-y-2">
                           {activeFilterDetails.map((filter) => (
@@ -2565,9 +2541,9 @@ export default function Leads() {
               )}
             </div>
 
-            {/* Table Container with Loading Overlay */}
+            {}
 
-            {/* Duplicate Bulk Action Bar (show near table as well) */}
+            {}
             {selectedLeads.size > 0 && (profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
               <div className="mb-6">
                 <div
@@ -2578,7 +2554,7 @@ export default function Leads() {
         shadow-lg border border-[#3a67b1]
       "
                 >
-                  {/* Left: Selected Info */}
+                  {}
                   <div className="flex items-center gap-3 text-white">
                     <div className="w-9 h-9 rounded-lg bg-white/20 flex items-center justify-center">
                       <i className="fas fa-check-square text-white"></i>
@@ -2588,9 +2564,9 @@ export default function Leads() {
                     </span>
                   </div>
 
-                  {/* Right: Actions */}
+                  {}
                   <div className="flex items-center gap-3 flex-wrap justify-end">
-                    {/* Clear Selection */}
+                    {}
                     <button
                       onClick={() => {
                         setSelectedLeads(new Set())
@@ -2609,7 +2585,7 @@ export default function Leads() {
                       Clear Selection
                     </button>
 
-                    {/* Bulk Assign (Admin only) */}
+                    {}
                     {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
                       <button
                         onClick={handleOpenBulkAssignModal}
@@ -2621,7 +2597,7 @@ export default function Leads() {
                       </button>
                     )}
 
-                    {/* Delete Selected */}
+                    {}
                     {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
                       <button
                         onClick={handleBulkDelete}
@@ -2643,7 +2619,7 @@ export default function Leads() {
               </div>
             )}
             <div className="relative">
-              {/* Loading Overlay */}
+              {}
               {isPaginating && (
                 <div className="absolute inset-0 bg-white/80 backdrop-blur-sm z-10 flex items-center justify-center rounded-lg">
                   <div className="flex items-center gap-3 text-primary">
@@ -2653,7 +2629,7 @@ export default function Leads() {
                 </div>
               )}
 
-              {/* Table */}
+              {}
               <div className="bg-background-secondary rounded-lg shadow-lg border overflow-hidden table-wrapper">
                 {loading ? (
                   <div className="p-12 text-center">
@@ -2688,7 +2664,7 @@ export default function Leads() {
                   </div>
                 ) : (
                   <>
-                    {/* Recent Leads Header */}
+                    {}
                     <div className="px-6 py-4 border-b border-neutral-200">
                       <div className="flex justify-between items-center">
                         <div>
@@ -2778,7 +2754,6 @@ export default function Leads() {
                             </div>
                           )}
 
-
                           <div className="flex items-center space-x-3 bg-primary/5 px-4 py-1.5 rounded-xl border border-primary/5">
                             <label className="text-sm font-bold text-neutral-600 flex items-center gap-2">
                               <i className="fas fa-layer-group text-primary/70"></i>
@@ -2816,7 +2791,7 @@ export default function Leads() {
                       </div>
                     </div>
 
-                    {/* Table Container */}
+                    {}
                     <div className="overflow-x-auto relative">
                       <table className="min-w-[1400px] w-full divide-y divide-neutral-200">
                         <thead className="bg-neutral-50">
@@ -2824,8 +2799,7 @@ export default function Leads() {
                             {(profile?.role === 'administrator' || profile?.role === 'organization' || profile?.role === 'manager') && (
                               <th className="px-3 py-4 text-left text-xs font-bold text-neutral-500 uppercase tracking-wider w-16">
 
-
-                                {/* Checkbox - Show when selection mode is active */}
+                                {}
                                 {isSelectionMode && (
                                   <input
                                     type="checkbox"
@@ -2997,10 +2971,10 @@ export default function Leads() {
                               )}
                               <td className="px-3 py-4 whitespace-nowrap text-sm text-neutral-500 text-center min-w-[200px]">
                                 <div className="flex items-center justify-center space-x-3">
-                                  {/* Only organizations, administrators, and managers can assign leads */}
+                                  {}
                                   {(profile?.role === 'organization' || profile?.role === 'manager' || profile?.role === 'administrator') && (
                                     <div className="flex flex-col items-center space-y-3">
-                                      {/* Show assignment status */}
+                                      {}
                                       {row.assigned_user ? (
                                         <>
                                           <span className="bg-success-light text-success-dark px-3 py-2 rounded-lg text-xs font-semibold flex items-center">
@@ -3036,7 +3010,7 @@ export default function Leads() {
                                       )}
                                     </div>
                                   )}
-                                  {/* Show assigned user info for roles without assign permissions */}
+                                  {}
                                   {profile?.role !== 'organization' && profile?.role !== 'manager' && profile?.role !== 'administrator' && row.assigned_user && (
                                     <div className="text-sm text-neutral-600">
                                       <i className="fas fa-user-check text-success mr-1"></i>
@@ -3051,7 +3025,7 @@ export default function Leads() {
                       </table>
                     </div>
 
-                    {/* Pagination Controls */}
+                    {}
                     {totalItems > 0 && (
                       <div className="px-6 py-4 border-t border-neutral-200 bg-background-secondary">
                         <div className="flex items-center justify-between">
@@ -3106,7 +3080,7 @@ export default function Leads() {
               </div>
             </div>
 
-            {/* Assign Lead Modal */}
+            {}
             {showAssignModal && assigningLead && (
               <AssignLeadModal
                 lead={assigningLead}
@@ -3121,7 +3095,7 @@ export default function Leads() {
               />
             )}
 
-            {/* Bulk Assign Modal (for selected leads) */}
+            {}
             {showBulkAssignModal && selectedLeadRows.length > 0 && (
               <BulkAssignModal
                 leads={selectedLeadRows}
@@ -3135,11 +3109,10 @@ export default function Leads() {
           </div>
         )}
       </div>
-      {/* End Main Content */}
+      {}
     </div>
   )
 }
-
 
 // Assign Lead Modal Component
 function AssignLeadModal({
@@ -3203,7 +3176,7 @@ function AssignLeadModal({
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      {/* Backdrop */}
+      {}
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -3214,7 +3187,7 @@ function AssignLeadModal({
         aria-hidden="true"
       />
 
-      {/* Modal */}
+      {}
       <div className="relative bg-white rounded-xl shadow-2xl w-full max-w-md mx-4">
         <div className="flex items-center justify-between p-6 border-b border-neutral-200 bg-gradient-to-r from-primary-50 to-primary-100 rounded-t-xl">
           <div className="flex items-center">
@@ -3272,7 +3245,7 @@ function AssignLeadModal({
             )}
           </div>
 
-          {/* Form Actions */}
+          {}
           <div className="flex items-center justify-end space-x-3 pt-4 border-t border-neutral-200">
             <button
               type="button"

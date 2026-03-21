@@ -469,7 +469,7 @@ export default function ReopenDealModal({
 
     return (
         <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-            {/* Backdrop */}
+            {}
             <div
                 className="absolute inset-0 backdrop-blur-sm transition-opacity"
                 style={{
@@ -480,9 +480,9 @@ export default function ReopenDealModal({
                 aria-hidden="true"
             />
 
-            {/* Modal */}
+            {}
             <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-md mx-4 max-h-[90vh] flex flex-col">
-                {/* Header */}
+                {}
                 <div className="flex items-center justify-between p-6 border-b border-neutral-200 flex-shrink-0">
                     <h2 className="text-2xl font-semibold text-neutral-800">
                         {userRole === 'organization' ? 'Reopen Deal' : 'Request to Reopen Deal'}
@@ -495,9 +495,9 @@ export default function ReopenDealModal({
                     </button>
                 </div>
 
-                {/* Content - Scrollable */}
+                {}
                 <div className="p-6 space-y-6 overflow-y-auto flex-1 min-h-0">
-                    {/* Description/Reason Field */}
+                    {}
                     {userRole === 'organization' ? (
                         // Organization view: Show read-only request details if available, otherwise require description input
                         latestReopenRequest ? (
@@ -634,7 +634,7 @@ export default function ReopenDealModal({
                         )
                     )}
 
-                    {/* Stage Selection */}
+                    {}
                     <div>
                         <label className="block text-sm font-medium text-neutral-700 mb-2">
                             Move to Stage <span className="text-error">*</span>
@@ -660,7 +660,7 @@ export default function ReopenDealModal({
                     </div>
                 </div>
 
-                {/* Footer */}
+                {}
                 <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg flex-shrink-0">
                     <button
                         onClick={handleClose}

@@ -71,7 +71,7 @@ const TransferAgentsModal: React.FC<TransferAgentsModalProps> = ({
     <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
 
       
-      {/* Backdrop */}
+      {}
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -82,9 +82,9 @@ const TransferAgentsModal: React.FC<TransferAgentsModalProps> = ({
         aria-hidden="true"
       />
 
-      {/* Modal */}
+      {}
       <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[90vh] overflow-hidden">
-        {/* Header */}
+        {}
         <div className="bg-gradient-info px-6 py-4 text-white">
           <div className="flex items-center justify-between">
             <div>
@@ -100,10 +100,10 @@ const TransferAgentsModal: React.FC<TransferAgentsModalProps> = ({
           </div>
         </div>
 
-        {/* Content */}
+        {}
         <div className="p-6 overflow-y-auto max-h-[70vh]">
           <div className="space-y-6">
-            {/* Agents Selection */}
+            {}
             <div>
               <div className="flex items-center justify-between mb-3">
                 <h3 className="text-sm font-semibold text-neutral-700">
@@ -161,7 +161,7 @@ const TransferAgentsModal: React.FC<TransferAgentsModalProps> = ({
               )}
             </div>
 
-            {/* Manager Selection */}
+            {}
             <div>
               <h3 className="text-sm font-semibold text-neutral-700 mb-3">
                 <i className="fas fa-user-tie mr-2 text-success"></i>
@@ -194,7 +194,7 @@ const TransferAgentsModal: React.FC<TransferAgentsModalProps> = ({
           </div>
         </div>
 
-        {/* Footer */}
+        {}
         <div className="px-6 py-4 bg-neutral-100 border-t border-neutral-200 flex items-center justify-end space-x-3">
           <button
             onClick={onClose}

@@ -1,9 +1,4 @@
 /**
- * URL Normalization Utilities
- * Handles various URL formats and normalizes them for consistent matching
- */
-
-/**
  * Normalize a URL for consistent matching
  * Removes protocol, www, trailing slashes, and converts to lowercase
  * 

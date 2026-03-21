@@ -279,7 +279,6 @@ class GoogleAdsAPI {
       const defaultStartDate = startDate || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().split('T')[0];
       const defaultEndDate = endDate || new Date().toISOString().split('T')[0];
 
-
       // 1. Get Account Information
       const accountQuery = `
         SELECT 
@@ -500,7 +499,6 @@ class GoogleAdsAPI {
         const campaignData = await campaignDataResponse.json();
         const campaigns = campaignData.results || [];
 
-
         leads = campaigns.map((campaign: { campaign?: { id?: { toString: () => string }; name?: string; status?: string }; campaignBudget?: { currencyCode?: string; amountMicros?: number } }, index: number) => {
           const lead: GoogleAdsLead = {
             leadId: `ga_real_${campaign.campaign?.id || 'unknown'}_${index}`,
@@ -525,13 +523,11 @@ class GoogleAdsAPI {
             createdTime: new Date().toISOString(),
           };
 
-
           return lead;
         });
       } else {
         leads = [];
       }
-
 
       return leads;
     } catch (error) {
@@ -539,7 +535,6 @@ class GoogleAdsAPI {
       return [];
     }
   }
-
 
   /**
    * Generate a random state parameter for OAuth2

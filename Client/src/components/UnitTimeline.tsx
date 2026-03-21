@@ -501,7 +501,7 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
 
   return (
     <div className={`bg-background-secondary rounded-lg shadow-lg border ${className}`}>
-      {/* Timeline Header */}
+      {}
       {!hideHeader && (
         <div className="p-6 border-b border-neutral-200">
           <div className="flex items-center justify-between mb-4">
@@ -523,7 +523,7 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
         </div>
       )}
 
-      {/* Timeline Content */}
+      {}
       <div className="p-6 overflow-hidden">
         {events.length === 0 ? (
           <div className="text-center py-12">
@@ -542,14 +542,14 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
                   }`}
               >
                 <div className="flex items-start gap-4">
-                  {/* Event Icon */}
+                  {}
                   <div
                     className={`w-10 h-10 rounded-full flex items-center justify-center flex-shrink-0 ${getEventBgColor(event.event_type)}`}
                   >
                     <i className={`${getEventIcon(event.event_type)} ${getEventColor(event.event_type)} text-lg`}></i>
                   </div>
 
-                  {/* Event Content */}
+                  {}
                   <div className="flex-1 min-w-0">
                     <div className="flex items-start justify-between gap-4 mb-2">
                       <div className="flex-1">
@@ -644,7 +644,7 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
                       </div>
                     </div>
 
-                    {/* Creator Info */}
+                    {}
                     {event.creator && (
                       <div className="flex items-center gap-2 text-sm text-neutral-600 mb-2">
                         <i className="fas fa-user text-xs"></i>
@@ -652,10 +652,10 @@ export default function UnitTimeline({ plotId, plotNumber, className = '', hideH
                       </div>
                     )}
 
-                    {/* Metadata */}
+                    {}
                     {renderEventMetadata(event)}
 
-                    {/* Priority Badge */}
+                    {}
                     {event.priority && event.priority !== 'normal' && (
                       <div className="mt-2">
                         <span

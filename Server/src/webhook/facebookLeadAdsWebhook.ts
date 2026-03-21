@@ -175,7 +175,6 @@ export class FacebookLeadAdsWebhook {
       }
     }
 
-
     // Fallback to environment variables (single config)
     const appId = process.env.FACEBOOK_APP_ID || process.env.VITE_META_ADS_CLIENT_ID;
     const appSecret = process.env.FACEBOOK_APP_SECRET || process.env.VITE_META_ADS_CLIENT_SECRET;
@@ -211,7 +210,6 @@ export class FacebookLeadAdsWebhook {
       const token = req.query['hub.verify_token'] as string;
       const challenge = req.query['hub.challenge'] as string;
 
-
       // Allow 'your-verify-token' as a fallback during setup if not configured otherwise
       const validTokens = [VERIFY_TOKEN, 'your-verify-token', 'maxpine_secret_token_2024'];
 
@@ -237,7 +235,6 @@ export class FacebookLeadAdsWebhook {
       const body = req.body as FacebookWebhookBody;
       const signature = req.headers['x-hub-signature-256'] as string;
 
-
       // Extract page_id from entry or change value to find the correct config
       let pageId: string | null = null;
       if (body.entry && body.entry.length > 0) {
@@ -254,7 +251,6 @@ export class FacebookLeadAdsWebhook {
           }
         }
       }
-
 
       let appSecret: string | null | undefined = null;
       let organizationId: string | null | undefined = null;
@@ -313,7 +309,6 @@ export class FacebookLeadAdsWebhook {
             .update(payload)
             .digest('hex');
 
-
           if (method !== 'sha256' || signatureHash !== expectedHash) {
             console.error('❌ Invalid signature - Hash mismatch');
             res.sendStatus(401);
@@ -371,7 +366,6 @@ export class FacebookLeadAdsWebhook {
       const body = req.body;
       const signature = req.headers['x-hub-signature-256'] as string;
 
-
       // Get organization by token
       const { data: organization, error: orgError } = await supabase
         .from('users')
@@ -385,7 +379,6 @@ export class FacebookLeadAdsWebhook {
         res.status(404).json({ error: 'Organization not found' });
         return;
       }
-
 
       // Verify signature using organization-specific database configuration
       if (signature) {
@@ -445,7 +438,6 @@ export class FacebookLeadAdsWebhook {
                 return;
               }
 
-
               // Process the lead asynchronously with all configurations for this organization
               FacebookLeadAdsWebhook.fetchAndProcessLeadForAllConfigs(leadgenId, organization.id).catch(err => {
                 console.error(`❌ Error processing lead ${leadgenId} for organization ${organization.name}:`, err);
@@ -476,7 +468,6 @@ export class FacebookLeadAdsWebhook {
       return;
     }
 
-
     // Get Meta webhook configuration for this organization
     const config = await FacebookLeadAdsWebhook.getMetaWebhookConfigWithFallback(organizationId);
 
@@ -489,7 +480,6 @@ export class FacebookLeadAdsWebhook {
       const response = await fetch(`https://graph.facebook.com/v19.0/${leadgenId}?fields=created_time,id,ad_id,form_id,field_data,platform&access_token=${config.page_token}`);
       const leadData = await response.json();
 
-
       if (leadData.error) {
         console.error('❌ Facebook Graph API Error:', leadData.error);
 
@@ -500,7 +490,6 @@ export class FacebookLeadAdsWebhook {
 
         throw new Error(`Facebook Graph API error: ${leadData.error.message}`);
       }
-
 
       // Transform Facebook lead data to match your existing leads table structure with organization
       const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId, config, leadData.form_id);
@@ -534,7 +523,6 @@ export class FacebookLeadAdsWebhook {
       if (!duplicateCheck.shouldCreate) {
         return; // Skip this duplicate lead
       }
-
 
       // Assign lead based on form -> rule mapping
       try {
@@ -613,7 +601,6 @@ export class FacebookLeadAdsWebhook {
       if (error) {
         throw new Error(`Database error after ${maxRetries} retries: ${error.message}`);
       }
-
 
       // Post-insert verification: Check if assigned_to was saved correctly
       if (insertedLead) {
@@ -722,7 +709,6 @@ export class FacebookLeadAdsWebhook {
       return;
     }
 
-
     try {
       // Get all Meta webhook configurations for this organization
       const configs = await this.getMetaWebhookConfigsWithFallback(organizationId);
@@ -732,14 +718,12 @@ export class FacebookLeadAdsWebhook {
         return;
       }
 
-
       // Try each configuration until one succeeds
       let lastError: Error | null = null;
 
       for (let i = 0; i < configs.length; i++) {
         const config = configs[i];
         if (!config) continue;
-
 
         try {
           // Try to fetch lead with this configuration
@@ -756,7 +740,6 @@ export class FacebookLeadAdsWebhook {
             lastError = new Error(`Configuration ${i + 1} error: ${leadData.error.message}`);
             continue; // Try next configuration
           }
-
 
           // Transform and save the lead
           const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId, config, leadData.form_id);
@@ -791,7 +774,6 @@ export class FacebookLeadAdsWebhook {
             return; // Skip this duplicate lead
           }
 
-
           // Assign lead based on form -> rule mapping
           try {
             // Convert form_id to string explicitly to ensure type matching
@@ -804,7 +786,6 @@ export class FacebookLeadAdsWebhook {
               if (!ruleId && config.assignment_rule) {
                 ruleId = config.assignment_rule;
               }
-
 
               if (ruleId) {
                 const assignedAgentId = await AssignmentService.assignLeadToRule(
@@ -851,7 +832,6 @@ export class FacebookLeadAdsWebhook {
             lastError = new Error(`Database insert error: ${insertError.message}`);
             continue; // Try next configuration
           }
-
 
           // Post-insert verification: Check if assigned_to was saved correctly
           if (insertedLead) {
@@ -908,7 +888,6 @@ export class FacebookLeadAdsWebhook {
       // return;
     }
 
-
     // Get Meta webhook configuration with fallback
     const config = await this.getMetaWebhookConfigWithFallback(organizationId);
 
@@ -921,7 +900,6 @@ export class FacebookLeadAdsWebhook {
       const response = await fetch(`https://graph.facebook.com/v18.0/${leadgenId}?fields=created_time,id,ad_id,form_id,field_data,platform&access_token=${config.page_token}`);
       const leadData = await response.json();
 
-
       if (leadData.error) {
         console.error('❌ Facebook Graph API Error:', leadData.error);
 
@@ -932,7 +910,6 @@ export class FacebookLeadAdsWebhook {
 
         throw new Error(`Facebook Graph API error: ${leadData.error.message}`);
       }
-
 
       // Transform Facebook lead data to match your existing leads table structure
       const transformedLead = await this.transformFacebookLeadToCRMFormat(leadData, organizationId, config, leadData.form_id);
@@ -966,7 +943,6 @@ export class FacebookLeadAdsWebhook {
       if (!duplicateCheck.shouldCreate) {
         return; // Skip this duplicate lead
       }
-
 
       // Assign lead based on form -> rule mapping
       try {
@@ -1045,7 +1021,6 @@ export class FacebookLeadAdsWebhook {
       if (error) {
         throw new Error(`Database error after ${maxRetries} retries: ${error.message}`);
       }
-
 
       // Post-insert verification: Check if assigned_to was saved correctly
       if (insertedLead) {
@@ -1159,7 +1134,6 @@ export class FacebookLeadAdsWebhook {
     const fieldData = leadData.field_data || [];
     const fields: Record<string, string> = {};
 
-
     fieldData.forEach((field: FacebookLeadField) => {
       if (field.values && field.values.length > 0) {
         if (field.name && field.values[0]) {
@@ -1235,7 +1209,6 @@ export class FacebookLeadAdsWebhook {
     } else if (!organizationId) {
       throw new Error('Organization ID is required for Meta Webhook lead processing. Please ensure the webhook is called with a valid organization context.');
     }
-
 
     // Auto-sync form to meta_forms table if it doesn't exist
     if (formIdToUse && formName !== 'Unknown Form' && finalOrganizationId) {
@@ -1336,7 +1309,6 @@ export class FacebookLeadAdsWebhook {
       idStr === 'TEST_LEAD_ID';
   }
 
-
   /**
    * Fetch all existing leads from a specific Facebook Leadgen form
    */
@@ -1357,12 +1329,10 @@ export class FacebookLeadAdsWebhook {
       return { newLeads: 0, existingLeads: 0 };
     }
 
-
     try {
       const since = getMetaLeadsSinceTimestamp();
       const response = await fetch(`https://graph.facebook.com/v23.0/${formId}/leads?fields=created_time,id,ad_id,form_id,field_data,platform&since=${since}&access_token=${config.page_token}`);
       const data = await response.json();
-
 
       let newLeadsCount = 0;
       let existingLeadsCount = 0;
@@ -1409,7 +1379,6 @@ export class FacebookLeadAdsWebhook {
               existingLeadsCount++;
               continue; // Skip this duplicate lead
             }
-
 
             // Assign lead based on form -> rule mapping
             try {
@@ -1557,7 +1526,6 @@ export class FacebookLeadAdsWebhook {
       return;
     }
 
-
     try {
       // Import the cache service
       const { ActiveFormsCacheService } = await import('../services/activeFormsCacheService.js');
@@ -1589,7 +1557,6 @@ export class FacebookLeadAdsWebhook {
             continue;
           }
 
-
           const since = getMetaLeadsSinceTimestamp();
           const response = await fetch(
             `https://graph.facebook.com/v23.0/${form.formId}/leads?fields=created_time,id,ad_id,form_id,field_data,platform&since=${since}&access_token=${config.page_token}`
@@ -1610,7 +1577,6 @@ export class FacebookLeadAdsWebhook {
 
           if (recentLeads.length !== data.data.length) {
           }
-
 
           let formNewLeads = 0;
           let formExistingLeads = 0;
@@ -1651,7 +1617,6 @@ export class FacebookLeadAdsWebhook {
               formExistingLeads++;
               continue; // Skip this duplicate lead
             }
-
 
             // Assign lead based on form -> rule mapping
             try {
@@ -1724,13 +1689,11 @@ export class FacebookLeadAdsWebhook {
           totalNewLeads += formNewLeads;
           totalExistingLeads += formExistingLeads;
 
-
         } catch (error) {
           console.error(`❌ Error fetching leads from form ${form.formId}:`, error);
           totalErrors++;
         }
       }
-
 
     } catch (error) {
       console.error('❌ Error auto-fetching Facebook leads:', error);
@@ -1764,7 +1727,6 @@ export class FacebookLeadAdsWebhook {
         { name: 'company_name', values: ['Test Company'] }
       ]
     };
-
 
     try {
       const transformedLead = await FacebookLeadAdsWebhook.transformFacebookLeadToCRMFormat(testLeadData, organization_id, undefined, undefined);
@@ -1800,7 +1762,6 @@ export class FacebookLeadAdsWebhook {
 
       const formId = process.env.FACEBOOK_LEADGEN_FORM_ID;
       const pageAccessToken = process.env.FACEBOOK_PAGE_ACCESS_TOKEN;
-
 
       // Try to get form details from Facebook API
       let formDetails = null;
@@ -1852,7 +1813,6 @@ export class FacebookLeadAdsWebhook {
         });
         return;
       }
-
 
       // Get page ID first
       let pageId = null;
@@ -1923,7 +1883,6 @@ export class FacebookLeadAdsWebhook {
         return;
       }
 
-
       // Get all configurations for this organization
       const configs = await this.getMetaWebhookConfigsWithFallback(organizationId);
 
@@ -1937,14 +1896,12 @@ export class FacebookLeadAdsWebhook {
         return;
       }
 
-
       const results = [];
 
       // Test each configuration
       for (let i = 0; i < configs.length; i++) {
         const config = configs[i];
         if (!config) continue;
-
 
         try {
           // Test Facebook API connection
@@ -1984,7 +1941,6 @@ export class FacebookLeadAdsWebhook {
 
       const successCount = results.filter(r => r.status === 'success').length;
       const errorCount = results.filter(r => r.status === 'error').length;
-
 
       res.status(200).json({
         success: true,

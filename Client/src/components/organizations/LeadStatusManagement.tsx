@@ -57,7 +57,7 @@ export default function LeadStatusManagement({
 
     return (
         <div className="fixed inset-0 z-[1000] flex items-center justify-center p-4">
-            {/* Backdrop */}
+            {}
             <div
                 className="absolute inset-0 backdrop-blur-sm transition-opacity"
                 style={{
@@ -68,9 +68,9 @@ export default function LeadStatusManagement({
                 aria-hidden="true"
             />
 
-            {/* Modal */}
+            {}
             <div className="relative bg-white rounded-lg shadow-xl max-w-2xl w-full max-h-[95vh] overflow-hidden transform transition-all flex flex-col">
-                {/* Header */}
+                {}
                 <div className="bg-gradient-to-r from-primary to-primary-dark px-6 py-4 text-white flex-shrink-0">
                     <div className="flex items-center justify-between">
                         <div>
@@ -86,7 +86,7 @@ export default function LeadStatusManagement({
                     </div>
                 </div>
 
-                {/* Content */}
+                {}
                 <div className="p-6 overflow-y-auto flex-1 min-h-0 bg-neutral-50">
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                         {OrganizationLeadStatusService.getAvailableStatusOptions().map((statusMeta) => {
@@ -121,7 +121,7 @@ export default function LeadStatusManagement({
                     </div>
                 </div>
 
-                {/* Footer */}
+                {}
                 <div className="px-6 py-4 bg-white border-t border-neutral-200 flex items-center justify-end space-x-3">
                     <button
                         onClick={onClose}

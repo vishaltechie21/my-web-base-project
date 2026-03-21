@@ -405,7 +405,6 @@ export const validateImportData = async (
         continue
       }
 
-
       // Validate Dimension Unit (must be "ft")
       if (!dimensionUnitStr) {
         const msg = `Row ${rowNum}: Dimension Unit is required when Plot Size is provided for unit "${unitNumber}".`
@@ -456,7 +455,6 @@ export const validateImportData = async (
           finalPlotSize = `${parsedPlotSize.value.toFixed(1)} ${parsedPlotSize.unit}`
         }
       }
-
 
     }
 

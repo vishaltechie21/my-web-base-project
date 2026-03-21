@@ -125,7 +125,7 @@ export default function ManageNotices() {
 
     return (
         <div className="mx-auto w-full max-w-7xl p-6">
-            {/* Header */}
+            {}
             <div className="mb-8 flex items-center justify-between">
                 <div className="flex items-center">
                     <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -145,7 +145,7 @@ export default function ManageNotices() {
                 </button>
             </div>
 
-            {/* Notices List */}
+            {}
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                 <h2 className="text-lg font-semibold text-neutral-900 mb-6 flex items-center">
                     <i className="fas fa-list-ul mr-2 text-neutral-600"></i>
@@ -222,7 +222,7 @@ export default function ManageNotices() {
                 )}
             </div>
 
-            {/* Add Notice Modal */}
+            {}
             {showAddModal && (
                 <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
                     <div className="bg-white rounded-2xl shadow-2xl w-full max-w-lg overflow-hidden animate-in fade-in zoom-in duration-200">

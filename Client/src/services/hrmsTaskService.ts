@@ -25,8 +25,6 @@ export class HrmsTaskService {
     return (data ?? []).map((row) => row.id as string)
   }
 
-
-
   /**
    * Helper to create timeline event safely
    */

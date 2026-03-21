@@ -80,7 +80,6 @@ export default function WebsiteConfigModal({
           throw new Error('Organization not found');
         }
 
-
         // Load only active rules for this specific organization
         const { data: rulesData, error } = await supabase
           .from('assignment_rules')
@@ -93,7 +92,6 @@ export default function WebsiteConfigModal({
           console.error('Database error:', error);
           throw error;
         }
-
 
         setRules(rulesData || []);
       } catch (err) {
@@ -435,7 +433,7 @@ export default function WebsiteConfigModal({
   return (
     <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center z-50 p-4">
       <div className="bg-white rounded-lg shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto">
-        {/* Header */}
+        {}
         <div className="bg-primary text-white p-6 rounded-t-lg">
           <div className="flex items-center justify-between">
             <div className="flex items-center">
@@ -454,7 +452,7 @@ export default function WebsiteConfigModal({
           </div>
         </div>
 
-        {/* Body */}
+        {}
         <form onSubmit={handleSubmit} className="p-6">
           {error && (
             <div className="mb-4 p-3 bg-error-light border border-error rounded text-error text-sm">
@@ -463,7 +461,7 @@ export default function WebsiteConfigModal({
             </div>
           )}
 
-          {/* Website Name */}
+          {}
           <div className="mb-4">
             <label htmlFor="website-name" className="block text-sm font-medium text-neutral-700 mb-2">
               Website Name <span className="text-error">*</span>
@@ -480,7 +478,7 @@ export default function WebsiteConfigModal({
             />
           </div>
 
-          {/* Website URL */}
+          {}
           <div className="mb-4">
             <label htmlFor="website-url" className="block text-sm font-medium text-neutral-700 mb-2">
               Website URL <span className="text-error">*</span>
@@ -523,7 +521,7 @@ export default function WebsiteConfigModal({
               Enter the full URL or path where leads originate from
             </p>
 
-            {/* Form Fields Results */}
+            {}
             {formFieldsError && (
               <div className="mt-3 p-3 bg-error-light border border-error rounded text-error text-sm">
                 <i className="fas fa-exclamation-triangle mr-2"></i>
@@ -535,7 +533,7 @@ export default function WebsiteConfigModal({
               const payloads = generatePayload();
               return (
                 <div className="mt-3 space-y-4">
-                  {/* Integration Payloads */}
+                  {}
                   <div className="p-4 bg-neutral-50 border border-neutral-200 rounded-lg">
                     <h3 className="text-sm font-semibold text-neutral-900 mb-3 flex items-center">
                       <i className="fas fa-code w-4 h-4 mr-2 text-neutral-600"></i>
@@ -545,7 +543,7 @@ export default function WebsiteConfigModal({
                       Copy these payloads and send them to your developer to integrate into your website form submission.
                     </p>
 
-                    {/* JSON Payload */}
+                    {}
                     <div className="mb-4">
                       <div className="flex items-center justify-between mb-2">
                         <label className="text-xs font-medium text-neutral-700">JSON Payload</label>
@@ -571,7 +569,6 @@ export default function WebsiteConfigModal({
                       )}
                     </div>
 
-
                     <div className="mt-4 p-3 bg-info/10 border border-info/20 rounded text-xs text-neutral-700">
                       <i className="fas fa-info-circle mr-2 text-info"></i>
                       <strong>Note:</strong>
@@ -587,7 +584,7 @@ export default function WebsiteConfigModal({
             })()}
           </div>
 
-          {/* Assignment Rule */}
+          {}
           <div className="mb-6">
             <label htmlFor="rule-select" className="block text-sm font-medium text-neutral-700 mb-2">
               Assignment Rule
@@ -611,7 +608,7 @@ export default function WebsiteConfigModal({
             </p>
           </div>
 
-          {/* Actions */}
+          {}
           <div className="flex space-x-3 pt-4 border-t border-neutral-200">
             <button
               type="button"

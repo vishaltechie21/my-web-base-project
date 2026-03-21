@@ -1844,7 +1844,7 @@ export default function DealQuotationModal({
 
   return (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      {/* Backdrop */}
+      {}
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -1855,9 +1855,9 @@ export default function DealQuotationModal({
         aria-hidden="true"
       />
 
-      {/* Modal */}
+      {}
       <div className="relative bg-white rounded-lg shadow-2xl w-full max-w-4xl mx-4 border border-neutral-200 max-h-[90vh] overflow-y-auto">
-        {/* Header */}
+        {}
         <div className="flex items-center justify-between p-6 border-b border-neutral-200 sticky top-0 bg-white z-10">
           <h2 className="text-2xl font-semibold text-neutral-800">Create Quotation</h2>
           <button
@@ -1868,9 +1868,9 @@ export default function DealQuotationModal({
           </button>
         </div>
 
-        {/* Content */}
+        {}
         <div className="p-6 space-y-6">
-          {/* Project Selection */}
+          {}
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">
               <i className="fas fa-building mr-2 text-primary"></i>
@@ -1906,7 +1906,7 @@ export default function DealQuotationModal({
             <p className="mt-1 text-xs text-neutral-500">Select or change the project for quotation</p>
           </div>
 
-          {/* Existing Negotiation Units Section */}
+          {}
           {hasInventoryFeature && existingNegotiationUnits.size > 0 && (
             <div className="border-t border-neutral-200 pt-6 space-y-4">
               <div className="bg-warning/10 border border-warning/30 rounded-lg p-4">
@@ -1973,7 +1973,7 @@ export default function DealQuotationModal({
             </div>
           )}
 
-          {/* Unit Selection Section (Only if inventory feature is enabled) */}
+          {}
           {hasInventoryFeature && selectedProjectId && projectDetails && (
             <div className={`border-t border-neutral-200 pt-6 space-y-4 ${existingNegotiationUnits.size > 0 ? 'mt-0' : ''}`}>
               <div className="flex items-center justify-between">
@@ -1989,7 +1989,7 @@ export default function DealQuotationModal({
               </div>
 
               <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
-                {/* Section/Search Column */}
+                {}
                 <div className="space-y-4">
                   {sectionOptions.length > 0 && (
                     <div>
@@ -2046,7 +2046,7 @@ export default function DealQuotationModal({
                     </div>
                   </div>
 
-                  {/* Selected Units List with Price Inputs */}
+                  {}
                   {selectedUnits.length > 0 && (
                     <div className="bg-primary/5 border border-primary/20 rounded-lg p-3">
                       <div className="text-xs font-semibold text-neutral-700 mb-2">Selected Units & Prices:</div>
@@ -2115,7 +2115,7 @@ export default function DealQuotationModal({
                   )}
                 </div>
 
-                {/* Units Grid Column */}
+                {}
                 <div className="lg:col-span-2">
                   {loadingUnits ? (
                     <div className="flex items-center justify-center py-8 text-neutral-500">
@@ -2153,7 +2153,7 @@ export default function DealQuotationModal({
           )}
 
           <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-            {/* Quotation Amount */}
+            {}
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 <span className="text-success font-semibold mr-2">₹</span>
@@ -2177,7 +2177,7 @@ export default function DealQuotationModal({
               </p>
             </div>
 
-            {/* Quotation Date */}
+            {}
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 <i className="fas fa-calendar mr-2 text-info"></i>
@@ -2193,7 +2193,7 @@ export default function DealQuotationModal({
               <p className="mt-1 text-xs text-neutral-500">Date when quotation is created (automatically set to today)</p>
             </div>
 
-            {/* Expiry Date */}
+            {}
             <div>
               <label className="block text-sm font-medium text-neutral-700 mb-2">
                 <i className="fas fa-calendar-times mr-2 text-warning"></i>
@@ -2210,7 +2210,7 @@ export default function DealQuotationModal({
             </div>
           </div>
 
-          {/* Notes */}
+          {}
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">
               <i className="fas fa-sticky-note mr-2 text-neutral-500"></i>
@@ -2242,7 +2242,7 @@ export default function DealQuotationModal({
             )}
           </div>
 
-          {/* Stage Display (Read-only) */}
+          {}
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">
               Stage
@@ -2259,7 +2259,7 @@ export default function DealQuotationModal({
           </div>
         </div>
 
-        {/* Footer */}
+        {}
         <div className="flex items-center justify-end gap-3 p-6 border-t border-neutral-200 bg-neutral-50 rounded-b-lg sticky bottom-0">
           <button
             onClick={handleCancel}

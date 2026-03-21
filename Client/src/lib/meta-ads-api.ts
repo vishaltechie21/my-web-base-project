@@ -1,7 +1,3 @@
-/* ============================
-   Interfaces
-============================ */
-
 export interface MetaPage {
   pageId: string;
   pageName: string;
@@ -37,17 +33,7 @@ interface MetaLeadFieldData {
   values: string[];
 }
 
-/* ============================
-   Config
-============================ */
-
 const API_VERSION = 'v20.0';
-
-/* ============================
-   Meta Ads API Class (Frontend)
-   ✅ SECURE: No client_secret, no token exchange
-   ✅ Follows Meta's official OAuth best practices
-============================ */
 
 class MetaAdsAPI {
   private clientId: string;
@@ -67,10 +53,7 @@ class MetaAdsAPI {
     }
   }
 
-  /* ============================
-     ✅ STEP 1: Generate Auth URL
-  ============================ */
-
+  
   generateAuthUrl(organizationId: string): string {
     const params = new URLSearchParams({
       client_id: this.clientId,
@@ -89,11 +72,7 @@ class MetaAdsAPI {
     return `https://www.facebook.com/v20.0/dialog/oauth?${params.toString()}`;
   }
 
-
-  /* ============================
-     Lead Forms (Using PAGE tokens from backend)
-  ============================ */
-
+  
   async getLeadForms(
     pageAccessToken: string,
     pageId: string
@@ -110,10 +89,7 @@ class MetaAdsAPI {
     return data.data || [];
   }
 
-  /* ============================
-     Leads (Using PAGE tokens from backend)
-  ============================ */
-
+  
   async getLeads(
     pageAccessToken: string,
     pageId: string
@@ -177,10 +153,7 @@ class MetaAdsAPI {
     return allLeads;
   }
 
-  /* ============================
-     Utils
-  ============================ */
-
+  
   private generateState(): string {
     const array = new Uint32Array(4);
     window.crypto.getRandomValues(array);

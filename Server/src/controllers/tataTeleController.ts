@@ -38,7 +38,6 @@ export class TataTeleController {
         return;
       }
 
-
       // Process the webhook payload
       const payload: TataTeleWebhookPayload = req.body;
 
@@ -75,7 +74,6 @@ export class TataTeleController {
         }
       }
 
-
       // NEW: Fire real-time status updates (ringing, answered, etc.)
       await TataTeleService.emitRealtimeCallStatus(payload as unknown as Record<string, unknown>, organization.id);
 
@@ -105,7 +103,6 @@ export class TataTeleController {
         campaignName
       } = req.body;
 
-
       // Validate required fields
       if (!organizationToken || !phoneNumber || !agentId) {
         console.error('❌ [TataTeleController] Missing required fields:', {
@@ -120,7 +117,6 @@ export class TataTeleController {
         return;
       }
 
-
       const request: CallInitiationRequest = {
         organizationToken,
         leadId,
@@ -131,7 +127,6 @@ export class TataTeleController {
       };
 
       const result: CallInitiationResponse = await TataTeleService.initiateOutboundCall(request);
-
 
       if (result.success) {
         res.status(200).json(result);
@@ -158,7 +153,6 @@ export class TataTeleController {
     try {
       const { organizationToken } = req.params;
       const { limit = 50 } = req.query;
-
 
       // Get organization by token
       const { data: organization, error: orgError } = await supabase
@@ -195,7 +189,6 @@ export class TataTeleController {
     try {
       const { callId } = req.params;
       const { outcome, notes } = req.body;
-
 
       // Validate required fields
       if (!callId || !outcome) {
@@ -244,7 +237,6 @@ export class TataTeleController {
     try {
       const { organizationToken } = req.params;
 
-
       // Get organization by token
       const { data: organization, error: orgError } = await supabase
         .from('users')
@@ -259,7 +251,6 @@ export class TataTeleController {
         res.status(404).json({ error: 'Organization not found' });
         return;
       }
-
 
       const availableAgents = await TataTeleService.getAvailableAgents(organization.id);
 
@@ -282,7 +273,6 @@ export class TataTeleController {
     try {
       const { organizationToken } = req.params;
       const { agentId, isAvailable } = req.body;
-
 
       // Validate required fields
       if (!organizationToken || !agentId || typeof isAvailable !== 'boolean') {
@@ -347,7 +337,6 @@ export class TataTeleController {
       const { organizationToken } = req.params;
       const { incomingNumber, callerNumber } = req.body;
 
-
       // Get organization by token
       const { data: organization, error: orgError } = await supabase
         .from('users')
@@ -368,7 +357,6 @@ export class TataTeleController {
         incomingNumber: incomingNumber || '',
         callerNumber: callerNumber || ''
       };
-
 
       // Generate call ID for routing
       const callId = `tt_inbound_${Date.now()}_${Math.random().toString(36).substr(2, 9)}`;

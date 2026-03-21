@@ -18,4 +18,3 @@ router.get('/:id', OffboardingController.getById)
 
 export default router
 
-

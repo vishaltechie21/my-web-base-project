@@ -1,6 +1,5 @@
 import { useEffect, useState, useMemo, useCallback, useRef } from "react";
 
-
 import {
   useNavigate,
   useLocation,
@@ -30,8 +29,6 @@ import { removeSingleZohoFilterValue } from "../../utils/zohoFilters";
 import { FieldSelectionModal } from "../../components/modals/FieldSelectionModal";
 
 import { ACTIVITY_EXPORT_FIELDS, ExportUtils } from "../../utils/exportUtils";
-
-
 
 export default function Activities() {
   const { data: user } = useProfile();
@@ -138,10 +135,8 @@ export default function Activities() {
     message: defaultNavigationGuardMessage,
   });
 
-
   // Debounce search input
   const debouncedSearchTerm = useDebounce(searchInput, 300);
-
 
   const searchLeadId = searchParams.get("leadId") || "";
   const storedLeadId = useMemo(() => {
@@ -245,8 +240,6 @@ export default function Activities() {
       );
     };
   }, [defaultNavigationGuardMessage]);
-
-
 
   // Load single task for detail view
   const loadTask = useCallback(async (id: string) => {
@@ -782,7 +775,6 @@ export default function Activities() {
     }
   };
 
-
   const getTaskTypeIcon = (taskType: string) => {
     switch (taskType) {
       case "call":
@@ -834,7 +826,6 @@ export default function Activities() {
         return "text-gray-600 bg-gray-100";
     }
   };
-
 
   // Render task creation page if on /activities/new route
   if (isCreateTaskPage) {
@@ -918,7 +909,7 @@ export default function Activities() {
     // Render TaskDetailsModal as page with proper header (with modified onClose to navigate)
     return (
       <div className="mx-auto w-full max-w-7xl">
-        {/* Header Section - Matching Dashboard pattern */}
+        {}
         <div className="mb-8">
           <div className="flex items-center mb-4">
             <button
@@ -946,7 +937,7 @@ export default function Activities() {
           </div>
         </div>
 
-        {/* Task Details Content */}
+        {}
         <TaskDetailsModal
           isOpen={true}
           onClose={() => {
@@ -978,7 +969,7 @@ export default function Activities() {
 
   return (
     <div className="flex h-screen overflow-hidden">
-      {/* Filter Sidebar - Slider behavior */}
+      {}
       <div
         className={`flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-2xl rounded-lg transition-all duration-500 ease-in-out relative z-[60] ${showZohoFilters ? (isFilterCollapsed && !isFilterHovered ? "w-20 mr-5 opacity-100" : "w-80 mr-5 opacity-100") : "w-0 mr-0 opacity-0"}`}
         onMouseEnter={() => setIsFilterHovered(true)}
@@ -1004,7 +995,7 @@ export default function Activities() {
         />
       </div>
 
-      {/* Main Content */}
+      {}
       <div className="flex-1 overflow-y-auto">
         <div className="mx-auto w-full max-w-7xl p-6">
           <div className="bg-white rounded-lg shadow-sm border border-neutral-200">
@@ -1034,7 +1025,7 @@ export default function Activities() {
                   </div>
                 </div>
                 <div className="flex items-center gap-3">
-                  {/* Search Bar */}
+                  {}
                   <div className="relative flex-1 max-w-md">
                     <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
                       <i className="fas fa-search text-neutral-400"></i>
@@ -1085,7 +1076,7 @@ export default function Activities() {
               </div>
             </div>
 
-            {/* Results Summary */}
+            {}
             {(filteredTasks.length !== tasks.length ||
               activeZohoFiltersCount > 0 ||
               debouncedSearchTerm.trim()) && (
@@ -1108,7 +1099,7 @@ export default function Activities() {
                         </div>
                       </div>
 
-                      {/* Detailed Filter Information */}
+                      {}
                       {activeFilterDetails.length > 0 && (
                         <div className="ml-11 mt-2 space-y-2">
                           {activeFilterDetails.map((filter, index) => (
@@ -1192,7 +1183,7 @@ export default function Activities() {
                 </div>
               )}
 
-            {/* Filter Tabs */}
+            {}
             <div className="px-6 py-4 border-b border-neutral-200">
               <div className="flex gap-2 overflow-x-auto">
                 {[
@@ -1220,7 +1211,7 @@ export default function Activities() {
               </div>
             </div>
 
-            {/* Tasks List */}
+            {}
             <div className="p-6 relative">
               {tableLoading && (
                 <div className="absolute inset-0 bg-white/60 z-10 flex items-center justify-center rounded-lg">
@@ -1300,7 +1291,7 @@ export default function Activities() {
                               </p>
                             )}
 
-                            {/* Meeting Details */}
+                            {}
                             {task.task_metadata.task_type === "meeting" &&
                               task.task_metadata.meeting_date && (
                                 <div className="flex items-center gap-2 text-sm text-green-600 mb-2">
@@ -1315,7 +1306,7 @@ export default function Activities() {
                                 </div>
                               )}
 
-                            {/* Due Date */}
+                            {}
                             {task.task_metadata.due_date && (
                               <div className="flex items-center gap-2 text-sm text-orange-600 mb-2">
                                 <i className="fas fa-clock text-xs"></i>

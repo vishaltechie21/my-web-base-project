@@ -159,8 +159,6 @@ export default function OnboardingChecklists() {
     }
   }
 
-
-
   if (!canManage) {
     return (
       <div className="mx-auto w-full max-w-7xl p-6">
@@ -414,5 +412,4 @@ export default function OnboardingChecklists() {
     </div>
   )
 }
-
 

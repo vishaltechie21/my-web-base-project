@@ -99,7 +99,7 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
   return (
     <>
       <div className="relative" ref={dropdownRef}>
-        {/* Profile Button */}
+        {}
         <button
           onClick={() => setIsOpen(!isOpen)}
           className="flex items-center gap-2 rounded-full border border-neutral-200 bg-white px-3 py-2 text-sm font-medium text-neutral-700 shadow-sm hover:bg-neutral-50 hover:border-neutral-300 focus:outline-none focus:ring-2 focus:ring-primary transition-all duration-200 cursor-pointer"
@@ -117,10 +117,10 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
           <i className={`fa-solid fa-chevron-down text-neutral-400 text-xs transition-transform duration-200 ${isOpen ? 'rotate-180' : ''}`} aria-hidden></i>
         </button>
 
-        {/* Dropdown Menu */}
+        {}
         {isOpen && (
           <div className="absolute right-0 top-20  w-74 bg-white rounded-lg shadow-lg border border-neutral-200 z-[9999] overflow-hidden">
-            {/* Profile Header */}
+            {}
             <div className="px-4 py-3 border-b border-neutral-200 bg-gradient-to-r from-primary/5 to-primary/10">
               <div className="flex items-center gap-3">
                 <Avatar
@@ -135,7 +135,7 @@ export default function ProfileDropdown({ userData, avatarImage, formatRoleLabel
               </div>
             </div>
 
-            {/* Menu Items */}
+            {}
             <div className="py-2">
               <button
                 onClick={async () => {

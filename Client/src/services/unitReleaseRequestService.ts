@@ -555,9 +555,6 @@ class UnitReleaseRequestService {
 
   private async releaseUnitForLead(plotId: string, leadId: string, profile: CrmUserProfile, requesterName?: string) {
 
-
-
-
     await ProjectService.releaseUnitFromHold(plotId, profile, requesterName)
 
     const { data, error } = await supabase

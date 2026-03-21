@@ -12,10 +12,9 @@ export default function QuickActions({ onActionClick, className = '' }: QuickAct
   // Check if user can reassign leads (not agents)
   const canReassignLead = profile?.role !== 'agent'
 
-
   return (
     <div className={`bg-white rounded-lg ${className}`}>
-      {/* Quick Actions Header */}
+      {}
       <div className="px-6 py-4 border-b border-gray-200 flex items-center justify-between">
         <h3 className="text-lg font-semibold text-gray-900 flex items-center">
           <i className="fas fa-bolt text-primary mr-2"></i>
@@ -23,9 +22,9 @@ export default function QuickActions({ onActionClick, className = '' }: QuickAct
         </h3>
       </div>
 
-      {/* Actions Row */}
+      {}
       <div className="px-6 py-4 flex items-center gap-3 overflow-x-auto">
-        {/* Primary Actions - Colored Buttons */}
+        {}
         {profile?.role === 'agent' && (
           <button
             onClick={() => onActionClick('call', 'outbound_call')}
@@ -52,10 +51,10 @@ export default function QuickActions({ onActionClick, className = '' }: QuickAct
           Task
         </button>
 
-        {/* Divider */}
+        {}
         <div className="h-8 w-px bg-gray-300"></div>
 
-        {/* Secondary Actions - White/Light Buttons */}
+        {}
         {canReassignLead && (
           <button
             onClick={() => onActionClick('assignment', 'lead_reassigned')}
@@ -83,7 +82,7 @@ export default function QuickActions({ onActionClick, className = '' }: QuickAct
           <i className="fas fa-chevron-down text-xs"></i>
         </button>
 
-        {/* More Options */}
+        {}
         <button
           className="flex items-center justify-center w-10 h-10 bg-white border border-gray-300 text-gray-700 rounded-lg hover:bg-gray-50 transition-colors duration-200"
           title="More options"

@@ -7,7 +7,7 @@ export default function Support() {
   return (
     <div className="min-h-screen bg-neutral-50">
       <div className="mx-auto w-full max-w-7xl px-4 py-10">
-        {/* Back link */}
+        {}
         <div className="mb-4">
           <Link to="/login" className="inline-flex items-center text-primary hover:text-primary-dark transition-colors">
             <i className="fas fa-arrow-left mr-2"></i>
@@ -15,7 +15,7 @@ export default function Support() {
           </Link>
         </div>
 
-        {/* Page header - match Dashboard */}
+        {}
         <div className="mb-8">
           <div className="flex items-center mb-4">
             <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -28,7 +28,7 @@ export default function Support() {
           </div>
         </div>
 
-        {/* Tabs */}
+        {}
         <div className="bg-background-secondary rounded-lg shadow-lg border">
           <div className="px-6 pt-6">
             <div className="flex border-b border-neutral-200">
@@ -50,7 +50,7 @@ export default function Support() {
           </div>
 
           <div className="p-6">
-            {/* FAQ Content */}
+            {}
             {activeTab === 'faq' && (
               <div className="grid grid-cols-1 gap-4">
                 {[
@@ -96,7 +96,7 @@ export default function Support() {
               </div>
             )}
 
-            {/* Contact Content */}
+            {}
             {activeTab === 'contact' && (
               <div className="space-y-6">
                 <div className="bg-primary-50 rounded-lg p-6">

@@ -83,7 +83,6 @@ export class AssignmentService {
         return null;
       }
 
-
       // Route to appropriate assignment algorithm
       let assignedAgentId: string | null = null;
       switch (assignmentMethod) {
@@ -330,10 +329,8 @@ export class AssignmentService {
         return await this.assignRoundRobin(agents, ruleId);
       }
 
-
       const leadParts = this.buildLeadLocationParts(lead);
       const leadLocationLabel = [leadParts.street, leadParts.city, leadParts.state].filter(Boolean).join(' ');
-
 
       if (!leadParts.city && !leadParts.street && !leadParts.state) {
         return await this.assignRoundRobin(agents, ruleId);
@@ -343,7 +340,6 @@ export class AssignmentService {
         const agentParts = this.buildAgentLocationParts(agent);
         return this.locationMatches(leadParts, agentParts);
       });
-
 
       if (matchingAgents.length === 0) {
         return null;

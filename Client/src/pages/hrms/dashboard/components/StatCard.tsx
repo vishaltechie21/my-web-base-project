@@ -54,4 +54,3 @@ export function StatCard({ title, value, icon, variant = 'primary', onClick }: S
   )
 }
 
-

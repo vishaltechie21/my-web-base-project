@@ -188,7 +188,6 @@ export default function MetaManualLinkPage() {
         }
     }, [step]);
 
-
     // Step 1: Save Credentials
     const handleSaveCredentials = async (e: React.FormEvent) => {
         e.preventDefault();
@@ -283,7 +282,6 @@ export default function MetaManualLinkPage() {
     // We need to fetch the UUID for synced forms.
     // Let's update `fetchFormsFromMeta` again to properly map `id` (Meta ID) and `db_id` (UUID).
 
-
     // Sync a single form
     const handleSyncForm = async (form: MetaForm) => {
         if (!config) return;
@@ -373,7 +371,6 @@ export default function MetaManualLinkPage() {
             params.append('fields', 'leadgen,feed');
             params.append('access_token', appAccessToken); // App Token for authentication
 
-
             const res = await fetch(url, {
                 method: 'POST',
                 body: params
@@ -422,7 +419,7 @@ export default function MetaManualLinkPage() {
                     {step === 3 && 'Enable real-time lead delivery via Webhooks.'}
                 </p>
 
-                {/* Steps Indicator */}
+                {}
                 <div className="flex items-center mt-6 space-x-4">
                     <div className={`flex items-center ${step >= 1 ? 'text-primary' : 'text-neutral-400'}`}>
                         <div className={`w-8 h-8 rounded-full flex items-center justify-center border-2 ${step >= 1 ? 'border-primary bg-primary text-white' : 'border-neutral-300'}`}>1</div>
@@ -455,7 +452,7 @@ export default function MetaManualLinkPage() {
                 </div>
             )}
 
-            {/* STEP 1: CREDENTIALS */}
+            {}
             {step === 1 && (
                 <div className="bg-white rounded-xl shadow-lg p-6">
                     <form onSubmit={handleSaveCredentials}>
@@ -495,7 +492,7 @@ export default function MetaManualLinkPage() {
                 </div>
             )}
 
-            {/* STEP 2: SYNC FORMS */}
+            {}
             {step === 2 && (
                 <div className="space-y-6">
                     <div className="bg-white rounded-xl shadow-lg overflow-hidden">
@@ -595,7 +592,7 @@ export default function MetaManualLinkPage() {
                 </div>
             )}
 
-            {/* STEP 3: CONFIGURE WEBHOOKS */}
+            {}
             {step === 3 && (
                 <div className="space-y-6">
                     <div className="bg-white rounded-xl shadow-lg p-6">
@@ -628,7 +625,7 @@ export default function MetaManualLinkPage() {
                             </div>
                         </div>
 
-                        {/* System Info with Editable Inputs */}
+                        {}
                         <div className="bg-neutral-50 px-4 py-3 rounded-lg border border-neutral-200 mb-6">
                             <h4 className="text-xs font-bold text-neutral-500 uppercase mb-2">System Webhook Settings</h4>
                             <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-sm">

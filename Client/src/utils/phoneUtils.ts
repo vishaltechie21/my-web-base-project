@@ -16,4 +16,3 @@ export const buildPhoneVariants = (phone?: string | null): string[] => {
   return Array.from(variants);
 };
 
-

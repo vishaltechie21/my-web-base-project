@@ -397,7 +397,7 @@ export default function MyPerformance() {
           </div>
         ) : (
           <>
-            {/* Overall Performance Summary Cards */}
+            {}
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6 mb-8">
               <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                 <div className="flex items-center justify-between mb-4">
@@ -451,7 +451,7 @@ export default function MyPerformance() {
               </div>
             </div>
 
-            {/* Bar Chart Section */}
+            {}
             <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-8">
               <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-4">
                 <i className="fas fa-chart-bar w-5 h-5 mr-2 text-neutral-600" />
@@ -527,7 +527,7 @@ export default function MyPerformance() {
               </div>
             </div>
 
-            {/* Pipeline Cards Section */}
+            {}
             <div className="mb-8">
               <h2 className="text-lg font-semibold text-neutral-900 flex items-center mb-6">
                 <i className="fas fa-columns w-5 h-5 mr-2 text-neutral-600" />
@@ -677,5 +677,4 @@ export default function MyPerformance() {
     </div>
   )
 }
-
 

@@ -160,7 +160,7 @@ export default function GoogleAdsSearchTerms() {
 
   return (
     <div className="flex w-full min-h-0 overflow-x-hidden">
-      {/* Filter Sidebar */}
+      {}
       {showZohoFilters && profile && (
         <div
           className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
@@ -180,10 +180,10 @@ export default function GoogleAdsSearchTerms() {
         </div>
       )}
 
-      {/* Main Content */}
+      {}
       <div className="flex-1 min-w-0">
         <div className="mx-auto w-full max-w-7xl">
-          {/* Header */}
+          {}
           <div className="flex items-start justify-between mb-8">
             <div className="flex items-start">
               <div className="w-12 h-12 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -236,17 +236,15 @@ export default function GoogleAdsSearchTerms() {
                 )}
               </button>
 
-
             </div>
           </div>
 
-          {/* Date Range Picker */}
+          {}
           <div className="mb-6">
             <GoogleAdsDateRangePicker value={dateRange} onChange={handleDateRangeChange} />
           </div>
 
-
-          {/* Summary Cards */}
+          {}
           <div className="grid grid-cols-1 md:grid-cols-4 gap-4 mb-6">
             <div className="bg-background-secondary p-4 rounded-lg shadow border">
               <p className="text-sm text-neutral-600">Total Impressions</p>
@@ -268,7 +266,7 @@ export default function GoogleAdsSearchTerms() {
             </div>
           </div>
 
-          {/* Search Terms Table */}
+          {}
           <div className="bg-background-secondary rounded-lg shadow-lg border">
             {loading ? (
               <div className="flex items-center justify-center py-12">
@@ -378,7 +376,7 @@ export default function GoogleAdsSearchTerms() {
             )}
           </div>
 
-          {/* Summary */}
+          {}
           {filteredSearchTerms.length > 0 && (
             <div className="mt-4 text-sm text-neutral-600">
               Showing {filteredSearchTerms.length} of {searchTerms.length} search terms

@@ -71,7 +71,7 @@ export default function WebsiteIntegrations() {
 
   return (
     <div className="mx-auto w-full max-w-7xl">
-      {/* Header */}
+      {}
       <div className="mb-8">
         <div className="flex items-center mb-6">
           <div className="flex items-center">
@@ -97,12 +97,12 @@ export default function WebsiteIntegrations() {
         )}
       </div>
 
-      {/* Website Integration Options */}
+      {}
       <div className="mb-8">
         <h2 className="text-2xl font-semibold text-neutral-900 mb-6">Website Lead Capture</h2>
 
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          {/* Main Website Integration */}
+          {}
           <div className="bg-white border border-neutral-200 rounded-lg p-6 shadow-sm hover:shadow-md transition-shadow duration-200">
             <div className="flex items-start mb-4">
               <div className="w-16 h-16 bg-primary rounded-xl flex items-center justify-center mr-4 shadow-lg">
@@ -142,7 +142,7 @@ export default function WebsiteIntegrations() {
         </div>
       </div>
 
-      {/* Configured Websites */}
+      {}
       {websites.length > 0 && (
         <div className="mb-8">
           <div className="flex items-center justify-between mb-6">
@@ -215,7 +215,7 @@ export default function WebsiteIntegrations() {
         </div>
       )}
 
-      {/* Getting Started Guide */}
+      {}
       {websites.length === 0 && (
         <div className="mb-8">
           <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
@@ -258,7 +258,7 @@ export default function WebsiteIntegrations() {
         </div>
       )}
 
-      {/* Website Configuration Modal */}
+      {}
       {showWebsiteModal && user?.organization_token && (
         <WebsiteConfigModal
           isOpen={showWebsiteModal}

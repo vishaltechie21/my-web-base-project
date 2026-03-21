@@ -215,7 +215,7 @@ export default function CreateOffboarding() {
 
   return (
     <div className="mx-auto w-full max-w-7xl p-6">
-      {/* Header */}
+      {}
       <div className="mb-8 flex items-center">
         <button
           type="button"
@@ -251,7 +251,7 @@ export default function CreateOffboarding() {
 
       <form onSubmit={handleSubmit} className="bg-background-secondary border rounded-lg shadow-lg p-6">
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-          {/* Employee */}
+          {}
           <div className="lg:col-span-2">
             <label className="block text-sm font-medium text-neutral-700 mb-2">
               Employee <span className="text-error">*</span>
@@ -281,7 +281,7 @@ export default function CreateOffboarding() {
             )}
           </div>
 
-          {/* Exit date */}
+          {}
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">
               Exit Date <span className="text-error">*</span>
@@ -295,7 +295,7 @@ export default function CreateOffboarding() {
             />
           </div>
 
-          {/* Checklist */}
+          {}
           <div>
             <label className="block text-sm font-medium text-neutral-700 mb-2">
               Offboarding Checklist <span className="text-error">*</span>
@@ -316,7 +316,7 @@ export default function CreateOffboarding() {
             </select>
           </div>
 
-          {/* Exit reason */}
+          {}
           <div className="lg:col-span-2">
             <label className="block text-sm font-medium text-neutral-700 mb-2">
               Exit Reason <span className="text-error">*</span>
@@ -342,7 +342,7 @@ export default function CreateOffboarding() {
             </p>
           </div>
 
-          {/* HR Assignment */}
+          {}
           <div className="lg:col-span-2">
             <label className="block text-sm font-medium text-neutral-700 mb-2">
               Assigned HR <span className="text-error">*</span>
@@ -373,7 +373,7 @@ export default function CreateOffboarding() {
           </div>
         </div>
 
-        {/* Actions */}
+        {}
         <div className="mt-8 flex justify-end gap-4">
           <button
             type="button"
@@ -404,5 +404,4 @@ export default function CreateOffboarding() {
     </div>
   )
 }
-
 

@@ -124,12 +124,10 @@ export default function MetaWebhookConfig() {
         throw formsRes.error;
       }
 
-
       // Use rules from direct DB query - this includes all rules regardless of agents
       // RuleManagementService only returns rules with agents, so use the direct query
       // Filter to only include active rules for the dropdown
       const allRules = (rulesCheckRes.data || rulesList || []).filter((r: { is_active?: boolean }) => r.is_active !== false);
-
 
       // Map assignment rules to forms using the assignment_rule column
       // Include all rules in the map (even inactive ones) so we can show existing assignments
@@ -181,13 +179,11 @@ export default function MetaWebhookConfig() {
       const url = `${API_BASE_URL}/api/meta-forms/forms/${formId}/assignment-rule`;
       const requestBody = { rule_id: ruleId };
 
-
       const res = await fetch(url, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(requestBody)
       });
-
 
       if (!res.ok) {
         const errorText = await res.text();
@@ -232,7 +228,6 @@ export default function MetaWebhookConfig() {
 
       // Use the first config to sync forms
       const config = configs[0];
-
 
       const res = await fetch(`${API_BASE_URL}/api/meta-forms/forms/fetch-from-meta`, {
         method: 'POST',
@@ -506,7 +501,7 @@ export default function MetaWebhookConfig() {
 
   return (
     <div className="mx-auto w-full max-w-4xl">
-      {/* Header */}
+      {}
       <div className="mb-8">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center">
@@ -521,11 +516,10 @@ export default function MetaWebhookConfig() {
             </div>
           </div>
 
-
         </div>
       </div>
 
-      {/* Webhook Configuration Details */}
+      {}
       <div className="bg-white rounded-lg shadow-lg p-6 mb-8 border border-neutral-200">
         <div className="flex items-center justify-between mb-4">
           <h3 className="text-lg font-bold text-neutral-800">App Configuration</h3>
@@ -717,7 +711,7 @@ export default function MetaWebhookConfig() {
         </div>
       </div>
 
-      {/* Error Message */}
+      {}
       {error && (
         <div className="mb-6 p-4 bg-error-light border border-error-light rounded-lg">
           <div className="flex">
@@ -740,7 +734,7 @@ export default function MetaWebhookConfig() {
         </div>
       )}
 
-      {/* Success Message */}
+      {}
       {success && (
         <div className="mb-6 p-4 bg-success-light border border-success-light rounded-lg">
           <div className="flex">
@@ -763,8 +757,7 @@ export default function MetaWebhookConfig() {
         </div>
       )}
 
-
-      {/* Add/Edit Form */}
+      {}
       {showAddForm && (
         <div className="bg-white rounded-lg shadow-lg p-8">
           <div className="mb-6">

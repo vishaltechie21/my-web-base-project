@@ -709,7 +709,6 @@ const LeadForm: React.FC = () => {
     return;
   };
 
-
   /**
    * Validates the form data and sets error messages
    * @returns true if form is valid, false otherwise
@@ -1117,7 +1116,7 @@ const LeadForm: React.FC = () => {
   return (
     <div className="bg-neutral-50">
       <div className="mx-auto w-full max-w-7xl">
-        {/* Header */}
+        {}
         <div className="mb-8">
           <div className="flex items-center justify-between mb-4">
             <div className="flex items-center">
@@ -1158,9 +1157,9 @@ const LeadForm: React.FC = () => {
 
             <div className="px-8 py-6">
 
-              {/* Basic Information Section */}
+              {}
               <div className="space-y-6 mb-6">
-                {/* Title and Company Row */}
+                {}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <div>
                     <label className="block text-sm font-medium text-neutral-700">Title</label>
@@ -1224,7 +1223,7 @@ const LeadForm: React.FC = () => {
                   </div>
                 </div>
 
-                {/* Other fields */}
+                {}
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   <div className="grid grid-cols-4 gap-2">
                     <div className="col-span-1">
@@ -1317,7 +1316,7 @@ const LeadForm: React.FC = () => {
                 </div>
               </div>
 
-              {/* Contact Information Section */}
+              {}
               <div className="my-6 border-t border-neutral-200"></div>
               <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
                 <i className="fas fa-phone text-primary mr-2"></i>
@@ -1451,7 +1450,7 @@ const LeadForm: React.FC = () => {
                 </div>
               </div>
 
-              {/* Address Information Section */}
+              {}
               <div className="my-6 border-t border-neutral-200"></div>
               <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
                 <i className="fas fa-map-marker-alt text-primary mr-2"></i>
@@ -1550,7 +1549,7 @@ const LeadForm: React.FC = () => {
                 </div>
               </div>
 
-              {/* Lead Information Section */}
+              {}
               <div className="my-6 border-t border-neutral-200"></div>
               <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
                 <i className="fas fa-briefcase text-primary mr-2"></i>
@@ -1606,23 +1605,14 @@ const LeadForm: React.FC = () => {
                 </div>
               </div>
 
-              {/* Additional Information Section */}
+              {}
               <div className="my-6 border-t border-neutral-200"></div>
               <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
                 <i className="fas fa-info-circle text-primary mr-2"></i>
                 Additional Information
               </h3>
               <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
-                {/* <div>
-                <label className="block text-sm font-medium text-neutral-700">Activity Time</label>
-                <input
-                  type="datetime-local"
-                  value={form.activityTime}
-                  onChange={(e) => updateField('activityTime', e.target.value)}
-                  placeholder="Select date and time"
-                  className="mt-1 w-full px-4 py-2.5 rounded-lg border border-neutral-300 bg-white text-neutral-900 placeholder-neutral-400 focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary transition-colors"
-                />
-              </div> */}
+                {}
 
                 <div>
                   <label className="block text-sm font-medium text-neutral-700">Date of Birth</label>
@@ -1643,7 +1633,7 @@ const LeadForm: React.FC = () => {
                 </div>
               </div>
 
-              {/* Description Section */}
+              {}
               <div className="my-6 border-t border-neutral-200"></div>
               <h3 className="text-md font-semibold text-neutral-900 mb-4 flex items-center">
                 <i className="fas fa-align-left text-primary mr-2"></i>

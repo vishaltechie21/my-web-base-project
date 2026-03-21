@@ -1333,7 +1333,6 @@ export class ProjectService {
     }
   }
 
-
   /**
    * Release a unit from hold for a specific user.
    * Logic:

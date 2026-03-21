@@ -59,7 +59,7 @@ export default function ConfirmationDialog({
 
   const modalContent = (
     <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
-      {/* Backdrop */}
+      {}
       <div
         className="absolute inset-0 backdrop-blur-sm transition-opacity"
         style={{
@@ -70,9 +70,9 @@ export default function ConfirmationDialog({
         aria-hidden="true"
       />
 
-      {/* Dialog */}
+      {}
       <div className="relative bg-white rounded-lg shadow-xl max-w-md w-full transform transition-all">
-        {/* Header */}
+        {}
         <div className="px-6 py-4 border-b border-neutral-200">
           <div className="flex items-center gap-3">
             <div className="w-10 h-10 bg-error-light rounded-full flex items-center justify-center">
@@ -84,14 +84,14 @@ export default function ConfirmationDialog({
           </div>
         </div>
 
-        {/* Content */}
+        {}
         <div className="px-6 py-4">
           <p className="text-sm text-neutral-600 leading-relaxed">
             {message}
           </p>
         </div>
 
-        {/* Actions */}
+        {}
         <div className="px-6 py-4 bg-neutral-50 rounded-b-lg flex gap-3 justify-end">
           <button
             onClick={onClose}

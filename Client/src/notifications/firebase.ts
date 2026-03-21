@@ -71,7 +71,6 @@ export async function requestNotificationPermission(userId: string) {
       return null;
     }
 
-
     if ("serviceWorker" in navigator) {
       const registration = await navigator.serviceWorker.getRegistration(
         "/firebase-messaging-sw.js",
@@ -89,7 +88,6 @@ export async function requestNotificationPermission(userId: string) {
       const token = await getToken(messaging, {
         vapidKey: import.meta.env.VITE_FIREBASE_VAPID_KEY || import.meta.env.VITE_VAPID_KEY,
       });
-
 
       if (token) {
         const result = await saveTokenToDatabase(userId, token);

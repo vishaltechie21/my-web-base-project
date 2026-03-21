@@ -51,7 +51,6 @@ export class AssignmentService {
         ? await this.getRuleAgents(ruleId)
         : await this.getOrganizationAgents(organizationId);
 
-
       if (!agents || agents.length === 0) {
         console.warn('⚠️ No agents available for assignment. Rule may have no agents configured.');
         return null;
@@ -77,7 +76,6 @@ export class AssignmentService {
           console.warn(`⚠️ Unknown assignment algorithm: ${assignmentMethod}, falling back to round_robin`);
           assignedAgentId = await this.assignRoundRobin(agents, ruleId);
       }
-
 
       return assignedAgentId;
     } catch (error) {
@@ -325,10 +323,8 @@ export class AssignmentService {
         return await this.assignRoundRobin(agents, ruleId);
       }
 
-
       const leadParts = await this.resolveLeadLocationParts(lead);
       const leadLocationLabel = [leadParts.street, leadParts.city, leadParts.state].filter(Boolean).join(' ');
-
 
       if (!leadParts.city && !leadParts.street && !leadParts.state) {
         console.warn('⚠️ Lead has no location/city. Fallback to Round Robin.');
@@ -339,7 +335,6 @@ export class AssignmentService {
         const agentParts = this.buildAgentLocationParts(agent);
         return this.locationMatches(leadParts, agentParts);
       });
-
 
       if (matchingAgents.length === 0) {
         console.warn(`⚠️ No agents found for location "${leadLocationLabel}". Skipping assignment.`);
@@ -460,7 +455,6 @@ export class AssignmentService {
         state: (item as unknown as { users: { state?: string | null } }).users.state ?? null
       })) || [];
 
-
       if (agents.length === 0) {
         console.warn('⚠️ No active agents found for rule:', ruleId);
       }
@@ -494,7 +488,6 @@ export class AssignmentService {
         city: (agent.city as string | null) ?? null,
         state: (agent.state as string | null) ?? null
       })) || [];
-
 
       return agents;
     } catch (error) {

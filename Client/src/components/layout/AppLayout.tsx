@@ -397,7 +397,7 @@ export default function AppLayout() {
   return (
     <div className="h-screen overflow-hidden bg-neutral-50 text-neutral-900">
       <div className="flex h-full">
-        {/* Desktop Sidebar */}
+        {}
         {activeModule === 'crm' && (
           <aside
             className={`hidden ${isSidebarExpanded ? 'w-72' : 'w-20'} shrink-0 border-r bg-white/95 backdrop-blur-lg shadow-lg lg:block z-40 transition-all duration-300 relative overflow-visible ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
@@ -413,11 +413,11 @@ export default function AppLayout() {
                 <img src="/logo.png" alt="Maxpine CRM" className="w-10 h-10 object-contain" />
                 {isSidebarExpanded && <span className="text-primary font-bold">{sidebarBrand}</span>}
               </div>
-              {/* Sidebar controls — polished layout (prevents overlap with logo) */}
+              {}
               <div className={`absolute top-1/2 -translate-y-1/2 ${isSidebarExpanded ? 'right-3' : '-right-4'} z-[60] transition-opacity duration-200 ${isSidebarExpanded ? 'opacity-100' : (!autoSidebarMode ? 'opacity-100' : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto')}`}>
                 {isSidebarExpanded ? (
                   <div className="flex items-center gap-2 bg-white/95 border border-neutral-200 rounded-md p-1">
-                    {/* Auto/manual toggle (visible when expanded) */}
+                    {}
                     <button
                       onClick={() => setAutoSidebarMode((m) => !m)}
                       title={autoSidebarMode ? 'Auto sidebar: on' : 'Auto sidebar: off'}
@@ -430,7 +430,7 @@ export default function AppLayout() {
                       )}
                     </button>
 
-                    {/* Manual collapse (expanded + manual mode) */}
+                    {}
                     {!autoSidebarMode && (
                       <button
                         onClick={handleManualSidebarClose}
@@ -459,7 +459,7 @@ export default function AppLayout() {
           </aside>
         )}
 
-        {/* HRMS Desktop Sidebar */}
+        {}
         {activeModule === 'hrms' && (
           <aside
             className={`hidden ${isSidebarExpanded ? 'w-72' : 'w-20'} shrink-0 border-r bg-white/95 backdrop-blur-lg shadow-lg lg:block transition-all duration-300 relative overflow-visible ${shouldDisableNavigation ? 'pointer-events-none opacity-50' : ''}`}
@@ -475,7 +475,7 @@ export default function AppLayout() {
                 <img src="/logo.png" alt="Maxpine CRM" className="w-12 h-12 object-contain" />
                 {isSidebarExpanded && <span className="text-primary font-bold">{sidebarBrand}</span>}
               </div>
-              {/* Sidebar controls — polished layout for HRMS header */}
+              {}
               <div className={`absolute top-1/2 -translate-y-1/2 ${isSidebarExpanded ? 'right-3' : '-right-4'} z-[60] transition-opacity duration-200 ${isSidebarExpanded ? 'opacity-100' : (!autoSidebarMode ? 'opacity-100' : 'opacity-0 pointer-events-none group-hover:opacity-100 group-hover:pointer-events-auto')}`}>
                 {isSidebarExpanded ? (
                   <div className="flex items-center gap-2 bg-white/95 border border-neutral-200 rounded-md p-1">
@@ -517,7 +517,7 @@ export default function AppLayout() {
           </aside>
         )}
 
-        {/* Mobile Sidebar Overlay */}
+        {}
         {sidebarOpen && (
           <div className="fixed inset-0 z-50 lg:hidden" aria-hidden="true">
             <div
@@ -575,7 +575,7 @@ export default function AppLayout() {
           </div>
         )}
 
-        {/* Main Content */}
+        {}
         <main className="flex-1 flex flex-col min-h-0 overflow-hidden">
           <div
             className="flex h-16 shrink-0 items-center justify-between border-b border-neutral-200 bg-white/95 px-3 lg:px-6 shadow-sm relative z-50 w-full"
@@ -596,8 +596,8 @@ export default function AppLayout() {
               </div>
             </div>
             <div className="flex items-center gap-3">
-              {/* Module Switcher */}
-              {/* Hide CRM toggle for "other" role unless they have CRM features explicitly granted */}
+              {}
+              {}
               {hasHRMSFeature && profile?.role !== 'hr' && (
                 (profile?.role !== 'other' || (profile.features && profile.features.some(f => f !== 'hrms'))) && (
                   <div className="flex items-center gap-2 border-r border-neutral-200 pr-3 mr-2">

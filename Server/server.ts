@@ -54,7 +54,6 @@ import uploadRoutes from './src/routes/upload.js';
 import propertiesRoutes from './src/routes/properties.js';
 import adminAnalyticsRoutes from './src/routes/adminAnalytics.js';
 
-
 const app = express();
 const server = http.createServer(app);
 
@@ -693,7 +692,6 @@ server.listen(SERVER_CONFIG.PORT, () => {
   // Initialize WhatsAppWebhook with Socket.IO
   WhatsAppWebhook.setSocketIO(io);
 
-
   // Start quotation expiry scheduled check
   QuotationExpiryService.startScheduledCheck();
 
@@ -862,7 +860,6 @@ io.on('connection', async (socket: Socket) => {
 // Handle Socket.IO connection errors
 io.on('connection_error', (err: Error) => {
 });
-
 
 // Graceful shutdown handling
 process.on('SIGTERM', () => {

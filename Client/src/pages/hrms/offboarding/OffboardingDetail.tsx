@@ -204,7 +204,7 @@ export default function OffboardingDetail() {
         </div>
       )}
 
-      {/* Summary */}
+      {}
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-3 mb-8">
         <div className="bg-background-secondary border rounded-lg p-6 shadow-lg">
           <p className="text-neutral-500 text-sm mb-1">Exit Date</p>
@@ -235,7 +235,7 @@ export default function OffboardingDetail() {
         </div>
       </div>
 
-      {/* Actions */}
+      {}
       {(canStart || canFinalize || canReject) && (
         <div className="bg-background-secondary border rounded-lg shadow-lg p-6 mb-8">
           <h2 className="text-lg font-semibold text-neutral-900 mb-4">Actions</h2>
@@ -277,7 +277,7 @@ export default function OffboardingDetail() {
         </div>
       )}
 
-      {/* Checklist */}
+      {}
       <div className="bg-background-secondary border rounded-lg shadow-lg p-6">
         <div className="flex items-center justify-between mb-4">
           <h2 className="text-lg font-semibold text-neutral-900">Checklist Items</h2>
@@ -332,5 +332,4 @@ export default function OffboardingDetail() {
     </div>
   )
 }
-
 

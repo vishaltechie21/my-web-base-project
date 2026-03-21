@@ -55,7 +55,6 @@ export class GoogleAdsAPI {
         'developer-token': developerToken,
       };
 
-
       // LOG THE FULL TOKEN AS REQUESTED BY USER
       if (accessToken) {
       } else {
@@ -65,7 +64,6 @@ export class GoogleAdsAPI {
       if (!developerToken) {
         console.error('❌ Backend: DEVELOPER TOKEN IS MISSING!');
       }
-
 
       const response = await fetch(
         `${API_CONFIG.GOOGLE_ADS.BASE_URL}/customers:listAccessibleCustomers`,
@@ -104,12 +102,10 @@ export class GoogleAdsAPI {
         throw new Error(errorMessage);
       }
 
-
       const data: GoogleAdsAccessibleCustomersResponse = await response.json();
       const customerIds = data.resourceNames?.map((name) =>
         name.replace('customers/', '')
       ) || [];
-
 
       // Get detailed account information for each customer using API version v21
       const accounts: GoogleAdsAccount[] = [];
@@ -153,7 +149,6 @@ export class GoogleAdsAPI {
     if (!developerToken) {
       throw new Error('Google Ads developer token is not configured');
     }
-
 
     // Try method 1: Use customers:get REST endpoint (simpler, better for permissions)
     try {
@@ -238,7 +233,6 @@ export class GoogleAdsAPI {
       return null;
     }
 
-
     return {
       customerId: result.id.toString(),
       descriptiveName: result.descriptiveName || '',
@@ -259,7 +253,6 @@ export class GoogleAdsAPI {
         startDate ||
         new Date(Date.now() - 30 * 24 * 60 * 60 * 1000).toISOString().slice(0, 10);
       const defaultEndDate = endDate || new Date().toISOString().slice(0, 10);
-
 
       // Use only API version v21
 
@@ -298,7 +291,6 @@ export class GoogleAdsAPI {
         const conversionData: GoogleAdsConversionResponse = await conversionResponse.json();
         const conversions = conversionData.results || [];
 
-
         if (conversions.length > 0) {
           // Try to fetch actual conversion data
           const performanceQuery = `
@@ -321,7 +313,6 @@ export class GoogleAdsAPI {
             LIMIT 50
           `;
 
-
           const performanceResponse = await fetch(
             `${API_CONFIG.GOOGLE_ADS.BASE_URL}/customers/${customerId}/googleAds:search`,
             {
@@ -340,7 +331,6 @@ export class GoogleAdsAPI {
           if (performanceResponse.ok) {
             const performanceData: GoogleAdsSearchResponse = await performanceResponse.json();
             const performanceResults: GoogleAdsPerformanceResult[] = performanceData.results || [];
-
 
             leads = performanceResults.map((result, index) => {
               const lead: GoogleAdsLead = {
@@ -365,7 +355,6 @@ export class GoogleAdsAPI {
                 device: result.segments?.device || null,
                 createdTime: result.segments?.date ? new Date(result.segments.date).toISOString() : new Date().toISOString(),
               };
-
 
               return lead;
             });

@@ -19,7 +19,6 @@ export default function GoogleAdsAds() {
     }
   };
 
-
   // const filteredAds = ads.filter((ad) => matchesZohoFilters(ad, zohoFilters));
   const filteredAds = ads;
 
@@ -43,9 +42,6 @@ export default function GoogleAdsAds() {
       </div>
 
       <div className="bg-background-secondary rounded-lg shadow-lg border p-6">
-
-
-
 
         {loading ? (
           <div className="flex items-center justify-center py-12">

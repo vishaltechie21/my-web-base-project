@@ -33,7 +33,6 @@ interface ProcessingReportItem {
 // Helper to normalize employee ID
 const normalizeId = (id: string) => id.trim().toUpperCase();
 
-
 export class SoapBiometricService {
     private static isRunning = false;
     private static readonly DEFAULT_SOAP_ACTION = 'http://tempuri.org/GetTransactionsLog';
@@ -129,7 +128,6 @@ export class SoapBiometricService {
                 throw new Error('Device not found');
             }
 
-
             // Format dates
             const fromStr = this.formatDateForSoap(fromDate);
             const toStr = this.formatDateForSoap(toDate);
@@ -181,7 +179,6 @@ export class SoapBiometricService {
                 return;
             }
 
-
             // Determine time range
             // If never synced, default to start of today (00:00) as per requirements
             let fromDate: Date;
@@ -219,7 +216,6 @@ export class SoapBiometricService {
                 .from('biometric_devices')
                 .update({ last_sync_at: toDate.toISOString() })
                 .eq('id', device.id);
-
 
         } catch (error) {
             console.error(`Error processing device ${device.device_name}:`, error);
@@ -507,7 +503,6 @@ export class SoapBiometricService {
             // Find User ID (Strict Match on employee_id)
             // Requirement: Match biometric_code with CRM employees where UPPER(employee_id) = biometric_code
             const normalizedEmpId = normalizeId(empId);
-
 
             let userData = null;
 

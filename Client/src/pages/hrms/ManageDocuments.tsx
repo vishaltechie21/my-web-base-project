@@ -443,7 +443,7 @@ export default function ManageDocuments() {
 
     return (
         <div className="flex min-h-screen overflow-hidden">
-            {/* Filter Sidebar */}
+            {}
             {showFilters && (
                 <div
                     className={`${(isFilterCollapsed && !isFilterHovered) ? 'w-20' : 'w-80'} flex-shrink-0 overflow-hidden border-r border-neutral-200 shadow-lg rounded-lg mr-5 transition-all duration-300 relative`}
@@ -464,12 +464,10 @@ export default function ManageDocuments() {
                 </div>
             )}
 
-
-
-            {/* Main Content */}
+            {}
             <div className="flex-1 overflow-y-auto">
                 <div className="mx-auto w-full max-w-7xl p-6">
-                    {/* Header */}
+                    {}
                     <div className="mb-8">
                         <div className="flex items-center justify-between mb-4">
                             <div className="flex items-center">
@@ -482,9 +480,9 @@ export default function ManageDocuments() {
                                 </div>
                             </div>
 
-                            {/* Action buttons */}
+                            {}
                             <div className="flex items-center gap-3">
-                                {/* Search Bar */}
+                                {}
                                 <div className="relative">
                                     <i className="fas fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-neutral-400"></i>
                                     <input
@@ -496,7 +494,7 @@ export default function ManageDocuments() {
                                     />
                                 </div>
 
-                                {/* Filter Toggle Button */}
+                                {}
                                 <button
                                     data-filter-toggle="true"
                                     onClick={(e) => {
@@ -518,7 +516,7 @@ export default function ManageDocuments() {
                                     )}
                                 </button>
 
-                                {/* Upload Button */}
+                                {}
                                 <button
                                     onClick={() => setShowUploadForm(true)}
                                     className="px-4 py-2 bg-primary text-white rounded-lg hover:bg-primary/90 transition-colors"
@@ -530,7 +528,7 @@ export default function ManageDocuments() {
                         </div>
                     </div>
 
-                    {/* Active Filters Indicator */}
+                    {}
                     {activeFilterCount > 0 && (
                         <ActiveFiltersIndicator
                             filterCount={activeFilterCount}
@@ -540,9 +538,9 @@ export default function ManageDocuments() {
                         />
                     )}
 
-                    {/* Stat Cards */}
+                    {}
                     <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-4 mb-6">
-                        {/* Total Documents Card */}
+                        {}
                         <div
                             onClick={() => setSelectedDocTypeFilter('all')}
                             className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedDocTypeFilter === 'all'
@@ -561,7 +559,7 @@ export default function ManageDocuments() {
                             </div>
                         </div>
 
-                        {/* Offer Letters Card */}
+                        {}
                         <div
                             onClick={() => setSelectedDocTypeFilter('offer_letter')}
                             className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedDocTypeFilter === 'offer_letter'
@@ -580,7 +578,7 @@ export default function ManageDocuments() {
                             </div>
                         </div>
 
-                        {/* ID Proofs Card */}
+                        {}
                         <div
                             onClick={() => setSelectedDocTypeFilter('id_proof')}
                             className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedDocTypeFilter === 'id_proof'
@@ -599,7 +597,7 @@ export default function ManageDocuments() {
                             </div>
                         </div>
 
-                        {/* Policies Card */}
+                        {}
                         <div
                             onClick={() => setSelectedDocTypeFilter('policy')}
                             className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedDocTypeFilter === 'policy'
@@ -618,7 +616,7 @@ export default function ManageDocuments() {
                             </div>
                         </div>
 
-                        {/* Others Card */}
+                        {}
                         <div
                             onClick={() => setSelectedDocTypeFilter('other')}
                             className={`bg-white p-6 rounded-lg shadow-lg border-2 cursor-pointer transition-all duration-200 ${selectedDocTypeFilter === 'other'
@@ -638,7 +636,7 @@ export default function ManageDocuments() {
                         </div>
                     </div>
 
-                    {/* Employee Filter */}
+                    {}
                     {employees.length > 0 && (
                         <div className="bg-background-secondary p-6 rounded-lg shadow-lg border mb-6">
                             <label className="block text-sm font-medium text-neutral-700 mb-2">Employee</label>
@@ -658,7 +656,7 @@ export default function ManageDocuments() {
                         </div>
                     )}
 
-                    {/* Documents Table */}
+                    {}
                     <div className="bg-background-secondary p-6 rounded-lg shadow-lg border">
                         <div className="flex items-center justify-between mb-4">
                             <h2 className="text-lg font-semibold text-neutral-900">Documents</h2>
@@ -752,13 +750,13 @@ export default function ManageDocuments() {
                 </div>
             </div>
 
-            {/* Upload Form Modal - Same as Documents.tsx */}
+            {}
             {showUploadForm && (
                 <div className="fixed inset-0 bg-black/50 flex items-center justify-center z-50">
                     <div className="bg-white rounded-lg p-6 max-w-md w-full mx-4 max-h-[90vh] overflow-y-auto">
                         <h2 className="text-2xl font-bold text-neutral-900 mb-4">Upload Document</h2>
                         <div className="space-y-4">
-                            {/* Employee Selection */}
+                            {}
                             {employees.length > 0 && (
                                 <div>
                                     <label className="block text-sm font-medium text-neutral-700 mb-2">Employee</label>

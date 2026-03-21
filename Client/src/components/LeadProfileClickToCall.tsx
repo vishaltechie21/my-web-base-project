@@ -188,7 +188,7 @@ export default function LeadProfileClickToCall({
                     }`}></i>
             </button>
 
-            {/* Provider Selector Menu */}
+            {}
             {showMenu && createPortal(
                 <>
                     <div className="fixed inset-0 z-[9998]" onClick={() => setShowMenu(false)}></div>

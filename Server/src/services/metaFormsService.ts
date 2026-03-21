@@ -437,7 +437,6 @@ export class MetaFormsService {
       // Trim and clean formId
       formId = formId.trim();
 
-
       // First, try to get the form by UUID id
       // Use maybeSingle() first to avoid throwing error if not found, then check result
       let { data: formData, error: formError } = await supabase
@@ -503,7 +502,6 @@ export class MetaFormsService {
         }
       }
 
-
       // If ruleId is provided, validate it exists and belongs to the same organization
       if (ruleId) {
         const { data: ruleData, error: ruleError } = await supabase
@@ -524,12 +522,10 @@ export class MetaFormsService {
       // This ensures we use the correct UUID even if we found the form by form_name
       const actualFormId = formData.id;
 
-
       // Prepare update payload - explicitly handle NULL values
       const updatePayload: { assignment_rule: string | null } = {
         assignment_rule: ruleId || null // Ensure null instead of undefined
       };
-
 
       const { data, error } = await supabase
         .from('meta_forms')
@@ -564,7 +560,6 @@ export class MetaFormsService {
         console.error('❌ Update succeeded but no data returned. Form might have been deleted.');
         throw new Error('Form not found after update');
       }
-
 
       // Assign existing leads if rule is provided and assignExistingLeads is true
       if (ruleId && assignExistingLeads && formData.form_id && formData.organization_id) {
