@@ -12,8 +12,8 @@ import { useState, useEffect, useCallback, type ReactNode } from 'react'
 import { DashboardService } from '../../services/dashboardService'
 import { ManagerService } from '../../services/managerService'
 import MissedCallNotifications from '../../components/MissedCallNotifications'
-import Avatar from '../../components/Avatar'
-import { supabase } from '../../../../supabase/lib/supabase'
+import TaskWidget from '../../components/TaskWidget'
+import { supabase } from '../../../supabase/lib/supabase'
 import { formatDate } from '../../utils/dateFormat'
 import { API_BASE_URL } from '../../api'
 import { SectionCard } from '../../components/ui/SectionCard'
@@ -608,6 +608,9 @@ export default function Dashboard() {
 
       {/* Role-specific sections */}
       {getRoleSpecificSections(user?.role, teamMembers, recentLeads, recentTasks, pipelineStages, metrics, navigate, user, pipelineDateRange, setPipelineDateRange, pipelineLoading, pipelineAnalyticsData, managerTeamMembers, loadManagerData, profile)}
+      
+      {/* Due Tasks Widget */}
+      <TaskWidget user={profile} />
     </div>
   )
 }

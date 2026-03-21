@@ -130,6 +130,12 @@ import LeaveBalance from './pages/hrms/leaves/LeaveBalance'
 import FeedbackList from './pages/feedback/FeedbackList'
 import CreateFeedback from './pages/feedback/CreateFeedback'
 import FeedbackDetail from './pages/feedback/FeedbackDetail'
+import PlanManagement from './pages/subscriptions/PlanManagement'
+import ClientSubscriptions from './pages/subscriptions/ClientSubscriptions'
+import PropertyAnalyticsDetail from './pages/organizations/PropertyAnalyticsDetail'
+import AnalyticsMetricDetail from './pages/organizations/AnalyticsMetricDetail'
+import PerformanceDashboard from './pages/performance/PerformanceDashboard'
+import CommunicationsTest from './pages/tools/CommunicationsTest'
 import { useProfile } from './hooks/useProfile'
 import CubeAnalytics from './pages/analytics/CubeAnalytics'
 import { CubeProvider } from '@cubejs-client/react'
@@ -231,9 +237,17 @@ export default function App() {
                             </FeatureGuard>
                           } />
 
-                          <Route path="/analytics/cube" element={
-                            <RoleGuard allowedRoles={['administrator', 'organization']}>
-                              <CubeAnalytics />
+                          <Route path="/performance" element={
+                            <RoleGuard allowedRoles={['organization', 'manager', 'agent']}>
+                              <FeatureGuard feature="tasks">
+                                <PerformanceDashboard />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+
+                          <Route path="/tools/communications-test" element={
+                            <RoleGuard allowedRoles={['administrator', 'organization', 'manager']}>
+                              <CommunicationsTest />
                             </RoleGuard>
                           } />
 
@@ -668,6 +682,18 @@ export default function App() {
                               </FeatureGuard>
                             </RoleGuard>
                           } />
+                          {/* Subscription Management */}
+                          <Route path="/subscriptions/plans" element={
+                            <RoleGuard allowedRoles={['organization']}>
+                              <PlanManagement />
+                            </RoleGuard>
+                          } />
+                          <Route path="/subscriptions/active" element={
+                            <RoleGuard allowedRoles={['organization']}>
+                              <ClientSubscriptions />
+                            </RoleGuard>
+                          } />
+
                           <Route path="/profile" element={<ProfileSettings />} />
                           <Route path="/hrms" element={
                             <FeatureGuard feature="hrms">
@@ -1364,6 +1390,20 @@ export default function App() {
                             <RoleGuard allowedRoles={['organization']}>
                               <FeatureGuard feature="analytics">
                                 <OrganizationAnalyticsCRM />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/organization/analytics/property/:id" element={
+                            <RoleGuard allowedRoles={['organization']}>
+                              <FeatureGuard feature="analytics">
+                                <PropertyAnalyticsDetail />
+                              </FeatureGuard>
+                            </RoleGuard>
+                          } />
+                          <Route path="/organization/analytics/metric/:type" element={
+                            <RoleGuard allowedRoles={['organization']}>
+                              <FeatureGuard feature="analytics">
+                                <AnalyticsMetricDetail />
                               </FeatureGuard>
                             </RoleGuard>
                           } />

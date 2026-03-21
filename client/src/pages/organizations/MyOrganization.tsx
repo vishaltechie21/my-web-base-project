@@ -19,6 +19,7 @@ import TransferAgentsModal from '../../components/TransferAgentsModal'
 import NavbarActionsPortal from '../../components/layout/NavbarActionsPortal'
 
 type Lead = Database['public']['Tables']['leads']['Row']
+import TaskWidget from '../../components/TaskWidget'
 
 const MAX_PROFILE_IMAGE_BYTES = 250 * 1024 // 250KB
 const PROFILE_IMAGE_LIMIT_ERROR = 'Profile image must be 250KB or smaller.'
@@ -1990,6 +1991,7 @@ export default function MyOrganization({ defaultView = 'managers' }: { defaultVi
           {/* Zoho Filter Panel */}
         </div>
       </div>
+      <TaskWidget user={profile ?? null} />
     </div>
   )
 }

@@ -173,4 +173,27 @@ export class UserService {
       throw error;
     }
   }
-}
+
+  /**
+   * Check if email is available (not in users or clients)
+   */
+  static async checkEmailAvailability(email: string): Promise<{ available: boolean; reason?: string }> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/users/check-email?email=${encodeURIComponent(email)}`, {
+        method: 'GET',
+        headers: this.getAuthHeaders(),
+      });
+
+      const result = await response.json();
+
+      if (!response.ok) {
+        throw new Error(result.error || `Failed to check email availability: ${response.statusText}`);
+      }
+
+      return result;
+    } catch (error) {
+      console.error('Error checking email availability:', error);
+      throw error;
+    }
+  }
+}
