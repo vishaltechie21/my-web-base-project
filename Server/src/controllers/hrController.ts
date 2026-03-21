@@ -40,7 +40,7 @@ export class HrController {
         return;
       }
 
-      const { name, email, password, permissions }: CreateHrRequest = req.body ?? ;
+      const { name, email, password, permissions }: CreateHrRequest = req.body ?? {};
       const result = await HrService.createHrUser(orgId, name, email, password, permissions);
 
       res.status(201).json({
@@ -66,7 +66,7 @@ export class HrController {
       }
 
       const hrId = req.params.hrId;
-      const { permissions }: { permissions?: string[] } = req.body ?? ;
+      const { permissions }: { permissions?: string[] } = req.body ?? {};
 
       if (!hrId) {
         res.status(400).json({ success: false, error: 'HR ID is required' });
@@ -114,7 +114,7 @@ export class HrController {
         return;
       }
 
-      const { employeeId, hrId }: AssignRequest = req.body ?? ;
+      const { employeeId, hrId }: AssignRequest = req.body ?? {};
       if (!employeeId || !hrId) {
         res.status(400).json({ success: false, error: 'employeeId and hrId are required' });
         return;
@@ -138,7 +138,7 @@ export class HrController {
         return;
       }
 
-      const { employeeId }: { employeeId: string } = req.body ?? ;
+      const { employeeId }: { employeeId: string } = req.body ?? {};
       if (!employeeId) {
         res.status(400).json({ success: false, error: 'employeeId is required' });
         return;
@@ -219,7 +219,7 @@ export class HrController {
         return;
       }
 
-      const { status, reason }: LeaveStatusRequest = req.body ?? ;
+      const { status, reason }: LeaveStatusRequest = req.body ?? {};
       const { leaveRequestId } = req.params;
 
       if (!leaveRequestId || (status !== 'approved' && status !== 'rejected')) {
