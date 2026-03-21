@@ -10,9 +10,7 @@ import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, Responsi
 import type { Props as LegendContentProps } from 'recharts/types/component/DefaultLegendContent'
 import { useState, useEffect, useCallback } from 'react'
 import { DashboardService } from '../../services/dashboardService'
-import { ManagerService } from '../../services/managerService'
 import MissedCallNotifications from '../../components/MissedCallNotifications'
-import { supabase } from '../../../supabase/lib/supabase'
 import { formatDate } from '../../utils/dateFormat'
 
 type LeadRow = Database['public']['Tables']['leads']['Row']
@@ -69,37 +67,6 @@ export default function Dashboard() {
   const [nonContactedLeadsCount, setNonContactedLeadsCount] = useState<number>(0)
   // State for contacted leads count
   const [contactedLeadsCount, setContactedLeadsCount] = useState<number>(0)
-  // Load manager-specific data
-  const loadManagerData = useCallback(async () => {
-    if (!user || user.role !== 'manager') return
-
-    try {
-      const managerService = new ManagerService(user)
-      const [teamMembers] = await Promise.all([
-        managerService.getTeamMembers(),
-        managerService.getTeamPerformanceMetrics()
-        // performanceMetrics fetched but not used yet - reserved for future dashboard enhancements
-      ])
-
-      // Map ManagerTeamMember to TeamMemberWithPerformance
-      const mappedMembers: TeamMemberWithPerformance[] = teamMembers.map(member => ({
-        id: member.id,
-        name: member.name,
-        email: member.email,
-        role: member.role,
-        status: member.status,
-        performance: {
-          totalLeads: member.performance.totalLeads,
-          qualifiedLeads: member.performance.convertedLeads,
-          conversionRate: parseFloat(member.performance.conversionRate)
-        }
-      }));
-      setManagerTeamMembers(mappedMembers)
-    } catch (error) {
-      console.error('Failed to load manager data:', error)
-    }
-  }, [user])
-
   // Load analytics data with custom date range
   const loadAnalyticsData = useCallback(async () => {
     if (!user) return
@@ -142,107 +109,58 @@ export default function Dashboard() {
     }
   }, [user, pipelineDateRange])
 
-  // Load manager data when user changes
+  // Manager team + agent counts + agent lead counts come from CRM dashboard API (no direct DB from browser)
   useEffect(() => {
+    if (!dashboardData) return
+
     if (user?.role === 'manager') {
-      loadManagerData()
-
-      // Also query agent count directly for faster display
-      const fetchAgentCount = async () => {
-        try {
-          const { count, error } = await supabase
-            .from('users')
-            .select('id', { count: 'exact', head: true })
-            .eq('parent_id', user.id)
-            .eq('role', 'agent')
-
-          if (!error && count !== null) {
-            setAgentCount(count)
-          }
-        } catch (error) {
-          console.error('Error fetching agent count:', error)
-        }
+      const raw = dashboardData.managerTeamMembers
+      if (raw && raw.length > 0) {
+        const mappedMembers: TeamMemberWithPerformance[] = raw.map((member) => ({
+          id: member.id,
+          name: member.name,
+          email: member.email,
+          role: member.role,
+          status: member.status,
+          performance: member.performance
+            ? {
+                totalLeads: member.performance.totalLeads,
+                qualifiedLeads: member.performance.convertedLeads,
+                conversionRate: parseFloat(member.performance.conversionRate),
+              }
+            : undefined,
+        }))
+        setManagerTeamMembers(mappedMembers)
+      } else {
+        setManagerTeamMembers([])
       }
-
-      fetchAgentCount()
+      setAgentCount(
+        typeof dashboardData.managerAgentCount === 'number' ? dashboardData.managerAgentCount : 0
+      )
     } else {
+      setManagerTeamMembers([])
       setAgentCount(0)
     }
-  }, [user, loadManagerData])
 
-  // Fetch lead counts for agent role (non-contacted, contacted, and other)
+    if (profile?.role === 'agent' && dashboardData.agentLeadCounts) {
+      setNonContactedLeadsCount(dashboardData.agentLeadCounts.nonContacted ?? 0)
+      setContactedLeadsCount(dashboardData.agentLeadCounts.contacted ?? 0)
+    } else if (profile?.role !== 'agent') {
+      setNonContactedLeadsCount(0)
+      setContactedLeadsCount(0)
+    }
+  }, [dashboardData, user?.role, profile?.role])
+
+  // Keep chart state in sync when main dashboard payload loads (useState init only runs once)
   useEffect(() => {
-    let isMounted = true
-
-    const fetchLeadCounts = async () => {
-      if (!profile || profile.role !== 'agent') {
-        setNonContactedLeadsCount(0)
-        setContactedLeadsCount(0)
-        return
-      }
-
-      try {
-        // Fetch non-contacted leads count (exclude deals)
-        const { count: nonContactedCount, error: nonContactedError } = await supabase
-          .from('leads')
-          .select('id', { count: 'exact', head: true })
-          .or('is_deal.is.null,is_deal.eq.false')
-          .eq('assigned_to', profile.id)
-          .eq('status', 'Not Contacted')
-
-        // Fetch contacted leads count (exclude deals)
-        const { count: contactedCount, error: contactedError } = await supabase
-          .from('leads')
-          .select('id', { count: 'exact', head: true })
-          .or('is_deal.is.null,is_deal.eq.false')
-          .eq('assigned_to', profile.id)
-          .eq('status', 'Contacted')
-
-        // Fetch other leads count (status other than Contacted and Not Contacted, exclude deals)
-        // Logic: is_deal is null or false, AND status is NOT "Contacted", AND status is NOT "Not Contacted"
-        // Since Supabase doesn't easily support "NOT IN", fetch all leads and filter in memory
-        const { error: allLeadsError } = await supabase
-          .from('leads')
-          .select('id, status, is_deal')
-          .or('is_deal.is.null,is_deal.eq.false')
-          .eq('assigned_to', profile.id)
-
-        const otherError = allLeadsError
-
-        if (!isMounted) return
-
-        if (nonContactedError) {
-          console.error('Error fetching non-contacted leads count:', nonContactedError)
-          setNonContactedLeadsCount(0)
-        } else {
-          setNonContactedLeadsCount(nonContactedCount || 0)
-        }
-
-        if (contactedError) {
-          console.error('Error fetching contacted leads count:', contactedError)
-          setContactedLeadsCount(0)
-        } else {
-          setContactedLeadsCount(contactedCount || 0)
-        }
-
-        if (otherError) {
-          console.error('Error fetching other leads count:', otherError)
-        }
-      } catch (error) {
-        console.error('Error fetching lead counts:', error)
-        if (isMounted) {
-          setNonContactedLeadsCount(0)
-          setContactedLeadsCount(0)
-        }
-      }
+    if (!dashboardData) return
+    if (dashboardData.systemAnalytics?.length) {
+      setAnalyticsData(dashboardData.systemAnalytics)
     }
-
-    fetchLeadCounts()
-
-    return () => {
-      isMounted = false
+    if (dashboardData.pipelineAnalytics?.length) {
+      setPipelineAnalyticsData(dashboardData.pipelineAnalytics)
     }
-  }, [profile])
+  }, [dashboardData])
 
   // Update analytics data when date range changes
   useEffect(() => {

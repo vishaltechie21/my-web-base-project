@@ -255,9 +255,6 @@ export default function ReopenDealModal({
                         throw new Error('Organization ID is required for notification')
                     }
 
-                    const leadName = lead.full_name || (lead.salutation ? `${lead.salutation} ` : '') + (lead.first_name ? `${lead.first_name} ` : '') + (lead.last_name ?? '') || 'Deal'
-                    
-
                     // Notification payload intentionally omitted here; timeline event acts as source of truth.
 
                 } catch (notificationError) {

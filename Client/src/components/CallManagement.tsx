@@ -873,7 +873,7 @@ export default function CallManagement({ organizationToken }: CallManagementProp
         searchTerm: phone
       }));
       setCurrentPage(1);
-      navigate(location.pathname, { replace: true, state:  });
+      navigate(location.pathname, { replace: true, state: {} });
     }
   }, [location.state, location.pathname, navigate]);
 
