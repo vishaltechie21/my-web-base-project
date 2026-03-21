@@ -40,7 +40,7 @@ export class OffboardingService {
     }
   }
 
-  private static async request<T>(path: string, options: RequestInit = ): Promise<T> {
+  private static async request<T>(path: string, options: RequestInit = {}): Promise<T> {
     const response = await fetch(`${this.BASE_URL}${path}`, {
       ...options,
       headers: this.buildHeaders()

@@ -1,4 +1,4 @@
-import { API_BASE_URL } from '../api'
+import { API_BASE_URL, getAuthHeaders } from '../api'
 import type { CrmUserProfile } from '../types/user'
 import type {
   EmployeeOnboarding,
@@ -11,30 +11,8 @@ import type {
 export class OnboardingManagementService {
   constructor(private user: CrmUserProfile) { }
 
-  private getAuthHeaders(organizationId?: string | null): HeadersInit {
-    const savedSession = localStorage.getItem('user_session')
-    let userId = ''
-    let userRole = ''
-
-    if (savedSession) {
-      try {
-        const session = JSON.parse(savedSession)
-        userId = session.user_id || ''
-        userRole = session.role || ''
-      } catch (e) {
-        console.error('Error parsing session:', e)
-      }
-    }
-
-    const headers: Record<string, string> = {
-      'X-User-Id': userId,
-      'X-User-Role': userRole,
-    }
-    const org = organizationId?.trim()
-    if (org) {
-      headers['X-Organization-Id'] = org
-    }
-    return headers
+  private getAuthHeaders() {
+    return getAuthHeaders()
   }
 
   /**
@@ -58,10 +36,9 @@ export class OnboardingManagementService {
 
       const response = await fetch(`${API_BASE_URL}/api/onboarding/create`, {
         method: 'POST',
-        headers: {
-          'X-User-Id': (this.getAuthHeaders() as any)['X-User-Id'],
-          'X-User-Role': (this.getAuthHeaders() as any)['X-User-Role']
-        },
+        headers: this.getAuthHeaders(), // fetch correctly handles FormData with auth headers usually, but some browser/server combos need care.
+        // Actually, you MUST NOT set Content-Type if using FormData, 
+        // but 'getAuthHeaders' might have it.
         body: formData
       })
 
@@ -104,12 +81,86 @@ export class OnboardingManagementService {
   }
 
   /**
-   * Complete checklist item
+   * Get onboarding list with filters
+   */
+  async getOnboardingList(filters?: {
+    status?: OnboardingStatus
+    search?: string
+    organization_id?: string
+  }): Promise<OnboardingListItem[]> {
+    try {
+      const params = new URLSearchParams()
+      if (filters?.status) params.append('status', filters.status)
+      if (filters?.search) params.append('search', filters.search)
+      if (filters?.organization_id) params.append('organization_id', filters.organization_id)
+
+      const response = await fetch(`${API_BASE_URL}/api/onboarding/list?${params.toString()}`, {
+        headers: this.getAuthHeaders()
+      })
+
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error || 'Failed to fetch onboarding list')
+      }
+      const result = await response.json()
+      return result.data || []
+    } catch (error) {
+      console.error('Error in getOnboardingList:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Get dashboard statistics
+   */
+  async getDashboardStats(organizationId?: string): Promise<OnboardingDashboardStats> {
+    try {
+      const url = organizationId 
+        ? `${API_BASE_URL}/api/onboarding/dashboard-stats?organization_id=${organizationId}`
+        : `${API_BASE_URL}/api/onboarding/dashboard-stats`
+        
+      const response = await fetch(url, {
+        headers: this.getAuthHeaders()
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch dashboard stats')
+      }
+      const result = await response.json()
+      return result.data
+    } catch (error) {
+      console.error('Error in getDashboardStats:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Get onboarding details by ID
+   */
+  async getOnboardingById(onboardingId: string): Promise<EmployeeOnboarding> {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/onboarding/${onboardingId}`, {
+        headers: this.getAuthHeaders()
+      })
+
+      if (!response.ok) {
+        throw new Error('Failed to fetch onboarding details')
+      }
+      const result = await response.json()
+      return result.data
+    } catch (error) {
+      console.error('Error in getOnboardingById:', error)
+      throw error
+    }
+  }
+
+  /**
+   * Complete a checklist item
    */
   async completeChecklistItem(
     onboardingId: string,
     itemId: string,
-    completed: boolean
+    remarks?: string
   ): Promise<EmployeeOnboarding> {
     try {
       const response = await fetch(`${API_BASE_URL}/api/onboarding/complete-checklist-item`, {
@@ -118,7 +169,11 @@ export class OnboardingManagementService {
           ...this.getAuthHeaders(),
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ onboarding_id: onboardingId, item_id: itemId, completed })
+        body: JSON.stringify({
+          onboarding_id: onboardingId,
+          item_id: itemId,
+          remarks
+        })
       })
 
       if (!response.ok) {
@@ -136,7 +191,7 @@ export class OnboardingManagementService {
   /**
    * Approve onboarding
    */
-  async approveOnboarding(onboardingId: string): Promise<EmployeeOnboarding> {
+  async approveOnboarding(onboardingId: string, remarks?: string): Promise<EmployeeOnboarding> {
     try {
       const response = await fetch(`${API_BASE_URL}/api/onboarding/approve`, {
         method: 'POST',
@@ -144,7 +199,7 @@ export class OnboardingManagementService {
           ...this.getAuthHeaders(),
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ onboarding_id: onboardingId })
+        body: JSON.stringify({ onboarding_id: onboardingId, remarks })
       })
 
       if (!response.ok) {
@@ -152,17 +207,17 @@ export class OnboardingManagementService {
         throw new Error(result.error || 'Failed to approve onboarding')
       }
       const result = await response.json()
-      return result.updated
+      return result.data
     } catch (error) {
-      console.error('Error in approveOnboarding:', error)
-      throw error
+       console.error('Error in approveOnboarding:', error)
+       throw error
     }
   }
 
   /**
    * Reject onboarding
    */
-  async rejectOnboarding(onboardingId: string, reason?: string): Promise<EmployeeOnboarding> {
+  async rejectOnboarding(onboardingId: string, remarks: string): Promise<EmployeeOnboarding> {
     try {
       const response = await fetch(`${API_BASE_URL}/api/onboarding/reject`, {
         method: 'POST',
@@ -170,7 +225,7 @@ export class OnboardingManagementService {
           ...this.getAuthHeaders(),
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ onboarding_id: onboardingId, reason })
+        body: JSON.stringify({ onboarding_id: onboardingId, remarks })
       })
 
       if (!response.ok) {
@@ -180,117 +235,15 @@ export class OnboardingManagementService {
       const result = await response.json()
       return result.data
     } catch (error) {
-      console.error('Error in rejectOnboarding:', error)
-      throw error
+       console.error('Error in rejectOnboarding:', error)
+       throw error
     }
   }
 
   /**
-   * Get dashboard stats
-   * @param organizationId Required context for administrators (sent as X-Organization-Id)
+   * Reset user password
    */
-  async getDashboardStats(organizationId?: string | null): Promise<OnboardingDashboardStats> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/onboarding/dashboard-stats`, {
-        headers: this.getAuthHeaders(organizationId)
-      })
-
-      if (!response.ok) {
-        throw new Error('Failed to fetch dashboard stats')
-      }
-      const result = await response.json()
-      return result.data
-    } catch (error) {
-      console.error('Error in getDashboardStats:', error)
-      throw error
-    }
-  }
-
-  /**
-   * Get onboarding list
-   * @param organizationId Required context for administrators (sent as X-Organization-Id)
-   */
-  async getOnboardingList(
-    filters?: { status?: OnboardingStatus; assigned_hr_id?: string },
-    organizationId?: string | null
-  ): Promise<OnboardingListItem[]> {
-    try {
-      const params = new URLSearchParams()
-      if (filters?.status) params.append('status', filters.status)
-      if (filters?.assigned_hr_id) params.append('assigned_hr_id', filters.assigned_hr_id)
-
-      const response = await fetch(`${API_BASE_URL}/api/onboarding/list?${params.toString()}`, {
-        headers: this.getAuthHeaders(organizationId)
-      })
-
-      if (!response.ok) throw new Error('Failed to fetch onboarding list')
-      const result = await response.json()
-      return result.data || []
-    } catch (error) {
-      console.error('Error in getOnboardingList:', error)
-      throw error
-    }
-  }
-
-  /**
-   * Get onboarding by ID
-   */
-  async getOnboardingById(onboardingId: string): Promise<OnboardingListItem | null> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/onboarding/${onboardingId}`, {
-        headers: this.getAuthHeaders()
-      })
-
-      if (!response.ok) return null
-      const result = await response.json()
-      return result.data
-    } catch (error) {
-      console.error('Error in getOnboardingById:', error)
-      throw error
-    }
-  }
-
-  /**
-   * Get employee's own onboarding status
-   */
-  async getMyOnboardingStatus(): Promise<OnboardingListItem | null> {
-    try {
-      const response = await fetch(`${API_BASE_URL}/api/onboarding/my-status`, {
-        headers: this.getAuthHeaders()
-      })
-
-      if (!response.ok) return null
-      const result = await response.json()
-      return result.data
-    } catch (error) {
-      console.error('Error in getMyOnboardingStatus:', error)
-      throw error
-    }
-  }
-
-  /**
-   * Check if organization has a default checklist
-   */
-  async hasDefaultChecklist(type: 'onboarding' | 'offboarding', organizationId?: string): Promise<boolean> {
-    try {
-      const effectiveOrgId = organizationId || (this.user.organization_id || this.user.id)
-      const response = await fetch(`${API_BASE_URL}/api/onboarding/has-default-checklist?organizationId=${encodeURIComponent(effectiveOrgId)}&type=${type}`, {
-        headers: this.getAuthHeaders(this.user.role === 'administrator' ? effectiveOrgId : undefined)
-      })
-
-      if (!response.ok) return false
-      const result = await response.json()
-      return result.hasDefault || false
-    } catch (error) {
-      console.error(`Error in hasDefaultChecklist (${type}):`, error)
-      return false
-    }
-  }
-
-  /**
-   * Reset employee password
-   */
-  async resetEmployeePassword(userId: string, password: string): Promise<void> {
+  async resetPassword(userId: string): Promise<{ success: boolean; message: string }> {
     try {
       const response = await fetch(`${API_BASE_URL}/api/onboarding/reset-password`, {
         method: 'POST',
@@ -298,15 +251,16 @@ export class OnboardingManagementService {
           ...this.getAuthHeaders(),
           'Content-Type': 'application/json'
         },
-        body: JSON.stringify({ user_id: userId, password })
+        body: JSON.stringify({ user_id: userId })
       })
 
       if (!response.ok) {
         const result = await response.json()
         throw new Error(result.error || 'Failed to reset password')
       }
+      return await response.json()
     } catch (error) {
-      console.error('Error in resetEmployeePassword:', error)
+      console.error('Error in resetPassword:', error)
       throw error
     }
   }

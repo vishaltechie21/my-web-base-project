@@ -71,7 +71,7 @@ interface UserCreationResponse {
     status: string;
     tempPassword?: string;
   }>;
-  data?: any;
+  data?: unknown;
   tempPassword?: string;
   message?: string;
   error?: string;
@@ -207,7 +207,7 @@ export class UserService {
   /**
    * Create a user via general API
    */
-  static async createUser(data: any): Promise<UserCreationResponse> {
+  static async createUser(data: unknown): Promise<UserCreationResponse> {
     try {
       const response = await fetch(`${API_BASE_URL}/api/users`, {
         method: 'POST',

@@ -1,32 +1,31 @@
-import { supabase } from '../../supabase/lib/supabase'
+import { API_BASE_URL, getAuthHeaders } from '../api'
 import type { CrmUserProfile } from '../types/user'
 import type {
   EmployeeProfile,
   EmploymentType,
   EmploymentStatus
 } from '../types/hrms'
-import { DocumentService } from './documentService'
 
 export class EmployeeService {
   constructor(private user: CrmUserProfile) { }
+
+  private getHeaders() {
+    return getAuthHeaders()
+  }
 
   /**
    * Get a single employee by ID
    */
   async getEmployeeById(userId: string): Promise<CrmUserProfile | null> {
     try {
-      const { data, error } = await supabase
-        .from('users')
-        .select('*')
-        .eq('id', userId)
-        .single()
+      const response = await fetch(`${API_BASE_URL}/api/users/${userId}`, {
+        headers: this.getHeaders()
+      })
 
-      if (error) {
-        console.error('Error fetching employee:', error)
-        return null
-      }
+      if (!response.ok) return null
 
-      return data as CrmUserProfile | null
+      const result = await response.json()
+      return result.data as CrmUserProfile | null
     } catch (error) {
       console.error('Error in getEmployeeById:', error)
       return null
@@ -38,44 +37,17 @@ export class EmployeeService {
    */
   async getEmployeeProfile(userId: string): Promise<EmployeeProfile | null> {
     try {
-      const { data, error } = await supabase
-        .from('users')
-        .select(
-          `
-          employee_id,
-          date_of_joining,
-          date_of_birth,
-          department,
-          designation,
-          employment_type,
-          employment_status,
-          salary,
-          bank_account_number,
-          bank_ifsc,
-          pan_number,
-          aadhaar_number,
-          emergency_contact_name,
-          emergency_contact_phone,
-          emergency_contact_relation,
-          address,
-          city,
-          state,
-          pincode,
-          reporting_manager_id,
-          hr_manager_id,
-          biometric_id,
-          last_attendance_sync
-        `
-        )
-        .eq('id', userId)
-        .single()
+      const response = await fetch(`${API_BASE_URL}/api/users/profile/${userId}`, {
+        headers: this.getHeaders()
+      })
 
-      if (error) {
-        console.error('Error fetching employee profile:', error)
-        throw new Error(`Failed to fetch employee profile: ${error.message}`)
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error || 'Failed to fetch employee profile')
       }
 
-      return data as EmployeeProfile | null
+      const result = await response.json()
+      return result.data as EmployeeProfile | null
     } catch (error) {
       console.error('Error in getEmployeeProfile:', error)
       throw error
@@ -87,81 +59,22 @@ export class EmployeeService {
    */
   async updateEmployeeProfile(
     userId: string,
-    data: Partial<EmployeeProfile> & { documents?: File[] }
+    data: Partial<EmployeeProfile>
   ): Promise<EmployeeProfile> {
     try {
-      // Check permissions
-      if (this.user.role !== 'administrator' && this.user.role !== 'organization' && this.user.role !== 'hr') {
-        if (this.user.id !== userId) {
-          throw new Error('You do not have permission to update this employee profile')
-        }
+      const response = await fetch(`${API_BASE_URL}/api/users/profile/${userId}`, {
+        method: 'PUT',
+        headers: this.getHeaders(),
+        body: JSON.stringify(data)
+      })
+
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error || 'Failed to update employee profile')
       }
 
-      // Extract documents from data
-      const { documents, ...profileData } = data
-
-      // Upload documents if present
-      if (documents && documents.length > 0) {
-        const documentService = new DocumentService(this.user)
-        await Promise.all(
-          documents.map(file =>
-            documentService.uploadDocument(
-              userId,
-              file,
-              'other',
-              {
-                title: file.name,
-                is_confidential: false
-              }
-            )
-          )
-        )
-      }
-
-      // If no other data to update, return current profile
-      if (Object.keys(profileData).length === 0) {
-        return this.getEmployeeProfile(userId) as Promise<EmployeeProfile>
-      }
-
-      const { data: updated, error } = await supabase
-        .from('users')
-        .update(profileData)
-        .eq('id', userId)
-        .select(
-          `
-          employee_id,
-          date_of_joining,
-          date_of_birth,
-          department,
-          designation,
-          employment_type,
-          employment_status,
-          salary,
-          bank_account_number,
-          bank_ifsc,
-          pan_number,
-          aadhaar_number,
-          emergency_contact_name,
-          emergency_contact_phone,
-          emergency_contact_relation,
-          address,
-          city,
-          state,
-          pincode,
-          reporting_manager_id,
-          hr_manager_id,
-          biometric_id,
-          last_attendance_sync
-        `
-        )
-        .single()
-
-      if (error) {
-        console.error('Error updating employee profile:', error)
-        throw new Error(`Failed to update employee profile: ${error.message}`)
-      }
-
-      return updated as EmployeeProfile
+      const result = await response.json()
+      return result.data as EmployeeProfile
     } catch (error) {
       console.error('Error in updateEmployeeProfile:', error)
       throw error
@@ -170,7 +83,6 @@ export class EmployeeService {
 
   /**
    * Get employees by organization with filters
-   * By default returns managers and agents; pass roles to include additional employee types.
    */
   async getEmployeesByOrganization(
     organizationId: string,
@@ -184,63 +96,26 @@ export class EmployeeService {
     }
   ): Promise<CrmUserProfile[]> {
     try {
-      // Check permissions - agents cannot view employees
-      if (this.user.role === 'agent') {
-        throw new Error('You do not have permission to view employees')
+      const params = new URLSearchParams()
+      params.append('organizationId', organizationId)
+      if (filters?.department) params.append('department', filters.department)
+      if (filters?.designation) params.append('designation', filters.designation)
+      if (filters?.employment_type) params.append('employment_type', filters.employment_type)
+      if (filters?.employment_status) params.append('employment_status', filters.employment_status)
+      if (filters?.search) params.append('search', filters.search)
+      if (filters?.roles) filters.roles.forEach(r => params.append('role', r))
+
+      const response = await fetch(`${API_BASE_URL}/api/users?${params.toString()}`, {
+        headers: this.getHeaders()
+      })
+
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error || 'Failed to fetch employees')
       }
 
-      const roles = filters?.roles && filters.roles.length > 0 ? filters.roles : ['manager', 'agent', 'other']
-
-      let query = supabase
-        .from('users')
-        .select('*')
-        .in('role', roles)
-
-      // For HR: only show employees assigned to them (hr_manager_id)
-      // This automatically filters by organization since hr_manager_id links to HR in same org
-      if (this.user.role === 'hr' && this.user.id) {
-        query = query.eq('hr_manager_id', this.user.id)
-      }
-      // For Manager: only show team members (agents who report to them)
-      // This automatically filters by organization since parent_id/reporting_manager_id links to manager in same org
-      else if (this.user.role === 'manager' && this.user.id) {
-        query = query.or(`reporting_manager_id.eq.${this.user.id},parent_id.eq.${this.user.id}`)
-      }
-      // For Organization and Administrator: filter by organization_id
-      else if (organizationId) {
-        query = query.eq('organization_id', organizationId)
-      }
-
-      if (filters?.department) {
-        query = query.eq('department', filters.department)
-      }
-
-      if (filters?.designation) {
-        query = query.eq('designation', filters.designation)
-      }
-
-      if (filters?.employment_type) {
-        query = query.eq('employment_type', filters.employment_type)
-      }
-
-      if (filters?.employment_status) {
-        query = query.eq('employment_status', filters.employment_status)
-      }
-
-      if (filters?.search) {
-        query = query.or(
-          `name.ilike.%${filters.search}%,email.ilike.%${filters.search}%,employee_id.ilike.%${filters.search}%`
-        )
-      }
-
-      const { data, error } = await query.order('created_at', { ascending: false })
-
-      if (error) {
-        console.error('Error fetching employees:', error)
-        throw new Error(`Failed to fetch employees: ${error.message}`)
-      }
-
-      return (data as CrmUserProfile[]) || []
+      const result = await response.json()
+      return (result.data as CrmUserProfile[]) || []
     } catch (error) {
       console.error('Error in getEmployeesByOrganization:', error)
       throw error
@@ -256,45 +131,17 @@ export class EmployeeService {
     hrManager: CrmUserProfile | null
   }> {
     try {
-      const { data: employee, error: employeeError } = await supabase
-        .from('users')
-        .select('*')
-        .eq('id', userId)
-        .single()
+      const response = await fetch(`${API_BASE_URL}/api/users/hierarchy/${userId}`, {
+        headers: this.getHeaders()
+      })
 
-      if (employeeError) {
-        console.error('Error fetching employee:', employeeError)
-        throw new Error(`Failed to fetch employee: ${employeeError.message}`)
+      if (!response.ok) {
+        const result = await response.json()
+        throw new Error(result.error || 'Failed to fetch employee hierarchy')
       }
 
-      const emp = employee as CrmUserProfile
-
-      let reportingManager: CrmUserProfile | null = null
-      let hrManager: CrmUserProfile | null = null
-
-      if (emp.reporting_manager_id) {
-        const { data: rm } = await supabase
-          .from('users')
-          .select('*')
-          .eq('id', emp.reporting_manager_id)
-          .single()
-        reportingManager = (rm as CrmUserProfile) || null
-      }
-
-      if (emp.hr_manager_id) {
-        const { data: hm } = await supabase
-          .from('users')
-          .select('*')
-          .eq('id', emp.hr_manager_id)
-          .single()
-        hrManager = (hm as CrmUserProfile) || null
-      }
-
-      return {
-        employee: emp,
-        reportingManager,
-        hrManager
-      }
+      const result = await response.json()
+      return result.data
     } catch (error) {
       console.error('Error in getEmployeeHierarchy:', error)
       throw error
@@ -308,32 +155,7 @@ export class EmployeeService {
     query: string,
     organizationId: string
   ): Promise<CrmUserProfile[]> {
-    try {
-      // Check permissions
-      if (this.user.role === 'agent') {
-        throw new Error('You do not have permission to search employees')
-      }
-
-      const { data, error } = await supabase
-        .from('users')
-        .select('*')
-        .eq('organization_id', organizationId)
-        .in('role', ['manager', 'agent', 'other'])
-        .or(
-          `name.ilike.%${query}%,email.ilike.%${query}%,employee_id.ilike.%${query}%,department.ilike.%${query}%,designation.ilike.%${query}%`
-        )
-        .limit(50)
-
-      if (error) {
-        console.error('Error searching employees:', error)
-        throw new Error(`Failed to search employees: ${error.message}`)
-      }
-
-      return (data as CrmUserProfile[]) || []
-    } catch (error) {
-      console.error('Error in searchEmployees:', error)
-      throw error
-    }
+    return this.getEmployeesByOrganization(organizationId, { search: query })
   }
 
   /**
@@ -341,29 +163,17 @@ export class EmployeeService {
    */
   async getDepartments(organizationId: string): Promise<string[]> {
     try {
-      const { data, error } = await supabase
-        .from('users')
-        .select('department')
-        .eq('organization_id', organizationId)
-        .in('role', ['manager', 'agent', 'other'])
-        .not('department', 'is', null)
-
-      if (error) {
-        console.error('Error fetching departments:', error)
-        throw new Error(`Failed to fetch departments: ${error.message}`)
-      }
-
-      const departments = new Set<string>()
-      data?.forEach((row) => {
-        if (row.department) {
-          departments.add(row.department)
-        }
+      const response = await fetch(`${API_BASE_URL}/api/users/departments?organizationId=${organizationId}`, {
+        headers: this.getHeaders()
       })
 
-      return Array.from(departments).sort()
+      if (!response.ok) return []
+
+      const result = await response.json()
+      return result.data || []
     } catch (error) {
       console.error('Error in getDepartments:', error)
-      throw error
+      return []
     }
   }
 
@@ -372,30 +182,17 @@ export class EmployeeService {
    */
   async getDesignations(organizationId: string): Promise<string[]> {
     try {
-      const { data, error } = await supabase
-        .from('users')
-        .select('designation')
-        .eq('organization_id', organizationId)
-        .in('role', ['manager', 'agent', 'other'])
-        .not('designation', 'is', null)
-
-      if (error) {
-        console.error('Error fetching designations:', error)
-        throw new Error(`Failed to fetch designations: ${error.message}`)
-      }
-
-      const designations = new Set<string>()
-      data?.forEach((row) => {
-        if (row.designation) {
-          designations.add(row.designation)
-        }
+      const response = await fetch(`${API_BASE_URL}/api/users/designations?organizationId=${organizationId}`, {
+        headers: this.getHeaders()
       })
 
-      return Array.from(designations).sort()
+      if (!response.ok) return []
+
+      const result = await response.json()
+      return result.data || []
     } catch (error) {
       console.error('Error in getDesignations:', error)
-      throw error
+      return []
     }
   }
 }
-
